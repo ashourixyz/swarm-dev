@@ -1,0 +1,8 @@
+2026-12-01T09:00:00Z	story	zeta	w:1	ok
+2026-12-01T12:00:00Z	incident	build-1	w:1	sign-blocked: zeta (unsigned work since 2026-12-01T10:00:00Z) ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-2	w:1	sign-blocked: alpha (unsigned work since 2026-12-01T10:00:00Z) ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-3	w:1	sign-blocked: gamma (unsigned work since 2026-12-01T10:00:00Z) ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-3	w:1	sign-clear: gamma ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-4	w:1	sign-blocked: delta (unsigned work since 2026-12-01T10:00:00Z) ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-5	w:1	sign-blocked: eps (unsigned work since 2026-12-01T10:00:00Z) ~~ version=0.45.0
+2026-12-01T12:00:00Z	incident	build-6	w:1	sign-clear: beta ~~ version=0.45.0

@@ -7,7 +7,9 @@ name: macOS
 # queue, and the queue then holds it until macos-tests passes on macOS for its merge group.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Not ready_for_review: a story PR opens as a draft and its review's pass marks it ready, so a run
+    # on that would start again on a head that has passed, and swarm.sh merge refuses a pending head.
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   # A merge queue tests each PR on top of main and the PRs queued ahead of it (swarm.sh merge).

@@ -107,6 +107,9 @@ log() { local f="${LOGS}/$1"; [[ "$1" != gh ]] || f="${F}/log/gh"; cat "${f}" 2>
 P="${ROOT}/proj"; mkdir -p "${P}/.claude/swarm"
 printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
 
+# INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
+# <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
+INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
 # copy <dir> — a copy of the plugin as an install leaves it, with no .git: bin/ with the config marker,
 # scripts/build.sh, .claude-plugin/, go.mod, and a cmd/swarm/main.go that prints WORD.
 copy() {
@@ -154,7 +157,7 @@ WAYS="offline login no-assets riscv64 old-gh odd-gh no-gh"
 # --- Real go: each way builds from source, says so in one line, and runs the command.
 n=0
 for w in ${WAYS}; do
-  n=$((n + 1)); c="${ROOT}/real-${n}"; copy "${c}"; way "${w}"; log go > /dev/null; log gh > /dev/null
+  n=$((n + 1)); c="${INSTALLS}/real-${n}"; copy "${c}"; way "${w}"; log go > /dev/null; log gh > /dev/null
   sw "${c}" "${REALGO}:${GH_PATH}"
   gh_calls="$(log gh)"
   check "${w}, real go: exits 0 and prints the word" "0|${WORD}" "${rc}|${out}"
@@ -173,7 +176,7 @@ done
 for g in fail none; do
   n=0
   for w in ${WAYS}; do
-    n=$((n + 1)); c="${ROOT}/${g}-${n}"; copy "${c}"; way "${w}"; log go > /dev/null
+    n=$((n + 1)); c="${INSTALLS}/${g}-${n}"; copy "${c}"; way "${w}"; log go > /dev/null
     # GH_PATH holds no go, so with none it is the whole PATH.
     if [[ "${g}" == fail ]]; then sw "${c}" "${FAILGO}:${GH_PATH}"; else sw "${c}" "${GH_PATH}"; fi
     built="$(has '^build ' "$(log go)")"
@@ -187,14 +190,14 @@ done
 
 # --- A download that fails its checks stops, with real go on PATH, and builds nothing.
 way works
-C="${ROOT}/sum"; copy "${C}"; log go > /dev/null
+C="${INSTALLS}/sum"; copy "${C}"; log go > /dev/null
 printf '%064d  %s\n' 0 "${ASSET}" > "${F}/release/${SUMS}"
 sw "${C}" "${REALGO}:${GH_PATH}"
 check "a wrong checksum, real go: exits 1 in the fetch's one line, nothing on stdout" "1|1|yes|" \
   "${rc}|$(lines "${err}")|$([[ "${err}" == "binary: the SHA-256 of v${VERSION}'s ${ASSET} does not match"* ]] && echo yes || echo "no: ${err}")|${out}"
 check "a wrong checksum, real go: go never ran, and no <copy>/swarm" "|none" "$(log go)|$(state "${C}")"
 fetch_release "${F}" "${ASSET}" "${SUMS}"
-C="${ROOT}/attest"; copy "${C}"; : > "${F}/stub/attest.fail"
+C="${INSTALLS}/attest"; copy "${C}"; : > "${F}/stub/attest.fail"
 sw "${C}" "${REALGO}:${GH_PATH}"
 check "a failing attestation, real go: exits 1 in the fetch's one line, nothing on stdout" "1|1|yes|" \
   "${rc}|$(lines "${err}")|$([[ "${err}" == "binary: gh attestation verify failed for ${C}/.fetch-"*"/${ASSET}, so"* ]] && echo yes || echo "no: ${err}")|${out}"
@@ -202,20 +205,20 @@ check "a failing attestation, real go: go never ran, and no <copy>/swarm" "|none
 rm -f "${F}/stub/attest.fail"
 
 # --- A broken copy stops with an old gh too, and a folder at <copy>/swarm is never built into.
-way old-gh; C="${ROOT}/broken"; copy "${C}"; rm -f "${C}/scripts/build.sh"; log go > /dev/null; log gh > /dev/null
+way old-gh; C="${INSTALLS}/broken"; copy "${C}"; rm -f "${C}/scripts/build.sh"; log go > /dev/null; log gh > /dev/null
 sw "${C}" "${REALGO}:${GH_PATH}"
 check "old gh, no scripts/build.sh: exits 1 in the broken-copy line, nothing on stdout" "1|1|yes|" \
   "${rc}|$(lines "${err}")|$([[ "${err}" == "binary: cannot tell which release files are this copy's binary: ${C}/scripts/build.sh is missing: reinstall swarm-dev"* ]] && echo yes || echo "no: ${err}")|${out}"
 check "old gh, no scripts/build.sh: go never ran, gh ran --version alone, and no <copy>/swarm" "|GH_HOST= --version|none" \
   "$(log go)|$(log gh)|$(state "${C}")"
-way offline; C="${ROOT}/folder"; copy "${C}"; mkdir "${C}/swarm"; log go > /dev/null
+way offline; C="${INSTALLS}/folder"; copy "${C}"; mkdir "${C}/swarm"; log go > /dev/null
 sw "${C}" "${REALGO}:${GH_PATH}"
 check "a folder at <copy>/swarm: exits 1 in one line naming why and the folder, nothing on stdout" "1|1|yes|yes|" \
   "${rc}|$(lines "${err}")|$([[ "${err}" == "binary: ${WHY}"* ]] && echo yes || echo "no: ${err}")|$([[ "${err}" == *"${C}/swarm is a folder"* ]] && echo yes || echo no)|${out}"
 check "a folder at <copy>/swarm: go never ran, and the folder is still empty" "|" "$(log go)|$(ls -A "${C}/swarm")"
 
 # --- A KILL to the call's group while the build holds, then a call that builds.
-way offline; K="${ROOT}/kill"; copy "${K}"
+way offline; K="${INSTALLS}/kill"; copy "${K}"
 exec 7<>"${ROOT}/sync/held"
 (cd "${P}" || exit 1
  in_new_group env -u HERDR_ENV -u SWARM_PROJECT -u SWARMDEV_BIN -u GH_HOST PATH="${HOLDGO}:${GH_PATH}" bash "${K}/bin/swarm.sh" config) \

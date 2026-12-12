@@ -160,6 +160,21 @@ The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no c
 In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
 On 2026-12-07 a conductor's report waited six hours uncollected, because the herdr read that would have shown its idle conductor was cut at 30 seconds (https://github.com/ashourixyz/swarm-dev/issues/1524).
 
+**`next` prints the `prompt:` lines `wait --lead` queued.**
+After its step and its why, `swarm.sh next` prints each `prompt: <agent> (<kind>), exit: <exit>` line in `wait --lead`'s queue (`.swarm/lead/seen`), with the same text and exit, while the agent still sits at that stop.
+So a lead that runs only `next`, with no `wait --lead` running (as after a session restart), still sees an agent waiting on a question.
+It reads no pane: it checks `wait --lead`'s record in `.swarm/lead/stuck` against the herdr agent list `next` already reads.
+A line goes once the agent has moved on: herdr shows it working or in another pane, its session log shows work since `wait --lead` read it, or that read found its pane clear.
+A session log with no work found now is no sign of work since.
+When `wait --lead` found no work in the log, work counts for a `prompt` line only when it came after the stop was first found.
+A `manual` line stays while herdr lists the agent in that pane, working or stopped again, since only a read of its pane ends manual mode.
+A `prompt` stop first found `question_minutes` or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N in whole periods of `question_minutes`, as `wait --lead` words it.
+With no herdr list (outside herdr, or a list that failed), every queued line stays, since none can be checked.
+A stop no `wait --lead` poll has read yet gets no line: `next` finds no new stop of its own.
+Handle each line by its exit, as the kinds under "An agent stuck where no agent can help" say.
+`swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
+On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
@@ -222,12 +237,15 @@ lines, so a line already there wakes the lead only when it leaves and comes back
 fails keeps the lines the last poll saw and prints one `warning: the idle check failed` line
 on stderr in place of a traceback, so a check that keeps failing warns on every poll. `status` lists the same lines under its Next section, with the same
 warning when the check fails.
+The `waits on` line comes only when dropping the dependencies it names would leave the story nothing open to wait on; a story that can drop several gets one line naming them all (`idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`).
+The lines include the order-only epic line, `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`, which goes once `<dep>` is done or no longer in the epic's `depends_on` ([reference-building.md](reference-building.md#building) gives its rule).
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
 `.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own; a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
+A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
 A story that enters review
 waits for the next read of the heads. So does one that leaves review and comes back: a poll that
 finds a story out of review drops its result from that file.
@@ -878,7 +896,9 @@ prints:
   the epic is still an agent's, by the rule the `finish:` line uses (§ Merging): ready, blocked on
   an agent's story, or in review with a review agent still to act. `<n>` is how many such stories
   there are. It includes two kinds the conductor's brief has it list for the lead: a build that
-  died and a `not held:` line. For the backlog
+  died and a `not held:` line.
+  It leaves out a story under the lead's hold (`swarm.sh hold --lead`), so an epic whose only stories are held gets no line.
+  For the backlog
   conductor's report, `conduct-backlog.report.md`, the line counts the stories with no epic and
   reads `reported: backlog (...), exit: swarm.sh conduct --backlog`. The conductor stopped with
   work left, and the exit starts a fresh one. Collect a conductor still in its pane first, since
@@ -1061,6 +1081,16 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**A conductor's wait still names a due release or retro.**
+While a conductor works, the step is `wait <conductor>`, and that step comes before the release step.
+A due release would never show, so the `wait` step runs the release step's reads too and prints what that step would name after the why, as one line.
+The line is `also: retro v<x.y.z>: <why>` or `also: release ...: <why>`: the release step and its why, joined by `: `.
+With no release due it prints no line.
+A `release-held:` line prints after the step as it does for the release step.
+When the release reads fail, `next` names no release, still prints the wait, and says the error on stderr.
+The lead does the retro or release step while the conductor's wait and `wait --lead` keep running.
+On 2026-12-12 v0.45.0 waited hours unseen behind working conductors before the user caught it.
+
 **`next` reads the release and stage tags from origin.**
 Its `release` step and its `stage v<T>` step read the `v<x.y.z>` tags with one `git ls-remote origin refs/tags/v*`, as `merge --release` reads them, never your clone's own tags.
 So a tag you made but never pushed opens no stage and makes no release due, and `next` never offers a release that the gate would refuse.
@@ -1217,6 +1247,7 @@ While the hold stands:
 - `swarm.sh step-up` refuses it, so no ladder trigger steps it up
 - `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
 - `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
+- the story, ready or blocked, counts as no agent's work left, and so does a story blocked only on it while it is ready: a conductor whose only stories are held ends, and `wait --lead` prints no `reported:` line for it
 
 A builder already running when the hold starts goes on until the lead closes it.
 The paused close clears the build the way a `paused` close does.
@@ -1468,6 +1499,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a held, escalated or kept story
 - a blocked story whose dependency it shares no touches with (`idle: <story> waits on <dep> but shares no touches part with it and needs nothing from it`)
 - an epic that can start or has no plan running (`idle: epic <epic> can start, ...`, `idle: epic <epic> has no plan running, ...`), as `next` prints them (`wait --lead` takes no step of its own, so its epic lines include the one `next`'s `plan-epic` step names)
+- an active epic that waits on another epic for order only (`idle: epic <epic> waits on epic <dep> for order only: ...`), as `next` prints it
 - a ready story with no build past `queue_minutes` (`idle: <story> is ready with no build, exit: <exit>`)
 - a green PR in review that waits on you
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)

@@ -1,0 +1,2 @@
+held: x (why)
+sign-blocked: a, c (their signing key is locked; unsigned work in their worktrees), exit: unlock your signing key in your shell (gpg-agent or ssh-agent), then swarm.sh tell <slug> resume <file> for each

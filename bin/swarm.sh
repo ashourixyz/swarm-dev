@@ -50,6 +50,7 @@
 #   swarm.sh board-pr open <name> "<title>" <body-file>     commit (only board files may change), push and open the board PR; prints its URL
 #   swarm.sh board-pr done <name>                           remove board/<name> on origin and here, and the worktree, once its PR merged or closed (or with no PR, nothing past the base)
 #   swarm.sh findings <repo> <pr>                           every check-run note on a PR's head, its open code-scanning alerts, and each new test with no FAIL line in its body
+#   swarm.sh fail-lines <body-file>                         before the PR opens, in a builder's worktree: findings' line for each new test whose FAIL line the body file lacks; exit 1 when it prints one, 2 when it cannot check
 #   swarm.sh watch [--epic <slug>|--backlog] [repo...]      wait until a story PR needs the lead (or waits queue_minutes, green, for a review), print why, and exit; with --epic or --backlog, also once when a story PR of theirs opens
 #   swarm.sh config [key|--table]                           the project's settings and where each came from, or one value; --table: the table of every setting, its default and what it does, from bin/settings/
 #   swarm.sh doctor                                         read-only: one line per thing a first /swarm-dev:swarm needs (claude and this folder's trust, herdr, its version and this shell inside it, gh and its login, git and a GitHub origin, python3 3.9+, sha256sum or shasum, bash, codex with codex = on, the swarm binary, the merge allow rule with merge = agent): ok, or missing: with what it is for and the command that installs or fixes it here (brew, apt, else a link); exit 1 when any is missing
@@ -863,7 +864,8 @@ dispatch() {
     _tell-queue-check) tell_queue_check "${1:-}" "${2:-}" ;;      # tell_queue_later's check on a busy agent's queued tells
     _close-when-idle) require_herdr; close_idle_wait "${1:-}" "${2:-}" "${3:-}" ;;   # close_when_idle's detached waiter: closes a retired review pane after its own merge or a handover, or an epic's conductor after a merge --board of its Finish PR
     _fix-main) main_red_run "${1:?repo}" "${2:?base}" "${3:?sha}" ;;   # wait --lead's detached fix-main writer for a red base head (main_red_fix)
-    _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR lines need (lead_bridge_reads)
+    _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
+    _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
     wait)   wait_command "$@" ;;
     *) awk 'NR > 1 && /^#$/ && ++blank == 2 { exit } NR > 1' "$0"; exit 2 ;;   # the header up to the command list's end
   esac
@@ -888,7 +890,7 @@ dispatch() {
 # _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
 # _pane-clear is the one pane_clear runs: it reads a pane's screen on its stdin and writes nothing.
 # _clashes reads the board's stories and writes nothing.
-# _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
+# _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.

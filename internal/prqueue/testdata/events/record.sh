@@ -3,6 +3,9 @@
 # lead_merged, the bash the Go in events.go replaces. Run it from anywhere, with no argument:
 # `bash internal/prqueue/testdata/events/record.sh`.
 #
+# The bash it sources is gone: the binary runs these rules now (cmd/swarm/lead_heads.go). To record again,
+# run it on a checkout whose bin/lib/lifecycle.sh still defines them.
+#
 # It sources the two functions, pr_words (lifecycle.sh) and agent_name (bin/swarm.sh). story_prs is a
 # stand-in that reads a story's first prs: line as fm does for a story with no state file, then splits
 # it with the real pr_words; events_test.go reads the same stories through the real frontmatter.Reader.

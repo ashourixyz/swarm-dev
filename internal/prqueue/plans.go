@@ -1,8 +1,8 @@
 package prqueue
 
-// plans.go is bin/lib/lifecycle.sh's plan_lines, rule for rule: the lead queue's planned:,
-// plan-missing: and plan-stalled: lines for each plan swarm. Its header comment there is the rule;
-// PlanLines' comment here says it again for the Go.
+// plans.go is bin/lib/lifecycle.sh's plan_lines as the bash had it, rule for rule: the lead queue's
+// planned:, plan-missing: and plan-stalled: lines for each plan swarm. The binary's _plan-lines entry
+// runs it (cmd/swarm/lead_plans.go), and bash's plan_lines runs that. PlanLines' comment is the rule.
 //
 // Inputs the Go reads differently, none of which a run writes: names a folder lists come in byte
 // order, where bash's glob sorts them by the locale's collation (the same in the C locale, and for
@@ -28,9 +28,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
-// PlanStallMinutes is PLAN_STALL_MINUTES: how long a working plan agent's start mark, output and
-// .partial may all stay unchanged before PlanLines calls it stalled. The line names this number,
-// never the minutes elapsed: LEAD_SEEN dedupes whole lines, so a count would wake the lead every poll.
+// PlanStallMinutes is what bash's PLAN_STALL_MINUTES was: how long a working plan agent's start
+// mark, output and .partial may all stay unchanged before PlanLines calls it stalled. The line names
+// this number, never the minutes elapsed: LEAD_SEEN dedupes whole lines, so a count would wake the
+// lead every poll.
 const PlanStallMinutes = 60
 
 // The two kinds of plan swarm, by their tab records' prefix: scope-<epic> and plan-<hld>.

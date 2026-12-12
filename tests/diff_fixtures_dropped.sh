@@ -22,7 +22,8 @@ dropped_git() {
 # dropped_stubs <head> — ${ROOT}/bin/gh and ${ROOT}/bin/herdr. gh answers PR 7 of o/r, its head
 # <head>, with fixed answers: open until gh pr merge (pinned to <head>) marks it merged in
 # ${ROOT}/fx/state, its merge commit then ${DROPPED_MERGE_SHA}; one green check run on <head> and on
-# that commit, and on that commit a green run of ci.yml, the one workflow, which runs on push to main;
+# that commit, and on that commit a green run of ci.yml, the one workflow, which runs on push to main,
+# and on <head> no run (its pull_request types skip synchronize);
 # its commits from ${ROOT}/fx/prcommits through --jq; the PRs that hold any commit
 # (commits/<sha>/pulls, merged_parent's read) from ${ROOT}/fx/pulls through --jq, while a fixture has
 # written it; its one file the story's; no merge queue, no rules and no branch protection; the base
@@ -38,7 +39,7 @@ files='[{"filename":"docs/stories/s.md","status":"modified"}]'
 for a in "$@"; do path="${a}"; done
 q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
 case "$1 $2" in
-  "pr view") printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s"}\n' "${st}" "${H}" "${mc}" ;;
+  "pr view") printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isDraft":false}\n' "${st}" "${H}" "${mc}" ;;
   "pr merge") want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
               [ "${want}" = "${H}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
               echo MERGED > "${FX}/state" ;;
@@ -58,6 +59,7 @@ case "$1 $2" in
           */contents/.github/workflows/ci.yml\?*) printf 'name: ci\non:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]\n' ;;
           */actions/workflows\?*) echo '{"total_count":0,"workflows":[]}' ;;
           */actions/runs\?head_sha="${M}"\&*) printf '{"total_count":1,"workflow_runs":[%s]}\n' "$(run ci "${M}")" ;;
+          */actions/runs\?head_sha="${H}"\&*) echo '{"total_count":0,"workflow_runs":[]}' ;;   # ci.yml's types skip synchronize: no run on the head
           */compare/main..."${H}") echo "{\"files\":${files}}" ;;
           */compare/"${H}"...main) echo '{"ahead_by":0,"files":[]}' ;;
           */rules/branches/main\?*) echo '[]' ;;

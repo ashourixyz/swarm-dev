@@ -1,0 +1,4 @@
+now 1800000000
+row a1 p1 idle:1000
+row a2 p2 idle:1000
+kind scr-perm prompt

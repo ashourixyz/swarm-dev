@@ -1,0 +1,5 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	ok
+2026-12-01T10:00:02Z	reconcile	s1	-	ok (reopened)
+2026-12-01T10:00:03Z	review-agent	s2	-	ok
+2026-12-01T10:00:04Z	story	s2	-	ok
+2026-12-01T10:00:05Z	review-agent	s2	-	review-agent: 'https://github.com/o/r/pull/7x' is not a PR URL (swarm.sh review-agent <slug> <PR URL>)

@@ -598,15 +598,16 @@ running_conductors() { herdr agent list 2>/dev/null | binary_run _next-form runn
 conductor_stop() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form conductor-stop "$1"; }
 
 # queued_prefetch <conductors> — read, through report_prefetch, what queued_lines will read for these
-# conductors (one a line), each read once: first the origin of each repo their watches cover
-# (origin_read), all at once; then, from those answers, each repo's open PRs (queued_read), all at once.
-# next's unlisted read is not among them: next waits for these, and its conductor starts' reads come
-# after them, so a stalled list of the user's own PRs would cut them. The _next-reads queued kind
-# (next_bridge_reads) runs it in the background while it works the lines out. A repo whose scope, dir or
-# origin cannot be read is left to queued_lines, which says so. With the report cache off
-# (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
-# A repo whose name .swarm/repo-names keeps (repo_name) has no origin read here either: repo_slug
-# prints that name with no gh call, so reading its origin would be a gh repo view nothing uses.
+# conductors (one a line), each read once, all in one round: for each repo their watches cover, its
+# open PRs (queued_read), and first its origin (origin_read) when .swarm/repo-names keeps no name for
+# that origin (repo_name). That chain is one line, the two reads joined by --then and the list's repo
+# given as {}, which the binary fills in with the origin's answer (internal/reportcache), so a repo's
+# list waits only for its own origin. A repo whose name is kept has no origin read: repo_slug prints
+# that name with no gh call. next's unlisted read is not among them: next waits for these, and its
+# conductor starts' reads come after them, so a stalled list of the user's own PRs would cut them. The
+# _next-reads queued kind (next_bridge_reads) runs it in the background while it works the lines out.
+# A repo whose scope, dir or origin cannot be read is left to queued_lines, which says so. With the
+# report cache off (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
 queued_prefetch() {
   local c names="" name src origin r
   [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || return 0
@@ -617,11 +618,9 @@ queued_prefetch() {
   while IFS= read -r name; do
     [[ -n "${name}" ]] || continue
     src="$(repo_dir "${name}")" && origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" \
-      && [[ -n "${origin}" ]] && ! repo_name get "${origin}" > /dev/null && origin_read "${origin}"
-  done <<< "${names}" | report_prefetch
-  while IFS= read -r name; do
-    [[ -n "${name}" ]] || continue
-    r="$(repo_slug "${name}" 2>/dev/null)" && queued_read "${r}"
+      && [[ -n "${origin}" ]] || continue
+    if r="$(repo_name get "${origin}")"; then queued_read "${r}"
+    else printf '%s\t--then\t%s\n' "$(origin_read "${origin}")" "$(queued_read '{}')"; fi
   done <<< "${names}" | report_prefetch
 }
 
@@ -683,8 +682,9 @@ lead_bottleneck() {
 
 # agent_work_left <epic> — true while a story of <epic> (- for the stories with no epic, the backlog's),
 # of a kind an agent builds (agent_kind), is still an agent's: ready (to start, building, or with its PR
-# open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's);
-# blocked but not held for the lead (it waits on the lead); or in review with a review agent still to
+# open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's)
+# or it is under the lead's hold (hold --lead, until hold --release);
+# blocked but not held for the lead (it waits on the lead, as one under hold --lead does); or in review with a review agent still to
 # act on it; a story in review is otherwise the user's. A fix-main story has no epic: it counts only for
 # the group whose conductor started it (its last ok story line's pane, a conductor's in the tab records), once its build has started
 # (one_off_started), in any status until its PR merges; one not started yet is nobody's. Stories the
@@ -1076,7 +1076,7 @@ costs_tags() {
 # be read. It reads the protected: line in the board-state file of each story and epic on the board,
 # entries `<PR URL> <head> <epoch seconds> <what>` joined by " | ", and never the item files, which carry
 # no protected: line. An entry is stale, and left out, when the last heads pass of wait --lead
-# (held_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
+# (lead_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
 # so the hold says nothing about the new head. With no such pass, or a PR it could not read, the entry
 # stands. With urls, each entry's PR URL alone, stale or not. No gh call.
 protected_holds() {

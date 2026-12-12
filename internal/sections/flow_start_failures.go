@@ -33,7 +33,7 @@ const (
 const flowStartFailuresColumns = 5
 
 // flowStartFailuresEndings follow `review-agent: review-<slug>` in a failed start's outcome, as
-// bin/lib/build.sh's review_start_failed writes them and bin/lib/lifecycle.sh's no_review_events
+// bin/lib/build.sh's review_start_failed writes them and internal/noagent's ReviewEvents
 // matches them: it did not start, its start was unclear, or it took its brief and stopped on an
 // expired login.
 var flowStartFailuresEndings = []string{" did not start", "'s start was unclear", " took its brief"}

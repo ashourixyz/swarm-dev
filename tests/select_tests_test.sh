@@ -518,15 +518,32 @@ echo 'package x' > "${P}/internal/x/x.go"
 echo 'package y' > "${P}/internal/y/y.go"
 printf '**\ttests/gs_fx_test.sh\n' > "${P}/scripts/test-map.tsv"
 echo 'echo ran' > "${P}/tests/gs_fx_test.sh"
+echo base_fixture > "${P}/tests/speed_list.txt"
+mkdir -p "${P}/.github/workflows"
+printf '    env:\n      ERRCHECK_MODULE: example.com/ec/errcheck\n      ERRCHECK_VERSION: v9.9.9\n' > "${P}/.github/workflows/go.yml"
+# The shellcheck job's file list, which the merge checks read: scripts/*.sh only, so tests/ stays out.
+printf '        run: |\n          all=(scripts/*.sh)\n' > "${P}/.github/workflows/ci.yml"
+# The errcheck stand-in (a Go change runs the real one at the version go.yml pins): `-version` says
+# EC_FX_VERSION; a run over ./... logs its folder and arguments, prints EC_FX_OUT and exits EC_FX_RC.
+mkdir -p "${tmp}/ecbin"
+cat > "${tmp}/ecbin/errcheck" <<STUB
+#!/usr/bin/env bash
+[[ "\$1" != -version ]] || { echo "errcheck \${EC_FX_VERSION:-v9.9.9}"; exit 0; }
+echo "\$(basename "\$PWD") \$*" >> "${tmp}/errcheck.calls"
+printf '%s' "\${EC_FX_OUT:-}"; exit "\${EC_FX_RC:-0}"
+STUB
+chmod +x "${tmp}/ecbin/errcheck"
 : > "${P}/.claude/swarm/config"
 printf '%s\n' .claude/ .swarm/ docs/ >> "${P}/.git/info/exclude"
 git -C "${P}" add -A && git -C "${P}" commit -qm base && git -C "${P}" push -q origin main 2>/dev/null
-# gs_story <slug> <file> <text> — story <slug> in review touching <file>, and its worktree with <text>
-# in <file>, committed and pushed to origin's story/<slug>.
+# gs_story <slug> <file> <text> [<row>] — story <slug> in review touching <file>, and its worktree with
+# <text> in <file> and <row> added to tests/speed_list.txt, committed and pushed to origin's story/<slug>.
 gs_story() {
   printf '%s\n' --- "status: review" "kind: code" "touches: [$2]" --- "" "# $1" > "${P}/docs/stories/$1.md"
   git -C "${P}" worktree add -q -b "story/$1" "${GS}/wt-$1" origin/main 2>/dev/null
+  mkdir -p "$(dirname "${GS}/wt-$1/$2")"
   printf '%s\n' "$3" > "${GS}/wt-$1/$2"
+  [[ -z "${4:-}" ]] || printf '%s\n' "$4" >> "${GS}/wt-$1/tests/speed_list.txt"
   git -C "${GS}/wt-$1" add -A && git -C "${GS}/wt-$1" commit -qm "$1" && git -C "${GS}/wt-$1" push -q origin "story/$1" 2>/dev/null
 }
 # gs_run <slug> — select-tests.sh --run in story <slug>'s worktree, its check's lines (or "no check"),
@@ -534,7 +551,7 @@ gs_story() {
 gs_run() {
   local out rc
   rm -f "${tmp}/make.args"
-  out="$(cd "${GS}/wt-$1" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" GOTOOLCHAIN=local PATH="${tmp}/bin:${PATH}" \
+  out="$(cd "${GS}/wt-$1" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" GOTOOLCHAIN=local PATH="${tmp}/ecbin:${tmp}/bin:${PATH}" \
     bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
   out="$(grep '^select-tests: go siblings check: ' <<< "${out}" || echo "no check")"
   printf '%s|%s|rc %s' "${out}" "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo "no make")" "${rc}"
@@ -571,6 +588,99 @@ gs_story e internal/y/e_test.go "$(printf 'package y\n\nfunc helperT() {}')"
 check "a name two siblings' _test.go files both declare fails the check too" \
   "$(gs_run d | sed -E 's/(does not build: ).*helperT redeclared.*\|no make/\1helperT redeclared|no make/')" \
   "${TAG}: story/d merged with origin/story/e does not build: helperT redeclared|no make|rc 1"
+# h and i each add their own Go file to internal/z and a row to tests/speed_list.txt, so they conflict
+# only in that list file. A go on PATH ahead of the real one logs the list file each go build sees,
+# as build and vet never read it. If the check stops keeping both sides there, as swarm.sh merge does,
+# h fails to merge, or its build sees a list short of a side's row, and a case goes red.
+mkdir -p "${GS}/gobin"
+# shellcheck disable=SC2016 # the wrapper's own $1 and $@, expanded when it runs
+printf '#!/usr/bin/env bash\n[[ "$1" != build ]] || { echo "build:"; cat tests/speed_list.txt; } >> %q\nexec %q "$@"\n' \
+  "${GS}/seen.txt" "$(command -v go)" > "${GS}/gobin/go"
+chmod +x "${GS}/gobin/go"
+gs_story h internal/z/h.go "$(printf 'package z\n\nfunc hOnly() {}')" h_fixture
+gs_story i internal/z/i.go "$(printf 'package z\n\nfunc iOnly() {}')" i_fixture
+check "a sibling that conflicts only in tests/speed_list.txt keeps both sides of it, builds and runs the tests" "$(PATH="${GS}/gobin:${PATH}" gs_run h)" \
+  "$(printf '%s\n' "${TAG}: story/h merged with origin/story/i conflicts only in list files, so it kept both sides of tests/speed_list.txt" \
+    "${TAG}: story/h builds merged with origin/story/i" "${TAG}: story/h builds merged with origin/main")|TESTS=tests/gs_fx_test.sh|rc 0"
+check "the build merged with i sees main's row, then h's, then i's, and the build merged with main sees main's and h's" \
+  "$(paste -sd' ' - < "${GS}/seen.txt")" "build: base_fixture h_fixture i_fixture build: base_fixture h_fixture"
+rm -f "${P}/docs/stories/h.md" "${P}/docs/stories/i.md"
+# j and k both add zz/w.go, and a row to tests/speed_list.txt. The list file sorts first, so if the
+# check stops looking past it, or keeps both sides of a file that is no list file, this goes red.
+gs_story j zz/w.go "$(printf 'package w\n\nfunc jOnly() {}')" j_fixture
+gs_story k zz/w.go "$(printf 'package w\n\nfunc kOnly() {}')" k_fixture
+check "a sibling that also conflicts in a .go file fails the check, naming that file" "$(gs_run j)" \
+  "${TAG}: story/j does not merge with origin/story/k: zz/w.go conflicts, and it is not one of the list files whose conflicts swarm.sh merge keeps both sides of|no make|rc 1"
+rm -f "${P}/docs/stories/j.md" "${P}/docs/stories/k.md"
+# l and m each make tests/speed_list.txt a symlink, to their own target. If the check stops asking
+# that every version be a plain file, it writes through l's symlink and the build passes: this goes red.
+for s in l m; do
+  gs_story "${s}" "internal/v/${s}.go" "$(printf 'package v\n\nfunc %sOnly() {}' "${s}")"
+  rm "${GS}/wt-${s}/tests/speed_list.txt" && ln -s "${s}_target" "${GS}/wt-${s}/tests/speed_list.txt"
+  git -C "${GS}/wt-${s}" add -A && git -C "${GS}/wt-${s}" commit -qm "${s} link" && git -C "${GS}/wt-${s}" push -q origin "story/${s}" 2>/dev/null
+done
+check "a sibling whose list file conflicts as a symlink fails the check, naming the file" "$(gs_run l)" \
+  "${TAG}: story/l does not merge with origin/story/m: tests/speed_list.txt conflicts, and a side deleted it or made it no plain file (100644:1 120000:2 120000:3)|no make|rc 1"
+rm -f "${P}/docs/stories/l.md" "${P}/docs/stories/m.md"
+# errcheck, after the siblings check: a .go change runs errcheck over ./... at the version go.yml pins
+# (v9.9.9 here, so a version written into the script goes red), and fails on its exit status; a branch
+# with no .go change never runs it. n changes a Go file in a package with no sibling, o only a text file.
+# If the check stops running, runs on a branch with no .go change, ignores a failing run, accepts a
+# missing or other-version errcheck, or stops looking in go's install folder, a case below goes red.
+gs_story n internal/n/n.go "$(printf 'package n\n\nfunc nOnly() {}')"
+gs_story o o.txt "o's line"
+EC_BIN="${tmp}/ecbin"
+# ec_path_without — PATH after the stub make's folder, with errcheck hidden: a folder holding one is
+# replaced by a mirror of symlinks to everything else in it, so a go or git beside it stays found.
+ec_path_without() {
+  local d e m n=0 out="${tmp}/bin" IFS=:
+  for d in ${PATH}; do
+    if [[ -x "${d}/errcheck" ]]; then
+      n=$((n + 1)); m="${tmp}/pathmirror/${n}"; mkdir -p "${m}"
+      for e in "${d}"/*; do [[ "${e##*/}" == errcheck ]] || ln -sf "${e}" "${m}/${e##*/}"; done
+      d="${m}"
+    fi
+    out="${out}:${d}"
+  done
+  printf '%s' "${out}"
+}
+# ec_run <slug> <env assignment>... — select-tests.sh --run in story <slug>'s worktree with errcheck's
+# stand-in on PATH unless EC_PATH is set: what it printed apart from the siblings check, the folder and
+# arguments of each errcheck run (or "no errcheck"), whether make ran (or "no make"), and its exit status.
+ec_run() {
+  local slug="$1" out rc; shift
+  rm -f "${tmp}/make.args" "${tmp}/errcheck.calls"
+  out="$(cd "${GS}/wt-${slug}" && env "$@" SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" GOTOOLCHAIN=local \
+    PATH="${EC_PATH:-${EC_BIN}:${tmp}/bin:${PATH}}" bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  printf '%s|%s|%s|rc %s' "$(grep -v '^select-tests: go siblings check: ' <<< "${out}")" "$(cat "${tmp}/errcheck.calls" 2>/dev/null || echo 'no errcheck')" \
+    "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo 'no make')" "${rc}"
+}
+EC="select-tests: errcheck"
+check "a .go change runs errcheck over ./... in the checkout, then the tests" "$(ec_run n X=1)" \
+  "${EC}: errcheck v9.9.9 found nothing over ./...|wt-n ./...|TESTS=tests/gs_fx_test.sh|rc 0"
+check "an errcheck run that exits 1 fails the run, printing its output, before the tests" \
+  "$(ec_run n EC_FX_RC=1 'EC_FX_OUT=internal/n/n.go:3:2: os.Unsetenv(k)')" \
+  "$(printf '%s\n' 'internal/n/n.go:3:2: os.Unsetenv(k)' "${EC}: errcheck v9.9.9 exited 1 over ./..., as go-checks would fail it: fix each line above")|wt-n ./...|no make|rc 1"
+check "a branch with no .go change never runs errcheck, even one that would fail" "$(ec_run o EC_FX_RC=1)" "|no errcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+echo 'package o' > "${GS}/wt-o/o.go"
+check "an untracked .go file counts as a .go change" "$(ec_run o X=1)" \
+  "${EC}: errcheck v9.9.9 found nothing over ./...|wt-o ./...|TESTS=tests/gs_fx_test.sh|rc 0"
+rm -f "${GS}/wt-o/o.go"
+NO_EC_PATH="$(ec_path_without)"
+check "with errcheck on neither PATH nor go's install folder it prints the go install line at go.yml's version and fails" \
+  "$(EC_PATH="${NO_EC_PATH}" ec_run n "GOBIN=${tmp}/no-gobin")" \
+  "${EC}: errcheck is not installed, and go-checks runs it on a .go change: run \`go install example.com/ec/errcheck@v9.9.9\`, with its folder on PATH, then run this again|no errcheck|no make|rc 1"
+mkdir -p "${tmp}/gobin" && cp "${EC_BIN}/errcheck" "${tmp}/gobin/errcheck"
+check "an errcheck in go's install folder (GOBIN) is found when PATH has none" "$(EC_PATH="${NO_EC_PATH}" ec_run n "GOBIN=${tmp}/gobin")" \
+  "${EC}: errcheck v9.9.9 found nothing over ./...|wt-n ./...|TESTS=tests/gs_fx_test.sh|rc 0"
+check "an errcheck of another version than go.yml pins fails, naming both and the go install line" "$(ec_run n EC_FX_VERSION=v1.0.0)" \
+  "${EC}: ${EC_BIN}/errcheck is 'errcheck v1.0.0', not the v9.9.9 that .github/workflows/go.yml pins: run \`go install example.com/ec/errcheck@v9.9.9\`, with its folder first on PATH, then run this again|no errcheck|no make|rc 1"
+cp "${GS}/wt-n/.github/workflows/go.yml" "${tmp}/go.yml.keep"
+grep -v '^ *ERRCHECK_VERSION' "${tmp}/go.yml.keep" > "${GS}/wt-n/.github/workflows/go.yml"
+check "a go.yml with no ERRCHECK_VERSION fails the run, as no pin can be read" "$(ec_run n X=1)" \
+  "${EC}: .github/workflows/go.yml has no single ERRCHECK_MODULE and ERRCHECK_VERSION line to read the pin from|no errcheck|no make|rc 1"
+cp "${tmp}/go.yml.keep" "${GS}/wt-n/.github/workflows/go.yml"
+rm -f "${P}/docs/stories/n.md" "${P}/docs/stories/o.md"
 # A merge of the base with no change of the builder's own: --run runs no test and says why. Story f,
 # pushed with one file, then merges origin/main once main has moved; the conflict case comes last. If merge_only stops seeing a
 # clean merge, the first case goes red; if it waves through a commit of the builder's own, a resolved
@@ -589,6 +699,7 @@ mo_run() {
   local out rc
   rm -f "${tmp}/make.args"
   out="$(cd "${GS}/wt-f" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  out="$(grep -v '^select-tests: merge checks: ' <<< "${out}" || true)"   # the merge checks' own cases come after these
   printf '%s|%s|rc %s' "${out}" "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo "no make")" "${rc}"
 }
 # mo_reset — f back at its pushed head, its worktree clean.
@@ -622,12 +733,109 @@ check "a clean merge on a branch rewound past what origin has runs the tests" "$
 mo_reset
 mo_main f.txt "main's f line"
 git -C "${GS}/wt-f" merge -q --no-edit origin/main > /dev/null 2>&1 || true
-echo "f's resolved line" > "${GS}/wt-f/f.txt"; git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -q --no-edit
+# The resolution keeps main's line, so the merge checks below pass it and only merge_only is on trial.
+printf '%s\n' "main's f line" "f's resolved line" > "${GS}/wt-f/f.txt"; git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -q --no-edit
 check "a merge of the base whose conflict the builder resolved runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+# The merge checks: on a branch with merges of origin/main since origin last had it, --run runs the
+# dropped-lines check over them, shellcheck over the shell files they changed (ci.yml's all=(...)
+# list, scripts/*.sh here) and a check that each plain path the test map names is in the tree, before
+# its tests. Story r, pushed with one file, merges origin/main as main moves. If a check stops
+# running, stops failing on what it guards, or fails a clean merge, a case below goes red.
+MC="select-tests: merge checks"
+# The shellcheck stand-in: it logs its arguments, prints SC_FX_OUT and exits SC_FX_RC.
+mkdir -p "${tmp}/scbin"
+cat > "${tmp}/scbin/shellcheck" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >> "${tmp}/shellcheck.calls"
+[[ -z "\${SC_FX_OUT:-}" ]] || echo "\${SC_FX_OUT}"
+exit "\${SC_FX_RC:-0}"
+STUB
+chmod +x "${tmp}/scbin/shellcheck"
+# mc_main <shell> — origin's main gains a commit of <shell>'s changes, run in P, and r fetches it.
+mc_main() {
+  git -C "${P}" fetch -q origin && git -C "${P}" checkout -q --detach origin/main
+  (cd "${P}" && eval "$1") && git -C "${P}" add -A && git -C "${P}" commit -qm "main: $1" && git -C "${P}" push -q origin HEAD:main 2>/dev/null
+  git -C "${GS}/wt-r" fetch -q origin
+}
+# mc_run [env assignment]... — select-tests.sh --run in r's worktree with the shellcheck stand-in on
+# PATH: its stdout and stderr without the lines MC_DROP matches (a grep -E pattern; none when empty),
+# the files shellcheck ran on (or "no shellcheck"), what make ran on (or "no make") and its exit status.
+MC_DROP=""
+mc_run() {
+  local out rc
+  rm -f "${tmp}/make.args" "${tmp}/shellcheck.calls"
+  out="$(cd "${GS}/wt-r" && env "$@" SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" PATH="${tmp}/scbin:${tmp}/bin:${PATH}" \
+    bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  [[ -z "${MC_DROP}" ]] || out="$(grep -Ev -- "${MC_DROP}" <<< "${out}" || true)"
+  printf '%s|%s|%s|rc %s' "${out}" "$(cat "${tmp}/shellcheck.calls" 2>/dev/null || echo 'no shellcheck')" \
+    "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo 'no make')" "${rc}"
+}
+# mc_merge — r merges origin/main (a conflict is left for the case to resolve); mc_sha — r's HEAD,
+# short; mc_reset — r back at its pushed head, its worktree clean.
+mc_merge() { git -C "${GS}/wt-r" merge -q --no-edit origin/main > /dev/null 2>&1 || true; }
+mc_sha() { git -C "${GS}/wt-r" rev-parse --short=7 HEAD; }
+mc_reset() { git -C "${GS}/wt-r" reset -q --hard origin/story/r && git -C "${GS}/wt-r" clean -qfd; }
+MC_MAP_OK="${MC}: every plain path a scripts/test-map.tsv row names is in the tree, or is one origin/main maps and lacks too"
+MC_R_WHY="select-tests: no test to run: every commit since origin/story/r is a merge of origin/main that git made clean, with no change of your own: push it now and let CI's full run test it"
+gs_story r r.txt "r's line"
+mc_main 'echo "main line" > m_r.txt'
+mc_merge; m="$(mc_sha)"
+check "a clean merge of the base passes all three merge checks, then runs no test, as merge_only says" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: the dropped-lines check finds no line of origin/main dropped by merge ${m}" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}" "${MC_R_WHY}" "select-tests: nothing to run")|no shellcheck|no make|rc 0"
+# Main adds its own r.txt; r's merge conflicts there and keeps only r's line, dropping main's.
+mc_reset
+mc_main "echo \"main's r line\" > r.txt"
+mc_merge; echo "r's line" > "${GS}/wt-r/r.txt"; git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -q --no-edit
+m="$(mc_sha)"
+check "a merge that drops one of main's lines fails before the tests, naming the merge, the file and the line" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${m} r.txt: main's r line" \
+    "${MC}: merge ${m} dropped each line of origin/main above (<merge> <file>: <line>), and swarm.sh merge holds the PR for it: put each back" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}")|no shellcheck|no make|rc 1"
+printf '%s\n' "main's r line" "r's line" > "${GS}/wt-r/r.txt"; git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -qm "r puts main's line back"
+check "a later commit that puts the dropped line back passes the check, and the tests run" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: the dropped-lines check finds no line of origin/main dropped by merge ${m}" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}")|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+# Main adds scripts/r.sh, a file the shellcheck job checks, and r merges it clean.
+mc_main 'mkdir -p scripts && echo "echo r" > scripts/r.sh'
+mc_merge; m="$(mc_sha)"
+MC_DROP="^(${MC}: the dropped-lines|${MC_MAP_OK})"
+check "a shell file a merge brought in fails the run when shellcheck fails on it, printing its findings" \
+  "$(mc_run 'SC_FX_OUT=scripts/r.sh:1:6: note: Double quote to prevent globbing. [SC2086]' SC_FX_RC=1)" \
+  "$(printf '%s\n' "scripts/r.sh:1:6: note: Double quote to prevent globbing. [SC2086]" \
+    "${MC}: shellcheck fails on the shell files merge ${m} changed (scripts/r.sh): fix each finding above")|scripts/r.sh|no make|rc 1"
+check "a shell file shellcheck passes passes the check, naming the file" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: shellcheck passes on the shell files merge ${m} changed: scripts/r.sh" "${MC_R_WHY}" "select-tests: nothing to run")|scripts/r.sh|no make|rc 0"
+# Main adds old.txt and a map row for stale.txt, which no tree has; r merges that, adds its own row
+# for old.txt and pushes; then main deletes old.txt and r merges it clean. stale.txt is main's own.
+mc_reset
+mc_main "echo old > old.txt; printf 'stale.txt\\ttests/gs_fx_test.sh\\n' >> scripts/test-map.tsv"
+mc_merge
+{ printf 'old.txt\ttests/gs_fx_test.sh\n'; cat "${GS}/wt-r/scripts/test-map.tsv"; } > "${GS}/wt-r/map.new" && mv "${GS}/wt-r/map.new" "${GS}/wt-r/scripts/test-map.tsv"
+git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -qm "r maps old.txt" && git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+mc_main 'git rm -q old.txt'
+mc_merge
+MC_DROP="^${MC}: (the dropped-lines|merge [0-9a-f]+ changed no shell file)"
+check "a map row naming a file main's merge deleted fails, naming the row, and main's own row for a file it lacks does not" "$(mc_run X=1)" \
+  "${MC}: scripts/test-map.tsv:1 names old.txt, which the tree lacks: drop the row's path, or name the file that took its place|no shellcheck|no make|rc 1"
+printf 'new.txt\n' > "${GS}/wt-r/old.txt"
+check "with the row's file back, main's row for stale.txt alone passes the check" "$(mc_run X=1)" \
+  "${MC_MAP_OK}|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+rm -f "${GS}/wt-r/old.txt"
+MC_DROP=""
+git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+check "a merge origin's copy of the branch already has is not checked again" "$(mc_run X=1)" "|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+# shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
+check "AGENTS.md says --run runs the merge checks on a branch's merges of origin/main" \
+  "$(grep -c '^On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them' "${REPO}/AGENTS.md" || true)" 1
 # AGENTS.md's select-tests paragraph has the check as its own sentence: if it goes, this goes red.
 # shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
 check "AGENTS.md says --run builds the branch merged with each _go-siblings ref first" \
   "$(grep -c '^On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints' "${REPO}/AGENTS.md" || true)" 1
+# shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
+check "AGENTS.md says --run runs errcheck at go.yml's pinned version on a .go change" \
+  "$(grep -c '^On a branch that changes a `.go` file, `scripts/select-tests.sh --run` then runs errcheck over `./...` at the version `.github/workflows/go.yml` pins' "${REPO}/AGENTS.md" || true)" 1
 
 # The local limit: --run leaves a selection over SELECT_TESTS_LOCAL_LIMIT_PCT percent (50 by default) of the
 # tests/*_test.sh files to CI, prints the counts and the changed files that pulled in the most, and runs

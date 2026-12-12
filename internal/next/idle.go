@@ -65,8 +65,8 @@ var idleOfferSteps = []string{"gate", "done", "escalated", "release", "retro"}
 // under. Findings is findings.tsv's path (PROJECT_DIR/.swarm/findings.tsv).
 //
 // The funcs are the reads bash calls across bin/lib:
-//   - Idle is touches_rows.py --idle: the blocked and ready stories' idle: lines; an error when the
-//     script fails;
+//   - Idle is touches_rows.py --idle, now touchesrows.Idle: the blocked and ready stories' idle: lines
+//     and the active epics' order-only lines; an error when the read fails;
 //   - PlannableEpics is plannable_epics (ReadyDeps.PlannableEpics);
 //   - EpicHasStories is epic_has_stories <epic>: a story counts in it;
 //   - EpicReadyStory is epic_ready_story <epic> (ReadyDeps.EpicReadyStory);

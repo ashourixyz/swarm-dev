@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # diff_run_test.sh — tests/diff_run.sh, the differential run, on two copies of this tree at different
-# paths. (1) Every fixture on disk builds, and the copies compare clean, next's and status's
-# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs. (2) With copy b changed, the run exits 1 naming the fixture and stream
+# paths. (1) A fixed set of fixtures builds, and the copies compare clean on it, next's and status's
+# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs.
+# The set is usage, next and status, and the first fx_ function each tests/diff_fixtures_<area>.sh file
+# defines. The diff-run job (.github/workflows/diff-run.yml) runs every fixture, base against head, on
+# each PR, so this test does not run them all again. (2) With copy b changed, the run exits 1 naming the fixture and stream
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
@@ -20,6 +23,8 @@
 # (7) SHARD=i/N splits the fixtures round-robin: the shards together run each once.
 # (8) fx_test_running_lead compares clean when b's fixture starts a second or more after a's, and a PR
 # opened time one second off in b's code is still red.
+# (9) A fixture's build gets <root>/claude-config as CLAUDE_CONFIG_DIR, the caller's HOME and none of the
+# caller's SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR, on both trees.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -84,9 +89,23 @@ expect() {
   restore
 }
 
-# (1) Clean, on every fixture on disk, with the rows next and status log compared as masked.
+# (1) Clean, on a fixed set, with the rows next and status log compared as masked. The set is usage,
+# next and status, then the first fx_ function each tests/diff_fixtures_<area>.sh file defines at the
+# start of a line, in the files' sorted order; a file that defines none adds none. So one fixture of
+# each file builds and runs in these copies, which hold few of the other test files.
+clean_fx=(usage next status) picked=0
+for f in "${A}"/tests/diff_fixtures_*.sh; do
+  first="$(awk 'match($0, /^fx_[A-Za-z0-9_]+ *\(\)/) { s = substr($0, 4, RLENGTH - 3); sub(/[ (].*/, "", s); print s; exit }' "${f}")"
+  [[ -n "${first}" ]] || continue
+  picked=$((picked + 1))
+  [[ " ${clean_fx[*]} " == *" ${first} "* ]] || clean_fx+=("${first}")
+done
+if [[ ${picked} -gt 0 ]]; then ok "a first fixture picked from ${picked} fixture files"; else bad "a first fixture picked from each fixture file" "none picked from ${A}/tests"; fi
 KEEP="${ROOT}/keep"
-if run 0 --keep "${KEEP}" "${A}" "${B}" > "${ROOT}/why"; then ok "two copies compare clean"; else bad "two copies compare clean" "$(cat "${ROOT}/why")"; fi
+if run 0 --keep "${KEEP}" "${A}" "${B}" "${clean_fx[@]}" > "${ROOT}/why"; then ok "two copies compare clean"; else bad "two copies compare clean" "$(cat "${ROOT}/why")"; fi
+missed=""
+for fx in "${clean_fx[@]}"; do grep -qxF "same ${fx}" "${ROOT}/out" || missed+=" ${fx}"; done
+if [[ -z "${missed}" ]]; then ok "each of the set's ${#clean_fx[@]} fixtures ran"; else bad "each of the set's ${#clean_fx[@]} fixtures ran" "no 'same' line for:${missed}"; fi
 for fx in usage next status; do
   if grep -qxF "same ${fx}" "${ROOT}/out"; then ok "${fx} ran"; else bad "${fx} ran" "no 'same ${fx}' line"; fi
 done
@@ -297,8 +316,31 @@ if run 0 "${A}" "${B}" probe_lead_apart > "${ROOT}/why" && grep -qxF "same probe
   if [[ -n "$(opened a)" && -n "$(opened b)" && "$(opened a)" != "$(opened b)" ]]; then ok "fx_test_running_lead compares clean with its sides a second or more apart"
   else bad "fx_test_running_lead compares clean with its sides a second or more apart" "the sides did not start apart: opened '$(opened a)' and '$(opened b)'"; fi
 else bad "fx_test_running_lead compares clean with its sides a second or more apart" "$(cat "${ROOT}/why")"; fi
-mutate "${B}" bin/lib/lifecycle.sh 'int(opened.timestamp()))' 'int(opened.timestamp()) + 1)'
+# The opened second is the binary's (_open-story-prs), which both trees run, so b's open_story_prs wrapper adds the
+# second to each `+` row it hands on, as a later createdAt would.
+LEAD_LIST='  lead_exchange rows _open-story-prs "$(stories_fm repo)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" || return'
+# shellcheck disable=SC2016 # b's own bash expands the wrapper's variables
+mutate "${B}" bin/lib/lifecycle.sh "${LEAD_LIST}" "${LEAD_LIST}"'
+  local l o=""
+  [[ -z "${rows}" ]] || { while IFS= read -r l; do [[ "${l}" != "+ "* ]] || l="${l% *} $(( ${l##* } + 1 ))"; o+="${l}"$'"'"'\n'"'"'; done <<< "${rows%$'"'"'\n'"'"'}"; rows="${o}"; }'
 expect "fx_test_running_lead with b's PR opened a second later" test_running_lead "test_running_lead files;"
+
+# (9) A fixture's build runs with the command's CLAUDE_CONFIG_DIR and HOME and none of the caller's
+# SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR: if the build ran in the caller's environment, a build that captures state for the
+# command would read the real ~/.claude/projects or gh cache. Each side writes what it saw to
+# ${ROOT}/build-env.<a|b>, one value to a line.
+{ printf 'fx_probe_build_env() {\n  local side=b\n  [[ ! "${TREE}" -ef %q ]] || side=a\n' "${A}"
+  printf '  printf "%%s\\n" "${ROOT}/claude-config" "${CLAUDE_CONFIG_DIR:-}" "${HOME:-}" "${SWARM_GH_CACHE:-}" "${CLAUDE_PROJECTS_DIR:-}" > %q.${side}\n' "${ROOT}/build-env"
+  printf '  FX_CMD=(true)\n}\n'
+} >> "${A}/tests/diff_fixtures_probe.sh"
+if SWARM_GH_CACHE="${ROOT}/gh-cache" CLAUDE_PROJECTS_DIR="${ROOT}/projects" run 0 "${A}" "${B}" probe_build_env > "${ROOT}/why"; then
+  for side in a b; do
+    want_cfg="" cfg="" home="" cache="" projects=""
+    { read -r want_cfg; read -r cfg; read -r home; read -r cache; read -r projects; } < "${ROOT}/build-env.${side}" || true
+    if [[ -n "${want_cfg}" && "${cfg}" == "${want_cfg}" && "${home}" == "${HOME}" && -z "${cache}${projects}" ]]; then ok "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR (${side})"
+    else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR (${side})" "CLAUDE_CONFIG_DIR '${cfg}' (want '${want_cfg}'), HOME '${home}', SWARM_GH_CACHE '${cache}', CLAUDE_PROJECTS_DIR '${projects}'"; fi
+  done
+else bad "a fixture's build gets <root>/claude-config, the caller's HOME and no SWARM_GH_CACHE or CLAUDE_PROJECTS_DIR" "$(cat "${ROOT}/why")"; fi
 
 # The workflow's shard list is 1 to N, each once, N being the one its SHARD names.
 wf="${REPO}/.github/workflows/diff-run.yml"

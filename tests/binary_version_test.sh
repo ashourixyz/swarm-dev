@@ -55,6 +55,9 @@ RUN_PATH="${F}/bin:${TOOLS}:${PATH}"
 NOWHERE="file://${ROOT}/missing.json"   # SWARM_LATEST_URL that no lookup reaches
 W="${ROOT}/work"; mkdir -p "${W}"       # where each call runs: no project
 
+# INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
+# <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
+INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
 # copy <dir> — a copy of the plugin as an install leaves it: bin/, scripts/build.sh, .claude-plugin/,
 # go.mod, cmd/ and internal/, with no .git.
 copy() {
@@ -98,14 +101,14 @@ binary_line() {
 }
 
 # --- The gh stub serving the release: version fetches, installs and says nothing more.
-C1="${ROOT}/c1"; copy "${C1}"
+C1="${INSTALLS}/c1"; copy "${C1}"
 ver "${C1}"
 check "fetched: version prints only its line and exits 0" "swarm-dev ${VERSION}|0" "${out}${err}|${rc}"
 check "fetched: <copy>/swarm is the release, executable" "executable, same" "$(installed "${C1}")"
 
 # --- The gh stub failing the download, go a fail stub, no newer version: one more line, and exit 0.
 printf 'stub: could not reach github.com\n' > "${F}/stub/download.stderr"
-C2="${ROOT}/c2"; copy "${C2}"
+C2="${INSTALLS}/c2"; copy "${C2}"
 ver "${C2}"
 check "download fails: version still exits 0" "0" "${rc}"
 check "download fails: stdout is the version line alone" "swarm-dev ${VERSION}" "${out}"
@@ -127,7 +130,7 @@ rm -f "${F}/stub/download.stderr"
 OLD="${ROOT}/old/swarm-dev/0.30.0/bin/gh-shim"; mkdir -p "${OLD}"
 printf '#!/bin/sh\necho "$*" >> "%s/shim.log"\nexit 1\n' "${ROOT}" > "${OLD}/gh"; chmod +x "${OLD}/gh"
 rm -f "${F}/log/gh"
-C3="${ROOT}/c3"; copy "${C3}"
+C3="${INSTALLS}/c3"; copy "${C3}"
 ver "${C3}" PATH="${OLD}:${RUN_PATH}"
 check "old gh-shim first: version exits 0 and installs the release" "0|executable, same" "${rc}|$(installed "${C3}")"
 check "old gh-shim first: the shim logs no call" "" "$(cat "${ROOT}/shim.log" 2>/dev/null || true)"

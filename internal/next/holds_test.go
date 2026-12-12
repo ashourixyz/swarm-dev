@@ -17,6 +17,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/hold"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -329,6 +330,65 @@ func TestReviewStories(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("merge = %s: ReviewStories %q, want %q", merge, got, want)
+		}
+	}
+}
+
+// TestWorkLeftLeadHold checks AgentWorkLeft and AgentWorkCount leave out a story under the lead's hold
+// (swarm.sh hold --lead) until hold --release, on record.sh's board with three epics more. w-lh's only
+// story is a ready one; w-lh-chain has a ready story and a story blocked on it; w-lh-blocked has a
+// blocked story whose depends_on is an agent's ready story in another epic. A count of 0 exits
+// agent_work_left nonzero, so reported_lines prints no reported: line and the drive starts no
+// conductor. If workLeft counts a held ready story, a held blocked one, or one blocked only on a held
+// ready story, the held rows go red and the epic's conductor restarts for ever. If a conductor's own
+// hold line lifts the lead's hold, or the release does not, the later rows go red.
+func TestWorkLeftLeadHold(t *testing.T) {
+	d := holdsTestProject(t)
+	board := d.Graph.Reader.Board
+	for name, fm := range map[string]string{
+		"lh-1": "status: ready\nkind: code\nepic: w-lh",
+		"lc-1": "status: ready\nkind: code\nepic: w-lh-chain",
+		"lc-2": "status: blocked\nkind: code\nepic: w-lh-chain\ndepends_on: [lc-1]",
+		"lb-0": "status: ready\nkind: code\nepic: w-lh-dep",
+		"lb-1": "status: blocked\nkind: code\nepic: w-lh-blocked\ndepends_on: [lb-0]",
+	} {
+		if err := os.WriteFile(board+"/stories/"+name+".md", []byte("---\n"+fm+"\n---\n\n# "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := d.Graph.Reader.ProjectDir + holdEventsLog
+	base, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := func(slug, outcome string) string {
+		return "2026-12-02T00:00:01Z\thold\t" + slug + "\t-\t" + outcome + "\n"
+	}
+	held := line("lh-1", hold.LeadOutcome("waits on the user")) + line("lc-1", hold.LeadOutcome("x")) +
+		line("lb-1", hold.LeadOutcome("y"))
+	for _, c := range []struct {
+		name, events string
+		want         map[string]int
+	}{
+		{"no hold", "", map[string]int{"w-lh": 1, "w-lh-chain": 2, "w-lh-blocked": 1}},
+		{"lead holds", held, map[string]int{"w-lh": 0, "w-lh-chain": 0, "w-lh-blocked": 0}},
+		{"a conductor's hold line after the lead's", held + line("lh-1", "ok (not startable)"),
+			map[string]int{"w-lh": 0, "w-lh-chain": 0, "w-lh-blocked": 0}},
+		{"released", held + line("lh-1", hold.Released) + line("lc-1", hold.Released) + line("lb-1", hold.Released),
+			map[string]int{"w-lh": 1, "w-lh-chain": 2, "w-lh-blocked": 1}},
+	} {
+		if err := os.WriteFile(log, append(slices.Clone(base), c.events...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for epic, want := range c.want {
+			n, err := d.AgentWorkCount(epic)
+			left, lerr := d.AgentWorkLeft(epic)
+			if err != nil || lerr != nil {
+				t.Errorf("%s: %s: %v %v", c.name, epic, err, lerr)
+			}
+			if n != want || left != (want > 0) {
+				t.Errorf("%s: %s: AgentWorkCount %d, AgentWorkLeft %v, want %d", c.name, epic, n, left, want)
+			}
 		}
 	}
 }

@@ -213,6 +213,22 @@ The
 line stays quiet when a word of the story's `needs:` line is the dependency's slug, so
 `needs: <dep> (its --flag)` keeps a dependency the check calls over-broad. The lead
 either drops the dependency or names it in `needs:` (step 1 of `/swarm-dev:swarm`).
+The line comes only when dropping the dependency would leave the story nothing open to wait on.
+A story that also waits on an open epic (in its own `depends_on` or its epic's), on a hand step, or on a dependency the check keeps gets no line, since dropping one dependency would start nothing.
+So does a story under `swarm.sh hold --lead`, or one whose `stacked_on` parent still holds it.
+A story that can drop several dependencies together gets one line naming them all: `idle: <story> waits on <a>, <b> but shares no touches part with them and needs nothing from them`.
+
+**`next`'s idle epic-order line.** `next` also prints `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`.
+It comes for an active epic and an open epic `<dep>` in its `depends_on`, less its `parent:`.
+No story of the epic that is not done may share a touches part with a story of `<dep>` that is not done, compared as the line above compares them.
+Each of those stories an agent builds must have `touches`, or the check cannot tell, and there is no line.
+No `needs:` line of the epic's stories may name `<dep>` or a story of it.
+`<n>` counts only the stories that would start: blocked, of a kind an agent builds, with no `held_by:`, no `swarm.sh hold --lead`, and nothing else open in their own `depends_on`, their `stacked_on` or the epic's; with none there is no line.
+A story in review in the epic's `depends_on` counts as open there, since `unblock` stacks only on a story's own dependencies.
+A split `<dep>` gets no line, since its stories sit in its child epics, which the check does not read.
+Nor does a `<dep>` with no story left open that an agent builds: one not planned yet, or one left with only an `after:` lead story, which `unblock` counts closed.
+A story in review counts as not holding a story's own `depends_on` only when both are in the same repo, since `unblock` stacks only there.
+The lead drops `<dep>` from the epic's `depends_on` and from each story's that names it, in one board PR, or names `<dep>` in a story's `needs:` line, which silences the line (step 1 of `/swarm-dev:swarm`).
 
 **`next`'s idle ready line.** `next` also prints `idle: <story> is ready with no build, exit: <exit>`
 for a story it would build (`status: ready`, a kind an agent builds, no `held_by:`, and no epic or an
@@ -1115,6 +1131,35 @@ and `make test` then exits 2 with make's own error line after it. `init` copies 
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
 
+**Draft PRs.** A builder opens its story PR as a draft (`gh pr create --draft`), so nobody can merge it before its review passes.
+Where the repo does not support draft PRs, it opens the PR without `--draft`.
+With `codex = off` or `builder_codex = off`, the PR opens ready instead: the repo's review bot is then its only second look, and a bot may skip a draft.
+CI runs on a draft as on any other PR, and `watch`, `wait --lead` and the `queued:` lines read a draft like any other PR.
+When the review passes, the review agent runs `swarm.sh _pr-ready <slug> <PR URL>` before `swarm.sh review` hands the PR on.
+`_pr-ready` marks the PR ready for review when `.swarm/reviews/<slug>.md` passes the PR's head with nothing to fix and the PR is an open draft.
+A head that `swarm.sh merge` or `review --head` made by merging the base into the passed head counts as passed, as the `base-merged` and `base-accepted` lines in `events.tsv` record.
+A round with findings writes them to the round file, not the findings file, so the PR stays a draft.
+`_pr-ready` never turns a PR back into a draft, and leaves a PR that is not a draft as it is.
+When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
+When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
+Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
+When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
+Exit 1 means the findings file is missing, unreadable or no pass, or the PR is not open: the agent hands nothing on and sends its conductor a stop note.
+Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
+`swarm.sh merge` marks a draft ready itself once its checks have passed, since `gh pr merge` refuses a draft.
+It then stops, and the merge comes in its next run ([reference-merging.md § Merging](reference-merging.md#merging)).
+Board PRs are not story PRs, and still open ready.
+A workflow whose `pull_request` trigger lists `ready_for_review` runs again on the head when the PR is marked ready.
+So a review agent that marked its PR ready waits on `wait-pr --head` before it merges, and when `swarm.sh merge` refuses the head as not green, it waits the same way and runs the merge once more.
+When merge stops after it marked a draft itself, the agent runs the `wait-pr` that merge's line names, on the head it names, and then the merge once more.
+A run that GitHub starts only after that wait has ended is not waited on, so keep such a check required on the base: GitHub then holds the merge until it passes.
+A workflow that skips draft PRs (`if: github.event.pull_request.draft == false`) runs nothing before the review, and a skipped check counts as passed, so drop that skip in a project the swarm builds.
+
+**Mutation proofs.** A builder proves each new or changed test can fail: it breaks what the test guards, sees it go red, and pastes the test's FAIL line into the PR body.
+Before `gh pr create`, and before each push that adds a test, its brief has it write the PR body to a file and run `swarm.sh fail-lines <body-file>` in its worktree.
+fail-lines runs the check `swarm.sh findings` runs once the PR is open ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
+So a missing FAIL line is fixed before the review round, not found in it.
+
 **The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
 A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
 The match ignores case, and "author" does not count as auth.
@@ -1156,6 +1201,18 @@ Start a fresh conductor for one epic.
 `watch --backlog` follows their PRs.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
+**`swarm.sh fail-lines <body-file>`**
+Check, before the PR opens, that the PR body in `<body-file>` has a FAIL line for each new test in the worktree.
+It reads the diff from the merge base of `HEAD` and `origin/<base>` to the working tree, and counts each untracked test file git does not ignore as new.
+It reads each stacked parent the body names after `Merge after` as findings does: from the parent's base to the merge base of its head and `HEAD`, so a parent's own tests need no line.
+It asks gh for each parent's base and head, and fetches the base and, when the clone lacks the head, the parent PR's `refs/pull/<n>/head`, which stays after GitHub deletes a merged branch.
+So the story's branch need not be pushed yet.
+It prints findings' `rules-unchecked` line for each test with no FAIL line, naming `<PR URL>` for the PR, and exits 1.
+With none it prints nothing and exits 0.
+A parent gh or git cannot read prints `FAIL lines: stacked parent <PR URL> not read (<the call> failed), so its new tests count as this PR's`.
+A body file, checkout, base or diff it cannot read exits 2 with one line.
+It changes no file: its fetches update only origin's refs.
+
 **`swarm.sh next`**
 Print the next step, and why on the lines after it.
 Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
@@ -1165,9 +1222,10 @@ For a conductor that herdr reads done or idle with only its own `swarm.sh` waits
 Its reads of herdr, gh and Claude Code's session list share 30 s, counted from when it starts reading (`SWARM_REPORT_SECONDS`), the reads that decide a conductor start included.
 It reads herdr's agent list once and answers every later agent list from it.
 A read still running at that point is cut, the step is worked out without it, and a `skipped (over 30 s): <reads>` line after the step names each cut read, such as `herdr agent list`, `gh pr list` or `ci_gate age`.
-The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then each repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest read.
+The reads it makes once per repo for its `queued:` lines (each repo's `gh repo view` of its origin, then that repo's `gh pr list`) run all at once, through the binary's `_report-reads` entry, while the lines are worked out, so a board of many repos waits about as long as its slowest repo.
 A repo whose name `.swarm/repo-names` keeps for its origin URL has no `gh repo view` among them, as under `swarm.sh watch`.
 It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of your own PRs behind the `unlisted:` lines too, and a `next` within that time takes it from there and asks GitHub nothing for that repo, even past its deadline.
+A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
 A cut read can change the step.

@@ -85,6 +85,8 @@ step_body python3 awk sed perl curl
 pr_lines_body python3 awk sed perl curl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
+stop_lines_body python3 awk sed perl curl
+plan_lines_body python3 awk sed perl curl
 test_running_body python3
 login_expired_body python3
 bg_running_body python3
@@ -136,3 +138,14 @@ reader_graph_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
+open_story_prs_body python3 awk sed perl curl
+lead_bases_body python3 awk sed perl curl
+lead_nwo_body python3 awk sed perl curl
+lead_events_body python3 awk sed perl curl
+lead_merged_body python3 awk sed perl curl
+heads_green_body python3 awk sed perl curl
+lead_heads_body python3 awk sed perl curl
+no_agent_lines_body python3 awk sed perl curl
+unsent_lines_body python3 awk sed perl curl
+review_lines_body python3 awk sed perl curl
+lead_agent_lines_body python3 awk sed perl curl

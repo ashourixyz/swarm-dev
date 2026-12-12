@@ -112,7 +112,7 @@ func (r *droppedRepo) octopus() string {
 // test's scan shows it; a run that errs ends the test.
 func droppedOutput(t *testing.T, repo iface.Repo, args ...string) string {
 	t.Helper()
-	got, err := Dropped(repo, args)
+	got, err := Dropped(DroppedDeps{Repo: repo}, args)
 	if err != nil {
 		t.Fatalf("Dropped(%q): %v", args, err)
 	}
@@ -403,7 +403,7 @@ func TestDroppedCheckUnreadableRange(t *testing.T) {
 // If the arguments were read in any other way, these would not stop with the usage line before any
 // git call. The line is spelled out, not taken from droppedUsage, so a change to its text goes red.
 func TestDroppedCheckUsage(t *testing.T) {
-	const usage = "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [<merge sha>...]"
+	const usage = "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]"
 	for _, c := range []struct {
 		name string
 		args []string
@@ -416,6 +416,11 @@ func TestDroppedCheckUsage(t *testing.T) {
 		{"a --merged of three parts", []string{"repo", "main", "pr", "--merged", "abc:def:0"}},
 		{"an --own with nothing after it", []string{"repo", "main", "pr", "--own"}},
 		{"an --own with an empty path", []string{"repo", "main", "pr", "--own", ""}},
+		{"a --pr with nothing after it", []string{"repo", "main", "pr", "--pr"}},
+		{"a --pr that is a flag", []string{"repo", "main", "pr", "--pr", "--repo"}},
+		{"a --pr of another host", []string{"repo", "main", "pr", "--pr", "https://example.com/o/r/pull/7"}},
+		{"a --pr with words after its URL", []string{"repo", "main", "pr", "--pr", "https://github.com/o/r/pull/7 x"}},
+		{"a --pr naming an issue", []string{"repo", "main", "pr", "--pr", "https://github.com/o/r/issues/7"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := &droppedRecorder{}
@@ -436,7 +441,7 @@ func TestDroppedCheckNotUTF8(t *testing.T) {
 	r.conflict()
 	r.resolve("main", "f", droppedF("three-pr", "three-main"))
 	t.Run("an --own path", func(t *testing.T) {
-		if got, err := Dropped(git.Repo{}, []string{r.dir, "main", "pr", "--own", "s\xff"}); err == nil {
+		if got, err := Dropped(DroppedDeps{Repo: git.Repo{}}, []string{r.dir, "main", "pr", "--own", "s\xff"}); err == nil {
 			t.Errorf("an --own path that is not UTF-8: got %+v, want an error", got)
 		}
 	})
@@ -446,7 +451,7 @@ func TestDroppedCheckNotUTF8(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("a base a file is read at", func(t *testing.T) {
-		if got, err := Dropped(git.Repo{}, []string{r.dir, "ma\xffin", "pr"}); err == nil {
+		if got, err := Dropped(DroppedDeps{Repo: git.Repo{}}, []string{r.dir, "ma\xffin", "pr"}); err == nil {
 			t.Errorf("a base that is not UTF-8, which a file is read at: got %+v, want an error", got)
 		}
 	})

@@ -462,7 +462,8 @@ check "with no parent read, every new test is the PR's own" \
   "$(unchecked)"
 
 # The brief's text as mutation_rule prints it, and AGENTS.md's mutation paragraph on one line.
-rule="$(eval "$(sed -n '/^mutation_rule() {/,/^}/p' "${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)"; mutation_rule)"
+# SWARM_HOME is the plugin's root, which the rule names swarm.sh under.
+rule="$(export SWARM_HOME=/plugin; eval "$(sed -n '/^mutation_rule() {/,/^}/p' "${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)"; mutation_rule)"
 agents_para="$(sed -n '/^- Prove a mutation/,/^$/p' "$(dirname "${SWARM}")/../AGENTS.md" | tr '\n' ' ' | tr -s ' ')"
 has_text() { grep -qF "$1" <<< "$2" && echo yes || echo no; }
 check "mutation_rule tells builders to paste each test's FAIL line into the PR body" "yes|yes" \
@@ -470,6 +471,9 @@ check "mutation_rule tells builders to paste each test's FAIL line into the PR b
 # #695: a proof in place after the PR opens left the worktree dirty and review-agent refused it.
 check "mutation_rule: in place with cp before the PR opens, on a copy without .git after it" "yes|yes|yes" \
   "$(has_text "Before the PR opens, do it in place: back up the file you fixed with cp" "${rule}")|$(has_text "After the PR opens, prove it on a copy of the worktree without .git, never in place" "${rule}")|$(has_text "Make the copy in a new directory outside the worktree" "${rule}")"
+# If the brief stops naming fail-lines, a missing FAIL line is found only in the PR's review round.
+check "mutation_rule says to run fail-lines on the body file before gh pr create and each push that adds a test" "yes" \
+  "$(has_text "Before \`gh pr create\`, and before each push that adds a test, write the PR body to a file, run \`/plugin/bin/swarm.sh fail-lines <body-file>\` in the worktree and fix every line it prints" "${rule}")"
 check "mutation_rule says to push what is ready and put further points in the PR body" "yes" \
   "$(has_text "Push what is ready, and put further points in the PR body" "${rule}")"
 check "AGENTS.md's mutation paragraph has the same before/after split and the push line" "yes|yes|yes|yes" \

@@ -20,9 +20,10 @@
   },
   {
     "name": "blocked-shares-a-part",
-    "why": "if Idle stopped comparing touches parts, the dependency that shares lib.go's Foo would get a line",
+    "why": "if Idle stopped comparing touches parts, a2, whose dependency b shares lib.go's Foo, would get a line",
     "stories": [
-      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c]", "touches: [lib.go:Foo]"]},
+      {"slug": "a", "front": ["status: blocked", "depends_on: [c]", "touches: [lib.go:Foo]"]},
+      {"slug": "a2", "front": ["status: blocked", "depends_on: [b]", "touches: [lib.go:Foo]"]},
       {"slug": "b", "front": ["status: blocked", "touches: [lib.go:Foo bar]"]},
       {"slug": "c", "front": ["status: blocked", "touches: [lib.go:Baz]"]}
     ],
@@ -30,31 +31,128 @@
   },
   {
     "name": "blocked-dependency-in-needs",
-    "why": "if Idle ignored needs:, b (named as b's) and c (named as c.) would get lines",
+    "why": "if Idle ignored needs:, a, which needs b (named as b's) and c (named as c.), would get a line",
     "stories": [
-      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c, d]", "needs: b's API, and c.", "touches: [x.go]"]},
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c]", "needs: b's API, and c.", "touches: [x.go]"]},
+      {"slug": "a2", "front": ["status: blocked", "depends_on: [d]", "touches: [x.go]"]},
       {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 5},
       {"slug": "c", "front": ["status: ready", "touches: [z.go]"], "age": 5},
       {"slug": "d", "front": ["status: ready", "touches: [w.go]"], "age": 5}
     ],
-    "want": ["idle: a waits on d but shares no touches part with it and needs nothing from it"]
+    "want": ["idle: a2 waits on d but shares no touches part with it and needs nothing from it"]
   },
   {
     "name": "blocked-filters",
-    "why": "if a lead story, a held one, one with no touches, or a dependency no agent builds, has no touches or is off the board got a line, this goes red",
+    "why": "if a lead story, a held one, one under a lead hold, one with no touches, or one that also waits on a dependency no agent builds, one with no touches or a stacked_on parent got a line, or a dependency off the board held one back, this goes red",
     "kinds": ["code", "docs"],
     "stories": [
       {"slug": "lead1", "front": ["status: blocked", "kind: lead", "depends_on: [free]", "touches: [x.go]"]},
       {"slug": "held1", "front": ["status: blocked", "held_by: review-x", "depends_on: [free]", "touches: [x.go]"]},
+      {"slug": "paused1", "front": ["status: blocked", "depends_on: [free]", "touches: [x.go]"]},
+      {"slug": "stack1", "front": ["status: blocked", "depends_on: [free]", "touches: [x.go]"], "state": ["stacked_on: nodep"]},
       {"slug": "bare1", "front": ["status: blocked", "depends_on: [free]"]},
       {"slug": "chore1", "front": ["status: blocked", "kind: chore", "depends_on: [free]", "touches: [x.go]"]},
-      {"slug": "docs1", "front": ["status: blocked", "kind: docs", "depends_on: [free, leaddep, nodep, gone, chore2]", "touches: [x.go]"]},
+      {"slug": "docs1", "front": ["status: blocked", "kind: docs", "depends_on: [free, gone]", "touches: [x.go]"]},
+      {"slug": "docs2", "front": ["status: blocked", "kind: docs", "depends_on: [free, leaddep]", "touches: [x.go]"]},
+      {"slug": "docs3", "front": ["status: blocked", "kind: docs", "depends_on: [free, nodep]", "touches: [x.go]"]},
+      {"slug": "docs4", "front": ["status: blocked", "kind: docs", "depends_on: [free, chore2]", "touches: [x.go]"]},
       {"slug": "free", "front": ["status: ready", "touches: [y.go]"], "age": 5},
       {"slug": "leaddep", "front": ["status: ready", "kind: lead", "touches: [y.go]"], "age": 5},
       {"slug": "nodep", "front": ["status: ready"], "age": 5},
       {"slug": "chore2", "front": ["status: ready", "kind: chore", "touches: [y.go]"], "age": 5}
     ],
+    "events": [[-5, "hold", "paused1", "lead", "lead (the user's call)"]],
     "want": ["idle: docs1 waits on free but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "blocked-drops-together",
+    "why": "if Idle went back to one line per dependency, or named only one of the two a must drop together, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, c]", "touches: [x.go]"]},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 5},
+      {"slug": "c", "front": ["status: blocked", "touches: [z.go]"]}
+    ],
+    "want": ["idle: a waits on b, c but shares no touches part with them and needs nothing from them"]
+  },
+  {
+    "name": "blocked-also-waits-on-an-epic",
+    "why": "if a story that also waits on an open epic (its own depends_on's or its epic's) or on a hand step got a waits-on line, which would start nothing, or a done epic still held one back, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: blocked", "depends_on: [b, ep]", "touches: [x.go]"]},
+      {"slug": "a2", "front": ["status: blocked", "epic: e1", "depends_on: [b]", "touches: [x.go]"]},
+      {"slug": "a3", "front": ["status: blocked", "depends_on: [b, operator:x]", "touches: [x.go]"]},
+      {"slug": "a4", "front": ["status: blocked", "depends_on: [b, old]", "touches: [x.go]"]},
+      {"slug": "b", "front": ["status: ready", "touches: [y.go]"], "age": 5}
+    ],
+    "epics": [
+      {"slug": "e1", "front": ["status: active", "depends_on: [ep]"]},
+      {"slug": "ep", "front": ["status: active"]},
+      {"slug": "old", "front": ["status: done"]}
+    ],
+    "want": ["idle: a4 waits on b but shares no touches part with it and needs nothing from it"]
+  },
+  {
+    "name": "epic-order-only",
+    "why": "if an active epic whose stories wait on an epic only for order lost its line, or the line counted a story another dependency still holds (s3), one not blocked (s4), one whose stacked_on parent still holds it (s5), one under a lead hold (s6), one held by a story in review in another repo, which unblock cannot stack on (s7), or a lead story (l1), or a done story of the dependency (d2) was read as a clash, or a # comment on parent: dropped a real dependency (pc), this goes red",
+    "stories": [
+      {"slug": "s1", "front": ["status: blocked", "epic: e1", "touches: [x.go]"]},
+      {"slug": "s2", "front": ["status: blocked", "epic: e1", "depends_on: [e0]", "touches: [z.go]"]},
+      {"slug": "s3", "front": ["status: blocked", "epic: e1", "depends_on: [s1]", "touches: [w.go]"]},
+      {"slug": "s4", "front": ["status: ready", "epic: e1", "touches: [v.go]"], "age": 5},
+      {"slug": "s5", "front": ["status: blocked", "epic: e1", "touches: [u.go]"], "state": ["stacked_on: s3"]},
+      {"slug": "s6", "front": ["status: blocked", "epic: e1", "touches: [t.go]"]},
+      {"slug": "s7", "front": ["status: blocked", "epic: e1", "depends_on: [rx]", "touches: [r.go]"]},
+      {"slug": "rx", "front": ["status: review", "repo: other", "touches: [r.go]"]},
+      {"slug": "pcs", "front": ["status: blocked", "epic: pc", "touches: [q.go]"]},
+      {"slug": "l1", "front": ["status: blocked", "epic: e1", "kind: lead"]},
+      {"slug": "d1", "front": ["status: ready", "epic: e0", "touches: [y.go]"], "age": 5},
+      {"slug": "d2", "front": ["status: done", "epic: e0", "touches: [x.go]"]}
+    ],
+    "epics": [
+      {"slug": "e0", "front": ["status: active"]},
+      {"slug": "e1", "front": ["status: active", "depends_on: [e0]"]},
+      {"slug": "px", "front": ["status: active"]},
+      {"slug": "pc", "front": ["status: active", "parent: px # after e0", "depends_on: [px, e0]"]}
+    ],
+    "events": [[-5, "hold", "s6", "lead", "lead (the user's call)"]],
+    "want": [
+      "idle: epic e1 waits on epic e0 for order only: 2 stories share no touches part with it and need nothing from it, exit: drop e0 from the epic's and those stories' depends_on in a board PR",
+      "idle: epic pc waits on epic e0 for order only: 1 stories share no touches part with it and need nothing from it, exit: drop e0 from the epic's and those stories' depends_on in a board PR"
+    ]
+  },
+  {
+    "name": "epic-order-clash-or-needs",
+    "why": "if a clash with a story of the dependency (c1), a needs: naming the dependency (n1) or a story of it (n2), an epic that is not active (dr), a second open dependency (two), a story in review in the epic's depends_on (rv, which unblock does not stack on there) a split dependency, whose stories its child epics hold (sx), or a dependency with no story an agent builds left open, as when only its after: lead story is (lx), left an order-only line, this goes red",
+    "stories": [
+      {"slug": "p1", "front": ["status: ready", "epic: p", "touches: [y.go]"], "age": 5},
+      {"slug": "c1s", "front": ["status: blocked", "epic: c1", "touches: [y.go]"]},
+      {"slug": "n1s", "front": ["status: blocked", "epic: n1", "needs: p's readers.", "touches: [x.go]"]},
+      {"slug": "n2s", "front": ["status: blocked", "epic: n2", "needs: p1.", "touches: [x.go]"]},
+      {"slug": "drs", "front": ["status: blocked", "epic: dr", "touches: [x.go]"]},
+      {"slug": "twos", "front": ["status: blocked", "epic: two", "touches: [x.go]"]},
+      {"slug": "rs", "front": ["status: review", "touches: [q.go]"]},
+      {"slug": "rvs", "front": ["status: blocked", "epic: rv", "touches: [x.go]"]},
+      {"slug": "spc1", "front": ["status: ready", "epic: spc", "touches: [s.go]"], "age": 5},
+      {"slug": "sxs", "front": ["status: blocked", "epic: sx", "touches: [s.go]"]},
+      {"slug": "lo1", "front": ["status: blocked", "epic: lo", "kind: lead", "after: lo"]},
+      {"slug": "lxs", "front": ["status: blocked", "epic: lx", "touches: [x.go]"]}
+    ],
+    "epics": [
+      {"slug": "p", "front": ["status: active"]},
+      {"slug": "q", "front": ["status: active"]},
+      {"slug": "c1", "front": ["status: active", "depends_on: [p]"]},
+      {"slug": "n1", "front": ["status: active", "depends_on: [p]"]},
+      {"slug": "n2", "front": ["status: active", "depends_on: [p]"]},
+      {"slug": "dr", "front": ["status: draft", "depends_on: [p]"]},
+      {"slug": "two", "front": ["status: active", "depends_on: [p, q]"]},
+      {"slug": "rv", "front": ["status: active", "depends_on: [p, rs]"]},
+      {"slug": "sp", "front": ["status: split"]},
+      {"slug": "spc", "front": ["status: active", "parent: sp"]},
+      {"slug": "sx", "front": ["status: active", "depends_on: [sp]"]},
+      {"slug": "lo", "front": ["status: active"]},
+      {"slug": "lx", "front": ["status: active", "depends_on: [lo]"]}
+    ],
+    "want": []
   },
   {
     "name": "ready-under-and-past-queue",

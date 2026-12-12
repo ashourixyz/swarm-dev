@@ -1,0 +1,1 @@
+Nothing: it reads the checkout, origin and gh; its fetches update only origin's refs.

@@ -1,0 +1,9 @@
+now 1800000000
+backlog conduct-backlog-x
+row a1 p1 idle:1000
+row conduct-backlog-x p2 idle:1000
+row a3 p3 idle:1000
+busy a1 1
+busy conduct-backlog-x 1
+read p3 scr-clear
+kind scr-clear -

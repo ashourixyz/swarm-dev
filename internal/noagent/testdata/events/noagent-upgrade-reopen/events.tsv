@@ -1,0 +1,6 @@
+2026-12-01T10:00:01Z	story	s1	-	ok
+2026-12-01T10:00:02Z	reconcile	s1	-	ok (reopened)
+2026-12-01T10:00:03Z	upgrade	e1	-	ok
+2026-12-01T10:00:04Z	story	s2	-	ok
+2026-12-01T10:00:05Z	close	s2	-	ok
+2026-12-01T10:00:06Z	upgrade	-	-	ok

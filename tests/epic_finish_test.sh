@@ -47,7 +47,7 @@ case "$1 $2" in
   "pr view")
     st="$(cat "${FX}/state.${3##*/}" 2>/dev/null || cat "${FX}/state")"
     q=""; prev=""; for a in "$@"; do [ "${prev}" != -q ] || q="${a}"; prev="${a}"; done
-    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isCrossRepository":false}\n' \
+    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":%s,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isCrossRepository":false,"isDraft":false}\n' \
       "${st}" "$(cat "${FX}/head")" "$(cat "${FX}/mergecommit")" "$(cat "${FX}/nfiles")")"
     if [ -n "${q}" ]; then printf '%s\n' "${out}" | jq -r "${q}"; else printf '%s\n' "${out}"; fi ;;
   "pr merge")
@@ -125,7 +125,7 @@ fresh() {
   page "${FX}/${H1}.checks" check_runs "$(run test completed success)"; page "${FX}/${H1}.status" statuses
   page "${FX}/${M}.checks" check_runs "$(run test completed success)"; page "${FX}/${M}.status" statuses
   echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' > "${FX}/workflows"; echo '[]' > "${FX}/workflows.${H1}"
-  printf 'name: ci\non:\n  pull_request:\n    types: [opened]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
+  printf 'name: ci\non:\n  pull_request:\n    types: [closed]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
   page "${FX}/${M}.runs" workflow_runs "$(run ci completed success "${M}")"
   item s "status: review" "prs: ${URL}"
 }

@@ -112,7 +112,7 @@ SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/cont
 SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
 SWARM_STALL_READS	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_START_TRY	handoff	bin/lib/build.sh bin/lib/lifecycle.sh
-SWARM_STOP_GRACE	setting	bin/lib/lifecycle.sh
+SWARM_STOP_GRACE	setting	cmd/swarm/lead_plans.go
 SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh
 SWARM_STUCK_MINUTES	setting	bin/lib/lifecycle.sh

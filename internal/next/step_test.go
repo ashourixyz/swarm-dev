@@ -229,3 +229,98 @@ func stepTestRows(t *testing.T, name string) [][]string {
 	}
 	return rows
 }
+
+// TestStepReleaseBehindWait checks that a conductor's wait still names a due release or retro: while
+// any conductor works the step is its wait, and the release arm after it never ran, so a due release
+// waited for days. Each case builds a TestRelease fixture, runs the real release arm on it, and hands
+// that answer to Step under a working conductor. If the wait skips the release arm, the minor and
+// patch cases lose their also: line and go red; if it names the arm's step as the step, or prints an
+// also: line with nothing due, the wait and nothing-due cases go red.
+func TestStepReleaseBehindWait(t *testing.T) {
+	releaseTestUnsetGit(t)
+	cases, _ := releaseTestRead(t, false)
+	board := filepath.Join(t.TempDir(), stepTestBoard)
+	readyTestCopy(t, filepath.Join(stepTestDir, stepTestBoard), board)
+	const (
+		wait  = "wait conduct-e"
+		why   = "the conductor conduct-e is still working (it has not written its report)"
+		stuck = "stuck: the conductor conduct-e stopped on an API error; swarm.sh wait --until-report conduct-e resumes it"
+		lead  = "also: lead l1 blocks s1"
+	)
+	for _, tc := range []struct {
+		fixture, stop, prefix, held string
+	}{
+		{fixture: "a minor with no retro", prefix: "also: retro v1.3.0: origin/main has 1 commit(s) since v1.2.0"},
+		{fixture: "a patch", prefix: "also: release: origin/main has 1 commit(s) since v1.2.0"},
+		{fixture: "a minor with no retro", stop: stepStuck, prefix: "also: retro v1.3.0: "},
+		{fixture: "nothing since the tag"},
+		{fixture: "a held stage with no patch", held: "release-held: v1.3.0, open epics: e1, patches only"},
+	} {
+		name := tc.fixture
+		if tc.stop != "" {
+			name += ", " + tc.stop
+		}
+		t.Run(name, func(t *testing.T) {
+			i := slices.IndexFunc(cases, func(c releaseTestCase) bool { return c.Name == tc.fixture })
+			if i < 0 {
+				t.Fatalf("no release case %q", tc.fixture)
+			}
+			got := Release(releaseTestBuild(t, t.TempDir(), cases[i]).deps(nil))
+			c := stepTestCase{"herdr": stepTestSet, "conductors": "conduct-e", "stop": tc.stop, "leads": lead}
+			d := stepTestDeps(board, c)
+			d.Release = func() ([]string, string, error) { return got.Lines, got.Held, nil }
+			res, err := Step(d)
+			if err != nil || res.Errs != nil {
+				t.Fatalf("error %v, errs %v", err, res.Errs)
+			}
+			want := []string{wait, why}
+			if tc.stop != "" {
+				want = []string{wait, stuck}
+			}
+			if tc.prefix != "" {
+				want = append(want, stepAlso+strings.Join(got.Lines, stepAlsoJoin))
+				if !strings.HasPrefix(want[len(want)-1], tc.prefix) {
+					t.Fatalf("the release arm gave %q, want a line starting %q", got.Lines, tc.prefix)
+				}
+			}
+			if tc.stop == "" {
+				want = append(want, lead)
+			}
+			if !slices.Equal(res.Lines, want) {
+				t.Errorf("printed\n%s\nwant\n%s", strings.Join(res.Lines, "\n"), strings.Join(want, "\n"))
+			}
+			if !strings.HasPrefix(res.Held, tc.held) || (tc.held == "") != (res.Held == "") {
+				t.Errorf("release-held: line %q, want one starting %q", res.Held, tc.held)
+			}
+		})
+	}
+	t.Run("a failed release read", func(t *testing.T) { stepTestReleaseFailed(t, board) })
+	t.Run("a plan-epic while a conductor works", func(t *testing.T) { stepTestReleasePlan(t, board) })
+}
+
+// stepTestReleaseFailed checks that a release read that fails under a conductor's wait never hides the
+// wait: Report prints nothing when Step fails, so the wait still prints, with no also: line, and the
+// error goes to stderr through Errs. It goes red if the error stops the step or is dropped unsaid.
+func stepTestReleaseFailed(t *testing.T, board string) {
+	d := stepTestDeps(board, stepTestCase{"herdr": stepTestSet, "conductors": "conduct-e"})
+	d.Release = func() ([]string, string, error) { return nil, "", errors.New(stepTestFailed) }
+	res, err := Step(d)
+	want := []string{"wait conduct-e", "the conductor conduct-e is still working (it has not written its report)"}
+	if err != nil || !slices.Equal(res.Lines, want) {
+		t.Errorf("error %v, printed %q; want no error and %q", err, res.Lines, want)
+	}
+	if res.Errs == nil || !strings.Contains(res.Errs.Error(), stepTestFailed) {
+		t.Errorf("errs %v, want the failed read", res.Errs)
+	}
+}
+
+// stepTestReleasePlan checks that a plan-epic step a working conductor names reads no release: only a
+// wait carries the also: line. It goes red if the plan-epic step gains one.
+func stepTestReleasePlan(t *testing.T, board string) {
+	d := stepTestDeps(board, stepTestCase{"herdr": stepTestSet, "conductors": "conduct-e", "plannable": "e2"})
+	d.Release = func() ([]string, string, error) { return []string{"release", "a patch is due"}, "", nil }
+	res, err := Step(d)
+	if err != nil || len(res.Lines) != 2 || !strings.HasPrefix(res.Lines[0], stepPlanEpic+" e2") {
+		t.Errorf("error %v, printed %q; want the plan-epic e2 step and its why alone", err, res.Lines)
+	}
+}

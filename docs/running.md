@@ -138,6 +138,7 @@ included, at list prices. `swarm.sh flow` shows where your own tokens went.
   `restore` or `clean` that would drop uncommitted work in the main checkout, an agent's `pkill`, and an agent's
   `make test` with no `TESTS=` in a checkout that has `scripts/select-tests.sh` (it points the agent
   at `scripts/select-tests.sh --run`).
+  In every session, yours too, it refuses a `kill`, `pkill` or `killall` that sends a stop signal (`kill -STOP`), since a frozen agent breaks its pane: hold a story with `swarm.sh hold --lead`, or end an agent with `swarm.sh close`.
 - Nothing merges until you say so, unless you set `merge = agent`, or the agreed HLD over the work
   lists `merge` in its `grants:`, which only you set. `swarm.sh grants <PR URL>` shows the HLD and
   its grants. `swarm.sh merge` reads the grant at the head it merges, and refuses if a push has moved
@@ -215,6 +216,7 @@ Each version fetches its own binary once:
 Later calls find `swarm` there and check nothing again, except on macOS, where every call checks it for the quarantine mark.
 The fetch runs the real `gh`, past swarm-dev's gh-shim, and needs gh 2.68.0 or newer, logged in.
 A git checkout of swarm-dev never fetches: it builds the binary from its own tree.
+Nor does a copy of the source with no `.git` (one with `go.mod` and `cmd/swarm/`) outside Claude Code's plugin folder, such as a worktree copied to prove a mutation: it builds from its tree too, and rebuilds a `swarm` older than its Go files.
 Every call but `swarm.sh version` and `swarm.sh update` runs the binary once, to read the settings, so a checkout with no Go and no `SWARMDEV_BIN` stops there with one `binary:` line.
 With `SWARMDEV_BIN` set, swarm.sh runs that file and fetches nothing.
 

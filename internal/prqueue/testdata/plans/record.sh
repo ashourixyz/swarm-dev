@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # record.sh — run the bash's plan_lines on each case folder here and write what it printed into the
 # folder's want file, for plans_test.go to hold the Go to. Run it from the repo's root, on a tree whose
-# bin/lib/lifecycle.sh still has plan_lines: bash internal/prqueue/testdata/plans/record.sh
+# bin/lib/lifecycle.sh still has plan_lines' bash body, from before plan_lines ran the binary's _plan-lines
+# (such as f1135ba8): bash internal/prqueue/testdata/plans/record.sh
 #
 # A case folder holds what one poll starts from. setup has one line per file or folder, `f <age> <path>
 # <content>` or `d <age> <path>`: <age> is how many seconds before now its mtime is, <path> is under the

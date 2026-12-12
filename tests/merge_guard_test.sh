@@ -7,7 +7,8 @@
 # ;, git checkout over uncommitted changes, git reset --hard, restore or clean dropping work in a swarm
 # project's main checkout and, for a swarm agent, git moving the main checkout, a kill by pattern or
 # of every process, a make test with no TESTS= where scripts/select-tests.sh runs and a merge of another
-# story's branch that its .swarm/stack/<slug> record does not name. A block writes
+# story's branch that its .swarm/stack/<slug> record does not name, and in every session a kill, pkill
+# or killall that sends a stop signal. A block writes
 # one incident line to the project's .swarm/events.tsv, with slug= and role= for an agent's call and
 # version= plugin.json's, each left out when it cannot be read, and hooks.json runs the script on Bash
 # calls.
@@ -395,6 +396,36 @@ for c in 'kill $!' "kill 1234" "kill -9 1234" "kill -s TERM 1234" "echo pkill"; 
   check "an agent's ${c} passes" as agent "${W}" 0 "${c}"
   check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
 done
+# A stop signal freezes the process it reaches, and a frozen agent breaks its pane's terminal: the
+# guard refuses one in every session, the lead's too, through the swarm binary's _kill-check
+# (SWARMDEV_BIN, which make test builds). STOPNUM is this machine's number for STOP, as its own shell
+# gives it. If the hook stops asking the binary, or asks it only in an agent's session, or stops reading
+# past a pipe, a wrapper, a runner or an if, the refusals go red; if it refuses a CONT, the passes do.
+STOPNUM="$(bash -c 'kill -l STOP')"
+for c in "kill -STOP 1234" "kill -TSTP 1234" "kill -s STOP 1234" "kill -s TSTP 1234" "kill -${STOPNUM} 1234" \
+  "pkill -STOP -f claude" "killall -s TSTP claude" "pgrep -f claude | xargs kill -STOP" "timeout 5 kill -STOP 1234" \
+  "if kill -STOP 1234; then :; fi" "sudo env FOO=1 /bin/kill -STOP 1234" "killall -qs STOP claude" \
+  "timeout .5 /bin/kill -STOP 1234" "/usr/bin/time -f %E /bin/kill -STOP 1234" "env -S 'kill -STOP 1234'" \
+  "env -S \"'kill' -STOP 1234\"" "env -Skill -STOP 1234" "env -S 'kill\_-STOP\_1234'" "env -S 'kill\cignored' -STOP 1234" "env -S \"ki''ll\cignored\" -STOP 1234" \
+  "kill -s \$'STOP' 1234"; do
+  was="$(lines)"
+  check "the lead's ${c} blocks" as lead "${W}" 2 "${c}"
+  check "  ... and logs guard-blocked: stop signal" test "$(lines)/$(last "${LOG}" outcome)" == "$((was + 1))/guard-blocked: stop signal"
+  check "an agent's ${c} blocks" as agent "${W}" 2 "${c}"
+done
+out="$(said lead "${W}" "kill -STOP 1234")"
+check "the lead's kill -STOP 1234 is refused, naming swarm.sh hold --lead and swarm.sh close" \
+  test "$(tail -1 <<< "${out}")|$(grep -c 'swarm.sh hold --lead <slug> <why>.*swarm.sh close <agent>' <<< "${out}")" == "exit 2|1"
+for c in "kill -CONT 1234" "kill -s CONT 1234"; do
+  check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
+  check "an agent's ${c} passes" as agent "${W}" 0 "${c}"
+done
+check "with no binary to ask, the lead's kill -STOP 1234 passes" \
+  test "$(SWARMDEV_BIN="${ROOT}/no-binary" call "${W}" "kill -STOP 1234")" == 0
+# An agent outside every swarm project, whose SWARM_PROJECT names a board (a story in another repo), gets
+# only the story-branch rule: the kill rules stay inside a swarm project, as the other lose-work rules do.
+check "an agent outside every swarm project, whose SWARM_PROJECT is P, passes kill -STOP 1234: only the story-branch rule reads it there" \
+  test "$(SWARM_PROJECT="${P}" SWARM_AGENT=b1 call "${OUT}" "kill -STOP 1234")" == 0
 # An agent waits on CI with swarm.sh wait-pr, never a watch or a loop of its own; one read passes.
 for c in "gh pr checks 271 --watch" "until gh pr checks 271; do sleep 30; done" "while ! gh -R o/r pr checks 271; do sleep 30; done"; do
   was="$(lines)"
@@ -464,10 +495,11 @@ done
 check "an agent's git -C <story/x's worktree> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git -C ${W} merge origin/story/p"
 WGIT="$(git -C "${W}" rev-parse --absolute-git-dir)"
 check "an agent's git --git-dir <story/x's git dir> merge origin/story/p, from the main checkout, blocks" as agent "${P}" 2 "git --git-dir ${WGIT} --work-tree ${W} merge origin/story/p"
-# A binary that cannot run fails only its own rule: the pkill after the merge is still refused.
+# A binary that cannot run fails only the rules it decides: the gh pr checks --watch after the merge is
+# still refused, by the hook's own rule.
 printf 'not a program\n' > "${ROOT}/bad-binary" && chmod +x "${ROOT}/bad-binary"
-check "with a binary that cannot run, git pull origin story/p; pkill -f worker still blocks on the pkill" \
-  test "$(SWARMDEV_BIN="${ROOT}/bad-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p; pkill -f worker")|$(last "${LOG}" outcome)" == "2|guard-blocked: pattern-kill"
+check "with a binary that cannot run, git pull origin story/p; gh pr checks 271 --watch still blocks on the watch" \
+  test "$(SWARMDEV_BIN="${ROOT}/bad-binary" SWARM_AGENT=b1 call "${W}" "git pull origin story/p; gh pr checks 271 --watch")|$(last "${LOG}" outcome)" == "2|guard-blocked: gh pr checks loop"
 check "an agent's git pull --ff-only origin story/x, its own branch, passes" as agent "${W}" 0 "git pull --ff-only origin story/x"
 check "an agent's git merge origin/main, the restack merge, passes" as agent "${W}" 0 "git merge origin/main"
 check "the lead's git merge origin/story/p passes" as lead "${W}" 0 "git merge origin/story/p"

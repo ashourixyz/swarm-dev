@@ -1,0 +1,23 @@
+2026-12-01T10:00:01Z	story	p1	-	ok
+2026-12-01T10:00:02Z	close	p1	-	ok
+2026-12-01T10:00:03Z	review-agent	p1	-	ok
+2026-12-01T10:00:04Z	story	p2	-	ok
+2026-12-01T10:00:05Z	close	p2	-	ok
+2026-12-01T10:00:06Z	review-agent	p2	-	ok
+2026-12-01T10:00:07Z	story	p3	-	ok
+2026-12-01T10:00:08Z	close	p3	-	ok
+2026-12-01T10:00:09Z	review-agent	p3	-	ok
+2026-12-01T10:00:10Z	story	p4	-	ok
+2026-12-01T10:00:11Z	close	p4	-	ok
+2026-12-01T10:00:12Z	review-agent	p4	-	review-agent: review-p4 did not start for https://github.com/o/r/pull/99
+2026-12-01T10:00:13Z	story	p5	-	ok
+2026-12-01T10:00:14Z	close	p5	-	ok
+2026-12-01T10:00:15Z	review-agent	p5	-	review-agent: review-p5 did not start for https://github.com/o/r/pull/15
+2026-12-01T10:00:16Z	story	p6	-	ok
+2026-12-01T10:00:17Z	close	p6	-	ok
+2026-12-01T10:00:18Z	review-agent	p6	-	ok
+2026-12-01T10:00:19Z	story	p7	-	ok
+2026-12-01T10:00:20Z	close	p7	-	ok
+2026-12-01T10:00:21Z	review-agent	p7	-	review-agent: review-p7 did not start for https://github.com/o/r/pull/17
+2026-12-01T10:00:22Z	close	review-p6	-	ok
+2026-12-01T10:00:23Z	tell:findings	p7	-	ok

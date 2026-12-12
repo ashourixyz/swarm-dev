@@ -7,7 +7,7 @@
 # the same lines, leave the same files and make the same herdr and gh calls. Each fixture runs restart
 # s1 in a project with one story, s1, its worktree on story/s1 and its builder's agents.tsv line, with
 # herdr, gh and claude stubs. The claude stub is written here, not copied from tests/claude_stub.sh,
-# since diff_run_test.sh runs every fixture in trees that hold no other test file. A python3 on PATH
+# since diff_run_test.sh runs fixtures in trees that hold few other test files. A python3 on PATH
 # before the real one answers a new session's uuid4 with a fixed id, which differs on each run, and
 # runs the real python3 for every other call. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.

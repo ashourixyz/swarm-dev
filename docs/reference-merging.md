@@ -193,7 +193,9 @@ money (with `merge_costs` off) or `swarm.sh merge` has handed it to you or the l
 records: a hold, an unconfirmed merge, the epic guard), or a
 fix-main story it started (the `story` line in `events.tsv` names its pane), which no other conductor
 counts. A story reconcile reopened after its PR closed unmerged is the lead's, and a story blocked only on a
-reopened one waits on you too. A story blocked only on
+reopened one waits on you too.
+A story under the lead's hold (`swarm.sh hold --lead`, until `hold --release`) is the lead's too, ready or blocked, and so is a story blocked only on a held ready one.
+A story blocked only on
 a `kind: lead` story or a hand step, blocked by hand with no `depends_on`, blocked only on stories that
 wait on you that way, or in a `depends_on` cycle, waits on you: it holds nothing up, and the report lists it under
 Waits on the user. Neither does a story the brief has the conductor list for the lead: a build that
@@ -304,6 +306,8 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
+When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -315,11 +319,22 @@ When the last try fails too, merge refuses with `cannot tell whether the head <s
 An HTTP error, such as a 404, a 422 or a 403 rate limit, is read once and refused as before.
 The dropped-lines check's reads of the PR's commits (below) are tried again the same way, every try inside their 60 seconds.
 After their last try, the hold's `<why>` says the read failed on the network after 3 tries.
+The read of the repo's merge methods (below) is tried again the same way, and after its last try merge refuses with `gh cannot read <owner/repo>'s merge methods: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`.
 `review-agent --recheck` and the lead's queue (`wait --lead`) read a head the same way: the recheck refuses it as CI not finished, and the lead's queue does not count it green.
 The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge. Merge reads every page,
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
+
+**A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
+Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
+It prints nothing for a PR that is not a draft, and merge goes on.
+A draft whose head is no longer the head merge checked is not marked, since nobody reviewed the push: merge refuses with `not marked ready: <PR URL> is left a draft, as its head is <sha7>, not <sha7>, the head merge checked: review the new head`.
+A draft it marks is never merged in the same run: a workflow that runs when a PR is marked ready may start again on the head after merge checked its CI.
+So merge then refuses with `marked ready for review: <PR URL> was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on <sha7>: run swarm.sh merge again once swarm.sh wait-pr --head <sha> <PR URL> exits 0`.
+The next run finds the PR ready and merges it as usual.
+When `gh pr ready` fails on a draft, merge refuses with `<PR URL> is a draft, which gh pr merge refuses, and gh pr ready failed: <gh's error>`.
+When the PR cannot be read, the step warns on stderr and merge goes on, since GitHub refuses to merge a draft whatever the step read.
 
 **Held for dropped base lines.** A builder that merges the base into its branch and resolves a
 conflict can drop a line the base had, and neither CI nor the review may notice
@@ -361,6 +376,12 @@ Before this check, a merge resolved by hand whose build side held newer base com
 `dropped-lines` asks gh which PRs hold the merge's second parent.
 It takes the merge commit (`merge_commit_sha`) of each one that has merged, with that commit on the base, as a squash.
 Stacked PRs share commits, so gh can list more than one, and a line counts when any of those squashes has it.
+gh lists no PR at all for a commit that was force-pushed off its PR, so after a parent's branch is rewritten, no merged PR stands for a merge the build made of it before.
+`dropped-lines` then reads the PR's own body for the PRs it is stacked on (its `Merge after` line).
+One of them stands for the merge when it has merged, its squash commit is on the base, and that squash holds every file the merge brought in exactly as the merge's second parent has it.
+The files the merge brought in are those its second parent changed since the merge base of the merge's two parents.
+The merge is then checked against that squash, the way a merge whose parent gh lists is checked.
+Otherwise the merge stays unchecked, and the stop names its second parent, the PRs gh lists for it, and why each stacked PR does not stand for it, such as `<url>'s squash <sha7> does not hold <file> as the merge brought it in`.
 Until the parent's PR merges, the merge cannot be checked. The check
 used to refuse such a merge even after the parent merged, which stopped the review of four story PRs
 that had merged their parent's branch while stacked
@@ -1064,6 +1085,17 @@ overwrite a change: an unstaged one, and a staged one too with `--staged --workt
 run, with your flags, lists a file, so under `-x` or `-X` an ignored file in `.swarm/` counts.
 `git clean -n` passes. Commit the changes in a board PR, or back the files up with `cp`. A clean
 main checkout and any worktree pass.
+In every session, yours included, it also refuses a `kill`, `pkill` or `killall` that sends a stop signal: `STOP`, `TSTP`, `TTIN` or `TTOU`.
+That covers `kill -STOP <pid>`, `kill -s TSTP <pid>`, `kill -SIGSTOP`, `kill --signal STOP`, `pkill -STOP` and `killall -s STOP`.
+It covers the signal's number on this machine too: `kill -17` on macOS, and `kill -19` on Linux, where 17 and 18 are CHLD and CONT.
+It reads every word of the kill for a signal, wherever it stands and past `--` too, so `kill -TERM -17` on macOS, a TERM to process group 17, is refused too: process groups that low are the system's.
+It finds the kill behind an `if` or loop condition, and behind `builtin`, `command`, `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout` or `xargs`, in any order and with their options.
+Behind one of those, any later `kill`, `pkill` or `killall` word counts, so `xargs echo kill -STOP` is refused too: rephrase a command that only mentions one.
+The agent's kill rules below read the command a wrapper runs, so `command -v pkill` passes.
+Like the guard's other rules that save work, it does not read code handed to a shell: `bash -c '<code>'`, `eval` or a heredoc into `sh`.
+A stopped agent stops answering, and its pane's terminal breaks.
+The refusal names `swarm.sh hold --lead <slug> <why>`, which keeps a story from building, and `swarm.sh close <agent>`, which ends an agent.
+`kill -CONT <pid>` passes, and wakes a process already stopped.
 swarm.sh starts every Claude agent with `SWARM_AGENT` set to its name. In an agent's session the hook
 also refuses `git checkout`, `switch`, `restore`, `reset --hard`, `stash` and `clean` in the
 project's main checkout, whether the command runs there from the session's folder, after a `cd`, or
@@ -1089,10 +1121,10 @@ The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
-Your own session has no `SWARM_AGENT`, so only the `cd`, `git checkout` and main checkout rules
-apply to it, and its bare `make test` passes. These
+Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.
+The swarm binary decides the kill rules (`_kill-check`): with no binary to ask, or one that cannot run, a kill passes.
 
 Every builder, review agent and conductor brief lists the forms the guard passes:
 `cd <dir> || exit 1 && <command>`, a merge run alone in its call (the brief gives its own merge
@@ -1601,9 +1633,13 @@ For a merge with neither parent on the fetched `<base>`, it asks gh which PRs ho
 When one of them has merged and its merge commit is on the fetched `<base>`, the merge is a stacked build's merge of its parent's branch: it is scanned with that branch in the base's place, and a line it dropped counts only while the base still has it.
 A dropped line counts as the base's when one of those merge commits (the parents' squashes) has it, or a commit of `<base>` that the merge's first parent holds has it, whether git made the merge or a builder resolved it by hand.
 When gh cannot list those PRs, it exits 2 naming the merge.
-Each of its gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
+When gh lists no merged PR for the second parent, it asks gh for the body of `<owner/repo>`'s PR `<n>` and the PRs its `Merge after` line names.
+It checks the merge against the squash of each that has merged into the fetched `<base>` and holds every file the merge brought in as the second parent has it.
+With none, it exits 2 naming the merge, its second parent, the PRs gh lists for that commit, and why each stacked PR does not stand for it.
+Those reads are each tried once, within 60 seconds: one that fails leaves the merge unchecked, and the stop names the read.
+Each of its other gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
 Each dropped line prints as `<sha7> <file>: <text>`.
-It exits 0 when nothing was dropped, 1 when it printed a line, and 2 when it cannot check: bad arguments, another origin, a head that moved or a stale fetch (naming both SHAs), git below 2.36, or a merge it cannot scan (an octopus, or one with neither parent on the base whose second parent is on no merged PR's branch).
+It exits 0 when nothing was dropped, 1 when it printed a line, and 2 when it cannot check: bad arguments, another origin, a head that moved or a stale fetch (naming both SHAs), git below 2.36, or a merge it cannot scan (an octopus, or one with neither parent on the base that neither a merged PR holding its second parent nor a PR it is stacked on stands for).
 
 **`swarm.sh init`**
 Set a project up, from its git root:
@@ -1686,6 +1722,10 @@ An expected workflow that has not started counts as pending, as `<path> (no run 
 If that newest run finished as anything but success, skipped or neutral, the head is red.
 A `push` run of the same workflow does not count.
 A workflow whose triggers it cannot read is not waited on, and a line of its own names it: `not waited on: <path> (triggers not read: <why>)`.
+A workflow whose `types` hold `opened`, `reopened` or `ready_for_review` but not `synchronize` runs when a PR opens, reopens or is marked ready, and never after a push.
+It is not waited on, and when it has no `pull_request` run on the head, a line of its own names it: `not run on <sha7>: <path> (its types skip synchronize)`.
+The line does not change the wait or its exit, and wait-pr prints it once per head.
+When no other workflow is waited on and the head's runs cannot be read, the line is `not checked on <sha7> (its runs could not be read: <why>): <path> (its types skip synchronize)`, and the wait goes on as if the read had not been needed.
 It exits 2 when gh fails (a dropped connection, timeout or rate limit is retried first, up to 3 times in a row), at once when the PR conflicts with its base (`conflicts with <base>: merge origin/<base> in, then push`; GitHub's `UNKNOWN` on an open PR, still computing, is read again each poll, with the checks read beside it), when no check run appears within 5 minutes of the first read that found none (`SWARM_WAIT_PR_GRACE`) or an expected workflow still has no run by then (naming it), and when it is still waiting after `--timeout` seconds (30 minutes by default, `SWARM_MERGE_CI_SECONDS`), naming it; a read that hangs ends there too.
 Exit 1 always means a red check: any other failure, a bad config line included, exits 2.
 The first rate limit that comes while the budget it came from (GraphQL's for a `GraphQL:` error, else REST's) is spent is not retried that way: wait-pr prints `rate limited: GitHub's API budget resets at <time>; waiting until then`, waits until that time, moves its deadline back by the same amount, and starts its count of retries over.
