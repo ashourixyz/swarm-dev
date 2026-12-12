@@ -322,22 +322,22 @@ func (g StageGate) stageRows(ref, changed string) ([]string, error) {
 	return rows, nil
 }
 
-// stageNewestTag is `newest_tag <ref>`: the highest x.y.z (release.VersionGT) among the v<x.y.z> tags
-// (release.TagVersion) in the clone at dir that ref contains, or "", from one git call. Like the
-// bash, it reads what git printed whether or not git failed. This is the one Go copy of newest_tag:
-// the release gates and next reuse it, never copy it.
+// stageNewestTag is `newest_tag <ref>`: the highest x.y.z among the v<x.y.z> tags in the clone at dir
+// that ref contains, as release.HighestTag picks it, or "", from one git call. Like the bash, it reads
+// what git printed whether or not git failed. This is the one Go copy of newest_tag's local read: the
+// gates and retro reuse it, never copy it. next's stage step reads origin's tags instead.
 func stageNewestTag(repo iface.Repo, dir, ref string) string {
 	res, err := repo.Run(iface.GitCall{Dir: dir, Bound: stageGitBound, Args: []string{"tag", "--merged", ref, "--list", stageTagGlob}})
 	if err != nil {
 		return ""
 	}
-	n := ""
-	for _, t := range strings.Split(res.Stdout, "\n") {
-		if v, ok := release.TagVersion(t); ok && (n == "" || release.VersionGT(v, n)) {
-			n = v
-		}
+	names := strings.Split(res.Stdout, "\n")
+	i := release.HighestTag(names)
+	if i < 0 {
+		return ""
 	}
-	return n
+	v, _ := release.TagVersion(names[i])
+	return v
 }
 
 // stageGit runs git with args in the project's clone: its stdout, and whether it exited 0 in time.

@@ -46,9 +46,7 @@ const (
 	fixesOriginName = "origin-repo"
 	// fixesFailed starts the last line of a failed answer.
 	fixesFailed = "failed: "
-	// fixesTagRef and fixesOriginRef are the refs release_fixes asks about: the tag, and the base on
-	// origin.
-	fixesTagRef    = "refs/tags/"
+	// fixesOriginRef starts the base's ref on origin, which release_fixes walks to.
 	fixesOriginRef = "origin/"
 	// fixesNameField is the field gh repo view --json gives the repo's name in.
 	fixesNameField = "nameWithOwner"
@@ -81,8 +79,9 @@ var (
 	fixesEpoch = regexp.MustCompile(`^[0-9]+$`)
 )
 
-// ReleaseFixes is release_fixes <tag> <base>: gate's lines for refs/tags/<tag>..origin/<base> in the
-// repo OriginNWO names, for release_bare and release_stage. ok is true and lines empty when every
+// ReleaseFixes is release_fixes <tag> <base>: gate's lines for <tag's commit>..origin/<base> in the
+// repo OriginNWO names, for release_bare and release_stage. The walk starts at tag.Commit, origin's
+// commit for the tag as ReleaseDue read it, never a local tag ref. ok is true and lines empty when every
 // change is a fix; ok is true with one line per change that is no fix. When either read fails (a board
 // outside the repo among them) ok is false and the last line is `failed: <why>`. On a board outside the
 // repo there is no origin read: the repo is "", and the gate refuses it. An answer is kept in the memo
@@ -91,7 +90,7 @@ var (
 //
 // The memo's key is worked out once, where the bash resolved both refs again for its put: a ref that
 // moves while the gate runs is then memoed under the SHAs the get read.
-func (d Deps) ReleaseFixes(gate FixesGate, tag, base string) (lines []string, ok bool) {
+func (d Deps) ReleaseFixes(gate FixesGate, tag OriginTag, base string) (lines []string, ok bool) {
 	repo := ""
 	if d.BoardInRepo {
 		own, err := d.OriginNWO()
@@ -100,7 +99,7 @@ func (d Deps) ReleaseFixes(gate FixesGate, tag, base string) (lines []string, ok
 		}
 		repo = own
 	}
-	from, ref := fixesTagRef+tag, fixesOriginRef+base
+	from, ref := tag.Commit, fixesOriginRef+base
 	key, keyed := d.fixesMemoKey(repo, from, ref)
 	if keyed {
 		if lines, ok := d.fixesMemoGet(key); ok {

@@ -37,8 +37,6 @@ const (
 	// line, the read's error after it (readerStageUnread). next_step read them from that reader.
 	releaseStageHeld   = "held"
 	releaseStageUnread = "release-held: the board's epics or stories could not be read, so no release is named: "
-	// releaseIFS is the field split of bash's read: blanks, tabs and newlines.
-	releaseIFS = " \t\n"
 )
 
 // ReleaseStep is what next_step's release arm gives. Lines are the step and its why, or none when the
@@ -49,9 +47,10 @@ type ReleaseStep struct {
 	Held  string
 }
 
-// Release is next_step's release arm. It names no step when ReleaseDue gives nothing. Otherwise it asks
-// ReleaseStage, whose fixes function is ReleaseFixes over NonFixChange, as the binary's
-// _reader release-stage asked it, and:
+// Release is next_step's release arm. It names no step when ReleaseDue gives nothing, and keeps
+// ReleaseDue's release-held: line when origin's tags could not be read. Otherwise it asks ReleaseStage,
+// whose fixes function is ReleaseFixes over NonFixChange, as the binary's _reader release-stage asked
+// it, each walking from origin's commit for the tag, and:
 //   - with no stage line, it is release_bare (releaseBare): a patch, a minor with a done retro, or a
 //     retro step;
 //   - with `release <S>`, it is `release v<S>` once RetroDone passes for S on origin/<base>, its why
@@ -62,10 +61,11 @@ type ReleaseStep struct {
 // A board read that fails in ReleaseStage gives held and a release-held: line naming the error, as the
 // reader printed them, so a stage that could not be read never names a release.
 func Release(d release.Deps) ReleaseStep {
-	n, tag, base := releaseRead3(d.ReleaseDue())
-	if n == "" {
-		return ReleaseStep{}
+	due := d.ReleaseDue()
+	if due.Count == "" {
+		return ReleaseStep{Held: due.Held}
 	}
+	n, tag, base := due.Count, due.Tag, due.Base
 	stage, err := d.ReleaseStage(tag, base, releaseStageFixes(d, tag, base))
 	if err != nil {
 		stage = []string{releaseStageHeld, releaseStageUnread + err.Error()}
@@ -77,14 +77,14 @@ func Release(d release.Deps) ReleaseStep {
 	if len(stage) > 1 {
 		held = stage[1]
 	}
-	since := releaseOrigin + base + " has " + n + " commit(s) since " + tag + " that change files outside the board"
+	since := releaseOrigin + base + " has " + n + " commit(s) since " + tag.Name + " that change files outside the board"
 	switch {
 	case first == "":
 		return ReleaseStep{Lines: releaseBare(d, since, tag, base), Held: held}
 	case strings.HasPrefix(first, releaseStageRelease):
 		s := strings.TrimPrefix(first, releaseStageRelease)
 		since += ", and no epic of stage " + releaseTagPrefix + s + " is left on the board"
-		line, done := d.RetroDone(releaseOrigin+base, s, strings.TrimPrefix(tag, releaseTagPrefix))
+		line, done := d.RetroDone(releaseOrigin+base, s, strings.TrimPrefix(tag.Name, releaseTagPrefix))
 		if !done {
 			return ReleaseStep{Lines: releaseRetroStep(d, since, s, line, tag), Held: held}
 		}
@@ -106,7 +106,7 @@ func Release(d release.Deps) ReleaseStep {
 // _reader release-stage made it (cmd/swarm/reader_stage.go's readerStageFixes): ReleaseFixes over
 // NonFixChange. On a failure, its lines but the last are the changes, and the last, past "failed: ",
 // is the error's text.
-func releaseStageFixes(d release.Deps, tag, base string) release.StageFixes {
+func releaseStageFixes(d release.Deps, tag release.OriginTag, base string) release.StageFixes {
 	return func() ([]string, error) {
 		lines, ok := d.ReleaseFixes(d.NonFixChange, tag, base)
 		if ok {
@@ -122,15 +122,15 @@ func releaseStageFixes(d release.Deps, tag, base string) release.StageFixes {
 
 // releaseBare is release_bare <since> <tag> <base>: the arm when no epic carries a stage. A tag that is
 // not v<x.y.z> gives a bare `release`, and runs no gate. Else the patch gate (ReleaseFixes over
-// NonFixChange) from the tag to origin/<base> tells a patch from a minor: with every change a fix it is
+// NonFixChange) from the tag's commit to origin/<base> tells a patch from a minor: with every change a fix it is
 // a bare `release`, a patch. A change that is no fix, or a failed read, makes a minor. Then the lowest
 // v<V> whose <BoardRel>retros/v<V>.md on origin/<base> is above the tag's major.minor and passes
 // RetroDone gives `release v<V>`, its why quoting the covers line: a patch-version retro file never
 // selects a release. With none, it is retro_step for v<x.(y+1).0>.
-func releaseBare(d release.Deps, since, tag, base string) []string {
-	ver := strings.TrimPrefix(tag, releaseTagPrefix)
+func releaseBare(d release.Deps, since string, tag release.OriginTag, base string) []string {
+	ver := strings.TrimPrefix(tag.Name, releaseTagPrefix)
 	if _, ok := release.TagVersion(releaseTagPrefix + ver); !ok {
-		return []string{"release", since + ": cut a release (" + tag + " is not v<x.y.z>, so next cannot tell a patch from a minor)"}
+		return []string{"release", since + ": cut a release (" + tag.Name + " is not v<x.y.z>, so next cannot tell a patch from a minor)"}
 	}
 	lines, ok := d.ReleaseFixes(d.NonFixChange, tag, base)
 	minor, patch := releaseCutLast(ver)
@@ -193,20 +193,36 @@ func releaseRetroFiles(d release.Deps, ref string) []string {
 
 // releaseRetroStep is retro_step <since> <x.y.z> <RetroDone's why> <tag>: `retro v<x.y.z>` and its
 // why, to open the kind: lead story retro-v<x-y-z>, then swarm.sh retro --since <w>, with <w> the
-// tag's v<a.b.0> when that tag is here, else the tag. On a board outside the repo the why adds that
-// merge --release cannot read a retro file there, so the user merges the release PR by hand.
-func releaseRetroStep(d release.Deps, since, v, why, tag string) []string {
-	w, _ := releaseCutLast(releaseTagPrefix + strings.TrimPrefix(tag, releaseTagPrefix))
+// tag's v<a.b.0> when that tag is here, else the tag. swarm.sh retro reads this clone's tags, so when
+// <w> is the tag and this clone's copy is missing or not at origin's commit (tag.Commit), the why adds
+// the fetch that brings origin's here first. On a board outside the repo the why adds that merge
+// --release cannot read a retro file there, so the user merges the release PR by hand.
+func releaseRetroStep(d release.Deps, since, v, why string, tag release.OriginTag) []string {
+	w, _ := releaseCutLast(releaseTagPrefix + strings.TrimPrefix(tag.Name, releaseTagPrefix))
 	w += ".0"
-	if r, answered := d.Git("rev-parse", "-q", "--verify", releaseTagRef+w+"^{commit}"); !answered || r.Code != 0 {
-		w = tag
+	local := releaseLocalCommit(d, w)
+	if local == "" && w != tag.Name {
+		w, local = tag.Name, releaseLocalCommit(d, tag.Name)
 	}
 	out := since + ", and " + releaseTagPrefix + v + " has no done retro file (" + why + "): open retro-" +
 		releaseTagPrefix + strings.ReplaceAll(v, ".", "-") + " (kind: lead), then swarm.sh retro --since " + w
+	if w == tag.Name && local != tag.Commit {
+		out += "; swarm.sh retro reads this clone's tags, and its " + w + " is missing or not origin's: run git fetch --force origin tag " + w + " first"
+	}
 	if !d.BoardInRepo {
 		out += "; the board is outside the repo, so merge --release cannot read a retro file there: merge the release PR yourself"
 	}
 	return []string{"retro " + releaseTagPrefix + v, out}
+}
+
+// releaseLocalCommit is the commit this clone's tag name names (git rev-parse), "" when it has no such
+// tag or git gave no answer.
+func releaseLocalCommit(d release.Deps, name string) string {
+	r, answered := d.Git("rev-parse", "-q", "--verify", releaseTagRef+name+"^{commit}")
+	if !answered || r.Code != 0 {
+		return ""
+	}
+	return strings.TrimRight(r.Stdout, "\n")
 }
 
 // releaseCutLast is bash's ${s%.*} and ${s##*.}: s up to its last dot, and what follows it; s and s
@@ -217,20 +233,4 @@ func releaseCutLast(s string) (head, tail string) {
 		return s, s
 	}
 	return s[:i], s[i+1:]
-}
-
-// releaseRead3 is `read -r a b c <<< "$s"`: the first two fields of s's first line, split at blanks
-// and tabs, and the rest of the line with the blanks and tabs at its ends off; "" for each one missing.
-func releaseRead3(s string) (a, b, c string) {
-	s, _, _ = strings.Cut(s, "\n")
-	words := func(s string) (string, string) {
-		s = strings.TrimLeft(s, releaseIFS)
-		if i := strings.IndexAny(s, releaseIFS); i >= 0 {
-			return s[:i], s[i:]
-		}
-		return s, ""
-	}
-	a, s = words(s)
-	b, s = words(s)
-	return a, b, strings.Trim(s, releaseIFS)
 }

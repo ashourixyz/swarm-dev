@@ -83,6 +83,9 @@ type Deps struct {
 	ReportEnd time.Time
 	// ReportSeconds is REPORT_SECONDS as bash holds it, for the line that names the deadline.
 	ReportSeconds string
+	// Tags is the run's one read of origin's tags, shared with next's stage step. nil gives each
+	// ReleaseDue and OriginTag a read of its own over the fields above.
+	Tags *OriginTagRead
 }
 
 // Git runs git -C ProjectDir with args, no stdin, within gitBound. answered is false when git could

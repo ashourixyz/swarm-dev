@@ -55,9 +55,10 @@ nxf_run() {
 # nxf_release <setup>... — after nxf_project (which loads next_fixture.sh, whose COMMIT and FIX the
 # setups name, so a fixture calls it before it builds the list), next_fixture.sh's release_repo board: plugin.json says 1.2.0,
 # tagged v1.2.0 on the first commit, REL_GH's merged PRs starting with that commit as release/v1.2.0's
-# merge; then each setup (eval'd in the project), then main pushed to the origin and fetched, with
-# origin/HEAD at main. The command is nxf_run's, with REL_GH's gh; FX_CALLS names its pr list, which
-# next's read of the open PRs no story lists makes on every board with an origin.
+# merge; then each setup (eval'd in the project), then main and every tag pushed to the origin (next
+# reads the release tag from there) and fetched, with origin/HEAD at main. The command is nxf_run's,
+# with REL_GH's gh; FX_CALLS names its pr list, which next's read of the open PRs no story lists makes
+# on every board with an origin.
 nxf_release() {
   git init -q --bare "${ROOT}/origin.git"; git remote add origin "${ROOT}/origin.git"
   : > "${REL_PRS}"
@@ -67,7 +68,7 @@ nxf_release() {
   echo "$(git rev-parse HEAD) release/v1.2.0" >> "${REL_PRS}"
   local step
   for step in "$@"; do eval "${step}"; done
-  git push -q origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  git push -q --tags origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
   FX_GH="${REL_GH}/gh"
   nxf_run
   FX_CALLS=("gh pr list")
@@ -284,3 +285,78 @@ fx_next_step_gate() {
 }
 # done: an empty board.
 fx_next_step_done() { nxf_project; nxf_run; }
+
+# --- next reads the release tag from origin, as merge --release's gate does. Each fixture's local
+# twin (a tag only this clone has) prints the step on a tree that read local tags, and none here.
+
+# nxf_untag <tag> — delete <tag> on the origin, so only this clone has it.
+nxf_untag() { git push -q origin ":refs/tags/$1"; }
+# nxf_stage13 — after nxf_project, which loads COMMIT: NXF_STAGED, the setups of the staged drafts a
+# and b of v1.3.0 under the agreed HLD h that grants epics, committed.
+nxf_stage13() { NXF_STAGED=("${NXF_GRANTED}" "$(nxf_staged a v1.3.0)" "$(nxf_staged b v1.3.0)" "${COMMIT}"); }
+
+# stage v1.3.0 waits for a tag at or above v1.2.0 on origin/main: only this clone has v1.2.0.
+fx_next_origin_stage_local() { nxf_project; nxf_stage13; nxf_release "${NXF_STAGED[@]}"; nxf_untag v1.2.0; }
+# stage v1.3.0 opens once origin has v1.2.0 on origin/main.
+fx_next_origin_stage_pushed() { nxf_project; nxf_stage13; nxf_release "${NXF_STAGED[@]}"; }
+# A fix since v1.2.0 makes a patch due only once origin has v1.2.0: only this clone has it.
+fx_next_origin_release_local() { nxf_project; nxf_release "echo x > bin/x" "${FIX}"; nxf_untag v1.2.0; }
+# The patch is due with v1.2.0 on origin.
+fx_next_origin_release_pushed() { nxf_project; nxf_release "echo x > bin/x" "${FIX}"; }
+# origin's v1.2.0 is an annotated tag pushed from another clone, so this clone never fetched its tag
+# object, and holds a lightweight v1.2.0 of its own on the same commit: the patch counts from the
+# annotated tag's commit, as from the lightweight one.
+fx_next_origin_annotated() {
+  nxf_project; nxf_release "echo x > bin/x" "${FIX}"
+  git clone -q "${ROOT}/origin.git" "${ROOT}/other" 2> /dev/null
+  git -C "${ROOT}/other" tag -f -a -m v1.2.0 v1.2.0 'v1.2.0^{commit}' > /dev/null
+  git -C "${ROOT}/other" push -q -f origin v1.2.0
+}
+# stage v1.4.0 waits for a tag at or above v1.3.0 on origin/main: origin has v1.5.0 on a commit off
+# the base and v1.2.0 on it, so neither opens it.
+fx_next_origin_off_base() {
+  nxf_project
+  nxf_release "${NXF_GRANTED}" "$(nxf_staged a v1.4.0)" "${COMMIT}" \
+    "git tag v1.5.0 \"\$(git commit-tree -p HEAD -m side 'HEAD^{tree}')\""
+}
+# This clone's v1.2.0 is on the first commit and origin's on the commit after the first fix, before a
+# second fix: the patch counts the commits since origin's.
+fx_next_origin_moved() {
+  nxf_project
+  nxf_release "echo x > bin/x" "${FIX}" "NXF_MID=\"\$(git rev-parse HEAD)\"" "echo y > bin/y" "merged_as fy 'fix: true'"
+  git push -q -f origin "${NXF_MID}:refs/tags/v1.2.0"
+}
+# origin cannot be read, with stage v1.3.0 and a patch both waiting on v1.2.0: _step and next name
+# neither, and next's release-held: line names the read.
+fx_next_origin_unread() {
+  nxf_project; nxf_stage13; nxf_release "${NXF_STAGED[@]}" "echo x > bin/x" "${FIX}"
+  git remote set-url origin "${ROOT}/no-origin.git"
+}
+
+# NXF_KEPT: the command's script, run as bash -c with swarm.sh as $1 and the fixture root as $2: next
+# once per step, under a heading line, as origin's tags change. .swarm/origin-tags keeps the answer
+# for 300 s, by its file's time, which old sets far back where the file is there.
+# shellcheck disable=SC2016 # the inner bash expands $1, $2 and its own names
+NXF_KEPT='s="$1" o="$2/origin.git" k=.swarm/origin-tags
+old() { [ ! -f "${k}" ] || touch -t 202001010000 "${k}"; }
+run() { echo "== $1"; bash "${s}" next; echo "exit $?"; }
+run "origin has no tag"
+git push -q origin v1.2.0; run "v1.2.0 pushed, the kept answer fresh"
+old; run "the kept answer old"
+git push -q origin :refs/tags/v1.2.0; run "v1.2.0 deleted, the kept answer fresh"
+old; run "the kept answer old"
+git push -q origin v1.2.0; old; mv "${o}" "${o}.gone"; run "origin cannot be read"
+mv "${o}.gone" "${o}"; run "origin answers again"'
+
+# The kept answer: stage v1.3.0's drafts, with no plugin.json, so no release arm reads the patch
+# gate, and .swarm/ for the answer. A tag added on origin, or deleted, without moving the base shows
+# once the kept answer is old, and a read that failed is read again on the next call.
+fx_next_origin_kept() {
+  nxf_project; nxf_stage13; mkdir -p .swarm; : > "${REL_PRS}"
+  nxf_steps "${NXF_STAGED[@]}"
+  git init -q --bare "${ROOT}/origin.git"; git remote add origin "${ROOT}/origin.git"; git tag v1.2.0
+  git push -q origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  nxf_run
+  FX_GH="${REL_GH}/gh"
+  FX_CMD=(bash -c "${NXF_KEPT}" _ "${TREE}/bin/swarm.sh" "${ROOT}")
+}

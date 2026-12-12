@@ -38,7 +38,9 @@ type stepTestCase map[string]string
 // same release-held: line and no-agent reads. If an arm drifts from its bash (the conductor arms run
 // outside herdr, a started one-off's resume comes after the conduct arm, a no-agent: line next-seen
 // names is named again, the escalated whys go out of order, a read that stops next is gone past), its
-// case goes red.
+// case goes red. The stage-tags-unread rows are the Go's own, as bash's stage_due read no origin: a
+// stage arm whose read of origin's tags failed keeps its release-held: line unless the release arm
+// has one of its own, so a lost line, or one that hides the release arm's, goes red.
 func TestStep(t *testing.T) {
 	cases := stepTestReadCases(t)
 	board := filepath.Join(t.TempDir(), stepTestBoard)
@@ -113,9 +115,10 @@ func stepTestDeps(board string, c stepTestCase) StepDeps {
 		BuildableStory: slugHas("buildable"),
 		OneOffStarted:  has("started"),
 
-		StageDue: func() (string, string, string, string) {
-			f := append(strings.Fields(c["stage"]), "", "", "", "")
-			return f[0], f[1], f[2], f[3]
+		StageDue: func() StageOpen {
+			f := append(strings.Fields(c["stage"]), "", "", "")
+			return StageOpen{Stage: f[0], When: f[1], Base: f[2], Slugs: strings.Fields(strings.Join(f[3:], " ")),
+				Held: c["stage_held"]}
 		},
 		EpicBuilt:       has("built"),
 		EpicReportStale: has("stale"),

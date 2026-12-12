@@ -54,7 +54,7 @@
   "memo": ["abc1234 #3 story/s2: docs/stories/s2.md had no fix: true before the merge"]
  },
  {
-  "name": "a failed fixes read",
+  "name": "no origin remote",
   "steps": [["write", "bin/x", "x"], ["commit"], ["push"], ["unorigin"]]
  },
  {

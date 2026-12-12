@@ -53,3 +53,5 @@ hld-plan-pr-open	0	hld h-fin\nthe planned HLD h-fin has no epics left on the boa
 gate	0	gate\nonly you can move the board now:\nlead story l1 is yours to run\nblocked act-b: waits on act-a		1	1		
 gate-failed	1		-	-	-	-	-
 done	0	done\nnothing is open; start the next epic with /epic <title>		1	1		
+stage-tags-unread	0	done\nnothing is open; start the next epic with /epic <title>	release-held: origin's tags could not be read, so next names no release or stage from them: git ls-remote origin refs/tags/v* exited 128	1	1		
+stage-tags-unread-release-held	0	done\nnothing is open; start the next epic with /epic <title>	release-held: stage v1.3.0 has epics left on the board	1	1		

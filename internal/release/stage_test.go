@@ -138,8 +138,12 @@ func (f *stageTestRepo) commit() {
 //	rm <path>...            git rm the files
 //	commit                  commit the whole tree
 //	tag                     move the tag to HEAD
-//	push                    push HEAD to origin's main, fetch, and point origin/HEAD at it; the
-//	                        steps after it are this checkout's own, not pushed
+//	annotate                move the tag to HEAD as an annotated tag
+//	push                    push HEAD to origin's main and every tag to origin, fetch, and point
+//	                        origin/HEAD at it; the steps after it are this checkout's own, not pushed
+//	pushmain                push as push does, but no tag: origin has none
+//	pushtags                force every tag to origin, moving origin's to where this clone has it
+//	unreachable             point origin at a folder that is no repo, so git cannot read it
 func (f *stageTestRepo) step(s []string) {
 	f.t.Helper()
 	switch s[0] {
@@ -155,10 +159,20 @@ func (f *stageTestRepo) step(s []string) {
 		f.commit()
 	case "tag":
 		f.git("tag", "-f", stageTestTag)
-	case "push":
-		f.git("push", "-q", "origin", "HEAD:main")
+	case "annotate":
+		f.git("tag", "-f", "-a", "-m", stageTestTag, stageTestTag)
+	case "push", "pushmain":
+		args := []string{"push", "-q", "origin", "HEAD:main"}
+		if s[0] == "push" {
+			args = append(args, "--tags")
+		}
+		f.git(args...)
 		f.git("fetch", "-q", "origin")
 		f.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	case "pushtags":
+		f.git("push", "-q", "-f", "origin", "refs/tags/*:refs/tags/*")
+	case "unreachable":
+		f.git("remote", "set-url", "origin", filepath.Join(f.dir, "no-such-origin"))
 	default:
 		f.t.Fatalf("unknown step %q", s)
 	}
@@ -322,7 +336,7 @@ func TestReleaseStage(t *testing.T) {
 				t.Fatalf("the fixture's origin/main is %s, recorded as %s: it no longer builds what the want was recorded on", head, c.Head)
 			}
 			called := false
-			got, err := stageTestDeps(dir).ReleaseStage(c.tag(), "main", stageTestFixes(c, &called))
+			got, err := stageTestDeps(dir).ReleaseStage(stageTestOriginTag(t, dir, c), "main", stageTestFixes(c, &called))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -335,6 +349,18 @@ func TestReleaseStage(t *testing.T) {
 		})
 	}
 	t.Run("go only", func(t *testing.T) { stageTestGoOnly(t, cases) })
+}
+
+// stageTestOriginTag is c's tag as ReleaseDue hands it on: its name and the commit origin has for it,
+// which every case's push leaves where this clone's tag is. A tag that is not v<x.y.z>, which
+// ReleaseStage walks nothing for, has no commit.
+func stageTestOriginTag(t *testing.T, dir string, c stageTestCase) OriginTag {
+	t.Helper()
+	if _, ok := TagVersion(c.tag()); !ok {
+		return OriginTag{Name: c.tag()}
+	}
+	sha := (&stageTestRepo{t: t, dir: dir, env: nonfixRulesEnv(os.DevNull)}).git("rev-parse", c.tag()+"^{commit}")
+	return OriginTag{Name: c.tag(), Commit: sha}
 }
 
 // stageTestCutRepo is the real git, but a call whose first argument is cut, as a git that ran past
@@ -399,7 +425,7 @@ func stageTestGoOnly(t *testing.T, cases []stageTestCase) {
 		d.BoardInRepo = !tc.outside
 		d.Reads = stageTestReads{board: d.Board, fmFail: tc.fmFail, filesFail: tc.filesFail}
 		called := false
-		got, err := d.ReleaseStage(c.tag(), "main", stageTestFixes(c, &called))
+		got, err := d.ReleaseStage(stageTestOriginTag(t, dir, c), "main", stageTestFixes(c, &called))
 		if (err != nil) != tc.wantErr || !slices.Equal(got, tc.want) || called != tc.wantCalled {
 			t.Errorf("case %s (cut %q, outside %v, fm fails %q, files fail %q): got %q err %v, fixes called %v; want %q, an error %v, fixes called %v",
 				tc.name, tc.cut, tc.outside, tc.fmFail, tc.filesFail, got, err, called, tc.want, tc.wantErr, tc.wantCalled)

@@ -23,7 +23,6 @@ const (
 	stepConduct   = "conduct"
 	stepResume    = "resume"
 	stepStory     = "story"
-	stepStage     = "stage"
 	stepPlanEpic  = "plan-epic"
 	stepPlanHLD   = "plan-hld"
 	stepEscalated = "escalated"
@@ -75,7 +74,8 @@ type StepHLD struct{ Due, File string }
 //   - PlannableEpic and UnblockedEpic are plannable_epic and unblocked_epic, with an error when they
 //     failed;
 //   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>;
-//   - StageDue is stage_due's four words: the stage, the tag it waits for, the base, the epic;
+//   - StageDue is stage_due's answer: the stage, the tag it waits for, the base and the epics, or the
+//     release-held: line that names a read of origin's tags that failed;
 //   - EpicBuilt and EpicReportStale are epic_built and epic_report_stale <epic>; EpicReported is a -f
 //     test of .swarm/conduct-<epic>.report.md;
 //   - HLDsDue is hlds_due; HLDBlocked is hld_blocked <file>, "" for one that can be planned; HLDPROpen
@@ -109,7 +109,7 @@ type StepDeps struct {
 	BuildableStory func(file string) bool
 	OneOffStarted  func(slug string) bool
 
-	StageDue        func() (stage, when, base, epic string)
+	StageDue        func() StageOpen
 	EpicBuilt       func(epic string) bool
 	EpicReportStale func(epic string) bool
 	EpicReported    func(epic string) bool
@@ -128,7 +128,8 @@ type StepDeps struct {
 
 // StepResult is next's step and what next_seen and next_report read after it.
 //   - Lines is the step, its why, and any lines after them (also: lines, the gate's rows);
-//   - Held is the release arm's release-held: line (RELEASE_HELD), "" when it did not run or held nothing;
+//   - Held is the release-held: line (RELEASE_HELD): the release arm's, else the stage arm's when it could
+//     not read origin's tags; "" when neither held anything;
 //   - NoAgentRead is true once the no-agent read ran (NO_AGENT_SET): fix-main returns before it;
 //   - NoAgentLines is what it read (NO_AGENT_NOW), none when it failed, and NoAgentChecked is true
 //     when it worked (NO_AGENT_CHECKED), the only time next_seen may prune;
@@ -323,14 +324,18 @@ func (s *stepRun) story() (bool, error) {
 	return false, nil
 }
 
-// stage: the lowest stage's staged drafts, once the base has its tag.
+// stage: the lowest stage's staged drafts, once origin has a tag on the base for it. A read of origin's
+// tags that failed names no stage, and keeps its release-held: line.
 func (s *stepRun) stage() (bool, error) {
-	stage, when, base, epic := s.d.StageDue()
-	if stage == "" {
+	open := s.d.StageDue()
+	if open.Held != "" {
+		s.res.Held = open.Held
+	}
+	step, why := open.Step()
+	if step == "" {
 		return false, nil
 	}
-	s.say(stepStage+" v"+stage, "origin/"+base+" has a tag at or above v"+when+", so stage v"+stage+" opens: set "+epic+
-		" active (board PR under the epics grant)")
+	s.say(step, why)
 	return true, nil
 }
 
@@ -421,7 +426,9 @@ func (s *stepRun) escalatedWhy(f, slug, when, held string) string {
 // printed before an error is kept, as bash's stdout keeps it.
 func (s *stepRun) release() (bool, error) {
 	lines, held, err := s.d.Release()
-	s.res.Held = held
+	if held != "" {
+		s.res.Held = held
+	}
 	s.say(lines...)
 	return err == nil && len(lines) > 0, err
 }

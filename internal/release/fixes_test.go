@@ -269,7 +269,9 @@ func TestReleaseFixes(t *testing.T) {
 			var gateCalls, ghCalls [][]string
 			var ctxs []context.Context
 			d := fixesDeps(f.dir, c, fixesHost{gh: c.Gh, calls: &ghCalls, ctxs: &ctxs})
-			lines, ok := d.ReleaseFixes(fixesGate(c.Gate, &gateCalls), c.Tag, "main")
+			// The walk starts at the tag's commit, which the recorded calls name by its local ref.
+			tag := OriginTag{Name: c.Tag, Commit: "refs/tags/" + c.Tag}
+			lines, ok := d.ReleaseFixes(fixesGate(c.Gate, &gateCalls), tag, "main")
 			w := c.Want
 			if !slices.Equal(lines, w.Lines) || ok != w.OK {
 				t.Errorf("got %q ok %v, want %q ok %v", lines, ok, w.Lines, w.OK)
