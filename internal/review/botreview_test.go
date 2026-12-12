@@ -49,7 +49,7 @@ func botTestWait(took time.Duration, answers ...string) (BotDone, string, int, [
 
 // The read bot_review_gate's shell loop made, now in Go. If it took a person's review, another head's
 // or none for a bot's, slept past its limit or polled at another pace, read a failed read as no review,
-// or read the wrong reviews, a row goes red.
+// or read the wrong reviews or another host's (GH_HOST), a row goes red.
 func TestBotWaitEndsOnABotReviewOfTheHead(t *testing.T) {
 	bot := "coderabbitai[bot]\tBot\t" + threadsTestHead + "\n"
 	other := "coderabbitai[bot]\tBot\t" + threadsTestNew + "\nalice\tUser\t" + threadsTestHead + "\n"
@@ -84,7 +84,7 @@ func TestBotWaitEndsOnABotReviewOfTheHead(t *testing.T) {
 			if total := slept + time.Duration(reads)*c.took; total > 10*time.Minute+c.took {
 				t.Errorf("the wait took %s, past its 10 minutes and one read", total)
 			}
-			if want := "api --paginate repos/o/svc/pulls/10/reviews --jq " + botReviewsJq; calls[0] != want {
+			if want := "api --hostname github.com --paginate repos/o/svc/pulls/10/reviews --jq " + botReviewsJq; calls[0] != want {
 				t.Errorf("read %q; want %q", calls[0], want)
 			}
 		})

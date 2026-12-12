@@ -17,7 +17,7 @@ const (
 	readyTestView = "pr view " + readyTestURL + " --json " + ReadyFields
 	readyTestMark = "pr ready " + readyTestURL
 	// readyTestThreads is the read of the PR's review threads, which the pass makes before it marks.
-	readyTestThreads = "api graphql -f query=" + ThreadsQuery + " -f owner=o -f name=svc -F number=10"
+	readyTestThreads = "api graphql --hostname github.com -f query=" + ThreadsQuery + " -f owner=o -f name=svc -F number=10"
 )
 
 // readyTestPass is a review agent's pass of readyTestHead: nothing to fix, one point it declined.

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +37,13 @@ const (
 
 // ThreadsBound bounds each gh read of a step that has no bound of its own, as _pr-ready's reads are.
 const ThreadsBound = 30 * time.Second
+
+// ThreadsHost is the host every read and write here names to gh (--hostname), the one PRRepo takes a
+// PR's URL from, so a GH_HOST naming another host never answers for the PR.
+const ThreadsHost = "github.com"
+
+// threadsAPI starts each gh call here: gh api on the graphql endpoint, at ThreadsHost.
+var threadsAPI = []string{"api", "graphql", "--hostname", ThreadsHost}
 
 const (
 	// threadsPages is how many pages of threads a read takes at most, and threadsPerPage how many
@@ -143,8 +151,8 @@ func (r ThreadsReader) Open(url string) (Threads, error) {
 	var got Threads
 	after := ""
 	for range threadsPages {
-		args := []string{"api", "graphql", "-f", "query=" + ThreadsQuery, "-f", "owner=" + owner, "-f", "name=" + name,
-			"-F", "number=" + strconv.Itoa(n)}
+		args := append(slices.Clone(threadsAPI), "-f", "query="+ThreadsQuery, "-f", "owner="+owner, "-f", "name="+name,
+			"-F", "number="+strconv.Itoa(n))
 		if after != "" {
 			args = append(args, "-f", "after="+after)
 		}
@@ -196,10 +204,10 @@ func (r ThreadsReader) Resolve(url, id, reply string) (Thread, error) {
 	if t.ID == "" {
 		return Thread{}, ThreadsRefused(strconv.Quote(id) + " is none of " + url + "'s open review-bot threads")
 	}
-	if _, err := r.run([]string{"api", "graphql", "-f", "query=" + threadsReply, "-f", "id=" + id, "-f", "body=" + reply}); err != nil {
+	if _, err := r.run(append(slices.Clone(threadsAPI), "-f", "query="+threadsReply, "-f", "id="+id, "-f", "body="+reply)); err != nil {
 		return Thread{}, errors.New("the reply was not posted: " + err.Error())
 	}
-	out, err := r.run([]string{"api", "graphql", "-f", "query=" + threadsResolve, "-f", "id=" + id})
+	out, err := r.run(append(slices.Clone(threadsAPI), "-f", "query="+threadsResolve, "-f", "id="+id))
 	if err != nil {
 		return Thread{}, errors.New("the reply was posted, and the resolve failed: " + err.Error())
 	}

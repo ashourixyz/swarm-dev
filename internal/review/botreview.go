@@ -87,7 +87,7 @@ func (w BotWait) Wait(url, head string) (BotDone, string) {
 func (w BotWait) read(path, head string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), ThreadsBound)
 	defer cancel()
-	got := w.Host.Run(ctx, "api", "--paginate", "repos/"+path, "--jq", botReviewsJq)
+	got := w.Host.Run(ctx, "api", "--hostname", ThreadsHost, "--paginate", "repos/"+path, "--jq", botReviewsJq)
 	if got.NoStart != nil || got.CutShort || got.Exit != 0 {
 		return nil, errors.New("gh api failed")
 	}

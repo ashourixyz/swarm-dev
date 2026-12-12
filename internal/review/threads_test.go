@@ -144,7 +144,8 @@ func TestThreadsHoldOnlyAnOpenBotThread(t *testing.T) {
 				t.Errorf("head = %q; want %q", got.Head, threadsTestHead)
 			}
 			// A repo with no review bot has nothing to wait for: one read, and the answer.
-			if want := "api graphql -f owner=o -f name=svc -F number=10"; len(calls) != 1 || calls[0] != want {
+			// --hostname pins the read to the PR's own host, whatever GH_HOST says.
+			if want := "api graphql --hostname github.com -f owner=o -f name=svc -F number=10"; len(calls) != 1 || calls[0] != want {
 				t.Errorf("gh calls = %q; want one read, %q", calls, want)
 			}
 		})
@@ -209,8 +210,9 @@ func TestThreadNameIsOneCleanLine(t *testing.T) {
 }
 
 // If Resolve wrote to a thread that is not one of the PR's open review-bot threads (a person's, one
-// resolved already), wrote with no reply, or called a resolve GitHub did not confirm a success, a
-// person's review could be dismissed or a failure read as done, and a row goes red.
+// resolved already), wrote with no reply, wrote to a host GH_HOST names in place of the PR's, or
+// called a resolve GitHub did not confirm a success, a person's review could be dismissed or a failure
+// read as done, and a row goes red.
 func TestResolveTouchesOnlyAnOpenBotThread(t *testing.T) {
 	page := threadsTestPage(threadsTestHead, false, threadsTestBot, threadsTestPerson, threadsTestDone)
 	ok := `{"data":{"resolveReviewThread":{"thread":{"isResolved":true}}}}`
@@ -234,6 +236,9 @@ func TestResolveTouchesOnlyAnOpenBotThread(t *testing.T) {
 			}
 			writes := 0
 			for _, call := range calls {
+				if !strings.HasPrefix(call, "api graphql --hostname github.com ") {
+					t.Errorf("gh call %q names no --hostname github.com", call)
+				}
 				if strings.Contains(call, "-f id="+c.id) {
 					writes++
 				}

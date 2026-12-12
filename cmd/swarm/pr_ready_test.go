@@ -34,7 +34,7 @@ func (h prReadyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 			return iface.GhResult{Exit: 1, Stderr: []byte(h.viewErr)}
 		}
 		return iface.GhResult{Stdout: []byte(`{"state":"OPEN","isDraft":true,"headRefOid":"` + prReadyTestHead + `"}`)}
-	case "api graphql -f query=" + review.ThreadsQuery + " -f owner=o -f name=svc -F number=10":
+	case "api graphql --hostname github.com -f query=" + review.ThreadsQuery + " -f owner=o -f name=svc -F number=10":
 		// The PR's review threads: none.
 		return iface.GhResult{Stdout: []byte(`{"data":{"repository":{"pullRequest":{"headRefOid":"` + prReadyTestHead +
 			`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}`)}
