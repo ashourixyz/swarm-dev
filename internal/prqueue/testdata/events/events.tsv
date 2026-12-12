@@ -1,0 +1,19 @@
+no-log	e
+partial-last-line	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:02Z\tmerge\tfoo|e|a:\thttps://github.com/o/r/pull/1\tok\n|e
+shrunk	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n2026-12-01T00:00:03Z\tagent\tfoo-agent\tstarted\tok\n|e|w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|e
+replaced	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:03Z\tagent\tfoo-agent\tstarted\tok\n|e|r:2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n|e
+replaced-larger	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|e|r:2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:03Z\tagent\tfoo-agent\tstarted\tok\n|e
+appended	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|e|a:2026-12-01T00:00:03Z\tagent\tfoo-agent\tstarted\tok\n2026-12-01T00:00:04Z\tescalate\tbar\tstep-up\tok ~~ to=opus\n|e|a:2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n|e
+unchanged	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n|e|e
+merge-outcomes	w:2026-12-01T00:00:01Z\tmerge\thttps://github.com/o/r/pull/2\tx\tok ~~ sha=abc\n2026-12-01T00:00:02Z\tmerge\tbaz\tx\tmerged elsewhere\n2026-12-01T00:00:03Z\tmerge\tqux\tx\tmerged elsewhere ~~ by=gh\n2026-12-01T00:00:04Z\tmerge\tred\tx\tfailed: checks red\n2026-12-01T00:00:04Z\tmerge\tokay\tx\tokay\n2026-12-01T00:00:04Z\tmerge\tempty\tx\t\n|e
+failed-merge-only	w:2026-12-01T00:00:01Z\tmerge\tfoo\tx\trefused: not green\n|e
+starts-only	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:03Z\tagent\tfoo-agent\tstarted\tok\n2026-12-01T00:00:04Z\tescalate\tbar\tstep-up\tok ~~ to=opus\n2026-12-01T00:00:02Z\tstory\tnope\tbuild\tfailed\n2026-12-01T00:00:02Z\tagent\tnope\tx\tclosed\n2026-12-01T00:00:02Z\tstory\tyes\tbuild\tokay then\n2026-12-01T00:00:02Z\treview\tfoo\tx\tok\n|e
+short-and-empty-lines	w:\n2026-12-01T00:00:01Z\tmerge\tfoo\tx\n2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n\n|e
+write-fails	w:2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n|d|e
+junk-offset	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|t:junk\n|e
+offset-no-newline	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n2026-12-01T00:00:02Z\tmerge\tfoo\thttps://github.com/o/r/pull/1\tok\n|e|t:0 1|e
+offset-past-int64	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|e|t:99999999999999999999999 1\n|e
+offset-second-line-only	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|t:x\n5 1\n|e
+log-removed	w:2026-12-01T00:00:01Z\tstory\tfoo\tbuild\tok (attempt 1)\n|e|x|e
+no-newline-at-all	w:2026-12-01T00:00:01Z\tmerge\tfoo\tx\tok|e
+extra-columns	w:2026-12-01T00:00:01Z\tmerge\tfoo\tx\tok\tmore\tcols\n|e
