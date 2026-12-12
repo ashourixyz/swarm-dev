@@ -1244,7 +1244,10 @@ base_accepted_from() {
 # merged_parent about each merge left, and runs the check on the fetched PR: `binary_run _dropped-lines`
 # (cmd/swarm/dropped.go, internal/merge's Dropped), one process start. It passes the check each second
 # parent and squash merged_parent names as `--merged <sha>:<squash>`, so a stacked build's merge of a
-# merged parent's branch is scanned against the squashes of the PRs that hold that branch, and prints
+# merged parent's branch is scanned against the squashes of the PRs that hold that branch. It passes
+# `--pr <url>` too: for a merge of a parent's branch that no merged PR lists, the check reads the PR's
+# Merge after line from gh and scans the merge against a stacked PR's squash that holds what it brought
+# in, or stops naming its second parent and the PRs gh lists for it. It prints
 # the check's lines and exits with its code: 0 none, 1 lines dropped (only with a `<sha7> <file>: <text>`
 # line printed), 2 cannot check. An exit 1 with no such line (the check's error or panic, one line on
 # stderr) and any other code die. Every other stop, a die or a set -e one, exits
@@ -1286,7 +1289,7 @@ dropped_lines() {
     p="$(merged_parent "${repo}" "${m}")" || die "dropped-lines: ${p}"
     for sha in ${p}; do args+=(--merged "${sha}"); done   # <second parent>:<squash>, one per merged PR
   done
-  rc=0; out="$(binary_run _dropped-lines "${src}" "${tip}" "${head}" ${own[@]+"${own[@]}"} "${args[@]}")" || rc=$?
+  rc=0; out="$(binary_run _dropped-lines "${src}" "${tip}" "${head}" ${own[@]+"${own[@]}"} --pr "${url}" "${args[@]}")" || rc=$?
   case ${rc} in
     0) [[ -z "${out}" ]] || echo "${out}" ;;
     1) grep -Eq '^[0-9a-f]{7} .+: ' <<< "${out}" || die "dropped-lines: _dropped-lines exited 1 with no dropped line: ${out:-it printed nothing}"

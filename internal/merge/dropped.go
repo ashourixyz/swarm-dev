@@ -19,12 +19,13 @@ import (
 )
 
 // droppedUsage is the check's usage stop. It names swarm.sh _dropped-lines, the entry that runs it.
-const droppedUsage = "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [<merge sha>...]"
+const droppedUsage = "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]"
 
 const (
 	droppedFixedArgs  = 3          // <repo-dir> <base> <head>, before any flag or merge SHA
 	droppedOwnFlag    = "--own"    // its path: the PR's own story file
 	droppedMergedFlag = "--merged" // its <sha>:<squash>: a commit on a merged PR's branch, and that PR's squash
+	droppedPRFlag     = "--pr"     // its URL: the PR the check reads, whose body names the PRs it is stacked on
 	droppedPairSep    = ":"        // what splits a --merged pair
 	droppedArgByte    = '?'        // how the Python prints an argument's byte that is not UTF-8
 )
@@ -42,13 +43,23 @@ type DroppedResult struct {
 	Code  int      // 0 with nothing dropped, 1 with dropped lines, 2 with a stop
 }
 
+// DroppedDeps is what the dropped-lines check runs over. Repo is git. Host and Parents are read only
+// with --pr, for a merge of a parent's branch that no merged PR lists (droppedStack): Host is gh, and
+// Parents gives the PR URLs a PR's body names after Merge after (stackparents.Parents, which this
+// package may not import).
+type DroppedDeps struct {
+	Repo    iface.Repo
+	Host    iface.CodeHost
+	Parents func(body, own string) []string
+}
+
 // Dropped runs the dropped-lines check (the Python's main block) with args, its command line after
-// the program's name, through repo. The error is where the Python raises, and so exits 1 with a
+// the program's name, through d. The error is where the Python raises, and so exits 1 with a
 // traceback and prints nothing on stdout: an --own path that is not UTF-8, a file read at a commit
 // named by an argument that is not UTF-8, or a remerge diff's path droppedUnquote cannot read. The
 // result is then empty.
-func Dropped(repo iface.Repo, args []string) (DroppedResult, error) {
-	lines, err := droppedCheck(repo, args)
+func Dropped(d DroppedDeps, args []string) (DroppedResult, error) {
+	lines, err := droppedCheck(d, args)
 	var stop *droppedStop
 	switch {
 	case errors.As(err, &stop):
@@ -66,12 +77,14 @@ type droppedArgs struct {
 	dir, base, head string
 	own             []byte              // --own's path; nil without --own
 	merged          map[string][]string // --merged: each second parent to its PR's squashes, in the order given
+	pr              string              // --pr's URL; empty without --pr
 	wanted          map[string]bool     // the merge SHAs given; none: every merge
 }
 
 // droppedParse reads args as the Python does: the usage stop for fewer than three, for an --own
 // with no path or an empty one, and for a --merged whose next argument is not two parts split by
-// one colon, each not empty, or that has none. A later --own takes the place of an earlier one.
+// one colon, each not empty, or that has none, and for a --pr whose next argument is not a GitHub PR
+// URL (droppedPRURL). A later --own or --pr takes the place of an earlier one.
 // --merged pairs and merge SHAs are lowered (droppedLower). An --own path that is not UTF-8 is an
 // error, where the Python's own.encode() raises.
 func droppedParse(args []string) (droppedArgs, error) {
@@ -102,6 +115,12 @@ func droppedParse(args []string) (droppedArgs, error) {
 				return droppedArgs{}, &droppedStop{why: droppedUsage}
 			}
 			a.merged[sha] = append(a.merged[sha], squash)
+		case droppedPRFlag:
+			i++
+			if i >= len(rest) || !droppedPRURL.MatchString(rest[i]) {
+				return droppedArgs{}, &droppedStop{why: droppedUsage}
+			}
+			a.pr = rest[i]
 		default:
 			a.wanted[droppedLower(rest[i])] = true
 		}
@@ -164,16 +183,17 @@ type droppedRange struct {
 // droppedCheck is the Python's main block up to its print: the dropped lines, or the stop. It
 // lists the merges in base..head, oldest first on the first-parent line, keeping the SHAs given;
 // checks --own's file at the head; reads every merge's sides before it scans any, so a merge it
-// cannot check stops the check before a line of another is read; and with a merge to scan, takes
+// cannot check stops the check before a line of another is read (a merge of a parent's branch that
+// no merged PR lists goes to droppedStack, which with --pr may check it); and with a merge to scan, takes
 // the merge base of base and head. Then it scans each merge, and keeps the lines the head has not
 // put back (droppedMissing), does not extend or hold as the PR's own edit (droppedExtended), and the
 // PR's own commits did not remove (droppedOwnCut).
-func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
+func droppedCheck(d DroppedDeps, args []string) ([]string, error) {
 	a, err := droppedParse(args)
 	if err != nil {
 		return nil, err
 	}
-	r := &droppedRange{git: droppedGit{repo: repo, dir: a.dir}, head: a.head, base: a.base, own: a.own}
+	r := &droppedRange{git: droppedGit{repo: d.Repo, dir: a.dir}, head: a.head, base: a.base, own: a.own}
 	list := r.git.run("rev-list", "--first-parent", "--merges", "--reverse", "--end-of-options", a.base+".."+a.head, "--")
 	if list.code != 0 {
 		return nil, droppedStopf("cannot list the merges in %s..%s: %s",
@@ -194,8 +214,14 @@ func droppedCheck(repo iface.Repo, args []string) ([]string, error) {
 		r.ownGone = len(ls.stdout) == 0
 	}
 	sides := make([]droppedSides, len(merges))
+	stack := &droppedStack{deps: d, git: r.git, base: a.base, pr: a.pr}
 	for i, m := range merges {
-		if sides[i], err = r.git.sides(m, a.base, a.merged); err != nil {
+		sides[i], err = r.git.sides(m, a.base, a.merged)
+		var orphan *droppedOrphan
+		if errors.As(err, &orphan) {
+			sides[i], err = stack.sides(orphan)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}

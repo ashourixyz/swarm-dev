@@ -301,7 +301,7 @@ check "the same merge with --merged naming a squash that is not on main: uncheck
   "$(scan "${R}" main child --merged "$(pair "${R}" child^1^1)")"
 for bad in "" "$(git -C "${R}" rev-parse pr)" "$(git -C "${R}" rev-parse pr):"; do
   check "a --merged of '${bad:0:7}${bad:40}', not <sha>:<squash>: the usage line, exit 2" \
-    "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [<merge sha>...]"$'\n'"exit 2" \
+    "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]"$'\n'"exit 2" \
     "$(scan "${R}" main child --merged ${bad:+"${bad}"})"
 done
 # The merge of pr drops six, which main and pr's branch both still hold, and child's clean merge of main
@@ -1153,13 +1153,14 @@ M="$(git -C "${R}" rev-parse HEAD)"
 check "own story file kept by the head, a base line of it dropped: it prints with --own, exit 1" \
   "${M:0:7} board/stories/s.md: fix: true"$'\n'"exit 1" "$(scan "${R}" main pr --own board/stories/s.md)"
 check "an --own with no path after it: the usage line, exit 2" \
-  "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [<merge sha>...]"$'\n'"exit 2" \
+  "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]"$'\n'"exit 2" \
   "$(scan "${R}" main pr --own)"
 
 # --- swarm.sh dropped-lines <owner/repo> <n> <head> <base>: the project P is a clone of the bare origin
 # acme/widget.git, where W, a work repo, pushes main and refs/pull/7/head. gh is a stub that serves PR 7's
-# commits (${tmp}/commits.json), the PRs that hold a commit (${tmp}/pulls.json) and repo view's name for P's
-# origin (${tmp}/origin.json), each a 404 while its file is absent, honouring --jq, and logs each call.
+# commits (${tmp}/commits.json), the PRs that hold a commit (${tmp}/pulls.json), repo view's name for P's
+# origin (${tmp}/origin.json) and pr view of PR <n> (${tmp}/view-<n>.json), each a 404 while its file is
+# absent, honouring --jq, and logs each call.
 ROOT="$(cd "${tmp}" && pwd -P)"; O="${ROOT}/acme/widget.git"; P="${ROOT}/widget"; URL7=https://github.com/acme/widget/pull/7
 mkdir -p "${ROOT}/acme" "${ROOT}/bin" "${ROOT}/oldgit"; git init -q --bare "${O}"
 # shellcheck disable=SC2016 # the stub's own variables
@@ -1169,6 +1170,7 @@ q="."; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"
 case "$*" in
   *"/pulls/7/commits"*) jq -r "${q}" "${FX}/commits.json" ;;
   "repo view"*) [ -f "${FX}/origin.json" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; cat "${FX}/origin.json" ;;
+  "pr view "*) f="${FX}/view-${3##*/}.json"; [ -f "${f}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; jq -r "${q}" "${f}" ;;
   *"/commits/"*"/pulls"*) [ -f "${FX}/pulls.json" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
                           jq -r "${q}" "${FX}/pulls.json" ;;
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -1276,14 +1278,31 @@ pulls() { printf '[{"number":6,"merged_at":%s,"merge_commit_sha":"%s"}]\n' "$1" 
 pulls '"2026-11-16T00:00:00Z"' "${SQ}"
 check "dropped-lines: a stacked merge of a parent's branch whose PR merged, its squash on main, no line lost: exit 0" \
   "exit 0" "$(dl "${KID}")"
-UNCHECKED="merge ${PM:0:7} is unchecked: neither parent is on ${SQ}, so it is not a merge of ${SQ} (a stacked build's merge of its parent branch?)"$'\n'"exit 2"
+# unchecked <listed> — the stop for PM while gh has no body for PR 7: PM's second parent, gh's <listed> PRs.
+unchecked() {
+  echo "merge ${PM:0:7} is unchecked: neither parent is on ${SQ}, and gh lists $1 for its second parent ${PAR:0:7};" \
+    "gh cannot read the body of ${URL7}: gh: Not Found (HTTP 404)"$'\n'"exit 2"
+}
 pulls null "${SQ}"
-check "dropped-lines: the same, gh listing the parent's PR as not merged: today's reason, exit 2" "${UNCHECKED}" "$(dl "${KID}")"
+check "dropped-lines: the same, gh listing the parent's PR as not merged: exit 2, naming the second parent and that PR" \
+  "$(unchecked "https://github.com/acme/widget/pull/6 (not merged)")" "$(dl "${KID}")"
 pulls '"2026-11-16T00:00:00Z"' "${PAR}"
-check "dropped-lines: the same, the merged PR's merge commit not on the fetched main: today's reason, exit 2" \
-  "${UNCHECKED}" "$(dl "${KID}")"
+check "dropped-lines: the same, the merged PR's merge commit not on the fetched main: exit 2, naming that commit" \
+  "$(unchecked "https://github.com/acme/widget/pull/6 (merged as ${PAR:0:7})")" "$(dl "${KID}")"
 echo '[]' > "${ROOT}/pulls.json"
-check "dropped-lines: the same, gh listing no PR that holds the second parent: today's reason, exit 2" "${UNCHECKED}" "$(dl "${KID}")"
+check "dropped-lines: the same, gh listing no PR that holds the second parent: exit 2, saying so" \
+  "$(unchecked "no PR")" "$(dl "${KID}")"
+# PR 7's body says it is stacked on #6, whose squash SQ holds s as PM brought it in, as after the parent's
+# branch was rewritten: PM is checked against SQ. Through --pr, which dropped_lines passes.
+printf '{"body":"Merge after https://github.com/acme/widget/pull/6"}\n' > "${ROOT}/view-7.json"
+printf '{"state":"MERGED","mergeCommit":{"oid":"%s"}}\n' "${SQ}" > "${ROOT}/view-6.json"
+check "dropped-lines: the same, PR 7 stacked on #6, whose squash holds what PM brought in: exit 0" \
+  "exit 0" "$(dl "${KID}")"
+printf '{"state":"OPEN","mergeCommit":null}\n' > "${ROOT}/view-6.json"
+want="merge ${PM:0:7} is unchecked: neither parent is on ${SQ}, and gh lists no PR for its second parent ${PAR:0:7};"
+want+=" of the PRs it is stacked on, https://github.com/acme/widget/pull/6 has not merged (gh says open)"
+check "dropped-lines: the same, #6 still open: exit 2, saying so" "${want}"$'\n'"exit 2" "$(dl "${KID}")"
+rm -f "${ROOT}/view-7.json" "${ROOT}/view-6.json"
 rm -f "${ROOT}/pulls.json"
 check "dropped-lines: the same, gh failing on that list: exit 2 naming the merge" \
   "swarm: dropped-lines: gh cannot list the PRs that hold ${PAR:0:7}, merge ${PM:0:7}'s second parent: gh: Not Found (HTTP 404)"$'\n'"exit 2" \
@@ -1320,10 +1339,19 @@ check "dropped-lines: kid ahead on main, its hand-resolved merge of a merged par
 pull "${PMD}"
 check "dropped-lines: kid ahead on main, its hand-resolved merge of a merged parent drops main's line: it prints, exit 1" \
   "${PMD:0:7} t: t-main"$'\n'"exit 1" "$(dl "${PMD}")"
-pulls null "${SQ2}"
-check "dropped-lines: the same, the parent's PR still open: today's reason, exit 2" \
-  "merge ${PMD:0:7} is unchecked: neither parent is on ${SQ2}, so it is not a merge of ${SQ2} (a stacked build's merge of its parent branch?)"$'\n'"exit 2" \
-  "$(dl "${PMD}")"
+pulls null "${SQ2}"; PMD2="$(git -C "${W}" rev-parse "${PMD}^2")"
+want="merge ${PMD:0:7} is unchecked: neither parent is on ${SQ2}, and gh lists https://github.com/acme/widget/pull/6"
+want+=" (not merged) for its second parent ${PMD2:0:7};"
+check "dropped-lines: the same, the parent's PR still open: exit 2, naming the second parent and that PR" \
+  "${want} gh cannot read the body of ${URL7}: gh: Not Found (HTTP 404)"$'\n'"exit 2" "$(dl "${PMD}")"
+# PR 7 stacked on #6, merged as SQ2, which holds t with t-main, a line par2 took from main after PMD
+# merged it: SQ2 does not hold t as PMD brought it in, so the stop stays.
+printf '{"body":"Merge after https://github.com/acme/widget/pull/6"}\n' > "${ROOT}/view-7.json"
+printf '{"state":"MERGED","mergeCommit":{"oid":"%s"}}\n' "${SQ2}" > "${ROOT}/view-6.json"
+want+=" of the PRs it is stacked on, https://github.com/acme/widget/pull/6's squash ${SQ2:0:7} does not hold t"
+check "dropped-lines: the same, #6's squash differs from what PMD brought in: exit 2, naming the file" \
+  "${want} as the merge brought it in"$'\n'"exit 2" "$(dl "${PMD}")"
+rm -f "${ROOT}/view-7.json" "${ROOT}/view-6.json"
 
 # --story <slug>: P's board is docs/ (the default), in P's own repo. On W, main gains docs/stories/s.md,
 # story branch own (off main) deletes it, main adds `fix: true` to it, and own's merge of main keeps the

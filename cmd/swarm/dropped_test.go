@@ -11,6 +11,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
 // droppedTestBound bounds each git call that builds a test's repository.
@@ -104,7 +105,7 @@ func (droppedBadPath) Probe(iface.Probe, time.Duration) (bool, error)         { 
 // panic's text, the stderr line differs. Each goes red.
 func TestDroppedLinesPanic(t *testing.T) {
 	c, stdout, stderr := droppedCall(t.TempDir(), "main", "pr")
-	code := droppedLines(c, droppedPanics{})
+	code := droppedLines(c, merge.DroppedDeps{Repo: droppedPanics{}})
 	// Written out here, not built from dropped.go's text, so a change there goes red.
 	want := "swarm: _dropped-lines: the check panicked: git exploded mid-read\n"
 	if code != 1 || stdout.String() != "" || stderr.String() != want {
@@ -119,7 +120,7 @@ func TestDroppedLinesPanic(t *testing.T) {
 func TestDroppedLinesUnquoteError(t *testing.T) {
 	dir, m := droppedTestRepo(t)
 	c, stdout, stderr := droppedCall(dir, "main", m)
-	code := droppedLines(c, droppedBadPath{})
+	code := droppedLines(c, merge.DroppedDeps{Repo: droppedBadPath{}})
 	const head = "swarm: _dropped-lines: cannot unquote the diff header's path \"\\\"a/\\\\9\\\"\": \\9 is not an octal byte: "
 	if code != 1 || stdout.String() != "" || !strings.HasPrefix(stderr.String(), head) ||
 		strings.Count(stderr.String(), "\n") != 1 || !strings.HasSuffix(stderr.String(), "\n") {
@@ -134,7 +135,7 @@ func TestDroppedLinesUnquoteError(t *testing.T) {
 func TestDroppedLinesThroughMain(t *testing.T) {
 	dir, m := droppedTestRepo(t)
 	frame := []string{"SWARMDEV_PROJECT=/proj"}
-	usage := "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [<merge sha>...]\n"
+	usage := "usage: swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]\n"
 	for _, c := range []struct {
 		name           string
 		env            []string
