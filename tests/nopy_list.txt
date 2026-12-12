@@ -11,8 +11,9 @@
 # A fixture may set FX_EXPECT, a line its command's stdout must hold, and then it is red unless its
 # command exits 0 and prints that line: tests/nopy_test.sh's header says how.
 #
-# next and status are not listed yet: each starts python3, for now_ms (bin/lib/agents.sh) and for
-# bin/lib/touches_rows.py's idle check (bin/lib/board.sh).
+# next and _step are listed by their bodies alone (next_body, step_body), which run the binary with its
+# frame: a run through swarm.sh starts awk at its start, and the reads still in bash start more. status
+# is not listed yet.
 
 usage python3
 usage_estimate_body python3
@@ -130,3 +131,5 @@ reader_graph_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
+next_body python3 awk sed perl curl
+step_body python3 awk sed perl curl

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_next.sh — tests/diff_run.sh's fixtures for every step next_step prints (bin/lib/board.sh):
 # one board per arm, built with tests/next_fixture.sh's helpers (item, merged_as, retro_file, COMMIT and
-# its REL_GH gh stub), never by sourcing bin/lib. Each fixture's command runs swarm.sh _step (the step
+# its REL_GH gh stub), never by sourcing bin/lib. Each fx_next_step_* command runs swarm.sh _step (the step
 # alone, as the lead's Stop hook reads it) and then swarm.sh next on the same board, so a port of either
 # must print the same lines, write the same files and make the same calls. The board's project is
 # ${ROOT}/proj, its worktrees under ${ROOT}/proj-wt, and each commit has a fixed author, committer and
@@ -12,6 +12,7 @@
 # keep a release memo stamped with the time, and the patch gate's cache goes to ${ROOT}/gh-cache.
 # tests/speed_list.txt's next_board row times diff_fixtures_graph.sh's fx_next_board, a board with many
 # stories, so no fixture here takes that name or adds a speed row.
+# fx_next_body and fx_step_body, at the end, run next's and _step's binary alone, for tests/nopy_list.txt.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; next_fixture.sh sets REL_GH and the rest
@@ -284,3 +285,53 @@ fx_next_step_gate() {
 }
 # done: an empty board.
 fx_next_step_done() { nxf_project; nxf_run; }
+
+# The bodies: next's and _step's Go, run as the tree's binary with the frame its swarm.sh hands it,
+# never through swarm.sh, whose own start runs awk (bin/swarm.sh's SWARM_SLEEP_SCALE check), so
+# tests/nopy_list.txt can bar python3, awk, sed, perl and curl for them. Each ends at the bridge:
+# SWARMDEV_HOME names a stub plugin root, whose swarm.sh answers the one read the binary asks for on
+# this board with the lines the real `_next-reads red` gives there (main green, no no-agent line with
+# HERDR_ENV unset, the board's own folder excluded), starts no program, and fails every other call. The real reads keep
+# their own cover: their output in the fx_next_step_* fixtures above, and their deadline in
+# tests/next_time_limit_test.sh. The board is fx_next_step_story's: a ready one-off a.
+
+# nxf_bin — the tree's binary, as its swarm.sh finds it under diff_run.sh, which passes make test's
+# SWARMDEV_BIN on only for a tree with no .git: that one, else the one binary_path builds from the
+# tree. Run in the fixture's build, which keeps the real programs.
+nxf_bin() {
+  local drop=()
+  [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
+  # shellcheck disable=SC2016 # the inner bash expands $1
+  env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
+}
+
+# nxf_body <entry> — the body's command: the board of fx_next_step_story, then <entry> (next or
+# _step) as the tree's binary. Its frame is the one the tree's swarm.sh hands the binary for _step
+# on this board, read in the build through a stand-in binary: it passes every other call (such as
+# _settings-load) to the real one, and for _step writes its environment and exits. So the run gets
+# every setting and log path swarm.sh would give it. SWARMDEV_BIN is left out, and SWARMDEV_HOME is
+# the stub plugin root. FX_EXPECT is the step line.
+nxf_body() {
+  local bin line home="${ROOT}/stub-home"
+  nxf_project; item stories/a.md 'status: ready' 'kind: code'
+  bin="$(nxf_bin)"
+  mkdir -p "${home}/bin"
+  # shellcheck disable=SC2016 # the stub's own bash expands $1, $2, $# and $*
+  printf '%s\n' 'if [ "$# $1 $2" = "2 _next-reads red" ]; then printf "no-agent-exit\t2\nexclude\t:(exclude)docs/\n"; exit 0; fi' \
+    'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${home}/bin/swarm.sh"
+  # shellcheck disable=SC2016 # the stand-in expands $1 and $@
+  printf '#!/bin/sh\n[ "$1" = _step ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
+  chmod +x "${ROOT}/frame-dump"
+  SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${ROOT}/proj" bash "${TREE}/bin/swarm.sh" _step > /dev/null
+  FX_ENV=(SWARM_REPORT_SECONDS=240 "SWARMDEV_HOME=${home}")
+  while IFS= read -r line; do
+    case "${line}" in SWARMDEV_BIN=*|SWARMDEV_HOME=*) ;; SWARMDEV_*) FX_ENV+=("${line}") ;; esac
+  done < "${ROOT}/frame.env"
+  FX_CWD="${ROOT}/proj"
+  FX_CMD=("${bin}" "$1")
+  FX_EXPECT="story a"
+}
+# next's body.
+fx_next_body() { nxf_body next; }
+# _step's body.
+fx_step_body() { nxf_body _step; }
