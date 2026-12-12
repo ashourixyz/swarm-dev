@@ -3,10 +3,12 @@
 # (EVENT_OUTCOME_AWK's outcome, events_outcome.outcome, or a cut at EVENT_SEP), so a tail on every row changes
 # nothing they decide. Each reader runs with bin/lib sourced over a stand-in project (events_project) and over
 # its copy with ` ~~ k=v` on every row, and same_output compares the two:
-#   - over the v0.29.1 fixture plus four synthetic merge and review rows, for every target of a line these
+#   - over the v0.29.1 fixture plus six synthetic merge and review rows, for every target of a line these
 #     readers read (story, escalate, agent, reset*, review, merge; any other target reads as none): build_started
-#     and top_rung_since by what they print, stepped_up_since and user_merges by exit status. Untailed, each
-#     text reader prints a time for some target, and each predicate succeeds for one target and fails for another.
+#     and top_rung_since by what they print, stepped_up_since by exit status. Untailed, each text reader prints a
+#     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
+#     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
+#     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
 #   - over rows no live log holds: no_agent_events (a reconcile `ok (reopened)`), no_review_events (a reopen,
 #     a findings tell, the exact mktemp failure), review_restart_try (`(try N of M) started`, `started (try N
 #     of M)`, a reopen) and sign_blocked_lines (sign-blocked: and sign-clear: incidents).
@@ -60,39 +62,73 @@ pair() {
 
 # --- the fixture, every target.
 # The fixture holds no merge line for a slug that waits on the user: zzsa's held merge does, and zzsb's review
-# after its held merge clears it.
+# after its held merge clears it. zzsc's unconfirmed merge goes to the lead, not the user, though a tail of its
+# own, past the separator, names the user's merge: only the cut at the separator keeps that out of the outcome.
 FX="${ROOT}/fixture.tsv"
 cp "${EVENTS_FIXTURE}" "${FX}"
 printf '%s\n' $'2026-10-29T02:00:00Z\treview\tzzsa\twa:pa\tok (https://github.com/o/r/pull/30)' \
   $'2026-10-29T02:05:00Z\tmerge\tzzsa\twa:pa\theld: https://github.com/o/r/pull/30 costs money, so the user merges it' \
   $'2026-10-29T02:10:00Z\tmerge\tzzsb\twa:pa\theld: https://github.com/o/r/pull/31 costs money, so the user merges it' \
-  $'2026-10-29T02:15:00Z\treview\tzzsb\twa:pa\tok (https://github.com/o/r/pull/31)' >> "${FX}"
+  $'2026-10-29T02:15:00Z\treview\tzzsb\twa:pa\tok (https://github.com/o/r/pull/31)' \
+  $'2026-10-29T02:20:00Z\treview\tzzsc\twa:pa\tok (https://github.com/o/r/pull/32)' \
+  $'2026-10-29T02:25:00Z\tmerge\tzzsc\twa:pa\tunconfirmed: the merge was not confirmed ~~ note=the user merges it' >> "${FX}"
+
+# fixture_targets — every target of a line the readers read in the project's events.tsv, one a line.
+fixture_targets() {
+  awk -F'\t' '$2 ~ /^(story|escalate|agent|reset.*|review|merge)$/ { print $3 }' .swarm/events.tsv | LC_ALL=C sort -u
+}
 
 # fixture_reads — `<reader>\t<target>\t<result>` for each reader and every target of a line it reads in the
 # project's events.tsv: a text reader's output, a predicate's exit status. Each target costs some ten forks, so
 # a target no such line names, for which every reader gives nothing or fails whatever the tail, is skipped.
-# user_merges runs under merge = agent with no story fields and no cost, so only the events decide it.
 fixture_reads() (
   with_lib
-  CFG_merge=agent; get_fm() { :; }; costs_tag() { :; }
   local t rc
   while IFS= read -r t; do
     printf 'build_started\t%s\t%s\n' "${t}" "$(build_started "${t}")"
     printf 'top_rung_since\t%s\t%s\n' "${t}" "$(top_rung_since "${t}")"
     rc=0; stepped_up_since "${t}" 2000-01-01T00:00:00Z || rc=$?
     printf 'stepped_up_since\t%s\t%s\n' "${t}" "${rc}"
-    rc=0; user_merges "docs/stories/${t}.md" || rc=$?
-    printf 'user_merges\t%s\t%s\n' "${t}" "${rc}"
-  done < <(awk -F'\t' '$2 ~ /^(story|escalate|agent|reset.*|review|merge)$/ { print $3 }' .swarm/events.tsv | LC_ALL=C sort -u)
+  done < <(fixture_targets)
+)
+
+# story_targets — the targets that name a story, which a file name can hold: a slug, not a URL.
+story_targets() { fixture_targets | grep -E '^[a-z0-9][a-z0-9_-]*$' || true; }
+
+# merge_reads — `user_waits\t<target>\t<status>` for every target, read from outside. Under merge = agent
+# with no cost, each target is a story in review with a stop note past the grace period (SWARM_STOP_GRACE=0),
+# and herdr lists no agent, so no conductor has a note. One `swarm.sh wait --lead 0` prints a `stopped:` line
+# for each story whose PR does not wait on the user's merge, and none for one that does, so the status is 0
+# (the user merges it) with no such line and 1 with one. Only the events decide it. A story whose last merge
+# line is ok counts as merged, and wait --lead drops its lines, so a later story line for each target makes
+# it a started build again. Run it in a project's directory: it writes a story, a stop note and that line
+# for each target, and the herdr stub.
+merge_reads() (
+  local t out
+  mkdir -p .swarm/reviews .swarm/state stubbin
+  echo "merge = agent" >> .claude/swarm/config
+  printf '#!/bin/sh\necho '"'"'{"result":{"agents":[]}}'"'"'\n' > stubbin/herdr
+  chmod +x stubbin/herdr
+  while IFS= read -r t; do
+    printf -- '---\nkind: code\nstatus: review\n---\n\n# %s\n' "${t}" > "docs/stories/${t}.md"
+    echo "review-${t} stopped" > ".swarm/reviews/${t}.stop.md"
+    printf '2030-01-01T00:00:00Z\tstory\t%s\twa:pa\tok\n' "${t}" >> .swarm/events.tsv
+  done < <(story_targets)
+  out="$(env -u SWARM_PROJECT PATH="${PWD}/stubbin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_STOP_GRACE=0 \
+    bash "${REPO}/bin/swarm.sh" wait --lead 0 2>/dev/null)" || true
+  while IFS= read -r t; do
+    if grep -qF "stopped: ${t} (" <<< "${out}"; then printf 'user_waits\t%s\t1\n' "${t}"
+    else printf 'user_waits\t%s\t0\n' "${t}"; fi
+  done < <(story_targets)
 )
 
 # Each project's reads run once, the two side by side, into reads.tsv, which same_output compares and the
 # checks after it read.
 pair fixture "${FX}"
-(cd "${PLAIN}" && fixture_reads > reads.tsv) & plain_pid=$!
-(cd "${TAILED}" && fixture_reads > reads.tsv) & tailed_pid=$!
+(cd "${PLAIN}" && fixture_reads > reads.tsv && merge_reads >> reads.tsv) & plain_pid=$!
+(cd "${TAILED}" && fixture_reads > reads.tsv && merge_reads >> reads.tsv) & tailed_pid=$!
 wait "${plain_pid}"; wait "${tailed_pid}"
-check "build_started, top_rung_since, stepped_up_since and user_merges give the same result for every target with a tail" \
+check "build_started, top_rung_since, stepped_up_since and the user's merge wait give the same result for every target with a tail" \
   same_output "${PLAIN}" "${TAILED}" cat reads.tsv
 out="$(cat "${PLAIN}/reads.tsv")"
 # results <reader> — the distinct results <reader> gave untailed, one a line.
@@ -100,11 +136,15 @@ results() { awk -F'\t' -v r="$1" '$1 == r { print $3 }' <<< "${out}" | LC_ALL=C 
 for r in build_started top_rung_since; do
   check "${r} prints a time for at least one fixture target" grep -qE "^${r}"$'\t[^\t]+\t''20[0-9-]+T' <<< "${out}"
 done
-for r in stepped_up_since user_merges; do
+for r in stepped_up_since user_waits; do
   check "${r} succeeds for one fixture target and fails for another" test "$(results "${r}")" = "0 1"
 done
-check "user_merges succeeds for zzsa, held for the user, and fails for zzsb, reviewed since" \
-  test "$(grep -E $'^user_merges\tzzs[ab]\t' <<< "${out}" | cut -f3 | paste -sd' ' -)" = "0 1"
+check "a stopped: line is missing for zzsa, whose merge is held for the user, and comes for zzsb, reviewed since" \
+  test "$(grep -E $'^user_waits\tzzs[ab]\t' <<< "${out}" | cut -f3 | paste -sd' ' -)" = "0 1"
+check "a stopped: line comes for zzsc, whose unconfirmed merge names the user's merge only past the separator" \
+  test "$(grep -E $'^user_waits\tzzsc\t' <<< "${out}" | cut -f3)" = 1
+check "a stopped: line comes for zzau, zzcl and zzep, whose merge was ok and whose build started again" \
+  test "$(grep -E $'^user_waits\tzz(au|cl|ep)\t' <<< "${out}" | cut -f3 | paste -sd' ' -)" = "1 1 1"
 # step_status <slug> <time> — stepped_up_since's exit status.
 step_status() ( with_lib; local rc=0; stepped_up_since "$1" "$2" || rc=$?; echo "${rc}" )
 check "stepped_up_since succeeds for zzak, stepped up, before its escalate line and fails after it" \
