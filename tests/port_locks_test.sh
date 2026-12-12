@@ -31,7 +31,7 @@ fail() { echo "FAIL $*"; fails=$((fails + 1)); }
 # function has function "-".
 # Read with read -d '', as bash 3.2 cannot parse this program's quotes inside $( ).
 SCAN_AWK=""
-IFS= read -r -d '' SCAN_AWK <<'AWK' || true
+IFS= read -r -d '' SCAN_AWK <<'AWK' || true  # quote-in-comment: ok, an awk program
 function lang_of(f, first) {
   if (f ~ /\.py$/) return "py"
   if (f ~ /\.go$/) return "go"

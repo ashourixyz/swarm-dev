@@ -250,6 +250,8 @@ scripts/              test.sh (the make test runner), select-tests.sh and select
                       changes map to), test-map.tsv (that map), lint (make check: JSON a test feeds must
                       parse, no test pipes into grep -q, and bin/lib's Python reads now and today only
                       through bin/lib/clock.py), pre-commit, board-only.sh
+                      lint also fails a comment in bin/ or tests/ shell that holds a ' inside a quoted
+                      program or a multi-line $( ) or <( )
 scripts/build.sh      the release contract: builds the four swarm-<os>-<arch> binaries and SHA256SUMS into dist/;
                       --list prints the assets, checksum file and signer without running go
 tests/                *_test.sh, run by make test; doc_check_test.sh checks the docs name only what swarm.sh has
@@ -268,7 +270,7 @@ Before you open a PR:
 make hooks                                  # once: the gitleaks pre-commit hook
 shellcheck bin/swarm.sh bin/lib/*.sh bin/gh-shim/gh hooks/*.sh scripts/pre-commit scripts/*.sh tests/*.sh
 python3 -m py_compile bin/lib/*.py scripts/select_tests.py
-make check                                  # scripts/lint over tests/*.sh and bin/lib/*.py
+make check                                  # scripts/lint over tests/*.sh, bin/'s shell files and bin/lib/*.py
 gofmt -l .                                  # must print nothing
 go vet ./...
 go test ./...
@@ -359,6 +361,10 @@ Development rules for anyone, agent or person, working in this repository:
   Write `grep -q <pattern> <<< "$(...)"`, or drop the `-q` and send grep's output to `/dev/null`.
   `make check` fails such a line; one that only quotes the pipe (a doc's text) says
   `# grep-q-pipe: ok, <why>` on its line or its heredoc's `<<` line.
+- In bin/ and tests/ shell, write no `'` in a comment inside a single-quoted program (`perl -e '...'`, `awk '...'`, `bash -c '...'`) or a multi-line `$( )` or `<( )`.
+  In the program it ends the quote, and the shell reads the rest of the program as words; in a `"$( )"` or `<( )` macOS's bash 3.2 reads it as a quote and fails, while `bash -n` and shellcheck pass.
+  `make check` fails such a line; one that must keep it says `# quote-in-comment: ok, <why>` at its end.
+  A quoted heredoc's body is read as shell too, as a stub's is; a heredoc that is data (a fixture, an awk or Python program) says it on its `<<` line.
 - Unset `SWARM_PROJECT` for any test-like command run outside `make test` (a `swarm.sh` call by
   hand, a hook): a builder's shell exports it, and the call then reaches the real repo.
   `make test` already unsets it.
