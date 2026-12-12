@@ -117,7 +117,7 @@ before="$(events)"
 printf '{"agents": [\n  {"name": "sb", "status": "idle"}\n]}\n' > "${ROOT}/agents.json"
 # The answered read's time is swarm.sh's own start, which a loaded machine slows: the hang's limit adds it,
 # so only the read's bound and 5 s are what the hang may take on top.
-t0="$(date +%s)"; out="$(reads claude-agents 5)"; fast=$(( $(date +%s) - t0 ))
+t0="$(date +%s)"; out="$(reads claude-agents 5)" || out="exited $?"; fast=$(( $(date +%s) - t0 ))
 check "claude-agents gives claude agents --json's listing, a record a line" \
   "$(printf 'claude-agents\t{"agents": [\nclaude-agents\t  {"name": "sb", "status": "idle"}\nclaude-agents\t]}')" "${out}"
 touch "${ROOT}/claude.hang"
