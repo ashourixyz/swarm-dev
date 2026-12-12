@@ -56,6 +56,9 @@ func TestReport(t *testing.T) {
 					calls = append(calls, "step")
 					return ReportStep{Lines: reportLines(f[1]), ReleaseHeld: f[2]}, nil
 				},
+				// bash's next printed no prompt: lines, so its rows have no column for them:
+				// TestReportPrompts checks where they go.
+				Prompts: func() []string { return nil },
 				Queued:  reportTestDep(&calls, "queued", f[3]),
 				Running: reportTestDep(&calls, "running", f[4]),
 				ConductReady: func() ([]string, int) {
@@ -142,6 +145,7 @@ func TestReportConductReview(t *testing.T) {
 		err := Report(ReportDeps{
 			HerdrEnv: c.herdr,
 			Step:     func() (ReportStep, error) { return ReportStep{Lines: []string{c.step, why}}, nil },
+			Prompts:  lines,
 			Queued:   func() []string { return []string{"queued: q"} },
 			Running:  lines,
 			ConductReady: func() ([]string, int) {
@@ -175,8 +179,8 @@ func TestReportStepFails(t *testing.T) {
 	read := false
 	other := func() []string { read = true; return nil }
 	err := Report(ReportDeps{
-		Step:   func() (ReportStep, error) { return ReportStep{}, errors.New("no board") },
-		Queued: other, Running: other, Holds: other, Unlisted: other,
+		Step:    func() (ReportStep, error) { return ReportStep{}, errors.New("no board") },
+		Prompts: other, Queued: other, Running: other, Holds: other, Unlisted: other,
 		ConductReady:  func() ([]string, int) { read = true; return nil, 0 },
 		ConductReview: func() ([]string, int) { read = true; return nil, 0 },
 		Skipped:       func() string { read = true; return "" },
@@ -382,4 +386,121 @@ type reportTestHost struct {
 func (h *reportTestHost) Run(_ context.Context, args ...string) iface.GhResult {
 	h.args = args
 	return h.res
+}
+
+// The agent, pane and times TestPromptLines' cases share: the stop was first found at
+// promptTestSince and its newest own work is promptTestWork; question_minutes is promptTestMinutes.
+const (
+	promptTestAgent   = "tq"
+	promptTestPane    = "w:p1"
+	promptTestSince   = 1000000000
+	promptTestWork    = "999999990"
+	promptTestMinutes = 60
+	promptTestLine    = "prompt: tq (prompt), exit: the user answers it in pane w:p1"
+)
+
+// promptTestStuck is a stuck record line for tq in w:p1, of kind with the given key, and the
+// first-found time for a prompt.
+func promptTestStuck(key, kind string) string {
+	l := promptTestAgent + "\t" + promptTestPane + "\t" + key + "\t" + kind + "\t" + strconv.Itoa(promptTestSince)
+	if kind == reportPromptAsk {
+		l += "\t" + strconv.Itoa(promptTestSince)
+	}
+	return l + "\n"
+}
+
+// TestPromptLines checks the prompt: lines next prints from wait --lead's queue. An agent blocked on
+// a question gives its one line, as the queue has it; once it has waited question_minutes the line
+// names the wait in whole periods; once it has moved on (did work since, works now, its pane is gone,
+// the record found it clear) it gives none. A manual line outlasts more turns, and a session log with
+// no work found now is no sign of work since, and after a record with none, only work after its read
+// is: work after the prompt was first found, whatever the record's read time. If someone prints a line the agent moved on from, drops
+// one still waiting, or words the wait otherwise than prompt_lines, a case goes red.
+func TestPromptLines(t *testing.T) {
+	blocked := []string{promptTestAgent + "\t" + promptTestPane + "\tblocked:" + promptTestWork}
+	other := "stuck: s https://github.com/o/r/pull/1 (no checks), exit: x\n"
+	for _, c := range []struct {
+		name, seen, stuck string
+		rows              []string
+		checked           bool
+		after             int64 // seconds past the first-found time
+		want              []string
+	}{
+		{name: "blocked", seen: other + promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: blocked, checked: true, after: 60, want: []string{promptTestLine}},
+		{name: "idle-same-work", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: []string{promptTestAgent + "\t" + promptTestPane + "\tidle:" + promptTestWork}, checked: true, want: []string{promptTestLine}},
+		{name: "waited-one-period", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: blocked, checked: true, after: 60*promptTestMinutes + 5,
+			want: []string{"prompt: tq (prompt) waiting 60 min, exit: the user answers it in pane w:p1"}},
+		{name: "waited-two-periods", seen: "prompt: tq (prompt) waiting 60 min, exit: the user answers it in pane w:p1\n",
+			stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"), rows: blocked, checked: true, after: 2*60*promptTestMinutes + 59*60,
+			want: []string{"prompt: tq (prompt) waiting 120 min, exit: the user answers it in pane w:p1"}},
+		{name: "just-short", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: blocked, checked: true, after: 60*promptTestMinutes - 1, want: []string{promptTestLine}},
+		{name: "worked-since", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: []string{promptTestAgent + "\t" + promptTestPane + "\tidle:999999999"}, checked: true},
+		{name: "working", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"), checked: true},
+		{name: "new-pane", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: []string{promptTestAgent + "\tw:p9\tblocked:" + promptTestWork}, checked: true},
+		{name: "found-clear", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "-"),
+			rows: blocked, checked: true},
+		{name: "no-record", seen: promptTestLine + "\n", rows: blocked, checked: true},
+		{name: "manual-carry", seen: "prompt: tq (manual), exit: the user turns manual mode off in pane w:p1\n",
+			stuck: promptTestStuck("blocked:"+promptTestWork, "manual"), rows: []string{promptTestAgent + "\t" + promptTestPane + "\tcarry"},
+			checked: true, want: []string{"prompt: tq (manual), exit: the user turns manual mode off in pane w:p1"}},
+		{name: "manual-after-turns", seen: "prompt: tq (manual), exit: the user turns manual mode off in pane w:p1\n",
+			stuck: promptTestStuck("blocked:"+promptTestWork, "manual"), rows: []string{promptTestAgent + "\t" + promptTestPane + "\tidle:999999999"},
+			checked: true, want: []string{"prompt: tq (manual), exit: the user turns manual mode off in pane w:p1"}},
+		{name: "work-unknown", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: []string{promptTestAgent + "\t" + promptTestPane + "\tblocked:-"}, checked: true, want: []string{promptTestLine}},
+		{name: "work-found-older", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:-", "prompt"),
+			rows: blocked, checked: true, want: []string{promptTestLine}},
+		{name: "work-found-newer", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:-", "prompt"),
+			rows: []string{promptTestAgent + "\t" + promptTestPane + "\tidle:1000000001"}, checked: true},
+		{name: "work-after-found-before-read", seen: promptTestLine + "\n",
+			stuck: "tq\tw:p1\tblocked:-\tprompt\t1000000020\t1000000000\n",
+			rows:  []string{promptTestAgent + "\t" + promptTestPane + "\tidle:1000000010"}, checked: true},
+		{name: "login-work-found", seen: "prompt: tq (login), exit: the user runs /login, then swarm.sh tell tq resume <file>\n",
+			stuck: promptTestStuck("blocked:-", "login"), rows: blocked, checked: true},
+		{name: "prompt-carry", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			rows: []string{promptTestAgent + "\t" + promptTestPane + "\tcarry"}, checked: true},
+		{name: "unchecked-keeps", seen: promptTestLine + "\n", stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"),
+			after: 60 * promptTestMinutes, want: []string{"prompt: tq (prompt) waiting 60 min, exit: the user answers it in pane w:p1"}},
+		{name: "no-queue-line", seen: other, stuck: promptTestStuck("blocked:"+promptTestWork, "prompt"), rows: blocked, checked: true},
+	} {
+		got := PromptLines(PromptIn{Seen: []byte(c.seen), Stuck: []byte(c.stuck), Rows: c.rows, Checked: c.checked,
+			Now: promptTestSince + c.after, QuestionMinutes: promptTestMinutes})
+		if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s: PromptLines gave %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+// TestReportPrompts checks that next prints the prompt: lines after the step's why, before the
+// conductor starts and queued lines, and the step's later lines after them. If someone drops them
+// from the report or moves them below the step's other lines, this goes red.
+func TestReportPrompts(t *testing.T) {
+	var out reportTestWriter
+	none := func() []string { return nil }
+	err := Report(ReportDeps{
+		Step: func() (ReportStep, error) {
+			return ReportStep{Lines: []string{"wait conduct-a", "conduct-a is building", "more"}}, nil
+		},
+		Prompts:       func() []string { return []string{promptTestLine} },
+		Queued:        func() []string { return []string{"queued: q"} },
+		Running:       none,
+		ConductReady:  func() ([]string, int) { return []string{"started: conduct-b"}, 0 },
+		ConductReview: func() ([]string, int) { return nil, 0 },
+		Holds:         none, Unlisted: none,
+		Skipped:    func() string { return "" },
+		Idle:       func(string) []string { return nil },
+		Bottleneck: func(string, []string) []string { return nil },
+		Store:      store.Files{}, SeenFile: filepath.Join(t.TempDir(), "next-seen"),
+		Out: &out,
+	})
+	want := "wait conduct-a\nconduct-a is building\n" + promptTestLine + "\nstarted: conduct-b\nqueued: q\nmore\n"
+	if err != nil || out.b.String() != want {
+		t.Errorf("Report: %v, stdout %q, want %q", err, out.b.String(), want)
+	}
 }

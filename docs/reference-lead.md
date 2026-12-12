@@ -160,6 +160,21 @@ The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no c
 In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
 On 2026-12-07 a conductor's report waited six hours uncollected, because the herdr read that would have shown its idle conductor was cut at 30 seconds (https://github.com/ashourixyz/swarm-dev/issues/1524).
 
+**`next` prints the `prompt:` lines `wait --lead` queued.**
+After its step and its why, `swarm.sh next` prints each `prompt: <agent> (<kind>), exit: <exit>` line in `wait --lead`'s queue (`.swarm/lead/seen`), with the same text and exit, while the agent still sits at that stop.
+So a lead that runs only `next`, with no `wait --lead` running (as after a session restart), still sees an agent waiting on a question.
+It reads no pane: it checks `wait --lead`'s record in `.swarm/lead/stuck` against the herdr agent list `next` already reads.
+A line goes once the agent has moved on: herdr shows it working or in another pane, its session log shows work since `wait --lead` read it, or that read found its pane clear.
+A session log with no work found now is no sign of work since.
+When `wait --lead` found no work in the log, work counts for a `prompt` line only when it came after the stop was first found.
+A `manual` line stays while herdr lists the agent in that pane, working or stopped again, since only a read of its pane ends manual mode.
+A `prompt` stop first found `question_minutes` or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N in whole periods of `question_minutes`, as `wait --lead` words it.
+With no herdr list (outside herdr, or a list that failed), every queued line stays, since none can be checked.
+A stop no `wait --lead` poll has read yet gets no line: `next` finds no new stop of its own.
+Handle each line by its exit, as the kinds under "An agent stuck where no agent can help" say.
+`swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
+On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
