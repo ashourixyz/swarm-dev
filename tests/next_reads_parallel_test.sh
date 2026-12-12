@@ -10,10 +10,10 @@
 # mergeable PR is still queued. The cache is on here (test_helpers turns it
 # off for every other test).
 # A list cut at the deadline still lands in the cache: r1's list takes MID seconds, past a short
-# deadline, so the first next cuts it and ends without waiting for it, and its read runs on, detached,
-# and keeps its answer once it ends. A second next within 90 s prints r1's queued: line and asks gh for
+# deadline, so the first next cuts it, and its read runs on, detached, and keeps its answer once it
+# ends. A second next within 90 s, with the list still slow, prints r1's queued: line and asks gh for
 # no list at all. With .swarm/repo-names empty, r1's origin and list are read as one chain. The list of
-# the user's own PRs, when it alone is slow, is cut and kept the same way.
+# the user's own PRs, when it alone is slow, is cut and kept the same way, and next ends before it does.
 # Timing holds on a loaded machine: a first run with every list fast measures what next takes besides
 # the lists (BASE), and each deadline below adds BASE to its own, so 30 s is the 30 s the lists get. One
 # after another they would need over 50 s of it.
@@ -184,37 +184,40 @@ check "a stalled unlisted read: the unlisted section says it was not checked" \
   "unlisted: not checked: open PRs of yours that no story or epic lists (gh pr list cut at ${CUT} s)" "$(line '^unlisted: ')"
 
 # --- r1's list, with its green, mergeable PR, takes MID seconds, past the deadline; the rest answer at
-# once. The first next cuts it and ends before it does; the read runs on and keeps its answer; and a
-# second next within 90 s prints r1's queued: line with no list call. With no name kept for r1's
+# once. The first next cuts it; the read runs on and keeps its answer; and a
+# second next within 90 s, with the list still slow, prints r1's queued: line with no list call. With no name kept for r1's
 # origin, the prefetch reads its origin and its list as one chain.
 stop_fills; rm -rf "${p}/.swarm/report-cache" "${p}/.swarm/repo-names"; touch "${ROOT}/fast" "${ROOT}/mid-r1" "${ROOT}/pr-r1"
 nextrun "${CUT}"
 check "a ${MID} s list: the first next cuts r1's list and says so" \
   "not checked: o/r1's open PRs waiting for a review (gh pr list cut at ${CUT} s) (conduct-e1)" "$(line 'o/r1')"
-check "a ${MID} s list: the first next ends before the list does" "in time" "$( (( TOOK < MID )) && echo "in time" || echo "${TOOK} s, not under ${MID} s")"
 # kept <text> — the report cache's entries that hold <text>, by name.
 kept() { grep -l -- "$1" "${p}/.swarm/report-cache/"*.json 2>/dev/null || true; }
 for _ in $(seq 1 $(( MID + 30 ))); do [[ -z "$(kept '"-R", "o/r1"')" ]] || break; sleep 1; done
 check "a ${MID} s list cut at the deadline: its answer lands in the cache" "1" "$(kept '"-R", "o/r1"' | grep -c . || true)"
-rm "${ROOT}/mid-r1"
+# r1's list stays slow, so only its kept answer gives the second next r1's line.
 nextrun
-rm "${ROOT}/fast" "${ROOT}/pr-r1"
+rm "${ROOT}/fast" "${ROOT}/mid-r1" "${ROOT}/pr-r1"
 check "a ${MID} s list cut at the deadline: a second next within 90 s asks gh for no PR list" "" "$(lists)"
 check "a ${MID} s list cut at the deadline: a second next within 90 s prints r1's queued: line" \
   "queued: o/r1 #1 story/s1 green 40m with no review on 1111111 (conduct-e1)" "$(line '^queued: ')"
 
 # --- The list of the user's own PRs takes MID seconds, and every other list answers at once, so next
-# starts that read before its deadline, which cuts it. The read runs on and keeps its answer, and a
-# second next within 90 s asks gh for no list of the user's PRs and says nothing was not checked.
+# starts that read before its deadline, which cuts it, and ends before the read does. (In the section
+# above, next's bridge to its bash reads already ends that part at the deadline, so only here can a
+# wait on the read hold next.) The read runs on and keeps its answer, and a
+# second next within 90 s, with the list still slow, asks gh for no list of the user's PRs and says
+# nothing was not checked.
 stop_fills; rm -rf "${p}/.swarm/report-cache"; touch "${ROOT}/fast" "${ROOT}/mid-unlisted"
 nextrun "${CUT}"
 check "a ${MID} s list of your own PRs: the first next cuts it and says so" \
   "unlisted: not checked: open PRs of yours that no story or epic lists (gh pr list cut at ${CUT} s)" "$(line '^unlisted: ')"
+check "a ${MID} s list of your own PRs: the first next ends before the list does" "in time" "$( (( TOOK < MID )) && echo "in time" || echo "${TOOK} s, not under ${MID} s")"
 for _ in $(seq 1 $(( MID + 30 ))); do [[ -z "$(kept '"@me"')" ]] || break; sleep 1; done
 check "a ${MID} s list of your own PRs cut at the deadline: its answer lands in the cache" "1" "$(kept '"@me"' | grep -c . || true)"
-rm "${ROOT}/mid-unlisted"
+# The list stays slow, so only its kept answer keeps the second next from cutting it again.
 nextrun
-rm "${ROOT}/fast"
+rm "${ROOT}/fast" "${ROOT}/mid-unlisted"
 check "a ${MID} s list of your own PRs cut at the deadline: a second next within 90 s asks gh for no list of your PRs" \
   "0" "$(grep -c -- '--author @me' "${ROOT}/gh.log" || true)"
 check "a ${MID} s list of your own PRs cut at the deadline: a second next within 90 s says nothing was not checked" \
