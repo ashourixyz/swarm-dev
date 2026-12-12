@@ -53,6 +53,12 @@ case "$*" in
     [ ! -e "${R}/gh-slow" ] || exec perl -e 'sleep 20; open my $f, ">", shift' "${R}/slow-done"
     cat "${R}/prs.json" ;;
   "pr list"*) echo '[]' ;;
+  # A PR's review threads (the heads pass's read for the unmerged: lines): none open, at the head the
+  # open PRs' list gives the PR.
+  "api graphql "*reviewThreads*)
+    n=""; r=""; for a in "$@"; do case "${a}" in number=*) n="${a#number=}" ;; name=*) r="${a#name=}" ;; esac; done
+    h="$(cat "${R}/prs.json" "${R}/prs-other.json" 2>/dev/null | jq -rs --arg u "/${r}/pull/${n}" '[.[][] | select(.url | endswith($u)) | .headRefOid][0] // empty')"
+    printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${h}" ;;
   *) exit 1 ;;
 esac
 STUB

@@ -387,10 +387,10 @@ nxf_bin() {
 # _settings-load) to the real one, and for _step writes its environment and exits. So the run gets
 # every setting and log path swarm.sh would give it. SWARMDEV_BIN is left out, and SWARMDEV_HOME is
 # the stub plugin root. FX_EXPECT is the step line.
-# That swarm.sh runs in the build, whose environment is the caller's, so it gets the command's
-# CLAUDE_CONFIG_DIR (diff_run.sh's, ${ROOT}/claude-config) and none of the caller's names that move a
-# frame path (CLAUDE_PROJECTS_DIR, SWARM_GH_CACHE). The frame then names the fixture's own Claude
-# projects folder and gh cache, as a run through swarm.sh does, never the caller's session logs.
+# That swarm.sh runs in the build, whose environment is the caller's but for what diff_run.sh's build
+# sets and unsets, so it gets the command's CLAUDE_CONFIG_DIR (${ROOT}/claude-config) and none of the
+# caller's names that move a frame path (CLAUDE_PROJECTS_DIR, SWARM_GH_CACHE). The frame then names
+# the fixture's own Claude projects folder and gh cache, as a run through swarm.sh does, never the caller's session logs.
 nxf_body() {
   local bin line home="${ROOT}/stub-home"
   nxf_project; item stories/a.md 'status: ready' 'kind: code'

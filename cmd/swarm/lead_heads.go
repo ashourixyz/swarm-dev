@@ -9,6 +9,7 @@ package main
 //	_heads-green [--fresh] --wait <s> <PR URL>...  heads_green: whether every head is green (keep_build)
 //	_lead-heads --wait <s>            lead_heads: the heads pass, the held PRs' URLs on stdin
 //	_review-lines                     lead_queue's review loop, the queue's holds on stdin
+//	_lead-pr-threads --wait <s>       the open story PRs' review-bot threads, once LEAD_PRS is written
 //
 // The lead's files are under the frame's project, at the paths bash gave them. What bash still holds
 // comes through the bridge: protected_holds and dropped_lines_what through _lead-reads, and
@@ -27,6 +28,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
+	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 func init() {
@@ -35,6 +37,7 @@ func init() {
 	register(leadHeadsGreenName, entry{needsFrame: true, run: leadHeadsGreen})
 	register(leadHeadsPassName, entry{needsFrame: true, run: leadHeadsPass})
 	register(leadHeadsLinesName, entry{needsFrame: true, run: leadHeadsLines})
+	register(leadHeadsPRThreadsName, entry{needsFrame: true, run: leadHeadsPRThreads})
 }
 
 // The entries' names.
@@ -44,6 +47,8 @@ const (
 	leadHeadsGreenName  = "_heads-green"
 	leadHeadsPassName   = "_lead-heads"
 	leadHeadsLinesName  = "_review-lines"
+	// leadHeadsPRThreadsName is the entry wait --lead runs once its heads pass has written LEAD_PRS.
+	leadHeadsPRThreadsName = "_lead-pr-threads"
 )
 
 // The lead's files, each the project's path then one of these, as bash's LEAD_DIR names them.
@@ -61,6 +66,10 @@ const (
 	leadHeadsAtFile = "/.swarm/lead/events-at"
 	// leadHeadsMergesFile is the build starts and merges folded from events.tsv and the heads pass.
 	leadHeadsMergesFile = "/.swarm/lead/merges"
+	// leadHeadsThreadsFile is each review item PR's open review-bot threads as the last heads pass read
+	// them, and leadHeadsPRThreadsFile each open story PR's that an unmerged: line may name.
+	leadHeadsThreadsFile   = "/.swarm/lead/threads"
+	leadHeadsPRThreadsFile = "/.swarm/lead/pr-threads"
 )
 
 const (
@@ -75,6 +84,8 @@ const (
 	leadHeadsReadsForm = "_lead-reads"
 	// leadHeadsFailed is an entry's exit when a read or a write it needs fails.
 	leadHeadsFailed = 1
+	// leadHeadsMinWait is the least a threads read may take, as within's floor of a second.
+	leadHeadsMinWait = time.Second
 )
 
 // leadHeadsPath is the lead's file named by suffix, under the frame's project.
@@ -216,6 +227,9 @@ func leadHeadsReview(c *call, heads prqueue.HeadsDeps) (prqueue.ReviewDeps, *lea
 			return dropped.holds, nil
 		},
 		Seen: leadHeadsPath(c, leadHeadsSeenFile), Verdicts: leadHeadsPath(c, leadHeadsVerdictsFile),
+		Threads: review.ThreadsReader{Host: heads.Host, Bound: max(heads.Wait, leadHeadsMinWait),
+			Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open,
+		ThreadsFile: leadHeadsPath(c, leadHeadsThreadsFile),
 	}
 	return d, dropped, func() { w.close(false) }, nil
 }
@@ -330,6 +344,32 @@ func leadHeadsLines(c *call) int {
 		leadHeadsWarn(c, leadHeadsLinesName, err)
 	}
 	return leadHeadsPrint(c, lines)
+}
+
+// leadHeadsPRThreads is the _lead-pr-threads entry, `--wait <seconds>`: prqueue.PRThreads over the open
+// story PRs an unmerged: line may name, as LEAD_PRS (just written by the heads pass) and the board give
+// them, each read bounded by the wait, written to .swarm/lead/pr-threads for _pr-lines. A write that
+// fails says why and exits 1, the file as the last pass left it.
+func leadHeadsPRThreads(c *call) int {
+	_, wait, rest, ok := leadHeadsWaitArgs(c.args, false)
+	if !ok || len(rest) != 0 {
+		return c.die(exitUsage, leadHeadsPRThreadsName+" takes --wait <seconds>, and was given "+strconv.Quote(strings.Join(c.args, " ")))
+	}
+	w, err := newNextWire(c, nextMode{})
+	if err != nil {
+		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": "+err.Error())
+	}
+	defer w.close(false)
+	prs, _ := c.store.ReadFile(c.frame.project + leadLinesDir + leadLinesPRsFile)
+	candidates := prqueue.ThreadCandidates(c.store, c.frame.project, leadLinesStories(w), string(prs), c.frame.agentKinds)
+	w.flush()
+	read := review.ThreadsReader{Host: gh.Host{Group: true}, Bound: max(wait, leadHeadsMinWait),
+		Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open
+	d := prqueue.PRThreadsDeps{Store: c.store, Read: read, Candidates: candidates, File: leadHeadsPath(c, leadHeadsPRThreadsFile)}
+	if err := prqueue.PRThreads(d); err != nil {
+		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": the open PRs' threads were not written: "+err.Error())
+	}
+	return 0
 }
 
 // leadHeadsPrint prints each line and a newline, and exits 0. A stdout that fails to take a line ends

@@ -60,7 +60,8 @@ ll_item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } >
 # ll_project — the project the bodies read: queue_minutes 30 and an empty seen file. Stories ll-a, ll-c
 # and ll-s are ready; ll-k is in review, kept. LEAD_PRS names o/r as the project's repo and one open PR
 # for each: ll-a's MERGEABLE and green, with a review that passed on its head long ago, so it is due an
-# unmerged: line; ll-c's and ll-s's CONFLICTING; and ll-k's MERGEABLE and green. Then the stub plugin
+# unmerged: line, with its review threads read clear there; ll-c's and ll-s's CONFLICTING; and ll-k's
+# MERGEABLE and green. Then the stub plugin
 # root and the ps stub.
 ll_project() {
   P="${ROOT}/proj"
@@ -78,6 +79,8 @@ ll_project() {
     printf '+ o/r ll-c %s %s CONFLICTING green %s\n' "${LL_URL2}" "${LL_H2}" "${LL_OPENED}"
     printf '+ o/r ll-s %s %s CONFLICTING green %s\n' "${LL_URL3}" "${LL_H3}" "${LL_OPENED}"
     printf '+ o/r ll-k %s %s MERGEABLE green %s\n' "${LL_URL4}" "${LL_H4}" "${LL_OPENED}"; } > "${P}/.swarm/lead/prs"
+  # The last heads pass read ll-a's review threads at its head, and found none open.
+  printf '%s %s none\n' "${LL_URL1}" "${LL_H1}" > "${P}/.swarm/lead/pr-threads"
   printf 'head: %s\n\n## Findings\n\nnone\n' "${LL_H1}" > "${P}/.swarm/reviews/ll-a.md"
   touch -t 202001010000 "${P}/.swarm/reviews/ll-a.md"
   # shellcheck disable=SC2016 # the stub's own $1, $2, $# and $*

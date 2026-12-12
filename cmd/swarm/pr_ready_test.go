@@ -17,8 +17,8 @@ const (
 	prReadyTestHead = "1111111111111111111111111111111111111111"
 )
 
-// prReadyTestGh answers gh pr view with a draft at prReadyTestHead, or fails it with viewErr, and
-// gh pr ready with nothing, or fails it when readyFails; it logs each call.
+// prReadyTestGh answers gh pr view with a draft at prReadyTestHead, or fails it with viewErr, the read
+// of its review threads with none, and gh pr ready with nothing, or fails it when readyFails; it logs each call.
 type prReadyTestGh struct {
 	calls      *[]string
 	viewErr    string
@@ -34,6 +34,10 @@ func (h prReadyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 			return iface.GhResult{Exit: 1, Stderr: []byte(h.viewErr)}
 		}
 		return iface.GhResult{Stdout: []byte(`{"state":"OPEN","isDraft":true,"headRefOid":"` + prReadyTestHead + `"}`)}
+	case "api graphql --hostname github.com -f query=" + review.ThreadsQuery + " -f owner=o -f name=svc -F number=10":
+		// The PR's review threads: none.
+		return iface.GhResult{Stdout: []byte(`{"data":{"repository":{"pullRequest":{"headRefOid":"` + prReadyTestHead +
+			`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}`)}
 	case "pr ready " + prReadyTestURL:
 		if h.readyFails {
 			return iface.GhResult{Exit: 1, Stderr: []byte("HTTP 403")}

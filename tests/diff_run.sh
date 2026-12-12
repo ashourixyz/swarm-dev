@@ -36,8 +36,9 @@
 # A fixture is a function fx_<name> in a tests/diff_fixtures_<area>.sh file. Every such file in this
 # script's own checkout is sourced, so an older tree runs the same fixtures as this one. With no
 # fixture named, every fixture runs. A fixture runs in a subshell under set -e, with its cwd and ROOT
-# a fresh, empty directory (the fixture root) and TREE the tree under test. It builds its project
-# under ROOT and sets:
+# a fresh, empty directory (the fixture root) and TREE the tree under test. It runs with the command's
+# CLAUDE_CONFIG_DIR (below) and no SWARM_* of the caller's but the ones the command gets, as build says.
+# It builds its project under ROOT and sets:
 #   FX_CMD    the command line (required), such as (bash "${TREE}/bin/swarm.sh" next)
 #   FX_ENV    NAME=value words added to the command's environment
 #   FX_STDIN  a file for the command's stdin (default /dev/null)
@@ -503,7 +504,15 @@ SHIM
 
 # build <fixture> <root> <tree> <vars> — run fx_<fixture> in <root> and write the FX_ settings it made
 # to <vars>. Run it in a subshell of its own, not under || or &&, so set -e holds inside.
+# The fixture gets the command's CLAUDE_CONFIG_DIR, <root>/claude-config, and the caller's HOME, as the
+# command does. CLAUDE_PROJECTS_DIR, which the command never gets, is unset, and so is every SWARM_* of
+# the caller but the ones PASS_ENV hands the command. So state a build makes for the command never comes
+# from the real ~/.claude/projects or the caller's SWARM_GH_CACHE.
 build() {
+  local build_v
+  while read -r build_v; do [[ " ${PASS_ENV} " == *" ${build_v} "* ]] || unset "${build_v}"; done < <(compgen -e SWARM_)
+  unset CLAUDE_PROJECTS_DIR
+  export CLAUDE_CONFIG_DIR="$2/claude-config"
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""

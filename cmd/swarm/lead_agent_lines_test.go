@@ -4,7 +4,7 @@ package main
 // agent_work_left gives, list_field's pane over the poll's herdr list, an empty stdin as a poll with no
 // list, LEAD_PRS_AT from _restack-lines' argument, and each entry's refusals. The rules themselves are
 // internal/leadagents', whose tests replay what bash printed; tests/diff_fixtures_lead_stuck.sh compares
-// the lines through wait --lead against the bash, and tests/stacked_restack_test.sh drives the restack: lines.
+// the lines through wait --lead against the bash, and tests/stacked_restack_test.sh drives restack_lines.
 
 import (
 	"os"

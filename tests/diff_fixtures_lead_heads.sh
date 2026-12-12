@@ -31,8 +31,9 @@ lhb_world() {
   git -C "${w}" init -q
   printf -- '---\nkind: code\nstatus: review\nprs: %s\n---\n\n# s\n' "${LHB_URL}" > "${w}/docs/stories/s.md"
   : > "${w}/.swarm/events.tsv"
+  # The heads pass's read of the PR's review threads gets none open, at the head.
   # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
-  printf '#!/bin/sh\ncase "$1 $2" in\n  "pr view") echo "%s OPEN main 1" ;;\n  *) exit 1 ;;\nesac\n' "${LHB_H}" > "${ROOT}/stub/gh"
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "pr view") echo "%s OPEN main 1" ;;\n  "api graphql") echo '"'"'{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}'"'"' ;;\n  *) exit 1 ;;\nesac\n' "${LHB_H}" "${LHB_H}" > "${ROOT}/stub/gh"
   chmod +x "${ROOT}/stub/gh"
   {
     printf "H='hold\t%s %s'\nR='row\t  awaiting your merge (dropped base lines): s %s'\n" "${LHB_URL}" "${LHB_WHAT}" "${LHB_URL}"

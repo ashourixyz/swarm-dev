@@ -1011,7 +1011,8 @@ The builder's brief then names no `codex-review`, and its PR body says `codex: o
 Its own `events.tsv` line then says `codex=off`.
 That holds for every caller: the planning passes (`/hld`, `/epic`, `/plan-epic`, `/plan-hld`) run the same command, so they get no codex review either.
 The review agent's last gate is then the review bot, in place of the PR body's codex loop.
-It waits in the background for a review of the round's head by a bot (GitHub's user type `Bot`), reading the PR's reviews every 30 seconds until `codex_minutes` have passed.
+It waits in the background for a review of the round's head by a bot, with `swarm.sh _bot-review <PR URL> <head>`, which reads the PR's reviews every 30 seconds until `codex_minutes` have passed.
+A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names.
 It never sleeps past that time, though a read of GitHub still running then can take it past.
 Then it reads both of GitHub's comment stores, `issues/<n>/comments` and `pulls/<n>/comments`, and the bot reviews' bodies.
 The agent treats each bot comment that raises a point about the PR's code as any finding: the builder fixes it or the agent declines it, and the agent logs it with `log-finding --reviewer ci`.
@@ -1024,6 +1025,17 @@ When no bot review comes in time, the round goes on without one, and the review 
 The builder's brief and the review agent's brief are then as under `codex = off`, and each names `builder_codex = off` as the reason.
 `swarm.sh codex-review` still runs codex, so the planning passes keep their codex review.
 `codex = off` turns codex off for both, whatever `builder_codex` says.
+
+**Review bots' threads.** Whatever the codex setting, a review pass waits while a review bot's inline thread on the PR is unresolved.
+A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names.
+A thread a person opened never holds anything, and a repo with no review bot has no bot thread, so nothing there waits.
+The review agent's last gate ends with `swarm.sh _review-threads <PR URL>`, which reads the PR's review threads through GraphQL and prints one line for each open bot thread: `open review-bot thread: <path>:<line>: <first line> (<bot>, thread <id>)`.
+It exits 0 with `no open review-bot thread on <PR URL>` when none is open, 1 when one is, and 3 when GitHub could not be read, which is no answer.
+Each open thread is a finding from ci, fixed or declined as any finding, and the round passes only once none is open.
+The agent resolves each thread once it logs it, with `swarm.sh _review-threads --resolve <PR URL> <id> <reply file>`, which posts the file on the thread and resolves it.
+It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
+`_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
+After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
@@ -1142,9 +1154,10 @@ A round with findings writes them to the round file, not the findings file, so t
 `_pr-ready` never turns a PR back into a draft, and leaves a PR that is not a draft as it is.
 When it marks the PR, its line names the head it marked, and the agent waits on that head before any merge.
 When it marks nothing, it prints `not marked ready: <PR URL> is left as it is, as <why>`.
+It marks nothing while a review bot's thread on the PR is unresolved or its threads cannot be read (§ Review bots' threads), and exits 1 then, as for a file that is no pass.
 Exit 5 means the PR's head moved since the review: the agent goes on to `review`, which refuses that head as moved or takes it as adding only merges of the base.
 When `review` takes it, the agent runs `_pr-ready` once more, which then finds the `base-accepted` line and marks the PR ready.
-Exit 1 means the findings file is missing, unreadable or no pass, or the PR is not open: the agent hands nothing on and sends its conductor a stop note.
+Exit 1 means the findings file is missing, unreadable or no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be read: the agent hands nothing on and sends its conductor a stop note.
 Exit 3 means a read of the PR or `gh pr ready` failed after the findings file passed, and the agent runs it once more.
 `swarm.sh merge` marks a draft ready itself once its checks have passed, since `gh pr merge` refuses a draft.
 It then stops, and the merge comes in its next run ([reference-merging.md § Merging](reference-merging.md#merging)).
