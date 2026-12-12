@@ -150,7 +150,8 @@ func promptLinesArgsRead(args []string) (promptLinesQuery, error) {
 	if err != nil || read < 1 {
 		return q, errors.New("<read seconds> is a whole number of 1 or more, not " + strconv.Quote(args[6]))
 	}
-	q = promptLinesQuery{listed: listed, own: args[1], roles: args[2], backlog: args[3], asks: strings.Fields(args[4]),
+	asks := strings.Fields(args[4]) // outcome-scan: ok args[4] is the <asks> argument; this line reads no file's column
+	q = promptLinesQuery{listed: listed, own: args[1], roles: args[2], backlog: args[3], asks: asks,
 		questionMinutes: minutes, readBound: time.Duration(read) * time.Second, readsDir: args[8]}
 	if args[7] != "" {
 		n, err := strconv.Atoi(args[7])
