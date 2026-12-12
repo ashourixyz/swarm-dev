@@ -1,0 +1,5 @@
+idle: e
+stopped: s-old (an old note), exit: act on it
+unmerged: x y
+stopped: s-older (another), exit: act
+  stopped: not at the start
