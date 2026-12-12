@@ -152,6 +152,7 @@ Inside herdr, after any step, `next` also starts the conductor of an active epic
 Only a conductor starts that review agent, so without the start the PR would wait with nobody to review or merge it.
 A story in review counts when it has one PR and is `kept:` unreviewed, or when its review agent merges it next (`merge = agent` or an HLD `merge` grant) and it neither costs money nor waits on the user's merge.
 The start prints the same `started: <conductor> (swarm.sh conduct <epic>)` line, and `swarm.sh conduct` logs its own `conduct` event.
+Where it starts none for such a group, it prints the same `no conductor started:` line as for ready work, which says why.
 After a `wait` step, or a `no-agent` step while a conductor works, the same groups go in with the ready work.
 `swarm.sh _step` prints the step alone and starts no conductor.
 The v0.31.0 retro found epics whose stories were all in review sitting with no conductor, since `next` then started one only for ready stories.

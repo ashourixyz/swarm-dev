@@ -2095,7 +2095,7 @@ group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1
 # conduct_ready [--say <groups>] — start a conductor, by running swarm.sh conduct, for each group of
 # buildable stories (board_ready --started: an active epic's, or with no epic the backlog's), and for
 # each active epic or the backlog with a story in review a review agent has still to act on
-# (internal/next's ReviewGroups), whose
+# (internal/next's ReviewStories), whose
 # conductor (group_conductor) is not in herdr, and print a line for each start and each group it skips;
 # return 1 when a start failed. The binary's _next-form conduct-ready (internal/next's ConductReady)
 # decides, and says when it starts none (internal/next/conduct.go). With --say <groups>
