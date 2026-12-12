@@ -1,0 +1,24 @@
+missing-merges	
+empty-merges	
+one-pr-slug-merged	foo
+one-pr-url-merged	foo
+one-pr-url-m-line	foo
+two-prs-one-merged	
+two-prs-slug-merged	
+two-prs-both-merged	foo
+start-after-merge	
+merge-after-start	foo
+start-between-two-prs	
+agent-start-resets	
+agent-of-other-story	foo
+slash-slug-skipped	
+duplicate-slugs	foo
+no-story-file	
+no-prs-line	foo
+empty-prs-list	
+empty-prs-slug	foo
+shared-url	baz|foo
+exact-matches	foo-bar
+short-lines	foo
+unwanted-ignored	foo
+no-slugs	

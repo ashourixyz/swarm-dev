@@ -1,0 +1,29 @@
+no-log	0	1	-	-
+partial-last-line	1	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+partial-last-line	3	0	116 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n
+shrunk	1	0	164 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\n
+shrunk	3	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+replaced	1	1	100 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\n
+replaced	3	0	64 INODE\n	M\t2026-12-01T00:00:02Z\tfoo\n
+replaced-larger	1	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+replaced-larger	3	0	164 INODE\n	M\t2026-12-01T00:00:02Z\tfoo\nS\t2026-12-01T00:00:01Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\n
+appended	1	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+appended	3	1	156 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\nS\t2026-12-01T00:00:04Z\tbar\n
+appended	5	0	220 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\nS\t2026-12-01T00:00:04Z\tbar\nM\t2026-12-01T00:00:02Z\tfoo\n
+unchanged	1	0	116 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n
+unchanged	2	1	116 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n
+merge-outcomes	1	0	309 INODE\n	M\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/2\nM\t2026-12-01T00:00:02Z\tbaz\nM\t2026-12-01T00:00:03Z\tqux\n
+failed-merge-only	1	0	52 INODE\n	
+starts-only	1	1	326 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nA\t2026-12-01T00:00:03Z\tfoo-agent\nS\t2026-12-01T00:00:04Z\tbar\nS\t2026-12-01T00:00:02Z\tyes\n
+short-and-empty-lines	1	1	87 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+write-fails	2	2	-	-
+junk-offset	2	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+offset-no-newline	1	0	116 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n
+offset-no-newline	3	0	116 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n
+offset-past-int64	1	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+offset-past-int64	3	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+offset-second-line-only	2	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+log-removed	1	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+log-removed	3	1	52 INODE\n	S\t2026-12-01T00:00:01Z\tfoo\n
+no-newline-at-all	1	1	0 INODE\n	
+extra-columns	1	0	46 INODE\n	M\t2026-12-01T00:00:01Z\tfoo\n
