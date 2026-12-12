@@ -1,0 +1,353 @@
+{
+ "recorded": "bash 3.2.57(1)-release's story_pr_rows, pr_lines and findings_open from bin/lib/lifecycle.sh, over the fixtures TestPRsRecord builds",
+ "now": 1797035991,
+ "cases": [
+  {
+   "name": "a conflicting PR",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 CONFLICTING green 1797032361 0\n",
+   "lines": "conflict: s1 https://github.com/o/r/pull/1, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a conflicting PR stuck_lines named",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 CONFLICTING green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 CONFLICTING not 1797032361 0\n",
+   "lines": "conflict: s2 https://github.com/o/r/pull/2, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a due PR whose review passed",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/o/r/pull/1\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "a findings file listing findings",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: triage .swarm/reviews/s1.md, then swarm.sh merge --head h1 https://github.com/o/r/pull/1 once every finding is declined\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "a kept story's PR",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 1\ns2 https://github.com/o/r/pull/2 h2 CONFLICTING green 1797032361 1\n",
+   "lines": "conflict: s2 https://github.com/o/r/pull/2, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a PR with a merge: line",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 MERGEABLE green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1",
+    "s2 h2"
+   ]
+  },
+  {
+   "name": "a merge: item naming the URL in its third field",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/o/r/pull/1\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "a merge running in ps",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 MERGEABLE green 1797032361 0\n",
+   "lines": "unmerged: s2 https://github.com/o/r/pull/2, exit: swarm.sh merge --head h2 https://github.com/o/r/pull/2\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1",
+    "s2 h2"
+   ]
+  },
+  {
+   "name": "a failed ps read",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 MERGEABLE green 1797032361 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: swarm.sh merge --head h0 https://github.com/o/r/pull/1\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1",
+    "s2 h2"
+   ]
+  },
+  {
+   "name": "a lead story's PR left out",
+   "rows": "s2 https://github.com/o/r/pull/2 h2 CONFLICTING green 1797032361 0\ns3 https://github.com/o/r/pull/3 h3 CONFLICTING green 1797032361 0\n",
+   "lines": "conflict: s2 https://github.com/o/r/pull/2, exit: tell its builder to merge the base in\nconflict: s3 https://github.com/o/r/pull/3, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "AGENT_KINDS without docs",
+   "rows": "",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a repo the pass could not read",
+   "rows": "s3 -\ns1 https://github.com/o/r/pull/1 h1 CONFLICTING green 1797032361 0\n",
+   "lines": "unmerged: s3 https://github.com/o/x/pull/3, exit: swarm.sh merge --head h3 https://github.com/o/x/pull/3\nconflict: s3 https://github.com/o/x/pull/4, exit: tell its builder to merge the base in\nconflict: s1 https://github.com/o/r/pull/1, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a repo named and then not read",
+   "rows": "s3 -\n",
+   "lines": "unmerged: s3 https://github.com/o/x/pull/3, exit: swarm.sh merge --head h3 https://github.com/o/x/pull/3\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a repo: in quotes",
+   "rows": "s3 https://github.com/o/x/pull/3 h3 CONFLICTING green 1797032361 0\n",
+   "lines": "conflict: s3 https://github.com/o/x/pull/3, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "an UNKNOWN mergeable",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 UNKNOWN green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 UNKNOWN green 1797032361 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/o/r/pull/1\nconflict: s1 https://github.com/o/r/pull/1, exit: tell its builder to merge the base in\nnote conflict: s1 https://github.com/o/r/pull/1, in the middle\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a PR not due yet",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797035661 0\ns2 https://github.com/o/r/pull/2 h2 MERGEABLE green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": [
+    "s1 h1",
+    "s2 h2"
+   ]
+  },
+  {
+   "name": "a PR due at queue_minutes to the minute",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797034761 0\n",
+   "lines": "unmerged: s1 https://github.com/o/r/pull/1, exit: swarm.sh merge --head h1 https://github.com/o/r/pull/1\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "a queue_minutes of 0 and a findings file from the future",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "a review that did not pass on the head",
+   "rows": "s1 https://github.com/o/r/pull/1 h2 MERGEABLE green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": [
+    "s1 h2"
+   ]
+  },
+  {
+   "name": "a pass with no findings file",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": [
+    "s1 h1"
+   ]
+  },
+  {
+   "name": "red checks and a blocked PR",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 MERGEABLE not 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 BLOCKED green 1797032361 0\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a PR of another repo, a done story and a story off the board",
+   "rows": "",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a repo with no = line",
+   "rows": "",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "a short row and a long one",
+   "rows": "s1 https://github.com/o/r/pull/1     0\ns2 https://github.com/o/r/pull/2 h2 CONFLICTING green 1797032361 0\n",
+   "lines": "conflict: s2 https://github.com/o/r/pull/2, exit: tell its builder to merge the base in\n",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "an empty LEAD_PRS",
+   "rows": "",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "no LEAD_PRS",
+   "rows": "",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "no LEAD_SEEN for a lost repo",
+   "rows": "s3 -\n",
+   "lines": "",
+   "ps_calls": null,
+   "items_calls": 0,
+   "pass_calls": null
+  },
+  {
+   "name": "every line kind in one poll",
+   "rows": "s1 https://github.com/o/r/pull/1 h1 CONFLICTING green 1797032361 0\ns2 https://github.com/o/r/pull/2 h2 MERGEABLE green 1797032361 0\ns3 https://github.com/o/r/pull/3 h3 MERGEABLE green 1797032361 0\ns4 https://github.com/o/r/pull/4 h4 UNKNOWN not 1797032361 0\n",
+   "lines": "conflict: s1 https://github.com/o/r/pull/1, exit: tell its builder to merge the base in\nunmerged: s2 https://github.com/o/r/pull/2, exit: swarm.sh merge --head h2 https://github.com/o/r/pull/2\nunmerged: s3 https://github.com/o/r/pull/3, exit: triage .swarm/reviews/s3.md, then swarm.sh merge --head h3 https://github.com/o/r/pull/3 once every finding is declined\nconflict: s4 https://github.com/o/r/pull/4, exit: tell its builder to merge the base in\n",
+   "ps_calls": [
+    "-A -ww -o command="
+   ],
+   "items_calls": 1,
+   "pass_calls": [
+    "s2 h2",
+    "s3 h3"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "name": "none",
+   "open": false
+  },
+  {
+   "name": "a list item None.",
+   "open": false
+  },
+  {
+   "name": "a star item no findings",
+   "open": false
+  },
+  {
+   "name": "No findings and more words",
+   "open": false
+  },
+  {
+   "name": "a word that starts with none",
+   "open": true
+  },
+  {
+   "name": "a finding",
+   "open": true
+  },
+  {
+   "name": "a finding in another section",
+   "open": false
+  },
+  {
+   "name": "an indented none",
+   "open": true
+  },
+  {
+   "name": "none and a carriage return",
+   "open": false
+  },
+  {
+   "name": "a heading that starts with Findings",
+   "open": true
+  },
+  {
+   "name": "no Findings section",
+   "open": false
+  },
+  {
+   "name": "a section after Findings",
+   "open": false
+  },
+  {
+   "name": "no newline at the end",
+   "open": false
+  },
+  {
+   "name": "a mark with no space",
+   "open": true
+  },
+  {
+   "name": "a heading with no space",
+   "open": false
+  },
+  {
+   "name": "a second Findings section",
+   "open": true
+  },
+  {
+   "name": "a carriage return alone",
+   "open": true
+  },
+  {
+   "name": "an empty file",
+   "open": false
+  },
+  {
+   "name": "no file",
+   "open": false
+  }
+ ]
+}
