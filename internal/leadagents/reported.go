@@ -2,7 +2,7 @@ package leadagents
 
 // reported.go is wait --lead's reported: line, from reported_lines in bin/lib/lifecycle.sh: a
 // conductor wrote its report, but its group still has work an agent should do, so it should run
-// again. Nothing runs this file yet: the queue's switch wires it.
+// again. The _reported-lines entry runs it (cmd/swarm/lead_agent_lines.go).
 
 import (
 	"path/filepath"
