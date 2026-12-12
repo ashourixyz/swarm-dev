@@ -26,6 +26,8 @@ _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/l
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
+_lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
+_lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor); says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
 _name	0	printed the agent name, cut to the length limit	bin/swarm.sh:main	none
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
