@@ -363,6 +363,12 @@ Before this check, a merge resolved by hand whose build side held newer base com
 `dropped-lines` asks gh which PRs hold the merge's second parent.
 It takes the merge commit (`merge_commit_sha`) of each one that has merged, with that commit on the base, as a squash.
 Stacked PRs share commits, so gh can list more than one, and a line counts when any of those squashes has it.
+gh lists no PR at all for a commit that was force-pushed off its PR, so after a parent's branch is rewritten, no merged PR stands for a merge the build made of it before.
+`dropped-lines` then reads the PR's own body for the PRs it is stacked on (its `Merge after` line).
+One of them stands for the merge when it has merged, its squash commit is on the base, and that squash holds every file the merge brought in exactly as the merge's second parent has it.
+The files the merge brought in are those its second parent changed since the merge base of the merge's two parents.
+The merge is then checked against that squash, the way a merge whose parent gh lists is checked.
+Otherwise the merge stays unchecked, and the stop names its second parent, the PRs gh lists for it, and why each stacked PR does not stand for it, such as `<url>'s squash <sha7> does not hold <file> as the merge brought it in`.
 Until the parent's PR merges, the merge cannot be checked. The check
 used to refuse such a merge even after the parent merged, which stopped the review of four story PRs
 that had merged their parent's branch while stacked
@@ -1603,9 +1609,13 @@ For a merge with neither parent on the fetched `<base>`, it asks gh which PRs ho
 When one of them has merged and its merge commit is on the fetched `<base>`, the merge is a stacked build's merge of its parent's branch: it is scanned with that branch in the base's place, and a line it dropped counts only while the base still has it.
 A dropped line counts as the base's when one of those merge commits (the parents' squashes) has it, or a commit of `<base>` that the merge's first parent holds has it, whether git made the merge or a builder resolved it by hand.
 When gh cannot list those PRs, it exits 2 naming the merge.
-Each of its gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
+When gh lists no merged PR for the second parent, it asks gh for the body of `<owner/repo>`'s PR `<n>` and the PRs its `Merge after` line names.
+It checks the merge against the squash of each that has merged into the fetched `<base>` and holds every file the merge brought in as the second parent has it.
+With none, it exits 2 naming the merge, its second parent, the PRs gh lists for that commit, and why each stacked PR does not stand for it.
+Those reads are each tried once, within 60 seconds: one that fails leaves the merge unchecked, and the stop names the read.
+Each of its other gh reads is tried again when it fails on the network, 3 tries in all, every try inside the read's 60 seconds (`BASE_MOVED_WAIT`): the same retry `swarm.sh merge` gives its read of the head's CI.
 Each dropped line prints as `<sha7> <file>: <text>`.
-It exits 0 when nothing was dropped, 1 when it printed a line, and 2 when it cannot check: bad arguments, another origin, a head that moved or a stale fetch (naming both SHAs), git below 2.36, or a merge it cannot scan (an octopus, or one with neither parent on the base whose second parent is on no merged PR's branch).
+It exits 0 when nothing was dropped, 1 when it printed a line, and 2 when it cannot check: bad arguments, another origin, a head that moved or a stale fetch (naming both SHAs), git below 2.36, or a merge it cannot scan (an octopus, or one with neither parent on the base that neither a merged PR holding its second parent nor a PR it is stacked on stands for).
 
 **`swarm.sh init`**
 Set a project up, from its git root:

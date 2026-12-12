@@ -889,7 +889,7 @@ dispatch() {
 # _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
 # _pane-clear is the one pane_clear runs: it reads a pane's screen on its stdin and writes nothing.
 # _clashes reads the board's stories and writes nothing.
-# _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git and changes nothing there.
+# _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
