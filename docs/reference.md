@@ -23,3 +23,5 @@ Each group file ends with a `## Commands` section for the commands its sections 
 - [`reference-building.md`](reference-building.md#commands): conductors, builders, review agents and status
 - [`reference-logs.md`](reference-logs.md#commands): the logs, findings and flow numbers, the retro report, the handover, and where an agent is
 - [`reference-merging.md`](reference-merging.md#commands): init, upgrade, CI waits, review and merge
+
+`swarm.sh fail-lines <body-file>`, a builder's check of its PR body's FAIL lines before the PR opens, is in [`reference-building.md`](reference-building.md#commands).

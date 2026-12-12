@@ -159,8 +159,51 @@ var uncheckedCases = []uncheckedCase{
 		nil},
 }
 
+// uncheckedGoTest is a diff that adds rec_test.go with one test, TestRec, whose body is body, a line
+// each, below its func line. A body line that starts with @@ is a hunk header, as it is.
+func uncheckedGoTest(body ...string) string {
+	lines := []string{
+		"diff --git a/rec_test.go b/rec_test.go",
+		"--- /dev/null",
+		"+++ b/rec_test.go",
+		"@@ -0,0 +1,9 @@",
+		"+package rec",
+		"+func TestRec(t *testing.T) {",
+	}
+	for _, b := range body {
+		if !strings.HasPrefix(b, "@@") {
+			b = "+" + b
+		}
+		lines = append(lines, b)
+	}
+	return uncheckedDiff(append(lines, "+}")...)
+}
+
+// uncheckedRecorderCases are the recorder rule's cases: a Go test that starts by skipping unless a
+// flag is set needs no FAIL line, and every other test still does.
+var uncheckedRecorderCases = []uncheckedCase{
+	{"if a test that skips unless a flag.String is set needs a FAIL line, this goes red",
+		PR{Diff: uncheckedGoTest(`	if *recFrom == "" {`, `		t.Skip("set -rec-from to record")`, "	}", "	record(t)"), URL: uncheckedURL},
+		nil},
+	{"if a test that skips unless a flag.Bool is set, past a comment and a blank line, needs a FAIL line, this goes red",
+		PR{Diff: uncheckedGoTest("	// Records the fixture.", "", "	if !*record {", `		t.Skipf("set -record")`, "	}"), URL: uncheckedURL},
+		nil},
+	{"if a test that skips on testing.Short() counts as a recorder, this goes red",
+		PR{Diff: uncheckedGoTest("	if testing.Short() {", `		t.Skip("short")`, "	}"), URL: uncheckedURL},
+		[]string{uncheckedLine("TestRec")}},
+	{"if a flag check that is not the body's first statement counts as a recorder, this goes red",
+		PR{Diff: uncheckedGoTest("	got := run()", "	if !*record {", "		t.SkipNow()", "	}"), URL: uncheckedURL},
+		[]string{uncheckedLine("TestRec")}},
+	{"if a flag check with no Skip call after it counts as a recorder, this goes red",
+		PR{Diff: uncheckedGoTest("	if !*record {", `		t.Log("not recording")`, "	}"), URL: uncheckedURL},
+		[]string{uncheckedLine("TestRec")}},
+	{"if a body the diff does not show (past a hunk header) counts as a recorder, this goes red",
+		PR{Diff: uncheckedGoTest("@@ -9,0 +9,3 @@", "	if !*record {", "		t.SkipNow()"), URL: uncheckedURL},
+		[]string{uncheckedLine("TestRec")}},
+}
+
 func TestUnchecked(t *testing.T) {
-	for _, c := range uncheckedCases {
+	for _, c := range append(uncheckedCases, uncheckedRecorderCases...) {
 		if got := Unchecked(c.pr); !slices.Equal(got, c.want) {
 			t.Errorf("%s:\n got  %q\n want %q", c.why, got, c.want)
 		}

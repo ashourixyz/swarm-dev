@@ -169,6 +169,7 @@ Watching:
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
 - `swarm.sh wait-pr --head <sha> <pr-url>`: wait for a PR's checks on that sha; exit 0 green, 1 red, 2 on an error or a conflict. Every CI wait goes through it.
+- `swarm.sh fail-lines <body-file>`: from a builder's worktree, before `gh pr create` and each push that adds a test, a line for each new test whose FAIL line the body file lacks; exit 1 when it prints one.
 - `herdr agent read <name> --source recent-unwrapped`: what an agent is doing.
 
 Moving work:
