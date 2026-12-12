@@ -1,0 +1,6 @@
+api --jq .sha repos/o/proj/commits/main
+api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+api --paginate repos/o/proj/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100
+api --jq .sha repos/o/svc/commits/main
+api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/check-runs?per_page=100
+api --paginate repos/o/svc/commits/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/status?per_page=100
