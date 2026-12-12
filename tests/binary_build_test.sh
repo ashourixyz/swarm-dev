@@ -212,9 +212,8 @@ check "source copy, no go: says it in one line" "1|swarm: binary: ${S} is a copy
 N="${ROOT}/plain"; bare "${N}"; rm -f "${N}/go.mod"
 n="$(builds failgo)"
 sw "${N}" "${FAILSTUBS}:${PATH}"
-check "no go.mod: exits 1" 1 "${rc}"
-check "no go.mod: binary_download's line" \
-  "binary: cannot tell which release files are this copy's binary: ${N}/scripts/build.sh is missing: reinstall swarm-dev (claude plugin uninstall swarm-dev@swarm-dev, then claude plugin install swarm-dev@swarm-dev)" "${err}"
+check "no go.mod: exits 1 with binary_download's line" \
+  "1|binary: cannot tell which release files are this copy's binary: ${N}/scripts/build.sh is missing: reinstall swarm-dev (claude plugin uninstall swarm-dev@swarm-dev, then claude plugin install swarm-dev@swarm-dev)" "${rc}|${err}"
 check "no go.mod: the go stub logged no call" "${n}" "$(builds failgo)"
 
 # A source copy installed from swarm-dev-pre, in the plugin cache with go.mod and cmd/swarm/ as a real
