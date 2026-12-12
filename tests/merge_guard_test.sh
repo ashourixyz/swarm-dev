@@ -422,7 +422,10 @@ for c in "kill -CONT 1234" "kill -s CONT 1234"; do
 done
 check "with no binary to ask, the lead's kill -STOP 1234 passes" \
   test "$(SWARMDEV_BIN="${ROOT}/no-binary" call "${W}" "kill -STOP 1234")" == 0
-check "outside a project the lead's kill -STOP 1234 passes" as lead "${OUT}" 0 "kill -STOP 1234"
+# An agent outside every swarm project, whose SWARM_PROJECT names a board (a story in another repo), gets
+# only the story-branch rule: the kill rules stay inside a swarm project, as the other lose-work rules do.
+check "an agent outside every swarm project, whose SWARM_PROJECT is P, passes kill -STOP 1234: only the story-branch rule reads it there" \
+  test "$(SWARM_PROJECT="${P}" SWARM_AGENT=b1 call "${OUT}" "kill -STOP 1234")" == 0
 # An agent waits on CI with swarm.sh wait-pr, never a watch or a loop of its own; one read passes.
 for c in "gh pr checks 271 --watch" "until gh pr checks 271; do sleep 30; done" "while ! gh -R o/r pr checks 271; do sleep 30; done"; do
   was="$(lines)"
