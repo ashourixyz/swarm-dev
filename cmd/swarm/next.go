@@ -229,7 +229,8 @@ type nextWire struct {
 	reviewErr   error
 	claude      *nextClaude
 	costs       map[string]string
-	warnings    []string // the stderr lines bash would have printed, in their order
+	warnings    []string               // the stderr lines bash would have printed, in their order
+	tags        *release.OriginTagRead // origin's tags, read once a run (originTags)
 }
 
 // nextClaude is claude_agents' listing, as the last stop read took it.
@@ -741,9 +742,26 @@ func (w *nextWire) holds() next.HoldsDeps {
 // nextGrantMerge is the grant that lets the lead merge a story's PR.
 const nextGrantMerge = "merge"
 
-// stage is the stage rules over the snapshot.
+// stage is the stage rules over the snapshot, with the run's one read of origin's tags.
 func (w *nextWire) stage() next.StageDeps {
-	return next.StageDeps{Reader: w.reader, Repo: git.Repo{}, InRepo: w.c.frame.boardInRepo, WorktreeFor: boardstate.WorktreeFor}
+	return next.StageDeps{Reader: w.reader, Repo: git.Repo{}, InRepo: w.c.frame.boardInRepo, WorktreeFor: boardstate.WorktreeFor,
+		Tags: w.originTags()}
+}
+
+// originTags is the run's one read of origin's tags, which the stage step and the release arm share:
+// the real git in the project, its answer kept under the project's .swarm/ in the real store (never
+// the snapshot), and its bound the report's deadline when the run has one (next), else
+// release.OriginTagsWait (_step). The deadline is set on each call, as next starts its window after
+// the wire.
+func (w *nextWire) originTags() *release.OriginTagRead {
+	if w.tags == nil {
+		w.tags = &release.OriginTagRead{Repo: git.Repo{}, Store: w.base, Clock: clock.Real, ProjectDir: w.c.frame.project}
+	}
+	w.tags.End = time.Time{}
+	if w.bounded {
+		w.tags.End, _ = releaseReadsDeadline(w.window.End)
+	}
+	return w.tags
 }
 
 // stagedDraft is staged_draft's rows, as lines.
@@ -947,10 +965,10 @@ func (w *nextWire) stepDeps() next.StepDeps {
 		UnblockedEpic:     r.UnblockedEpic,
 		BuildableStory:    func(f string) bool { yes, err := r.BuildableStory(f); w.warn(err); return yes },
 		OneOffStarted:     func(s string) bool { yes, err := r.OneOffStarted(s); w.warn(err); return yes },
-		StageDue: func() (string, string, string, string) {
+		StageDue: func() next.StageOpen {
 			open, err := st.StageDue()
 			w.warn(err)
-			return open.Stage, open.When, open.Base, strings.Join(open.Slugs, nextSep)
+			return open
 		},
 		EpicBuilt:       func(e string) bool { yes, err := w.board.EpicBuilt(e); w.warn(err); return yes },
 		EpicReportStale: w.board.EpicReportStale,
@@ -1016,19 +1034,26 @@ func (w *nextWire) release() ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	st := next.Release(w.releaseDeps(s.Excludes))
+	return st.Lines, st.Held, nil
+}
+
+// releaseDeps is the release arm's release.Deps: the real git and gh, the snapshot's reads, the
+// report's deadline when the run has one, and the run's one read of origin's tags.
+func (w *nextWire) releaseDeps(excludes []string) release.Deps {
 	end := time.Time{}
 	if w.bounded {
 		end, _ = releaseReadsDeadline(w.window.End)
 	}
-	st := next.Release(release.Deps{
+	return release.Deps{
 		Repo: git.Repo{}, Host: gh.Host{}, Store: w.c.store, Clock: clock.Real,
 		Reads: releaseReads{store: w.c.store, fm: w.reader, home: w.c.frame.home, project: w.c.frame.project,
 			reposDir: w.c.frame.setting(reposDirKey), ghDir: &w.c.frame.ghCache},
 		ProjectDir: w.c.frame.project, Board: w.c.frame.board, BoardRel: w.c.frame.boardRel,
-		BoardInRepo: w.c.frame.boardInRepo, Excludes: s.Excludes,
+		BoardInRepo: w.c.frame.boardInRepo, Excludes: excludes,
 		NonFixWait: os.Getenv(nextNonFixWait), ReportEnd: end, ReportSeconds: strconv.Itoa(w.window.Seconds),
-	})
-	return st.Lines, st.Held, nil
+		Tags: w.originTags(),
+	}
 }
 
 // reportDeps is next_report's reads over the wire.

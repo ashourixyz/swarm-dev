@@ -194,7 +194,7 @@ release-held: v1.3.0, open epics: e1, patches only'
 fx_reader_stage_body() {
   local p
   diff_gate_next_project; rs_stage; rs_fix
-  git push -q origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  git push -q --tags origin HEAD:main; git fetch -q origin; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
   if [[ ! -f "${TREE}/cmd/swarm/reader_stage.go" ]]; then FX_CMD=(true); return 0; fi
   p="$(cd "${P}" && pwd -P)"
   FX_CWD="${p}"; FX_GH="${ROOT}/bin/gh"

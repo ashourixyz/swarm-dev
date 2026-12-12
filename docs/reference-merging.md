@@ -1355,7 +1355,13 @@ The release workflow moves only `prerelease`.
 `stable` moves only at a stage's end, when the lead moves it after the user clears the stage's exit epic, so a fix reaches other machines then.
 An install from the `swarm-dev-pre` marketplace, on the `pre-marketplace` branch, follows `prerelease`.
 A release is due once the project has `.claude-plugin/plugin.json`, the tag `v<version>` for its version is on `origin/<base>`, and a commit since that tag changes a file outside the board (for a board at the project root, outside its `stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and retro files `retros/*.md`, so a commit of only a retro file makes no release due).
-`next` reads local refs for this, since reconcile has just pulled.
+`next` reads the tag from origin, as `merge --release` does, with one `git ls-remote origin refs/tags/v*`.
+So a tag that only your clone has never makes a release due.
+An annotated tag counts at its commit, even when your clone never fetched the tag itself.
+`next` counts the commits since origin's commit for the tag, and every check below walks from that commit too.
+It keeps the answer in `.swarm/origin-tags` for 300 seconds, so a tag pushed or deleted on origin shows within 5 minutes.
+A read that fails is not kept: `next` names no release and no stage step from origin's tags, and its `release-held:` line names the read.
+The rest of the release step reads local refs, since reconcile has just pulled.
 With no stage (see below), `next` then checks each change since the tag against one `gh pr list` of the merged PRs.
 A change is a fix when its PR came from a `story/fix-main-<sha7>` branch, or from a story whose file had `fix: true` before the merge.
 In swarm-dev's own repo, a merged PR whose whole diff from the commit before it is under `tests/` (board files aside) is a fix too, whatever its branch.
@@ -1376,6 +1382,7 @@ A minor needs a done retro file first: `<board>/retros/v<version>.md` on `origin
 Only a version above the tag's minor counts, so a patch's retro file never selects a release.
 Until such a file is on the base, `next` prints `retro v<x.y.z>` for the next minor.
 Its why names the `retro-v<x-y-z>` lead story and `swarm.sh retro --since <w>`, where `<w>` is the tag's `v<x.y.0>` when that tag exists, else the tag.
+`swarm.sh retro` reads your clone's tags, so when `<w>` is the tag and your clone lacks it, or has it on another commit than origin, the why also says to run `git fetch --force origin tag <w>` first.
 Once the file is there, `next` prints `release v<version>`, the lowest version whose retro file is done, and its why quotes the file's `covers:` line.
 On a board outside the project's repo, `next` can read no retro file, so it always prints `retro`; there `merge --release` cannot read one either, and you merge the release PR yourself.
 The lead opens a PR from `release/v<new>` that bumps only that file, to the version `next` named: the bare release's patch, `release v<version>`, the stage's v<S>, or the patch it named.
@@ -1418,8 +1425,8 @@ When `next` cannot read an epic or story file on the board, it names no release,
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
-minor before it (v0.30.0 gives v0.29.0). Once the newest `v<x.y.z>` tag on `origin/<base>` is at or
-above `v<P>` (local refs, as for `release`), `next` prints `stage v<T>`, with the why `set <slugs> active (board PR under the
+minor before it (v0.30.0 gives v0.29.0). Once origin has a `v<x.y.z>` tag at or above `v<P>` whose
+commit is on `origin/<base>` (read from origin, as for `release`), `next` prints `stage v<T>`, with the why `set <slugs> active (board PR under the
 epics grant)`. It comes after a ready one-off story and before a built epic's `conduct` and an active epic's `plan-epic`. While
 a conductor works, `next` prints its `wait` instead. The lead opens a
 board PR named `stage-v<T>` with the dots as dashes, which sets those epics `active` and changes

@@ -13,7 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
@@ -214,5 +216,45 @@ func TestNextGrantsThatFailGrantNothing(t *testing.T) {
 		if got != c.want || (c.want && err != nil) {
 			t.Errorf("grants: %s: granted %v (%v); want %v", c.grants, got, err, c.want)
 		}
+	}
+}
+
+// If next or _step read origin's tags through anything but the real git in the project, or the stage
+// step and the release arm each read them on their own, a tag only this clone has could open a stage
+// or name a release that merge --release refuses, and one run could ask origin twice: this goes red.
+// The wire is built as nextCmd builds it (its window started after the wire) and as nextStepWork does
+// (no window): both hand the stage step and the release arm one read, over git.Repo in the project,
+// kept in the real store, bounded by the report's deadline under next and by none of its own under
+// _step.
+func TestNextOriginTagsWiring(t *testing.T) {
+	t.Setenv(nextEnvSeconds, "240")
+	for _, tc := range []struct {
+		name   string
+		window bool
+	}{{"next", true}, {"_step", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			c0 := &call{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard, store: store.Files{},
+				frame: frame{project: root, board: filepath.Join(root, "docs"), boardInRepo: true}}
+			w, err := newNextWire(c0, nextMode{snap: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.close(false)
+			if tc.window {
+				w.startWindow(false)
+			}
+			st, rd := w.stage().Tags, w.releaseDeps(nil).Tags
+			if st == nil || st != rd {
+				t.Fatalf("the stage step reads %p and the release arm %p, want one read for both", st, rd)
+			}
+			if _, real := st.Repo.(git.Repo); !real || st.ProjectDir != root || st.Store != iface.Store(w.base) || st.Clock == nil {
+				t.Errorf("the read runs %T in %q over store %T (the real one: %v), want git.Repo in %q over the real store with a clock",
+					st.Repo, st.ProjectDir, st.Store, st.Store == iface.Store(w.base), root)
+			}
+			if end, _ := releaseReadsDeadline(w.window.End); tc.window != !st.End.IsZero() || tc.window && !st.End.Equal(end) {
+				t.Errorf("the read's deadline is %v, want the report's (%q) under next and none under _step", st.End, w.window.End)
+			}
+		})
 	}
 }

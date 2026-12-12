@@ -51,9 +51,11 @@ func readerNonfixChangeForm(c *call) int {
 }
 
 // readerNonfixFixesForm is `_reader release-fixes <release head> <tag> <base> -- <excludes>`, which
-// bash's release_fixes (bin/lib/board.sh) runs through release_reader for next's release arm: the
-// patch gate over refs/tags/<tag>..origin/<base> in the repo the project's origin names, as
-// release.Deps.ReleaseFixes gives it, with its short-lived memo. It prints and exits as
+// bash's release_fixes (bin/lib/board.sh) ran through release_reader for next's release arm: the
+// patch gate over <tag's commit>..origin/<base> in the repo the project's origin names, as
+// release.Deps.ReleaseFixes gives it, with its short-lived memo. The commit is origin's for the tag
+// (release.Deps.OriginTag), as next's release arm walks from it; when origin gives none on
+// origin/<base>, the form fails with a failed: line naming why. It prints and exits as
 // non-fix-change does. Beside the gate's cache it writes .swarm/origin-repo and .swarm/release-memo,
 // where .swarm/ is there.
 func readerNonfixFixesForm(c *call) int {
@@ -64,7 +66,11 @@ func readerNonfixFixesForm(c *call) int {
 	if len(args) != readerNonfixFixesArgs {
 		return c.die(exitUsage, "_reader "+readerNonfixFixes+" takes <tag> <base> after the release head, and was given "+readerNonfixArgs(args))
 	}
-	lines, ok := d.ReleaseFixes(d.NonFixChange, args[0], args[1])
+	tag, err := d.OriginTag(args[0], args[1])
+	if err != nil {
+		return readerNonfixPrint(c, readerNonfixFixes, []string{readerStageFailed + err.Error()}, false)
+	}
+	lines, ok := d.ReleaseFixes(d.NonFixChange, tag, args[1])
 	return readerNonfixPrint(c, readerNonfixFixes, lines, ok)
 }
 

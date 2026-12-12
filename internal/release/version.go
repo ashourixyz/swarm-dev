@@ -103,6 +103,19 @@ func StageOf(v string) string {
 	return StageBad
 }
 
+// HighestTag is newest_tag's pick (bin/lib/board.sh) over names: the index of the v<x.y.z> name
+// (TagVersion) whose x.y.z is the highest by VersionGT, the first of equal ones, or -1 when no name is
+// one. It is the one copy of that rule: epicguard's newest tag and next's stage step call it.
+func HighestTag(names []string) int {
+	best, bestV := -1, ""
+	for i, n := range names {
+		if v, ok := TagVersion(n); ok && (best < 0 || VersionGT(v, bestV)) {
+			best, bestV = i, v
+		}
+	}
+	return best
+}
+
 // TagVersion is bash's [[ <s> =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]: x.y.z, as written, when s is exactly v
 // then three fields of one or more ASCII digits joined by dots; ok is false for anything else. StageOf
 // reads a stage: value through it, and newest_tag a tag name, which takes no comment or quotes off.

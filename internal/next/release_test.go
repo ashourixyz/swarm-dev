@@ -136,7 +136,8 @@ func (f *releaseTestRepo) commit() {
 //	rm <path>...            git rm the files
 //	commit                  commit the whole tree
 //	tag <name>              move the tag <name> to HEAD
-//	push                    push HEAD to origin's main, fetch, and point origin/HEAD at it
+//	push                    push HEAD to origin's main and every tag to origin, fetch, and point
+//	                        origin/HEAD at it
 //	unorigin                drop the origin remote from the config, keeping its refs, so git names no
 //	                        origin
 func (f *releaseTestRepo) step(s []string) {
@@ -154,7 +155,7 @@ func (f *releaseTestRepo) step(s []string) {
 	case "tag":
 		f.git("tag", "-f", s[1])
 	case "push":
-		f.git("push", "-q", "origin", "HEAD:"+releaseTestBase)
+		f.git("push", "-q", "--tags", "origin", "HEAD:"+releaseTestBase)
 		f.git("fetch", "-q", "origin")
 		f.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/"+releaseTestBase)
 	case "unorigin":
@@ -380,9 +381,12 @@ func releaseTestUnquote(t *testing.T, s string) string {
 // line are what bash's arm gave on the same fixture. It goes red when the arm stops answering as the
 // bash did: a patch-version retro file (v1.2.5.md above the tag v1.2.0) selecting a release, a higher
 // done retro chosen over the lowest, the retro step's --since keeping a patch tag where its minor's tag
-// is here, a failed fixes read or a board outside the repo read as a patch, a held stage's patch or
-// release-held: line lost, or a stage's release cut with no done retro. No case may call gh: each
-// read the gate makes is answered by the fixture's caches, or fails first.
+// is here, a board outside the repo read as a patch, a held stage's patch or release-held: line lost,
+// or a stage's release cut with no done retro. No case may call gh: each read the gate makes is
+// answered by the fixture's caches, or fails first. Each fixture's tags are on its origin too, which
+// the arm reads; "no origin remote" is the Go's own want, where bash read the local tag and then
+// failed the fixes read: with no origin to read the tag from, the arm names no step and its
+// release-held: line names the read.
 //
 // Each case builds its own fixture and checks its origin/main is the recorded head first, so a fixture
 // that drifted from the wants goes red before any want is compared. With releaseTestFixtureEnv set, it
@@ -425,6 +429,38 @@ func TestRelease(t *testing.T) {
 		})
 	}
 	t.Run("a board read that fails", func(t *testing.T) { releaseTestUnread(t, cases) })
+	t.Run("a retro step whose tag this clone lacks", func(t *testing.T) { releaseTestLocalTag(t, cases) })
+}
+
+// releaseTestLocalTag checks what no bash want shows: swarm.sh retro reads this clone's tags, so a
+// retro step whose --since tag this clone has at origin's commit says nothing more, and one whose tag
+// this clone lacks, or has on another commit, adds the fetch that brings origin's tag here. It goes red
+// if the step sends the lead to a retro that cannot find the tag, or reads another window, unwarned.
+func releaseTestLocalTag(t *testing.T, cases []releaseTestCase) {
+	i := slices.IndexFunc(cases, func(c releaseTestCase) bool { return c.Name == "a minor with no retro" })
+	if i < 0 {
+		t.Fatal("no case a minor with no retro")
+	}
+	const fetch = "; swarm.sh retro reads this clone's tags, and its v1.2.0 is missing or not origin's: run git fetch --force origin tag v1.2.0 first"
+	for _, tc := range []struct {
+		name string
+		edit []string // the git call that moves this clone's tag, none for as pushed
+		warn bool
+	}{
+		{name: "as pushed"},
+		{name: "deleted here", edit: []string{"tag", "-d", "v1.2.0"}, warn: true},
+		{name: "on another commit here", edit: []string{"tag", "-f", "v1.2.0", "HEAD"}, warn: true},
+	} {
+		f := releaseTestBuild(t, t.TempDir(), cases[i])
+		if tc.edit != nil {
+			f.git(tc.edit...)
+		}
+		var calls [][]string
+		got := Release(f.deps(&calls))
+		if len(got.Lines) != 2 || got.Lines[0] != "retro v1.3.0" || strings.HasSuffix(got.Lines[1], fetch) != tc.warn {
+			t.Errorf("%s: got lines %q; want the retro v1.3.0 step, its why ending %q: %v", tc.name, got.Lines, fetch, tc.warn)
+		}
+	}
 }
 
 // releaseTestUnread checks what no bash want shows: a board read that fails in ReleaseStage names no

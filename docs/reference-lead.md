@@ -1061,6 +1061,16 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**`next` reads the release and stage tags from origin.**
+Its `release` step and its `stage v<T>` step read the `v<x.y.z>` tags with one `git ls-remote origin refs/tags/v*`, as `merge --release` reads them, never your clone's own tags.
+So a tag you made but never pushed opens no stage and makes no release due, and `next` never offers a release that the gate would refuse.
+An annotated tag counts at its commit, and the release step counts and checks the commits since origin's commit for the tag.
+The answer is kept in `.swarm/origin-tags` for 300 seconds, so a tag pushed or deleted on origin shows within 5 minutes.
+When origin cannot be read, `next` prints neither step and adds a `release-held:` line that names the read.
+`swarm.sh _step`, which the Stop hook reads, prints neither step either.
+A failed read is not kept, so the next run reads origin again.
+The rules for each step are in [reference-merging.md § Releases](reference-merging.md#releases).
+
 **`status` names each agent still on an older plugin.**
 herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
 Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.

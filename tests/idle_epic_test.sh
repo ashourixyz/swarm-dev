@@ -137,7 +137,8 @@ board
   item epics/b.md "status: draft" "stage: v1.3.0" "depends_on: [d]"
   git add -A && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q -m init \
     && git -c tag.gpgsign=false tag v1.2.0
-  git push -q origin HEAD:main && git fetch -q origin && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  # next's stage step reads the tag from origin.
+  git push -q --tags origin HEAD:main && git fetch -q origin && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 )
 run
 check "next's step is the stage step for the staged draft" "stage v1.3.0" "${STEP}"

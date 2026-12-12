@@ -5,8 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/release"
 )
 
 // readerStageCall runs `_reader <form> <args>` on releaseReadsFixture's project, after edit has
@@ -52,16 +55,20 @@ func TestReaderStageArgs(t *testing.T) {
 // prints a line on a board outside the repo or for a tag that is not v<x.y.z>, when a board read
 // that fails reads as "no stage" (no lines, so next would name a release a stage holds) in place of
 // held and a release-held: line naming the error, or when release-due prints a line, or exits other
-// than 0, in a project with no origin/HEAD (no git repo at all).
+// than 0, in a project with no origin/HEAD (no git repo at all). release-stage walks from origin's
+// commit for the tag, so with no origin, or no such tag on it, it prints held and a release-held: line
+// naming why; it goes red if either reads as no stage, or the form walks from a tag origin lacks.
 func TestReaderStageForms(t *testing.T) {
 	stage := []string{"", "-", "30", "v1.2.0", "main", "--", ":(exclude)board/"}
 	outside := func(_ string, c *call) { c.frame.boardInRepo = false }
 	unreadable := func(root string, _ *call) {
+		readerStageOrigin(t, root, "v1.2.0")
 		// An epic that is a folder is listed, is there, and cannot be read.
 		if err := os.MkdirAll(filepath.Join(root, "board", "epics", "e2.md"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
+	otherTag := func(root string, _ *call) { readerStageOrigin(t, root, "v1.1.0") }
 	for _, tc := range []struct {
 		name, form string
 		edit       func(string, *call)
@@ -73,6 +80,10 @@ func TestReaderStageForms(t *testing.T) {
 			[]string{"", "-", "30", "v1.2", "main", "--"}, ""},
 		{"release-stage, an epic that cannot be read", readerStageStage, unreadable, stage,
 			readerStageHeld + "\n" + readerStageUnread},
+		{"release-stage, no origin", readerStageStage, nil, stage,
+			readerStageHeld + "\nrelease-held: origin's tags could not be read: "},
+		{"release-stage, origin has no such tag", readerStageStage, otherTag, stage,
+			readerStageHeld + "\nrelease-held: origin has no tag v1.2.0"},
 		{"release-due, no git repo, so no origin/HEAD", readerStageDue, nil, []string{"", "-", "30", "--"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,6 +102,30 @@ func TestReaderStageForms(t *testing.T) {
 	}
 }
 
+// readerStageOrigin makes the project at root a git repo, its one commit tagged tag, with an origin
+// beside it that has that commit as main and the tag, and origin/HEAD naming origin/main.
+func readerStageOrigin(t *testing.T, root, tag string) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	origin := root + "-origin.git"
+	for _, args := range [][]string{
+		{"init", "-q", "--bare", origin},
+		{"init", "-q", "-b", "main"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgSign=false", "commit", "-q", "--allow-empty", "-m", "one"},
+		{"-c", "tag.gpgSign=false", "tag", tag},
+		{"remote", "add", "origin", origin},
+		{"push", "-q", "--tags", "origin", "HEAD:main"},
+		{"fetch", "-q", "origin"},
+		{"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"},
+	} {
+		r, err := git.Repo{}.Run(iface.GitCall{Dir: root, Bound: time.Minute, Args: args})
+		if err != nil || r.Code != 0 || r.TimedOut {
+			t.Fatalf("git %s: %v %+v", strings.Join(args, " "), err, r)
+		}
+	}
+}
+
 // TestReaderStageFixes checks the fixes function release-stage hands ReleaseStage. On a board outside
 // the repo ReleaseFixes asks no origin and the patch gate refuses the empty repo, so the answer fails.
 // It goes red when the function reads that failure as an answer, keeps the failed: line among the
@@ -99,11 +134,12 @@ func TestReaderStageFixes(t *testing.T) {
 	_, d, _ := releaseReadsBuild(t, "", releaseReadsArgs...)
 	d.BoardInRepo = false
 	d.Repo = git.Repo{}
-	want, ok := d.ReleaseFixes(d.NonFixChange, "v1.2.3", "main")
+	tag := release.OriginTag{Name: "v1.2.3", Commit: "refs/tags/v1.2.3"}
+	want, ok := d.ReleaseFixes(d.NonFixChange, tag, "main")
 	if ok || len(want) == 0 || !strings.HasPrefix(want[len(want)-1], readerStageFailed) {
 		t.Fatalf("ReleaseFixes = %q, %v; want a failed answer to check against", want, ok)
 	}
-	changes, err := readerStageFixes(d, "v1.2.3", "main")()
+	changes, err := readerStageFixes(d, tag, "main")()
 	if err == nil || len(changes) != len(want)-1 || err.Error() != strings.TrimPrefix(want[len(want)-1], readerStageFailed) {
 		t.Errorf("fixes = %q, %v; want %q and the error %q", changes, err, want[:len(want)-1], strings.TrimPrefix(want[len(want)-1], readerStageFailed))
 	}

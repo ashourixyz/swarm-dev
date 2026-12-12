@@ -14,6 +14,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/release"
 )
 
 // The folders and files under testdata/stage/. record.sh says how each project of cases is built, and
@@ -29,6 +30,7 @@ const (
 	stageTestTrue      = "true"
 	stageTestFalse     = "false"
 	stageTestWho       = "stage <stage@example.com> 1704067200 +0000"
+	stageTestOrigin    = "-origin.git" // the project's origin, beside it
 )
 
 // The functions a row names.
@@ -62,7 +64,10 @@ func (r *stageTestRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 }
 
 // TestStage runs each rule of stage.go on record.sh's projects and checks each answer is the one the
-// bash gave. If a rule drifts from its bash (a draft staged without its HLD's epics grant or on a board
+// bash gave, with each project's tags on its origin too. stage_due_git's count is the Go's own where
+// a draft is staged: symbolic-ref, the two reads that key origin's tags (its URL and origin/<base>'s
+// commit) and one ancestry read, where bash made two, as the run's earlier read of origin's tags
+// answers the third call. If a rule drifts from its bash (a draft staged without its HLD's epics grant or on a board
 // outside the repo, the lowest stage or the tag compared as text, a stage offered while its PR's
 // worktree is there, a git read with no draft staged, an HLD not ending in ## Epics passed on a board
 // in the repo), its rows go red.
@@ -195,6 +200,12 @@ func stageTestProject(t *testing.T, c stageTestCase) StageDeps {
 	if c.base != stageTestNone {
 		stageTestGit(t, root, "", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/"+c.base)
 	}
+	// The tags go to an origin of their own, which the stage step reads, as record.sh's local tags were
+	// what bash's stage_due read.
+	origin := root + stageTestOrigin
+	stageTestGit(t, root, "", "init", "-q", "--bare", "--template=", origin)
+	stageTestGit(t, root, "", "remote", "add", "origin", origin)
+	stageTestGit(t, root, "", "push", "-q", "origin", "refs/tags/*:refs/tags/*")
 	for _, w := range stageTestItems(c.worktrees) {
 		if err := os.MkdirAll(root+"-wt/"+w, 0o755); err != nil {
 			t.Fatal(err)
@@ -205,11 +216,13 @@ func stageTestProject(t *testing.T, c stageTestCase) StageDeps {
 			t.Fatal(err)
 		}
 	}
+	repo := &stageTestRepo{Repo: git.Repo{}}
 	return StageDeps{
 		Reader:      frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: root},
-		Repo:        &stageTestRepo{Repo: git.Repo{}},
+		Repo:        repo,
 		InRepo:      c.inRepo == stageTestIn,
 		WorktreeFor: func(src, slug string) string { return path.Dir(src) + "/" + path.Base(src) + "-wt/" + slug },
+		Tags:        &release.OriginTagRead{Repo: repo, Store: store.Files{}, Clock: time.Now, ProjectDir: root},
 	}
 }
 

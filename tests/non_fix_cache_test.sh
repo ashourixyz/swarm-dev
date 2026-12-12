@@ -188,7 +188,7 @@ git -C "${G}" add -A; git -C "${G}" commit -q -m "Plan s9"
 echo "$(git -C "${G}" rev-parse HEAD) board/plan-s9" >> "${ROOT}/prs"
 echo x > "${G}/bin/x"; git -C "${G}" rm -q docs/stories/s9.md; git -C "${G}" add -A; git -C "${G}" commit -q -m "Merge story/s9"
 echo "$(git -C "${G}" rev-parse HEAD) story/s9" >> "${ROOT}/prs"
-git -C "${G}" push -q origin HEAD:main; git -C "${G}" fetch -q origin
+git -C "${G}" push -q --tags origin HEAD:main; git -C "${G}" fetch -q origin   # next reads the tag from origin
 git -C "${G}" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 { printf '#!/bin/sh\nPRS=%q\n' "${ROOT}/prs"
   cat <<'GH'

@@ -37,7 +37,7 @@ nohead	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ##
 below	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
 below	stage_due	-	
 below	stage_step	-	
-below	stage_due_git	-	2
+below	stage_due_git	-	4
 below	stage_pr_open	0.9.0	false
 below	stage_pr_open	0.10.0	false
 below	stage_worktrees	-	
@@ -49,7 +49,7 @@ below	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## 
 at	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
 at	stage_due	-	0.9.0 0.8.0 main d9 d9b
 at	stage_step	-	stage v0.9.0\norigin/main has a tag at or above v0.8.0, so stage v0.9.0 opens: set d9 d9b active (board PR under the epics grant)
-at	stage_due_git	-	2
+at	stage_due_git	-	4
 at	stage_pr_open	0.9.0	false
 at	stage_pr_open	0.10.0	false
 at	stage_worktrees	-	
@@ -61,7 +61,7 @@ at	hld_blocked	hld/nogrant-hld.md	end the HLD with a line that is exactly ## Epi
 above	staged_draft	-	d10 0.10.0 0.9.0\nd9 0.9.0 0.8.0\nd9b 0.9.0 0.8.0\nd9z 0.09.0 0.8.0
 above	stage_due	-	0.9.0 0.8.0 trunk d9 d9b
 above	stage_step	-	stage v0.9.0\norigin/trunk has a tag at or above v0.8.0, so stage v0.9.0 opens: set d9 d9b active (board PR under the epics grant)
-above	stage_due_git	-	2
+above	stage_due_git	-	4
 above	stage_pr_open	0.9.0	false
 above	stage_pr_open	0.10.0	false
 above	stage_worktrees	-	

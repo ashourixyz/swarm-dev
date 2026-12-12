@@ -63,8 +63,9 @@ no_text() { # <name> <text> — no line of next's output in out holds <text>
   if grep -qF -- "$2" <<< "${out}"; then echo "FAIL $1: a line holds '$2' in: ${out}"; fails=$((fails + 1)); else echo "ok   $1"; fi
 }
 
-# release: a fixture repo whose origin/HEAD is main, plugin.json says 1.2.0 and the local tag v1.2.0
-# is on origin/main; each setup runs after the tag, then the repo is pushed and fetched. herdr=1 runs
+# release: a fixture repo whose origin/HEAD is main, plugin.json says 1.2.0 and the tag v1.2.0 is on
+# origin/main; each setup runs after the tag, then main and every tag are pushed, as next reads the
+# release tag from origin, and fetched. herdr=1 runs
 # next with a stub herdr listing a working conductor. release_repo leaves the repo in rdir.
 # REL_GH's gh stands in for GitHub: repo view names o/r (or the repo its nwo file names: OWN, a setup
 # step, below), and pr list --state merged lists one merged PR
@@ -94,7 +95,7 @@ release_repo() { # <setup>...
     git add -A && git -c user.name=t -c user.email=t@t commit -q -m init && git -c tag.gpgsign=false tag v1.2.0
     echo "$(git rev-parse HEAD) release/v1.2.0" >> "${REL_PRS}"
     for step in "$@"; do eval "${step}"; done
-    git push -q origin HEAD:main && git fetch -q origin && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+    git push -q --tags origin HEAD:main && git fetch -q origin && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
     mkdir -p .swarm/briefs .swarm/state && touch .swarm/briefs/conduct-e1.md && echo "w:7 conduct-e1" > .swarm/state/tab
     printf '#!/bin/sh\necho %s\n' "'{\"result\":{\"agents\":[{\"name\":\"conduct-e1\",\"agent_status\":\"working\",\"pane_id\":\"w:7\"}]}}'" > bin/herdr
     chmod +x bin/herdr

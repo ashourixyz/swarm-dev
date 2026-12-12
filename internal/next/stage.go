@@ -6,9 +6,10 @@ package next
 // when next is switched to the binary.
 //
 // Front matter is read through the frontmatter.Reader, the board's folders and the worktrees through
-// its store, and git through iface.Repo with a bound. The newest tag is internal/epicguard's NewestTag
-// and the version rules are internal/release's StageOf, VersionGT and VersionField, called here, never
-// copied. bash's worktree_for comes in as a func, as ReadyDeps takes it.
+// its store, and git through iface.Repo with a bound. The tags are origin's, through internal/release's
+// OriginTagRead, as the release arm reads them, and the version rules are internal/release's StageOf,
+// VersionGT, VersionField and HighestTag, called here, never copied. bash's worktree_for comes in as a
+// func, as ReadyDeps takes it.
 //
 // A read bash prints an error for and reads as no value (an fm, an fm_list_each, an epics_last) reads
 // as "" here too, and its error comes back beside the answer, joined. A read bash makes with
@@ -25,7 +26,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/hld"
@@ -80,12 +80,14 @@ var (
 // StageDeps is what the stage rules read. Reader reads the board's front matter, and its Store the
 // board's folders and the worktrees; its ProjectDir is bash's PROJECT_DIR, where git runs. Repo runs
 // git. InRepo is bash's BOARD_IN_REPO = 1: a board inside the project's repo. WorktreeFor is
-// worktree_for <src> <slug>: the worktree a board PR of <slug> from <src> uses.
+// worktree_for <src> <slug>: the worktree a board PR of <slug> from <src> uses. Tags is the run's one
+// read of origin's tags, which the release arm shares; StageDue alone reads it.
 type StageDeps struct {
 	Reader      frontmatter.Reader
 	Repo        iface.Repo
 	InRepo      bool
 	WorktreeFor func(src, slug string) string
+	Tags        *release.OriginTagRead
 }
 
 // StageDraft is one staged_draft row: an epic's slug, its stage x.y.z as its stage: value writes it,
@@ -97,10 +99,12 @@ func (s StageDraft) String() string { return s.Slug + " " + s.Stage + " " + s.Pr
 
 // StageOpen is stage_due's answer: Stage, the staged drafts' lowest stage, opens since origin/<Base>
 // has a tag at or above When, the minor before it. Slugs are the drafts staged at Stage, in board
-// order. Its zero value is no stage due.
+// order. Its zero value is no stage due. Held is the release-held: line when origin's tags could not
+// be read, with no stage due.
 type StageOpen struct {
 	Stage, When, Base string
 	Slugs             []string
+	Held              string
 }
 
 // Line is stage_due's line, "<T> <P> <base> <slug>...", or "" for no stage due.
@@ -141,8 +145,11 @@ func (d StageDeps) StagePROpen(stage string) bool {
 
 // StageDue is `stage_due`: the stage that opens, or the zero StageOpen. Of the board's staged drafts
 // (StagedDraft over every epic), the lowest stage T by release.VersionGT is due when StagePROpen is
-// false for T, the local origin/HEAD names a branch <base> (git symbolic-ref), and the newest
-// v<x.y.z> tag that origin/<base> contains (epicguard.NewestTag, local refs) is at or above T's Prev.
+// false for T, the local origin/HEAD names a branch <base> (git symbolic-ref), and one of origin's
+// v<x.y.z> tags (Tags) at or above T's Prev has its commit on origin/<base>. A tag only this clone has
+// never counts. The tags at or above Prev are tried highest first (release.HighestTag), one ancestry
+// read each, and the first on the base ends it. When origin's tags cannot be read, no stage is due and
+// Held names the read.
 // A draft whose stage is T as written is one of its slugs; one written apart but equal by version
 // (v0.09.0 beside v0.9.0) is not, as in the bash. It reads no git while no draft is staged, nor while
 // T's stage PR is open: status runs next on every call, and the lead's Stop hook on every turn.
@@ -304,12 +311,45 @@ func (r *stageRun) due() StageOpen {
 		return StageOpen{}
 	}
 	open.Base = base
-	n, err := epicguard.NewestTag(r.d.Repo, rd.ProjectDir, stageOrigin+base)
-	r.note(err)
-	if n == "" || release.VersionGT(open.When, n) {
+	tags, err := r.d.Tags.Tags(base)
+	if err != nil {
+		return StageOpen{Held: release.OriginTagsHeld(err)}
+	}
+	if !r.tagOnBase(tags, open.When, base) {
 		return StageOpen{}
 	}
 	return open
+}
+
+// tagOnBase is true when one of tags, a v<x.y.z> at or above when, has its commit on origin/<base>:
+// `git merge-base --is-ancestor <commit> origin/<base>` exits 0. It asks highest first and stops at the
+// first yes. A git that could not start or ran past stageGitBound is noted, and ends it as no.
+func (r *stageRun) tagOnBase(tags []release.OriginTag, when, base string) bool {
+	var names, commits []string
+	for _, t := range tags {
+		if v, ok := release.TagVersion(t.Name); ok && !release.VersionGT(when, v) {
+			names, commits = append(names, t.Name), append(commits, t.Commit)
+		}
+	}
+	for {
+		i := release.HighestTag(names)
+		if i < 0 {
+			return false
+		}
+		args := []string{"merge-base", "--is-ancestor", commits[i], stageOrigin + base}
+		res, err := r.d.Repo.Run(iface.GitCall{Dir: r.d.Reader.ProjectDir, Bound: stageGitBound, Args: args})
+		switch {
+		case err != nil:
+			r.note(fmt.Errorf("git %s in %s could not start: %w", strings.Join(args, " "), r.d.Reader.ProjectDir, err))
+			return false
+		case res.TimedOut:
+			r.note(fmt.Errorf("git %s in %s ran past %d s", strings.Join(args, " "), r.d.Reader.ProjectDir, int(stageGitBound/time.Second)))
+			return false
+		case res.Code == 0:
+			return true
+		}
+		names, commits = slices.Delete(names, i, i+1), slices.Delete(commits, i, i+1)
+	}
 }
 
 // originHead is `git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null`, origin/ taken off:

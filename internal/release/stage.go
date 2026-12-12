@@ -42,8 +42,9 @@ type stageMap struct {
 }
 
 // ReleaseStage is release_stage <tag> <base> (bin/lib/board.sh): which release the commits since tag
-// (v<x.y.z>) on origin/<base> make, given the epics' stage: v<x.y.z>. It gives no lines when the board
-// is outside the repo, the tag is not x.y.z, or no epic carries a stage. Else its first line is one of
+// (v<x.y.z>) on origin/<base> make, given the epics' stage: v<x.y.z>. Every walk since the tag starts at
+// tag.Commit, origin's commit for it as ReleaseDue read it, never a local tag ref. It gives no lines
+// when the board is outside the repo, the tag is not x.y.z, or no epic carries a stage. Else its first line is one of
 //
 //	release <S>      no epic file of S, the lowest stage above the tag, is left on the board or the base
 //	patch <x.y.z+1>  S is held and above that patch, no staged work merged since the tag, and fixes
@@ -63,11 +64,11 @@ type stageMap struct {
 // Each git call runs through Deps.Git; one cut at gitBound reads as that call failing, which the bash
 // skips as it skips a failed one. err is a board read that failed (Reads.Files or Reads.FM), which
 // bash read as no value: there is then no answer, and the caller must not read it as "no stage".
-func (d Deps) ReleaseStage(tag, base string, fixes StageFixes) (lines []string, err error) {
-	xyz := strings.TrimPrefix(tag, stagePrefix)
-	if _, ok := TagVersion(stagePrefix + xyz); !d.BoardInRepo || !ok {
+func (d Deps) ReleaseStage(tag OriginTag, base string, fixes StageFixes) (lines []string, err error) {
+	if !d.StageReads(tag.Name) {
 		return nil, nil
 	}
+	xyz := strings.TrimPrefix(tag.Name, stagePrefix)
 	var m stageMap
 	rows, err := d.stageBoardRows()
 	if err != nil {
@@ -76,7 +77,7 @@ func (d Deps) ReleaseStage(tag, base string, fixes StageFixes) (lines []string, 
 	rows = append(rows, d.stageBaseRows(base)...)
 	m.addRows(d.Reads, rows)
 	bad := m.badText()
-	stories := d.stageDeleted(tag, base, &m)
+	stories := d.stageDeleted(tag.Commit, base, &m)
 	if m.unread {
 		return []string{stageHeld, stageUnread}, nil
 	}
@@ -96,7 +97,7 @@ func (d Deps) ReleaseStage(tag, base string, fixes StageFixes) (lines []string, 
 		}
 	}
 	if !work {
-		if work, err = d.stageKeptDone(tag, xyz, &m); err != nil {
+		if work, err = d.stageKeptDone(tag.Commit, xyz, &m); err != nil {
 			return nil, err
 		}
 	}
@@ -124,6 +125,14 @@ func (d Deps) ReleaseStage(tag, base string, fixes StageFixes) (lines []string, 
 		}
 	}
 	return []string{first, held + ", open epics:" + open + ", patches only" + bad + nopatch}, nil
+}
+
+// StageReads is whether ReleaseStage reads anything for the tag name: only on a board inside the repo,
+// and only for a tag that is v<x.y.z>. A caller that must find the tag's commit first finds it only
+// then.
+func (d Deps) StageReads(name string) bool {
+	_, ok := TagVersion(stagePrefix + strings.TrimPrefix(name, stagePrefix))
+	return d.BoardInRepo && ok
 }
 
 // stageBoardRows is one "<slug>|<stage:>|<parent:>" line for each of the board's epics, in board
@@ -211,12 +220,12 @@ func (m *stageMap) badText() string {
 	return b.String()
 }
 
-// stageDeleted reads the epic and story files deleted on origin/<base> since the tag, each at its
-// deleting commit's parent, in one git log: each epic's row goes into m (its malformed stage read
-// as none), and each story's first epic: slug is returned, oldest last as git lists them.
-func (d Deps) stageDeleted(tag, base string, m *stageMap) []string {
+// stageDeleted reads the epic and story files deleted on origin/<base> since the tag's commit from, each
+// at its deleting commit's parent, in one git log: each epic's row goes into m (its malformed stage
+// read as none), and each story's first epic: slug is returned, oldest last as git lists them.
+func (d Deps) stageDeleted(from, base string, m *stageMap) []string {
 	r, ok := d.Git("log", "-z", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--diff-filter=D",
-		"--name-only", "--format=%H", "refs/tags/"+tag+"..origin/"+base, "--", d.BoardRel+"epics/", d.BoardRel+"stories/")
+		"--name-only", "--format=%H", from+"..origin/"+base, "--", d.BoardRel+"epics/", d.BoardRel+"stories/")
 	if !ok {
 		return nil
 	}
@@ -289,9 +298,10 @@ func (m *stageMap) openEpics(s string) string {
 }
 
 // stageKeptDone is true when a story the board keeps at status: done is staged work merged since the
-// tag: its epic: chain carries a stage (stagedChain) and the story was not done at the tag. An epic:
+// tag: its epic: chain carries a stage (stagedChain) and the story was not done at from, the tag's
+// commit. An epic:
 // that FirstSlug cannot read may name a staged epic, so it counts too.
-func (d Deps) stageKeptDone(tag, xyz string, m *stageMap) (bool, error) {
+func (d Deps) stageKeptDone(from, xyz string, m *stageMap) (bool, error) {
 	files, err := d.Reads.Files("stories")
 	if err != nil {
 		return false, err
@@ -316,7 +326,7 @@ func (d Deps) stageKeptDone(tag, xyz string, m *stageMap) (bool, error) {
 			continue
 		}
 		at := ""
-		if r, ok := d.Git("show", "refs/tags/"+tag+":"+d.BoardRel+"stories/"+filepath.Base(f)); ok && r.Code == 0 {
+		if r, ok := d.Git("show", from+":"+d.BoardRel+"stories/"+filepath.Base(f)); ok && r.Code == 0 {
 			at = r.Stdout
 		}
 		if d.Reads.FMText(at, "status") != stageDone {

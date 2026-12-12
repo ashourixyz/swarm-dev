@@ -4,7 +4,8 @@
 // user merges every PR that changes it, and it imports no package of the module but the other three,
 // internal/iface and internal/clock.
 //
-// version.go has the rules every gate reads versions with: VersionGT and StageOf, and the two parts
-// they share, VersionField (one field's number) and TagVersion (a v<x.y.z> name). Other packages call
-// these and keep no copy of their own.
+// version.go has the rules every gate reads versions with: VersionGT, StageOf and HighestTag, and the
+// two parts they share, VersionField (one field's number) and TagVersion (a v<x.y.z> name). Other
+// packages call these and keep no copy of their own. origintag.go reads the release tags as origin has
+// them, which ReleaseDue and next's stage step read.
 package release

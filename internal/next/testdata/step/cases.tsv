@@ -125,3 +125,6 @@ gate	waiting	lead story l1 is yours to run\nblocked act-b: waits on act-a
 gate-failed	waiting	lead story l1 is yours to run
 gate-failed	waiting_fail	1
 done	waiting
+stage-tags-unread	stage_held	release-held: origin's tags could not be read, so next names no release or stage from them: git ls-remote origin refs/tags/v* exited 128
+stage-tags-unread-release-held	stage_held	release-held: origin's tags could not be read, so next names no release or stage from them: git ls-remote origin refs/tags/v* exited 128
+stage-tags-unread-release-held	release_held	release-held: stage v1.3.0 has epics left on the board

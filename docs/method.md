@@ -44,6 +44,10 @@ then names the planning first, and the lead keeps waiting on the conductor in th
 When `next` says to wait on a conductor, it also lists each ready `lead` story that a blocked story
 depends on (`also: lead <slug> blocks <slugs>`). It also lists a story that is blocked with no `depends_on`, if its kind is one no agent builds: only the lead can ready it. A blocked story of a kind an agent builds gets no `also:` line. The lead runs the listed stories while it waits, since no conductor will build them. `status` reads a blocked story's line as `blocked: <slug> (by <parents>, which no agent builds)` when every open parent is work no agent builds. That is a story of a kind no agent builds (in any status), a story blocked with no `depends_on`, or a hand step like `operator:<x>`.
 
+Once a release is due, `next` names it as `release`, `retro v<x.y.z>` or `release v<S>`.
+It names `stage v<T>` for a staged draft epic once the base has a tag for the stage before it.
+Both steps read the `v<x.y.z>` tags from origin, as `merge --release` does, never your clone's own tags, so a tag you never pushed counts for neither (reference-merging.md § Releases).
+
 ## Who does what
 
 Three parties do the work, and the plan decides which one does each step, not the build.
