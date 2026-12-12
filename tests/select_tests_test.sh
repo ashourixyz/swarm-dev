@@ -521,6 +521,8 @@ echo 'echo ran' > "${P}/tests/gs_fx_test.sh"
 echo base_fixture > "${P}/tests/speed_list.txt"
 mkdir -p "${P}/.github/workflows"
 printf '    env:\n      ERRCHECK_MODULE: example.com/ec/errcheck\n      ERRCHECK_VERSION: v9.9.9\n' > "${P}/.github/workflows/go.yml"
+# The shellcheck job's file list, which the merge checks read: scripts/*.sh only, so tests/ stays out.
+printf '        run: |\n          all=(scripts/*.sh)\n' > "${P}/.github/workflows/ci.yml"
 # The errcheck stand-in (a Go change runs the real one at the version go.yml pins): `-version` says
 # EC_FX_VERSION; a run over ./... logs its folder and arguments, prints EC_FX_OUT and exits EC_FX_RC.
 mkdir -p "${tmp}/ecbin"
@@ -697,6 +699,7 @@ mo_run() {
   local out rc
   rm -f "${tmp}/make.args"
   out="$(cd "${GS}/wt-f" && SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" PATH="${tmp}/bin:${PATH}" bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  out="$(grep -v '^select-tests: merge checks: ' <<< "${out}" || true)"   # the merge checks' own cases come after these
   printf '%s|%s|rc %s' "${out}" "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo "no make")" "${rc}"
 }
 # mo_reset — f back at its pushed head, its worktree clean.
@@ -730,8 +733,102 @@ check "a clean merge on a branch rewound past what origin has runs the tests" "$
 mo_reset
 mo_main f.txt "main's f line"
 git -C "${GS}/wt-f" merge -q --no-edit origin/main > /dev/null 2>&1 || true
-echo "f's resolved line" > "${GS}/wt-f/f.txt"; git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -q --no-edit
+# The resolution keeps main's line, so the merge checks below pass it and only merge_only is on trial.
+printf '%s\n' "main's f line" "f's resolved line" > "${GS}/wt-f/f.txt"; git -C "${GS}/wt-f" add -A && git -C "${GS}/wt-f" commit -q --no-edit
 check "a merge of the base whose conflict the builder resolved runs the tests" "$(mo_run | cut -d'|' -f2-)" "${MO_RAN}|rc 0"
+# The merge checks: on a branch with merges of origin/main since origin last had it, --run runs the
+# dropped-lines check over them, shellcheck over the shell files they changed (ci.yml's all=(...)
+# list, scripts/*.sh here) and a check that each plain path the test map names is in the tree, before
+# its tests. Story r, pushed with one file, merges origin/main as main moves. If a check stops
+# running, stops failing on what it guards, or fails a clean merge, a case below goes red.
+MC="select-tests: merge checks"
+# The shellcheck stand-in: it logs its arguments, prints SC_FX_OUT and exits SC_FX_RC.
+mkdir -p "${tmp}/scbin"
+cat > "${tmp}/scbin/shellcheck" <<STUB
+#!/usr/bin/env bash
+echo "\$*" >> "${tmp}/shellcheck.calls"
+[[ -z "\${SC_FX_OUT:-}" ]] || echo "\${SC_FX_OUT}"
+exit "\${SC_FX_RC:-0}"
+STUB
+chmod +x "${tmp}/scbin/shellcheck"
+# mc_main <shell> — origin's main gains a commit of <shell>'s changes, run in P, and r fetches it.
+mc_main() {
+  git -C "${P}" fetch -q origin && git -C "${P}" checkout -q --detach origin/main
+  (cd "${P}" && eval "$1") && git -C "${P}" add -A && git -C "${P}" commit -qm "main: $1" && git -C "${P}" push -q origin HEAD:main 2>/dev/null
+  git -C "${GS}/wt-r" fetch -q origin
+}
+# mc_run [env assignment]... — select-tests.sh --run in r's worktree with the shellcheck stand-in on
+# PATH: its stdout and stderr without the lines MC_DROP matches (a grep -E pattern; none when empty),
+# the files shellcheck ran on (or "no shellcheck"), what make ran on (or "no make") and its exit status.
+MC_DROP=""
+mc_run() {
+  local out rc
+  rm -f "${tmp}/make.args" "${tmp}/shellcheck.calls"
+  out="$(cd "${GS}/wt-r" && env "$@" SWARM_PROJECT="${P}" TMPDIR="${GS}/scratch" PATH="${tmp}/scbin:${tmp}/bin:${PATH}" \
+    bash "${SEL}" --run 2>&1)" && rc=0 || rc=$?
+  [[ -z "${MC_DROP}" ]] || out="$(grep -Ev -- "${MC_DROP}" <<< "${out}" || true)"
+  printf '%s|%s|%s|rc %s' "${out}" "$(cat "${tmp}/shellcheck.calls" 2>/dev/null || echo 'no shellcheck')" \
+    "$(sed -n 2p "${tmp}/make.args" 2>/dev/null || echo 'no make')" "${rc}"
+}
+# mc_merge — r merges origin/main (a conflict is left for the case to resolve); mc_sha — r's HEAD,
+# short; mc_reset — r back at its pushed head, its worktree clean.
+mc_merge() { git -C "${GS}/wt-r" merge -q --no-edit origin/main > /dev/null 2>&1 || true; }
+mc_sha() { git -C "${GS}/wt-r" rev-parse --short=7 HEAD; }
+mc_reset() { git -C "${GS}/wt-r" reset -q --hard origin/story/r && git -C "${GS}/wt-r" clean -qfd; }
+MC_MAP_OK="${MC}: every plain path a scripts/test-map.tsv row names is in the tree, or is one origin/main maps and lacks too"
+MC_R_WHY="select-tests: no test to run: every commit since origin/story/r is a merge of origin/main that git made clean, with no change of your own: push it now and let CI's full run test it"
+gs_story r r.txt "r's line"
+mc_main 'echo "main line" > m_r.txt'
+mc_merge; m="$(mc_sha)"
+check "a clean merge of the base passes all three merge checks, then runs no test, as merge_only says" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: the dropped-lines check finds no line of origin/main dropped by merge ${m}" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}" "${MC_R_WHY}" "select-tests: nothing to run")|no shellcheck|no make|rc 0"
+# Main adds its own r.txt; r's merge conflicts there and keeps only r's line, dropping main's.
+mc_reset
+mc_main "echo \"main's r line\" > r.txt"
+mc_merge; echo "r's line" > "${GS}/wt-r/r.txt"; git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -q --no-edit
+m="$(mc_sha)"
+check "a merge that drops one of main's lines fails before the tests, naming the merge, the file and the line" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${m} r.txt: main's r line" \
+    "${MC}: merge ${m} dropped each line of origin/main above (<merge> <file>: <line>), and swarm.sh merge holds the PR for it: put each back" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}")|no shellcheck|no make|rc 1"
+printf '%s\n' "main's r line" "r's line" > "${GS}/wt-r/r.txt"; git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -qm "r puts main's line back"
+check "a later commit that puts the dropped line back passes the check, and the tests run" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: the dropped-lines check finds no line of origin/main dropped by merge ${m}" \
+    "${MC}: merge ${m} changed no shell file the shellcheck job checks" "${MC_MAP_OK}")|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+# Main adds scripts/r.sh, a file the shellcheck job checks, and r merges it clean.
+mc_main 'mkdir -p scripts && echo "echo r" > scripts/r.sh'
+mc_merge; m="$(mc_sha)"
+MC_DROP="^(${MC}: the dropped-lines|${MC_MAP_OK})"
+check "a shell file a merge brought in fails the run when shellcheck fails on it, printing its findings" \
+  "$(mc_run 'SC_FX_OUT=scripts/r.sh:1:6: note: Double quote to prevent globbing. [SC2086]' SC_FX_RC=1)" \
+  "$(printf '%s\n' "scripts/r.sh:1:6: note: Double quote to prevent globbing. [SC2086]" \
+    "${MC}: shellcheck fails on the shell files merge ${m} changed (scripts/r.sh): fix each finding above")|scripts/r.sh|no make|rc 1"
+check "a shell file shellcheck passes passes the check, naming the file" "$(mc_run X=1)" \
+  "$(printf '%s\n' "${MC}: shellcheck passes on the shell files merge ${m} changed: scripts/r.sh" "${MC_R_WHY}" "select-tests: nothing to run")|scripts/r.sh|no make|rc 0"
+# Main adds old.txt and a map row for stale.txt, which no tree has; r merges that, adds its own row
+# for old.txt and pushes; then main deletes old.txt and r merges it clean. stale.txt is main's own.
+mc_reset
+mc_main "echo old > old.txt; printf 'stale.txt\\ttests/gs_fx_test.sh\\n' >> scripts/test-map.tsv"
+mc_merge
+{ printf 'old.txt\ttests/gs_fx_test.sh\n'; cat "${GS}/wt-r/scripts/test-map.tsv"; } > "${GS}/wt-r/map.new" && mv "${GS}/wt-r/map.new" "${GS}/wt-r/scripts/test-map.tsv"
+git -C "${GS}/wt-r" add -A && git -C "${GS}/wt-r" commit -qm "r maps old.txt" && git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+mc_main 'git rm -q old.txt'
+mc_merge
+MC_DROP="^${MC}: (the dropped-lines|merge [0-9a-f]+ changed no shell file)"
+check "a map row naming a file main's merge deleted fails, naming the row, and main's own row for a file it lacks does not" "$(mc_run X=1)" \
+  "${MC}: scripts/test-map.tsv:1 names old.txt, which the tree lacks: drop the row's path, or name the file that took its place|no shellcheck|no make|rc 1"
+printf 'new.txt\n' > "${GS}/wt-r/old.txt"
+check "with the row's file back, main's row for stale.txt alone passes the check" "$(mc_run X=1)" \
+  "${MC_MAP_OK}|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+rm -f "${GS}/wt-r/old.txt"
+MC_DROP=""
+git -C "${GS}/wt-r" push -q origin story/r 2>/dev/null
+check "a merge origin's copy of the branch already has is not checked again" "$(mc_run X=1)" "|no shellcheck|TESTS=tests/gs_fx_test.sh|rc 0"
+# shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
+check "AGENTS.md says --run runs the merge checks on a branch's merges of origin/main" \
+  "$(grep -c '^On a branch with merges of `origin/main` that origin does not have yet, `scripts/select-tests.sh --run` runs `swarm.sh _dropped-lines` over them' "${REPO}/AGENTS.md" || true)" 1
 # AGENTS.md's select-tests paragraph has the check as its own sentence: if it goes, this goes red.
 # shellcheck disable=SC2016 # the backticks are the doc's own, matched as text
 check "AGENTS.md says --run builds the branch merged with each _go-siblings ref first" \
