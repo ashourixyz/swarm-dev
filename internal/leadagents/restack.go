@@ -3,7 +3,7 @@ package leadagents
 // restack.go is wait --lead's restack: line, from restack_lines in bin/lib/lifecycle.sh. When a
 // parent PR merges, restack_children writes `<parent> <parent PR URL> <PR URL> <head> <how> <epoch>`
 // to .swarm/restack/<child> for each stacked child. A `lead` line is one no builder was told, so the
-// lead must start one. Nothing runs this file yet: the queue's switch wires it.
+// lead must start one. The _restack-lines entry runs it (cmd/swarm/lead_agent_lines.go).
 
 import (
 	"path/filepath"

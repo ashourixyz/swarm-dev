@@ -6,6 +6,7 @@
 # until a heads pass read after the merge sees its PR's head move. A story that does not name the parent in depends_on, or whose PR body
 # does not say `Merge after` the parent's exact PR URL, or whose PR is a fork's, gets nothing.
 # A builder the tell cannot reach gets the restack: line in its place.
+# A poll whose _restack-lines entry fails ends with the entry's status, and keeps the seen file as it was.
 # herdr, gh and claude are stubs on PATH. herdr lists the agents in ${ROOT}/agents (`<name> <pane>
 # [status]`, idle without one) and logs each prompt to ${ROOT}/keys.log. gh answers pr view from ${ROOT}/state-<n>
 # (OPEN without one), pr list --head story/<slug> from ${ROOT}/prs-<slug>.json, and the heads pass's
@@ -125,6 +126,22 @@ is "and when its base could not be read, so that the nudge would name none" "yes
 LINE="restack: c2 ${U}/12 (parent p merged), exit: start a builder in c2's worktree to merge the base in and push, as its Stacked line in swarm.sh status says"
 LINE8="restack: c8 ${U}/18 (parent p merged), exit: start a builder in c8's worktree to merge the base in and push, as its Stacked line in swarm.sh status says"$'\n'"restack: c9 ${U}/19 (parent p merged), exit: start a builder in c9's worktree to merge the base in and push, as its Stacked line in swarm.sh status says"
 is "wait --lead lists the children with no builder told, and only them" "${LINE}"$'\n'"${LINE8}" "$(lead)"
+
+# A poll whose _restack-lines entry fails: a stand-in binary fails that entry alone, and runs make test's
+# binary for every other. If restack_lines swallowed the failure, the poll would end as one with nothing
+# new and write a seen file with no restack: line, and this goes red.
+FAIL_BIN="${ROOT}/fail-restack-bin"
+# shellcheck disable=SC2016 # the stand-in's own $1 and $@
+printf '#!/bin/sh\n[ "$1" != _restack-lines ] || exit 1\nexec %q "$@"\n' \
+  "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${FAIL_BIN}"
+chmod +x "${FAIL_BIN}"
+seen1="$(cat "${P}/.swarm/lead/seen")"
+rc=0
+(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" SWARMDEV_BIN="${FAIL_BIN}" \
+  bash "${SWARM}" wait --lead 0 > "${ROOT}/fail.out" 2>&1) || rc=$?
+is "a poll whose _restack-lines entry fails ends with its status and says so, keeping the last good poll's seen file" \
+  "1|wait-failed: exit 1, exit: swarm.sh wait --lead|${seen1}" \
+  "${rc}|$(grep '^wait-failed: ' "${ROOT}/fail.out" || true)|$(cat "${P}/.swarm/lead/seen")"
 
 # The same merge seen again (p back in review, as after a reconcile that died before the pull): nothing more.
 parent

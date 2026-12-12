@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # record.sh — rewrites expected.tsv from bin/lib/lifecycle.sh, the bash that reported.go, sign.go,
 # restack.go and unsent.go replace. Run it from anywhere, with no argument:
-# `/bin/bash internal/leadagents/testdata/lines/record.sh`.
+# `/bin/bash internal/leadagents/testdata/lines/record.sh`. Since _reported-lines, _sign-blocked-lines and
+# _restack-lines run the Go, sign_seen is gone and the other three run the binary, so run it on a checkout
+# from before that switch, such as 4bdee150.
 #
 # It cuts reported_lines, sign_blocked_lines, sign_seen, restack_lines and unsent_lines out of
 # lifecycle.sh, within out of merge.sh and worktree_for out of swarm.sh, and runs them as they are.

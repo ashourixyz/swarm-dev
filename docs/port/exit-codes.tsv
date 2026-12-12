@@ -63,6 +63,12 @@ _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:requi
 _plan-lines	0	printed the planned:, plan-missing: and plan-stalled: lines	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
 _plan-lines	1	stdin could not be read, or its label_record read (_lead-reads label-record) failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go tests/plan_lines_test.sh
 _plan-lines	2	no --start-grace <seconds>, another argument, or a grace that is not a whole number; says so	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
+_reported-lines	0	printed the reported: lines	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
+_reported-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	none
+_reported-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
+_restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
+_restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
+_restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
@@ -72,6 +78,9 @@ _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.
 _role	0	printed the role the story is built as	bin/swarm.sh:main	tests/roles_test.sh
 _role	1	no story file, or attempts: is not a whole number	bin/lib/build.sh:story_role	none
 _role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatch	none
+_sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
+_sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
+_sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _step	0	printed the next step	cmd/swarm/step_cache.go:stepCache	none
 _step	1	a read that stops the step failed; prints the lines before it and says why	cmd/swarm/next.go:nextStepWork	none
 _step	2	given an argument; says so	cmd/swarm/step_cache.go:stepCache	none
