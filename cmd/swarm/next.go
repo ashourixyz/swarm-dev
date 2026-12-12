@@ -203,6 +203,7 @@ type nextWire struct {
 	listing    string
 	listOK     bool
 	agentsDone bool   // herdr's list was read, or there is none to read
+	listAnyway bool   // read herdr's list outside a pane too, as conduct_ready's own herdr agent list did
 	agents     string // the agent list's file for the bash reads, "" when there is none
 	reader     frontmatter.Reader
 	graph      graph.Graph
@@ -293,11 +294,12 @@ func (w *nextWire) agentList() (string, bool) {
 	return w.listing, w.listOK
 }
 
-// readAgents reads herdr's agent list once, inside herdr only: under the deadline, a list it cuts named
+// readAgents reads herdr's agent list once, inside herdr only (or with listAnyway, as a form whose
+// bash read herdr's list wherever it ran): under the deadline, a list it cuts named
 // in the skip file, else within lead_agents' bound (SWARM_LEAD_LIST_WAIT, else 30 s). A list that worked goes to a temp file the bash
 // reads answer every `herdr agent list` from.
 func (w *nextWire) readAgents() {
-	if !w.herdrEnv {
+	if !w.herdrEnv && !w.listAnyway {
 		return
 	}
 	bound := nextStepListWait

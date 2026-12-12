@@ -73,8 +73,9 @@ check "next takes the same first step on both boards" "$(sed -n 1p <<< "${one}")
 check "next prints nothing on stderr on the first board" "" "$(cat "${ROOT}/err.one")"
 check "next starts the binary as many times on the board with twice the stories" \
   "$(wc -l < "${ROOT}/starts.one" | tr -d ' ')" "$(wc -l < "${ROOT}/starts.two" | tr -d ' ')"
-check "next reads the lead stories' after: values in one _reader fm-list start, with twice the stories too" \
-  "1 1" "$(grep -c '^_reader fm-list after$' "${ROOT}/starts.one" || true) $(grep -c '^_reader fm-list after$' "${ROOT}/starts.two" || true)"
+# next is the binary, which reads every list in its own process: it starts no _reader for them.
+check "next reads the lead stories' after: values in its own process, with no _reader fm-list start, with twice the stories too" \
+  "0 0" "$(grep -c '^_reader fm-list after$' "${ROOT}/starts.one" || true) $(grep -c '^_reader fm-list after$' "${ROOT}/starts.two" || true)"
 
 # --- A list read that fails holds what the lists gate.
 # bad_bin <dir> <form>... — a swarm in <dir> that fails each of those _reader forms with a line on
@@ -139,10 +140,8 @@ check "status --all starts the list readers on the first board" yes \
 # stories, and an after: in brackets.
 check "status --all starts _reader story-deps, fm-list and slug-list as many times on the board with twice the stories" \
   "$(list_starts one)" "$(list_starts two)"
-# next_step alone (the Stop hook's _step) takes no snapshot, so it asks waits_on_epic about each lead
-# story with an after:. On a board whose one active epic has two of them, one after: bare and one in
-# brackets, only the bracketed one starts the binary. If waits_on_epic ran it for a bare after: too,
-# this counts 2.
+# The Stop hook's _step is the binary too, and reads each lead story's after:, bare or in brackets, in
+# its own process: it starts no _reader slug-list for either.
 ab="${ROOT}/afterb"
 mkdir -p "${ab}/.claude/swarm" "${ab}/.swarm" "${ab}/docs/stories" "${ab}/docs/epics"
 git -C "${ab}" init -q
@@ -153,23 +152,21 @@ graph_item "${ab}/docs/stories" a1 "status: blocked" "kind: lead" "epic: e-only"
 graph_item "${ab}/docs/stories" a2 "status: blocked" "kind: lead" "epic: e-only" "after: [e-only]"
 : > "${ROOT}/starts"
 run_with "${WRAP}" afterb _step > /dev/null
-check "next_step alone starts _reader slug-list for the after: in brackets, and not for the bare one" \
-  "_reader slug-list [e-only]" "$(grep '^_reader slug-list ' "${ROOT}/starts" | sort -u | tr '\n' ';' | sed 's/;$//')"
+check "next_step alone starts no _reader slug-list, for the after: in brackets or the bare one" \
+  "" "$(grep '^_reader slug-list ' "${ROOT}/starts" | sort -u | tr '\n' ';' | sed 's/;$//')"
 
 check "next names e-new for planning when it waits on nothing" "plan-epic e-new" "$(run_with "${WRAP}" free next | sed -n 1p)"
 : > "${ROOT}/starts"
 held_out="$(run_with "${WRAP}" held next)"
 check "next names no epic while e-new waits on an open epic" 0 "$(names_plan "${held_out}")"
-# e-new is an active epic with no stories, so epic_holding_deps reads its parent: and depends_on. If it
-# ran the binary for them, and did not ask the snapshot, this counts 5.
-check "next reads e-new's lists from the snapshot: the snapshot's three list-reader starts and no more" 3 \
+# e-new is an active epic with no stories, so next's held-deps rule reads its parent: and depends_on,
+# in its own process: no list-reader start. Its rule (internal/next's ready.go) holds an epic whose
+# lists it cannot read, as epic_holding_deps did; the binary that fails its _reader forms reaches none
+# of next's reads, so next still names no epic while e-dep holds e-new.
+check "next reads e-new's lists in its own process, with no list-reader start" 0 \
   "$(grep -c -E '^_reader (story-deps|fm-list|slug-list) ' "${ROOT}/starts" || true)"
-# If epic_holding_deps read a failed list as "no depends_on", this names e-new while e-dep holds it.
-check "with the list forms failing, next names no epic while e-new waits on an open epic" 0 \
+check "with the binary's list forms failing, next names no epic while e-new waits on an open epic" 0 \
   "$(names_plan "$(run_with "${ROOT}/bad/swarm" held next)")"
-check "the failed reads are said on stderr" yes "$(grep -q 'made to fail' "${ROOT}/err" && echo yes || echo no)"
-check "with the list forms failing, next names no epic where e-new waits on nothing either: no read is no answer" 0 \
-  "$(names_plan "$(run_with "${ROOT}/bad/swarm" free next)")"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

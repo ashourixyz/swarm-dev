@@ -177,6 +177,7 @@ func nextFormRunningRun(w *nextWire, _ []string) int {
 
 // nextFormStopRun is conductor_stop <conductor>: auth, stuck, model or nothing.
 func nextFormStopRun(w *nextWire, args []string) int {
+	w.listAnyway = true // conductor_stop's agent_field read herdr's list wherever it ran
 	stop, err := w.conduct().ConductorStop(args[0])
 	w.warn(err)
 	if stop == "" {
@@ -197,6 +198,9 @@ func nextFormConductReadyRun(w *nextWire, args []string) int {
 			groups = nextLines(args[1])
 		}
 	}
+	// conduct_ready read herdr's list wherever it ran, a merge outside a pane included: outside herdr it
+	// then names the swarm.sh conduct to run.
+	w.listAnyway = true
 	lines, failed, err := w.conduct().ConductReady(say, groups)
 	w.warn(err)
 	return w.nextFormPrint(lines, nextFormBool(!failed))
