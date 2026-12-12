@@ -24,7 +24,8 @@
 #   --only <slug>      apply that one story's entry alone (from any stage, or up to --stage's), to
 #                      check it against the story's own merge commit
 #   --base             tree-a is a PR's base and tree-b its head: apply only the entries of the stories
-#                      --branch names (from any stage), so a PR passes with its own entry and no other's
+#                      --branch names (from any stage), so a PR passes with its own entry and no other's,
+#                      but a stacked PR's unmerged parents' (scripts/diff-run-branches.sh names them)
 #   --branch <ref>     with --base, a head branch; story/<slug> names story <slug>, whose entry applies
 #                      when it has one, and any other ref names none (a merge group gives one per PR)
 #   SHARD=i/N          (an environment variable, as scripts/test.sh has it) run only the fixtures at
