@@ -63,6 +63,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   - a raw merge;
   - a `cd <dir>` followed by `;` (write `cd <dir> || exit 1 &&`);
   - a `git checkout` that drops uncommitted changes;
+  - a `kill`, `pkill` or `killall` that sends a stop signal (`-STOP`, `-TSTP`, `-s STOP` or its number), which freezes an agent and breaks its pane: hold a story with `swarm.sh hold --lead`, or end an agent with `swarm.sh close`;
   - a `git reset --hard`, `restore` or `clean` that would drop uncommitted changes or untracked files in the main checkout.
 - The guard also refuses these for an agent: `git checkout`, `switch`, `restore`, `reset --hard`, `stash` or `clean` in the main checkout; `pkill`; `killall`; `gh pr checks` loops (use `swarm.sh wait-pr`).
 - The guard refuses an agent's `make test` with no `TESTS=` where the checkout has `scripts/select-tests.sh`: run the tests mapped to your change.
@@ -342,6 +343,7 @@ Development rules for anyone, agent or person, working in this repository:
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.
   `signals.go` also gives the bridge's bounded form its process group and the kill of that group, so `_lead-stop` leaves no `swarm.sh _step` running past its deadline.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
+  `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
