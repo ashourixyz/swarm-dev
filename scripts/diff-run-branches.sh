@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # diff-run-branches.sh — the head branches whose allow-list entries the diff-run workflow's
 # `tests/diff_run.sh --base` applies, one a line, each passed to it as --branch.
-# A pull_request run has one: the PR's own head branch (HEAD_REF).
+# A pull_request run has the PR's own head branch (HEAD_REF). For a story/<slug> branch it also has
+# the branch of each parent up its depends_on chain whose changes the head holds, so a PR stacked
+# on an unmerged parent passes on the parent's allowed differences: see stacked_parents.
 # A merge_group run has one per PR in the group, since the group's head holds them all: the entries
 # of BASE_REF's merge queue, by position, up to and including the one whose head commit is HEAD_SHA,
 # each by its PR's head branch (GraphQL's mergeQueue). A merge group whose entry is not in the queue,
@@ -96,6 +98,73 @@ merged_why() {
     || fail "git cannot read the history of ${STORIES}/$1.md on the base ${BASE_SHA}"
   [[ -z "${gone}" ]] || echo "story $1 has left the board: the base ${BASE_SHA} has no ${STORIES}/$1.md, which ${gone} removed"
 }
+
+# parents_of <slug> — the slugs story <slug>'s depends_on names, one a line. It reads the base's
+# board/stories/<slug>.md, or this checkout's when the base has none (a story PR deletes its own file).
+parents_of() {
+  local text="" line p
+  if grep -qxF -- "${STORIES}/$1.md" <<< "${base_stories}"; then
+    text="$(git -C "${ROOT}" show "${BASE_SHA}:${STORIES}/$1.md")" \
+      || fail "git cannot read ${STORIES}/$1.md on the base ${BASE_SHA}"
+  elif [[ -f "${ROOT}/${STORIES}/$1.md" ]]; then
+    text="$(cat "${ROOT}/${STORIES}/$1.md")"
+  fi
+  # The depends_on line of the front matter, the lines between the first two "---".
+  line="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^depends_on:/ { sub(/^depends_on:/, ""); print; exit }' <<< "${text}")"
+  line="${line%%#*}"
+  line="${line//[][,\"\']/ }"
+  for p in ${line}; do
+    [[ "${p}" =~ ^[a-z0-9][a-z0-9-]*$ && "${p}" != "$1" ]] && printf '%s\n' "${p}"
+  done
+  return 0
+}
+
+# with_child <child> <slugs> — each line of <slugs>, then a space and <child>.
+with_child() {
+  local l
+  while IFS= read -r l; do [[ -z "${l}" ]] || printf '%s %s\n' "${l}" "$1"; done <<< "$2"
+}
+
+# stacked_parents <slug> — the branch of each parent of story <slug> whose changes the head holds, one
+# a line. A parent is a story its depends_on names, or one a parent's depends_on names, and so on up
+# the chain, each read once: a child stacked on p, itself stacked on g, holds g's changes too. A parent
+# is printed when this checkout has its allow entry and HEAD contains its branch's head on origin. A
+# parent's PR that has merged is left out by the loop below, as any story's is. Each parent gets one
+# line on stderr saying what was done with it.
+stacked_parents() {
+  local todo seen=" $1 " p child tip rc deps
+  # The parents still to read, a line each: the parent's slug, then the story that depends on it.
+  todo="$(parents_of "$1")" || exit 1
+  todo="$(with_child "$1" "${todo}")"
+  while [[ -n "${todo}" ]]; do
+    p="${todo%%$'\n'*}"
+    if [[ "${todo}" == *$'\n'* ]]; then todo="${todo#*$'\n'}"; else todo=""; fi
+    child="${p#* }" p="${p%% *}"
+    [[ -n "${p}" && "${seen}" != *" ${p} "* ]] || continue
+    seen+="${p} "
+    deps="$(parents_of "${p}")" || exit 1
+    [[ -z "${deps}" ]] || todo+=$'\n'"$(with_child "${p}" "${deps}")"
+    if [[ -z "$(entry_of "${p}")" ]]; then
+      echo "diff-run-branches: leaves out parent story/${p}: this checkout has no allow entry for it" >&2; continue
+    fi
+    if ! tip="$(git -C "${ROOT}" rev-parse --verify -q "refs/remotes/origin/story/${p}^{commit}")"; then
+      echo "diff-run-branches: leaves out parent story/${p}: origin has no such branch" >&2; continue
+    fi
+    rc=0; git -C "${ROOT}" merge-base --is-ancestor "${tip}" HEAD || rc=$?
+    case "${rc}" in
+      0) echo "diff-run-branches: adds parent story/${p}: story ${child} depends on it, and HEAD holds its head ${tip}" >&2
+         printf 'story/%s\n' "${p}" ;;
+      1) echo "diff-run-branches: leaves out parent story/${p}: HEAD does not hold its head ${tip}" >&2 ;;
+      *) fail "git cannot tell whether HEAD holds story/${p}'s head ${tip}" ;;
+    esac
+  done
+}
+
+# A stacked PR's head holds its unmerged parents' changes as well as its own, so their entries apply.
+if [[ "${GITHUB_EVENT_NAME}" == pull_request && "${HEAD_REF}" =~ ^story/([a-z0-9][a-z0-9-]*)$ ]]; then
+  parents="$(stacked_parents "${BASH_REMATCH[1]}")" || exit 1
+  [[ -z "${parents}" ]] || branches+=$'\n'"${parents}"
+fi
 
 while IFS= read -r b; do
   [[ -n "${b}" ]] || continue

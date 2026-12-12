@@ -146,6 +146,8 @@ bash tests/diff_run.sh --base --branch story/<slug> <base-tree> <head-tree>
 
 `--base` applies only the entries of the stories `--branch` names, from any stage.
 A PR on branch `story/<slug>` names its own story, so only its own entry applies.
+A PR stacked on an unmerged parent also names that parent, since its head holds the parent's changes too: `scripts/diff-run-branches.sh` adds the branch of each parent up the story's `depends_on` chain that has an entry and whose head on origin the PR's checkout contains.
+It prints one line on stderr for each parent, saying whether it added it and why.
 Every other entry, on the base or added by the PR, is left to `--stage`, and is never applied, so it is never red either.
 A branch that is not `story/<slug>` names no story, and then every difference is red.
 A merge queue's group holds several PRs, so the job passes one `--branch` per PR in the group, as `scripts/diff-run-branches.sh` reads them.
