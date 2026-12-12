@@ -326,6 +326,16 @@ and any gh error or answer it cannot read is a refusal. It merges with the repo'
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 
+**A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
+Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
+It prints nothing for a PR that is not a draft, and merge goes on.
+A draft whose head is no longer the head merge checked is not marked, since nobody reviewed the push: merge refuses with `not marked ready: <PR URL> is left a draft, as its head is <sha7>, not <sha7>, the head merge checked: review the new head`.
+A draft it marks is never merged in the same run: a workflow that runs when a PR is marked ready may start again on the head after merge checked its CI.
+So merge then refuses with `marked ready for review: <PR URL> was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on <sha7>: run swarm.sh merge again once swarm.sh wait-pr --head <sha> <PR URL> exits 0`.
+The next run finds the PR ready and merges it as usual.
+When `gh pr ready` fails on a draft, merge refuses with `<PR URL> is a draft, which gh pr merge refuses, and gh pr ready failed: <gh's error>`.
+When the PR cannot be read, the step warns on stderr and merge goes on, since GitHub refuses to merge a draft whatever the step read.
+
 **Held for dropped base lines.** A builder that merges the base into its branch and resolves a
 conflict can drop a line the base had, and neither CI nor the review may notice
 ([#693](https://github.com/redscaresu/swarm-dev/issues/693)). Under either merge mode, `merge` checks a
