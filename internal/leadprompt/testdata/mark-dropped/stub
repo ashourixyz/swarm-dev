@@ -1,0 +1,10 @@
+now 1800000000
+row b1 p1 idle:1000
+row b2 p2 idle:1000
+row b3 p3 idle:1000
+read p1 scr-clear
+read p2 scr-login
+read p3 scr-clear
+kind scr-clear -
+kind scr-login login:m
+busy b3 1
