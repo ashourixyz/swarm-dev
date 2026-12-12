@@ -46,7 +46,7 @@ case "${path}" in
   repos/o/*/pulls) fail=""; [ ! -f "$F/list-fails" ] || fail=1
     if [ -f "$F/list-flaky" ]; then k=$(($(cat "$F/list-n" 2>/dev/null || echo 0) + 1)); echo "$k" > "$F/list-n"; [ "$k" = 3 ] || fail=1; fi
     [ -z "$fail" ] || { echo '{"message":"Forbidden","status":"403"}'; echo 'gh: Forbidden (HTTP 403)' >&2; exit 1; }
-    jq '[.[] | {number, head: {ref: .headRefName, sha: .headRefOid}, updated_at: .updatedAt}]' "$f" | jq -r "$q" ;;
+    jq '[.[] | {number, head: {ref: .headRefName, sha: .headRefOid}, draft: (.isDraft // false), updated_at: .updatedAt}]' "$f" | jq -r "$q" ;;
   repos/o/*/pulls/*) [ ! -f "$F/pr-fails" ] || { echo '{"message":"Server Error"}'; exit 1; }
     jq ".[] | select(.number == ${path##*/}) | {mergeable: {MERGEABLE: true, CONFLICTING: false}[.mergeable]}" "$f" | jq -r "$q" ;;
   repos/o/*/commits/*/check-runs) f="$F/runs-$(basename "${path%/check-runs}").json"
@@ -78,8 +78,10 @@ printf -- '---\nstatus: ready\nkind: lead\nepic: e1\n---\n' > "${p}/docs/stories
 touch "${p}/.swarm/briefs/conduct-e1.md"; echo "w:7 conduct-e1" > "${p}/.swarm/state/tab"
 echo "conduct-e1 w:7" > "${ROOT}/agents"
 # prs <mergeable> — the open PRs, #3 with that mergeable; #5 (head h5) is story/t1's, of the epic e2.
+# #3 is a draft, as a story PR opens as one until its review passes: if watch or next leave a draft
+# out of their queued: lines, the checks on #3 below go red.
 prs() {
-  echo "[{\"number\": 3, \"headRefName\": \"story/s1\", \"headRefOid\": \"h1\", \"mergeable\": \"$1\", \"updatedAt\": \"2026-01-01T00:00:00Z\"},
+  echo "[{\"number\": 3, \"headRefName\": \"story/s1\", \"headRefOid\": \"h1\", \"mergeable\": \"$1\", \"isDraft\": true, \"updatedAt\": \"2026-01-01T00:00:00Z\"},
    {\"number\": 4, \"headRefName\": \"story/l1\", \"headRefOid\": \"h2\", \"mergeable\": \"MERGEABLE\", \"updatedAt\": \"2026-01-01T00:00:00Z\"},
    {\"number\": 5, \"headRefName\": \"story/t1\", \"headRefOid\": \"h5\", \"mergeable\": \"MERGEABLE\", \"updatedAt\": \"2026-01-01T00:00:00Z\"}]" > "${ROOT}/prlist.json"
 }

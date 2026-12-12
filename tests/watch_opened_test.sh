@@ -66,10 +66,12 @@ printf -- '---\nstatus: ready\nkind: code\nepic: e\nrepo: svc\n---\n' > "${p}/do
 printf -- '---\nstatus: review\nkind: code\nrepo: svc\n---\n' > "${p}/docs/stories/fix-main-abcdef1.md"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # prs <branch>... — the open PRs: story/b, story/a and story/c, then one per <branch>, numbered on from 4.
+# Each is a draft, as a story PR opens as one until its review passes: if watch leaves a draft out, no
+# opened line comes and the checks below go red.
 prs() {
   local n=1 br rows=""
   for br in story/b story/a story/c "$@"; do
-    rows+="${rows:+, }{\"number\": ${n}, \"head\": {\"ref\": \"${br}\", \"sha\": \"head${n}\"}, \"updated_at\": \"${now}\"}" # vacuous-test: ok, one row of the list
+    rows+="${rows:+, }{\"number\": ${n}, \"draft\": true, \"head\": {\"ref\": \"${br}\", \"sha\": \"head${n}\"}, \"updated_at\": \"${now}\"}" # vacuous-test: ok, one row of the list
     n=$((n + 1))
   done
   echo "[${rows}]" > "${ROOT}/prlist.json"

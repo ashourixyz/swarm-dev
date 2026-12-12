@@ -473,11 +473,16 @@ for c in "builder_codex = off" "builder_codex = on" ""; do
   if [[ "${c}" == "builder_codex = off" ]]; then
     check "with ${c}, the builder brief has no codex-review line and says codex: off (review bot), naming the setting" "0|yes|yes" \
       "$(grep -c 'codex-review' <<< "${b}" || true)|$(has "codex is off for this project's builders (\`builder_codex = off\`): run no codex review of your own." "${b}")|$(has "Write \`codex: off (review bot)\` in the PR body" "${b}")"
+    # The review bot is the PR's only second look, and a bot may skip a draft: if the brief has such a
+    # PR open as a draft, the bot's review may never come, and this goes red.
+    check "with ${c}, the builder opens its PR ready, not as a draft, naming the setting" "yes|no" \
+      "$(has "not as a draft: with \`builder_codex = off\` the repo's review bot reviews it, and a bot may skip a draft." "${b}")|$(grep -qF 'gh pr create --draft' <<< "${b}" && echo yes || echo no)"
     check "with ${c}, the review agent triages the review bot, naming the setting, and its round line says why" "yes|no|yes" \
       "$(has "Then triage the review bot, the round's last gate. codex is off for this project's builders (\`builder_codex = off\`):" "${r}")|$(grep -qF "Then check the PR body, the round's last gate." <<< "${r}" && echo yes || echo no)|$(has "the review bot's comments, and you run no codex: codex is off for builders." "${r2}")"
   else
     check "with builder_codex '${c:-unset}', the builder brief runs codex-review on its story" "yes|no" \
       "$(has "${LOOP_START}" "${b}")|$(grep -qF 'codex: off (review bot)' <<< "${b}" && echo yes || echo no)"
+    check "with builder_codex '${c:-unset}', the builder opens its PR as a draft" "yes" "$(has "as a draft (\`gh pr create --draft\`)" "${b}")"
     check "with builder_codex '${c:-unset}', the review agent checks the PR body's codex loop" "yes|no" \
       "$(has "Then check the PR body, the round's last gate." "${r}")|$(grep -qF 'Then triage the review bot' <<< "${r}" && echo yes || echo no)"
   fi

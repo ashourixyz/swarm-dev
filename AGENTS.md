@@ -75,6 +75,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - In the docs, a new event, field, line kind, flow section, setting or command goes in as its own list item or block, at its sorted place, one sentence per line.
 - Never lengthen a table row, or a sentence that lists them: git conflicts by line, so two PRs that extend one line clash.
 - `tests/doc_check_test.sh` fails any line over 150 words outside a code fence, but it cannot catch a short sentence that many PRs extend.
+- Open a story PR as a draft (`gh pr create --draft`), unless the brief says codex is off: GitHub will not merge a draft, so nobody merges it before its review passes.
 - Never bump `version` in a story PR: the lead cuts releases.
 - Never hand-write a CI wait: use `swarm.sh wait-pr --head <sha> <pr-url>`.
 - The rest of the builder's rules (layers, mutation proofs, load limits) are in [Working on this repository](#working-on-this-repository).
@@ -87,6 +88,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - With `builder_codex = off`, the same holds for builders alone: the planning passes still run codex.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
+- Before it hands a passed PR on, it marks the draft ready with `swarm.sh _pr-ready <slug> <PR URL>`, which refuses a PR whose findings file is no pass on its head.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
 
 ### The lead
