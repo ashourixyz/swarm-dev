@@ -1061,6 +1061,16 @@ list, it says it did not check. It says so too when a started story is left to c
 cannot be read or `ps` fails, so an empty section always means every started story has an agent. `hooks/lead-stop.sh` does not know the `no-agent` step, so it allows
 the lead's stop on it.
 
+**A conductor's wait still names a due release or retro.**
+While a conductor works, the step is `wait <conductor>`, and that step comes before the release step.
+A due release would never show, so the `wait` step runs the release step's reads too and prints what that step would name after the why, as one line.
+The line is `also: retro v<x.y.z>: <why>` or `also: release ...: <why>`: the release step and its why, joined by `: `.
+With no release due it prints no line.
+A `release-held:` line prints after the step as it does for the release step.
+When the release reads fail, `next` names no release, still prints the wait, and says the error on stderr.
+The lead does the retro or release step while the conductor's wait and `wait --lead` keep running.
+On 2026-12-12 v0.45.0 waited hours unseen behind working conductors before the user caught it.
+
 **`next` reads the release and stage tags from origin.**
 Its `release` step and its `stage v<T>` step read the `v<x.y.z>` tags with one `git ls-remote origin refs/tags/v*`, as `merge --release` reads them, never your clone's own tags.
 So a tag you made but never pushed opens no stage and makes no release due, and `next` never offers a release that the gate would refuse.

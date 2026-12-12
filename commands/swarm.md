@@ -563,6 +563,10 @@ Repeat until a step below says stop:
      `next` names it again, until its `finish-<slug>` board PR merges, so skip one you have
      already asked about or run, or whose finish PR is open.
 
+     While a conductor works, `next` names a due release or retro after the wait's why as one line: `also: retro v<x.y.z>: <why>` or `also: release ...: <why>`, the step and why the `retro v<x.y.z>` or `release` arm below would get.
+     Do that step as its arm below says, while the waits run, and keep both waits going: the conductor still needs watching.
+     With no release due, `next` prints no such line.
+
      If any `wait` here or below prints `stuck: api error` (exit 4: the agent's turn stopped on an
      API error three times in a row, and `wait` already told it to carry on each time), restart the
      agent as the restart rule under "More rules for the lead" says. Do the same for
