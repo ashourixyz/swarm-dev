@@ -1,0 +1,34 @@
+ph-open	pr_head	https://github.com/o/r/pull/1	0	-	-
+ph-merged	pr_head	https://github.com/o/r/pull/10	0	-	-
+ph-not-pr	pr_head	https://github.com/o/r/issues/1	0	-	-
+ph-cut	pr_head	https://github.com/o/r/pull/6	0	-	-
+ph-failed-read-out	pr_head	https://github.com/o/r/pull/13	0	-	-
+ph-failed-read-empty	pr_head	https://github.com/o/r/pull/11	0	-	-
+ph-blanks	pr_head	https://github.com/o/r/pull/14	0	-	-
+ph-no-base	pr_head	https://github.com/o/r/pull/7	0	-	-
+hg-no-prs	heads_green	-	0	-	-
+hg-fresh-read	heads_green	https://github.com/o/r/pull/1	0	-	-
+hg-cached	heads_green	https://github.com/o/r/pull/1	0	https://github.com/o/r/pull/1 0000000000000000000000000000000000000001	-
+hg-cached-but-fresh	heads_green	https://github.com/o/r/pull/1	1	https://github.com/o/r/pull/1 0000000000000000000000000000000000000001	-
+hg-cached-other-head	heads_green	https://github.com/o/r/pull/1	0	https://github.com/o/r/pull/1 0000000000000000000000000000000000000063|https://github.com/o/r/pull/2 0000000000000000000000000000000000000001	-
+hg-red-stops	heads_green	https://github.com/o/r/pull/2|https://github.com/o/r/pull/1	0	-	-
+hg-pending-stops	heads_green	https://github.com/o/r/pull/1|https://github.com/o/r/pull/3|https://github.com/o/r/pull/1	0	-	-
+hg-gate-error-unread	heads_green	https://github.com/o/r/pull/4|https://github.com/o/r/pull/1	0	-	-
+hg-gate-cut-unread	heads_green	https://github.com/o/r/pull/5|https://github.com/o/r/pull/1	0	-	-
+hg-head-cut-unread	heads_green	https://github.com/o/r/pull/6|https://github.com/o/r/pull/1	0	-	-
+hg-no-base	heads_green	https://github.com/o/r/pull/7	0	-	-
+hg-no-count	heads_green	https://github.com/o/r/pull/8	0	-	-
+hg-bad-count	heads_green	https://github.com/o/r/pull/9	0	-	-
+hg-bad-base	heads_green	https://github.com/o/r/pull/16	0	-	-
+hg-upper-head	heads_green	https://github.com/o/r/pull/12	0	-	-
+hg-blanks	heads_green	https://github.com/o/r/pull/14	0	-	-
+hg-failed-read-out	heads_green	https://github.com/o/r/pull/13	0	-	-
+hg-slash-base	heads_green	https://github.com/o/r/pull/15	0	-	-
+hg-merged	heads_green	https://github.com/o/r/pull/10	0	-	-
+hg-not-pr-stops	heads_green	https://github.com/o/r/pull/1|https://github.com/o/r/issues/1|https://github.com/o/r/pull/2	0	-	-
+hg-not-pr-after-unread	heads_green	https://github.com/o/r/pull/7|https://github.com/o/r/issues/1	0	-	-
+hg-known	heads_green	https://github.com/o/r/pull/1|https://github.com/o/r/pull/7	0	-	https://github.com/o/r/pull/1|https://github.com/o/r/pull/7
+hg-known-cached	heads_green	https://github.com/o/r/pull/1	0	https://github.com/o/r/pull/1 0000000000000000000000000000000000000001	https://github.com/o/r/pull/1
+hg-known-and-read	heads_green	https://github.com/o/r/pull/15|https://github.com/o/r/pull/1	0	-	https://github.com/o/r/pull/1|https://github.com/o/r/pull/11
+hh-none	held_heads	-	0	-	-
+hh-mixed	held_heads	https://github.com/o/r/pull/1||https://github.com/o/r/pull/11|https://github.com/o/r/issues/1|https://github.com/o/r/pull/6|https://github.com/o/r/pull/10|https://github.com/o/r/pull/7|https://github.com/o/r/pull/1	0	-	-
