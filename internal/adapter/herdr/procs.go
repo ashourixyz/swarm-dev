@@ -72,3 +72,13 @@ func (Runner) Processes(columns string, bound time.Duration) (string, error) {
 	out, _, err := run(ctx, exec.CommandContext(ctx, "ps", "-A", "-o", columns))
 	return string(out), err
 }
+
+// ProcessesWide runs ps -A -ww -o columns from PATH, stdin closed, and gives what it printed on
+// stdout. -ww keeps each line whole, however long. ps is killed once bound passes. The error is for a
+// ps that could not start, that failed, or that bound cut short.
+func (Runner) ProcessesWide(columns string, bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	out, _, err := run(ctx, exec.CommandContext(ctx, "ps", "-A", "-ww", "-o", columns))
+	return string(out), err
+}

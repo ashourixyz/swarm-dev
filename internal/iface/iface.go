@@ -25,6 +25,11 @@ type AgentRunner interface {
 	// Processes runs ps -A -o columns from PATH and gives its stdout, killing ps once bound passes.
 	// The error is for a ps that could not start, that failed, or that bound cut short.
 	Processes(columns string, bound time.Duration) (string, error)
+	// ProcessesWide runs ps -A -ww -o columns from PATH and gives its stdout, killing ps once bound
+	// passes. -ww keeps each line whole, however long, where Processes' ps may cut it at the
+	// terminal's width. The error is for a ps that could not start, that failed, or that bound cut
+	// short.
+	ProcessesWide(columns string, bound time.Duration) (string, error)
 	// FileHeld reports whether a process holds path, made absolute and its symlinks resolved, open. It
 	// reads /proc/*/fd where /proc/self/fd is a folder, and otherwise runs lsof -t -w -- <path> from
 	// PATH, either stopped once bound passes. Only lsof's exit 1 with nothing on stdout or stderr is not
