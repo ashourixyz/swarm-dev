@@ -1,0 +1,13 @@
+merge agent
+pane p1
+pass p1 abc
+reviewpr p2 https://github.com/o/r/pull/12
+reviewpr p4 https://github.com/o/r/pull/14
+ps 7 bash swarm.sh wait-pr busy-p5
+built p1 1
+built p2 1
+built p3 1
+built p4 1
+built p5 1
+built p6 1
+built p7 1
