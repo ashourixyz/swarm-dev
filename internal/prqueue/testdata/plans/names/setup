@@ -1,0 +1,21 @@
+f 3600 proj/docs/epics/a.md x
+f 3600 proj/docs/epics/b.md x
+f 3600 proj/docs/epics/c.md x
+f 3600 proj/docs/epics/d.md x
+f 0 proj/.swarm/state/scope-a w:p1 survey-a\nw:p2 lead-a\n
+f 60 proj/.swarm/a/started/survey-a 
+f 60 proj/.swarm/a/started/lead-a 
+f 0 proj/.swarm/a/survey.json {"summary":"s","facts":[]}\n
+f 0 proj/.swarm/a/lead.json {"stories":[]}\n
+f 0 proj/.swarm/state/scope-b w:p3 survey-b\nw:p4 lead-b\n
+f 60 proj/.swarm/b/started/survey-b 
+f 60 proj/.swarm/b/started/lead-b 
+f 0 proj/.swarm/b/survey.json {"summary":"s","facts":[]}\n
+f 0 proj/.swarm/b/lead.json {"stories":[]}\n
+f 0 proj/.swarm/state/scope-c w:p50 survey\nw:p51 critic\n
+f 60 proj/.swarm/c/started/survey 
+f 60 proj/.swarm/c/started/critic 
+f 0 proj/.swarm/c/survey.json {"summary":"s","facts":[]}\n
+f 0 proj/.swarm/c/critic.json {"findings":[]}\n
+f 0 proj/.swarm/state/scope-d w:p60 lead\n
+f 1800 proj/.swarm/d/started/lead 

@@ -1,0 +1,5 @@
+f 3600 proj/docs/epics/e.md x
+f 0 proj/.swarm/state/scope-e w:p1 survey-e\nw:p2 critic\n
+f 0 proj/.swarm/e/survey.json {"summary":"s","facts":[]}\n
+f 0 proj/.swarm/e/critic.json {"findings":[]}\n
+d 0 proj-wt/_board-scope-e
