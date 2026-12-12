@@ -77,6 +77,34 @@ func TestProcessesFailsPastBound(t *testing.T) {
 	})
 }
 
+// If ProcessesWide dropped -ww, ps would cut a long command line, and a merge named past the cut
+// would not be seen; if it dropped -A, -o or the columns, the stub's echo would differ too.
+func TestProcessesWideGivesPsOutput(t *testing.T) {
+	stub(t, "ps", `echo "args: $*"; echo "1 0 init"`)
+	got, err := Runner{}.ProcessesWide("command=", runBound)
+	if want := "args: -A -ww -o command=\n1 0 init\n"; err != nil || got != want {
+		t.Errorf("ProcessesWide() = %q, %v; want %q, nil", got, err, want)
+	}
+}
+
+// If ProcessesWide took a failed ps as a good read, a caller would read a partial list as whole.
+func TestProcessesWideFailsOnFailedPs(t *testing.T) {
+	stub(t, "ps", `echo partial; exit 1`)
+	if _, err := (Runner{}).ProcessesWide("command=", runBound); err == nil {
+		t.Error("ProcessesWide() on a ps that exits 1 gave no error")
+	}
+}
+
+// If ProcessesWide ran ps without its bound, a hung ps would hang the caller.
+func TestProcessesWideFailsPastBound(t *testing.T) {
+	stub(t, "ps", "exec sleep "+sleepSecs)
+	timed(t, "ProcessesWide", func() {
+		if _, err := (Runner{}).ProcessesWide("command=", cutBound); err == nil {
+			t.Error("ProcessesWide() on a ps past its bound gave no error")
+		}
+	})
+}
+
 // heldFile makes an empty regular file to ask about.
 func heldFile(t *testing.T) string {
 	t.Helper()

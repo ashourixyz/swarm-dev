@@ -173,7 +173,8 @@ func (r RepoReads) reposFailed(m *Memory, name string) {
 	if name == reposProject {
 		what = "the project's repo"
 	}
-	fmt.Fprintf(r.Stderr, "warning: wait --lead could not read the open PRs of %s on %d heads passes in a row (gh failed or timed out), "+
+	// A stderr that cannot take the warning does not stop the pass: open_story_prs ignored the echo's status too.
+	_, _ = fmt.Fprintf(r.Stderr, "warning: wait --lead could not read the open PRs of %s on %d heads passes in a row (gh failed or timed out), "+
 		"so its unmerged: and conflict: lines stand as last seen and no new one comes: check gh auth status and that gh can see the repo\n", what, n)
 }
 
