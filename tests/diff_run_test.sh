@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # diff_run_test.sh — tests/diff_run.sh, the differential run, on two copies of this tree at different
-# paths. (1) Every fixture on disk builds, and the copies compare clean, next's and status's
-# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs. (2) With copy b changed, the run exits 1 naming the fixture and stream
+# paths. (1) A fixed set of fixtures builds, and the copies compare clean on it, next's and status's
+# run-times.tsv rows included, and resend_backlog compares clean while a swarm.sh conduct --backlog runs.
+# The set is usage, next and status, and the first fx_ function each tests/diff_fixtures_<area>.sh file
+# defines. The diff-run job (.github/workflows/diff-run.yml) runs every fixture, base against head, on
+# each PR, so this test does not run them all again. (2) With copy b changed, the run exits 1 naming the fixture and stream
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
@@ -84,9 +87,23 @@ expect() {
   restore
 }
 
-# (1) Clean, on every fixture on disk, with the rows next and status log compared as masked.
+# (1) Clean, on a fixed set, with the rows next and status log compared as masked. The set is usage,
+# next and status, then the first fx_ function each tests/diff_fixtures_<area>.sh file defines at the
+# start of a line, in the files' sorted order; a file that defines none adds none. So one fixture of
+# each file builds and runs in these copies, which hold few of the other test files.
+clean_fx=(usage next status) picked=0
+for f in "${A}"/tests/diff_fixtures_*.sh; do
+  first="$(awk 'match($0, /^fx_[A-Za-z0-9_]+ *\(\)/) { s = substr($0, 4, RLENGTH - 3); sub(/[ (].*/, "", s); print s; exit }' "${f}")"
+  [[ -n "${first}" ]] || continue
+  picked=$((picked + 1))
+  [[ " ${clean_fx[*]} " == *" ${first} "* ]] || clean_fx+=("${first}")
+done
+if [[ ${picked} -gt 0 ]]; then ok "a first fixture picked from ${picked} fixture files"; else bad "a first fixture picked from each fixture file" "none picked from ${A}/tests"; fi
 KEEP="${ROOT}/keep"
-if run 0 --keep "${KEEP}" "${A}" "${B}" > "${ROOT}/why"; then ok "two copies compare clean"; else bad "two copies compare clean" "$(cat "${ROOT}/why")"; fi
+if run 0 --keep "${KEEP}" "${A}" "${B}" "${clean_fx[@]}" > "${ROOT}/why"; then ok "two copies compare clean"; else bad "two copies compare clean" "$(cat "${ROOT}/why")"; fi
+missed=""
+for fx in "${clean_fx[@]}"; do grep -qxF "same ${fx}" "${ROOT}/out" || missed+=" ${fx}"; done
+if [[ -z "${missed}" ]]; then ok "each of the set's ${#clean_fx[@]} fixtures ran"; else bad "each of the set's ${#clean_fx[@]} fixtures ran" "no 'same' line for:${missed}"; fi
 for fx in usage next status; do
   if grep -qxF "same ${fx}" "${ROOT}/out"; then ok "${fx} ran"; else bad "${fx} ran" "no 'same ${fx}' line"; fi
 done
