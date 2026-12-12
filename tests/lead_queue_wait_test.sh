@@ -25,6 +25,7 @@
 # the newest close, and a review line restarts it.
 # One wait --lead poll with a resend and a prompt candidate reads the process list (ps -A -ww) for
 # resend_pass and prompt_lines once, plus resend_pass's re-check before its Enter; the next poll reads it again.
+# resend_busy reads only _resend-busy's exit 1 as no delivery under way, so a check that fails skips the agent.
 # A prompt stop gets its prompt: line again, naming its wait, once it has waited question_minutes, and
 # status lists it under Waiting on you; one that has waited less gets no second line.
 # resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane.
@@ -496,6 +497,21 @@ stale="$(
   poll_ps && echo "${NO_AGENT_PS}"
 )"
 check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
+# resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
+# that failed among them (a usage error, a binary that could not start), reads as busy, so resend_pass skips
+# the agent and sends no Enter on a check it could not make.
+busy="$(
+  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  # shellcheck source=bin/lib/agents.sh
+  source "${REPO}/bin/lib/agents.sh"
+  # shellcheck source=bin/lib/lifecycle.sh
+  source "${REPO}/bin/lib/lifecycle.sh"
+  # shellcheck disable=SC2329  # resend_busy calls it, in place of the real binary
+  binary_run() { return "${RB_RC}"; }
+  NO_AGENT_PS="/bin/bash /x/bin/swarm.sh tell x"   # poll_ps sets it in a poll
+  for RB_RC in 0 1 2 127; do if resend_busy x; then printf '%s:busy ' "${RB_RC}"; else printf '%s:free ' "${RB_RC}"; fi; done
+)"
+check "resend_busy reads only _resend-busy's exit 1 as no delivery under way" "${busy}" "0:busy 1:free 2:busy 127:busy "
 
 # A question that waits: an agent blocked on a permission prompt gets its prompt: line once, and no
 # second one while it has waited less than question_minutes (5 here). .swarm/lead/stuck keeps when the

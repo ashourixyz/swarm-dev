@@ -18,8 +18,8 @@ const stuckRowsArgs = 5
 const stuckRowsUsage = "_stuck-rows takes <agents.tsv> <projects> <stuck> <panes> <roles>"
 
 func init() {
-	// prompt_lines and question_waits (bin/lib/lifecycle.sh) run it in place of prompt_lines' old
-	// inline Python row program.
+	// question_waits (bin/lib/lifecycle.sh) runs it, and _prompt-lines (prompt_lines.go) in-process, in
+	// place of prompt_lines' old inline Python row program.
 	register("_stuck-rows", entry{needsFrame: true, run: stuckRows})
 }
 
@@ -28,8 +28,8 @@ func init() {
 // `<name>\t<pane>\t<key>`. <panes> is own_panes' output and <roles> CO_WRITER_ROLES. Each key's work
 // is the newest own work in the agent's main session log under <projects> (sessiontail.LastWork).
 // It writes nothing. Where the program failed as a whole (a list that is not herdr's JSON), it prints
-// no row and exits 1 with one line, so the caller's prompt_seen fallback holds. With any other number
-// of arguments it exits exitUsage.
+// no row and exits 1 with one line, so the caller keeps what it had: _prompt-lines LEAD_SEEN's prompt:
+// lines, question_waits no question. With any other number of arguments it exits exitUsage.
 func stuckRows(c *call) int {
 	if len(c.args) != stuckRowsArgs {
 		return c.die(exitUsage, stuckRowsUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")

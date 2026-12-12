@@ -1217,7 +1217,7 @@ step_up_note() {
 }
 
 # restart_build <slug> — `restart`: start a started story's builder again once herdr no longer lists it
-# (no_agent_exit's exit for a ready story), in its worktree and on its branch, in the tab build_story puts
+# (the no-agent exit for a ready story, internal/noagent's Exit), in its worktree and on its branch, in the tab build_story puts
 # it in. Its newest agents.tsv line gives its role, kind, model and session. When the resume command
 # resume_file wrote for that Claude session (RESUME_DIR/<session>.argv) names a session that took a
 # prompt (restart_session, restart_took), it reopens that session (restart_resume); else it starts a
@@ -4013,36 +4013,41 @@ unpushed_lines() {
 # and, for a prompt, when this stop was first found on it (a sixth field no other kind has). A prompt stop found
 # question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
 # whole periods of question_minutes it has waited, so its line changes and wakes the lead once a period.
-# A pane last found clear is read again only when its key changed or STUCK_RECHECK seconds have passed;
-# one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
+# A pane last found clear is read again only when its key changed or five minutes have passed (promptRecheck
+# in internal/leadprompt/prompt.go); one last found stuck is read every poll, as a user can clear it with no turn. Agents are read in the
 # order of their last read, oldest first, so slow reads that use up the budget leave the rest first in
 # line for the next poll; its first read goes even past the deadline, so each poll reads at least one. An api-error, sleep or outage line comes only while no `swarm.sh wait` naming the agent runs
-# (resend_busy's wait mode, the same ps): a running wait resumes it, and ends once it stops resuming;
+# (internal/noagent's ResendWaitBusy, over the same ps): a running wait resumes it, and ends once it stops resuming;
 # meanwhile a line already in LEAD_SEEN stays, and the record keeps the key it had before the wait, so
 # once the wait ends the stop is new only when the agent did own work since. An agent skipped, unread or whose read failed keeps its
 # line from LEAD_SEEN; a herdr list, ps, list parse or read directory that failed keeps every prompt:
-# line there (prompt_seen); so a missed read neither drops a line nor wakes the lead with it again. A
+# line there; so a missed read neither drops a line nor wakes the lead with it again. A
 # new stop wakes the lead even when its line reads the same, since LEAD_SEEN forgets the old line: a
 # prompt, login or api-error found in a pane with no record (the agent came back in a new pane), or in
 # one last found stuck after a turn (new own work in its session log). Manual mode is a state, not a stop: a
 # builder in it answering prompts wakes no one again, and while it works (no candidate) its manual
 # record and line are kept (key carry), so a poll that sees it working does not end the state. A pane
 # resend_pass sent Enter to this poll (<pane>.sent in LEAD_READS) is not classified: its read is gone. The exit: for a prompt, the user answers it in
-# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (bedrock_on), where
+# its pane; for login, the user runs /login, then a resume tell, except on Bedrock (CLAUDE_CODE_USE_BEDROCK
+# is 1 or true), where
 # /login renews nothing and a resumed agent keeps its dead token: a ready story's builder has its pane
-# closed and then no_agent_exit's restart, so the new builder takes the lead's live token; any other
+# closed and then the no-agent exit's restart, so the new builder takes the lead's live token; any other
 # builder goes to the user, since restart refuses a story that is not ready and a resume keeps the token;
 # any other agent is started again by the lead's restart rule (commands/swarm.md), whose every route for
 # it closes its pane first; for api-error, read the pane and tell
 # the user; for sleep or outage, none: a new stop, or one with no resume on record, gets one resume (wait_lead_resume)
 # and the line says so, or names the tell when the resume could not start, rebuilt the same way on each
-# later poll of that stop; for manual, a ready story's builder has its pane closed and then no_agent_exit's restart
+# later poll of that stop; for manual, a ready story's builder has its pane closed and then the no-agent exit's restart
 # (restart refuses a builder herdr still lists; cut_record finds its story), which starts a fresh
-# session for a builder its manual line marked (manual_mark), and any other agent has the user turn
+# session for a builder its manual line marked (LEAD_MANUAL), and any other agent has the user turn
 # manual mode off in its pane.
-# STUCK_RECHECK: seconds after which a pane last found clear is read again with nothing changed: manual
-# mode turned on, or a dialog opened at an idle box, needs no turn and no status change.
-STUCK_RECHECK=300
+# The binary's _prompt-lines entry prints them (cmd/swarm/prompt_lines.go; the rules are internal/leadprompt's),
+# with the poll's herdr list on stdin and LEAD_AGENTS_OK, own_panes, CO_WRITER_ROLES, the backlog conductor's
+# name, NO_AGENT_ASKS, question_minutes, RESEND_HERDR_WAIT, the seconds left before LEAD_READ_DEADLINE and the
+# reads directory as arguments, and poll_ps' list on fd 3 when resend_pass read one this poll; with none, it
+# reads ps itself once it has a candidate. It reads the candidates and each read's kind in-process, and asks
+# bash only for upgrade_holder and manual_slug with is_builder (_lead-reads) and lead_sleep_exit (_lead-starts),
+# each only when a line needs it. A bridge read that fails hands the stop to a person and says so on stderr.
 # CO_WRITER_ROLES: the roles of agents that talk with the user in their own pane (/hld, /epic): their
 # questions are the user's to answer there, never the lead's to pass on.
 CO_WRITER_ROLES="hld epic"
@@ -4075,16 +4080,10 @@ manual_slug() {
 # for the agent and holding the session agents.tsv's newest line for it records. .swarm/lead/stuck
 # cannot carry it: each poll rebuilds that from the agents herdr lists, so it loses the builder once
 # its pane is closed, before the restart its manual exit names. prompt_lines writes it with the manual
-# line (manual_mark) and drops it once a read finds the agent's pane out of manual mode; restart_build
+# line and drops it once a read finds the agent's pane out of manual mode; restart_build
 # starts a marked builder in a fresh session (manual_marked), since a resumed one comes back in manual
 # mode, and drops the mark.
 LEAD_MANUAL="${LEAD_DIR}/manual"
-# manual_mark <agent> — mark <agent> in manual mode, in its agents.tsv session (- when none is recorded).
-manual_mark() {
-  local s
-  s="$(awk -F'\t' -v n="$1" '$3 == n { s = $7 } END { print s }' "${AGENTS_LOG}" 2>/dev/null)" || s=""
-  mkdir -p "${LEAD_MANUAL}" 2>/dev/null && printf '%s\n' "${s:--}" > "${LEAD_MANUAL}/$1" 2>/dev/null || true
-}
 # manual_marked <agent> <session> — succeed when <agent>'s manual mark names <session>: a mark of an
 # earlier session (a step-up or restart since started another) is no longer its state.
 manual_marked() {
@@ -4136,137 +4135,14 @@ for l in open(stuck, encoding="utf-8", errors="replace"):
           exits.get(f[0], "the user answers it in pane " + f[1])))
 ' "${LEAD_STUCK}" "${LEAD_SEEN}" "${rows}" "$(date +%s)" "${CFG_question_minutes}" 2>/dev/null || true
 }
-# prompt_seen — the prompt: lines in LEAD_SEEN: what prompt_lines prints when it cannot check, so a
-# stop already seen stays seen.
-prompt_seen() { awk 'index($0, "prompt: ") == 1' "${LEAD_SEEN}" 2>/dev/null || true; }
-# bedrock_on — true when the session running swarm.sh uses Bedrock: CLAUDE_CODE_USE_BEDROCK is 1 or true,
-# the same rule agent_env_names passes Bedrock's token on by.
-bedrock_on() { [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; }
+# prompt_lines — the prompt: lines the comment before CO_WRITER_ROLES gives: the binary's _prompt-lines, with
+# poll_ps' list on fd 3 when it holds this poll's read (POLL_PS_OK).
+# shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
 prompt_lines() {
-  local rows name pane key last lkey lkind lat lsince since sixth waited at kind out slug footer hid mfoot readk dir n=0 tried=0 text state="" files=() kinds=() i backlog now new readf
   [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  [[ -n "${LEAD_AGENTS_OK}" ]] || { prompt_seen; return 0; }
-  if [[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]; then prompt_seen; return 0; fi
-  # The candidates, oldest read first (LEAD_STUCK's time; never read, 0), then in herdr's order: the
-  # binary's _stuck-rows entry (cmd/swarm/stuck_rows.go, internal/stuckrows). With no binary, binary_run's
-  # die ends only the $(...), and the poll keeps the prompt: lines it had.
-  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
-    <<< "${LEAD_AGENTS}" 2>/dev/null)" \
-    || { prompt_seen; return 0; }
-  [[ -n "${rows}" ]] || { rm -f "${LEAD_STUCK}"; return 0; }
-  # With no process list, a delivery or a wait under way cannot be ruled out.
-  poll_ps || { prompt_seen; return 0; }
-  dir="${LEAD_READS:-${LEAD_DIR}/reads}"
-  mkdir -p "${dir}" 2>/dev/null || { prompt_seen; return 0; }
-  backlog="$(conductor_name backlog)"; now="$(date +%s)"
-  # Each agent's kind: - for a clear pane taken as it was, @<n> for a read to classify below, unread to keep.
-  while IFS=$'\t' read -r name pane key; do
-    last="$(awk -F'\t' -v n="${name}" -v p="${pane}" '$1 == n && $2 == p { print $3 "\t" $4 "\t" $5 "\t" $6; exit }' "${LEAD_STUCK}" 2>/dev/null)" || last=""
-    lkey="" lkind="" lat="" lsince=""; [[ -z "${last}" ]] || IFS=$'\t' read -r lkey lkind lat lsince <<< "${last}"
-    kind=unread; text=""; at="${lat:-0}"
-    if [[ "${key}" == carry ]] || resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)"; then :
-    # resend_pass submitted the brief in this pane this poll: what it read is gone; the next poll reads.
-    elif [[ -e "${dir}/${pane}.sent" ]]; then :
-    elif [[ -f "${dir}/${pane}" ]]; then text="$(cat "${dir}/${pane}")"; at="${now}"
-    elif [[ -e "${dir}/${pane}.fail" ]]; then at="${now}"
-    elif [[ "${lkey}" == "${key}" && "${lkind}" == - && $((now - ${lat:-0})) -lt ${STUCK_RECHECK} ]]; then kind=-
-    # The poll's first read of its own always goes, past the deadline too: with the oldest read first, a
-    # poll whose budget went before it read anything (a loaded machine) still moves on by one.
-    elif (( ! tried || SECONDS < ${LEAD_READ_DEADLINE:-$((SECONDS + 1))} )); then
-      tried=1; at="${now}"; text="$(within "${RESEND_HERDR_WAIT}" herdr agent read "${pane}" --source recent-unwrapped </dev/null 2>/dev/null)" || text=""
-    fi
-    if [[ -n "${text}" ]]; then n=$((n + 1)); printf '%s' "${text}" > "${dir}/@${n}"; files+=("${dir}/@${n}"); kind="@${n}"; fi
-    state+="${name}"$'\t'"${pane}"$'\t'"${key}"$'\t'"${kind}"$'\t'"${at}"$'\t'"${lkey:--}"$'\t'"${lkind:--}"$'\t'"${lsince:--}"$'\n'
-  done <<< "${rows}"
-  # The binary's _stuck-kinds classifies every pane read (screen.LeadKind): its stuck kind, manual-prompt
-  # for a prompt over the manual-mode footer (a builder in manual mode is nearly always on a permission
-  # prompt), sleep for an API error stop that is the machine's sleep, outage for one on a network error
-  # while the network answers (an api-error while it does not), - for none; with :m after it when
-  # the manual-mode footer shows below the last reply, whatever the kind (a command running, a login or
-  # an API error stop come first), so a manual mark goes only once it is gone.
-  if [[ ${n} -gt 0 ]]; then
-    while IFS= read -r i; do kinds+=("${i}"); done < <(binary_run _stuck-kinds "${files[@]}" 2>/dev/null)
-  fi
-  # The new record: what each read found and when; an agent left unread keeps its last kind and key, so
-  # its next poll reads it again, with its read time moved on only when a read was tried.
-  : > "${LEAD_STUCK}.tmp" 2>/dev/null || true
-  while IFS=$'\t' read -r name pane key kind at lkey lkind lsince; do
-    [[ -n "${name}" ]] || continue
-    mfoot=""; readk=""; readf=""
-    if [[ "${kind}" == @* ]]; then readf="${dir}/${kind}"; kind="${kinds[$((${kind#@} - 1))]:-unread}"; readk=1; fi
-    if [[ "${kind}" == *:m ]]; then kind="${kind%:m}"; mfoot=1; fi
-    # A prompt over the manual-mode footer: manual for a ready story's builder, whose restart clears both;
-    # for any other agent a prompt the user answers, turning manual mode off too, so each new one reminds.
-    # A login on Bedrock needs the slug too: its exit restarts a ready story's builder.
-    slug=""; footer=""
-    if [[ "${kind}" == manual* ]] || { [[ "${kind}" == login ]] && bedrock_on; }; then slug="$(manual_slug "${name}")"; fi
-    if [[ "${kind}" == manual-prompt ]]; then if [[ -n "${slug}" ]]; then kind=manual; else kind=prompt; footer=1; fi; fi
-    # A ready story's builder in manual mode is marked for a fresh restart; only a read this poll whose
-    # pane shows no manual-mode footer drops an agent's mark. One not read (at work, skipped, taken as
-    # last found clear, its read failed) keeps it.
-    if [[ "${kind}" == manual && -n "${slug}" ]]; then manual_mark "${name}"
-    elif [[ -n "${readk}" && -z "${mfoot}" && "${kind}" != unread && -e "${LEAD_MANUAL}/${name}" ]]; then rm -f "${LEAD_MANUAL}/${name}"; fi
-    # An api-error, sleep or outage stop a running wait naming the agent hides: that wait is still resuming it (it
-    # reads a sleep stop as an API error). Its record keeps the old key, so the stop it hides is judged
-    # against the one before the wait once the wait ends.
-    hid=""; if [[ "${kind}" =~ ^(api-error|sleep|outage)$ ]] && resend_busy "${name}" "" wait; then hid=1; fi
-    # A new stop: no record for this pane, or a stuck pane read again after a turn. A status change alone
-    # (done, then idle) is the same stop, and manual mode is no stop.
-    new=""
-    if [[ "${kind}" != manual ]] && { [[ "${lkey}" == - ]] \
-         || [[ "${lkind}" =~ ^(prompt|login|api-error|sleep|outage|manual)$ && "${key#*:}" != - && "${lkey#*:}" != "${key#*:}" ]]; }; then new=1; fi
-    # When a prompt stop was first found (its record's sixth field): kept while the same stop stays a
-    # prompt, so its line can say how long it has waited. A record of any other kind has no sixth field.
-    since=-
-    if [[ "${kind}" == prompt ]]; then
-      since="${now}"; [[ -n "${new}" || "${lkind}" != prompt || ! "${lsince}" =~ ^[0-9]+$ ]] || since="${lsince}"
-    fi
-    if [[ "${kind}" == unread ]]; then
-      sixth=""; [[ "${lsince}" == - ]] || sixth=$'\t'"${lsince}"
-      [[ "${at}" == 0 && "${lkey}" == - ]] || printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${lkey}" "${lkind/#-/unread}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    else
-      [[ -z "${hid}" || "${lkey}" == - ]] || key="${lkey}"
-      sixth=""; [[ "${since}" == - ]] || sixth=$'\t'"${since}"
-      printf '%s\t%s\t%s\t%s\t%s%s\n' "${name}" "${pane}" "${key}" "${kind}" "${at}" "${sixth}" >> "${LEAD_STUCK}.tmp" 2>/dev/null || true
-    fi
-    [[ -z "${hid}" ]] || kind=unread
-    case "${kind}" in
-      prompt) out="the user answers it in pane ${pane}${footer:+, and turns manual mode off there}" ;;
-      login)
-        if ! bedrock_on; then out="the user runs /login, then swarm.sh tell ${name} resume <file>"
-        elif [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
-        elif is_builder "${name}"; then out="tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready"
-        else out="start ${name} again by the restart rule in commands/swarm.md, which closes its pane first"; fi ;;
-      api-error) out="herdr agent read ${name}, then tell the user what it shows" ;;
-      # Resumed once per stop, its exit from lead_sleep_exit, which says too whether the stop is new to
-      # the lead's queue. An outage (a network error stop, read once the network answers) is resumed as a
-      # sleep stop is.
-      sleep|outage)
-        out="$(lead_sleep_exit "${name}" "${key#*:}" "${readf}" "${pane}" "${new:-0}" "${lkind}" "${kind}")"
-        if [[ "${out%% *}" == 1 ]]; then new=1; else new=""; fi
-        out="${out#* }" ;;
-      manual)
-        if [[ -n "${slug}" ]]; then out="herdr pane close ${pane} then $(no_agent_exit "${slug}")"
-        else out="the user turns manual mode off in pane ${pane}"; fi ;;
-      unread) awk -v p="prompt: ${name} (" 'index($0, p) == 1 { print; exit }' "${LEAD_SEEN}" 2>/dev/null || true; continue ;;
-      *) continue ;;
-    esac
-    if [[ -n "${new}" ]]; then
-      if awk -v p="prompt: ${name} (" 'index($0, p) != 1' "${LEAD_SEEN}" > "${LEAD_SEEN}.drop" 2>/dev/null; then
-        mv -f "${LEAD_SEEN}.drop" "${LEAD_SEEN}" 2>/dev/null || true
-      fi
-      rm -f "${LEAD_SEEN}.drop"
-    fi
-    # A prompt stop waiting question_minutes or more names its wait, in whole periods of it, so the line
-    # changes, and wakes the lead again, once each period.
-    waited=""
-    if [[ "${since}" =~ ^[0-9]+$ ]] && (( now - since >= CFG_question_minutes * 60 )); then
-      # shellcheck disable=SC2017 # the division rounds down to whole periods on purpose
-      waited=" waiting $(( (now - since) / (CFG_question_minutes * 60) * CFG_question_minutes )) min"
-    fi
-    echo "prompt: ${name} (${kind})${waited}, exit: ${out}"
-  done <<< "${state}"
-  mv -f "${LEAD_STUCK}.tmp" "${LEAD_STUCK}" 2>/dev/null || true
+  binary_run _prompt-lines "${LEAD_AGENTS_OK:-0}" "$(own_panes)" "${CO_WRITER_ROLES}" "$(conductor_name backlog)" "${NO_AGENT_ASKS}" \
+    "${CFG_question_minutes}" "${RESEND_HERDR_WAIT}" "${LEAD_READ_DEADLINE:+$((LEAD_READ_DEADLINE - SECONDS))}" \
+    "${LEAD_READS:-${LEAD_DIR}/reads}" ${POLL_PS_OK:+/dev/fd/3} <<< "${LEAD_AGENTS}" 3<<< "${POLL_PS}"
 }
 
 # LEAD_RESUME: wait --lead's resumes of agents whose turn the machine's sleep cut off (wait_lead_resume),
@@ -4548,20 +4424,6 @@ stories_fm() {
   return "${rc}"
 }
 
-# no_agent_exit <slug> — what the lead does for a no-agent: line, never an unpinned merge. A ready story:
-# `swarm.sh restart <slug>` (restart_build), or `swarm.sh hold <slug> <reason>`; only the hold when
-# restart would refuse it as no_agent_lines lets it through: held_by:, no worktree (a branch left), or no
-# builder in agents.tsv (a first start that failed before it was recorded). A story in review with one PR whose findings file is a pass on its
-# 40-hex head: line (review_pass): `swarm.sh merge --head <sha> <pr>` (merge refuses a head that moved
-# since, unless the move added only git's own clean merges of the base, or merges of it that leave the PR's own diff as it was, base_merges_only). With several PRs, which one head cannot pin, or no passing review, `swarm.sh review-agent
-# <slug> <pr>` for each. A story in review with no PR URL: find it by hand in the story's repo (gh pr
-# list -R <its origin> --head story/<slug>, as open_pr asks), then the review-agent exit; hold takes
-# only a ready story, so it is never that.
-# The binary's _no-agent-exit entry prints it (cmd/swarm/no_agent.go; the rule is internal/noagent's Exit). It
-# asks bash for builder_model and review_pass (_lead-reads), and reads one that fails as no value, which
-# gives the hold or the review-agent exit, never a restart or a merge, and says so on stderr.
-no_agent_exit() { binary_run _no-agent-exit "$1"; }
-
 # no_agent_granted <slug> — true when the agreed HLD over the story grants merge: the binary's
 # _no-agent-granted (cmd/swarm/no_agent.go), over the item-grants reader granted_merge runs. Under
 # merge = human the lead, not the user, merges its PR once it is reviewed, so a review agent gone
@@ -4582,7 +4444,7 @@ granted_merge() {
   done < <(binary_run _reader item-grants "${files[@]}" 2> /dev/null)
 }
 
-# no_agent_lines [record] — `no-agent: <slug>, exit: <exit>` (no_agent_exit) for each started story that
+# no_agent_lines [record] — `no-agent: <slug>, exit: <exit>` (internal/noagent's Exit) for each started story that
 # no agent works on and that is not the user's to move: status ready, or review under merge = agent;
 # of a kind an agent builds, so never kind: lead, held or escalated; not kept: or costs: money
 # (waiting_on_user hands those to the user); with a build record (an ok builder start no close ended,
@@ -4646,32 +4508,15 @@ poll_ps() {
   POLL_PS_OK=1; NO_AGENT_PS="${POLL_PS}"
 }
 
-# resend_busy <name> [backlog] [wait] — true while a swarm.sh command that may deliver <name> a prompt runs:
+# resend_busy <name> [backlog] — true while a swarm.sh command that may deliver <name> a prompt runs:
 # one of NO_AGENT_ASKS or conduct, with an argument that is <name> once made an agent name
 # (agent_name's lower case, dashes and cut) as it is, as review-<arg> or as conduct-<arg>, or --backlog
 # with backlog set (the backlog conductor); for a conductor, also any swarm.sh next or merge, which
 # start conductors in their own process (conduct_ready). Reads NO_AGENT_PS; a command line may hold a
-# token, so none is ever printed.
-# With wait set, true instead while a `swarm.sh wait` naming <name> runs (prompt_lines' api-error and sleep check).
-resend_busy() {
-  awk -v n="$1" -v bl="${2:-}" -v wait="${3:-}" -v max="${AGENT_NAME_MAX}" -v asks=" ${NO_AGENT_ASKS} conduct " '
-    function nm(x) { x = tolower(x); gsub(/[^a-z0-9_-]/, "-", x); if (x !~ /^[a-z]/) x = "s" x; return substr(x, 1, max) }
-    {
-    m = split($0, w, " ")
-    for (i = 1; i < m; i++) {
-      if (w[i] !~ /(^|\/)swarm\.sh$/) continue
-      # wait: a swarm.sh wait naming <name>. A flag or a timeout is no name: nm makes --lead s--lead.
-      if (wait != "") {
-        if (w[i + 1] != "wait") continue
-        for (j = i + 2; j <= m; j++) if (w[j] !~ /^(-|[0-9]+$)/ && nm(w[j]) == n) { f = 1; exit }
-        continue
-      }
-      if (n ~ /^conduct-/ && (w[i + 1] == "next" || w[i + 1] == "merge")) { f = 1; exit }
-      if (!index(asks, " " w[i + 1] " ")) continue
-      for (j = i + 2; j <= m; j++)
-        if (nm(w[j]) == n || nm("review-" w[j]) == n || nm("conduct-" w[j]) == n || (bl != "" && w[j] == "--backlog")) { f = 1; exit }
-    } } END { exit !f }' <<< "${NO_AGENT_PS}"
-}
+# token, so none is ever printed. The binary's _resend-busy entry answers it (cmd/swarm/prompt_lines.go;
+# the rule is internal/noagent's ResendBusy), the list on stdin. It exits 1 when no such command runs;
+# any other exit, a check that failed too, reads as busy, so resend_pass skips the agent this poll.
+resend_busy() { binary_run _resend-busy "${NO_AGENT_ASKS}" "$1" "${2:-}" <<< "${NO_AGENT_PS}" || return $(( $? == 1 )); }
 
 # resend_pass — submit a brief left unsent in an idle agent's input box, once per delivery. For each
 # agent this project opened that the poll's herdr list (lead_agents) shows idle, it takes the newest
@@ -4801,13 +4646,13 @@ unsent_marker() {
 # unsent_lines — `unsent brief: <stem>, exit: <exit>` per .unsent marker (unsent_marker). The exit starts
 # the agent again, or for a builder whose story is not ready, keeps it. A ready story's builder has its
 # pane closed with herdr, since swarm.sh close would count a failed build and clear the worktree restart
-# needs, then no_agent_exit's exit (restart); any other builder (a story in review, its findings left in
+# needs, then the no-agent exit (restart); any other builder (a story in review, its findings left in
 # the box) is told a nudge once a wait on it returns (the form every nudge instruction gives), which
 # herdr types after the paste and sends with it. A review agent gets
 # swarm.sh close, then review-agent for each of its story's PRs; a conductor swarm.sh close, then conduct. Like no_agent_lines' marker lines, printed only with the poll's
 # herdr list (LEAD_AGENTS_OK). wait --lead reads them after resend_pass, which writes and removes markers.
 # The binary's _unsent-lines entry prints them (cmd/swarm/no_agent.go; the rule is internal/leadagents'
-# unsent.go), its ready builders' exits _no-agent-exit's.
+# unsent.go), its ready builders' exits internal/noagent's Exit.
 unsent_lines() { binary_run _unsent-lines "${LEAD_AGENTS_OK:-0}"; }
 
 # LEAD_QUIET: the kinds of wait --lead line (the text before a line's first ": ") that another command
