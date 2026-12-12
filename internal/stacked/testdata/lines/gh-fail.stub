@@ -1,0 +1,6 @@
+story c ready -
+repodir - r
+worktree c
+on c p q
+pr-fail p 1
+pr q [{"state":"CLOSED"}]
