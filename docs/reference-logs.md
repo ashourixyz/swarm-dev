@@ -1117,6 +1117,9 @@ findings prints each test without one as `rules-unchecked`, with the command tha
 A test whose name is on a test line the diff removes is not new, so it is skipped: the PR changed its lines, or moved it from another file or elsewhere in the same one.
 A removed line counts only where an added one would: in a test file, outside a heredoc.
 A test named on no line the diff adds, such as a Go test whose body changed below its `func` line, needs no FAIL line.
+A Go test whose body starts by skipping unless a flag is set is a recorder, and needs no FAIL line: it records a fixture when run with its flag, and skips in every other run, so it guards no rule.
+Its first statement, past blank and comment lines, is `if !*<flag> {` or `if *<flag> == "" {`, and the next a `t.Skip`, `t.Skipf` or `t.SkipNow` call.
+A builder runs the same check before the PR opens, with `swarm.sh fail-lines <body-file>` ([reference-building.md](reference-building.md#commands)).
 A new `tests/*_test.sh` file is one test, named by its path.
 A FAIL line covers it when it names the file by its path or bare file name, such as make test's `FAIL tests/fail_lines_test.sh 3s`, or names one of its checks.
 A stacked PR's diff holds its parents' commits until it merges the base in, and its body names each parent's PR after `Merge after`.

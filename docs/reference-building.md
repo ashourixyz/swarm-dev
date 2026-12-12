@@ -1115,6 +1115,11 @@ and `make test` then exits 2 with make's own error line after it. `init` copies 
 project of your own gets no such refusal. codex 0.164 sets both variables in the shell it runs
 commands in. The lead's shell and an agent's pane have neither, so the refusal stops no builder.
 
+**Mutation proofs.** A builder proves each new or changed test can fail: it breaks what the test guards, sees it go red, and pastes the test's FAIL line into the PR body.
+Before `gh pr create`, and before each push that adds a test, its brief has it write the PR body to a file and run `swarm.sh fail-lines <body-file>` in its worktree.
+fail-lines runs the check `swarm.sh findings` runs once the PR is open ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
+So a missing FAIL line is fixed before the review round, not found in it.
+
 **The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
 A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
 The match ignores case, and "author" does not count as auth.
@@ -1155,6 +1160,18 @@ Start a fresh conductor for one epic.
 `swarm.sh conduct --backlog` starts one for the ready stories that have no epic.
 `watch --backlog` follows their PRs.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
+
+**`swarm.sh fail-lines <body-file>`**
+Check, before the PR opens, that the PR body in `<body-file>` has a FAIL line for each new test in the worktree.
+It reads the diff from the merge base of `HEAD` and `origin/<base>` to the working tree, and counts each untracked test file git does not ignore as new.
+It reads each stacked parent the body names after `Merge after` as findings does: from the parent's base to the merge base of its head and `HEAD`, so a parent's own tests need no line.
+It asks gh for each parent's base and head, and fetches the base and, when the clone lacks the head, the parent PR's `refs/pull/<n>/head`, which stays after GitHub deletes a merged branch.
+So the story's branch need not be pushed yet.
+It prints findings' `rules-unchecked` line for each test with no FAIL line, naming `<PR URL>` for the PR, and exits 1.
+With none it prints nothing and exits 0.
+A parent gh or git cannot read prints `FAIL lines: stacked parent <PR URL> not read (<the call> failed), so its new tests count as this PR's`.
+A body file, checkout, base or diff it cannot read exits 2 with one line.
+It changes no file: its fetches update only origin's refs.
 
 **`swarm.sh next`**
 Print the next step, and why on the lines after it.
