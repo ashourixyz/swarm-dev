@@ -298,6 +298,7 @@ func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFai
 // The session reads fail too.
 func (failing) ReadTail(string, int64) ([]byte, int64, error) { return nil, 0, errFailing }
 func (failing) ReadFrom(string, int64) ([]byte, error)        { return nil, errFailing }
+func (failing) Inode(string) (uint64, error)                  { return 0, errFailing }
 func (failing) WalkFiles(string, string) (map[string]time.Time, error) {
 	return nil, errFailing
 }

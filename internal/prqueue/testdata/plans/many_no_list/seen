@@ -1,0 +1,6 @@
+plan-missing: e critic ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)
+planned: x (a done), exit: /swarm-dev:plan-epic x
+plan-missing: ee critic ended without its output, exit: /swarm-dev:plan-epic ee (it starts that agent again)
+plan-missing: e skeptic-f ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)
+plan-stalled: e skeptic-s (output unchanged 60 min, working), exit: herdr pane close w:p13, then /swarm-dev:plan-epic e (it starts that agent again from its .partial)
+plan-missing: e skeptic-b ended without its output, exit: /swarm-dev:plan-epic e (it starts that agent again)
