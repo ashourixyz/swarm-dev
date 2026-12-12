@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -88,6 +89,57 @@ func TestLeadReadsParse(t *testing.T) {
 	}
 }
 
+// If an agent kind misparses a record, asks the arm with the wrong args, or drops an answer, this goes red.
+func TestLeadReadsAgentParse(t *testing.T) {
+	s := &leadReadsStub{out: "claude-agents\t{\"a\": 1,\nclaude-agents\t\t\"b\": 2}\n"}
+	ca, err := leadReadsClaudeAgents(s.run, 10)
+	if err != nil || ca != "{\"a\": 1,\n\t\"b\": 2}" || !slices.Equal(s.args, []string{"claude-agents", "10"}) {
+		t.Errorf("claude-agents %q, %v, args %q", ca, err, s.args)
+	}
+
+	s = &leadReadsStub{out: "process-info\tline one\nprocess-info\t\nprocess-info\tline three\n"}
+	pi, err := leadReadsProcessInfo(s.run, "w1:p2", 7)
+	if err != nil || pi != "line one\n\nline three" || !slices.Equal(s.args, []string{"process-info", "w1:p2", "7"}) {
+		t.Errorf("process-info %q, %v, args %q", pi, err, s.args)
+	}
+
+	s = &leadReadsStub{out: "builder-model\ts1\topus\nbuilder-model\ts2\t\n"}
+	bm, err := leadReadsBuilderModel(s.run, []string{"s1", "s2"})
+	if err != nil || !slices.Equal(bm, []string{"opus", ""}) || !slices.Equal(s.args, []string{"builder-model", "s1", "s2"}) {
+		t.Errorf("builder-model %q, %v, args %q", bm, err, s.args)
+	}
+
+	s = &leadReadsStub{out: "build-exists\ts1\t0\nbuild-exists\ts2\t1\n"}
+	be, err := leadReadsBuildExists(s.run, "/r", []string{"s1", "s2"})
+	if err != nil || !slices.Equal(be, []bool{true, false}) || !slices.Equal(s.args, []string{"build-exists", "/r", "s1", "s2"}) {
+		t.Errorf("build-exists %v, %v, args %q", be, err, s.args)
+	}
+
+	s = &leadReadsStub{out: "upgrade\t- pid 42, log /l\n"}
+	up, on, err := leadReadsUpgrade(s.run)
+	if err != nil || !on || up != "- pid 42, log /l" || !slices.Equal(s.args, []string{"upgrade"}) {
+		t.Errorf("upgrade %q, %v, %v, args %q", up, on, err, s.args)
+	}
+	s = &leadReadsStub{}
+	if up, on, err := leadReadsUpgrade(s.run); err != nil || on || up != "" {
+		t.Errorf("no upgrade: %q, %v, %v", up, on, err)
+	}
+
+	s = &leadReadsStub{out: "manual-slug\ta1\ts1\t0\nmanual-slug\ta2\t-\t0\nmanual-slug\ta3\t-\t1\n"}
+	ms, err := leadReadsManualSlug(s.run, []string{"a1", "a2", "a3"})
+	want := []leadReadsManual{{"s1", true}, {"", true}, {"", false}}
+	if err != nil || !slices.Equal(ms, want) || !slices.Equal(s.args, []string{"manual-slug", "a1", "a2", "a3"}) {
+		t.Errorf("manual-slug %+v, %v, args %q; want %+v", ms, err, s.args, want)
+	}
+
+	u1, u2 := "https://github.com/o/r/pull/1", "https://github.com/o/r/pull/2"
+	s = &leadReadsStub{out: "pr-held\t" + u1 + "\t-\npr-held\t" + u2 + "\ts2 (costs: money)\n"}
+	ph, err := leadReadsPRHeld(s.run, []string{u1, u2})
+	if err != nil || !slices.Equal(ph, []string{"", "s2 (costs: money)"}) || !slices.Equal(s.args, []string{"pr-held", u1, u2}) {
+		t.Errorf("pr-held %q, %v, args %q", ph, err, s.args)
+	}
+}
+
 // If a list kind starts bash for no inputs, or sends a line holding a newline to the arm, this goes red.
 func TestLeadReadsNoStart(t *testing.T) {
 	s := &leadReadsStub{code: 1}
@@ -104,6 +156,18 @@ func TestLeadReadsNoStart(t *testing.T) {
 		t.Error(err)
 	}
 	if _, err := leadReadsRedChecks(s.run, nil); err != nil {
+		t.Error(err)
+	}
+	if _, err := leadReadsBuilderModel(s.run, nil); err != nil {
+		t.Error(err)
+	}
+	if _, err := leadReadsBuildExists(s.run, "/r", nil); err != nil {
+		t.Error(err)
+	}
+	if _, err := leadReadsManualSlug(s.run, nil); err != nil {
+		t.Error(err)
+	}
+	if _, err := leadReadsPRHeld(s.run, nil); err != nil {
 		t.Error(err)
 	}
 	if _, err := leadReadsCIData(s.run, []string{"a\nb"}); err == nil {
@@ -140,6 +204,22 @@ func TestLeadReadsRefusals(t *testing.T) {
 		"a short label-record":         leadReadsErr(leadReadsLabelRecord(canned("label-record\t/s/ce\t0\n"), "ce", []string{"/s/ce", "/s/ce-2"})),
 		"a short red-checks":           leadReadsErr(leadReadsRedChecks(canned("red-checks\tx\n"), []string{"x", "y"})),
 		"a clear-red with no exit":     leadReadsErr(leadReadsClearRed(canned(""), "o/r main", "h", "w")),
+		"a failed claude-agents":       leadReadsErr(leadReadsClaudeAgents(fail, 10)),
+		"a failed process-info":        leadReadsErr(leadReadsProcessInfo(fail, "p", 10)),
+		"a failed builder-model":       leadReadsErr(leadReadsBuilderModel(fail, []string{"s1"})),
+		"a failed build-exists":        leadReadsErr(leadReadsBuildExists(fail, "/r", []string{"s1"})),
+		"a failed upgrade":             leadReadsUpgradeErr(leadReadsUpgrade(fail)),
+		"a failed manual-slug":         leadReadsErr(leadReadsManualSlug(fail, []string{"a1"})),
+		"a failed pr-held":             leadReadsErr(leadReadsPRHeld(fail, []string{"u"})),
+		"claude-agents, another key":   leadReadsErr(leadReadsClaudeAgents(canned("process-info\t{}\n"), 10)),
+		"a short builder-model":        leadReadsErr(leadReadsBuilderModel(canned("builder-model\ts1\topus\n"), []string{"s1", "s2"})),
+		"a build-exists exit of 2":     leadReadsErr(leadReadsBuildExists(canned("build-exists\ts1\t2\n"), "/r", []string{"s1"})),
+		"two upgrades":                 leadReadsUpgradeErr(leadReadsUpgrade(canned("upgrade\t- pid 1, log a\nupgrade\t- pid 2, log b\n"))),
+		"a manual-slug with no exit":   leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\ts1\n"), []string{"a1"})),
+		"a manual-slug for another":    leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta2\t-\t1\n"), []string{"a1"})),
+		"a manual-slug bad exit":       leadReadsErr(leadReadsManualSlug(canned("manual-slug\ta1\t-\t3\n"), []string{"a1"})),
+		"a short pr-held":              leadReadsErr(leadReadsPRHeld(canned("pr-held\tu1\t-\n"), []string{"u1", "u2"})),
+		"a pr-held with an empty why":  leadReadsErr(leadReadsPRHeld(canned("pr-held\tu1\t\n"), []string{"u1"})),
 	}
 	for name, err := range cases {
 		if err == nil {
@@ -153,6 +233,9 @@ func TestLeadReadsRefusals(t *testing.T) {
 
 // leadReadsErr is the error of a func's two results.
 func leadReadsErr[T any](_ T, err error) error { return err }
+
+// leadReadsUpgradeErr is the error of leadReadsUpgrade's three results.
+func leadReadsUpgradeErr(_ string, _ bool, err error) error { return err }
 
 // leadReadsArm is a runner that starts the real arm in fx's project.
 func leadReadsArm(t *testing.T, fx nextArmsFx) leadReadsRunner {
@@ -212,5 +295,43 @@ func TestLeadReadsArm(t *testing.T) {
 	}
 	if got, err := leadReadsClearRed(run, "o/svc main", head, "green"); err != nil || got != 0 {
 		t.Errorf("clear-red with no red main %d, %v", got, err)
+	}
+}
+
+// If the agent kinds' records drift from what the funcs parse, or a failed read reaches the Go as an
+// empty answer, this goes red.
+func TestLeadReadsAgentArm(t *testing.T) {
+	fx := nextArmsSetup(t)
+	nextArmsWrite(t, fx.root+"/bin/claude", "#!/bin/sh\n[ \"$*\" = \"agents --json\" ] && echo '{\"agents\": []}'\n")
+	if err := os.Chmod(fx.root+"/bin/claude", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	u1, u2 := "https://github.com/o/svc/pull/1", "https://github.com/o/svc/pull/2"
+	nextArmsWrite(t, fx.proj+"/docs/stories/s1.md", "---\nstatus: ready\nkind: code\nprs: "+u1+"\n---\n")
+	nextArmsWrite(t, fx.proj+"/docs/stories/s2.md", "---\nstatus: review\nkind: code\ncosts: money\nprs: "+u2+"\n---\n")
+	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ts1\tclaude\topus\thigh\tx\n2026-12-01\treview\treview-s1\tclaude\tsonnet\thigh\ty\n")
+	run := leadReadsArm(t, fx)
+	if got, err := leadReadsClaudeAgents(run, 5); err != nil || got != `{"agents": []}` {
+		t.Errorf("claude-agents %q, %v", got, err)
+	}
+	if got, err := leadReadsProcessInfo(run, "w:p1", 5); err == nil {
+		t.Errorf("a failed process-info read gave %q, not an error", got)
+	}
+	if got, err := leadReadsBuilderModel(run, []string{"s1", "s2"}); err != nil || !slices.Equal(got, []string{"opus", ""}) {
+		t.Errorf("builder-model %q, %v", got, err)
+	}
+	if got, err := leadReadsBuildExists(run, fx.proj, []string{"s1"}); err != nil || !slices.Equal(got, []bool{false}) {
+		t.Errorf("build-exists %v, %v", got, err)
+	}
+	if got, on, err := leadReadsUpgrade(run); err != nil || on || got != "" {
+		t.Errorf("upgrade %q, %v, %v", got, on, err)
+	}
+	want := []leadReadsManual{{"s1", true}, {"", false}}
+	if got, err := leadReadsManualSlug(run, []string{"s1", "review-s1"}); err != nil || !slices.Equal(got, want) {
+		t.Errorf("manual-slug %+v, %v; want %+v", got, err, want)
+	}
+	got, err := leadReadsPRHeld(run, []string{u1, u2})
+	if err != nil || len(got) != 2 || got[0] != "" || !strings.HasPrefix(got[1], "s2") {
+		t.Errorf("pr-held %q, %v; want none for %s and a why naming s2 for %s", got, err, u1, u2)
 	}
 }

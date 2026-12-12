@@ -306,6 +306,8 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
+When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -317,6 +319,7 @@ When the last try fails too, merge refuses with `cannot tell whether the head <s
 An HTTP error, such as a 404, a 422 or a 403 rate limit, is read once and refused as before.
 The dropped-lines check's reads of the PR's commits (below) are tried again the same way, every try inside their 60 seconds.
 After their last try, the hold's `<why>` says the read failed on the network after 3 tries.
+The read of the repo's merge methods (below) is tried again the same way, and after its last try merge refuses with `gh cannot read <owner/repo>'s merge methods: the read failed on the network after 3 tries: <gh's error>; run swarm.sh merge again`.
 `review-agent --recheck` and the lead's queue (`wait --lead`) read a head the same way: the recheck refuses it as CI not finished, and the lead's queue does not count it green.
 The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge. Merge reads every page,
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
@@ -1072,6 +1075,17 @@ overwrite a change: an unstaged one, and a staged one too with `--staged --workt
 run, with your flags, lists a file, so under `-x` or `-X` an ignored file in `.swarm/` counts.
 `git clean -n` passes. Commit the changes in a board PR, or back the files up with `cp`. A clean
 main checkout and any worktree pass.
+In every session, yours included, it also refuses a `kill`, `pkill` or `killall` that sends a stop signal: `STOP`, `TSTP`, `TTIN` or `TTOU`.
+That covers `kill -STOP <pid>`, `kill -s TSTP <pid>`, `kill -SIGSTOP`, `kill --signal STOP`, `pkill -STOP` and `killall -s STOP`.
+It covers the signal's number on this machine too: `kill -17` on macOS, and `kill -19` on Linux, where 17 and 18 are CHLD and CONT.
+It reads every word of the kill for a signal, wherever it stands and past `--` too, so `kill -TERM -17` on macOS, a TERM to process group 17, is refused too: process groups that low are the system's.
+It finds the kill behind an `if` or loop condition, and behind `builtin`, `command`, `env`, `exec`, `nice`, `nohup`, `sudo`, `time`, `timeout` or `xargs`, in any order and with their options.
+Behind one of those, any later `kill`, `pkill` or `killall` word counts, so `xargs echo kill -STOP` is refused too: rephrase a command that only mentions one.
+The agent's kill rules below read the command a wrapper runs, so `command -v pkill` passes.
+Like the guard's other rules that save work, it does not read code handed to a shell: `bash -c '<code>'`, `eval` or a heredoc into `sh`.
+A stopped agent stops answering, and its pane's terminal breaks.
+The refusal names `swarm.sh hold --lead <slug> <why>`, which keeps a story from building, and `swarm.sh close <agent>`, which ends an agent.
+`kill -CONT <pid>` passes, and wakes a process already stopped.
 swarm.sh starts every Claude agent with `SWARM_AGENT` set to its name. In an agent's session the hook
 also refuses `git checkout`, `switch`, `restore`, `reset --hard`, `stash` and `clean` in the
 project's main checkout, whether the command runs there from the session's folder, after a `cd`, or
@@ -1097,10 +1111,10 @@ The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
 A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
-Your own session has no `SWARM_AGENT`, so only the `cd`, `git checkout` and main checkout rules
-apply to it, and its bare `make test` passes. These
+Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.
+The swarm binary decides the kill rules (`_kill-check`): with no binary to ask, or one that cannot run, a kill passes.
 
 Every builder, review agent and conductor brief lists the forms the guard passes:
 `cd <dir> || exit 1 && <command>`, a merge run alone in its call (the brief gives its own merge
@@ -1698,6 +1712,10 @@ An expected workflow that has not started counts as pending, as `<path> (no run 
 If that newest run finished as anything but success, skipped or neutral, the head is red.
 A `push` run of the same workflow does not count.
 A workflow whose triggers it cannot read is not waited on, and a line of its own names it: `not waited on: <path> (triggers not read: <why>)`.
+A workflow whose `types` hold `opened`, `reopened` or `ready_for_review` but not `synchronize` runs when a PR opens, reopens or is marked ready, and never after a push.
+It is not waited on, and when it has no `pull_request` run on the head, a line of its own names it: `not run on <sha7>: <path> (its types skip synchronize)`.
+The line does not change the wait or its exit, and wait-pr prints it once per head.
+When no other workflow is waited on and the head's runs cannot be read, the line is `not checked on <sha7> (its runs could not be read: <why>): <path> (its types skip synchronize)`, and the wait goes on as if the read had not been needed.
 It exits 2 when gh fails (a dropped connection, timeout or rate limit is retried first, up to 3 times in a row), at once when the PR conflicts with its base (`conflicts with <base>: merge origin/<base> in, then push`; GitHub's `UNKNOWN` on an open PR, still computing, is read again each poll, with the checks read beside it), when no check run appears within 5 minutes of the first read that found none (`SWARM_WAIT_PR_GRACE`) or an expected workflow still has no run by then (naming it), and when it is still waiting after `--timeout` seconds (30 minutes by default, `SWARM_MERGE_CI_SECONDS`), naming it; a read that hangs ends there too.
 Exit 1 always means a red check: any other failure, a bad config line included, exits 2.
 The first rate limit that comes while the budget it came from (GraphQL's for a `GraphQL:` error, else REST's) is spent is not retried that way: wait-pr prints `rate limited: GitHub's API budget resets at <time>; waiting until then`, waits until that time, moves its deadline back by the same amount, and starts its count of retries over.

@@ -1,0 +1,6 @@
+2026-12-01T10:00:01Z	review-agent	s1	-	review-agent: rv-s1: herdr found no agent
+2026-12-01T10:00:02Z	review-agent:next	s1	-	ok
+2026-12-01T10:00:03Z	escalate	s1	-	ok (findings-2: opus)
+2026-12-01T10:00:04Z	review-agent	s2	-	ok
+2026-12-01T10:00:05Z	review-agent:next	s2	-	failed
+2026-12-01T10:00:06Z	close:drop	review-s2	-	ok

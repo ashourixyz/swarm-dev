@@ -63,6 +63,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   - a raw merge;
   - a `cd <dir>` followed by `;` (write `cd <dir> || exit 1 &&`);
   - a `git checkout` that drops uncommitted changes;
+  - a `kill`, `pkill` or `killall` that sends a stop signal (`-STOP`, `-TSTP`, `-s STOP` or its number), which freezes an agent and breaks its pane: hold a story with `swarm.sh hold --lead`, or end an agent with `swarm.sh close`;
   - a `git reset --hard`, `restore` or `clean` that would drop uncommitted changes or untracked files in the main checkout.
 - The guard also refuses these for an agent: `git checkout`, `switch`, `restore`, `reset --hard`, `stash` or `clean` in the main checkout; `pkill`; `killall`; `gh pr checks` loops (use `swarm.sh wait-pr`).
 - The guard refuses an agent's `make test` with no `TESTS=` where the checkout has `scripts/select-tests.sh`: run the tests mapped to your change.
@@ -292,6 +293,8 @@ CI's sharded run is the gate: `test` is the required check, and it passes when i
 14 `test-shard` jobs do. The full `make test` is for when you want the whole suite locally.
 `make test` needs Go wherever it runs, and so does `scripts/select-tests.sh --run`, which runs make test.
 On a `story/<slug>` branch that changes a `.go` file, `scripts/select-tests.sh --run` first builds and vets HEAD merged with each ref `swarm.sh _go-siblings <slug> --refs` prints (each open sibling's branch on origin, then `origin/main`) in a scratch worktree outside the checkout, and fails, naming the ref and the first error, when one does not merge or build.
+When every conflict is in a list file that `swarm.sh merge` keeps both sides of, the check keeps both sides too and goes on to the build.
+A conflict in any other file fails it, naming that file.
 On a branch whose only commits since origin last had it are merges of `origin/main` that git made clean, with nothing uncommitted, `scripts/select-tests.sh --run` runs no test file and says why: push the merge at once and let CI test it.
 On a slow machine, where the binary times a process start at over 0.5 s, `make test` and so `scripts/select-tests.sh --run` run their files through `make test-docker` when docker answers, and otherwise give each file three times its `TEST_FILE_TIMEOUT`.
 A nested run, a run inside that container and a run with `SWARM_SLOW_CHECK=off` skip the check.
@@ -334,11 +337,13 @@ Development rules for anyone, agent or person, working in this repository:
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.
+  `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.
   `signals.go` also gives the bridge's bounded form its process group and the kill of that group, so `_lead-stop` leaves no `swarm.sh _step` running past its deadline.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
+  `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
@@ -375,6 +380,7 @@ Development rules for anyone, agent or person, working in this repository:
   In the copy, break the fix, run `make test TESTS=<file> JOBS=1 TEST_RUNS_LOG=`, keep the FAIL
   lines and delete the copy.
   make test in the copy builds the copy's own Go, so a fix in Go is tested there too.
+  So does any other `swarm.sh` call in the copy, which rebuilds a `./swarm` older than the copy's Go and never downloads a release binary.
   If the copy's Go does not build, the run fails before any test file starts.
   Say in the PR that you used the worktree copy. Push what is ready, and
   put further points in the PR body rather than in more pushes. Never use `git checkout` or

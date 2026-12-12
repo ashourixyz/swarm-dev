@@ -85,6 +85,9 @@ REAL_MV="$(command -v mv)"
 P="${ROOT}/proj"; mkdir -p "${P}/.claude/swarm"
 printf 'board_dir = board\n' > "${P}/.claude/swarm/config"
 
+# INSTALLS: where each copy goes, laid out as Claude Code's plugin cache (<dir>/plugins/cache/<marketplace>/
+# <plugin>/<version>), as an install with go.mod and cmd/swarm/ fetches only there (binary_source_tree).
+INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
 # copy <dir> [marker...] — a copy of the plugin as an install leaves it: bin/, scripts/build.sh,
 # .claude-plugin/, go.mod, cmd/ and internal/, with no .git; each marker an empty bin/ported/<name>.
 copy() {
@@ -159,7 +162,7 @@ mkdir -p "${ROOT}/sync"
 fifo() { mkfifo "${ROOT}/sync/$1" && eval "exec $2<>\"\${ROOT}/sync/\$1\""; }
 
 # The config output a call with nothing to fetch gives: SWARMDEV_BIN set, so binary_ensure does nothing.
-C1="${ROOT}/c1"; copy "${C1}"
+C1="${INSTALLS}/c1"; copy "${C1}"
 sw "${C1}" SWARMDEV_BIN="${SWARMDEV_BIN}" -- config; config="${out}"
 check "the reference config: exits 0, says nothing on stderr" "0|" "${rc}|${err}"
 check "the reference config: prints the project's board" yes "$(grep -q "^board_dir = ${P}/board " <<< "${config}" && echo yes || echo no)"
@@ -190,7 +193,7 @@ check "second call: <copy>/swarm's inode and mtime are as they were" "${before}"
 check "second call: git still sees SWARMDEV_BIN=<copy>/swarm" "SWARMDEV_BIN=${C1}/swarm" "$(log git | sort -u)"
 
 # --- A ported _ entry: fetched first, then run with the frame.
-C2="${ROOT}/c2"; copy "${C2}" _wrapper-fixture
+C2="${INSTALLS}/c2"; copy "${C2}" _wrapper-fixture
 sw "${C2}" -- _wrapper-fixture a 'b c'
 check "_wrapper-fixture: exits 0, nothing on stderr" "0|" "${rc}|${err}"
 check "_wrapper-fixture: fetched first" yes "$([[ "$(log gh)" == *" release download "* ]] && echo yes || echo no)"
@@ -200,7 +203,7 @@ check "_wrapper-fixture: <copy>/swarm is the release" "executable, same" "$(inst
 clear_logs
 
 # --- Another signer, as the copy's --list names it.
-C3="${ROOT}/c3"; copy "${C3}"
+C3="${INSTALLS}/c3"; copy "${C3}"
 OTHER=.github/workflows/other-release.yml
 perl -pi -e 's{^SIGNER=.*}{SIGNER='"${OTHER}"'}' "${C3}/scripts/build.sh"
 check "the signer copy's --list names the other signer" "signer	${OTHER}" "$(bash "${C3}/scripts/build.sh" --list | grep '^signer')"
@@ -221,7 +224,7 @@ fails_closed() {
   check "$1: no .fetch-* folder" "" "$(temps "$2")"
 }
 # --- A wrong checksum.
-C4="${ROOT}/c4"; copy "${C4}" config
+C4="${INSTALLS}/c4"; copy "${C4}" config
 printf '%064d  %s\n' 0 "${ASSET}" > "${F}/release/${SUMS}"
 sw "${C4}" -- config
 fails_closed "a wrong checksum" "${C4}"
@@ -229,7 +232,7 @@ check "a wrong checksum: the line says so" yes "$([[ "${err}" == "binary: the SH
 check "a wrong checksum: no attestation was asked for" 0 "$(grep -c ' attestation ' <<< "$(log gh)" || true)"
 fetch_release "${F}" "${ASSET}" "${SUMS}"
 # --- A failing attestation.
-C5="${ROOT}/c5"; copy "${C5}" config
+C5="${INSTALLS}/c5"; copy "${C5}" config
 : > "${F}/stub/attest.fail"
 sw "${C5}" -- config
 fails_closed "a failing attestation" "${C5}"
@@ -240,7 +243,7 @@ clear_logs
 # --- An asset attested at another commit than the tag's: another release's signed binary under this
 # release's name, its sum in SHA256SUMS, as the real-release check uploaded one.
 OTHER_COMMIT=e8ffb92e936e0b82d23fd821f88a6a7889ceed04
-C_OTHER="${ROOT}/c-at"; copy "${C_OTHER}" config
+C_OTHER="${INSTALLS}/c-at"; copy "${C_OTHER}" config
 printf '%s\n' "${OTHER_COMMIT}" > "${F}/stub/attested"
 sw "${C_OTHER}" -- config
 fails_closed "attested at another commit" "${C_OTHER}"
@@ -265,7 +268,7 @@ wait_both() {
   done
 }
 let_go() { local g; for g in ${arrived[@]+"${arrived[@]}"}; do printf 'go\n' > "${ROOT}/sync/go-${g}"; done; }
-C6="${ROOT}/c6"; copy "${C6}"
+C6="${INSTALLS}/c6"; copy "${C6}"
 for k in 1 2; do start "${C6}" "rv${k}" PATH="${RV}:${RUN_PATH}" -- config; eval "rv_pid${k}=${started_pid}"; done
 wait_both
 check "rendezvous: both downloads arrived before either went on" 2 "${met}"
@@ -290,7 +293,7 @@ clear_logs
 # go there; once its mv has run, it says its pid on sync/moved. The test sets the order, so no step races:
 # it lets one download go and releases that call's mv, and lets the other download go only once that mv
 # has gone through. The second mv is then held for as long as the test holds it.
-C7="${ROOT}/c7"; copy "${C7}"
+C7="${INSTALLS}/c7"; copy "${C7}"
 MVS="${ROOT}/mvs"; mkdir -p "${MVS}"
 cat > "${MVS}/mv" <<MV_STUB
 #!/bin/sh
@@ -355,7 +358,7 @@ clear_logs
 
 # --- gh-shim folders first on PATH. A failing stub as this copy's shim and as an older version's: the
 # download skips both, and the gh stub logs each call once.
-C8="${ROOT}/c8"; copy "${C8}"
+C8="${INSTALLS}/c8"; copy "${C8}"
 OLD="${ROOT}/old/swarm-dev/0.30.0"; mkdir -p "${OLD}/bin/gh-shim"
 for n in new old; do
   s="${C8}/bin/gh-shim"; [[ "${n}" == new ]] || s="${OLD}/bin/gh-shim"
@@ -373,7 +376,7 @@ check "shim stubs first: <copy>/swarm is the release" "executable, same" "$(inst
 check "the control: gh on that PATH runs the copy's shim stub" control "$(cat "${LOGS}/shim-new")"
 # The real shims: this copy's and an older one's, under an alarm of TIME_BOUND, which a call that loops
 # between them would reach (exit 142).
-C9="${ROOT}/c9"; copy "${C9}"
+C9="${INSTALLS}/c9"; copy "${C9}"
 OLD2="${ROOT}/old2/swarm-dev/0.30.0"; mkdir -p "${OLD2}/bin/gh-shim"; cp "${REPO}/bin/gh-shim/gh" "${OLD2}/bin/gh-shim/gh"
 rc=0
 # shellcheck disable=SC2016 # perl's own variables
@@ -425,7 +428,7 @@ settled() {
 # process is left, nor a child it waits on, and no .fetch-* folder; the call exits non-zero and leaves no
 # <copy>/swarm.
 cut() {
-  local name="$1" sig="$2" to="$3" stubs="$4" c="${ROOT}/cut-$1" pid ghs left
+  local name="$1" sig="$2" to="$3" stubs="$4" c="${INSTALLS}/cut-$1" pid ghs left
   copy "${c}"
   fifo started 7
   start "${c}" "cut-${name}" PATH="${stubs}:${RUN_PATH}" -- config
@@ -452,7 +455,7 @@ cut "TERM to swarm.sh" TERM pid "${SL}"
 cut "INT to the call's group" INT group "${SL1}"
 
 # --- A KILL to the call's group while the download holds, then a call that fetches again.
-C11="${ROOT}/c11"; copy "${C11}"
+C11="${INSTALLS}/c11"; copy "${C11}"
 fifo started 7
 start "${C11}" kill PATH="${SL}:${RUN_PATH}" -- config
 kill_pid="${started_pid}"
@@ -474,7 +477,7 @@ exec 7>&-
 clear_logs
 
 # --- update, with a claude stub: it needs no binary, and fetches none.
-C12="${ROOT}/c12"; copy "${C12}"
+C12="${INSTALLS}/c12"; copy "${C12}"
 CL="${ROOT}/claude-stub"; mkdir -p "${CL}"
 printf '#!/bin/sh\necho "$*" >> "%s/claude"\nexit 0\n' "${LOGS}" > "${CL}/claude"; chmod +x "${CL}/claude"
 # The copy sits outside the plugin cache, so update takes the one install Claude Code records

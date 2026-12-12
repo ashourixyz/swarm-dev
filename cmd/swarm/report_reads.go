@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
-	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -35,13 +33,16 @@ func init() {
 }
 
 // reportReads is the _report-reads entry: `_report-reads <dir> <max-age>`, with gh reads on stdin
-// (report.ParseReads' form). It runs every read at once, report.ReadsAtOnce at most, each through the
-// poll cache in <dir> as `_poll-cache <dir> <max-age> -- <read>` runs it, so a read with an answer
-// under <max-age> seconds old asks gh nothing and one that exits 0 is kept for the report's own read
-// of it. It prints nothing of the reads and exits 0 once all have ended: a failed read is just not
-// kept. It has no deadline of its own: its caller runs it under within, which kills it and its gh
-// runs at the report's deadline, keeping what finished. Bad arguments or input exit exitUsage with
-// one line, and run nothing.
+// (report.ParseReads' form). It runs every read at once, report.ReadsAtOnce at most, each in a
+// detached copy of the binary as `_report-read <dir> <max-age> -- <read>` runs it (report_read.go), so
+// a read with an answer under <max-age> seconds old asks gh nothing and one that exits 0 is kept for
+// the report's own read of it. A line may be a chain, its reads joined by --then, such as a repo's
+// origin and then that repo's PR list, which the copy reads one after the other. It prints nothing of
+// the reads and exits 0 once all have ended: a failed read is just not kept. It has no deadline of
+// its own: its caller runs it under within, which kills it at the report's deadline. The copies it
+// started run on until each read ends or its max age passes, and keep what exits 0, so a read the
+// deadline cut is kept all the same. A read not yet started then never starts. Bad arguments or
+// input exit exitUsage with one line, and run nothing.
 // The kept form, `_report-reads <dir> <max-age> -- gh <args...>`, prints the answer the cache keeps for
 // that one read and exits 0, or exits notKept with nothing when there is none under <max-age> seconds
 // old: it never starts gh, so a report takes a kept answer even past its deadline (cached_read). Nor
@@ -61,13 +62,9 @@ func reportReads(c *call) int {
 	if err != nil {
 		return c.die(exitUsage, "_report-reads: "+err.Error())
 	}
-	d := merge.PollCmd{
-		Host: gh.Host{}, Store: c.store, Pid: os.Getpid(), Pause: clock.Sleep,
-		Stdout: io.Discard, Stderr: io.Discard,
-	}
 	head := []string{c.args[0], c.args[1], pollSeparator}
 	report.RunReads(reads, report.ReadsAtOnce, func(argv []string) {
-		merge.PollCache(d, append(append([]string{}, head...), argv...))
+		reportReadStart(context.Background(), c, append(append([]string{}, head...), argv...), nil, nil)
 	})
 	return 0
 }

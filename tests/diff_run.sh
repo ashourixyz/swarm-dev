@@ -183,8 +183,8 @@ BASE="" BRANCHES=()
 STREAMS="stdout stderr exit files calls:fg"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
 # PASS_BIN: passed on too, for a tree with no .git: make test's binary, where that tree's swarm.sh would
-# otherwise fetch one (binary_ensure in bin/lib/binary.sh). A git checkout's tree, as the diff-run job
-# runs, builds its own from its tree, so it gets none.
+# otherwise build one from its source, or fetch one when it has none (binary_ensure in bin/lib/binary.sh).
+# A git checkout's tree, as the diff-run job runs, builds its own from its tree, so it gets none.
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 

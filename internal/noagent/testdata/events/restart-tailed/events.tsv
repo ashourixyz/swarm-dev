@@ -1,0 +1,2 @@
+2026-12-01T10:00:01Z	review-agent:try	s1	-	(try 1 of 3) started ~~ pr=https://github.com/o/r/pull/7
+2026-12-01T10:00:02Z	review-agent	s1	-	review-agent: x; it ran nothing: herdr (try 1 of 3) ~~ pr=https://github.com/o/r/pull/7

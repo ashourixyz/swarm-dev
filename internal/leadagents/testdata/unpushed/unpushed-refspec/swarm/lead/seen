@@ -1,0 +1,2 @@
+unpushed: c (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle c && swarm.sh tell c nudge <file>, in the background
+unpushed: g (codex clean 30 min ago, nothing pushed), exit: swarm.sh wait --idle g && swarm.sh tell g nudge <file>, in the background
