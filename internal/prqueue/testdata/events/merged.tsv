@@ -1,0 +1,24 @@
+missing-merges	-	foo=https://github.com/o/r/pull/1	foo
+empty-merges		foo=https://github.com/o/r/pull/1	foo
+one-pr-slug-merged	M\t2026-12-01T00:00:01Z\tfoo\n	foo=https://github.com/o/r/pull/1	foo
+one-pr-url-merged	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\n	foo=https://github.com/o/r/pull/1	foo
+one-pr-url-m-line	M\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\n	foo=https://github.com/o/r/pull/1	foo
+two-prs-one-merged	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\n	foo=https://github.com/o/r/pull/1 https://github.com/o/r/pull/2	foo
+two-prs-slug-merged	M\t2026-12-01T00:00:01Z\tfoo\n	foo=https://github.com/o/r/pull/1 https://github.com/o/r/pull/2	foo
+two-prs-both-merged	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\nM\t2026-12-01T00:00:02Z\thttps://github.com/o/r/pull/2\n	foo=['https://github.com/o/r/pull/1', https://github.com/o/r/pull/2]	foo
+start-after-merge	M\t2026-12-01T00:00:01Z\tfoo\nS\t2026-12-01T00:00:02Z\tfoo\n	foo=https://github.com/o/r/pull/1	foo
+merge-after-start	S\t2026-12-01T00:00:01Z\tfoo\nM\t2026-12-01T00:00:02Z\tfoo\n	foo=https://github.com/o/r/pull/1	foo
+start-between-two-prs	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\nS\t2026-12-01T00:00:02Z\tfoo\nG\t2026-12-01T00:00:03Z\thttps://github.com/o/r/pull/2\n	foo=https://github.com/o/r/pull/1,https://github.com/o/r/pull/2	foo
+agent-start-resets	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\nA\t2026-12-01T00:00:02Z\tbig-story\n	Big.Story=https://github.com/o/r/pull/1	Big.Story
+agent-of-other-story	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\nA\t2026-12-01T00:00:02Z\tbar\n	foo=https://github.com/o/r/pull/1;bar=https://github.com/o/r/pull/2	foo|bar
+slash-slug-skipped	M\t2026-12-01T00:00:01Z\tx/y\n	x/y=https://github.com/o/r/pull/1	x/y
+duplicate-slugs	M\t2026-12-01T00:00:01Z\tfoo\n	foo=https://github.com/o/r/pull/1	foo|foo||foo
+no-story-file	M\t2026-12-01T00:00:01Z\tfoo\n	-	foo
+no-prs-line	M\t2026-12-01T00:00:01Z\tfoo\n	foo=~	foo
+empty-prs-list	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\n	foo=[]	foo
+empty-prs-slug	M\t2026-12-01T00:00:01Z\tfoo\n	foo=[]	foo
+shared-url	G\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/1\n	foo=https://github.com/o/r/pull/1;bar=https://github.com/o/r/pull/1 https://github.com/o/r/pull/3;baz=https://github.com/o/r/pull/1	foo|bar|baz
+exact-matches	M\t2026-12-01T00:00:01Z\tfoo-bar\nG\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/10\nM\t2026-12-01T00:00:01Z\tfo\n	foo=https://github.com/o/r/pull/1;foo-bar=https://github.com/o/r/pull/2	foo|foo-bar
+short-lines	M\nM\t2026-12-01T00:00:01Z\nS\t2026-12-01T00:00:01Z\tfoo\textra\nM\t2026-12-01T00:00:02Z\tfoo\textra\n	foo=https://github.com/o/r/pull/1	foo
+unwanted-ignored	M\t2026-12-01T00:00:01Z\tfoo\nG\t2026-12-01T00:00:01Z\thttps://github.com/o/r/pull/2\n	foo=https://github.com/o/r/pull/1;bar=https://github.com/o/r/pull/2	foo
+no-slugs	M\t2026-12-01T00:00:01Z\tfoo\n	foo=https://github.com/o/r/pull/1	-
