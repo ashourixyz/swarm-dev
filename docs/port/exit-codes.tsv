@@ -43,6 +43,8 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor); says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
+_lead-starts	0	printed the start's record	bin/swarm.sh:main	tests/lead_starts_test.sh
+_lead-starts	1	an unknown kind, a wrong count of arguments, or a try that is not a whole number; says why	bin/lib/lifecycle.sh:lead_bridge_starts	tests/lead_starts_test.sh
 _main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
