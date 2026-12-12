@@ -106,10 +106,14 @@ type nextSnap struct {
 }
 
 // ReadFile is the kept bytes of a path the snapshot read, not there for a state file that was not,
-// else the store's read.
+// else the store's read. A kept item file that is gone now reads as gone, as board_snap_read answered
+// only for a file still there; a state file answers as the run began either way.
 func (s *nextSnap) ReadFile(p string) ([]byte, error) {
 	if b, ok := s.kept[p]; ok {
-		return b, nil
+		if _, isState := s.info[p]; isState || s.StampStore.IsFile(p) {
+			return b, nil
+		}
+		return s.StampStore.ReadFile(p)
 	}
 	if s.absent[p] {
 		return nil, fs.ErrNotExist

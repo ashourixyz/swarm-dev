@@ -105,11 +105,12 @@ func envSet(name string) bool {
 	return os.Getenv(name) != ""
 }
 
-// nextFormPrint prints each line and a newline, and gives code; a stdout that fails gives 1.
+// nextFormPrint prints each line and a newline, and gives code. A stdout that fails to take a line (a
+// reader that stopped early, `| head -1`) ends the printing, and the form's answer stands.
 func (w *nextWire) nextFormPrint(lines []string, code int) int {
 	for _, l := range lines {
 		if _, err := fmt.Fprintln(w.c.stdout, l); err != nil {
-			return 1
+			break
 		}
 	}
 	return code

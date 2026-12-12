@@ -31,8 +31,8 @@ func nextTestWrite(t *testing.T, path, body string) {
 // If next read a board file as it is when a reader asks, not as the snapshot took it at the run's
 // start, an edit made during the run (another swarm.sh's board write) would show halfway through one
 // next, and the step and the lines after it would read two boards: this goes red. A file the snapshot
-// did not take reads as it is now. A state file reads as it was when the run began, there or not,
-// for its stat and its test too, as the state reader stats it first.
+// did not take reads as it is now, and one it took that is gone reads as gone. A state file reads as
+// it was when the run began, there or not, for its stat and its test too, as the state reader stats it.
 func TestNextSnapReadsTheBoardAsItWas(t *testing.T) {
 	root := t.TempDir()
 	board, project := filepath.Join(root, "proj", "docs"), filepath.Join(root, "proj")
@@ -54,6 +54,13 @@ func TestNextSnapReadsTheBoardAsItWas(t *testing.T) {
 	if fi, err := snap.Stat(state); err != nil || !fi.Mode().IsRegular() || !snap.IsFile(state) {
 		t.Errorf("a state file removed after the snapshot: Stat %v, %v; want the file the run began with", fi, err)
 	}
+	if err := os.Remove(epic); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := snap.ReadFile(epic); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an epic file deleted after the snapshot reads %q, %v; want gone, as board_snap_read leaves it", got, err)
+	}
+	nextTestWrite(t, epic, "---\nstatus: active\n---\n")
 	nextTestWrite(t, story, "---\nstatus: done\n---\n")
 	nextTestWrite(t, state, "status: done\n")
 	nextTestWrite(t, epic, "---\nstatus: later\n---\n")
