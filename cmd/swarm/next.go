@@ -224,6 +224,9 @@ type nextWire struct {
 	failures    int            // the bash reads a conductor start rests on (fields, stop) that gave no answer
 	run         nextArmsRunner // the bash reads' runner in place of arms, for a test; nil runs arms
 	conductRead bool           // conduct_ready's names had their fields read (conductField)
+	reviewRead  bool           // the stories in review were read (reviewStories)
+	review      []string
+	reviewErr   error
 	claude      *nextClaude
 	costs       map[string]string
 	warnings    []string // the stderr lines bash would have printed, in their order
@@ -850,6 +853,7 @@ func (w *nextWire) conduct() next.ConductDeps {
 		ConductorName: w.conductorName,
 		ConductEpic:   w.conductEpic,
 		BoardReady:    func() ([]string, error) { return r.BoardReady(next.ReadyStarted) },
+		ReviewStories: w.reviewStories,
 		OneOffStarted: r.OneOffStarted,
 		MergeRuleStop: w.mergeRuleStop,
 		Cuts:          w.cuts,
@@ -1043,6 +1047,14 @@ func (w *nextWire) reportDeps() next.ReportDeps {
 			}
 			return lines, 0
 		},
+		ConductReview: func() ([]string, int) {
+			lines, failed, err := cd.ConductReview()
+			w.warn(err)
+			if failed {
+				return lines, 1
+			}
+			return lines, 0
+		},
 		Holds:      w.holdLines,
 		Unlisted:   w.unlisted,
 		Skipped:    func() string { line, _ := w.window.Skipped(w.base); return line },
@@ -1053,21 +1065,40 @@ func (w *nextWire) reportDeps() next.ReportDeps {
 	}
 }
 
-// conductNames is every agent name conduct_ready reads the fields of: the running conductors and each
-// ready group's conductor, read in one bash start.
+// conductNames is every agent name conduct_ready reads the fields of: the running conductors and the
+// conductor of each ready group and each group in review, read in one bash start.
 func (w *nextWire) conductNames() []string {
 	names := w.running()
 	ready, _ := w.ready().BoardReady(next.ReadyStarted)
+	var groups []string
 	for _, l := range ready {
 		if f := strings.Fields(l); len(f) == 2 {
-			e := f[1]
-			if e == nextNoEpic {
-				e = nextFrontBacklog
-			}
-			names = append(names, w.conductorName(e))
+			groups = append(groups, f[1])
 		}
 	}
+	review, _ := w.reviewStories()
+	for _, l := range review {
+		if f := strings.Fields(l); len(f) == 2 {
+			groups = append(groups, f[1])
+		}
+	}
+	for _, e := range groups {
+		if e == nextNoEpic {
+			e = nextFrontBacklog
+		}
+		names = append(names, w.conductorName(e))
+	}
 	return names
+}
+
+// reviewStories is the hold rules' ReviewStories over the snapshot, read once a run: ConductReady,
+// ConductReview and conductNames each ask for it.
+func (w *nextWire) reviewStories() ([]string, error) {
+	if !w.reviewRead {
+		w.reviewRead = true
+		w.review, w.reviewErr = w.holds().ReviewStories()
+	}
+	return w.review, w.reviewErr
 }
 
 // nextNoEpic is board_ready's epic column for a story with no epic.

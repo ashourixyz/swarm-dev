@@ -2093,12 +2093,15 @@ group_conductor() { binary_run _next-form group-conductor "$1"; }
 group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1"; fi; }
 
 # conduct_ready [--say <groups>] — start a conductor, by running swarm.sh conduct, for each group of
-# buildable stories (board_ready --started: an active epic's, or with no epic the backlog's) whose
+# buildable stories (board_ready --started: an active epic's, or with no epic the backlog's), and for
+# each active epic or the backlog with a story in review a review agent has still to act on
+# (internal/next's ReviewStories), whose
 # conductor (group_conductor) is not in herdr, and print a line for each start and each group it skips;
 # return 1 when a start failed. The binary's _next-form conduct-ready (internal/next's ConductReady)
 # decides, and says when it starts none (internal/next/conduct.go). With --say <groups>
 # (ready_tell's call), it also says why it starts none where it would otherwise be silent: when no
-# story is ready to build (or only fix-main ones, which next names), and for each of <groups>
+# story is ready to build (or only fix-main ones, which next names) and none in review waits on a
+# review agent, and for each of <groups>
 # (board_ready's epic column, one a line) whose conductor runs already.
 conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 

@@ -79,6 +79,8 @@ const (
 //     that line, else "";
 //   - ConductorName is `conductor_name <epic>|backlog`, and ConductEpic is `conduct_epic <agent>`;
 //   - BoardReady is `board_ready --started` (ReadyDeps.BoardReady with ReadyStarted);
+//   - ReviewStories is HoldsDeps.ReviewStories: the stories in review that a review agent has still
+//     to act on, as "<slug> <epic>" lines;
 //   - OneOffStarted is `one_off_started <slug>`;
 //   - MergeRuleStop is merge_rule_stop (allowrule.Reader.Stop): the line, and true, when no
 //     conductor may start under merge = agent;
@@ -105,6 +107,7 @@ type ConductDeps struct {
 	ConductorName func(epic string) string
 	ConductEpic   func(agent string) string
 	BoardReady    func() ([]string, error)
+	ReviewStories func() ([]string, error)
 	OneOffStarted func(slug string) (bool, error)
 	MergeRuleStop func() (string, bool)
 	Cuts          func() (int, error)
@@ -275,15 +278,16 @@ func (d ConductDeps) ReportCollected(name, report string, tried bool) bool {
 }
 
 // ConductStop is `conduct_stop <epic> <slug>...`: why no conductor may start for these ready stories
-// of <epic> (board_ready's column: - for the backlog), and true. That is MergeRuleStop's line; or, as
-// /swarm-dev:swarm's story and resume steps stop, the group's conductor's report is newer than every
-// story and epic file and folder on the board, and than the state files of the group's epic and of
-// each <slug>, so a new one would stop as the last did; or, for the backlog, the report lists one of
+// of <epic> (board_ready's column: - for the backlog) and its stories in review, and true. That is
+// MergeRuleStop's line; or, as /swarm-dev:swarm's story and resume steps stop, the group's
+// conductor's report is newer than every story and epic file and folder on the board, and than the
+// state files of the group's epic and of each ready and review slug, so a new one would stop as the
+// last did; or, for the backlog, the report lists one of
 // the slugs whose build has started (OneOffStarted: its worktree is still there) under "not started:",
 // a build that died. False when one may start. A board entry is newer as find -newer tells, to the
 // nanosecond where the store gives it, and a state file as bash 3.2's -nt does, in whole seconds. The
 // error is OneOffStarted's, which reads as not started.
-func (d ConductDeps) ConductStop(epic string, slugs []string) (string, bool, error) {
+func (d ConductDeps) ConductStop(epic string, slugs, review []string) (string, bool, error) {
 	if line, stop := d.MergeRuleStop(); stop {
 		return line, true, nil
 	}
@@ -295,7 +299,7 @@ func (d ConductDeps) ConductStop(epic string, slugs []string) (string, bool, err
 	if !d.Store.IsFile(report) {
 		return "", false, nil
 	}
-	if !d.conductNewer(epic, slugs, report) {
+	if !d.conductNewer(epic, append(slices.Clone(slugs), review...), report) {
 		return "no " + what + " started: no story or epic changed after " + report +
 			", so a new one would stop as the last did; read it", true, nil
 	}
@@ -399,8 +403,10 @@ func conductListsNotStarted(text, slug string) bool {
 
 // ConductReady is conduct_ready, and with say conduct_ready --say <groups>: it starts a conductor,
 // through Start, for each group of buildable stories (BoardReady: an active epic's, or with no epic the
-// backlog's) whose conductor (GroupConductor) is not in herdr, and gives its lines and false, or true
-// when a start failed.
+// backlog's), and each group with a story in review that a review agent has still to act on
+// (ReviewStories), whose conductor (GroupConductor) is not in herdr, and gives its lines and false, or
+// true when a start failed. A group in review needs a conductor too, as only a conductor starts the
+// review agent its PR waits on.
 //
 // One still in its pane is skipped, and named when it has written its report: that report is the
 // lead's to collect, and a start would delete it. So is one whose pane is gone (closed by hand, a herdr
@@ -425,23 +431,19 @@ func conductListsNotStarted(text, slug string) bool {
 //
 // With say (ready_tell's call; next's has none, so its lines stay as they are), it also says why it
 // starts none where it would otherwise be silent: when no story is ready to build (or only fix-main
-// ones, which next names), and for each of groups (board_ready's epic column) whose conductor runs
-// already.
+// ones, which next names) and none in review waits on a review agent, and for each of groups
+// (board_ready's epic column) whose conductor runs already.
 //
 // The groups go in byte order, as sort -u does under LC_ALL=C. The error joins BoardReady's,
-// ConductorStop's and ConductStop's, each of which reads as bash reads a failed read; the lines stand
-// beside it.
+// ReviewStories', ConductorStop's and ConductStop's, each of which reads as bash reads a failed read;
+// the lines stand beside it.
 func (d ConductDeps) ConductReady(say bool, groups []string) ([]string, bool, error) {
 	c := &conductRun{d: d}
-	all, err := d.BoardReady()
+	all, ready := c.boardReady()
+	review, err := d.ReviewStories()
 	c.note(err)
-	var ready []string
-	for _, l := range all {
-		if f := strings.Fields(l); len(f) == 0 || !strings.HasPrefix(f[0], conductFixMain) {
-			ready = append(ready, l)
-		}
-	}
-	if len(ready) == 0 {
+	c.review = review
+	if len(ready) == 0 && len(review) == 0 {
 		switch {
 		case !say:
 		case len(all) > 0:
@@ -451,17 +453,65 @@ func (d ConductDeps) ConductReady(say bool, groups []string) ([]string, bool, er
 		}
 		return c.done()
 	}
-	cuts, cutErr := d.Cuts()
+	c.cuts, c.cutErr = d.Cuts()
+	c.startGroups(say, groups, ready, conductUnion(conductGroups(ready), conductGroups(review)))
+	return c.done()
+}
+
+// ConductReview is ConductReady for the groups in review alone (ReviewStories) whose conductor is not
+// among RunningConductors: next's report runs it after a step that runs no ConductReady, so a group
+// whose PRs wait on a review agent never waits with no conductor to start one. It reads nothing more
+// and says nothing when every such group has its conductor, or when herdr cannot list its agents
+// (the step has said what herdr does). Otherwise it starts, skips and names as ConductReady does.
+func (d ConductDeps) ConductReview() ([]string, bool, error) {
+	c := &conductRun{d: d}
+	review, err := d.ReviewStories()
+	c.note(err)
+	c.review = review
+	if len(review) == 0 {
+		return c.done()
+	}
+	c.cuts, c.cutErr = d.Cuts()
+	listing, err := d.Agents()
+	if err != nil {
+		return c.done()
+	}
+	running := RunningConductors(listing, d.OwnPanes)
+	var gaps []string
+	for _, e := range conductGroups(review) {
+		if !slices.Contains(running, d.GroupConductor(e)) {
+			gaps = append(gaps, e)
+		}
+	}
+	if len(gaps) == 0 {
+		return c.done()
+	}
+	_, ready := c.boardReady()
+	c.startGroups(false, nil, ready, gaps)
+	return c.done()
+}
+
+// startGroups is conduct_ready's start of each of todo's groups, with ready (board_ready's lines, no
+// fix-main) for ConductStop's slugs, once herdr lists its agents and no working conductor stopped. A
+// group with no ready story whose conductor runs is dropped first, unsaid, as nothing would start
+// for it: so a board whose stories in review all have their conductors reads no conductor's stop.
+func (c *conductRun) startGroups(say bool, groups, ready, todo []string) {
+	d := c.d
 	listing, err := d.Agents()
 	if err != nil {
 		c.say("warning: herdr cannot list its agents, so which conductors run is not known; none was started for ready work")
-		return c.done()
+		return
 	}
-	if c.stopped(RunningConductors(listing, d.OwnPanes)) {
-		return c.done()
+	running := RunningConductors(listing, d.OwnPanes)
+	withReady := conductGroups(ready)
+	todo = slices.DeleteFunc(slices.Clone(todo), func(e string) bool {
+		return !slices.Contains(withReady, e) && slices.Contains(running, d.GroupConductor(e))
+	})
+	if len(todo) == 0 || c.stopped(running) {
+		return
 	}
 	said := ""
-	for _, e := range conductGroups(ready) {
+	for _, e := range todo {
 		name := d.GroupConductor(e)
 		arg := e
 		if e == readyNoEpic {
@@ -484,7 +534,8 @@ func (d ConductDeps) ConductReady(say bool, groups []string) ([]string, bool, er
 			c.say("no conductor started: " + name + " is gone, and nobody collected " + report + "; read it, then delete it")
 			continue
 		}
-		stop, held, err := d.ConductStop(e, conductSlugs(ready, e))
+		slugs := conductSlugs(ready, e)
+		stop, held, err := d.ConductStop(e, slugs, conductSlugs(c.review, e))
 		c.note(err)
 		if held {
 			// The merge rule's line is the same for every group: once is enough.
@@ -495,24 +546,43 @@ func (d ConductDeps) ConductReady(say bool, groups []string) ([]string, bool, er
 			continue
 		}
 		if !d.HerdrEnv {
-			c.say("no conductor: run swarm.sh conduct " + arg + " for its ready stories")
+			what := "its ready stories"
+			if len(slugs) == 0 {
+				what = "its stories in review"
+			}
+			c.say("no conductor: run swarm.sh conduct " + arg + " for " + what)
 			continue
 		}
-		if now, err := d.Cuts(); cutErr != nil || err != nil || now != cuts {
+		if now, err := d.Cuts(); c.cutErr != nil || err != nil || now != c.cuts {
 			c.say("no conductor started: " + name + ": a read it needs was cut at the report's deadline; run swarm.sh next again")
 			continue
 		}
 		c.start(name, arg)
 	}
-	return c.done()
 }
 
-// conductRun is one ConductReady: its lines, whether a start failed, and the errors it noted.
+// boardReady is BoardReady's lines, its error noted: all of them, and those of no fix-main story.
+func (c *conductRun) boardReady() (all, ready []string) {
+	all, err := c.d.BoardReady()
+	c.note(err)
+	for _, l := range all {
+		if f := strings.Fields(l); len(f) == 0 || !strings.HasPrefix(f[0], conductFixMain) {
+			ready = append(ready, l)
+		}
+	}
+	return all, ready
+}
+
+// conductRun is one ConductReady: its lines, whether a start failed, the errors it noted, and Cuts'
+// count before its first read of herdr.
 type conductRun struct {
 	d      ConductDeps
 	lines  []string
 	failed bool
 	errs   []error
+	cuts   int
+	cutErr error
+	review []string // ReviewStories' lines
 }
 
 func (c *conductRun) say(line string) { c.lines = append(c.lines, line) }
@@ -579,6 +649,18 @@ func conductGroups(ready []string) []string {
 	for _, l := range ready {
 		if f := strings.Fields(l); len(f) > 1 && !slices.Contains(out, f[1]) {
 			out = append(out, f[1])
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// conductUnion is a and b's groups, each once, in byte order.
+func conductUnion(a, b []string) []string {
+	out := slices.Clone(a)
+	for _, e := range b {
+		if !slices.Contains(out, e) {
+			out = append(out, e)
 		}
 	}
 	slices.Sort(out)

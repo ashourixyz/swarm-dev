@@ -738,6 +738,8 @@ With no conductor working, `next` names the `conduct` (or `story`) step, and the
 swarm.sh does not read (a full path to `swarm.sh`, say) still shows why no conductor starts. Under
 `merge = human` nothing is checked.
 When the check itself cannot run (no binary, or one that fails), no conductor starts either, and the line says the check failed.
+`next` also prints the line itself, once, after any step inside herdr, for an epic or the backlog whose story in review waits on a review agent with no conductor running.
+That is a conductor `next` would start ([§ The lead](reference-lead.md#the-lead)).
 
 **Merge queue.** With `merge_admin` off, `merge` asks GitHub whether the base has a merge queue
 (GraphQL `repository.mergeQueue(branch:)`, which covers a ruleset's `merge_queue` rule and classic
@@ -935,7 +937,7 @@ when). When the PR readied no story, it prints `<url> made no story ready`; a co
 start for ready work an earlier PR made. Each group it starts no conductor for, or a board with nothing
 to start, gets a line saying why:
 
-- `no conductor started: no story is ready to build`, when no story on the board is ready.
+- `no conductor started: no story is ready to build`, when no story on the board is ready and none in review waits on a review agent.
 - `no conductor started: only fix-main stories are ready, and swarm.sh next names them first`, when
   the only ready stories are `fix-main` ones.
 - `no conductor started: conduct-<epic> runs already`, for an epic with newly ready stories whose

@@ -3,7 +3,9 @@
 # no allow rule for swarm.sh merge: next (its conduct_ready, behind a working conductor) prints why,
 # starts none and logs no failed conduct line, and swarm.sh conduct (an epic's or --backlog) dies with
 # the same line before herdr opens a workspace or tab. With no conductor working, next names the conduct
-# step and prints no line. With the rule, or under merge = human, both start one. A rule
+# step and prints no line for the ready work. For a story in review whose epic has no conductor, which
+# next would start after any step, it prints the line once and starts none.
+# With the rule, or under merge = human, both start one. A rule
 # merge_allowed does not read still gets the line, naming the files read and the rule looked for.
 # herdr, gh and claude are stubs on PATH; CLAUDE_CONFIG_DIR is a stub dir, never the real one.
 set -euo pipefail
@@ -94,12 +96,21 @@ out="$(run conduct --backlog; echo "exit $?")"
 check "merge = agent, no rule: conduct --backlog exits non-zero with the line, opens no workspace or tab and writes no brief" "exit 1|yes|0|no" \
   "$(tail -1 <<< "${out}")|$(has "swarm: ${LINE}" "${out}")|$(herdr_did 'workspace create|tab create|agent start')|$([[ -e "${P}/.swarm/briefs/conduct-backlog.md" ]] && echo yes || echo no)"
 
-# --- With no conductor working, next names the conduct step and leaves the line to the
-# swarm.sh conduct that step runs: it prints no line, starts none and logs no conduct line.
+# --- With no conductor working and no story in review, next names the conduct step and leaves the
+# line to the swarm.sh conduct that step runs: it prints no line, starts none and logs no conduct line.
+# If next ran its start for ready work after a conduct step, the line would show here.
+fresh agent; rm "${P}/.swarm/state/tab" "${P}/docs/epics/run.md" "${P}/docs/stories/r1.md"; : > "${ROOT}/agents"
+out="$(run next || echo "exit $?")"
+check "merge = agent, no rule, no conductor working, none in review: next names the conduct step, with no line, and starts none" "conduct e|0|0|0" \
+  "$(head -1 <<< "${out}")|$(grep -cF 'no allow rule' <<< "${out}" || true)|$(herdr_did 'agent start|tab create|workspace create')|$(conduct_events)"
+
+# --- Epic run's r1 is in review for its review agent to merge, and run has no conductor: next would
+# start conduct-run after any step, so the line is next's own. It says it once, starts none and logs no
+# conduct line. If that start skipped the allow-rule check, a conductor would start here.
 fresh agent; rm "${P}/.swarm/state/tab"; : > "${ROOT}/agents"
 out="$(run next || echo "exit $?")"
-check "merge = agent, no rule, no conductor working: next names the conduct step, with no line, and starts none" "conduct e|no|0|0" \
-  "$(head -1 <<< "${out}")|$(grep -qF 'no allow rule' <<< "${out}" && echo yes || echo no)|$(herdr_did 'agent start|tab create|workspace create')|$(conduct_events)"
+check "merge = agent, no rule, no conductor working, r1 in review: next names the conduct step, says why once and starts none" "conduct e|1|0|0" \
+  "$(head -1 <<< "${out}")|$(grep -cxF "${LINE}" <<< "${out}" || true)|$(herdr_did 'agent start|tab create|workspace create')|$(conduct_events)"
 
 # --- The same with the rule, or under merge = human with none: both get past the check.
 for setup in "agent|Bash(swarm.sh merge *)" "human|"; do

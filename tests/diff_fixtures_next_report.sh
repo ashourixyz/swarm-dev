@@ -213,6 +213,38 @@ fx_next_report_started() { nr_ready; FX_CALLS+=("herdr agent start"); }
 # logs the conduct line with it.
 fx_next_report_start_fails() { nr_ready; : > "${ROOT}/ws.fail"; FX_CALLS+=("herdr workspace create"); }
 
+# --- An active epic whose only story is in review, with no conductor.
+
+# nr_in_review — nr_ready's stubs with no epic f, and no conductor: epic e's story s is in review on
+# ${URL}, whose PR #7 is open, mergeable and green with no review, under merge = agent, so s waits on a
+# review agent only a conductor of e starts.
+nr_in_review() {
+  nr_ready
+  rm -f "${P}/docs/epics/f.md" "${P}/docs/stories/u.md" "${P}/.swarm/state/e"; : > "${ROOT}/agents"
+  : > "${FX}/checks-age"
+  printf '[{"number":7,"url":"%s","headRefOid":"%s","headRefName":"story/s","mergeable":"MERGEABLE"}]\n' "${URL}" "${H1}" > "${FX}/prlist"
+}
+
+# next starts conduct-e for s's review: its started: line, and one conduct line in events.tsv. The
+# start's agents.tsv line begins with today's date, which no mask covers, and the base tree starts no
+# conductor here, so an allow hunk names that line: the command sets the date to <day> after next.
+fx_next_report_in_review() {
+  nr_in_review
+  # shellcheck disable=SC2016 # the inner bash expands $1 and $2
+  FX_CMD=(bash -c 'bash "$1" next; rc=$?; [ ! -f "$2" ] || perl -pi -e "s/^\d{4}-\d\d-\d\d\t/<day>\t/" "$2"; exit "${rc}"' \
+    _ "${TREE}/bin/swarm.sh" "${P}/.swarm/agents.tsv")
+}
+
+# s's last merge waits on the user's merge since its review: no review agent acts on it, so no
+# conductor starts.
+fx_next_report_in_review_user() {
+  nr_in_review
+  printf '2026-11-01T10:00:00Z\treview\ts\t-\tok\n2026-11-01T10:05:00Z\tmerge\ts\t-\theld: it waits on the user'"'"'s merge\n' >> "${P}/.swarm/events.tsv"
+}
+
+# _step on fx_next_report_in_review's board: the step alone, which starts no conductor.
+fx_next_report_in_review_step() { nr_in_review; FX_CMD=(bash "${TREE}/bin/swarm.sh" _step); FX_CALLS=("herdr agent list"); }
+
 # --- unlisted_prs' lines, the last read.
 
 # The user's open PRs: #8, which epic e lists; #9, which nothing lists; and #10, on a story branch.

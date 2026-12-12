@@ -148,6 +148,14 @@ After them, `next` prints what it printed before, in the same order.
 A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
 With no swarm binary to run, `next` prints no front lines and no warning, as `unblock` goes on without `_unblock-scan`.
 The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
+Inside herdr, after any step, `next` also starts the conductor of an active epic, or of the backlog, that has a story in review a review agent has still to act on and no conductor running.
+Only a conductor starts that review agent, so without the start the PR would wait with nobody to review or merge it.
+A story in review counts when it has one PR and is `kept:` unreviewed, or when its review agent merges it next (`merge = agent` or an HLD `merge` grant) and it neither costs money nor waits on the user's merge.
+The start prints the same `started: <conductor> (swarm.sh conduct <epic>)` line, and `swarm.sh conduct` logs its own `conduct` event.
+Where it starts none for such a group, it prints the same `no conductor started:` line as for ready work, which says why.
+After a `wait` step, or a `no-agent` step while a conductor works, the same groups go in with the ready work.
+`swarm.sh _step` prints the step alone and starts no conductor.
+The v0.31.0 retro found epics whose stories were all in review sitting with no conductor, since `next` then started one only for ready stories.
 The v0.40.0 retro (2026-12-07) found an epic with every dependency done and no conductor that had sat unseen for two weeks.
 In that time `next` named another epic's conductor, and its slow reads were cut at 30 seconds.
 On 2026-12-07 a conductor's report waited six hours uncollected, because the herdr read that would have shown its idle conductor was cut at 30 seconds (https://github.com/ashourixyz/swarm-dev/issues/1524).
