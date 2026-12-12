@@ -1,0 +1,6 @@
+now 1800000000
+row a1 p1 idle:1000
+read p1 scr-login
+kind scr-login login
+builder a1 1
+slug a1 story-a

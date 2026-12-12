@@ -1,0 +1,5 @@
+now 1800000000
+row a1 p1 idle:1000
+read p1 scr-perm
+kind scr-perm prompt
+rows-fail 1
