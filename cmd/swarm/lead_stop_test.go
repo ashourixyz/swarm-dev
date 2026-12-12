@@ -103,6 +103,9 @@ func (leadStopHerdr) Version(time.Duration) (string, error) { panic("lead-stop a
 func (leadStopHerdr) Processes(string, time.Duration) (string, error) {
 	panic("lead-stop lists no processes")
 }
+func (leadStopHerdr) ProcessesWide(string, time.Duration) (string, error) {
+	panic("lead-stop lists no processes")
+}
 func (leadStopHerdr) FileHeld(string, time.Duration) (bool, error) { panic("lead-stop checks no file") }
 func (leadStopHerdr) ReadPane(string, time.Duration) (string, bool, error) {
 	panic("lead-stop reads no pane")

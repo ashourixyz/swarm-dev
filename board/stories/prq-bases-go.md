@@ -3,8 +3,8 @@ kind: code
 status: blocked
 epic: port-lead-queue-prs
 port: true
-depends_on: [prq-open-prs-go, ci-gate-go-rules, foundation-exit, port-next]
-needs: prq-open-prs-go: Nwo and the run's memory (run.go). ci-gate-go-rules: internal/merge's base mode.; the epics this one waits on (foundation-exit, port-next): this epic is planned ahead of them, so every story waits until they land
+depends_on: [prq-open-prs-go, ci-gate-go-rules, foundation-exit]
+needs: prq-open-prs-go: Nwo and the run's memory (run.go). ci-gate-go-rules: internal/merge's base mode.; foundation-exit (done); on 2026-12-12 the user let this story start before port-next lands, since it needs nothing from it
 touches: [internal/prqueue/bases.go, internal/prqueue/bases_test.go, internal/prqueue/testdata/bases/]
 estimate_lines: 290
 easy: false

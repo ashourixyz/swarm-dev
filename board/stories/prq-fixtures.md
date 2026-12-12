@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-lead-queue-prs
 port: true
-depends_on: [foundation-exit, port-next]
-needs: the epics this one waits on (foundation-exit, port-next): this epic is planned ahead of them, so every story waits until they land
+depends_on: [foundation-exit]
+needs: foundation-exit (done); on 2026-12-12 the user let this story start before port-next lands, since it needs nothing from it
 touches: [tests/diff_fixtures_lead_prs.sh, tests/speed_list.txt:lead_prs_poll line]
 estimate_lines: 290
 easy: false

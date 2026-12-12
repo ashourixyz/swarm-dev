@@ -57,7 +57,7 @@ SWARM_LATEST_URL	seam	bin/swarm.sh
 SWARM_LEAD_DRIVE	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HERDR_WAIT	setting	bin/lib/lifecycle.sh
-SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh
+SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/next.go
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh

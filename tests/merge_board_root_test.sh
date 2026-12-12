@@ -146,6 +146,9 @@ case "$1 $2" in
   "workspace list") echo '{"result":{"workspaces":[]}}' ;;
   "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"t0"}}}' ;;
   "tab create") echo '{"result":{"root_pane":{"pane_id":"w:new"}}}' ;;
+  # A pane in a tab that has one: a second start into it reaches herdr's agent start, so a check that
+  # next starts no second conductor can go red.
+  "pane split") echo '{"result":{"pane":{"pane_id":"w:new"}}}' ;;
   "agent start") echo "$3 w:new" >> "$A" ;;
   "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "agent wait") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
