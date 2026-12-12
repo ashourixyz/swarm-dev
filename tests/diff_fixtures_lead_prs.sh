@@ -439,6 +439,6 @@ fx_lead_prs_plan_missing() {
 fx_lead_prs_plan_stalled() {
   lp_project
   lp_plan
-  echo '{"findings":[' > "${P}/.swarm/e/critic.json.partial"; lp_old 120 "${P}/.swarm/e/critic.json.partial"
+  echo '{"findings":[' > "${P}/.swarm/e/critic.json.partial"; lp_old 120 "${P}/.swarm/e/critic.json.partial"   # vacuous-test: ok, a .partial is output cut off mid-write
   lp_agents survey-e working w:p1 critic-e working w:p2
 }
