@@ -46,7 +46,7 @@ type BotWait struct {
 	Sleep func(time.Duration)
 	// Limit is how long the wait lasts at most: codex_minutes.
 	Limit time.Duration
-	// Bots is the review_bots setting's logins, which count as bots beside GitHub's (IsBot).
+	// Bots is the bot_logins setting's logins, which count as bots beside GitHub's (IsBot).
 	Bots []string
 }
 

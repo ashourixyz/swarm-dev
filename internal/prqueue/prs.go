@@ -174,7 +174,7 @@ func StoryPRRows(stories []PRStory, prs, kinds string) []string {
 // story's findings file is <Project>/.swarm/reviews/<slug>.md. Stuck is STUCK_PRS, the PR URLs
 // stuck_lines named this poll. QueueMinutes is the queue_minutes setting and Now the poll's time, in
 // Unix seconds. ReviewPass is review_pass <slug> <head>, and ReviewItems lead_review_items' lines.
-// Threads is the threads file the last heads pass wrote (Heads), which says whether a PR has an open
+// Threads is the file the last heads pass wrote with PRThreads, which says whether a PR has an open
 // review-bot thread at its head.
 type PRLinesInput struct {
 	Store        iface.Store

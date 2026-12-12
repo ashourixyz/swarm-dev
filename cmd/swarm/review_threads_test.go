@@ -41,7 +41,7 @@ func (h reviewThreadsTestGh) Run(_ context.Context, args ...string) iface.GhResu
 	return iface.GhResult{Stdout: []byte(h.page)}
 }
 
-// reviewThreadsTestRun runs the _review-threads entry with args and review_bots set to bots, through
+// reviewThreadsTestRun runs the _review-threads entry with args and bot_logins set to bots, through
 // h, and gives its exit code, stdout, stderr and the calls' last arguments.
 func reviewThreadsTestRun(t *testing.T, h reviewThreadsTestGh, bots string, args ...string) (int, string, string, []string) {
 	t.Helper()
@@ -54,7 +54,7 @@ func reviewThreadsTestRun(t *testing.T, h reviewThreadsTestGh, bots string, args
 }
 
 // The review brief acts on _review-threads' exit and lines. If an open bot thread stopped exiting 1, a
-// person's thread started to (or review_bots stopped making one a bot's), a failed read exited 0 as
+// person's thread started to (or bot_logins stopped making one a bot's), a failed read exited 0 as
 // none, or a line stopped naming the thread's path, line, first line, bot and id, the review agent
 // would pass with a bot's point open or never pass, and a row goes red.
 func TestReviewThreadsExitsSayWhatIsOpen(t *testing.T) {
@@ -64,7 +64,7 @@ func TestReviewThreadsExitsSayWhatIsOpen(t *testing.T) {
 		code                        int
 	}{
 		{"a bot's open thread", reviewThreadsTestPage, "", "", bot, reviewThreadsOpen},
-		{"and one review_bots names", reviewThreadsTestPage, "", "machine", bot + "open review-bot thread: b.go:3: Rename? (machine, thread T2)\n", reviewThreadsOpen},
+		{"and one bot_logins names", reviewThreadsTestPage, "", "machine", bot + "open review-bot thread: b.go:3: Rename? (machine, thread T2)\n", reviewThreadsOpen},
 		{"none open", strings.Replace(reviewThreadsTestPage, `"Bot"`, `"User"`, 1), "", "", "no open review-bot thread on " + reviewThreadsTestURL + "\n", 0},
 		{"a failed read", "", "HTTP 502", "", "could not read the review threads of " + reviewThreadsTestURL + ": gh api graphql failed (exit 1): HTTP 502\n", reviewThreadsFailed},
 	} {

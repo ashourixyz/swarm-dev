@@ -102,7 +102,7 @@ func ThreadsWhy(open []Thread) string {
 	return start + strings.Join(names, threadsSep)
 }
 
-// ParseBots is the review_bots setting's logins: separated by commas, blanks or both, empty ones left
+// ParseBots is the bot_logins setting's logins: separated by commas, blanks or both, empty ones left
 // out.
 func ParseBots(setting string) []string {
 	return strings.FieldsFunc(setting, func(r rune) bool { return r == ',' || unicode.IsSpace(r) })
@@ -127,7 +127,7 @@ func IsBot(login, kind string, bots []string) bool {
 type ThreadsReader struct {
 	Host  iface.CodeHost
 	Bound time.Duration // each gh read's bound; ThreadsBound when it is 0
-	Bots  []string      // the review_bots setting's logins (ParseBots)
+	Bots  []string      // the bot_logins setting's logins (ParseBots)
 }
 
 // Open reads url's review threads, a page at a time, and gives the PR's head and each unresolved

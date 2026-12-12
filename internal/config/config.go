@@ -244,7 +244,7 @@ func check(name, value, home string) (string, string) {
 		if value != "off" && (!loadRE.MatchString(value) || !strings.ContainsAny(value, "123456789")) {
 			return value, bad("off or a positive number such as 1.5, a load average per core")
 		}
-	case "review_bots":
+	case "bot_logins":
 		// GitHub logins, a bot's with its [bot], separated by commas or blanks.
 		if !loginsRE.MatchString(value) {
 			return value, bad("logins separated by commas, such as qa-reviewer,ci-bot")

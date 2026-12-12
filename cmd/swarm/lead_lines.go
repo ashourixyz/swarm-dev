@@ -92,7 +92,7 @@ func leadLinesPRs(c *call) int {
 		PRs: dir + leadLinesPRsFile, Seen: dir + leadLinesSeenFile,
 		Stories: stories, Kinds: c.frame.agentKinds, Stuck: c.args,
 		QueueMinutes: minutes, Now: clock.Real().Unix(),
-		ReviewPass: passes.pass, Threads: c.frame.project + leadHeadsThreadsFile,
+		ReviewPass: passes.pass, Threads: c.frame.project + leadHeadsPRThreadsFile,
 		ReviewItems: func() string {
 			items, err := prqueue.ReviewItems(review, "", false)
 			w.warn(err)

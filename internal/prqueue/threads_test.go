@@ -35,19 +35,17 @@ func threadsTestReader(reads *[]string, fail ...string) ThreadsRead {
 }
 
 // threadsTestDeps is reviewTestDeps for three review items, s1 on green PR 1, s2 on red PR 2 and s7
-// on green PR 15, the unmerged: candidates PR 1 and PR 9, and threads read by threadsTestReader.
+// on green PR 15, and threads read by threadsTestReader.
 func threadsTestDeps(t *testing.T, dir string, reads *[]string, protected string, fail ...string) ReviewDeps {
 	t.Helper()
 	items := "r,s1," + reviewTestURL + "1,0|r,s2," + reviewTestURL + "2,0|r,s7," + reviewTestURL + "15,0"
 	d := reviewTestDeps(t, dir, reviewTestAnswers(t), &strings.Builder{}, reviewHuman, items, protected)
 	d.Threads = threadsTestReader(reads, fail...)
-	d.Candidates = func() []string { return []string{reviewTestURL + "1", reviewTestURL + "9"} }
 	return d
 }
 
 // The merge: line is the user's cue to merge. If the heads pass stopped reading a green item's threads
-// (or read a red one's, which costs a read for nothing), read a PR twice, skipped the unmerged:
-// candidates, or wrote a verdict or a threads line that did not say an open bot thread holds PR 1, the
+// (or read a red one's, which costs a read for nothing), or wrote a verdict or a threads line that did not say an open bot thread holds PR 1, the
 // queue would list PR 1 as ready to merge with the bot's point open, and this goes red. So it does if
 // the queue's line stopped naming the thread's path, line and first line, or listed it as plain.
 func TestHeadsHoldAMergeLineOnAnOpenBotThread(t *testing.T) {
@@ -58,7 +56,7 @@ func TestHeadsHoldAMergeLineOnAnOpenBotThread(t *testing.T) {
 	if err := Heads(d, nil); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{reviewTestURL + "1", reviewTestURL + "15", reviewTestURL + "9"}; !slices.Equal(reads, want) {
+	if want := []string{reviewTestURL + "1", reviewTestURL + "15"}; !slices.Equal(reads, want) {
 		t.Errorf("threads read for %q; want %q", reads, want)
 	}
 	wantVerdicts := "threads merge: s1 " + reviewTestURL + "1\nred merge: s2 " + reviewTestURL + "2\ngreen merge: s7 " + reviewTestURL + "15\n"
@@ -66,7 +64,7 @@ func TestHeadsHoldAMergeLineOnAnOpenBotThread(t *testing.T) {
 		t.Errorf("verdicts:\n got %q\nwant %q", got, wantVerdicts)
 	}
 	wantThreads := reviewTestURL + "1 " + reviewTestThreadsHead + " open open review-bot thread: a.go:12: The loop never ends.\n" +
-		reviewTestURL + "15 " + reviewTestThreadsHead + " none\n" + reviewTestURL + "9 " + reviewTestThreadsHead + " none\n"
+		reviewTestURL + "15 " + reviewTestThreadsHead + " none\n"
 	if got := headsTestFile(t, d.ThreadsFile); got != wantThreads {
 		t.Errorf("threads file:\n got %q\nwant %q", got, wantThreads)
 	}
@@ -189,7 +187,33 @@ func TestUnmergedWaitsOnOpenThreads(t *testing.T) {
 	}
 }
 
-// Heads reads the threads of each PR an unmerged: line may name, and of no other. If it read a red,
+// The unmerged: lines read the file PRThreads writes. If it read a PR twice, wrote a failed read as
+// none, or kept a line from the last pass for a PR it no longer reads, an unmerged: line would say to
+// merge a PR whose threads no read covers, and this goes red.
+func TestPRThreadsWritesEachCandidatesRead(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "pr-threads")
+	if err := os.WriteFile(file, []byte(reviewTestURL+"3 "+reviewTestThreadsHead+" none\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var reads []string
+	d := PRThreadsDeps{Store: store.Files{}, Read: threadsTestReader(&reads, reviewTestURL+"9"), File: file,
+		Candidates: []string{reviewTestURL + "1", reviewTestURL + "9", reviewTestURL + "1", reviewTestURL + "4"}}
+	if err := PRThreads(d); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{reviewTestURL + "1", reviewTestURL + "9", reviewTestURL + "4"}; !slices.Equal(reads, want) {
+		t.Errorf("read %q; want %q", reads, want)
+	}
+	want := reviewTestURL + "1 " + reviewTestThreadsHead + " open open review-bot thread: a.go:12: The loop never ends.\n" +
+		reviewTestURL + "9 - unread gh api graphql failed (exit 1): HTTP 502\n" +
+		reviewTestURL + "4 " + reviewTestThreadsHead + " none\n"
+	if got := headsTestFile(t, file); got != want {
+		t.Errorf("pr-threads:\n got %q\nwant %q", got, want)
+	}
+}
+
+// PRThreads reads the threads of each PR an unmerged: line may name, and of no other. If it read a red,
 // conflicting or kept story's PR, or one with no findings file, it would spend reads for nothing; if it
 // skipped a due one, its unmerged: line would never say to merge. Either way this goes red.
 func TestThreadCandidatesAreTheUnmergedLinesPRs(t *testing.T) {

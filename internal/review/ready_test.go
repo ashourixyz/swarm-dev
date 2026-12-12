@@ -197,8 +197,9 @@ func TestAfterPassLeavesAReadyPRAsItIs(t *testing.T) {
 
 // A review bot's thread still unresolved on the PR means its review has not passed. If the pass marks
 // the draft ready all the same, leaves a ready PR as if it passed, names no thread, or reads a failed
-// read of the threads as none, the user could merge a PR with a bot's point still open, and a row goes
-// red. A repo with no review bot has no bot thread: its draft is marked after the one read, as before.
+// read of the threads as none or as a failure to go on past (exit 3, after which the brief hands the PR
+// on and may merge it), the user or the agent could merge a PR with a bot's point still open, and a row
+// goes red. A repo with no review bot has no bot thread: its draft is marked after the one read, as before.
 func TestAfterPassHoldsOnAnOpenBotThread(t *testing.T) {
 	open := threadsTestPage(readyTestHead, false, threadsTestBot, threadsTestPerson)
 	person := threadsTestPage(readyTestHead, false, threadsTestPerson, threadsTestDone)
@@ -211,8 +212,9 @@ func TestAfterPassHoldsOnAnOpenBotThread(t *testing.T) {
 		{"an open bot thread holds a draft", readyTestGh{view: readyTestPR(readyTestHead, true), threads: open}, ReadyNot,
 			"not marked ready: " + readyTestURL + " is left as it is, as a review bot's thread on it is unresolved, so the review has not passed: open review-bot thread: a.go:12: _Potential issue_"},
 		{"and a ready PR", readyTestGh{view: readyTestPR(readyTestHead, false), threads: open}, ReadyNot, ""},
-		{"a failed read is no answer", readyTestGh{view: readyTestPR(readyTestHead, true), threadsErr: "HTTP 502"}, ReadyUnread,
-			readyTestURL + " is left as it is, as its review threads cannot be read: gh api graphql failed (exit 1): HTTP 502"},
+		{"a failed read is no answer, and hands nothing on", readyTestGh{view: readyTestPR(readyTestHead, true), threadsErr: "HTTP 502"}, ReadyNot,
+			"not marked ready: " + readyTestURL + " is left as it is, as its review threads cannot be read, so the review has not passed: gh api graphql failed (exit 1): HTTP 502"},
+		{"and on a ready PR", readyTestGh{view: readyTestPR(readyTestHead, false), threadsErr: "HTTP 502"}, ReadyNot, ""},
 		{"a person's thread and a resolved one do not hold", readyTestGh{view: readyTestPR(readyTestHead, true), threads: person}, ReadyMarked, ""},
 		{"a repo with no review bot passes", readyTestGh{view: readyTestPR(readyTestHead, true)}, ReadyMarked, ""},
 	} {

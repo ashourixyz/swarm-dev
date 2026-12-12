@@ -86,7 +86,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - With `codex = off`, for a repo that already has a review bot, the builder runs no codex and the review agent triages the bot's comments in codex's place.
 - With `builder_codex = off`, the same holds for builders alone: the planning passes still run codex.
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
-- Whatever the codex setting, a round passes only once `swarm.sh _review-threads <PR URL>` prints no open review-bot thread: each one is a finding, and the agent resolves each it logs with `_review-threads --resolve`. `_pr-ready` refuses while one is open.
+- Whatever the codex setting, a round passes only once `swarm.sh _review-threads <PR URL>` prints no open review-bot thread: each one is a finding, and the agent resolves each it logs with `_review-threads --resolve`. `_pr-ready` refuses while one is open or the threads cannot be read.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
 - Before it hands a passed PR on, it marks the draft ready with `swarm.sh _pr-ready <slug> <PR URL>`, which refuses a PR whose findings file is no pass on its head.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).

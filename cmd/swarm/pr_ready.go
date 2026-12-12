@@ -23,8 +23,8 @@ const (
 )
 
 // The exits of _pr-ready beside 0 and exitUsage: the review's form marked nothing, as the findings
-// file is no pass, the PR is not open or a review bot's thread on it is open, so the review hands
-// nothing on (review.ReadyNot); a read of the PR or its threads failed (review.ReadyUnread, at merge only a warning) or gh pr ready did (review.ReadyFailed);
+// file is no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be
+// read, so the review hands nothing on (review.ReadyNot); a read of the PR failed (review.ReadyUnread, at merge only a warning) or gh pr ready did (review.ReadyFailed);
 // merge's form marked a draft, so merge stops (review.ReadyMarked); or either form marked nothing, as
 // the PR's head moved (review.ReadyMoved).
 const (
@@ -48,8 +48,8 @@ func init() {
 // on the PR's head and the PR is an open draft. It prints the step's line on stdout and exits 0 when
 // it marked the PR or left it as it is, prReadyMoved when the PR's head is not the head the file
 // passed, and prReadyNot when the file is missing, unreadable or no pass, the PR is not open, or a
-// review bot's thread on it is unresolved (review_bots names the logins that count as bots beside
-// GitHub's): the brief then hands nothing on. It exits prReadyFailed when the read of the PR or gh pr ready failed,
+// review bot's thread on it is unresolved or its threads cannot be read (bot_logins names the logins
+// that count as bots beside GitHub's): the brief then hands nothing on. It exits prReadyFailed when the read of the PR or gh pr ready failed,
 // after the file passed, its line then a die on stderr. `--merge <head> <PR URL>` is swarm.sh
 // merge's, run once merge's checks have passed on <head>: review.AtMerge marks an open draft at <head>
 // ready, as gh pr merge refuses a draft, and exits prReadyMarked with its line on stdout, which merge

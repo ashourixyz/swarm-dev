@@ -20,7 +20,7 @@ import (
 // the code is a finding from ci, fixed or declined as any finding and logged --reviewer ci.
 type BotGate struct {
 	URL, Head string
-	// Swarm is the brief's swarm.sh, with SWARM_PROJECT, as each call in the brief has it.
+	// Swarm is the brief's swarm.sh, with the project named in front, as each call in the brief has it.
 	Swarm string
 	// OffFor and Off name the setting that turned codex off: who it is off for, and its line.
 	OffFor, Off string
@@ -42,7 +42,7 @@ func (g BotGate) Text() string {
 		"to exit, never a loop of your own:",
 		"`" + g.Swarm + " _bot-review " + g.URL + " " + g.Head + "`",
 		"It reads the PR's reviews every " + poll + " seconds until " + mins + " minutes have passed, and ends",
-		"sooner once a review by a bot (a GitHub bot account, a login ending `[bot]`, or one `review_bots`",
+		"sooner once a review by a bot (a GitHub bot account, a login ending `[bot]`, or one `bot_logins`",
 		"names) is on " + g.Head + ". It never sleeps past that time: only a read of GitHub still running then can",
 		"take it past. It prints `bot review on " + g.Head + ": <the bot>`, or",
 		"`no review bot review on " + g.Head + "` when none came in time. On that line, go on without a review, and",
@@ -67,13 +67,13 @@ func (g BotGate) Text() string {
 // unresolved review threads a bot opened (ThreadsReader), read with Swarm's _review-threads. Each is
 // a finding from ci. The round passes only once none is open, and the review agent resolves each
 // thread it logs as fixed or declined, with a reply (_review-threads --resolve). A read that fails
-// twice stops the review with no pass. swarm is the brief's swarm.sh, with SWARM_PROJECT.
+// twice stops the review with no pass. swarm is the brief's swarm.sh, with the project named in front.
 func ThreadsGate(url, swarm string) string {
 	read := "`" + swarm + " _review-threads " + url + "`"
 	return strings.Join([]string{
 		"Then read the PR's review-bot threads, the last step of that gate, whatever the codex setting:",
 		"run " + read + ". It reads the PR's unresolved inline review threads and",
-		"keeps each one a bot opened (a GitHub bot account, a login ending `[bot]`, or one the `review_bots`",
+		"keeps each one a bot opened (a GitHub bot account, a login ending `[bot]`, or one the `bot_logins`",
 		"setting names); a thread a person opened never holds the pass. It prints",
 		"`no open review-bot thread on " + url + "` and exits 0 when none is open, as in a repo with no review bot.",
 		"Otherwise it exits 1 and prints one line for each, `open review-bot thread: <path>:<line>: <its first",

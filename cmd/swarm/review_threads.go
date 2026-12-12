@@ -10,7 +10,7 @@ package main
 //	_review-gate threads <PR URL> <swarm.sh>          the review brief's text for its last gates
 //
 // A review agent runs the first three, as its brief (bin/lib/build.sh's review_brief, through
-// _review-gate) says; the lead may run the first. Each reads review_bots from the frame.
+// _review-gate) says; the lead may run the first. Each reads bot_logins from the frame.
 
 import (
 	"errors"
@@ -37,7 +37,7 @@ const (
 
 // The settings the entries read.
 const (
-	reviewThreadsBotsKey    = "review_bots"
+	reviewThreadsBotsKey    = "bot_logins"
 	reviewThreadsMinutesKey = "codex_minutes"
 )
 
@@ -63,7 +63,7 @@ func init() {
 	register(reviewThreadsGate, entry{needsFrame: true, run: reviewThreadsGates})
 }
 
-// reviewThreadsReader is the threads reader for c: gh on host, the review_bots setting's logins.
+// reviewThreadsReader is the threads reader for c: gh on host, the bot_logins setting's logins.
 func reviewThreadsReader(c *call, host iface.CodeHost) review.ThreadsReader {
 	return review.ThreadsReader{Host: host, Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}
 }

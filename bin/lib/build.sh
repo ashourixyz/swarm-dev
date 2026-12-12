@@ -1760,7 +1760,7 @@ the PR's head is not $4), go on: review below refuses that head as moved, or tak
 merges of the base to $4. When review takes it, run \`$5 _pr-ready $1 $2\` once more at once, as
 review has recorded that head, and act on it as here. When it exits 1 (\`not
 marked ready:\`, as ${3} is missing or no pass, the PR is not open, or a review bot's thread on it
-is unresolved), hand nothing on: send the
+is unresolved or its threads cannot be read), hand nothing on: send the
 conductor the stop note, as for any other refusal below, naming that line, and stop. When it fails
 (exit 3), run it once more; a second failure goes on too, and your reply says the PR is still a
 draft. Then run \`$5 review $1 --head $4 $2\`,

@@ -209,9 +209,9 @@ story and its epic both list is printed once, under the first item, and left off
 hold names the head it was read at, and each heads pass first reads the head of every PR a hold names,
 story PR or not. Once a pass made after the hold reads the PR at another head (the builder pushed), the
 hold stops counting, and the PR is no longer listed as held until a `swarm.sh merge` reads it again.
-Each heads pass also reads the review threads of each item whose heads are green, and of each reviewed, green open story PR an `unmerged:` line may name, into `.swarm/lead/threads`, with one GraphQL read a PR.
+Each heads pass also reads the review threads of each item whose heads are green, into `.swarm/lead/threads`, and, once it has listed the open story PRs, those of each reviewed, green one an `unmerged:` line may name, into `.swarm/lead/pr-threads`, with one GraphQL read a PR.
 An item whose PR has a review bot's thread unresolved is held for it, whatever else holds it: `merge: <slug> <PR URL>... (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, naming each open thread.
-A bot is a GitHub bot account, a login ending `[bot]`, or a login the `review_bots` setting names, and a thread a person opened holds nothing.
+A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names, and a thread a person opened holds nothing.
 A read of the threads that fails makes the item unread, as a failed read of its CI does ([reference-building.md](reference-building.md#building), § Review bots' threads).
 It also prints `next`'s `idle:` lines: for blocked stories (`idle: <story> waits on <dep> but shares
 no touches part with it and needs nothing from it`) and for ready stories with no build (`idle: <story>

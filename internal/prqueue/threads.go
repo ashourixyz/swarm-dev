@@ -1,10 +1,11 @@
 package prqueue
 
 // threads.go is the heads pass's read of the PRs' open review-bot threads (internal/review's
-// ThreadsReader): those of each review item whose heads read green, and those of each open story PR an
-// unmerged: line may name. Heads writes what it read to the threads file (.swarm/lead/threads), and
-// the queue's lines read that file with no gh call: a merge: line whose PR has an open thread is held
-// (ReviewLines), and so is an unmerged: line's merge (PRLines).
+// ThreadsReader): those of each review item whose heads read green (Heads, into .swarm/lead/threads),
+// and those of each open story PR an unmerged: line may name (PRThreads, into
+// .swarm/lead/pr-threads, once the pass has listed the open PRs). The queue's lines read those files
+// with no gh call: a merge: line whose PR has an open thread is held (ReviewLines), and so is an
+// unmerged: line's merge (PRLines).
 
 import (
 	"strings"
@@ -142,9 +143,9 @@ func threadsHeld(st iface.Store, path, slug, prs string) string {
 	return reviewMerge + slug + prs + " (held: " + why + reviewWhySep + "exit: " + threadsExitMerge + ")"
 }
 
-// ThreadCandidates is the URLs of the rows StoryPRRows gives for prs, the last heads pass's LEAD_PRS,
-// that an unmerged: line may name: a MERGEABLE, green PR of a story not kept that has a findings file
-// under project. Heads reads their threads, so PRLines can hold their merge with no gh call.
+// ThreadCandidates is the URLs of the rows StoryPRRows gives for prs, the heads pass's LEAD_PRS, that
+// an unmerged: line may name: a MERGEABLE, green PR of a story not kept that has a findings file
+// under project. PRThreads reads their threads, so PRLines can hold their merge with no gh call.
 func ThreadCandidates(st iface.Store, project string, stories []PRStory, prs, kinds string) []string {
 	var out []string
 	for _, row := range StoryPRRows(stories, prs, kinds) {
@@ -158,10 +159,32 @@ func ThreadCandidates(st iface.Store, project string, stories []PRStory, prs, ki
 	return out
 }
 
+// PRThreadsDeps is what PRThreads works through: the store, the read, the PRs to read (ThreadCandidates
+// over the LEAD_PRS the pass has just written) and the file to write, .swarm/lead/pr-threads.
+type PRThreadsDeps struct {
+	Store      iface.Store
+	Read       ThreadsRead
+	Candidates []string
+	File       string
+}
+
+// PRThreads reads each candidate's review threads once and writes the file, one line a PR as Heads
+// writes the threads file, through a file beside it renamed over it. A read that fails gives the PR an
+// unread line, which PRLines reads as no read at its head; the write's error is returned, with the
+// file as the last pass left it.
+func PRThreads(d PRThreadsDeps) error {
+	p := &threadsPass{read: d.Read, got: map[string]threadsLine{}}
+	p.of(d.Candidates)
+	if err := d.Store.WriteFile(d.File+headsTmpSuffix, []byte(p.text())); err != nil {
+		return err
+	}
+	return d.Store.Rename(d.File+headsTmpSuffix, d.File)
+}
+
 // threadsStep is what an unmerged: line's exit asks before its merge, for PR url at head, by the
 // threads file at path: "" when a read at that head found no open review-bot thread, the threads to
 // fix or answer when it found some, and a read of them when the file has none at that head (a head
-// the last pass did not read, or a read that failed).
+// the last pass did not read, or a read that failed), and that file is the one PRThreads writes.
 func threadsStep(st iface.Store, path, url, head string) string {
 	l, ok := threadsFile(st, path)[url]
 	switch {

@@ -5457,6 +5457,9 @@ lead_wake() {
     # When the pass started, for restack_lines: a head it read is no newer than that.
     prs_start="$(date +%s)"
     open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
+    # The review-bot threads of each open story PR an unmerged: line may name, for pr_lines (the binary's
+    # _lead-pr-threads); a pass that cannot write them leaves the last pass's, and the poll goes on.
+    binary_run _lead-pr-threads --wait "${LEAD_PRS_WAIT}" || true
     # The open story PRs the merge queue dropped, for queue_dropped_lines, over the repos open_story_prs listed.
     queue_dropped_read
     # Each base's head and its CI, for main_red_lines, over the repos open_story_prs has just resolved.

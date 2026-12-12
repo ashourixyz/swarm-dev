@@ -97,7 +97,7 @@ func (h threadsTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 }
 
 // threadsTestOpen reads threadsTestURL's open review-bot threads through a stub that answers with
-// pages, review_bots set to bots, and gives what it read and the gh calls it made.
+// pages, bot_logins set to bots, and gives what it read and the gh calls it made.
 func threadsTestOpen(t *testing.T, bots []string, pages ...string) (Threads, error, []string) {
 	t.Helper()
 	var calls []string
@@ -127,7 +127,7 @@ func TestThreadsHoldOnlyAnOpenBotThread(t *testing.T) {
 		{"resolved threads pass", []threadsTestNode{threadsTestDone}, nil, ""},
 		{"a PR with no threads passes", nil, nil, ""},
 		{"an unresolved thread a person opened does not hold", []threadsTestNode{threadsTestPerson}, nil, ""},
-		{"a login review_bots names holds", []threadsTestNode{threadsTestPerson}, []string{"Alice"}, "open review-bot thread: b.go:3: Why this name?"},
+		{"a login bot_logins names holds", []threadsTestNode{threadsTestPerson}, []string{"Alice"}, "open review-bot thread: b.go:3: Why this name?"},
 		{"a login ending [bot] holds", []threadsTestNode{{id: "T4", path: "d.go", line: 1, login: "ci[bot]", kind: "User", body: "x"}}, nil, "open review-bot thread: d.go:1: x"},
 		{"each open one is named", []threadsTestNode{threadsTestBot, threadsTestPerson, threadsTestDone, {id: "T5", path: "e.go", login: "copilot", kind: "Bot", body: "y"}}, nil,
 			"open review-bot threads: a.go:12: _Potential issue_; e.go: y"},

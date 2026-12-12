@@ -230,7 +230,7 @@ func TestLeadHeadsPassEntry(t *testing.T) {
 }
 
 // If the heads pass stopped reading a green item's review threads through gh, or stopped counting a
-// login review_bots names as a bot's, the merge: line of a PR with that bot's thread open would wake the
+// login bot_logins names as a bot's, the merge: line of a PR with that bot's thread open would wake the
 // lead as ready to merge: its verdict would be green and the threads file would not name the thread,
 // and this goes red.
 func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
@@ -252,6 +252,29 @@ func TestLeadHeadsPassHoldsAnOpenBotThread(t *testing.T) {
 	}
 	if got := w.read(w.ghLog); !strings.Contains(got, "api graphql\n") {
 		t.Errorf("gh calls %q read no threads", got)
+	}
+}
+
+// If _lead-pr-threads stopped reading the threads of a reviewed, green, mergeable story PR in LEAD_PRS,
+// or wrote them anywhere but the file _pr-lines reads, that PR's unmerged: line would never say to
+// merge it, or never hold for its open thread, and this goes red.
+func TestLeadPRThreadsEntry(t *testing.T) {
+	w := leadHeadsTestNew(t)
+	w.write(w.project+"/docs/stories/s.md", "---\nkind: code\nstatus: ready\n---\n\n# s\n")
+	if err := os.MkdirAll(w.project+"/.swarm/reviews", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	w.write(w.project+"/.swarm/reviews/s.md", "head: "+leadHeadsTestHead+"\n")
+	w.write(w.lead("prs"), "= . o/r\n+ o/r s "+leadHeadsTestURL+" "+leadHeadsTestHead+" MERGEABLE green 1700000000\n")
+	w.write(w.fx+"/rows/s.md", "")
+	if code, out, errs := w.run("", "_lead-pr-threads", "--wait", "5"); code != 0 || out != "" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+	if got, want := w.read(w.lead("pr-threads")), leadHeadsTestURL+" "+leadHeadsTestHead+" none\n"; got != want {
+		t.Errorf("pr-threads = %q, want %q", got, want)
+	}
+	if code, _, _ := w.run("", "_lead-pr-threads"); code != exitUsage {
+		t.Errorf("no --wait: exit %d, want %d", code, exitUsage)
 	}
 }
 

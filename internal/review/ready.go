@@ -115,8 +115,9 @@ const (
 	ReadyMarked ReadyDone = iota
 	// ReadyLeft: the PR was left as it is, as it is not a draft (at merge, not an open draft).
 	ReadyLeft
-	// ReadyNot: the review's step marked nothing, as the findings file is no pass or the PR is not
-	// open, so the review has nothing to hand on.
+	// ReadyNot: the review's step marked nothing, as the findings file is no pass, the PR is not open,
+	// or a review bot's thread on it is open or its threads cannot be read, so the review has nothing to
+	// hand on.
 	ReadyNot
 	// ReadyMoved: nothing was marked, as the PR's head is not the head the review passed (or, at merge,
 	// the head merge checked): a push nobody reviewed.
@@ -139,7 +140,7 @@ type ReadyReview struct {
 	Slug, Rel, Text string
 	Found           bool
 	Carried         map[string]string
-	// Bots is the review_bots setting's logins, which count as review bots beside GitHub's (IsBot).
+	// Bots is the bot_logins setting's logins, which count as review bots beside GitHub's (IsBot).
 	Bots []string
 }
 
@@ -172,8 +173,8 @@ func readyCarries(carried map[string]string, head, passed string) bool {
 // It marks url ready for review only when rv is a pass with nothing to fix (ReadyPassed), url is open,
 // its head is the head rv passed or one made from it by merging the base in (readyCarries; a push
 // since the pass is a head nobody reviewed), no review thread a bot opened is unresolved on it
-// (ThreadsReader; such a thread holds the pass, and a read of them that fails marks nothing) and it is
-// a draft. It leaves a PR that is not a draft as it is. It reads url only once rv passes, and gives
+// (ThreadsReader; such a thread holds the pass, and so does a read of them that fails: either is
+// ReadyNot, so the review hands nothing on) and it is a draft. It leaves a PR that is not a draft as it is. It reads url only once rv passes, and gives
 // what it did and the one line that says so,
 // which names the head it marked in full. gh pr ready takes no head to pin, so a push in the moment
 // between the read and the mark is not seen; review --head, run next, refuses that head.
@@ -198,7 +199,9 @@ func AfterPass(host iface.CodeHost, rv ReadyReview, url string) (ReadyDone, stri
 	threads, err := ThreadsReader{Host: host, Bound: ReadyBound, Bots: rv.Bots}.Open(url)
 	switch {
 	case err != nil:
-		return ReadyUnread, url + " is left as it is, as its review threads cannot be read: " + err.Error()
+		// No answer is no pass: going on would hand on, and under merge = agent merge, a PR whose bot
+		// thread no read has ruled out, as neither review nor merge reads the threads.
+		return ReadyNot, readyNotMarked + url + " is left as it is, as its review threads cannot be read, so the review has not passed: " + err.Error()
 	case len(threads.Open) > 0:
 		return ReadyNot, readyNotMarked + url + " is left as it is, as a review bot's thread on it is unresolved, so the review has not passed: " +
 			ThreadsWhy(threads.Open)

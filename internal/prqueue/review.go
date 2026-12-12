@@ -97,12 +97,9 @@ type ReviewDeps struct {
 	// Seen and Verdicts are the lead's files: LEAD_SEEN and LEAD_HEADS.
 	Seen, Verdicts string
 	// Threads reads a PR's open review-bot threads, which Heads needs: it reads them for each item
-	// whose heads are green, and for each of Candidates. ThreadsFile is the file it writes them to,
-	// which ReviewLines and PRLines read.
+	// whose heads are green. ThreadsFile is the file it writes them to, which ReviewLines reads.
 	Threads     ThreadsRead
 	ThreadsFile string
-	// Candidates is the open story PRs an unmerged: line may name (ThreadCandidates).
-	Candidates func() []string
 }
 
 // ReviewItems is lead_review_items: waiting_on_user's review items as the lead's queue weighs them.
@@ -315,9 +312,8 @@ func reviewVerdict(code int) string {
 // The green file then holds this pass's green heads, the first for each PR, and of its own lines those
 // of a PR this pass did not reach that is still in review. A green item's PRs then have their review
 // threads read (Threads): one with an unresolved thread a bot opened makes its verdict ReviewThreads,
-// and a read that fails makes it ReviewUnread. So are those of each of Candidates, the open story PRs
-// an unmerged: line may name, and every PR's read goes to the threads file, one line each. The
-// verdicts, green and threads files are written through a file beside each, renamed over it.
+// and a read that fails makes it ReviewUnread. Every PR's read goes to the threads file, one line
+// each. The verdicts, green and threads files are written through a file beside each, renamed over it.
 // HeldHeads' error is dropped, as bash drops it; an error from Holds, ReviewItems or MergeShown, or no
 // Threads, is returned with no file written, so the last good pass's stand, and a write's error is
 // returned.
@@ -376,9 +372,6 @@ func Heads(d ReviewDeps, holdURLs []string) error {
 		if tag != ReviewTagPlain && HeadWakes(d, v, shown) {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
-	}
-	if d.Candidates != nil {
-		threads.of(d.Candidates())
 	}
 	if err := reviewReplace(d, d.Verdicts, headsNewSuffix, verdicts.String()); err != nil {
 		return err

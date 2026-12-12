@@ -62,7 +62,7 @@ func TestBotWaitEndsOnABotReviewOfTheHead(t *testing.T) {
 		reads   int
 	}{
 		{"a bot's review ends it at once", 0, []string{bot}, BotReviewed, "bot review on " + threadsTestHead + ": coderabbitai[bot]", 1},
-		{"a login review_bots names counts", 0, []string{"reviewer\tUser\t" + threadsTestHead + "\n"}, BotReviewed, "bot review on " + threadsTestHead + ": reviewer", 1},
+		{"a login bot_logins names counts", 0, []string{"reviewer\tUser\t" + threadsTestHead + "\n"}, BotReviewed, "bot review on " + threadsTestHead + ": reviewer", 1},
 		{"another head's and a person's do not", 0, []string{other}, BotNone, "no review bot review on " + threadsTestHead, 20},
 		{"one that comes later ends it then", 0, []string{other, other, bot}, BotReviewed, "bot review on " + threadsTestHead + ": coderabbitai[bot]", 3},
 		{"every read failing is no answer", 0, []string{"fail"}, BotUnread, "could not read the reviews of " + threadsTestHead, 20},

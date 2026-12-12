@@ -201,7 +201,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh codex-review` is unchanged: its `codex exec review` never searches (reference-building.md § Building).
   A value other than `live` or `off` is refused, naming the file and line
 - `fallback_reviewer` (default empty): a model such as `sonnet`. When codex reports a usage limit, or a rate limit that its one retry did not clear (or left no time to retry), or cannot reach its provider, or times out, `codex-review` starts a review agent on it in codex's place (role `review-fallback`), waits for its findings and prints them in codex's form. Empty keeps `codex skipped: usage limit` (or `rate limit`, `unreachable` or `timed out after <N> min`). § Building has the details
-- `review_bots` (default empty): logins, separated by commas, that count as a review bot beside GitHub's bot accounts and logins ending `[bot]`, such as a machine user a team runs its reviews from.
+- `bot_logins` (default empty): logins, separated by commas, that count as a review bot beside GitHub's bot accounts and logins ending `[bot]`, such as a machine user a team runs its reviews from.
   A review pass, and `wait --lead`'s `merge:` and `unmerged:` lines, wait while a thread a bot opened on the PR is unresolved (reference-building.md § Review bots' threads).
   A value that is not logins (letters, digits and `-`, a bot's with its `[bot]`) separated by commas or blanks is refused, naming the file and line
 - `lead` (default `off`): nothing reads it since the terminal dashboard was deleted. A config that sets it still loads, with no warning, until a release removes the key.
