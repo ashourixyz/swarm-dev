@@ -7,7 +7,7 @@
 # `claude agents --json`, and poll-ls.sh around poll.sh, which masks and prints .swarm/restack/. Each runs
 # one `swarm.sh wait --lead 0` poll, or two with a change between them, so the lines a poll prints, the seen
 # file it leaves and the files it writes under .swarm/ are compared between two trees. Every time a fixture
-# seeds is fixed, so the two trees read the same, but for the findings tells stuck_lines times: an ISO stamp,
+# seeds is fixed, so the two trees read the same, but for the findings tells the stuck: lines time: an ISO stamp,
 # which diff_run.sh masks. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob;
 # its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -18,7 +18,7 @@ LS_SLUG=ls-s
 LS_EARLY=2026-09-01T00:00:00Z
 # LS_COMMIT: when each sign-blocked: builder's worktree was last committed, the time its incident names.
 LS_COMMIT=2026-12-01T00:00:00Z
-# LS_HANG: how long the claude stub sleeps once told to hang, past stuck_lines' 10 s bound on its read.
+# LS_HANG: how long the claude stub sleeps once told to hang, past the stuck: lines' 10 s bound on its read.
 LS_HANG=20
 
 # ls_project — lp_project's project (merge = human), with ls_herdr_stub's herdr, ls_claude_stub's claude,
@@ -120,7 +120,7 @@ ls_stuck() {
 # replace, so each fixture that must not see the builder stuck prints the line that shows it.
 ls_not_stuck() { ls_stuck CONFLICTING - "${1:-idle}"; ls_tell "$(ls_ago 5400)"; }
 
-# --- stuck: lines (stuck_lines).
+# --- stuck: lines (cmd/swarm/lead_stuck.go's leadStuckRun).
 
 # An idle builder whose findings tell is 60.5 minutes old, past SWARM_STUCK_MINUTES (60) by half a minute, on
 # a head first seen before it: its stuck: line for findings. A minutes check one minute off reads it as not due.

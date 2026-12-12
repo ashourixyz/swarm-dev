@@ -109,7 +109,6 @@ qb_project() {
     '  "_lead-reads review-pass") shift 2; while [ $# -ge 2 ]; do printf "review-pass\t%s\t%s\t1\n" "$1" "$2"; shift 2; done; exit 0 ;;' \
     '  "_lead-reads ci-data") while IFS= read -r l; do printf "ci-data\t%s\n" "${l}"; done; exit 0 ;;' \
     '  "_lead-reads upgrade") exit 0 ;;' \
-    '  "_stuck-lines --agents-ok") exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"
   # A read of every process prints none, never the machine's own, where another test's swarm.sh merge may run.

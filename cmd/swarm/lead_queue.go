@@ -134,7 +134,9 @@ func leadQueueParse(args []string) (leadQueueArgs, error) {
 	if len(args) < leadQueuePositional {
 		return a, errors.New(usage)
 	}
-	a.listedArg, a.prsAt, a.own, a.asks, a.perReview = args[0], args[1], args[2], args[3], args[4]
+	for i, v := range []*string{&a.listedArg, &a.prsAt, &a.own, &a.asks, &a.perReview} {
+		*v = args[i]
+	}
 	flags := map[string]*string{leadPlansGraceFlag: &a.grace, leadQueueRedPick: &a.pick, leadQueueRedMains: &a.reds}
 	seen := map[string]bool{}
 	rest := args[leadQueuePositional:]
@@ -360,9 +362,13 @@ func (r *leadQueueRun) plans() ([]string, int) {
 	return r.entry(leadPlansPlans, r.agents(), nil, leadPlansGraceFlag, r.a.grace)
 }
 
-// stuck is stuck_lines: leadStuckRun over the poll's list, with next's wiring of its own, as the
-// _stuck-lines entry runs it. A run that fails says why on stderr as that entry's die does, and gives 1.
+// stuck is stuck_lines: none with no PR list from the heads pass (an empty or missing LEAD_PRS, as the
+// wrapper's [[ -s ]] tested it), else leadStuckRun over the poll's list, with next's wiring of its own, as
+// the _stuck-lines entry runs it. A run that fails says why on stderr as that entry's die does, and gives 1.
 func (r *leadQueueRun) stuck() (leadagents.Stuck, int) {
+	if info, err := r.c.store.Stat(r.c.frame.project + leadLinesDir + leadLinesPRsFile); err != nil || info.Size() == 0 {
+		return leadagents.Stuck{}, 0
+	}
 	w, err := leadPlansWire(r.c)
 	if err != nil {
 		return leadagents.Stuck{}, r.c.die(1, leadStuckEntry+": "+err.Error())

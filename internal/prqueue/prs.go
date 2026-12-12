@@ -172,8 +172,8 @@ func StoryPRRows(stories []PRStory, prs, kinds string) []string {
 }
 
 // PRLinesInput is what PRLines reads. PRs and Seen are the paths of LEAD_PRS and LEAD_SEEN, and a
-// story's findings file is <Project>/.swarm/reviews/<slug>.md. Stuck is STUCK_PRS, the PR URLs
-// stuck_lines named this poll. QueueMinutes is the queue_minutes setting and Now the poll's time, in
+// story's findings file is <Project>/.swarm/reviews/<slug>.md. Stuck is bash's STUCK_PRS, the PR URLs
+// the stuck: lines named this poll. QueueMinutes is the queue_minutes setting and Now the poll's time, in
 // Unix seconds. ReviewPass is review_pass <slug> <head>, and ReviewItems lead_review_items' lines.
 // Threads is the file the last heads pass wrote with PRThreads, which says whether a PR has an open
 // review-bot thread at its head.
@@ -242,7 +242,7 @@ func PRLines(in PRLinesInput) []string {
 			out = append(out, p.seenWith(prsUnmerged+" "+slug+" "+url+",", prsConflict+" "+slug+" "+url+",")...)
 			continue
 		}
-		// A PR stuck_lines named this poll has its stuck: line in place of this one.
+		// A PR the stuck: lines named this poll has its stuck: line in place of this one.
 		if mg == prsConflicting && !strings.Contains(stuck, " "+url+" ") {
 			out = append(out, prsConflict+" "+slug+" "+url+", exit: tell its builder to merge the base in")
 		}

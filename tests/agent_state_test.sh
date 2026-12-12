@@ -49,7 +49,6 @@ resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks 
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
 question_waits  status's question: rows: herdr's blocked, idle or done in status's one list says the agent is still stopped in that pane; the session log (prompt_lines' key, from _stuck-rows) decides it did no work since
 prompt_wanted   wait --lead's skip of prompt_lines: herdr's blocked, idle or done on this project's panes says whether to look at all
-stuck_lines     wait --lead's stuck: lines: read_state's herdr fallback over the poll's one list, for a builder no session answers for (codex, or no session recorded)
 next_bridge_reads the _next-reads arm's report kind: agent_field's agent_status any over the one list next read, a name check for the binary's next (does any project's agent hold the name), never an agent's state
 "
 # Allowed anywhere, with no list entry:

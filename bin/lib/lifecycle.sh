@@ -3381,116 +3381,24 @@ restack_children() {
   done
 }
 
-# restack_lines — `restack: <child> <PR URL> (parent <p> merged), exit: ...` for each `lead` line in
-# RESTACK_DIR (restack_children) with no `pushed` line for the same parent PR, while the child's PR is on the
-# head it had then: the last heads pass's LEAD_PRS reads it, so a poll makes no gh call, and a PR that pass did
-# not list keeps its line. A pass that lists the PR on a new head, and started after the lead line was written
-# (LEAD_PRS_AT past its epoch), appends a `pushed` line, so a later pass that cannot read the PR does not
-# bring it back; a head an older pass read says nothing about a push since. Lines are only appended, never
-# rewritten, so a reconcile appending beside a poll loses none. A file whose story is off the board or done
-# goes, so a later story with its slug starts with none. The binary's _restack-lines entry prints them
-# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/restack.go's RestackLines), given
-# LEAD_PRS_AT. With no file in RESTACK_DIR it starts no process, as on most polls.
-# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
+# lead_queue — one line per item waiting on the lead, as wait --lead prints it: the binary's _lead-queue
+# (cmd/swarm/lead_queue.go), which runs each producer in-process. In order: `held: <slug> (<cause>)` for a
+# story with held_for:, `escalated: <slug>` for any other escalated one, the review items' `kept:` and
+# `merge:` lines (_review-lines, from the verdicts the last heads pass wrote), next's idle: lines, the
+# no-agent:, step-up failed: and no-review: lines (_no-agent-lines record, which writes a `no-agent <slug>`
+# events.tsv line and starts again a review agent whose start was cut short), the stopped:, review-idle:,
+# planned:, plan-missing: and plan-stalled: lines, the stuck: lines, the conflict: and unmerged: lines of
+# the open story PRs the last heads pass read (open_story_prs), the queue-dropped:, restack: and main-red:
+# lines, then the reported:, sign-blocked: and unpushed: lines. wait --lead adds the unsent brief: and
+# prompt: lines after it. The order, and which failed read fails the queue, are
+# internal/leadagents/queue.go's Queue: the holds read twice, the second time saying why; a held_for:
+# read; and each entry that fails, except the idle check, which warns and keeps the idle: lines LEAD_SEEN
+# has, and the no-agent check, which wakes no one when it could not check. It calls no gh. It hands the
+# entry the poll's herdr list (lead_agents), which lead_wake has read just before, and reads main_red's
+# pick and red_mains' rows first, for the main-red: lines: nothing before them in the queue writes a
+# main-red or main-green line or a board file. It fails with the entry's status, so lead_wake keeps
 # LEAD_SEEN as the last good poll left it.
-restack_lines() {
-  # The folder's name stays literal, quoted outside the glob, so a checkout path holding [ or * still
-  # finds its files.
-  set -- "${RESTACK_DIR}"/*
-  [[ -e "$1" ]] || return 0
-  binary_run _restack-lines "${LEAD_PRS_AT}" || exit
-}
-
-# lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
-# for a story with held_for:, `escalated: <slug>` for any other escalated one, then the binary's
-# _review-lines: a `kept:` line for a story a close kept, and `merge: <slug> <PR URL>...` for a review item
-# whose verdict in .swarm/lead/heads, the last heads pass's (lead_heads), wakes the lead (green, or unread
-# while LEAD_SEEN has the line), with ` (held: changes <path>; exit: the user merges it)` after the URLs
-# of a row held for a protected path, or its dropped-lines why and exit after those of a row held for
-# dropped base lines, and less any held PR an earlier line reported. It reads the holds once
-# (protected_holds) for its rows and its lines. Then, from no_agent_lines record: `step-up
-# failed: <slug>, exit: swarm.sh step-up --resume <slug>` for a ready story whose step-up stopped
-# after closing its builder, `no-agent: <slug>, exit: <exit>` for a started story no agent works
-# on, and `no-review: <slug> <pr>, exit: ...` for one whose review agent never started or went. Those read the poll's herdr list (lead_agents) and one ps, and write a `no-agent <slug>`
-# events.tsv line for a story whose missing agent no event explains yet, and start again a review agent
-# whose start was cut short with tries left (review_restart). Then stop_lines' `stopped: <slug>
-# (<note>), exit: ...` for a review agent's stop note no running conductor has, off the same list, review_idle_lines'
-# `review-idle: <slug> ...` for a review agent idle past stall_minutes with no review file, and plan_lines'
-# `planned: <epic> (<names> done), exit: ...` for a plan swarm whose agents have all written their output and
-# `plan-missing: <epic> <name> ended without its output, exit: ...` for one of its agents that ended without it,
-# and `plan-stalled: <epic> <name> (output unchanged <N> min, working), exit: ...` for one that wrote nothing for that long. wait --lead adds `unsent brief:
-# <stem>, exit: <exit>` lines (unsent_lines) after its resend pass, which writes their .unsent markers,
-# then `prompt: <agent> (<kind>), exit: <exit>` lines (prompt_lines). Before those, after no_agent_lines',
-# come pr_lines' `conflict:` and `unmerged:` lines, from the file the last heads pass wrote (open_story_prs),
-# with stuck_lines' just before them, queue_dropped_lines' `queue-dropped:` lines and restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
-# last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
-# lines last.
-# It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read,
-# or _review-lines fails. It never calls gh. _review-lines drops
-# from .swarm/lead/heads the verdict of an item no longer in review, so a review item that entered review, or
-# came back to it, since the last pass waits for the next. next's idle: lines (idle_warned) come before
-# no_agent_lines', read afresh each poll, so one goes once its dependency is in review or done; a poll
-# whose check fails keeps the ones the last poll saw.
-# It fails with the entry's status, too, when pr_lines' or main_red_lines' binary entry fails.
-# So it does when stop_lines' or plan_lines' binary entry fails.
-lead_queue() {
-  local f held holds
-  # A read that fails (a state file or story file that cannot be read, whose die ends only its $(...))
-  # fails the queue with its status, so lead_wake keeps LEAD_SEEN as the last good read left it. The holds
-  # are read twice before that: a merge's reconcile can remove a state file between protected_holds' list
-  # and its awk, and the second read, listing the board again, skips a file that is gone. Only the second says why.
-  holds="$(protected_holds 2>/dev/null)" || holds="$(protected_holds)" || return
-  while IFS= read -r f; do
-    held="$(get_fm "${f}" held_for)" || return
-    if [[ -n "${held}" ]]; then echo "held: $(basename "${f}" .md) (${held})"
-    elif is_escalated "${f}"; then echo "escalated: $(basename "${f}" .md)"; fi
-  done < <(board stories)
-  # The review items' kept: and merge: lines, from the verdicts the last heads pass wrote (the binary's
-  # _review-lines), over the holds read here.
-  binary_run _review-lines <<< "${holds}" || return
-  # Advisory, as in next: a failed check warns on stderr, one line per poll, and keeps the idle: lines
-  # the last poll saw (LEAD_SEEN), so the queue does not lose them and the next good poll wakes no one again.
-  idle_warned "the idle: lines the last poll saw stand" || grep '^idle: ' "${LEAD_SEEN}" 2>/dev/null || true
-  # A list it could not check (2) wakes no one; the other lines above still do.
-  no_agent_lines record || true
-  stop_lines || return
-  review_idle_lines
-  plan_lines || return
-  stuck_lines
-  # A binary entry that fails fails the queue with its status, as a die in its bash did.
-  pr_lines || return
-  queue_dropped_lines
-  restack_lines
-  main_red_lines || return
-  reported_lines
-  sign_blocked_lines
-  unpushed_lines
-}
-
-# STUCK_PRS: the PR URLs stuck_lines named this poll, for pr_lines.
-STUCK_PRS=""
-
-# stuck_lines — `stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume
-# <file>` for an open story PR whose builder sits idle on a pending item, N being the threshold in minutes
-# that the entry reads from the environment (60 by default). The binary's _stuck-lines entry prints them
-# (cmd/swarm/lead_stuck.go; the rules, and what counts as pending and as idle, are internal/leadagents/stuck.go's
-# StuckLines), given the poll's herdr list on stdin and --agents-ok when the poll read one, none when it did not.
-# It reads that list first (lead_agents) when the poll has not. It sets STUCK_PRS to each line's PR URL, its
-# third field. With no PR list from the heads pass it prints nothing and starts no process. An entry that fails
-# ends the shell stuck_lines runs in with the entry's status, as a die there does: its one caller, lead_queue,
-# runs in lead_wake's $(...), so wait --lead keeps LEAD_SEEN as the last good poll left it.
-stuck_lines() {
-  local out rc=0 l u
-  STUCK_PRS=""
-  [[ -s "${LEAD_PRS}" ]] || return 0
-  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  if [[ -n "${LEAD_AGENTS_OK}" ]]; then out="$(binary_run _stuck-lines --agents-ok <<< "${LEAD_AGENTS}")" || rc=$?
-  else out="$(binary_run _stuck-lines < /dev/null)" || rc=$?; fi
-  [[ ${rc} -eq 0 ]] || exit "${rc}"
-  [[ -n "${out}" ]] || return 0
-  while IFS= read -r l; do read -r _ _ u _ <<< "${l}"; STUCK_PRS+=" ${u}"; done <<< "${out}"
-  printf '%s\n' "${out}"
-}
+lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$(own_panes)" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" --start-grace "${PLAN_START_GRACE}" --main-red-pick "$(main_red)" --red-mains "$(red_mains)" <<< "${LEAD_AGENTS}"; }
 
 # main_red_fix — for each base head the last heads pass read red (LEAD_BASES) that no main-red covers (key_reds
 # live: none logged, or one a main-green has cleared), start `swarm.sh _fix-main <repo> <base> <sha>`
@@ -3746,143 +3654,6 @@ main_red_run() {
   # shellcheck disable=SC2034 # fix_main, in merge.sh, reads both
   MERGE_TARGET="" FIX_MAIN_REPO="$1"
   fix_main "${LEAD_NWO}" "$3" "$2" "${out%%$'\n'*}"
-}
-
-# reported_lines — `reported: <epic> (<n> stories still an agent's), exit: swarm.sh conduct <epic>` for each
-# conductor report on disk (conductor_report) while its group still has agent work (agent_work_left), n being
-# how many stories it counts. start_conductor removes an earlier run's report, so the one on disk is the
-# newest run's. conduct-backlog.report.md is the backlog's (-), with exit `swarm.sh conduct --backlog`.
-# Reports pile up until a new conduct, so one read of the stories' epic: lines skips a report whose group no
-# story names before agent_work_left's walk; any fix-main story turns the skip off, as it counts for the group
-# whose conductor started it. No herdr or gh call. The binary's _reported-lines entry prints them
-# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/reported.go's ReportedLines). With no
-# report on disk it starts no process, as on most polls.
-# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
-# LEAD_SEEN as the last good poll left it.
-reported_lines() {
-  # The project's path stays literal, quoted outside the glob, so a checkout path holding [ or * still
-  # finds its reports. The Go gives no line either when the first report is no file.
-  set -- "${PROJECT_DIR}"/.swarm/conduct-*.report.md
-  [[ -f "$1" ]] || return 0
-  binary_run _reported-lines || exit
-}
-
-# SIGN_STATUS_WAIT: how many seconds each of unpushed_lines' git reads of one builder's worktree may take, as
-# each of the sign-blocked: line's may (internal/leadagents/sign.go's signStatusWait).
-SIGN_STATUS_WAIT=10
-
-# sign_blocked_lines — `sign-blocked: <slug>, <slug> (their signing key is locked; unsigned work in their
-# worktrees), exit: unlock your signing key in your shell (gpg-agent or ssh-agent), then swarm.sh tell
-# <slug> resume <file> for each`, one line for every builder that cannot sign its work: its newest
-# sign-blocked or sign-clear incident in events.tsv (sign_held's, which the conductors' wait --stall
-# writes) is a sign-blocked one, it still runs in a pane of the poll's herdr list (LEAD_AGENTS), its
-# worktree still holds uncommitted work (git status --porcelain), and its last commit is still the one
-# the incident names (sign_held's `unsigned work since <time>`): a builder that committed since has signed,
-# and no probe logs sign-clear for a builder that is not stalled. Each git read runs with
-# GIT_OPTIONAL_LOCKS=0, so one cut off after 10 seconds (sign.go's signStatusWait) leaves no index.lock to
-# fail the builder's next commit. A read that fails or is cut off says nothing: the builder stays on the
-# line when the line in LEAD_SEEN names it, and is left off otherwise. A worktree that is gone drops it.
-# The slugs are sorted, so the line reads the same each poll for LEAD_SEEN. It asks no signer: the line
-# comes once a builder's stall check has run, so up to stall_minutes late. A poll with no herdr list keeps
-# the sign-blocked: line LEAD_SEEN has. The binary's _sign-blocked-lines entry prints it
-# (cmd/swarm/lead_agent_lines.go; the rules are internal/leadagents/sign.go's SignBlockedLines), given the
-# poll's herdr list on stdin, none when the poll has none. With no events.tsv it starts no process.
-# A failed entry ends lead_queue's subshell (lead_wake's $(lead_queue)) with its status, so wait --lead keeps
-# LEAD_SEEN as the last good poll left it.
-sign_blocked_lines() {
-  [[ -f "${EVENTS_LOG}" ]] || return 0
-  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  if [[ -n "${LEAD_AGENTS_OK}" ]]; then binary_run _sign-blocked-lines <<< "${LEAD_AGENTS}"
-  else binary_run _sign-blocked-lines < /dev/null; fi || exit
-}
-
-# REFSPEC_MAPS_AWK: an awk program over a remote's fetch refspecs, one per line, that exits 0 when they map the
-# branch ref b to the ref r as git's fetch and push do: a spec src:dst (a leading + dropped) whose src is b, dst
-# then r, or whose src and dst each hold one *, the part of b the * covers put in dst's place; a ^src spec that
-# matches b excludes it, whatever maps it.
-# shellcheck disable=SC2016 # an awk program: its $ is awk's
-REFSPEC_MAPS_AWK='
-  function hit(src, dst,   p, q, pre, suf, mid) {
-    if (!(p = index(src, "*"))) return src == b ? dst : ""
-    pre = substr(src, 1, p - 1); suf = substr(src, p + 1)
-    if (length(b) < length(pre) + length(suf) || substr(b, 1, length(pre)) != pre || substr(b, length(b) - length(suf) + 1) != suf) return ""
-    mid = substr(b, length(pre) + 1, length(b) - length(pre) - length(suf))
-    return (q = index(dst, "*")) ? substr(dst, 1, q - 1) mid substr(dst, q + 1) : ""
-  }
-  { sub(/^[+]/, "") }
-  /^\^/ { if (hit(substr($0, 2), substr($0, 2)) == b) no = 1; next }
-  (i = index($0, ":")) && hit(substr($0, 1, i - 1), substr($0, i + 1)) == r { f = 1 }
-  END { exit !(f && !no) }'
-
-# unpushed_lines — `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> &&
-# swarm.sh tell <slug> nudge <file>, in the background` (the lead's nudge form: it waits for the builder's turn to end) for a builder that sits on work it has not pushed after a clean codex round, as one sat on a slow local
-# test run. N is queue_minutes, never the minutes that passed, so the line reads the same on every poll and wakes
-# the lead once (LEAD_SEEN dedupes whole lines, as stuck_lines' does). The story's last codex-review line in
-# events.tsv (slug=, the story a builder's brief runs codex-review for) says codex or the fallback reviewed
-# (codex=reviewed or fallback) with findings=0 (codex_end's count), queue_minutes or more ago; a line logged
-# before findings= was, or with findings=-, is no clean round. Its story is on the board, ready or in review and
-# one an agent builds (agent_kind), and its builder still runs in a pane of the poll's herdr list (LEAD_AGENTS),
-# so the tell can reach it (under agent_name's form of the slug). Its worktree has work origin lacks: a change
-# git status lists (new files too, whatever status.showUntrackedFiles says), or commits no remote-tracking
-# branch reaches. And origin/story/<slug> has not moved since that codex line: no such ref, or its reflog's
-# newest entry (a push from the worktree writes one) older than the line. A ref with no reflog says nothing
-# of when it moved, so it is read as a failed read, and so is an origin whose fetch refspec maps no
-# refs/heads/story/<slug> to that ref (a single-branch clone's), where a push moves no ref. Every read is local: no fetch, no ls-remote, no gh. Each
-# git read runs as sign_blocked_lines' do (GIT_OPTIONAL_LOCKS=0, cut off after SIGN_STATUS_WAIT seconds), and
-# one that fails keeps the line LEAD_SEEN has for the story. A poll with no herdr list keeps every unpushed:
-# line LEAD_SEEN has. Bash for now: the port-lead-queue-agents epic moves it to Go with the queue's other agent lines.
-unpushed_lines() {
-  local slug at n f src wt line ref moved st ahead now
-  [[ -f "${EVENTS_LOG}" ]] || return 0
-  [[ -n "${LEAD_AGENTS_READ}" ]] || lead_agents
-  if [[ -z "${LEAD_AGENTS_OK}" ]]; then grep '^unpushed: ' "${LEAD_SEEN}" 2>/dev/null || true; return 0; fi
-  now="$(date +%s)"
-  while read -r slug at n; do
-    [[ "${n}" == 0 ]] || continue
-    # shellcheck disable=SC2154 # assigned in another file
-    (( now - at >= CFG_queue_minutes * 60 )) || continue
-    f="${BOARD}/stories/${slug}.md"
-    [[ -f "${f}" && "$(fm "${f}" status 2>/dev/null)" =~ ^(ready|review)$ ]] || continue
-    agent_kind "$(fm "${f}" kind 2>/dev/null)" || continue
-    # The builder runs under agent_name's form of its slug, which shortens a long one.
-    [[ -n "$(list_field "$(agent_name "${slug}")" pane_id <<< "${LEAD_AGENTS}")" ]] || continue
-    src="$(repo_dir "$(fm "${f}" repo 2>/dev/null)")" || continue
-    wt="$(worktree_for "${src}" "${slug}")"
-    [[ -d "${wt}" ]] || continue
-    line="unpushed: ${slug} (codex clean ${CFG_queue_minutes} min ago, nothing pushed), exit: swarm.sh wait --idle ${slug} && swarm.sh tell ${slug} nudge <file>, in the background"
-    ref="refs/remotes/origin/story/${slug}"
-    # A push moves ${ref} only where origin's fetch refspec maps story/<slug> to it (a single-branch clone's does
-    # not): with no such mapping, no ref says whether the work was pushed, so no new line.
-    if ! within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" config --get-all remote.origin.fetch </dev/null 2>/dev/null \
-         | awk -v b="refs/heads/story/${slug}" -v r="${ref}" "${REFSPEC_MAPS_AWK}"; then
-      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
-    fi
-    # for-each-ref prints nothing and succeeds for a ref that is not there, and fails only when git cannot read.
-    if ! moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" for-each-ref --format='%(refname)' "${ref}" \
-         </dev/null 2>/dev/null)"; then
-      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
-    fi
-    if [[ -n "${moved}" ]]; then
-      # %gd with --date=unix reads `<ref>@{<epoch>}`: when the ref last moved.
-      moved="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" reflog show --date=unix -1 --format=%gd "${ref}" -- \
-        </dev/null 2>/dev/null)" || moved=""
-      moved="${moved##*@\{}"; moved="${moved%\}}"
-      [[ "${moved}" =~ ^[0-9]+$ ]] || { grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue; }
-      (( moved < at )) || continue
-    fi
-    if ! st="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" status --porcelain --untracked-files=normal </dev/null 2>/dev/null)" \
-       || ! ahead="$(within "${SIGN_STATUS_WAIT}" env GIT_OPTIONAL_LOCKS=0 git -C "${wt}" rev-list --count HEAD --not --remotes </dev/null 2>/dev/null)"; then
-      grep -xF "${line}" "${LEAD_SEEN}" 2>/dev/null || true; continue
-    fi
-    [[ -n "${st}" || "${ahead}" != 0 ]] || continue
-    echo "${line}"
-  done < <(EVENT_SEP="${EVENT_SEP}" perl -MTime::Local=timegm -F'\t' -lane 'next unless $F[1] eq "codex-review" && $F[0] =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)Z$/;
-    # $o is column 5 whole: only its key=value tail, after the first EVENT_SEP, is read here.
-    $e = timegm($6, $5, $4, $3, $2 - 1, $1); $o = $F[4]; $i = index($o, $ENV{EVENT_SEP}); next if $i < 0;
-    %k = map { /^([^=]+)=(.*)$/ ? ($1, $2) : () } split / /, substr($o, $i + length $ENV{EVENT_SEP});
-    next unless ($k{slug} // "") =~ /^[a-z0-9-]+$/;
-    $t{$k{slug}} = "$e " . (($k{codex} // "") =~ /^(reviewed|fallback)$/ && ($k{findings} // "") =~ /^\d+$/ ? $k{findings} : "-");
-    END { print "$_ $t{$_}" for sort keys %t }' "${EVENTS_LOG}" 2>/dev/null)
 }
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
@@ -4800,10 +4571,10 @@ lead_wake() {
     # When the pass started, for the restack: lines: a head it read is no newer than that.
     prs_start="$(date +%s)"
     open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
-    # The review-bot threads of each open story PR an unmerged: line may name, for pr_lines (the binary's
+    # The review-bot threads of each open story PR an unmerged: line may name, for the PR lines (the binary's
     # _lead-pr-threads); a pass that cannot write them leaves the last pass's, and the poll goes on.
     binary_run _lead-pr-threads --wait "${LEAD_PRS_WAIT}" || true
-    # The open story PRs the merge queue dropped, for queue_dropped_lines, over the repos open_story_prs listed.
+    # The open story PRs the merge queue dropped, for the queue-dropped: lines, over the repos open_story_prs listed.
     queue_dropped_read
     # Each base's head and its CI, for the main-red: lines, over the repos open_story_prs has just resolved.
     lead_bases > /dev/null

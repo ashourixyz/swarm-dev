@@ -2,7 +2,8 @@
 # record.sh — rewrites expected.tsv from bin/lib/lifecycle.sh, the bash that stuck.go and queue.go
 # replace. Run it from anywhere, with no argument:
 # `/bin/bash internal/leadagents/testdata/stuck/record.sh`. Since _lead-queue runs the Go, lead_queue is
-# that entry's one-line wrapper, so run it on a checkout from before that switch, such as 2e40532f.
+# that entry's one-line wrapper and stuck_lines is gone, so run it on a checkout from before those
+# switches, such as 2e40532f.
 #
 # It cuts stuck_lines, stuck_seen and lead_queue out of lifecycle.sh and runs them as they are. Each
 # folder here whose name starts with stuck- or queue- is one case: a project root with swarm/ (renamed

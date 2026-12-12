@@ -229,3 +229,26 @@ func TestLeadQueueStopCheck(t *testing.T) {
 		t.Errorf("a poll with no list: %q, %d; want LEAD_SEEN's stopped: line", lines, code)
 	}
 }
+
+// If the stuck: lines ran with no PR list from the heads pass, a poll before any pass would make their
+// reads and rewrite pr-heads, where the bash returned at once; if a run that fails gave 0, a stuck
+// builder would drop out of the queue: this goes red.
+func TestLeadQueueStuckCheck(t *testing.T) {
+	root := t.TempDir()
+	// A threshold that is no number fails the stuck: lines whenever they run.
+	t.Setenv(leadStuckMinutesEnv, "soon")
+	r, _ := leadQueueTestRun(t, root, "exit 1\n", "", false)
+	if stuck, code := r.stuck(); code != 0 || len(stuck.Lines) != 0 {
+		t.Errorf("no PR list: %+v, %d; want none, and the stuck: lines not run", stuck, code)
+	}
+	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "prs"), "")
+	if stuck, code := r.stuck(); code != 0 || len(stuck.Lines) != 0 {
+		t.Errorf("an empty PR list: %+v, %d; want none, and the stuck: lines not run", stuck, code)
+	}
+	nextTestWrite(t, filepath.Join(root, ".swarm", "lead", "prs"), "= . o/r\n")
+	var stderr strings.Builder
+	r.c.stderr = &stderr
+	if _, code := r.stuck(); code != 1 || !strings.Contains(stderr.String(), leadStuckMinutesEnv) {
+		t.Errorf("a PR list and a bad threshold: status %d, stderr %q; want 1 and why", code, stderr.String())
+	}
+}

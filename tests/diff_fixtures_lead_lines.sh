@@ -131,7 +131,7 @@ ll_body() {
 }
 
 # _pr-lines with ll-s's PR named stuck: ll-a's unmerged: line, its exit the merge, and ll-c's conflict:
-# line. ll-s's conflict is stuck_lines' to report, and ll-k is kept. Its review_pass read asks the stub.
+# line. ll-s's conflict is the stuck: lines' to report, and ll-k is kept. Its review_pass read asks the stub.
 fx_pr_lines_body() {
   ll_project
   ll_body _pr-lines "unmerged: ll-a ${LL_URL1}, exit: swarm.sh merge --head ${LL_H1} ${LL_URL1}

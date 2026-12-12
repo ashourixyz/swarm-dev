@@ -64,8 +64,8 @@ func init() {
 	register(leadLinesMainRedEntry, entry{needsFrame: true, run: leadLinesMainRed})
 }
 
-// leadLinesPRs is the _pr-lines entry: `_pr-lines [<PR URL>...]`, the URLs stuck_lines named this poll
-// (STUCK_PRS). It prints prqueue.PRLines' lines and exits 0, or exits 1 with one line when the
+// leadLinesPRs is the _pr-lines entry: `_pr-lines [<PR URL>...]`, the URLs the stuck: lines named this poll
+// (bash's STUCK_PRS). It prints prqueue.PRLines' lines and exits 0, or exits 1 with one line when the
 // review_pass read or the setup fails, or queue_minutes is not a whole number.
 func leadLinesPRs(c *call) int {
 	minutes, err := strconv.Atoi(c.frame.setting(queueMinutesKey))
