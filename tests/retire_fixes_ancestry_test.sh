@@ -7,6 +7,8 @@
 # merge.sh's functions run alone, on a git fixture: A then B on origin's main, B descending from A, and
 # X and Y, two commits neither of which descends from the other. C, B's child, reaches origin later
 # from another clone, so only a fetch brings it to the project's clone.
+# A git that hangs on a read (fetch, ls-remote, merge-base --is-ancestor) holds fix_main no longer than
+# REF_READ_WAIT a read.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -148,6 +150,42 @@ C="$(gd "${ROOT}/other" rev-parse HEAD)"; c="${C:0:7}"; gd "${ROOT}/other" push 
 is "C, pushed from another clone, is not in the project's clone yet" no "$(g cat-file -e "${C}^{commit}" 2>/dev/null && echo yes || echo no)"
 is "a red at a commit only a fetch brings (C): it retires fix-main-B" "fix-main-${c}|fix-main-${b} retired: superseded by fix-main-${c}" \
   "$(run 'red me/proj "${B}"; red me/proj "${C}"; echo "$(on_board)|$(retired)"')"
+# A hung git: ${ROOT}/hang/git runs the real git, but for fetch, ls-remote and merge-base --is-ancestor
+# it logs the subcommand to ${ROOT}/hang.log and execs a 37 s sleep. A check puts it first on PATH and
+# sets REF_READ_WAIT=1 after merge.sh is sourced, so each such read is cut at 1 s.
+REAL_GIT="$(command -v git)"
+mkdir -p "${ROOT}/hang"
+{ printf '#!/usr/bin/env bash\nreal=%q\nlog=%q\n' "${REAL_GIT}" "${ROOT}/hang.log"
+  cat <<'STUB'
+i=1
+while (( i <= $# )); do case "${!i}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) break ;; esac; done
+case "${!i:-} $*" in
+  "fetch "*|"ls-remote "*|"merge-base "*--is-ancestor*) echo "${!i}" >> "${log}"; exec sleep 37 ;;
+esac
+exec "${real}" "$@"
+STUB
+} > "${ROOT}/hang/git"
+chmod +x "${ROOT}/hang/git"
+# now — the epoch to the millisecond. under <s> <t0> — fast when under <s> seconds have passed since
+# <t0>, else how many did.
+now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
+under() { perl -MTime::HiRes=time -e 'my $d = time - $ARGV[1]; print(($d < $ARGV[0]) ? "fast" : sprintf("slow: %.1f s", $d))' -- "$1" "$2"; }
+# F is in no clone, so fix_ancestry fetches. The fetch is cut at the bound, ls-remote is asked and cut
+# too, and fix_ancestry goes on to judge by what the clone has. The limit is two 1 s bounds and wide
+# slack: on a loaded machine the process starts around them took several seconds, and one read left
+# unbounded takes 37 s.
+is "fetch and ls-remote hang: fix_ancestry still prints 1, after both reads, within 10 s (two 1 s bounds and slack)" \
+  "1|fetch ls-remote|fast" \
+  "$(run 'REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; t0="$(now)"; out="$(fix_ancestry "me/proj main" "${F}")"
+    echo "${out}|$(paste -sd" " - < "${ROOT}/hang.log")|$(under 10 "${t0}")"')"
+# B descends from A, so a merge-base that answers retires fix-main-A (the first check). Cut, it
+# cannot tell: ref_in gives 2, and both fixes stay. The log names fix_superseded's merge-base, then
+# the one this check's own ref_in asks.
+is "merge-base hangs: fix_superseded retires nothing, as ref_in gives 2" \
+  "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")||merge-base merge-base|2" \
+  "$(run 'REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; red me/proj "${B}"; red me/proj "${A}"
+    rc=0; ref_in "${P}" "${A}" "${B}" || rc=$?
+    echo "$(on_board)|$(retired)|$(paste -sd" " - < "${ROOT}/hang.log")|${rc}"')"
 
 echo
 if [[ ${fails} -eq 0 ]]; then echo "all retire_fixes_ancestry tests passed"; else echo "${fails} retire_fixes_ancestry test(s) failed"; exit 1; fi
