@@ -144,7 +144,11 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # the files compare <head>...<second> does, each with the same status, old path and blob, and none that
 # compare <second>...<head> (the PR's own changes) lists. Else print those paths (five, then how many
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
-# ci_gate queue <owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
+# ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
+# rebase, else an empty line. A read that fails on the network (net_error's rule) is made again as
+# net_read makes one, NET_TRIES reads NET_WAITS apart; when the last fails there too it prints net_read's
+# "the read failed on the network after <n> tries: <line>" and exits NET_FAILED (5). Any other failure is 3.
+# ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
 # <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
@@ -1864,9 +1868,13 @@ merge_pr() {
       [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
     fi
   fi
-  method="$(gh repo view "${repo}" --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed \
-    | json "'squash' if d['squashMergeAllowed'] else 'merge' if d['mergeCommitAllowed'] else 'rebase' if d['rebaseMergeAllowed'] else ''")" \
-    || merge_fail "gh cannot read ${repo}'s merge methods"
+  # The repo's merge method (internal/merge/methods.go): its read is tried again on the network as
+  # net_read tries one, and NET_FAILED says every try failed there.
+  method="$(ci_gate methods "${repo}")" || {
+    rc=$?
+    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "gh cannot read ${repo}'s merge methods: ${method}; run swarm.sh merge again"
+    merge_fail "gh cannot read ${repo}'s merge methods: ${method#error }"
+  }
   [[ -n "${method}" ]] || merge_fail "${repo} allows no merge method"
   # merge_admin = on: --admin skips every rule on the base, not only the review, so ci_gate admin
   # checks them first.
@@ -2959,9 +2967,9 @@ report_read() {
 # project, so the next report within it asks GitHub nothing for that repo: SWARM_REPORT_CACHE_SECONDS
 # when it is a whole number, else 90. 0 turns the cache off, and next makes those reads one after
 # another, as the tests whose gh stub changes between runs need (tests/test_helpers.sh sets it).
-# REPORT_CACHE_RUN is the poll cache's command form that reads through it (the binary's _poll-cache),
-# set by report_cache_on, and empty outside next, with the cache off or with no binary: cached_read
-# then runs gh as it is.
+# REPORT_CACHE_RUN is the command form that reads through it (the binary's _report-read), set by
+# report_cache_on, and empty outside next, with the cache off or with no binary: cached_read then runs
+# gh as it is.
 REPORT_CACHE_SECONDS="${SWARM_REPORT_CACHE_SECONDS:-90}"
 [[ "${REPORT_CACHE_SECONDS}" =~ ^[0-9]+$ ]] || REPORT_CACHE_SECONDS=90
 REPORT_CACHE_DIR=".swarm/report-cache"
@@ -2973,14 +2981,17 @@ report_cache_on() {
   local bin
   (( REPORT_CACHE_SECONDS > 0 )) || return 0
   bin="$(gate_bin 2>/dev/null)" || return 0
-  REPORT_CACHE_RUN=("${bin}" _poll-cache "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" --)
+  REPORT_CACHE_RUN=("${bin}" _report-read "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" --)
 }
 
 # cached_read gh <args>... — gh <args>, its answer from the report cache when one under
 # REPORT_CACHE_SECONDS old is there (kept_read), even at or past the deadline, as it costs no read;
 # else read and kept, through report_read, named as report_wrappers names it, so a read cut at the
-# deadline exits 142 and is named. With REPORT_CACHE_RUN empty (watch's repo_slug) it runs gh, the
-# caller's function or the program, as it is.
+# deadline exits 142 and is named. The binary's _report-read makes that read in a detached copy of
+# itself, which the deadline's kill does not reach: a cut read runs on until it ends or
+# REPORT_CACHE_SECONDS pass (REPORT_SECONDS, when that is longer), and its answer is kept as one that
+# finished in time is, so the next report finds it. With REPORT_CACHE_RUN empty (watch's repo_slug) it
+# runs gh, the caller's function or the program, as it is.
 cached_read() {
   if [[ ${#REPORT_CACHE_RUN[@]} -eq 0 ]]; then "$@"; return; fi
   kept_read "$@" || report_read "gh ${*:2:2}" "${REPORT_CACHE_RUN[@]}" "$@" </dev/null
@@ -2999,9 +3010,11 @@ kept_read() {
 }
 
 # report_prefetch — run the gh reads on stdin (one a line, its words split by tabs, as read_args
-# prints them) all at once, through the binary's _report-reads, into the report cache: so a board of
-# many repos waits about its slowest read, not their sum. Within the report's deadline; one cut there
-# or failed is not kept, and the caller's own cached_read of it reads again, or is cut and named.
+# prints them, a line's reads of one chain joined by --then) all at once, through the binary's
+# _report-reads, into the report cache: so a board of many repos waits about its slowest read, not their
+# sum. Within the report's deadline; a read cut there runs on in a detached copy of the binary and is
+# kept when it ends, as one that finished is, and a failed one is not kept: the caller's own
+# cached_read of it then reads again, or is cut and named.
 # Prints nothing and returns 0. With REPORT_CACHE_RUN empty it reads nothing.
 report_prefetch() {
   [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || { cat > /dev/null; return 0; }

@@ -142,8 +142,9 @@ func hdRun(t *testing.T, d Deps, answers []recorded, args ...string) (printed, *
 }
 
 // If head read the expected workflows past a red check, a red head would spend reads and could wait
-// on a workflow in place of failing; if it lost the second line, or exited 0 or 2 on a red expected
-// run, a caller would miss a workflow it does not wait on or merge over a red. Each goes red.
+// on a workflow in place of failing; if it lost the not-waited or the not-run line, or exited 0 or 2 on
+// a red expected run, a caller would miss a workflow it does not wait on or merge over a red. Each goes
+// red.
 func TestHeadModeReadsAndExitsAsPython(t *testing.T) {
 	red := []recorded{
 		{args: hdChecks, result: answered(`{"total_count": 1, "check_runs": [{"name": "test", "status": "completed", "conclusion": "failure", "html_url": "u"}]}`)},
@@ -163,7 +164,8 @@ func TestHeadModeReadsAndExitsAsPython(t *testing.T) {
 		{"a red head with expected workflows", red, []string{"main", "12", "1"}, printed{code: headRed, stdout: "test (failure) u\n"}, 2},
 		{"the bare form", hdGreen, nil, printed{stdout: "test (success)\n"}, 2},
 		{"a red expected run", expectRed, []string{"main", "12", "1"}, printed{code: headRed,
-			stdout: exWF + "ci.yml (failure) v; " + labeled + "; " + accent + "\n" + notWaited + exOdd + "\n"}, 13},
+			stdout: exWF + "ci.yml (failure) v; " + labeled + "; " + accent + "\n" + notWaited + exOdd + "\n" +
+				"not run on abc1234: " + exWF + "opened.yml (its types skip synchronize)\n"}, 13},
 	} {
 		got, host := hdRun(t, Deps{}, c.answers, c.args...)
 		if got != c.want || len(host.calls) != c.calls {

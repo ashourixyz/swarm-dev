@@ -20,6 +20,9 @@ _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	no
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
 _brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	none
+_ci-gate	0	methods: printed the repo's merge method, or an empty line when it allows none	internal/merge/methods.go:methodsMode	none
+_ci-gate	3	methods: a read that failed off the network, or an answer it cannot read; prints error <why>	internal/merge/cigate.go:runMode	none
+_ci-gate	5	methods: every one of its 3 reads failed on the network; prints the read's line	internal/merge/methods.go:methodsMode	none
 _close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
 _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
@@ -40,6 +43,8 @@ _lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	n
 _lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor); says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
+_lead-starts	0	printed the start's record	bin/swarm.sh:main	tests/lead_starts_test.sh
+_lead-starts	1	an unknown kind, a wrong count of arguments, or a try that is not a whole number; says why	bin/lib/lifecycle.sh:lead_bridge_starts	tests/lead_starts_test.sh
 _main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
