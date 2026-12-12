@@ -193,7 +193,9 @@ money (with `merge_costs` off) or `swarm.sh merge` has handed it to you or the l
 records: a hold, an unconfirmed merge, the epic guard), or a
 fix-main story it started (the `story` line in `events.tsv` names its pane), which no other conductor
 counts. A story reconcile reopened after its PR closed unmerged is the lead's, and a story blocked only on a
-reopened one waits on you too. A story blocked only on
+reopened one waits on you too.
+A story under the lead's hold (`swarm.sh hold --lead`, until `hold --release`) is the lead's too, ready or blocked, and so is a story blocked only on a held ready one.
+A story blocked only on
 a `kind: lead` story or a hand step, blocked by hand with no `depends_on`, blocked only on stories that
 wait on you that way, or in a `depends_on` cycle, waits on you: it holds nothing up, and the report lists it under
 Waits on the user. Neither does a story the brief has the conductor list for the lead: a build that

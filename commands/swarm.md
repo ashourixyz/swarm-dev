@@ -494,8 +494,9 @@ Repeat until a step below says stop:
      red. Merge nothing into that base until it is green. The line goes once the base reads fixed. A
      `reported: <epic> (<n> stories still an agent's), exit: swarm.sh conduct <epic>` line means the
      epic's conductor wrote its report and stopped, but `<n>` of its stories are still an agent's:
-     ready, blocked on an agent's story, or in review with a review agent still to act. For the
-     backlog the line is `reported: backlog (...)` and the exit is `swarm.sh conduct --backlog`.
+     ready, blocked on an agent's story, or in review with a review agent still to act.
+     A story under `swarm.sh hold --lead` is not counted, so an epic whose only stories are held gets no line.
+     For the backlog the line is `reported: backlog (...)` and the exit is `swarm.sh conduct --backlog`.
      When `next` offers its collect step for that conductor, do that step first: the exit retires
      the conductor and deletes its report, so the collect would never run. Then read the report.
      `<n>` also counts two kinds a conductor lists for you, which a new one cannot clear: a

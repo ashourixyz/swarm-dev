@@ -879,7 +879,9 @@ prints:
   the epic is still an agent's, by the rule the `finish:` line uses (§ Merging): ready, blocked on
   an agent's story, or in review with a review agent still to act. `<n>` is how many such stories
   there are. It includes two kinds the conductor's brief has it list for the lead: a build that
-  died and a `not held:` line. For the backlog
+  died and a `not held:` line.
+  It leaves out a story under the lead's hold (`swarm.sh hold --lead`), so an epic whose only stories are held gets no line.
+  For the backlog
   conductor's report, `conduct-backlog.report.md`, the line counts the stories with no epic and
   reads `reported: backlog (...), exit: swarm.sh conduct --backlog`. The conductor stopped with
   work left, and the exit starts a fresh one. Collect a conductor still in its pane first, since
@@ -1218,6 +1220,7 @@ While the hold stands:
 - `swarm.sh step-up` refuses it, so no ladder trigger steps it up
 - `swarm.sh close` of its builder pauses the build: it counts no attempt, logs no `idle-no-pr` incident and starts no rung, even with `escalate_ladder` set, and it needs no cause with goal on
 - `next` and `status` print a `lead-hold: <slug> (<why>): no conductor starts it and no step-up runs; swarm.sh hold --release <slug> lifts it` line after the step
+- the story, ready or blocked, counts as no agent's work left, and so does a story blocked only on it while it is ready: a conductor whose only stories are held ends, and `wait --lead` prints no `reported:` line for it
 
 A builder already running when the hold starts goes on until the lead closes it.
 The paused close clears the build the way a `paused` close does.

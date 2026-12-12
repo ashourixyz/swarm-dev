@@ -683,8 +683,9 @@ lead_bottleneck() {
 
 # agent_work_left <epic> — true while a story of <epic> (- for the stories with no epic, the backlog's),
 # of a kind an agent builds (agent_kind), is still an agent's: ready (to start, building, or with its PR
-# open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's);
-# blocked but not held for the lead (it waits on the lead); or in review with a review agent still to
+# open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's)
+# or it is under the lead's hold (hold --lead, until hold --release);
+# blocked but not held for the lead (it waits on the lead, as one under hold --lead does); or in review with a review agent still to
 # act on it; a story in review is otherwise the user's. A fix-main story has no epic: it counts only for
 # the group whose conductor started it (its last ok story line's pane, a conductor's in the tab records), once its build has started
 # (one_off_started), in any status until its PR merges; one not started yet is nobody's. Stories the
