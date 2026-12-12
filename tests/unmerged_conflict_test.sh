@@ -247,19 +247,19 @@ check "the project's repo still gives its lines" has "${UA}" "${out}"
 check "one gh pr list per repo a heads pass, for two repos" test "$(grep -c "${LISTS}" "${ROOT}/gh.log")" -eq 2
 
 # A _pr-lines entry that fails is no empty list of PRs: with a binary that runs make test's for every
-# entry but _pr-lines, which exits 1, wait --lead ends non-zero, and the seen file stays as the last good
-# poll left it, its unmerged: and conflict: lines in place. A wrapper or a lead_queue that swallowed the
-# failure would write the queue without them.
+# entry but _pr-lines, which exits 7, wait --lead ends with that status (a poll with nothing new ends 1),
+# and the seen file stays as the last good poll left it, its unmerged: and conflict: lines in place. A
+# wrapper or a lead_queue that swallowed the failure would end 1 and write the queue without them.
 [[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
 FAILBIN="${ROOT}/fail-bin"; mkdir -p "${FAILBIN}"
 # shellcheck disable=SC2016 # the stand-in's own $1 and $@
-printf '#!/bin/sh\n[ "$1" != _pr-lines ] || { echo "swarm: _pr-lines: made to fail" >&2; exit 1; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${FAILBIN}/swarm"
+printf '#!/bin/sh\n[ "$1" != _pr-lines ] || { echo "swarm: _pr-lines: made to fail" >&2; exit 7; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN}" > "${FAILBIN}/swarm"
 chmod +x "${FAILBIN}/swarm"
 board agent review; lead >/dev/null
 cp "${P}/.swarm/lead/seen" "${ROOT}/seen.good"
 rc=0; (cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 SWARM_LEAD_PRS_WAIT=600 SWARMDEV_BIN="${FAILBIN}/swarm" \
   bash "${SWARM}" wait --lead 0 > /dev/null 2>&1) || rc=$?
-check "a _pr-lines that fails ends wait --lead non-zero" test "${rc}" -ne 0
+check "a _pr-lines that fails ends wait --lead with its status" test "${rc}" -eq 7
 check "and leaves the seen file as the last good poll left it" cmp -s "${ROOT}/seen.good" "${P}/.swarm/lead/seen"
 check "which holds the PR lines that poll printed" has "${UA}" "$(cat "${ROOT}/seen.good")"
 
