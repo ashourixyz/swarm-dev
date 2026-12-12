@@ -4393,6 +4393,64 @@ main_red_fix() {
   mv "${LEAD_FIXES}.new" "${LEAD_FIXES}" 2>/dev/null || true
 }
 
+# lead_bridge_reads <kind> [arg...] — the _lead-reads arm: the reads the lead's PR lines make of bash
+# functions that other epics port, answered for the binary in one bash start, one `<key><TAB><value>`
+# record a line (cmd/swarm/lead_reads.go reads them). Kinds:
+#   holds                     `hold <PR URL> <what>` for each line protected_holds prints.
+#   dropped-what <entry>...   `dropped-what <exit>` for each entry: dropped_lines_what's exit, 0 for a
+#                             dropped-lines entry and 1 for any other.
+#   review-pass <slug> <head>...  `review-pass <slug> <head> <exit>` for each pair: review_pass's exit, 0
+#                             for a pass.
+#   conductor <slug>...       `conductor <slug> <name>` for each slug: story_conductor's name.
+#   label-record <label> <file>...  `label-record <file> <exit>` for each file: label_record's exit, 0
+#                             when the record is the label's own or its numbered overflow's.
+#   red-checks                `red-checks <checks>` for each line of stdin: red_names_only, then ci_data.
+#   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
+#   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes fix_main's lock and
+#                             logs main-green itself; its output is dropped, as the heads pass drops it.
+# A read that fails (protected_holds, story_conductor) dies naming it, so the binary never takes an
+# empty answer for a failed one. It writes nothing but what clear-red writes. Dies on an unknown kind or
+# a wrong count of arguments.
+lead_bridge_reads() {
+  local kind="${1:-}" line rc s
+  shift || true
+  case "${kind}" in
+    holds)
+      [[ $# -eq 0 ]] || die "_lead-reads holds: takes no arguments"
+      line="$(protected_holds)" || die "_lead-reads holds: protected_holds failed"
+      while IFS= read -r s; do [[ -z "${s}" ]] || printf 'hold\t%s\n' "${s}"; done <<< "${line}" ;;
+    dropped-what)
+      for s in "$@"; do rc=0; dropped_lines_what "${s}" || rc=$?; printf 'dropped-what\t%s\n' "${rc}"; done ;;
+    review-pass)
+      (( $# % 2 == 0 )) || die "_lead-reads review-pass: takes <slug> <head> pairs, not $# words"
+      while [[ $# -gt 0 ]]; do
+        rc=0; review_pass "$1" "$2" || rc=$?
+        printf 'review-pass\t%s\t%s\t%s\n' "$1" "$2" "${rc}"
+        shift 2
+      done ;;
+    conductor)
+      for s in "$@"; do
+        line="$(story_conductor "${s}")" || die "_lead-reads conductor: story_conductor ${s} failed"
+        printf 'conductor\t%s\t%s\n' "${s}" "${line}"
+      done ;;
+    label-record)
+      [[ $# -gt 0 ]] || die "_lead-reads label-record: takes <label> <file>..."
+      s="$1"; shift
+      for line in "$@"; do rc=0; label_record "${line}" "${s}" || rc=$?; printf 'label-record\t%s\t%s\n' "${line}" "${rc}"; done ;;
+    red-checks|ci-data)
+      [[ $# -eq 0 ]] || die "_lead-reads ${kind}: reads its lines on stdin and takes no arguments"
+      while IFS= read -r line || [[ -n "${line}" ]]; do
+        if [[ "${kind}" == red-checks ]]; then s="$(red_names_only "${line}" | ci_data)"; else s="$(ci_data <<< "${line}")"; fi
+        printf '%s\t%s\n' "${kind}" "${s}"
+      done ;;
+    clear-red)
+      [[ $# -eq 3 ]] || die "_lead-reads clear-red: takes <key> <head> <why>"
+      rc=0; clear_red_main "$1" "$2" "$3" </dev/null >/dev/null 2>&1 || rc=$?
+      printf 'clear-red\t%s\n' "${rc}" ;;
+    *) die "_lead-reads: takes holds, dropped-what <entry>..., review-pass <slug> <head>..., conductor <slug>..., label-record <label> <file>..., red-checks, ci-data or clear-red <key> <head> <why>, not '${kind}'" ;;
+  esac
+}
+
 # main_red_run <repo> <base> <sha> — swarm.sh _fix-main, which main_red_fix starts detached: CI on <base> of
 # <repo> (the board's name for it, `.` for the project's own) is red at <sha>, and no main-red covers it. It
 # resolves the repo's owner/repo (lead_nwo), reads <sha>'s CI again (ci_gate base, within BASE_CI_WAIT) for the
