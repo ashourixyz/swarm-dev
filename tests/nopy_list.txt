@@ -80,6 +80,8 @@ hook_stop_kept_blocked python3 perl mktemp date
 hook_stop_board_newer python3 perl mktemp date
 hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
+next_body python3 awk sed perl curl
+step_body python3 awk sed perl curl
 test_running_body python3
 login_expired_body python3
 bg_running_body python3
@@ -131,5 +133,3 @@ reader_graph_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
-next_body python3 awk sed perl curl
-step_body python3 awk sed perl curl
