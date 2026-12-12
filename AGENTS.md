@@ -337,6 +337,7 @@ Development rules for anyone, agent or person, working in this repository:
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.
   `signals.go` also gives the bridge's bounded form its process group and the kill of that group, so `_lead-stop` leaves no `swarm.sh _step` running past its deadline.
+  `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.

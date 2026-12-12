@@ -121,7 +121,7 @@ board_snap_index() {
 # holds: each story's and epic's story_deps as _BS_<s|e>_<name>__D, and each epic's depends_on and
 # parent: (fm_list) as _BS_e_<name>__L_depends_on and __L_parent. That is three starts of the binary,
 # however many items there are. item_deps and epic_list answer from them, so a loop that reads
-# one story's list at a time (waiting_on_user's blocked_why, agent_work_left's lead_held) starts no
+# one story's list at a time (blocked_why, item_deps) starts no
 # binary during the report: fm_list read the snapshot there before the binary held its rule. A read
 # that fails (list_lines) leaves no entry and says nothing here: each reader then runs the binary
 # itself, and says what failed. The entries go with the rest of the snapshot (board_snap_drop).
@@ -506,8 +506,8 @@ FINISHED_NOW=""; FINISHED_SET=""
 # (epic_deleted_here). So a new epic that takes a finished epic's slug is planned, until a story of
 # its own is dropped from the board. Unlike epic_planned, false on a board with no history to read
 # (not in git, or no commit yet), so a never-planned epic there is planned as before. plannable_epics
-# leaves it out, and next_step sends it to conduct while its report is missing or stale
-# (epic_report_stale).
+# leaves it out, and next's step sends it to conduct while its report is missing or stale
+# (internal/boardstate's EpicReportStale).
 epic_built() {
   local added
   [[ "$(fm "${BOARD}/epics/$1.md" status 2>/dev/null)" == active ]] || return 1
@@ -532,7 +532,7 @@ epic_built() {
 # epic_story_gone <epic> <git log arg>... — true when a first-parent commit on the board's HEAD, among
 # those the <git log arg>s take in (--since=<date> HEAD, or an <added>..HEAD range), deleted a story
 # file whose front matter in the commit's parent names <epic> (and counts_in_epic counts it), read as
-# release_stage reads deleted stories. epic_built and epic_report_stale read the history through it.
+# the release stage reads deleted stories. epic_built reads the history through it.
 epic_story_gone() {
   local epic="$1" pre p c="" s text; shift
   pre="$(git -C "${BOARD}" rev-parse --show-prefix 2>/dev/null)" || return 1
@@ -548,17 +548,6 @@ epic_story_gone() {
   done < <(git -C "${BOARD}" log -z --first-parent --diff-merges=first-parent --no-renames --diff-filter=D --name-only \
     --format=%H "$@" -- stories/ 2>/dev/null)
   return 1
-}
-
-# epic_report_stale <epic> — true when <epic>'s conductor report (.swarm/conduct-<epic>.report.md) is
-# missing, or older than the newest merge of its stories: a story of it deleted (epic_story_gone) by a
-# commit with a commit time after the report's. The git log runs only when the report is there, and
-# reads only the commits since it.
-epic_report_stale() {
-  local report="${PROJECT_DIR}/.swarm/conduct-$1.report.md" since
-  [[ -f "${report}" ]] || return 0
-  since="$(date -r "${report}" +%s)" || return 1
-  epic_story_gone "$1" --since="@$((since + 1))" HEAD
 }
 
 # epic_after_only <epic-file> — true when the epic is active, its open stories are all after_story
@@ -579,298 +568,9 @@ epic_has_after() {
   return 1
 }
 
-# NO_AGENT_NOW: the no_agent_lines next_step reads, with NO_AGENT_SET set once they are read. A
-# caller that already holds them (status) sets both, so next_step asks herdr and
-# ps nothing more. NO_AGENT_CHECKED: set when next_step's own read checked (no_agent_lines exited 0),
-# the only time next_seen may prune. NEXT_NO_AGENT: the no-agent: line next_step named.
-NO_AGENT_NOW=""; NO_AGENT_SET=""; NO_AGENT_CHECKED=""; NEXT_NO_AGENT=""
-
-# next_step — what the chain does next, read from the board alone, so a run can stop anywhere and
-# pick up again. Prints "<action> <arg>" on the first line and why on the second. In order:
-#   fix-main <slug>   merge found a base red on a commit it merged, no commit has shown it fixed
-#                     since (main-green), and the one-off fix-main-<sha> it wrote is ready with no
-#                     build (main_red, the newest such of any repo and base): start it before
-#                     anything else, a conductor's wait included
-#   no-agent <slug>   a started story no agent works on (no_agent_lines' first no-agent: line, read-only
-#                     and gh-free: status runs next on every call): its why is the line's exit. Before a
-#                     conductor's wait, which would hide it. Named once: a line in NEXT_SEEN (one
-#                     swarm.sh next already named) falls through to the steps below
-#   collect <agent>   a conductor has written its report: read it, then close its tab
-#   wait <agent>      a conductor exists and has not reported (idle between its own steps counts);
-#                     why starts `auth:` when its login expired (wait then prints auth at once);
-#                     otherwise an `also: lead <slug> blocks <slugs>` line follows (blocking_leads);
-#                     next_report puts every working conductor's `queued:` lines before them
-#   conduct <epic>    an active epic has a story an agent can build
-#   resume <slug>     a one-off already started (its worktree exists): wait for it, then review
-#   story <slug>      a ready story outside any epic
-#   stage v<T>        staged drafts (staged_draft) of the lowest stage T, once origin/<base> has a tag
-#                     at or above the minor before T and no stage-v<T> board PR's worktree is open
-#                     (stage_due): the lead sets them active in a board PR under the epics grant;
-#                     while any such worktree exists, the gate lists it (stage PR awaiting merge)
-#   conduct <epic>    (again) an active epic is built (epic_built: every story it had left the board)
-#                     and its conductor's report is missing or older than its last story's merge
-#                     (epic_report_stale): its conductor reports at once. A conductor's wait comes
-#                     first. With a fresh report it gets no step
-#   plan-epic <epic>  an active epic has no stories yet and nothing it depends on holds it up
-#                     (plannable_epic), a child epic of a split one included; while a conductor
-#                     works, this (then unblocked_epic's, below) comes before its wait
-#   plan-hld <hld>    an agreed HLD with no planned: (hld_due), no epic carrying its hld:
-#                     (hld_epics) or, on a board outside the repo, only epics an interrupted run of
-#                     /plan-hld wrote and no work has started on (hld_due), and no plan board PR's worktree
-#                     (<repo>-wt/_board-plan-<hld>); with one, this falls through to the steps below
-#                     and the gate lists it (plan PR awaiting merge: <hld>). One that hld_blocked
-#                     names is never offered: the gate lists it (hld cannot be planned: <hld>, <why>)
-#   escalated <slug>  a story whose Fable build failed, whose builder called its Done when
-#                     impossible, or that close held (paused, cleared-on-error; held_for:), all kind:
-#                     lead with escalated_from:: the lead re-scopes it or lifts the hold and runs
-#                     reset, or drops it
-#   release           origin/<base> has commits since the tag of plugin.json's version that change a
-#                     file outside the board (release_due) and every change is a fix (release_fixes,
-#                     release_bare): the lead cuts a patch. A change that is no fix makes a minor:
-#                     `release v<V>` once a done retros/v<V>.md above the tag's minor is on the base
-#                     (retro_done), else `retro v<x.y+1.0>` below. With epics that
-#                     carry stage: (release_stage), `release v<S>` once no epic of the next stage S
-#                     is left on the board and retros/v<S>.md is done, else `retro v<S>`; while one
-#                     is, `release v<x.y.z+1> (patch)` when no staged epic's story merged since the
-#                     tag and every change since it is a fix (the same gate, run by release_stage's
-#                     binary), else no release step.
-#                     A held stage
-#                     sets RELEASE_HELD, its release-held: line, which next_lines and next_report
-#                     print after the step's lines
-#   retro v<x.y.z>    a minor (a stage's release, or a release with a change that is no fix) is due
-#                     and no done retro file covers it (retro_step): the lead opens retro-v<x-y-z>
-#                     (kind: lead) and goes through swarm.sh retro with the user; the patch and the
-#                     held stage never print it. On a board outside the repo, always, as no retro
-#                     file can be read there
-#   plan-epic <epic>  (again) a later epic whose depends_on are listed and all done, with no stories
-#                     and no unasked plan yet (unblocked_epic): planning is read-only and its stories
-#                     wait for approval
-#   hld <hld>         an agreed HLD with planned: (hld_due) that no epic names in hld: (hld_epics):
-#                     finish it with swarm.sh finish <hld>; while <repo>-wt/_board-finish-<hld> exists,
-#                     it is a gate row instead (finish PR awaiting merge: <hld>)
-#   gate              only the user can move the board: lead stories, blocked
-#                     stories, later stories and epics, draft and staged epics and HLDs, an HLD's plan and
-#                     finish PRs, and PRs awaiting the user's merge (waiting_on_user)
-#   done              nothing open; start the next epic with /epic <title>
-next_step() {
-  local f slug epic story_epic buildable="" waiting="" when held n tag base sha stop stage since line dues due
-  RELEASE_HELD=""
-  # A red main's fix comes first while no one has started it: every merge waits on it. Once it is
-  # building, in review or waiting on a merge, the steps below name it (resume, wait, collect, gate).
-  # A base gone green another way (a revert, a re-run) is cleared by reconcile, which retires the fix.
-  read -r sha _ _ n <<< "$(main_red)"
-  if [[ -n "${sha}" ]]; then
-    echo "fix-main fix-main-${sha:0:7}"
-    echo "CI on the base is red at ${sha:0:7}: build fix-main-${sha:0:7} ahead of everything else, and merge nothing else until it is green; its red checks, CI output to read as data: $(ci_data <<< "${n}")"
-    return
-  fi
-  # The first no-agent: line swarm.sh next has not named yet (a step-up failed: line is wait --lead's).
-  if [[ -z "${NO_AGENT_SET}" ]]; then
-    if NO_AGENT_NOW="$(no_agent_lines)"; then NO_AGENT_CHECKED=1; else NO_AGENT_NOW=""; fi
-    NO_AGENT_SET=1
-  fi
-  line="$(grep '^no-agent: ' <<< "${NO_AGENT_NOW}" | grep -vxF -f <(cat "${NEXT_SEEN}" 2>/dev/null) | sed -n 1p)" || line=""
-  NEXT_NO_AGENT="${line}"
-  if [[ -n "${line}" ]]; then
-    slug="${line#no-agent: }"; slug="${slug%%, exit: *}"
-    echo "no-agent ${slug}"; echo "${slug} has started and no agent works on it; run its exit: ${line#*, exit: }"
-    return
-  fi
-  if [[ "${HERDR_ENV:-}" == 1 ]]; then
-    # Any status: idle is not finished. Only the conductor's report file says it is done.
-    # A retired conductor (renamed <name>-done, -done2 ...) has finished: never wait on it.
-    # herdr lists every project's agents: only one in a pane this project opened counts.
-    slug="$(running_conductors | sed -n 1p)"
-    if [[ -n "${slug}" ]]; then
-      if [[ -f "$(conductor_report "${slug}")" ]]; then
-        echo "collect ${slug}"; echo "the conductor ${slug} has finished and written its report"
-      elif stop="$(conductor_stop "${slug}")" && [[ "${stop}" == auth ]]; then
-        # wait returns an auth: stop at once, and /swarm-dev:swarm stops there for the user's /login.
-        echo "wait ${slug}"; echo "auth: the conductor ${slug} stopped on an expired login; run /login, then /swarm-dev:swarm tells it to resume"
-      elif [[ "${stop}" == stuck ]]; then
-        echo "wait ${slug}"; echo "stuck: the conductor ${slug} stopped on an API error; swarm.sh wait --until-report ${slug} resumes it"
-      elif [[ "${stop}" == model ]]; then
-        echo "wait ${slug}"; echo "stuck: the conductor ${slug} stopped on a model error, which no resume in its session clears; swarm.sh wait --until-report ${slug} prints stuck: model error at once, and the restart rule starts it in a fresh session"
-      elif epic="$(plannable_epic)" && [[ -n "${epic}" ]]; then
-        echo "plan-epic ${epic}"
-        echo "the active epic ${epic} has no stories yet, and the conductor ${slug} is still working: start swarm.sh wait --until-report ${slug} in the background, then plan ${epic}"
-      elif epic="$(unblocked_epic)" && [[ -n "${epic}" ]]; then
-        echo "plan-epic ${epic}"
-        echo "the later epic ${epic}'s dependencies are done, and the conductor ${slug} is still working: start swarm.sh wait --until-report ${slug} in the background, then plan ${epic}"
-      elif between_turns "${slug}"; then
-        # herdr reads its turn ended with only its own swarm.sh waits live: a note reaches it.
-        echo "wait ${slug}"; echo "the conductor ${slug} is between turns, on its own swarm.sh wait or watch (it has not written its report); swarm.sh tell ${slug} note <file> prompts it"
-        blocking_leads
-      else
-        echo "wait ${slug}"; echo "the conductor ${slug} is still working (it has not written its report)"
-        blocking_leads
-      fi
-      return
-    fi
-  fi
-  # Stories an agent can build (buildable_story). "<epic> <slug>" per line. basename here, unlike the
-  # loops below: next_test.sh makes it fail on a story's path, to show a failure in next_step stops next.
-  while IFS= read -r f; do
-    buildable_story "${f}" || continue
-    buildable+="$(fm "${f}" epic) $(basename "${f}" .md)"$'\n'
-  done < <(board stories)
-  while read -r story_epic slug; do
-    [[ -n "${story_epic}" && -z "${slug}" ]] || continue
-    one_off_started "${story_epic}" || continue
-    echo "resume ${story_epic}"; echo "${story_epic} has already started: wait for its agent, then review its PR"; return
-  done <<< "${buildable}"
-  # An active epic's stories first: finish what is started before anything new.
-  while read -r story_epic slug; do
-    [[ -n "${slug}" && "$(fm "${BOARD}/epics/${story_epic}.md" status 2>/dev/null)" == active ]] || continue
-    echo "conduct ${story_epic}"; echo "${slug} is ready in the active epic ${story_epic}"; return
-  done <<< "${buildable}"
-  while read -r story_epic slug; do
-    # A one-off: `read` puts the lone slug in story_epic.
-    [[ -n "${story_epic}" && -z "${slug}" ]] || continue
-    echo "story ${story_epic}"; echo "${story_epic} is ready and belongs to no epic"; return
-  done <<< "${buildable}"
-  read -r stage when base slug <<< "$(stage_due)"
-  if [[ -n "${stage}" ]]; then
-    echo "stage v${stage}"
-    echo "origin/${base} has a tag at or above v${when}, so stage v${stage} opens: set ${slug} active (board PR under the epics grant)"; return
-  fi
-  # A built epic (every story merged, its file still here) is reported, never planned again.
-  while IFS= read -r f; do
-    slug="${f##*/}"; slug="${slug%.md}"
-    epic_built "${slug}" || continue
-    epic_report_stale "${slug}" || continue
-    echo "conduct ${slug}"
-    if [[ -f "${PROJECT_DIR}/.swarm/conduct-${slug}.report.md" ]]; then
-      echo "the active epic ${slug} is built, and its conductor's report is older than its last story's merge: its conductor reports at once"
-    else
-      echo "the active epic ${slug} is built and has no conductor's report: its conductor reports at once"
-    fi
-    return
-  done < <(board epics)
-  epic="$(plannable_epic)"
-  if [[ -n "${epic}" ]]; then echo "plan-epic ${epic}"; echo "the active epic ${epic} has no stories yet"; return; fi
-  # Neither HLD arm calls gh: status runs next on every call, and the lead's Stop hook on every turn. An open plan PR (its worktree) lets the
-  # steps below go on, and is a gate row (waiting_on_user). Both arms read the one hlds_due.
-  dues="$(hlds_due)"
-  while read -r due f; do
-    slug="${f##*/}"; slug="${slug%.md}"
-    [[ "${due}" == plan && -z "$(hld_blocked "${f}")" ]] || continue
-    ! hld_pr_open "${slug}" plan || continue
-    echo "plan-hld ${slug}"; echo "the agreed HLD ${slug} has not been planned into epics yet: run /plan-hld ${slug}"; return
-  done <<< "${dues}"
-  while IFS= read -r f; do
-    is_escalated "${f}" || continue
-    slug="${f##*/}"; slug="${slug%.md}"; when="$(reset_at "${slug}")"; held="$(get_fm "${f}" held_for)"
-    echo "escalated ${slug}"
-    if [[ "${held}" == top-rung ]]; then
-      echo "${slug} is held (top-rung): its builder on or above the ladder's top rung drew another findings round, which was not sent (the block names the file); re-scope it, lift the hold with swarm.sh reset ${slug} <reason> and send the findings with swarm.sh tell ${slug} findings <file>, or close its builder, PR and worktree as its block says and swarm.sh drop ${slug} <reason>, then tell the user why"
-    elif [[ -n "${held}" ]]; then
-      echo "${slug} is held (${held}): its builder stopped on its goal, which counts nothing; lift the hold with swarm.sh reset ${slug} <reason> to build it again, or swarm.sh drop ${slug} <reason>, then tell the user why"
-    elif [[ -n "${when}" ]] && impossible_block "${f}"; then
-      echo "${slug}'s builder called its Done when impossible after its one reset (${when}): drop it with swarm.sh drop ${slug} <reason>, then tell the user why"
-    elif impossible_block "${f}"; then
-      echo "${slug}'s builder called its Done when impossible: re-scope it and run swarm.sh reset ${slug} <reason>, or swarm.sh drop ${slug} <reason>, then tell the user why"
-    elif [[ -n "${when}" ]]; then
-      echo "${slug} failed on Fable again after its one reset (${when}): drop it with swarm.sh drop ${slug} <reason>, then tell the user why"
-    else
-      echo "${slug} failed on Fable: re-scope it and run swarm.sh reset ${slug} <reason>, or swarm.sh drop ${slug} <reason>, then tell the user why"
-    fi
-    return
-  done < <(board stories)
-  read -r n tag base <<< "$(release_due)"
-  if [[ -n "${n}" ]]; then
-    # The stage read only now: status runs next on every call, and the lead's Stop hook on every turn, and it costs a git log.
-    stage="$(release_stage "${tag}" "${base}")" || stage=""
-    RELEASE_HELD="$(sed -n 2p <<< "${stage}")"
-    since="origin/${base} has ${n} commit(s) since ${tag} that change files outside the board"
-    case "${stage%%$'\n'*}" in
-      "") release_bare "${since}" "${tag}" "${base}"; return ;;
-      "release "*)
-        stage="${stage#release }"
-        since="${since}, and no epic of stage v${stage} is left on the board"
-        if line="$(retro_done "origin/${base}" "${stage}" "${tag#v}")"; then
-          echo "release v${stage}"
-          echo "${since}: cut v${stage}, the stage's release ($(board_rel)retros/v${stage}.md ${line})"
-        else retro_step "${since}" "${stage}" "${line}" "${tag}"; fi
-        return ;;
-      "patch "*)
-        stage="${stage%%$'\n'*}"
-        echo "release v${stage#patch } (patch)"
-        echo "${since}, and no story of a staged epic has merged since it and every change is a fix, while the next stage is held: cut v${stage#patch }, a patch"; return ;;
-    esac
-  fi
-  epic="$(unblocked_epic)"
-  if [[ -n "${epic}" ]]; then
-    echo "plan-epic ${epic}"; echo "the later epic ${epic}'s dependencies are done; planning is read-only, and its stories wait for approval"; return
-  fi
-  # A planned HLD with no epic left is finished; while its finish PR is open, it is a gate row.
-  while read -r due f; do
-    slug="${f##*/}"; slug="${slug%.md}"
-    [[ "${due}" == finish ]] || continue
-    ! hld_pr_open "${slug}" finish || continue
-    echo "hld ${slug}"; echo "the planned HLD ${slug} has no epics left on the board: run swarm.sh finish ${slug}"; return
-  done <<< "${dues}"
-  waiting="$(waiting_on_user)"
-  if [[ -n "${waiting}" ]]; then
-    echo "gate"; echo "only you can move the board now:"; printf '%s\n' "${waiting}"; return
-  fi
-  echo "done"; echo "nothing is open; start the next epic with /epic <title>"
-}
-
-# release_bare <since> <tag v<x.y.z>> <base> — next_step's release arm when no epic carries a stage
-# (release_stage printed nothing). A tag that is not v<x.y.z> gives bare `release`, as before, and no gh. The patch gate (release_fixes) from the local tag's commit to origin/<base>, in the
-# repo origin_repo names, tells a patch from a minor: with every change a fix it prints bare `release`,
-# a patch. A change that is no fix, or a failure of either read (a board outside the repo among them),
-# makes it a minor. Then the lowest v<V> whose <board_rel>retros/v<V>.md on origin/<base> (git ls-tree)
-# is above the tag's major.minor and passes retro_done gives `release v<V>`, its why quoting the
-# covers line: a patch-version retro file never selects a release. With none, `retro v<x.(y+1).0>`
-# (retro_step). Its gh calls, the origin read's and the gate's (release_fixes), are made only while their
-# caches have no answer, and an answer the gate leaves uncached (a commit no PR lists yet) is kept for
-# five minutes in .swarm/release-memo, so status, which runs next on every call, asks gh at most that often.
-release_bare() {
-  local since="$1" tag="$2" base="$3" ver="${2#v}" out rc=0 why f v got="" cov="" line
-  # A version that is not x.y.z (1.2.0-beta) has no patch or minor to name: a release as before, as
-  # release_stage takes such a tag.
-  if [[ ! "${ver}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "release"; echo "${since}: cut a release (${tag} is not v<x.y.z>, so next cannot tell a patch from a minor)"; return
-  fi
-  out="$(release_fixes "${tag}" "${base}")" || rc=$?
-  if [[ ${rc} == 0 && -z "${out}" ]]; then
-    echo "release"
-    echo "${since}, and every one is a fix: cut v${ver%.*}.$((10#${ver##*.} + 1)), a patch"; return
-  fi
-  line="${out##*$'\n'}"
-  if [[ ${rc} == 0 ]]; then why="${out%%$'\n'*} is no fix"
-  else why="non_fix_change cannot tell the fixes (${line#failed: })"; fi
-  while IFS= read -r f; do
-    [[ "${f##*/}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)\.md$ ]] || continue
-    v="${BASH_REMATCH[1]}"
-    version_gt "${v%.*}.0" "${ver%.*}.0" || continue    # a patch of the tag's minor needs no retro
-    [[ -z "${got}" ]] || version_gt "${got}" "${v}" || continue
-    line="$(retro_done "origin/${base}" "${v}" "${ver}")" || continue
-    got="${v}"; cov="${line}"
-  done < <(git -C "${PROJECT_DIR}" ls-tree --full-tree --name-only "origin/${base}" -- "$(board_rel)retros/" 2>/dev/null)
-  if [[ -n "${got}" ]]; then
-    echo "release v${got}"
-    echo "${since}, and ${why}, so the release is a minor: $(board_rel)retros/v${got}.md ${cov}: cut v${got}"; return
-  fi
-  IFS=. read -r f v _ <<< "${ver}"
-  v="$((10#${f})).$((10#${v} + 1)).0"
-  line="$(retro_done "origin/${base}" "${v}" "${ver}")" || true
-  retro_step "${since}, and ${why}, so the release is a minor" "${v}" "${line}" "${tag}"
-}
-
-# release_fixes <tag> <base> — the patch gate's lines for refs/tags/<tag>..origin/<base> in the repo the
-# project's origin names, for release_bare, from the binary's `_reader release-fixes`
-# (internal/release's ReleaseFixes): nothing when every change is a fix, else one line per change
-# (release_stage's binary runs release.ReleaseFixes, which reads and writes the same memo). When
-# a read fails (a board outside the repo among them), or the binary does, it exits non-zero and the last
-# line is `failed: <why>` (release_reader --failed-line). The origin's name is kept in
-# .swarm/origin-repo, and an answer for five minutes in .swarm/release-memo, so status, which runs
-# next on every call, asks gh at most that often.
-# A failure is not kept: gh is asked again on the next call, so offline, or with gh logged out, every
-# call asks it.
-release_fixes() { release_reader --failed-line release-fixes "$@"; }
+# NO_AGENT_NOW: the no_agent_lines status read, which next_lines hands the binary's step on stdin, so
+# it asks herdr and ps nothing more.
+NO_AGENT_NOW=""
 
 # release_changes <owner/repo> <from> <ref> — the patch gate's lines for <from>..<ref> in <owner/repo>,
 # for merge.sh's release_retro, from the binary's `_reader non-fix-change` (internal/release's
@@ -879,86 +579,30 @@ release_fixes() { release_reader --failed-line release-fixes "$@"; }
 # --failed-line) and it exits non-zero. It reads the gate's cache unless SWARM_GH_FRESH is set.
 release_changes() { release_reader --failed-line non-fix-change "$@"; }
 
-# retro_step <since> <x.y.z> <retro_done's why> <tag v<a.b.c>> — print `retro v<x.y.z>` and its why:
-# open the kind: lead story retro-v<x-y-z>, then swarm.sh retro --since <w>, with <w> the tag's
-# v<a.b.0> when that tag is here, else the tag. On a board outside the repo the why adds that merge
-# --release cannot read a retro file there, so the user merges the release PR by hand.
-retro_step() {
-  local w="v${4#v}" out
-  w="${w%.*}.0"
-  git -C "${PROJECT_DIR}" rev-parse -q --verify "refs/tags/${w}^{commit}" > /dev/null 2>&1 || w="$4"
-  out="$1, and v$2 has no done retro file ($3): open retro-v${2//./-} (kind: lead), then swarm.sh retro --since ${w}"
-  [[ ${BOARD_IN_REPO} == 1 ]] \
-    || out+="; the board is outside the repo, so merge --release cannot read a retro file there: merge the release PR yourself"
-  echo "retro v$2"
-  echo "${out}"
-}
-
-# next_lines — next_step's lines, then its release-held: line (RELEASE_HELD) when it has one, then
-# lead_hold_lines': what status shows.
-next_lines() {
-  next_step
-  [[ -z "${RELEASE_HELD}" ]] || echo "${RELEASE_HELD}"
-  lead_hold_lines
-}
-
-# lead_hold_lines — a lead-hold: line for each story under the lead's hold (hold --lead), naming its why
-# and the hold --release that lifts it, from the binary's _hold --list. With no binary (binary_run's own
-# die, exit 1, kept in the subshell) there are none and no warning, as for next's front lines; any other
-# failure is a read that failed, said on stderr. Either way next and status go on without the lines.
-lead_hold_lines() {
-  local rc=0
-  ( binary_run _hold --list ) 2>/dev/null || rc=$?
-  [[ ${rc} == 0 || ${rc} == 1 ]] || echo "warning: the lead's holds could not be read (exit ${rc}), so no lead-hold: line is shown" >&2
-}
+# next_lines — next's step and its lines, then its release-held: line when it has one, then the
+# lead-hold: lines: what status shows, from the binary's _next-form next-lines (cmd/swarm/next_forms.go,
+# internal/next's Lines), under status's deadline, given the no-agent lines status read.
+next_lines() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form next-lines <<< "${NO_AGENT_NOW}"; }
 
 # running_conductors — this project's conductors in herdr, a name a line, in herdr's order: conduct-*
 # agents not retired (renamed <name>-done, -done2 ...), in panes this project opened (herdr lists every
-# project's agents).
-running_conductors() {
-  herdr agent list 2>/dev/null | SWARM_PANES="$(own_panes)" json "'\n'.join(a['name'] for a in d['result']['agents'] if a.get('name','').startswith('conduct-') and not a['name'].rstrip('0123456789').endswith('-done') and a.get('pane_id') in e.get('SWARM_PANES','').split())" 2>/dev/null || true
-}
+# project's agents). The binary's _next-form running-conductors (internal/next's RunningConductors)
+# reads herdr's list on its stdin, from the herdr the caller has: a list it read (herdr_from) included.
+running_conductors() { herdr agent list 2>/dev/null | binary_run _next-form running-conductors; }
 
 # conductor_stop <conductor> — auth when it stopped on an expired login (as in wait, only an idle
 # session, or a busy one stopped on an API error, is auth), model when it stopped on a model error
 # (stop_kind's model-error, which wait never resumes), stuck when it stopped on any other API error,
-# else nothing.
-conductor_stop() {
-  local pane k
-  pane="$(agent_field "$1" pane_id)"
-  k="$(stop_kind "$1" "${pane}")" || k=""
-  if { [[ "$(session_state "$1")" == idle ]] || [[ -n "${k}" ]]; } && login_expired "$1"; then echo auth
-  elif [[ "${k}" == model-error ]]; then echo model
-  elif [[ -n "${k}" ]]; then echo stuck; fi
-}
-
-# conductors_queued — queued_lines for each working conductor (running_conductors with no report yet),
-# each line ending in (<conductor>): the conductor the lead sends it to. With the report cache on,
-# queued_prefetch reads every repo they cover at once in the background while the lines are worked out,
-# so each repo's lines take its answer from the cache as soon as it lands (or wait on the prefetch's
-# lock for that one read): a slow read holds the lines only once they reach it, and never holds those
-# of a repo whose answer is in. It waits for the prefetch before it returns, so none is left running:
-# every read the prefetch makes is one the lines reach, so the wait adds nothing past theirs.
-conductors_queued() {
-  local c cs="" pre=""
-  [[ "${HERDR_ENV:-}" == 1 ]] || return 0
-  while IFS= read -r c; do
-    [[ -n "${c}" && ! -f "$(conductor_report "${c}")" ]] || continue
-    cs+="${c}"$'\n'
-  done <<< "$(running_conductors)"
-  [[ -n "${cs}" ]] || return 0
-  if [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]]; then queued_prefetch "${cs}" </dev/null >/dev/null 2>&1 & pre=$!; fi
-  while IFS= read -r c; do
-    [[ -z "${c}" ]] || queued_lines "${c}" | sed "s/\$/ (${c})/"
-  done <<< "${cs}"
-  [[ -z "${pre}" ]] || wait "${pre}" 2>/dev/null || true
-}
+# else nothing. The binary's _next-form conductor-stop (internal/next's ConductorStop) decides.
+# shellcheck disable=SC2329 # no bash calls it now; it stays a one-line form, as the others
+conductor_stop() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form conductor-stop "$1"; }
 
 # queued_prefetch <conductors> — read, through report_prefetch, what queued_lines will read for these
 # conductors (one a line), each read once: first the origin of each repo their watches cover
 # (origin_read), all at once; then, from those answers, each repo's open PRs (queued_read), all at once.
-# unlisted_prs' list is not among them: conductors_queued waits for these, and conduct_ready's reads
-# come after it, so a stalled list of the user's own PRs would cut them. A repo whose scope, dir or
+# next's unlisted read is not among them: next waits for these, and its conductor starts' reads come
+# after them, so a stalled list of the user's own PRs would cut them. The _next-reads queued kind
+# (next_bridge_reads) runs it in the background while it works the lines out. A repo whose scope, dir or
 # origin cannot be read is left to queued_lines, which says so. With the report cache off
 # (REPORT_CACHE_RUN empty) it reads nothing, as its answers would not be kept.
 # A repo whose name .swarm/repo-names keeps (repo_name) has no origin read here either: repo_slug
@@ -998,153 +642,27 @@ queued_lines() {
   ) || true
 }
 
-# buildable_story <story file> — true for a story next_step builds: ready, of a kind an agent
-# builds (agent_kind), with no epic or in an active one.
-buildable_story() {
-  local epic
-  [[ "$(fm "$1" status)" == ready ]] && agent_kind "$(fm "$1" kind)" || return 1
-  epic="$(fm "$1" epic)"
-  [[ -z "${epic}" || "$(fm "${BOARD}/epics/${epic}.md" status 2>/dev/null)" == active ]]
-}
+# buildable_story <story file> — true for a story next builds: ready, of a kind an agent builds
+# (agent_kind), with no epic or in an active one. The binary's _next-form buildable (internal/next's
+# BuildableStory) decides.
+buildable_story() { binary_run _next-form buildable "$1"; }
 
 # one_off_started <slug> — true once a one-off's build has begun: it keeps status: ready until its PR
-# merges, so an existing worktree means it has started (next_step's resume).
-one_off_started() {
-  local src
-  src="$(repo_dir "$(fm "${BOARD}/stories/$1.md" repo)")" && [[ -d "$(worktree_for "${src}" "$1")" ]]
-}
-
-# idle_now — the idle: lines as they stand. One per blocked story whose depends_on story shares no
-# touches part with it and is not in its needs, and per ready story with no build past queue_minutes
-# (touches_rows.py --idle, given SWARM_AGENT_KINDS, SWARM_QUEUE_MINUTES and SWARM_BACKLOG_CONDUCTOR),
-# from the board, its state and events.tsv alone (and one git read of the story branches per checkout
-# with a ready story about to get a line, 5 s at most in all); then idle_epic_lines' epic lines, given
-# [<step>], the first line of the step next takes (next_report's and status_report's): the lines are capacity no step uses, so the epic a `plan-epic <epic>` step names gets
-# none. wait --lead takes no step and passes none, so its epic lines include that epic's. No gh or
-# herdr call.
-# next (idle_lines), wait --lead (lead_queue) and status each call it on every read, so a blocked
-# story's line goes once its dependency is in review or done, a ready story's once its build starts, and
-# an epic's once it is active and has stories, or its plan runs.
-# Fails when the story check does: a story file reconcile removes between the script's glob and its
-# read is one way.
-idle_now() {
-  # shellcheck disable=SC2154 # CFG_queue_minutes is assigned in swarm.sh
-  SWARM_AGENT_KINDS="${AGENT_KINDS}" SWARM_QUEUE_MINUTES="${CFG_queue_minutes}" SWARM_BACKLOG_CONDUCTOR="$(conductor_name backlog)" \
-    python3 "${SWARM_HOME}/bin/lib/touches_rows.py" "${BOARD}/stories" --idle "${PROJECT_DIR}" "${REPOS_DIR}" "${BOARD_STATE_DIR}/stories" || return 1
-  idle_epic_lines "${1:-}"
-}
-
-# idle_epic_lines [<step>] — idle_now's epic lines, one per epic in board order, from the predicates
-# next's steps plan by, so they cannot drift from them, but the epic <step> (the first line of the step
-# next takes) names as `plan-epic <epic>`: that one is a step's, not idle capacity. `idle: epic <epic>
-# can start, exit: <exit>` for a draft or later epic with nothing left to wait on: its depends_on lists
-# something and open_deps leaves none of it, or a story that counts in it is ready and an agent builds
-# it (epic_ready_story). The exit is the epic's case, as /epic and next's gate rule: a draft is the
-# user's to agree (`tell the user it can start (/swarm-dev:epic <epic>)`); a later epic with no stories
-# (epic_has_stories) is planned unasked, as the plan-epic step does (`swarm.sh plan-unasked <epic>,
-# then /swarm-dev:plan-epic <epic>`); a later epic with stories starts on the user's go (`the user's
-# go, then set it active with agreed: <today> in a board PR`). Not for one with parent: (a split's child: the
-# user's, as unblocked_epic leaves it) or unasked_plan: (the gate shows its plan or the user's decline);
-# nor one outside the current stage (idle_stage; one with no stage: is in it, and one whose stage: is
-# not v<x.y.z> gets no line); nor a staged_draft (next's stage step sets it active once its tag is cut,
-# and the gate lists it until then). `idle: epic <epic> has no plan running, exit: /swarm-dev:plan-epic
-# <epic>` for each of plannable_epics while no plan of it runs: no scope-<epic> tab record (has_records)
-# and no open plan board PR (plan_pr_open). Board files, .swarm/state, the board PR worktrees and, for
-# an active epic with no open story, the board's history (epic_planned, through epic_holding_deps): no
-# gh or herdr call. A draft or later epic's parent: and depends_on come from the report's snapshot
-# (epic_list, item_deps), which starts no binary; one whose lists cannot be read gets no line.
-idle_epic_lines() {
-  local f slug st v deps parent exit plannable named="" current i files=() sts=() waits=() staged=$'\n'
-  local line j=0 asks=() at=() opened=()
-  if [[ "${1:-}" == "plan-epic "* ]]; then named="${1#plan-epic }"; named="${named%% *}"; fi
-  plannable="$(plannable_epics)"; current="$(idle_stage)"
-  while IFS= read -r f; do
-    [[ -n "${f}" ]] || continue
-    slug="${f##*/}"; slug="${slug%.md}"
-    st="$(fm "${f}" status)"
-    [[ "${slug}" != "${named}" ]] || continue
-    case "${st}" in
-      draft|later)
-        [[ -z "$(fm "${f}" unasked_plan)" ]] || continue
-        # A parent: or depends_on that cannot be read leaves the epic out: it gets no line.
-        if ! { parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; }; then continue; fi
-        [[ -z "${parent}" ]] || continue
-        waits+=("${f}") ;;
-      active) ;;
-      *) continue ;;
-    esac
-    files+=("${f}"); sts+=("${st}")
-    opened+=(-)
-    case "${st}" in
-      draft|later) [[ -z "${deps// /}" ]] || { asks+=("${deps}"); at+=("$((${#files[@]} - 1))"); } ;;
-    esac
-  done < <(board epics)
-  # One staged_draft for every draft and later epic left: one start of the binary for their HLDs.
-  [[ ${#waits[@]} -eq 0 ]] || staged+="$(staged_draft "${waits[@]}")"$'\n'
-  # Each draft or later epic's open depends_on, `-` for one with none: one open_deps for them all.
-  if [[ ${#asks[@]} -gt 0 ]]; then
-    while IFS= read -r line; do [[ ${j} -ge ${#at[@]} ]] || opened[at[j]]="${line}"; j=$((j + 1)); done < <(open_deps "${asks[@]}")
-  fi
-  for ((i = 0; i < ${#files[@]}; i++)); do
-    f="${files[i]}"; st="${sts[i]}"; slug="${f##*/}"; slug="${slug%.md}"
-    case "${st}" in
-      draft|later)
-        [[ "${staged}" != *$'\n'"${slug} "* ]] || continue   # loose-match: ok a whole record's first field: a newline, the slug, a space
-        v="$(stage_of "$(get_fm "${f}" stage)")"
-        [[ "${v}" == - || "${v}" == "${current}" ]] || continue
-        if [[ "${opened[i]}" != - && -z "${opened[i]}" ]] || epic_ready_story "${slug}"; then
-          if [[ "${st}" == draft ]]; then exit="tell the user it can start (/swarm-dev:epic ${slug})"
-          elif epic_has_stories "${slug}"; then exit="the user's go, then set it active with agreed: <today> in a board PR"
-          else exit="swarm.sh plan-unasked ${slug}, then /swarm-dev:plan-epic ${slug}"; fi
-          echo "idle: epic ${slug} can start, exit: ${exit}"
-        fi ;;
-      active)
-        grep -qxF "${slug}" <<< "${plannable}" || continue
-        if has_records "scope-${slug}" || plan_pr_open "${slug}"; then continue; fi
-        echo "idle: epic ${slug} has no plan running, exit: /swarm-dev:plan-epic ${slug}" ;;
-    esac
-  done
-}
-
-# idle_stage — the current stage, x.y.z: the lowest stage: (stage_of) an epic on the board carries,
-# whatever its status, or nothing when none does.
-idle_stage() {
-  local f v low=""
-  while IFS= read -r f; do
-    [[ -n "${f}" ]] || continue
-    v="$(stage_of "$(get_fm "${f}" stage)")"
-    [[ "${v}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
-    if [[ -z "${low}" ]] || version_gt "${low}" "${v}"; then low="${v}"; fi
-  done < <(board epics)
-  printf '%s' "${low}"
-}
-
-# epic_ready_story <epic> — true when a story that counts in <epic> (epic_stories) is ready and an agent
-# builds it (agent_kind): buildable_story's test but for the epic's status, which is not active here.
-epic_ready_story() {
-  local s list
-  list="$(epic_stories "$1")"
-  while IFS= read -r s; do
-    [[ -n "${s}" && "$(fm "${s}" status)" == ready ]] || continue
-    ! agent_kind "$(fm "${s}" kind)" || return 0
-  done <<< "${list}"
-  return 1
-}
+# merges, so an existing worktree means it has started (next's resume step). The binary's _next-form
+# one-off-started (internal/next's OneOffStarted) decides.
+one_off_started() { binary_run _next-form one-off-started "$1"; }
 
 # plan_pr_open <epic> — true while the epic's plan board PR's worktree (<repo>-wt/_board-scope-<epic>,
 # which board-pr start scope-<epic> makes) exists: its stories are in that PR, so its plan is running.
-# A local directory test, no gh.
-plan_pr_open() { [[ -e "$(worktree_for "${PROJECT_DIR}" "_board-scope-$1")" ]]; }
+# A local directory test, no gh, in the binary's _next-form plan-pr-open (internal/next's PlanPROpen).
+plan_pr_open() { binary_run _next-form plan-pr-open "$1"; }
 
-# idle_warned [<tail>] [<step>] — idle_now's lines, given <step> (idle_now's). When the check fails: no
-# line, one `warning: the idle check failed (touches_rows.py --idle)[; <tail>]` line on stderr in place
-# of Python's traceback, and exit 1, so a caller can keep what it last saw. next, wait --lead and
-# status read it.
-idle_warned() {
-  local out
-  out="$(idle_now "${2:-}" 2>/dev/null)" || { echo "warning: the idle check failed (touches_rows.py --idle)${1:+; $1}" >&2; return 1; }
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-}
+# idle_warned [<tail>] [<step>] — the idle: lines as they stand (the blocked and ready stories'
+# touchesrows.Idle lines, then the epics' lines), less the epic a `plan-epic <epic>` <step> names. When
+# the check fails: no line, one `warning: the idle check failed (touches_rows.py --idle)[; <tail>]` line
+# on stderr, and exit 1, so a caller can keep what it last saw. wait --lead and status read it, through
+# the binary's _next-form idle-warned (internal/next's IdleWarned); next reads it in-process.
+idle_warned() { binary_run _next-form idle-warned "$@"; }
 
 # lead_bottleneck <step line> <idle lines> <herdr agent list> — the binary's lead-bottleneck: line
 # (cmd/swarm/lead_bottleneck.go, its rules in internal/leadqueue/bottleneck.go), or nothing: the lead
@@ -1163,340 +681,19 @@ lead_bottleneck() {
   [[ -z "${out}" ]] || printf '%s\n' "${out}"
 }
 
-# idle_lines <step line> — what next prints after its step, given the step's first line: capacity no
-# step uses. idle_now's lines, less the epic that line names. And when the step leaves the builders idle (gate, done, escalated, release, retro: no planning
-# step, no conductor at work), no story is buildable (buildable_story) and there is an out-of-scope or
-# deferred finding to offer (the binary's _out-of-scope-findings, over the last findingsopen.IdleFindingDays days), idle: "<project>" (quoted: a slug never starts
-# with a quote, and a space stays in the name) with up to IDLE_CANDIDATES of them to file as a
-# one-off, each labelled "<reason> finding:".
-# Later stories are the user's (waiting_on_user), never offered here.
-IDLE_CANDIDATES=5
-idle_lines() {
-  local f found
-  # Advisory: a failed check warns (idle_warned), and never fails next.
-  idle_warned "next's step above stands" "$1" || true
-  case "${1%% *}" in gate|done|escalated|release|retro) ;; *) return 0 ;; esac
-  while IFS= read -r f; do
-    if buildable_story "${f}"; then return 0; fi
-  done < <(board stories)
-  # With no binary there is nothing to offer and no warning, as for next's front lines. A binary that
-  # starts and fails is a read that failed: its own line, then a warning, and no finding is offered.
-  binary_exe > /dev/null 2>&1 || return 0
-  # sed, not head: head can exit before the writers finish, and the broken pipe fails under pipefail.
-  found="$(binary_run _out-of-scope-findings "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" | sed -n "1,${IDLE_CANDIDATES}p")" \
-    || { echo "warning: the out-of-scope findings could not be read (exit $?), so no idle finding is offered" >&2; return 0; }
-  [[ -n "${found}" ]] || return 0
-  echo "idle: \"$(basename "${PROJECT_DIR}")\""
-  printf '%s\n' "${found}" | awk '{ sub(/\t/, " finding: "); print "  " $0 }'
-}
-
-# next_reads on|off — on: herdr, gh and claude in this shell, and in the subshells it starts, are
-# report_wrappers' (merge.sh), so each read runs within the report's deadline and a cut one is named as
-# status names it. Inside herdr, `herdr agent list` is answered from the one list next_report
-# read (LEAD_AGENTS), and fails as that read did: every reader sees the same agents, so a later list cut
-# at the deadline cannot hide a conductor an earlier one showed; herdr's other reads go on to
-# report_herdr. off: the programs again (unset -f).
-# shellcheck disable=SC2329 # herdr is called by the readers next_step and conductors_queued run
-next_reads() {
-  if [[ "$1" == off ]]; then unset -f herdr gh claude; return 0; fi
-  report_wrappers
-  herdr() {
-    if [[ "$*" == "agent list" && "${HERDR_ENV:-}" == 1 ]]; then
-      [[ -n "${LEAD_AGENTS_OK}" ]] || return 1
-      printf '%s\n' "${LEAD_AGENTS}"; return 0
-    fi
-    report_herdr "$@"
-  }
-}
-
-# next_queued — conductors_queued with ci_gate run through report_read too: its gh calls are the
-# binary's, which next_reads' gh never sees. WATCH_SHARE set as watch sets it, so queued_line's ci_gate age reads
-# take a running watch's check-run and status reads from the poll cache, and keep their own for it. In a
-# subshell, so that ci_gate and WATCH_SHARE end with it.
-# shellcheck disable=SC2329 # queued_line calls it
-next_queued() (
-  # shellcheck disable=SC2034 # queued_line reads it
-  WATCH_SHARE="$(watch_share)"
-  ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
-  conductors_queued
-)
-
-# unlisted_prs — next's unlisted: lines: one per open PR in the project's origin that the gh user opened
-# (gh pr list --author @me), whose head is no story/*, board/* or release/v* branch, and whose URL no
-# story or epic lists on its prs: line (the match merge_pr makes). swarm.sh merge refuses such a PR (no
-# story or epic lists), so without this line it waits unseen. One gh call (unlisted_read), within the
-# report's deadline (REPORT_END, so after report_start), through the report cache (REPORT_CACHE_RUN),
-# so its answer can be up to REPORT_CACHE_SECONDS old, but not through report_read: a cut read is named
-# on its own not-checked line, and the skipped: line keeps naming only the reads the step was worked
-# out without. next_step, which status runs on every call, never calls it. A check that cannot run
-# prints one `unlisted: not checked: <what> (<why>)` line, never nothing: a gh read that fails or is
-# cut at the deadline, or an answer that is not a list of PRs (a gh stub that does not know the call).
-# A project with no origin has no PR on GitHub for merge to take, so it prints nothing and calls no gh.
-# Returns 0.
-UNLISTED_LIMIT=1000   # the most open PRs of the gh user's one list reads
-unlisted_prs() {
-  local origin json rows rc=0 why="" listed=" " f url head argv
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 0
-  IFS=$'\t' read -r -a argv <<< "$(unlisted_read "${origin}")"
-  # A kept answer is taken even past the deadline (kept_read), as it costs no read.
-  json="$(kept_read "${argv[@]}")" \
-    || json="$(within "@${REPORT_END:?unlisted_prs: no report_start}" ${REPORT_CACHE_RUN[@]+"${REPORT_CACHE_RUN[@]}"} "${argv[@]}" \
-    </dev/null 2>/dev/null)" || rc=$?
-  if (( rc == 142 )); then why="gh pr list cut at ${REPORT_SECONDS} s"
-  elif (( rc != 0 )); then why="gh pr list failed, exit ${rc}"
-  elif ! rows="$(python3 -I -c '
-import json, re, sys
-prs = json.load(sys.stdin)
-if not isinstance(prs, list):
-    sys.exit(1)
-for p in prs:
-    url, head = p["url"], p["headRefName"]
-    if not re.fullmatch(r"https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+", url) or not re.fullmatch(r"[^\s\x00-\x1f]+", head):
-        sys.exit(1)
-    if not head.startswith(("story/", "board/", "release/v")):
-        print(url, head)
-' <<< "${json}" 2>/dev/null)"; then why="gh pr list gave no list of PRs"
-  fi
-  if [[ -n "${why}" ]]; then
-    echo "unlisted: not checked: open PRs of yours that no story or epic lists (${why})"
-    return 0
-  fi
-  [[ -n "${rows}" ]] || return 0
-  while IFS= read -r f; do listed+="$(fm "${f}" prs) "; done < <(board stories; board epics)
-  while read -r url head; do
-    [[ "${listed}" != *" ${url} "* ]] || continue
-    echo "unlisted: ${url} (${head}): no story or epic lists it; list it under the kind: lead story that covers it with swarm.sh review <slug> ${url}, then swarm.sh merge ${url}; with none, it waits on the user"
-  done <<< "${rows}"
-  return 0
-}
-
-# unlisted_read <origin URL> — unlisted_prs' list of the gh user's open PRs in the project's origin, as
-# read_args prints it.
-unlisted_read() {
-  read_args gh pr list -R "$1" --author @me --state open --limit "${UNLISTED_LIMIT}" --json url,headRefName
-}
-
-# next_report — swarm.sh next: first the binary's _next-front lines (a `conduct <epic>` for each active
-# epic with its dependencies closed and no conductor's tab record, a `finish <epic>: ...` for each
-# active epic whose stories have all left with no conductor at work, then a `held <slug> ...` for each
-# held story; the held ones alone while main_red names a fix-main to build; then an idle: line for
-# each conductor report the lead has not collected; then a `lead <slug> is ready and holds <epics>`
-# line for each ready lead story that holds an epic open), worked out from the board, its state,
-# .swarm/state, the report files and events.tsv alone and printed at once, before
-# report_start and the herdr read, so no deadline can cut them; a failed read of them is a warning on
-# stderr (with no binary, none and no warning). Then next_step's step (with conduct_ready's lines on a wait, then
-# conductors_queued's, after its why), its release-held: line, lead_hold_lines' lead-hold: lines, unlisted_prs' unlisted: lines (the last
-# read), report_skipped's skipped: line, then idle_lines' for it and lead_bottleneck's line. All are worked out first
-# and written in one go with SIGPIPE ignored and a write error dropped, so a reader that stops after
-# the step (`next | head -1`, `| grep -q`) leaves next exiting 0 with no warning. next_step runs in
-# this shell into a temp file, never in a $(...), which turns errexit off: a failure in it stops next.
-# Every read that can block, next_step's, conductors_queued's and conduct_ready's, runs with next_reads
-# on, within REPORT_SECONDS of the start, and unlisted_prs' read, last, within it too. conduct_ready
-# fails closed: after a cut read it starts no conductor and names each one it would have started (a
-# cut read could hide a stopped conductor). Each start it makes runs without next_reads' forms, to its
-# end however long it takes: a start cut partway would leave a pane with no conductor. The writes
-# (next_seen's, conduct_ready's events) read nothing next_reads changes.
-next_report() {
-  local tmp step idle queued rest started skipped unlisted front red rc bottleneck holds
-  # Local, so the list read below never reaches a later lead_agents.
-  # shellcheck disable=SC2034 # no_agent_lines reads them
-  local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
-  # A red main's fix-main (main_red, from the board and events.tsv alone) comes ahead of every build, so
-  # while it is due the front lines are the held ones only.
-  red="$(main_red)"
-  # binary_run's own die (exit 1) is a copy with no binary: next goes on without its front lines.
-  # Any other failure is a read that failed, and says so.
-  front="$(binary_run _next-front ${red:+--held-only} 2>/dev/null)" || {
-    rc=$?; front=""; [[ ${rc} == 1 ]] || echo "warning: next's front lines could not be read (exit ${rc})" >&2; }
-  # In a subshell with SIGPIPE ignored, so a reader that stops after them leaves next running on.
-  [[ -z "${front}" ]] || { ( trap '' PIPE; printf '%s\n' "${front}" ) 2>/dev/null || true; }
-  tmp="$(mktemp)" || die "next: cannot make a temp file"
-  report_start || die "next: cannot set the report's deadline (perl)"
-  report_cache_on
-  # shellcheck disable=SC2064 # the path is fixed now
-  trap "rm -f '${tmp}'; report_cleanup" EXIT
-  # herdr's agent list, read once, first: next_reads' herdr answers every later list from it, and
-  # no_agent_lines takes it as a caller hands it one (lead_agents runs herdr through within, past the
-  # deadline).
-  # shellcheck disable=SC2034 # no_agent_lines reads them
-  if [[ "${HERDR_ENV:-}" == 1 ]] && LEAD_AGENTS="$(report_read "herdr agent list" herdr agent list </dev/null 2>/dev/null)"; then
-    LEAD_AGENTS_OK=1
-  else LEAD_AGENTS=""; fi
-  next_reads on
-  next_step > "${tmp}"
-  step="$(< "${tmp}")"
-  # Every working conductor's queued: lines go after the why, here alone: status reads
-  # next_step on every call, and these cost gh calls.
-  queued="$(next_queued)"
-  next_seen || true
-  # Ready work no conductor holds gets one now, named after the wait's why (conduct_ready). A failure
-  # keeps what it printed: its started: lines name conductors that run. A no-agent step while a
-  # conductor works comes where that conductor's wait came, so it starts them too.
-  if [[ "${step}" == "wait "* || ( "${step}" == "no-agent "* && "${HERDR_ENV:-}" == 1 && -n "$(running_conductors)" ) ]]; then
-    started="$(conduct_ready)" || started+="${started:+$'\n'}warning: starting conductors for ready work failed (exit $?)"
-    queued="${started}${started:+${queued:+$'\n'}}${queued}"
-  fi
-  next_reads off
-  # Last of the reads, so a deadline the step's reads used up costs this line, not the step.
-  unlisted="$(unlisted_prs)"
-  skipped="$(report_skipped)"
-  if [[ -n "${queued}" ]]; then
-    rest="$(sed -n '3,$p' <<< "${step}")"
-    step="$(sed -n 1,2p <<< "${step}")"$'\n'"${queued}${rest:+$'\n'"${rest}"}"
-  fi
-  [[ -z "${RELEASE_HELD}" ]] || step+=$'\n'"${RELEASE_HELD}"
-  holds="$(lead_hold_lines)"
-  [[ -z "${holds}" ]] || step+=$'\n'"${holds}"
-  [[ -z "${unlisted}" ]] || step+=$'\n'"${unlisted}"
-  [[ -z "${skipped}" ]] || step+=$'\n'"${skipped}"
-  idle="$(idle_lines "${step%%$'\n'*}")"
-  bottleneck="$(lead_bottleneck "${step%%$'\n'*}" "${idle}" "${LEAD_AGENTS}")"
-  [[ -z "${bottleneck}" ]] || idle+="${idle:+$'\n'}${bottleneck}"
-  # In a subshell too: bash 3.2 keeps a write that failed on a closed pipe in its stdout buffer, and the
-  # next command substitution (run_time_end's now_ms) takes that text in front of its own.
-  ( trap '' PIPE; printf '%s\n' "${step}" ${idle:+"${idle}"} ) 2>/dev/null || true
-}
-
-# next_seen — add the no-agent: line next_step named (NEXT_NO_AGENT) to NEXT_SEEN, and after a read
-# that checked (NO_AGENT_CHECKED, inside herdr) keep only the lines that read still has: a line that
-# leaves (an agent came back, a hold) is named again if it comes back. A read that returned early
-# (fix-main) or could not check keeps the file as it is. Each run writes its own temp file; a write
-# that fails is dropped, so next still prints its step. Always returns 0.
-next_seen() {
-  local keep tmp
-  [[ "${HERDR_ENV:-}" == 1 ]] || return 0
-  [[ -n "${NEXT_NO_AGENT}" || ( -n "${NO_AGENT_CHECKED}" && -f "${NEXT_SEEN}" ) ]] || return 0
-  keep="$(cat "${NEXT_SEEN}" 2>/dev/null)" || keep=""
-  if [[ -n "${NO_AGENT_CHECKED}" ]]; then
-    keep="$(grep -xF -f <(grep '^no-agent: ' <<< "${NO_AGENT_NOW}") <<< "${keep}")" || keep=""
-  fi
-  mkdir -p "${LEAD_DIR}" 2>/dev/null && tmp="$(mktemp "${NEXT_SEEN}.XXXXXX" 2>/dev/null)" || return 0
-  { printf '%s\n' ${keep:+"${keep}"} ${NEXT_NO_AGENT:+"${NEXT_NO_AGENT}"} > "${tmp}" && mv -f "${tmp}" "${NEXT_SEEN}"; } 2>/dev/null || rm -f "${tmp}"
-  return 0
-}
-
-# blocking_leads — "also: lead <slug> blocks <slugs>" for each ready story of a kind no agent builds
-# (kind: lead, or a legacy or unknown kind: agent_kind fails) that a blocked
-# story's depends_on names: the lead's own work that holds an agent's story up while a conductor works.
-# A blocked story with no depends_on (by hand: only the lead readies it) is named the same way, when
-# its kind is one no agent builds: the lead runs it, then finishes it.
-# An escalated story is left out (wait --lead hands it to the escalated step), and so is one with
-# after: (it waits for its epic to finish, as epic_has_stories says). Only a blocked story an agent
-# builds counts, and neither story may sit in an epic the user holds (epic_held).
-# Each story's status is read once, and the blocked stories' story_deps in one start of the binary,
-# which every lead story then reads: the board costs one start, not one a story for each lead story.
-# When that read fails (list_lines) it prints no line.
-blocking_leads() {
-  local f b i k n=0 st slug blocks fdeps files=() sts=() bfiles=() bdeps=()
-  while IFS= read -r f; do
-    st="$(fm "${f}" status)"; files+=("${f}"); sts+=("${st}")
-    [[ "${st}" != blocked ]] || bfiles+=("${f}")
-  done < <(board stories)
-  if [[ ${#bfiles[@]} -gt 0 ]]; then
-    # A read that fails prints no line: which stories a lead story blocks cannot be told.
-    list_lines story_deps "${bfiles[@]}" || return 0
-    bdeps=("${LIST_LINES[@]}")
-  fi
-  for i in ${files[@]+"${!files[@]}"}; do
-    f="${files[i]}"; st="${sts[i]}"
-    # bfiles holds the blocked stories in this order, so the nth of them has the nth line.
-    if [[ "${st}" == blocked ]]; then fdeps="${bdeps[n]-}"; n=$((n + 1)); fi
-    [[ -z "$(get_fm "${f}" after)" ]] || continue
-    case "${st}" in
-      ready)
-        if agent_kind "$(fm "${f}" kind)"; then continue; fi
-        if is_escalated "${f}" || epic_held "${f}"; then continue; fi ;;
-      blocked) by_hand_blocked "${f}" "${fdeps}" || continue
-        if agent_kind "$(fm "${f}" kind)" || epic_held "${f}"; then continue; fi ;;
-      *) continue ;;
-    esac
-    slug=$(basename "${f}" .md); blocks=""
-    for k in ${bfiles[@]+"${!bfiles[@]}"}; do
-      [[ " ${bdeps[k]-} " == *" ${slug} "* ]] || continue
-      b="${bfiles[k]}"
-      agent_kind "$(fm "${b}" kind)" || continue
-      if epic_held "${b}"; then continue; fi
-      blocks+=" $(basename "${b}" .md)"
-    done
-    if [[ -n "${blocks}" ]]; then echo "also: lead ${slug} blocks${blocks}"; fi
-  done
-}
-
-# by_hand_blocked <story-file> [<its story_deps>] — true for a blocked story with no depends_on: no
-# merge readies it, so only the lead does (blocked_why's "by hand"). A caller that has read the
-# story's story_deps passes them, and no binary starts. A story whose deps cannot be read (item_deps)
-# is not one: it is not known to have none.
-by_hand_blocked() {
-  local deps
-  [[ "$(fm "$1" status)" == blocked ]] || return 1
-  if [[ $# -gt 1 ]]; then deps="$2"
-  else deps="$(item_deps "$1")" || return 1
-  fi
-  [[ -z "${deps// /}" ]]
-}
-
-# reopened_ready <story-file> — true for a ready story whose last event is reconcile's reopen, after its
-# PR closed unmerged: the lead's, not an agent's. agent_work_left skips it, and lead_held reads a story
-# blocked only on it as the lead's too.
-reopened_ready() {
-  [[ "$(fm "$1" status)" == ready && "$(last_event "$(basename "$1" .md)")" == $'reconcile\tok (reopened)' ]]
-}
-
 # agent_work_left <epic> — true while a story of <epic> (- for the stories with no epic, the backlog's),
 # of a kind an agent builds (agent_kind), is still an agent's: ready (to start, building, or with its PR
 # open and not yet in review), unless reconcile reopened it after its PR closed unmerged (the lead's);
-# blocked but not lead_held (it waits on the lead); or in review with a review agent still to act on it
-# (review_agent_owns); a story in review is otherwise the user's. A fix-main story has no epic: it counts
-# only for the group whose conductor started it (fix_main_owner), once its build has started
+# blocked but not held for the lead (it waits on the lead); or in review with a review agent still to
+# act on it; a story in review is otherwise the user's. A fix-main story has no epic: it counts only for
+# the group whose conductor started it (its last ok story line's pane, a conductor's in the tab records), once its build has started
 # (one_off_started), in any status until its PR merges; one not started yet is nobody's. Stories the
 # brief has the conductor list for the lead without a board mark (a build that died, a not held: line)
 # still count: the brief exempts them. conductor_note's finish: line is its negation.
 # agent_work_left <epic> count — the same exit status, after printing how many such stories there are
-# (reported_lines' n); without count it stops at the first.
-agent_work_left() {
-  local f slug e n=0 review=()
-  while IFS= read -r f; do
-    slug="$(basename "${f}" .md)"; e="$(fm "${f}" epic)"
-    agent_kind "$(fm "${f}" kind)" || continue
-    if [[ "${slug}" == fix-main-* && -z "${e}" ]]; then
-      one_off_started "${slug}" && [[ "$(fix_main_owner "${slug}")" == "$1" ]] || continue
-    else
-      [[ "${e:--}" == "$1" ]] || continue
-      case "$(fm "${f}" status)" in
-        ready) ! reopened_ready "${f}" || continue ;;
-        blocked) ! lead_held "${f}" || continue ;;
-        # Read after the loop, in one review_agent_owns, which reads their HLDs' grants in one start.
-        review) review+=("${f}"); continue ;;
-        *) continue ;;
-      esac
-    fi
-    [[ "${2:-}" == count ]] || return 0
-    n=$((n + 1))
-  done < <(board stories)
-  if [[ ${#review[@]} -gt 0 ]]; then
-    while IFS= read -r f; do
-      [[ -n "${f}" ]] || continue
-      [[ "${2:-}" == count ]] || return 0
-      n=$((n + 1))
-    done < <(review_agent_owns "${review[@]}")
-  fi
-  [[ "${2:-}" != count ]] || echo "${n}"
-  [[ ${n} -gt 0 ]]
-}
-
-# fix_main_owner <slug> — the group (an epic, or - for the backlog) whose conductor started fix-main
-# story <slug>: the pane of its last ok story line in events.tsv, named in a tab record of this project
-# (.swarm/state) as a conductor. Nothing when the lead or an unknown pane started it.
-fix_main_owner() {
-  local pane name e
-  pane="$(awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$2 == "story" && $3 == s && index(outcome($5), "ok") == 1 { p = $4 } END { print p }' \
-    "${EVENTS_LOG}" 2>/dev/null)"
-  [[ -n "${pane}" && "${pane}" != - ]] || return 0
-  name="$(awk -v p="${pane}" 'NF == 2 && $1 == p { n = $2 } END { print n }' "${STATE_DIR}"/* 2>/dev/null)"
-  [[ "${name}" == conduct-* ]] || return 0
-  e="$(conduct_epic "${name}")" || return 0
-  if [[ "${e}" == backlog ]]; then echo -; else echo "${e}"; fi
-}
+# (reported_lines' n); without count it stops at the first. The binary's _next-form agent-work-left
+# (internal/next's AgentWorkLeft and AgentWorkCount) counts.
+agent_work_left() { binary_run _next-form agent-work-left "$@"; }
 
 # fix_main_wrote <slug> — true when swarm.sh wrote story <slug> as a fix-main story: <slug> is
 # fix-main-<short sha>, and events.tsv has a main-red line for a sha that starts with it. fix_main logs
@@ -1515,149 +712,19 @@ fix_main_wrote() { binary_run _fix-main-slug "$1" "${EVENTS_LOG}" > /dev/null; }
 fix_main_slug_why() { binary_run _fix-main-slug "$1" "${EVENTS_LOG}" || [[ $? -eq 1 ]]; }
 
 # note_group <slug> <epic> — the group a note about story <slug> goes to: <epic> (- for none), or for a
-# fix-main story its owner's (fix_main_owner) when one is known, since that conductor started it.
-note_group() {
-  local o=""
-  [[ "$1" != fix-main-* ]] || o="$(fix_main_owner "$1")"
-  echo "${o:-${2:--}}"
-}
+# fix-main story its owner's when one is known, since that conductor started it: the binary's
+# _next-form note-group (internal/next's NoteGroup).
+note_group() { binary_run _next-form note-group "$1" "${2:-}"; }
 
-# lead_held <story-file> [seen] — true for a blocked story no agent can move until the lead acts: one
-# blocked by hand (by_hand_blocked), or one whose every open depends_on is the lead's, as blocked_why
-# reads it (a hand step, or a story of a kind no agent builds or blocked by hand), or an agent's story
-# that is itself lead_held, so a chain of agent stories under a lead story waits too, or a ready story
-# reconcile reopened (reopened_ready), which the lead restarts. A depends_on
-# cycle ([seen], space-separated slugs) waits on the lead as well: no merge can break it. Its
-# story_deps is read once, for both tests (item_deps). A story whose deps cannot be read is not held:
-# it stays an agent's work, so no epic ends on a read that failed.
-lead_held() {
-  local p f open seen deps
-  seen="${2:-} $(basename "$1" .md)"
-  [[ "$(fm "$1" status)" == blocked ]] || return 1
-  deps="$(item_deps "$1")" || return 1
-  ! by_hand_blocked "$1" "${deps}" || return 0
-  open="$(open_deps "${deps}")"
-  [[ -n "${open}" ]] || return 1
-  for p in ${open}; do
-    [[ "${p}" =~ ^[a-z0-9-]+$ && " ${seen} " != *" ${p} "* ]] || continue
-    f="${BOARD}/stories/${p}.md"
-    [[ -f "${f}" ]] || return 1
-    agent_kind "$(fm "${f}" kind)" || continue
-    ! reopened_ready "${f}" || continue
-    lead_held "${f}" "${seen}" || return 1
-  done
-}
-
-# review_agent_owns <story-file>... — each of these stories in review that a review agent has still
-# to act on, one file a line: the kept ones first, then the rest in their order. A story with several
-# PRs (story_prs) is the lead's, kept or not, as review_rule says: no review agent acts on it.
-# Otherwise: one a close kept unreviewed (kept:) with one PR, which waits for its review agent, or one
-# its review agent merges next, under merge = agent or an HLD merge grant (granted_merge, read for all
-# of them in one start of the binary), unless it costs money (costs_tag) or swarm.sh merge has handed
-# it to the user or the lead since its last review (merge_refused).
-review_agent_owns() {
-  local f slug n g granted=" " owns=() ask=()
-  for f in "$@"; do
-    n="$(story_prs "${f}" | wc -w)"
-    [[ ${n} -le 1 ]] || continue
-    if [[ -n "$(get_fm "${f}" kept)" ]]; then [[ ${n} -eq 0 ]] || echo "${f}"; continue; fi
-    owns+=("${f}")
-  done
-  [[ ${#owns[@]} -gt 0 ]] || return 0
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  if [[ "${CFG_merge}" != agent ]]; then
-    for f in "${owns[@]}"; do slug="${f##*/}"; ask+=("${slug%.md}"); done
-    g="$(granted_merge "${ask[@]}")"; granted+="${g//$'\n'/ } "
-  fi
-  for f in "${owns[@]}"; do
-    slug="${f##*/}"; slug="${slug%.md}"
-    [[ "${CFG_merge}" == agent || "${granted}" == *" ${slug} "* ]] || continue
-    [[ -z "$(costs_tag "${f}")" ]] || continue
-    merge_refused "${slug}" || echo "${f}"
-  done
-}
-
-# merge_refused <slug> — true when the last merge line for <slug> in events.tsv after its last ok
-# review line hands the PR to the user or the lead: a hold (held:, costs money or a protected path), a
-# merge left unconfirmed, the epic guard (with no ticket) or a PR that waits on the user's merge. Every
-# other outcome is still the review agent's: base-merged (merge waits on the new head's CI), one that
-# says to review the new head, the merge lock's run-again, a head not green yet. A new review clears it.
-# Outcomes are read without their key=value tail (EVENT_OUTCOME_AWK).
-merge_refused() {
-  awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 == "review" && index(outcome($5), "ok") == 1 { m = "" }
-    $3 == s && $2 == "merge" { m = outcome($5) }
-    END { exit !(m ~ /^(held:|unconfirmed)/ || m ~ /the user merges it|waits on the user.s merge|check it by hand|with no ticket/) }' "${EVENTS_LOG}" 2>/dev/null
-}
-
-# epic_held <story-file> — true when the story's epic is later or draft: the user has not started it.
-epic_held() {
-  local e
-  e="$(fm "$1" epic)"; [[ -n "${e}" ]] || return 1
-  case "$(fm "${BOARD}/epics/${e}.md" status 2>/dev/null)" in later|draft) return 0 ;; esac
-  return 1
-}
-
-# plannable_epics — every active epic with no stories whose depends_on holds nothing up
-# (epic_holding_deps), one slug a line in board order. A split epic (status: split) is never planned:
+# plannable_epics — every active epic with no stories whose depends_on holds nothing up, one slug a
+# line in board order, from the binary's _next-form plannable-epics (internal/next's PlannableEpics). A split epic (status: split) is never planned:
 # its child epics are. An epic an interrupted /plan-hld's rerun will overwrite waits for that rerun: on
 # a board outside the repo, one whose hld: names an HLD file in the board's hld/ that hld_due says
 # plan, read for every epic in one start of the binary's _reader hld-resuming (internal/hld's
 # PlanBoard.Resuming); in the repo there is no such rerun, so the binary is not started. A built epic
 # (epic_built) is left out: next's conduct step has it until it reports. The first is next's
-# plan-epic step (plannable_epic); idle_epic_lines reads them all.
-plannable_epics() {
-  local f held r i=0 files=() resuming=$'\n'
-  local n=0 helds=()
-  while IFS= read -r f; do files+=("${f}"); done < <(board epics)
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  if [[ ${BOARD_IN_REPO} != 1 ]]; then
-    while IFS= read -r r && [[ ${i} -lt ${#files[@]} ]]; do
-      [[ "${r}" != yes ]] || resuming+="${files[i]}"$'\n'
-      i=$((i + 1))
-    done < <(binary_run _reader hld-resuming "${files[@]}")
-  fi
-  # One epic_holding_deps for every epic: a line each, in board order.
-  while IFS= read -r held; do helds+=("${held}"); done < <(epic_holding_deps "${files[@]}")
-  for f in "${files[@]}"; do
-    held="${helds[n]-}"; n=$((n + 1))
-    [[ "${held}" == + ]] || continue
-    [[ "${resuming}" != *$'\n'"${f}"$'\n'* ]] || continue   # loose-match: ok a whole line: the file between newlines
-    ! epic_built "$(basename "${f}" .md)" || continue
-    basename "${f}" .md
-  done
-}
-
-# plannable_epic — the first of plannable_epics, or nothing. sed, not head: head can exit before the
-# writer finishes, and the broken pipe fails under pipefail.
-plannable_epic() { plannable_epics | sed -n 1p; }
-
-# unblocked_epic — the first later epic, in board order, whose depends_on lists something and is all
-# done or gone (open_deps), with no unasked_plan: (plan_unasked), no parent: and no stories, or
-# nothing: once planned unasked it is never offered again, and the gate says what to do with it
-# (waiting_on_user). An active epic is plannable_epic's. A later epic with no depends_on waits on nothing but
-# the user, and a split later epic's later children wait for the user to start them, so both stay
-# the user's. Board files only, no gh: status runs next on every call, and the lead's Stop hook on every turn.
-# A later epic's parent: and depends_on come from the report's snapshot when it holds them (epic_list,
-# item_deps); one whose lists cannot be read is left out.
-unblocked_epic() {
-  local f slug deps parent open files=() asks=() i=0
-  while IFS= read -r f; do
-    [[ "$(fm "${f}" status)" == later && -z "$(fm "${f}" unasked_plan)" ]] || continue
-    if ! { parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; }; then continue; fi
-    [[ -z "${parent}" ]] || continue
-    [[ -z "${deps// /}" ]] || { files+=("${f}"); asks+=("${deps}"); }
-  done < <(board epics)
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  # One open_deps for every such epic's depends_on, a line each in board order.
-  while IFS= read -r open; do
-    f="${files[i]-}"; i=$((i + 1))
-    [[ -n "${f}" && -z "${open}" ]] || continue
-    slug="$(basename "${f}" .md)"
-    epic_has_stories "${slug}" && continue
-    echo "${slug}"; return
-  done < <(open_deps "${asks[@]}")
-}
-
+# plan-epic step; next's idle epic lines read them all.
+plannable_epics() { binary_run _next-form plannable-epics; }
 
 # plan_unasked [--declined] <epic> — swarm.sh plan-unasked: the lead records, before it starts the
 # /plan-epic next offered unasked, that the later epic has had its plan (unasked_plan: <date>, in board
@@ -1679,77 +746,11 @@ plan_unasked() {
 }
 
 
-# epic_holding_deps <epic file>... — for each epic, one line: `-` unless it is an active epic with no
-# stories (epic_has_stories; an after: story is none) that does not count as done (epic_after_only): the
-# epics planning waits for; else `+`, then its depends_on slugs that still hold its planning up
-# (dep_holds), each after a space: `+` alone when it can be planned. Its deps are read only once it has
-# no stories. A child epic's own parent: never holds it: the split parent is open for as long as the
-# child is. The epics' epic_after_only, then their deps' open_item, are each one binary start for all
-# of them. An epic's parent: and depends_on come from the report's snapshot when it holds them
-# (epic_list, item_deps). One whose lists cannot be read gets `+ (its depends_on could not be read)`,
-# which holds it: it may name something still open.
-epic_holding_deps() {
-  local f b line parent deps i=0 j=0 holding=() cand=() at=() dslug=() dat=() asks=() opened=()
-  for f in "$@"; do
-    holding[i]=-
-    if [[ "$(fm "${f}" status)" == active ]] && ! epic_has_stories "$(basename "${f}" .md)"; then cand+=("${f}"); at+=("${i}"); fi
-    i=$((i + 1))
-  done
-  if [[ ${#cand[@]} -gt 0 ]]; then
-    while IFS= read -r line; do
-      f="${cand[j]-}"
-      if [[ -n "${f}" && "${line}" == no ]]; then
-        if parent="$(epic_list "${f}" parent)" && deps="$(item_deps "${f}")"; then
-          holding[at[j]]=+
-          for b in ${deps}; do [[ "${b}" == "${parent}" ]] || { dslug+=("${b}"); dat+=("${at[j]}"); }; done
-        else holding[at[j]]="+ (its depends_on could not be read)"
-        fi
-      fi
-      j=$((j + 1))
-    done < <(binary_run _reader epic-after-only "${cand[@]}")
-  fi
-  if [[ ${#dslug[@]} -gt 0 ]]; then
-    for b in "${dslug[@]}"; do asks+=("${BOARD}/stories/${b}.md" "${BOARD}/epics/${b}.md"); done
-    while IFS= read -r line; do opened+=("${line}"); done < <(binary_run _reader open-item "${asks[@]}")
-    for ((j = 0; j < ${#dslug[@]}; j++)); do
-      ! dep_holds "${dslug[j]}" "${opened[2 * j]-}" "${opened[2 * j + 1]-}" || holding[dat[j]]+=" ${dslug[j]}"
-    done
-  fi
-  for ((j = 0; j < i; j++)); do
-    printf '%s\n' "${holding[j]}"
-  done
-}
-
-# dep_holds <slug> <story open> <epic open> — true while an epic's depends_on slug holds up its
-# planning: an open story (<story open>, open-item's line for its story file, is not no: an empty one,
-# from a failed read, is open), or an open epic (<epic open>, for its epic file) with no stories or with
-# one not yet in review. Stories are scoped against the code the dependency builds, and code in review
-# is code that exists. Its stories are epic_stories.
-dep_holds() {
-  local f n=0 list
-  [[ "$2" == no ]] || return 0
-  [[ "$3" != no ]] || return 1
-  list="$(epic_stories "$1")"
-  while IFS= read -r f; do
-    [[ -n "${f}" ]] || continue
-    case "$(fm "${f}" status)" in review) n=1 ;; done) ;; *) return 0 ;; esac
-  done <<< "${list}"
-  [[ ${n} -eq 0 ]]
-}
-
-# release_due — "<commits> v<version> <base>" when the local origin/HEAD names <base>, origin/<base>
-# has .claude-plugin/plugin.json, the tag v<its version> exists here and is on origin/<base>, and
-# commits since it change a file outside the board (when the board is in the repo; at the root, outside
-# its own paths, board_paths); else nothing. Local refs only: reconcile has just pulled. The binary's
-# `_reader release-due` (release.ReleaseDue in internal/release/due.go) answers. It prints nothing when
-# the binary fails, and next_step then names no release.
-release_due() { release_reader release-due; }
-
 # board_excludes — the :(exclude) pathspecs, one a line, that leave the board's files out of a git
 # walk over the repo from its root: the board's folder (board_rel), or for a board at the root its own
 # paths (board_paths), since an empty :(exclude) would exclude every path; nothing for a board outside
 # the repo. release_reader hands its lines to the binary, whose release forms read them (release.Deps'
-# Excludes: release_due's count and the patch gate's walk), so all agree on what is a board file.
+# Excludes: the release count and the patch gate's walk; next reads them through _next-reads step), so all agree on what is a board file.
 board_excludes() {
   local rel q
   rel="$(board_rel)"
@@ -1763,12 +764,11 @@ board_excludes() {
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
 # SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
-# and returns its exit code. release_due and release_stage call it.
-# release_fixes and release_changes call it with --failed-line. When the code is then not 0 and the
+# and returns its exit code. release_changes calls it with --failed-line. When the code is then not 0 and the
 # last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
 # `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
-# Without --failed-line it adds no line: release_due's caller reads its words as a count, a tag and a
-# base, so a binary that fails there must print nothing.
+# Without --failed-line it adds no line, so a caller that reads its words gets nothing from a binary
+# that fails.
 # binary_run runs in the command substitution, so its die ends that subshell alone.
 release_reader() {
   local fresh="${SWARM_GH_FRESH:-${GH_FRESH:-}}" in=/dev/null q ex=() out rc=0 failed=""
@@ -1781,36 +781,6 @@ release_reader() {
   [[ -z "${out}" ]] || printf '%s\n' "${out}"
   [[ -z "${failed}" || ${rc} == 0 || "${out##*$'\n'}" == "failed: "* ]] || echo "failed: the swarm binary exited ${rc}"
   return "${rc}"
-}
-
-# release_stage <tag> <base> — which release the commits since <tag> (v<x.y.z>) on origin/<base> make,
-# given the epics' `stage: v<x.y.z>`; next_step runs it only once release_due is due. S is the lowest
-# stage above the tag among the epics on the board, whatever their status, the copies origin/<base>
-# has of epics an edit here deleted or changed before it reached the base (a release ships the base),
-# and the epic files deleted on origin/<base> since the tag, each read at its deleting commit's
-# parent. An
-# epic on the board, or still on the base, whose stage: is there but not v<x.y.z> holds the release
-# too; a deleted one's is ignored. Prints nothing when no epic carries a stage, the board is outside
-# the repo or the tag is not x.y.z: a release as today. Else its first line is
-#   release <S>        no epic file carrying stage S is left on the board or the base
-#   patch <x.y.z+1>    S is held, and above this patch of the tag's line, no staged work merged
-#                      since the tag, and the patch gate (release.ReleaseFixes) finds every change since the
-#                      tag a fix: what merged under an unstaged epic or none goes out in the patch
-#   held               S is held and staged work merged since the tag: a story of a staged epic (its
-#                      epic: chain) deleted since the tag (a story's PR deletes its file), or kept on
-#                      the board at status: done when it was not done at the tag; or no staged work
-#                      merged but a change since the tag is no fix, or the patch gate failed: the
-#                      release-held: line then ends `; no patch: <that change, or the failure>`; or
-#                      an epic's parent: or a merged story's epic: could not be read, so
-#                      a staged epic may be missed: the release-held: line then says that
-# and, unless release, the release-held: line next prints. The binary's `_reader release-stage`
-# (release.ReleaseStage in internal/release/stage.go) answers, with one git log call. During a report,
-# board_snap_records hands it the snapshot report_start took of the epics' stage: and parent: and the
-# stories' status: and epic:, so an edit made since shows only on the next report, as get_fm reads it
-# here. A board read that fails gives held and a release-held: line naming it. It prints nothing when
-# the binary fails, and next_step then reads no stage.
-release_stage() {
-  board_snap_records stage parent status epic | release_reader --snap release-stage "$1" "$2"
 }
 
 # stage_of <stage: value> — x.y.z for v<x.y.z> (a trailing # comment and whitespace off, as slug_list
@@ -1854,104 +824,9 @@ version_gt() {
 # retro-done reads it (cmd/swarm/reader_retro.go, the rules in internal/release/retro.go).
 retro_done() { binary_run _reader retro-done "$1" "$2" "$3"; }
 
-# staged_draft <epic file>... — "<slug> <stage> <prev>" (x.y.z each) for each staged draft among the
-# epic files, in their order: status: draft, a stage: v<x.y.z> (stage_of) whose minor is above 0, and
-# its own hld: naming an agreed HLD whose grants: list epics (the ticket epic_unticketed reads, so the
-# board PR that sets it active lands under it; a parent:'s hld: does not count). <prev> is the minor
-# before the stage (v0.30.0 gives 0.29.0). Nothing for any other epic: a v<x>.0.0 stage has no minor
-# before it, and a draft without the grant waits on /epic, as does every draft on a board outside the
-# repo (board-pr refuses it, and release_stage reads none). The HLDs' grants are read in one start of
-# the binary's _reader hld-grants for every file, and none when no file passes the checks before it;
-# a grants: that cannot be read grants nothing. The drafts' hld: values, and then those HLDs' status:,
-# are read in one start each too (fm_list_each), and a read of either that fails stages no draft.
-staged_draft() {
-  local f v minor h g slug i=0 cands=() crows=() named=() hfiles=() hrows=() hst=() rows=() hlds=()
-  [[ ${BOARD_IN_REPO} == 1 ]] || return 0
-  for f in "$@"; do
-    [[ "$(fm "${f}" status)" == draft ]] || continue
-    v="$(stage_of "$(get_fm "${f}" stage)")"
-    [[ "${v}" =~ ^[0-9]+\.([0-9]+)\.[0-9]+$ ]] || continue
-    minor=$((10#${BASH_REMATCH[1]}))
-    [[ ${minor} -gt 0 ]] || continue
-    slug="${f##*/}"; cands+=("${f}"); crows+=("${slug%.md} ${v} $((10#${v%%.*})).$((minor - 1)).0")
-  done
-  [[ ${#cands[@]} -gt 0 ]] || return 0
-  # A read that fails stages no draft, as a grants: that cannot be read grants nothing.
-  list_lines fm_list_each hld "${cands[@]}" || return 0
-  named=("${LIST_LINES[@]}")
-  for i in "${!cands[@]}"; do
-    h="${named[i]-}"
-    [[ "${h}" =~ ^[A-Za-z0-9._-]+$ ]] || continue   # item_hld's pattern: no /
-    h="${BOARD}/hld/${h}.md"
-    [[ -f "${h}" ]] || continue
-    hfiles+=("${h}"); hrows+=("${crows[i]}")
-  done
-  [[ ${#hfiles[@]} -gt 0 ]] || return 0
-  list_lines fm_list_each status "${hfiles[@]}" || return 0
-  hst=("${LIST_LINES[@]}")
-  for i in "${!hfiles[@]}"; do
-    [[ "${hst[i]-}" == agreed ]] || continue
-    rows+=("${hrows[i]}"); hlds+=("${hfiles[i]}")
-  done
-  [[ ${#hlds[@]} -gt 0 ]] || return 0
-  i=0
-  while IFS= read -r g && [[ ${i} -lt ${#rows[@]} ]]; do
-    [[ " ${g} " != *" epics "* ]] || echo "${rows[i]}"
-    i=$((i + 1))
-  done < <(binary_run _reader hld-grants "${hlds[@]}" 2> /dev/null)
-}
-
-# stage_pr_open <x.y.z> — true while the stage's board PR's worktree (<repo>-wt/_board-stage-v<x-y-z>,
-# the dots as dashes: a board-pr name has none) exists: a local directory test, no gh.
-stage_pr_open() { [[ -e "$(worktree_for "${PROJECT_DIR}" "_board-stage-v${1//./-}")" ]]; }
-
-# stage_due — "<T> <P> <base> <slug>..." when the staged drafts' (staged_draft) lowest stage T is due:
-# the local origin/HEAD names <base>, the newest v<x.y.z> tag on origin/<base> (newest_tag, local
-# refs) is at or above v<P>, the minor before T, and no stage_pr_open for T; the slugs are T's drafts.
-# Else nothing. Reads no git while no draft is staged: status runs next on every call, and the lead's Stop hook on every turn.
-stage_due() {
-  local f s p t="" tp="" slugs="" base n files=()
-  while IFS= read -r f; do files+=("${f}"); done < <(board epics)
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  while read -r f s p; do
-    [[ -n "${s}" ]] || continue
-    if [[ -z "${t}" ]] || version_gt "${t}" "${s}"; then t="${s}"; tp="${p}"; slugs=""; fi
-    [[ "${s}" != "${t}" ]] || slugs+=" ${f}"
-  done < <(staged_draft "${files[@]}")
-  [[ -n "${t}" ]] && ! stage_pr_open "${t}" || return 0
-  base="$(git -C "${PROJECT_DIR}" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || return 0
-  base="${base#origin/}"
-  n="$(newest_tag "origin/${base}")"
-  [[ -n "${n}" ]] && ! version_gt "${tp}" "${n}" || return 0
-  echo "${t} ${tp} ${base}${slugs}"
-}
-
-# newest_tag <ref> — the highest x.y.z (version_gt) among the v<x.y.z> tags here that <ref> contains,
-# or nothing. One git call.
-newest_tag() {
-  local t n=""
-  while IFS= read -r t; do
-    [[ "${t}" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || continue
-    if [[ -z "${n}" ]] || version_gt "${BASH_REMATCH[1]}" "${n}"; then n="${BASH_REMATCH[1]}"; fi
-  done < <(git -C "${PROJECT_DIR}" tag --merged "$1" --list 'v[0-9]*' 2>/dev/null)
-  printf '%s' "${n}"
-}
-
-# stage_worktrees — the stage of each stage board PR's worktree (stage_pr_open's), x.y.z a line:
-# what waiting_on_user lists until board-pr done removes it, whatever its epics' status now.
-stage_worktrees() {
-  local d v
-  for d in "$(worktree_for "${PROJECT_DIR}" "_board-stage-v")"*; do
-    [[ -e "${d}" ]] || continue
-    v="${d##*/_board-stage-v}"
-    [[ "${v}" =~ ^[0-9]+-[0-9]+-[0-9]+$ ]] && echo "${v//-/.}"
-  done
-  return 0
-}
-
 # is_escalated <story-file> — true for a story lead_block handed on: ready, kind: lead, with
 # escalated_from:. It is the lead's to decide (next's escalated step), never the user's, impossible
-# ones (impossible_block) included.
+# ones included.
 is_escalated() { [[ "$(fm "$1" status)" == ready && "$(fm "$1" kind)" == lead && -n "$(get_fm "$1" escalated_from)" ]]; }
 
 # costs_money <item-file> — true when a story's costs: (costs_value) is money, or a value nothing here
@@ -2120,31 +995,6 @@ hld_epics() { binary_run _reader hld-epics "$1"; }
 # _reader hld-due (internal/hld's PlanBoard.Due) reads them all in one start.
 hld_due() { binary_run _reader hld-due "$@"; }
 
-# hlds_due — `<plan|finish> <file>` for each HLD on the board that hld_due says is due, in board
-# order: one start of the binary for them all, and none for a board with no HLD.
-hlds_due() {
-  local f d i=0 files=()
-  while IFS= read -r f; do files+=("${f}"); done < <(board hld)
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  while IFS= read -r d && [[ ${i} -lt ${#files[@]} ]]; do
-    [[ -z "${d}" ]] || printf '%s %s\n' "${d}" "${files[i]}"
-    i=$((i + 1))
-  done < <(hld_due "${files[@]}")
-}
-
-# hld_blocked <hld file> — why /plan-hld cannot plan the HLD, or nothing. A name board-pr refuses (a
-# character outside a-z, 0-9 and -, which grants and finish_item refuse too, or a leading -) would
-# fail the run only at its end. On a board in the repo, an HLD whose last section is not ## Epics
-# (epics_last) is planned to the end, but the grant read (internal/merge's PlanHLD) puts its plan PR
-# under no grant: it waits on a hand merge.
-hld_blocked() {
-  if [[ ! "$(basename "$1" .md)" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
-    echo "its name needs only a-z, 0-9 and -, starting with a letter or digit: rename the file and every hld: that names it"
-  elif [[ ${BOARD_IN_REPO} == 1 ]] && ! epics_last "$1"; then
-    echo "end the HLD with a line that is exactly ## Epics, and after it only blank lines and lines - [<slug>](../epics/<slug>.md) naming epics on the board"
-  fi
-}
-
 # hld_pr_open <hld name> <plan|finish> — true while the HLD's plan or finish board PR's worktree
 # (<repo>-wt/_board-<plan|finish>-<hld>) exists: a local directory test, no gh.
 hld_pr_open() { [[ -e "$(worktree_for "${PROJECT_DIR}" "_board-$2-$1")" ]]; }
@@ -2306,106 +1156,20 @@ merge_rows() {
   [[ -z "${rest}" ]] || echo "  awaiting your merge${c}: $2${rest}"
 }
 
-# impossible_block <story-file> — true when the story's lead block (escalated_file) is impossible_story's.
-impossible_block() { grep -q '^\*\*Impossible\.\*\*' "$(escalated_file "$(basename "$1" .md)")" 2>/dev/null; }
-
 # waiting_on_user — one line per board item only the user can move: lead stories (not an escalated
 # one, which is the lead's), blocked and later items, draft epics, and PRs awaiting the user's merge. Shared by
-# next_step's gate and status. An HLD's open plan or finish PR (hld_pr_open) is one too, and so
-# is an HLD due a plan that hld_blocked names (`hld cannot be planned: <hld>, <why>`). A
-# staged draft (staged_draft) is listed as `staged epic: <slug>, stage v<T>, after v<P>`, never with
+# next's gate and status. An HLD's open plan or finish PR (hld_pr_open) is one too, and so
+# is an HLD due a plan that cannot be planned (`hld cannot be planned: <hld>, <why>`). A
+# staged draft is listed as `staged epic: <slug>, stage v<T>, after v<P>`, never with
 # /epic: it waits on a tag at or above v<P>, then on next's stage step. An unstaged draft the epic guard
 # would let go active with no agreement (draft_lead_why) is `draft epic: <slug>, the lead sets it active
 # (<why>)`, never with /epic either: the lead sets it active in a board PR. Each stage board PR's worktree
-# (stage_worktrees) is a `stage PR awaiting merge: v<T>` line, until board-pr done removes it. [holds]
+# is a `stage PR awaiting merge: v<T>` line, until board-pr done removes it. [holds]
 # is protected_holds' output when the caller has read it already, so its rows and its own lines agree.
-# Every story's and epic's status is read first, so the blocked stories' reasons (blocked_why) and the
-# review items' costs tags (costs_tags) are one binary start each, read back in board order. A blocked
-# story blocked_why gave no reason for (its form failed) is `blocked: <slug> (why it waits could not be
-# read)`, never an empty reason.
-waiting_on_user() {
-  local f kind slug when start agreed stage prev why dues="" waiting="" holds="${1-}" hread="${1+1}"
-  local st s i files=() sts=() drafts=() staged=""
-  local kept line nb=0 r=0 sfiles=() ssts=() kepts=() blocked=() whys=() rev=() tags=()
-  # Every story's status first, so the blocked stories' reasons (blocked_why) and the costs tags of the
-  # items in review (costs_tags) are one start of the binary each, read back in board order below.
-  while IFS= read -r f; do
-    st="$(fm "${f}" status)"; kept=""
-    case "${st}" in
-      blocked) blocked+=("${f}") ;;
-      # A story a close kept (its PR not reviewed) is not one to merge yet.
-      review) kept="$(get_fm "${f}" kept)"; [[ -n "${kept}" ]] || rev+=("${f}") ;;
-    esac
-    sfiles+=("${f}"); ssts+=("${st}"); kepts+=("${kept}")
-  done < <(board stories)
-  # Each epic's status first, so every draft goes to one staged_draft: one start of the binary for
-  # their HLDs' grants.
-  while IFS= read -r f; do
-    st="$(fm "${f}" status)"; files+=("${f}"); sts+=("${st}")
-    [[ "${st}" != draft ]] || drafts+=("${f}")
-    [[ "${st}" != review ]] || rev+=("${f}")
-  done < <(board epics)
-  [[ ${#drafts[@]} -eq 0 ]] || staged="$(staged_draft "${drafts[@]}")"
-  if [[ ${#blocked[@]} -gt 0 ]]; then while IFS= read -r line; do whys+=("${line}"); done < <(blocked_why "${blocked[@]}"); fi
-  if [[ ${#rev[@]} -gt 0 ]]; then while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "${rev[@]}"); fi
-  for ((i = 0; i < ${#sfiles[@]}; i++)); do
-    f="${sfiles[i]}"; kind=$(fm "${f}" kind); slug="${f##*/}"; slug="${slug%.md}"
-    case "${ssts[i]}" in
-      ready) agent_kind "${kind}" || is_escalated "${f}" || waiting+="  ${kind}: ${slug}"$'\n' ;;
-      blocked) waiting+="  blocked: ${slug} (${whys[nb]:-why it waits could not be read})"$'\n'; nb=$((nb + 1)) ;;
-      later) waiting+="  later story: ${slug}"$'\n' ;;
-      review) if [[ -n "${kepts[i]}" ]]; then waiting+="  kept: ${slug} $(fm "${f}" prs) (not reviewed)"$'\n'
-              else [[ -n "${hread}" ]] || { holds="$(protected_holds)"; hread=1; }
-                waiting+="$(merge_rows "${f}" "${slug}" "${holds}" "${tags[r]-}")"$'\n'; r=$((r + 1)); fi ;;
-    esac
-  done
-  for ((i = 0; i < ${#files[@]}; i++)); do
-    f="${files[i]}"
-    case "${sts[i]}" in
-      # A later epic going active needs a ticket (epic_unticketed): on the user's go the lead writes
-      # agreed: <today> in the edit that sets it active, as /epic does. On a board in the repo, one agreed
-      # and parked today has that date at the base already, which is no ticket, so its agreed: line goes
-      # in a board PR first. A board outside the repo has no board PR and no guard.
-      later) when="$(fm "${f}" unasked_plan)"; slug="${f##*/}"; slug="${slug%.md}"; start="set it active with agreed: <today> to start it"
-        agreed="$(get_fm "${f}" agreed)"
-        [[ ${BOARD_IN_REPO} != 1 || -z "${agreed}" || "$(slug_list "${agreed}")" != "$(date +%F)" ]] \
-          || start="it was agreed today, so drop its agreed: line in one board PR, then set it active with agreed: <today> in the next"
-        case "${when}" in
-          "") when=" (${start})" ;;
-          declined*) when=" (its unasked plan was ${when})" ;;
-          ?*) if epic_has_stories "${slug}"; then when=" (planned unasked on ${when}; ${start})"
-              else when=" (planned unasked on ${when}, no stories yet; run /plan-epic ${slug} again if that plan stopped)"; fi ;;
-        esac
-        waiting+="  later epic: ${slug}${when}"$'\n' ;;
-      # A staged draft is the lead's to set active once the stage before it is tagged (next's stage).
-      # A draft the epic guard would let go active unagreed (draft_lead_why) is the lead's too.
-      draft) slug="${f##*/}"; slug="${slug%.md}"; stage=""
-        while read -r s stage prev; do [[ "${s}" != "${slug}" ]] || break; stage=""; done <<< "${staged}"
-        if [[ -n "${stage}" ]]; then waiting+="  staged epic: ${slug}, stage v${stage}, after v${prev}"$'\n'
-        elif why="$(draft_lead_why "${f}")" && [[ -n "${why}" ]]; then waiting+="  draft epic: ${slug}, the lead sets it active (${why})"$'\n'
-        else waiting+="  draft epic: ${slug}, run /epic ${slug}"$'\n'; fi ;;
-      review) [[ -n "${hread}" ]] || { holds="$(protected_holds)"; hread=1; }
-        slug="${f##*/}"; waiting+="$(merge_rows "${f}" "epic ${slug%.md}" "${holds}" "${tags[r]-}")"$'\n'; r=$((r + 1)) ;;
-    esac
-  done
-  # Every stage PR's worktree, its epics drafts or not: once the PR merges they are active, and the
-  # row is what leads the lead to board-pr done.
-  while IFS= read -r stage; do
-    [[ -z "${stage}" ]] || waiting+="  stage PR awaiting merge: v${stage}"$'\n'
-  done <<< "$(stage_worktrees)"
-  while IFS= read -r f; do
-    slug="${f##*/}"; slug="${slug%.md}"
-    if [[ "$(fm "${f}" status)" == draft ]]; then waiting+="  draft hld: ${slug}, run /hld ${slug}"$'\n'; continue; fi
-    # hld_due reads every epic, and each status and next runs this: hlds_due reads every HLD in one
-    # start, once an HLD that is no draft needs it.
-    [[ -n "${dues}" ]] || dues=$'\n'"$(hlds_due)"$'\n'
-    if hld_pr_open "${slug}" plan && [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]]; then waiting+="  plan PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
-    elif hld_pr_open "${slug}" finish && [[ "${dues}" == *$'\n'"finish ${f}"$'\n'* ]]; then waiting+="  finish PR awaiting merge: ${slug}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
-    elif [[ "${dues}" == *$'\n'"plan ${f}"$'\n'* ]] && why="$(hld_blocked "${f}")" && [[ -n "${why}" ]]; then waiting+="  hld cannot be planned: ${slug}, ${why}"$'\n'   # loose-match: ok a whole line: the due word and the file between newlines
-    fi
-  done < <(board hld)
-  printf '%s' "${waiting%$'\n'}"
-}
+# A blocked story with no reason (its read failed) is `blocked: <slug> (why it waits could not be
+# read)`, never an empty reason. The binary's _next-form waiting-on-user (internal/next's
+# WaitingOnUser) reads the board, and asks bash's _next-reads rows for the review items' merge rows.
+waiting_on_user() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form waiting-on-user "$@"; }
 
 # The graph readers below run the binary's _reader forms (cmd/swarm/reader_graph.go, the rules in
 # internal/graph). Each form takes many arguments and prints one line for each, so a loop over many
@@ -2483,7 +1247,7 @@ item_deps() {
 }
 
 # epic_deps <story> — the depends_on slugs of the story's epic (fm_list), less the epic's parent:,
-# which is open for as long as the child is (as epic_holding_deps reads it); none for a story with no
+# which is open for as long as the child is (as next's held-deps rule reads it); none for a story with no
 # epic or whose epic file is gone. A story waits on these as well as on its own story_deps. Both lists
 # come from the report's snapshot when it holds them (epic_list). Otherwise the parent: is read only
 # when the depends_on lists a slug, so an epic with none costs one start. It fails, printing nothing,

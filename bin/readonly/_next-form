@@ -1,0 +1,1 @@
+_next-form writes nothing but what its reads write as next's do (the report cache, the repo names cache and the skip file a report names); conduct-ready's starts run swarm.sh conduct, whose own run logs its conduct line

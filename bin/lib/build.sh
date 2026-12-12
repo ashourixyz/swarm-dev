@@ -58,7 +58,7 @@ wait_pr_rule() {
 # stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope (what
 # agent_work_left counts), which the finish: line on a merge or handover note says (conductor_note). It
 # then closes the review agents it left and writes its report. A story blocked only on the lead's work
-# (lead_held) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
+# (held for the lead) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
 stop_rule() {
   local scope="of this epic" fin="epic $1"
   [[ "$1" != backlog ]] || { scope="with no \`epic:\`"; fin="the backlog"; }
@@ -78,7 +78,7 @@ base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-mai
 # review_rule — who reviews a story's PR: its own review agent (review_agent, review_brief), which waits
 # for green, triages, reviews each head, tells the builder its findings, logs them, and merges the PR or
 # hands it to the user. The conductor starts it on watch's opened line (or a queued: line, or for a kept:
-# story with one PR; a story in review with several PRs, kept or not, is the lead's, as review_agent_owns
+# story with one PR; a story in review with several PRs, kept or not, is the lead's, as next's review-agent rule (internal/next's ReviewAgentOwns)
 # counts it), and again on each new head's checks-finished line, which review-agent refuses while the last one
 # still reviews or once the head has passed; it is never in the loop otherwise: two in it would send
 # findings and count rounds twice. A review agent's stop note hands the story back: on head moved: it
@@ -1680,7 +1680,7 @@ EOF
 
 # story_conductor <slug> — the conductor a review agent of <slug> tells when it stops: its epic's, or the
 # backlog conductor's for a story with no epic, but for a fix-main story the conductor that started its
-# build (note_group, fix_main_owner: an epic's conductor builds one).
+# build (note_group: an epic's conductor builds one).
 story_conductor() {
   local e; e="$(fm "${BOARD}/stories/$1.md" epic 2>/dev/null || true)"
   group_conductor "$(note_group "$1" "${e:--}")"

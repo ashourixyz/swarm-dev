@@ -103,11 +103,12 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	return bridgeCutExit
 }
 
-// bridgeWire gives cmd the frame's project as SWARM_PROJECT, the call's stdin and stderr, and stdout.
+// bridgeWire gives cmd the frame's project as SWARM_PROJECT, then the call's bridgeEnv, the call's
+// stdin and stderr, and stdout.
 func (c *call) bridgeWire(cmd *exec.Cmd, stdout io.Writer) {
 	// Of two values for one name in Env, exec uses the last, so the frame's project wins over any
 	// SWARM_PROJECT the binary was started with.
-	cmd.Env = append(os.Environ(), envSwarmProject+"="+c.frame.project)
+	cmd.Env = append(append(os.Environ(), envSwarmProject+"="+c.frame.project), c.bridgeEnv...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = c.stdin, stdout, c.stderr
 }
 

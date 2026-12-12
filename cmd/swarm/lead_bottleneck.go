@@ -52,34 +52,51 @@ func leadBottleneck(c *call) int {
 		return c.die(exitUsage, "_lead-bottleneck takes <step> <idle> <agents> <projects> <caller>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	step, idle, agents, projects, caller := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4] // outcome-scan: ok the fifth argument is the caller's pane, not a field of events.tsv
-	events, err := leadTail(c.store, filepath.Join(c.frame.project, ".swarm", "events.tsv"), leadEventsTail)
+	own, _ := ownPanes(os.LookupEnv)
+	line, err := c.leadBottleneckLine(leadBottleneckIn{
+		step: c.args[0], idle: c.args[1], agents: c.args[2], projects: c.args[3], caller: c.args[4], own: own, // outcome-scan: ok the fifth argument is the caller's pane, not a field of events.tsv
+	})
 	if err != nil {
 		return c.die(exitLeadBottleneck, "_lead-bottleneck: "+err.Error())
 	}
-	var log []string
-	sid := leadqueue.LeadSession([]byte(agents), leadqueue.LeadPane(events, caller))
-	if leadSessionID.MatchString(sid) && projects != "" {
-		paths, _ := c.store.Glob(projects, "*/"+sid+".jsonl") // loose-match: ok sid matched leadSessionID, so it holds no glob character
-		if len(paths) > 0 {
-			text, err := leadTail(c.store, paths[0], leadLogTail)
-			if err != nil {
-				return c.die(exitLeadBottleneck, "_lead-bottleneck: "+err.Error())
-			}
-			log = strings.Split(text, "\n")
-		}
-	}
-	own, _ := ownPanes(os.LookupEnv)
-	line := leadqueue.Bottleneck(leadqueue.BottleneckInput{
-		Events: events, Agents: []byte(agents), Own: own, Log: log, Caller: caller,
-		Step: step, Idle: strings.Split(idle, "\n"), Now: clock.Real(),
-	})
 	if line != "" {
 		if _, err := c.stdout.Write([]byte(line + "\n")); err != nil {
 			return c.die(exitLeadBottleneck, "_lead-bottleneck: writing the line: "+err.Error())
 		}
 	}
 	return 0
+}
+
+// leadBottleneckIn is what the check reads beside the project's files: the entry's five arguments and
+// own_panes' ids.
+type leadBottleneckIn struct {
+	step, idle, agents, projects, caller string
+	own                                  map[string]bool
+}
+
+// leadBottleneckLine is leadqueue.Bottleneck's line for in, or "", read as the entry reads it, which
+// next runs in-process: a read that fails is the error.
+func (c *call) leadBottleneckLine(in leadBottleneckIn) (string, error) {
+	events, err := leadTail(c.store, filepath.Join(c.frame.project, ".swarm", "events.tsv"), leadEventsTail)
+	if err != nil {
+		return "", err
+	}
+	var log []string
+	sid := leadqueue.LeadSession([]byte(in.agents), leadqueue.LeadPane(events, in.caller))
+	if leadSessionID.MatchString(sid) && in.projects != "" {
+		paths, _ := c.store.Glob(in.projects, "*/"+sid+".jsonl") // loose-match: ok sid matched leadSessionID, so it holds no glob character
+		if len(paths) > 0 {
+			text, err := leadTail(c.store, paths[0], leadLogTail)
+			if err != nil {
+				return "", err
+			}
+			log = strings.Split(text, "\n")
+		}
+	}
+	return leadqueue.Bottleneck(leadqueue.BottleneckInput{
+		Events: events, Agents: []byte(in.agents), Own: in.own, Log: log, Caller: in.caller,
+		Step: in.step, Idle: strings.Split(in.idle, "\n"), Now: clock.Real(),
+	}), nil
 }
 
 // leadTail is the last n bytes of path as text, less its first line when the file is longer than n,

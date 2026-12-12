@@ -1,0 +1,1290 @@
+package main
+
+// next.go is the wiring of swarm.sh next and _step, which bin/lib/board.sh's next_report and next_step
+// ran in bash. Their rules are internal/next's (Step, Report, Seen, Unlisted, the conduct, ready, hold,
+// stage, wait and idle rules) and internal/release's; this file hands each one its reads.
+//
+// A next run reads the board once at its start into a snapshot (nextSnap), as report_start's
+// board_snapshot did, and every reader here reads through it. It sets the report's deadline
+// (internal/reportwindow), reads herdr's agent list once, under that deadline, and hands that one list
+// to every reader: the Go ones and the bash ones the bridge still runs. The reads other epics port stay
+// in bash, and the binary asks for them through `_next-reads <kind>` (next_arms.go), one bash start for
+// each, made where next_step made the read, so each herdr and gh call it makes comes in the same order.
+// Under a report the bash cuts each read at the deadline and names it in the skip file, and the
+// bridge's run is bounded at the deadline plus nextBridgeGrace.
+//
+// _step is the step alone, with no deadline and no report lines, as the lead's Stop hook and /epic and
+// /hld read it (step_cache.go keeps its answer).
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/allowrule"
+	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/boardstate"
+	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/epicguard"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
+	"github.com/redscaresu/swarm-dev/internal/next"
+	"github.com/redscaresu/swarm-dev/internal/release"
+	"github.com/redscaresu/swarm-dev/internal/reportwindow"
+	"github.com/redscaresu/swarm-dev/internal/sessions"
+	"github.com/redscaresu/swarm-dev/internal/stalls"
+	"github.com/redscaresu/swarm-dev/internal/touchesrows"
+)
+
+// The environment next reads: the report's seconds and, from a bash report that runs a form, its
+// deadline and skip file; HERDR_ENV; the tmp folder; and the caller names lead_bottleneck reads.
+const (
+	nextEnvSeconds   = "SWARM_REPORT_SECONDS"
+	nextEnvHerdr     = "HERDR_ENV"
+	nextEnvTmp       = "TMPDIR"
+	nextEnvAgent     = "SWARM_AGENT"
+	nextEnvGhCaller  = "SWARM_GH_CALLER"
+	nextEnvPane      = "HERDR_PANE_ID"
+	nextHerdrOn      = "1"
+	nextAgentsName   = "herdr agent list" // the agent list's name when the deadline cuts it
+	nextAgentsTemp   = "/swarm-next-agents"
+	nextReadsForm    = "next-reads" // bin/swarm.sh's _next-reads arm
+	nextDefaultTmp   = "/tmp"
+	nextStepListWait = 30 * time.Second       // lead_agents' bound on herdr's list, HERDR_LIST_WAIT
+	nextListWaitEnv  = "SWARM_LEAD_LIST_WAIT" // sets that bound in seconds, as lead_agents reads it
+	// nextBridgeGrace is how long past the report's deadline a bash read may run: the bash cuts its own
+	// herdr, gh and claude reads at the deadline, and this bounds what is left (its local reads).
+	nextBridgeGrace = 20 * time.Second
+)
+
+// The board's folders the snapshot reads, and where their state files are under the project.
+const (
+	nextStories  = "stories"
+	nextEpics    = "epics"
+	nextHLD      = "hld"
+	nextStateDir = "/.swarm/board-state/"
+	nextItemExt  = ".md"
+	nextItemGlob = "*" + nextItemExt
+)
+
+// Under the project: the file of no-agent: lines next has named (NEXT_SEEN), the tab records
+// (STATE_DIR), and an epic's conductor report.
+const (
+	nextSeenFile    = "/.swarm/lead/next-seen"
+	nextTabRecords  = "/.swarm/state"
+	nextReportStart = "/.swarm/conduct-"
+	nextReportEnd   = ".report.md"
+)
+
+func init() {
+	register("next", entry{needsFrame: true, run: nextCmd})
+}
+
+// nextSnap is the store next's readers read through: each story, epic and HLD file under the board,
+// and each state file of a story or epic, as it was when the run began (board_snapshot), and every
+// other path as it is now. Writes go to the store under it. An edit another process makes during the
+// run shows on the next run, as a bash report saw it. A state file is kept whether it was there or
+// not, so one another process writes or removes during the run reads as the run began: the snapshot
+// answers its reads, its stat and its test.
+type nextSnap struct {
+	iface.StampStore
+	kept   map[string][]byte
+	info   map[string]fs.FileInfo
+	absent map[string]bool
+}
+
+// ReadFile is the kept bytes of a path the snapshot read, not there for a state file that was not,
+// else the store's read.
+func (s *nextSnap) ReadFile(p string) ([]byte, error) {
+	if b, ok := s.kept[p]; ok {
+		return b, nil
+	}
+	if s.absent[p] {
+		return nil, fs.ErrNotExist
+	}
+	return s.StampStore.ReadFile(p)
+}
+
+// Stat is what the snapshot found at a state file, else the store's stat.
+func (s *nextSnap) Stat(p string) (fs.FileInfo, error) {
+	if fi, ok := s.info[p]; ok {
+		return fi, nil
+	}
+	if s.absent[p] {
+		return nil, fs.ErrNotExist
+	}
+	return s.StampStore.Stat(p)
+}
+
+// IsFile is whether the snapshot found a regular file at a state file, else the store's test.
+func (s *nextSnap) IsFile(p string) bool {
+	if fi, ok := s.info[p]; ok {
+		return fi.Mode().IsRegular()
+	}
+	if s.absent[p] {
+		return false
+	}
+	return s.StampStore.IsFile(p)
+}
+
+// nextTakeSnap reads the board into a snapshot over st: every regular file named *.md in the board's
+// stories, epics and hld folders, and the state file of each story and epic that has one. A file it
+// cannot read is left to be read when asked for, as board_snapshot leaves it.
+func nextTakeSnap(st iface.StampStore, board, project string) *nextSnap {
+	s := &nextSnap{StampStore: st}
+	s.drop()
+	for _, dir := range []string{nextStories, nextEpics, nextHLD} {
+		// The pattern is fixed, so Glob cannot fail on it.
+		paths, _ := st.Glob(board+"/"+dir, nextItemGlob)
+		for _, p := range paths {
+			s.keep(p)
+			if dir != nextHLD {
+				name := p[strings.LastIndexByte(p, '/')+1:]
+				s.keepState(project + nextStateDir + dir + "/" + strings.TrimSuffix(name, nextItemExt))
+			}
+		}
+	}
+	return s
+}
+
+// drop ends the snapshot: every later read reads the files, as a board-state write the report's own
+// process made ended bash's snapshot. A conductor start is next's own write, made by a command it runs.
+func (s *nextSnap) drop() {
+	s.kept, s.info, s.absent = map[string][]byte{}, map[string]fs.FileInfo{}, map[string]bool{}
+}
+
+// keepState keeps a state file as the run found it: its stat and bytes, or that it was not there. One
+// there that cannot be read is left to be read when asked for, so the reader says why.
+func (s *nextSnap) keepState(p string) {
+	fi, err := s.StampStore.Stat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		s.absent[p] = true
+		return
+	}
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	if b, err := s.StampStore.ReadFile(p); err == nil {
+		s.kept[p], s.info[p] = b, fi
+	}
+}
+
+// keep reads p into the snapshot when it is a regular file that can be read.
+func (s *nextSnap) keep(p string) {
+	if !s.StampStore.IsFile(p) {
+		return
+	}
+	if b, err := s.StampStore.ReadFile(p); err == nil {
+		s.kept[p] = b
+	}
+}
+
+// nextWire is one next or _step run: the call, its store the snapshot; the report's deadline when the
+// run has one (bounded); herdr's one agent list; and what it has read so far, each read once.
+type nextWire struct {
+	c          *call
+	base       iface.StampStore
+	snap       *nextSnap // the board as the run began, nil for a form
+	herdrEnv   bool
+	bounded    bool
+	window     reportwindow.Window
+	listing    string
+	listOK     bool
+	agentsDone bool   // herdr's list was read, or there is none to read
+	agents     string // the agent list's file for the bash reads, "" when there is none
+	reader     frontmatter.Reader
+	graph      graph.Graph
+	board      *boardstate.Board
+
+	steps       *nextArmsStepReads
+	stepsErr    error
+	red         *nextArmsStepReads // the red kind's answer: no no-agent lines
+	redErr      error
+	fields      map[string]nextArmsAgent // the fields kind's answers; its own panes are read here (ownPanes)
+	own         []string
+	ownRead     bool
+	given       *[]string      // the no-agent lines the caller read (status), nil when it read none
+	failures    int            // the bash reads a conductor start rests on (fields, stop) that gave no answer
+	run         nextArmsRunner // the bash reads' runner in place of arms, for a test; nil runs arms
+	conductRead bool           // conduct_ready's names had their fields read (conductField)
+	claude      *nextClaude
+	costs       map[string]string
+	warnings    []string // the stderr lines bash would have printed, in their order
+}
+
+// nextClaude is claude_agents' listing, as the last stop read took it.
+type nextClaude struct {
+	listing string
+	err     error
+}
+
+// nextMode is how a run reads: under a report's deadline or not, with the deadline and skip file a
+// bash report handed down (status's forms) or its own, and through a snapshot of the board or not (a
+// form reads the board as it is, as the bash function did).
+type nextMode struct {
+	bounded bool
+	handed  bool
+	snap    bool
+}
+
+// newNextWire sets a run up: the snapshot and the window. herdr's agent list is read on the first
+// read that needs it (agentList). close removes the list's file and the window's skip file.
+func newNextWire(c *call, mode nextMode) (*nextWire, error) {
+	st, ok := c.store.(iface.StampStore)
+	if !ok {
+		return nil, errors.New("the store cannot make a temp file")
+	}
+	var store iface.StampStore = st
+	var snap *nextSnap
+	if mode.snap {
+		snap = nextTakeSnap(st, c.frame.board, c.frame.project)
+		store = snap
+	}
+	wc := *c
+	wc.store = store
+	w := &nextWire{c: &wc, base: st, snap: snap, herdrEnv: os.Getenv(nextEnvHerdr) == nextHerdrOn,
+		fields: map[string]nextArmsAgent{}, costs: map[string]string{}}
+	w.reader = frontmatter.Reader{Store: store, Board: c.frame.board, ProjectDir: c.frame.project}
+	w.graph = graph.Graph{Reader: w.reader, Repo: git.Repo{}}
+	w.board = &boardstate.Board{Graph: w.graph}
+	if mode.bounded {
+		w.startWindow(mode.handed)
+	}
+	return w, nil
+}
+
+// startWindow starts the report's deadline (report_start): its own, or with handed the deadline and
+// skip file a bash report handed down. Every read from here on keeps to it.
+func (w *nextWire) startWindow(handed bool) {
+	env := reportwindow.Env{Seconds: os.Getenv(nextEnvSeconds), TmpDir: os.Getenv(nextEnvTmp), PID: os.Getpid()}
+	if handed {
+		env.End, env.SkipFile = os.Getenv(envReportEnd), os.Getenv(envReportSkip)
+	}
+	w.window, w.bounded = reportwindow.Start(env, clock.Real()), true
+}
+
+// bridgeEnv is what the bash reads get: the agent list's file, and the report's deadline and skip file
+// under a report, empty otherwise, so a deadline the caller's environment holds never reaches them.
+func (w *nextWire) bridgeEnv() []string {
+	if !w.bounded {
+		return []string{nextArmsAgentsEnv + "=" + w.agents, envReportEnd + "=", envReportSkip + "="}
+	}
+	return []string{nextArmsAgentsEnv + "=" + w.agents, envReportEnd + "=" + w.window.End, envReportSkip + "=" + w.window.SkipFile}
+}
+
+// agentList is herdr's agent list and whether herdr gave one, read on the first call.
+func (w *nextWire) agentList() (string, bool) {
+	if !w.agentsDone {
+		w.agentsDone = true
+		w.readAgents()
+	}
+	return w.listing, w.listOK
+}
+
+// readAgents reads herdr's agent list once, inside herdr only: under the deadline, a list it cuts named
+// in the skip file, else within lead_agents' bound (SWARM_LEAD_LIST_WAIT, else 30 s). A list that worked goes to a temp file the bash
+// reads answer every `herdr agent list` from.
+func (w *nextWire) readAgents() {
+	if !w.herdrEnv {
+		return
+	}
+	bound := nextStepListWait
+	if v := os.Getenv(nextListWaitEnv); v != "" {
+		bound, _ = reportwindow.Bound(v, clock.Real()) // within's seconds: at least 1, a word reading as 1
+	}
+	if w.bounded {
+		left, ok := w.window.Left(clock.Real())
+		if !ok {
+			w.cut(nextAgentsName)
+			return
+		}
+		bound = left
+	}
+	out, err := herdr.Runner{Group: true}.Agents(bound)
+	if err != nil {
+		if _, ok := w.window.Left(clock.Real()); w.bounded && !ok {
+			w.cut(nextAgentsName)
+		}
+		return
+	}
+	listing := strings.TrimRight(string(out), "\n")
+	tmp := os.Getenv(nextEnvTmp)
+	if tmp == "" {
+		tmp = nextDefaultTmp
+	}
+	// A list the bash reads cannot be handed is no list at all, as herdr giving none: every reader then
+	// fails alike, and no conductor starts on a read that saw nothing.
+	f, err := w.base.CreateTemp(tmp+nextAgentsTemp, []byte(listing))
+	if err != nil {
+		w.warnNow(nextWarnHead + "next: cannot keep herdr's agent list for its bash reads (" + err.Error() + "), so it reads none")
+		return
+	}
+	w.agents, w.listing, w.listOK = f, listing, true
+}
+
+// cut names a read the deadline cut, as report_read does.
+func (w *nextWire) cut(name string) {
+	_ = w.window.Cut(w.base, name) // a skip file that cannot take the name only leaves it unnamed
+}
+
+// close removes the agent list's file and, for a run with its own window, the skip file.
+func (w *nextWire) close(handed bool) {
+	if w.agents != "" {
+		_ = w.base.Remove(w.agents)
+	}
+	if w.bounded && !handed && w.window.SkipFile != "" {
+		_ = w.base.Remove(w.window.SkipFile)
+	}
+}
+
+// reads is the runner the wire's bash reads go through: arms, or in a test a stand-in for it.
+func (w *nextWire) reads(stdout io.Writer, args ...string) int {
+	if w.run != nil {
+		return w.run(stdout, args...)
+	}
+	return w.arms(stdout, args...)
+}
+
+// arms runs `_next-reads <args...>`, its stdout to stdout: under the deadline, bounded at it plus
+// nextBridgeGrace, else as bash ran the read, unbounded.
+func (w *nextWire) arms(stdout io.Writer, args ...string) int {
+	if len(args) > 0 && nextArmsListKinds[args[0]] {
+		w.agentList()
+	}
+	w.c.bridgeEnv = w.bridgeEnv()
+	if !w.bounded {
+		return w.c.swarm(stdout, "_"+nextReadsForm, args...)
+	}
+	end, err := strconv.ParseFloat(w.window.End, 64)
+	if err != nil {
+		return bridgeCutExit
+	}
+	at := time.Unix(0, int64(end*float64(time.Second))).Add(nextBridgeGrace)
+	ctx, cancel := context.WithDeadline(context.Background(), at)
+	defer cancel()
+	return w.c.bridgeWithin(ctx, stdout, "_"+nextReadsForm, args...)
+}
+
+// nextArmsListKinds are the kinds whose bash reads ask herdr for its agent list, which they answer
+// from the one list the run read: every other kind reads none, and no list is read for it.
+var nextArmsListKinds = map[string]bool{
+	nextArmsStepKind: true, nextArmsReportKind: true, nextArmsFieldsKind: true, nextArmsStopKind: true,
+	nextArmsBetweenKind: true, nextArmsQueuedKind: true,
+}
+
+// redReads is main_red's line and board_excludes' lines: the step kind's answer when it has been
+// read, else the red kind's, read once, which reads no herdr list: next reads it for its front lines,
+// before any read of herdr or gh.
+func (w *nextWire) redReads() (nextArmsStepReads, error) {
+	if w.steps != nil || w.stepsErr != nil {
+		return w.stepReads()
+	}
+	if w.red == nil && w.redErr == nil {
+		s, err := nextArmsRedRead(w.reads)
+		w.red, w.redErr = &s, err
+	}
+	if w.redErr != nil {
+		return nextArmsStepReads{}, w.redErr
+	}
+	return *w.red, nil
+}
+
+// mainRed is the step's read of main_red: inside herdr, where the no-agent read follows it, the step
+// kind's answer, so one bash start gives both; else, or once next's front lines read it, redReads'.
+func (w *nextWire) mainRed() (nextArmsStepReads, error) {
+	if w.red == nil && w.redErr == nil && w.given == nil {
+		if _, ok := w.agentList(); ok {
+			return w.stepReads()
+		}
+	}
+	return w.redReads()
+}
+
+// stepReads is the step kind's answer, read once: main_red's line, no_agent_lines' and
+// board_excludes'.
+func (w *nextWire) stepReads() (nextArmsStepReads, error) {
+	if w.steps == nil && w.stepsErr == nil {
+		s, err := nextArmsStepRead(w.reads)
+		w.steps, w.stepsErr = &s, err
+	}
+	if w.stepsErr != nil {
+		return nextArmsStepReads{}, w.stepsErr
+	}
+	return *w.steps, nil
+}
+
+// field is one agent name's fields kind answer (its pane, any project's status, its epic), read once
+// for each name; ok is false when the read failed.
+func (w *nextWire) field(name string) (nextArmsAgent, bool) {
+	if a, ok := w.fields[name]; ok {
+		return a, true
+	}
+	rep, err := nextArmsFieldsRead(w.reads, []string{name})
+	if err == nil && len(rep.Agents) != 1 {
+		err = errors.New("_next-reads fields gave no answer for " + name)
+	}
+	if err != nil {
+		w.readFailed(nextArmsFieldsKind, err)
+		return nextArmsAgent{}, false
+	}
+	w.fields[name] = rep.Agents[0]
+	return rep.Agents[0], true
+}
+
+// readFailed counts a bash read a conductor start rests on that gave no answer, so conduct_ready's
+// cut check sees it and starts no conductor: a read that failed could hide a stopped one. One the
+// deadline cut is named in the skip file too, as the bash names the reads it cuts.
+func (w *nextWire) readFailed(kind string, err error) {
+	w.failures++
+	if errors.Is(err, errNextArmsCut) {
+		w.cut("_" + nextReadsForm + " " + kind)
+	}
+}
+
+// cuts is report_cuts, and every bash read a start rests on that gave no answer: conduct_ready starts
+// no conductor once it moves.
+func (w *nextWire) cuts() (int, error) {
+	n, err := w.window.Cuts(w.base)
+	return n + w.failures, err
+}
+
+// prefetch reads the fields of the names not read yet, in one bash start.
+func (w *nextWire) prefetch(names []string) {
+	var want []string
+	for _, n := range names {
+		if _, ok := w.fields[n]; !ok && n != "" {
+			want = append(want, n)
+		}
+	}
+	if len(want) == 0 {
+		return
+	}
+	rep, err := nextArmsFieldsRead(w.reads, want)
+	if err != nil {
+		w.readFailed(nextArmsFieldsKind, err)
+		return
+	}
+	for _, a := range rep.Agents {
+		w.fields[a.Name] = a
+	}
+}
+
+// ownPanes is own_panes: the panes this project's tab records name.
+func (w *nextWire) ownPanes() []string {
+	if w.ownRead {
+		return w.own
+	}
+	files, err := w.base.Glob(w.c.frame.project+nextTabRecords, "*")
+	if err != nil {
+		return nil
+	}
+	var texts []string
+	for _, p := range files {
+		if data, err := w.base.ReadFile(p); err == nil {
+			texts = append(texts, string(data))
+		}
+	}
+	w.own, w.ownRead = stalls.OwnPanes(texts), true
+	return w.own
+}
+
+// running is running_conductors over the one agent list: none when herdr gave none.
+func (w *nextWire) running() []string {
+	listing, ok := w.agentList()
+	if !ok {
+		return nil
+	}
+	return next.RunningConductors(listing, w.ownPanes)
+}
+
+// conductEpic is conduct_epic <agent>: the fields kind's epic, "" when the read failed.
+func (w *nextWire) conductEpic(name string) string {
+	a, _ := w.field(name)
+	return a.Epic
+}
+
+// conductEpicErr is conductEpic with the failed read as an error.
+func (w *nextWire) conductEpicErr(name string) (string, error) {
+	a, ok := w.field(name)
+	if !ok {
+		return "", errors.New("the bash read of " + name + "'s epic failed")
+	}
+	return a.Epic, nil
+}
+
+// report is conductor_report <agent>: where the conductor writes its report.
+func (w *nextWire) report(agent string) string {
+	return boardstate.ConductorReport(w.c.frame.project, w.conductEpic, agent)
+}
+
+// stop is stop_kind <name> <pane>, through the bash read, "" when it failed. The read also takes
+// claude_agents' listing, as conductor_stop's session_state read it next, for claudeAgents.
+func (w *nextWire) stop(name, pane string) string {
+	got, err := nextArmsStopRead(w.reads, name, pane)
+	if err != nil {
+		w.claude = &nextClaude{err: err}
+		w.readFailed(nextArmsStopKind, err)
+		return ""
+	}
+	w.claude = &nextClaude{listing: got.Claude}
+	if got.ClaudeExit != 0 {
+		w.claude.err = errors.New("claude agents --json exited " + strconv.Itoa(got.ClaudeExit))
+	}
+	return got.Stop
+}
+
+// between is between_turns <name>, through the bash read: false when it failed.
+func (w *nextWire) between(name string) bool {
+	yes, err := nextArmsBetweenRead(w.reads, name)
+	return err == nil && yes
+}
+
+// claudeAgents is claude_agents' listing as the last stop read took it, with an error when the call
+// failed: conductor_stop reads it only after its stop_kind, so every read here follows one.
+func (w *nextWire) claudeAgents() (string, error) {
+	if w.claude == nil {
+		return "", errors.New("no claude_agents listing was read")
+	}
+	return w.claude.listing, w.claude.err
+}
+
+// costsTag is costs_tag <file>, through the bash read, each file's read once: a read that failed
+// costs money, as a PR prs_held gave no line for does.
+func (w *nextWire) costsTag(file string) (string, error) {
+	if t, ok := w.costs[file]; ok {
+		return t, nil
+	}
+	tags, err := nextArmsCostsRead(w.reads, []string{file})
+	if err != nil || len(tags) != 1 {
+		return boardstate.CostsMoneyTag, err
+	}
+	w.costs[file] = tags[0]
+	return tags[0], nil
+}
+
+// hasRecords is has_records <label>, through the bash read: false when it failed.
+func (w *nextWire) hasRecords(label string) bool {
+	yes, err := nextArmsRecordsRead(w.reads, []string{label})
+	return err == nil && len(yes) == 1 && yes[0]
+}
+
+// warn keeps a line for stderr, written once the run's lines are worked out, as bash's readers printed
+// theirs before next printed its own.
+func (w *nextWire) warn(err error) {
+	if err == nil {
+		return
+	}
+	for _, l := range strings.Split(err.Error(), "\n") {
+		if l != "" {
+			w.warnings = append(w.warnings, l)
+		}
+	}
+}
+
+// flush writes the kept stderr lines, each after "swarm: ", as the binary's readers say a read that
+// failed.
+func (w *nextWire) flush() {
+	for _, l := range w.warnings {
+		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+l) // stderr that fails to take a warning cannot change next's lines
+	}
+	w.warnings = nil
+}
+
+// nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then Report's
+// step and lines, under the report's deadline, and exits 0. A step that fails stops next with one line
+// and exit 1, as errexit stopped next_step. With an argument it exits exitUsage.
+func nextCmd(c *call) int {
+	if len(c.args) != 0 {
+		return c.die(exitUsage, "next takes no argument, and was given "+strconv.Itoa(len(c.args))+": "+strconv.Quote(strings.Join(c.args, " ")))
+	}
+	signalsIgnorePipe()
+	w, err := newNextWire(c, nextMode{snap: true})
+	if err != nil {
+		return c.die(1, "next: "+err.Error())
+	}
+	defer w.close(false)
+	w.front()
+	w.startWindow(false)
+	err = next.Report(w.reportDeps())
+	w.flush()
+	if err != nil {
+		return c.die(1, "next: the step could not be worked out: "+err.Error())
+	}
+	return 0
+}
+
+// front prints _next-front's lines, held ones alone while main_red names a fix-main, in one write
+// whose error is dropped. A front that fails is a warning, as next_report gave it; its own stderr is
+// dropped.
+func (w *nextWire) front() {
+	var out bytes.Buffer
+	sub := *w.c
+	sub.stdout, sub.stderr, sub.args = &out, io.Discard, nil
+	sub.frame.dieFile = ""
+	if s, err := w.redReads(); err == nil && s.Red != nil {
+		sub.args = []string{nextFrontHeldOnly}
+	}
+	if code := nextFront(&sub); code != 0 {
+		_, _ = fmt.Fprintln(w.c.stderr, "warning: next's front lines could not be read (exit "+strconv.Itoa(code)+")")
+		return
+	}
+	_, _ = w.c.stdout.Write(out.Bytes()) // a reader that stopped early is no error of next's
+}
+
+// stepRun is next.Step over the wire's reads, its FM errors kept for stderr.
+func (w *nextWire) stepRun() (next.StepResult, error) {
+	res, err := next.Step(w.stepDeps())
+	w.warn(res.Errs)
+	return res, err
+}
+
+// reportStep is the step as Report and Lines take it.
+func (w *nextWire) reportStep() (next.ReportStep, error) {
+	res, err := w.stepRun()
+	return next.ReportStep{Lines: res.Lines, ReleaseHeld: res.Held, NoAgent: res.NoAgentNamed,
+		NoAgentChecked: res.NoAgentChecked, NoAgentNow: res.NoAgentLines}, err
+}
+
+// The settings and variables the deps read.
+const (
+	nextGhCache    = "SWARM_GH_CACHE"
+	nextGhFresh    = "SWARM_GH_FRESH"
+	nextGhFresh2   = "GH_FRESH"
+	nextNonFixWait = "SWARM_NON_FIX_WAIT"
+	nextNoDeadline = "-"
+	nextSep        = " "
+)
+
+// nextWarnHead starts each read error next says on stderr.
+const nextWarnHead = "swarm: "
+
+// trim is a read as $( ) takes it: every newline at its end cut off.
+func nextTrim(b []byte) string { return strings.TrimRight(string(b), "\n") }
+
+// fm is fm <file> <key>, as $( ) takes it, with its error.
+func (w *nextWire) fm(file, key string) (string, error) {
+	out, _, err := w.reader.FM(file, key)
+	return nextTrim(out), err
+}
+
+// getFM is get_fm <file> <key>, as $( ) takes it, with its error.
+func (w *nextWire) getFM(file, key string) (string, error) {
+	out, _, err := w.reader.GetFM(file, key)
+	return nextTrim(out), err
+}
+
+// files is `board <dir>`: the board's item files in dir, in board order.
+func (w *nextWire) files(dir string) []string {
+	out, err := graph.BoardFiles(w.c.store, w.c.frame.board, dir)
+	w.warn(err)
+	return out
+}
+
+// repoDir is repo_dir <name>: where a story's repo is.
+func (w *nextWire) repoDir(name string) (string, error) {
+	return base.RepoDir(w.c.store, w.c.frame.project, w.c.frame.setting(reposDirKey), name)
+}
+
+// ready is the ready rules over the snapshot.
+func (w *nextWire) ready() next.ReadyDeps {
+	return next.ReadyDeps{
+		Graph: w.graph, InRepo: w.c.frame.boardInRepo, AgentKinds: w.c.frame.agentKinds,
+		EpicBuilt:      w.board.EpicBuilt,
+		EpicHasStories: func(epic string) (bool, error) { return w.board.EpicHasStories(epic, "") },
+		EpicStories:    w.board.EpicStories,
+		RepoDir:        w.repoDir,
+		WorktreeFor:    boardstate.WorktreeFor,
+	}
+}
+
+// holds is the hold rules over the snapshot.
+func (w *nextWire) holds() next.HoldsDeps {
+	r := w.ready()
+	return next.HoldsDeps{
+		Graph: w.graph, AgentKinds: w.c.frame.agentKinds, Merge: w.c.frame.setting(mergeKey),
+		OneOffStarted: r.OneOffStarted,
+		IsEscalated:   func(f string) (bool, error) { return boardstate.IsEscalated(w.reader, f) },
+		LastEvent:     func(s string) (string, error) { return boardstate.LastEvent(w.c.store, w.c.frame.eventsLog, s) },
+		StoryPRs:      func(f string) ([]string, error) { return boardstate.StoryPRs(w.reader, f) },
+		CostsTag:      w.costsTag,
+		ConductEpic:   w.conductEpicErr,
+		NoAgentGranted: func(slug string) (bool, error) {
+			// A grants: that cannot be read grants nothing, as granted_merge read it: its partial grants
+			// never pass.
+			g, err := readerHLDItemGrants(w.c, nil, w.c.frame.board+"/"+nextStories+"/"+slug+nextItemExt)
+			return err == nil && strings.Contains(nextSep+g+nextSep, nextSep+nextGrantMerge+nextSep), err
+		},
+	}
+}
+
+// nextGrantMerge is the grant that lets the lead merge a story's PR.
+const nextGrantMerge = "merge"
+
+// stage is the stage rules over the snapshot.
+func (w *nextWire) stage() next.StageDeps {
+	return next.StageDeps{Reader: w.reader, Repo: git.Repo{}, InRepo: w.c.frame.boardInRepo, WorktreeFor: boardstate.WorktreeFor}
+}
+
+// stagedDraft is staged_draft's rows, as lines.
+func (w *nextWire) stagedDraft(files []string) ([]string, error) {
+	rows, err := w.stage().StagedDraft(files)
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.String()
+	}
+	return out, err
+}
+
+// wait is waiting_on_user's reads over the snapshot.
+func (w *nextWire) wait() next.WaitDeps {
+	st := w.stage()
+	return next.WaitDeps{
+		Graph: w.graph, InRepo: w.c.frame.boardInRepo, AgentKinds: w.c.frame.agentKinds,
+		Draft:          epicguard.Draft{Store: w.c.store, Board: w.c.frame.board, Grants: readerEpicguardGrants, LeadEpics: readerEpicguardLead(w.c)},
+		MergeRows:      w.mergeRows,
+		StagedDraft:    w.stagedDraft,
+		StageWorktrees: st.StageWorktrees,
+		HLDBlocked:     st.HLDBlocked,
+		HLDPROpen:      func(name, kind string) bool { return boardstate.HLDPROpen(w.c.store, w.c.frame.project, name, kind) },
+		EpicHasStories: func(epic string) (bool, error) { return w.board.EpicHasStories(epic, "") },
+		IsEscalated:    func(f string) (bool, error) { return boardstate.IsEscalated(w.reader, f) },
+	}
+}
+
+// mergeRows is merge_rows for every review item, through the bash rows read: each item's rows joined
+// by newlines, "" for one the read gave none.
+func (w *nextWire) mergeRows(files []string, holds string, given bool) ([]string, error) {
+	var h *string
+	if given {
+		h = &holds
+	}
+	items, err := nextArmsRowsWith(w.reads, h, files)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(items))
+	for i, it := range items {
+		out[i] = strings.Join(it.Rows, "\n")
+	}
+	return out, nil
+}
+
+// idle is the idle rules over the snapshot.
+func (w *nextWire) idle() next.IdleDeps {
+	r := w.ready()
+	return next.IdleDeps{
+		Graph: w.graph, Repo: git.Repo{}, Project: w.c.frame.project, Findings: w.c.frame.findingsLog,
+		Idle:           w.idleRows,
+		PlannableEpics: r.PlannableEpics,
+		EpicHasStories: func(epic string) (bool, error) { return w.board.EpicHasStories(epic, "") },
+		EpicReadyStory: r.EpicReadyStory,
+		StagedDraft:    w.stagedDraft,
+		BuildableStory: r.BuildableStory,
+		WorktreeFor:    boardstate.WorktreeFor,
+		HasRecords:     w.hasRecords,
+	}
+}
+
+// idleRows is touches_rows.py --idle's lines: touchesrows.Idle over the board, with the frame's agent
+// kinds, queue_minutes and backlog conductor.
+func (w *nextWire) idleRows() ([]string, error) {
+	backlog, err := w.c.frame.backlogConductor()
+	if err != nil {
+		return nil, err
+	}
+	minutes, _ := strconv.Atoi(w.c.frame.setting(queueMinutesKey))
+	now := clock.Real()
+	return touchesrows.Idle(w.c.store, git.Repo{}, touchesrows.Board{
+		Stories: w.c.frame.board + "/" + nextStories,
+		State:   w.c.frame.project + nextStateDir + nextStories,
+		Project: w.c.frame.project,
+		Repos:   w.c.frame.setting(reposDirKey),
+	}, touchesrows.IdleArgs{Kinds: strings.Fields(w.c.frame.agentKinds), QueueMinutes: minutes, Backlog: backlog,
+		Now: float64(now.UnixNano()) / float64(time.Second)})
+}
+
+// conduct is the conduct rules over the snapshot and the one agent list.
+func (w *nextWire) conduct() next.ConductDeps {
+	r := w.ready()
+	return next.ConductDeps{
+		Store: w.c.store, Project: w.c.frame.project, Board: w.c.frame.board,
+		StateDir: w.c.frame.project + nextStateDir, EventsLog: w.c.frame.eventsLog, AgentsLog: w.c.frame.agentsLog,
+		Sessions: sessions.Sessions{Store: w.c.store, Projects: w.c.frame.claudeProjects},
+		HerdrEnv: w.herdrEnv, Agent: os.Getenv(nextEnvAgent) != "",
+		Agents: func() (string, error) {
+			listing, ok := w.agentList()
+			if !ok {
+				return "", errors.New("herdr gave no agent list")
+			}
+			return listing, nil
+		},
+		OwnPanes:     w.ownPanes,
+		ClaudeAgents: w.claudeAgents,
+		AgentField: func(name, field string) string {
+			a, _ := w.conductField(name)
+			if field == nextFieldPane {
+				return a.Pane
+			}
+			return a.Status
+		},
+		NameHeld:      func(name string) bool { a, _ := w.conductField(name); return a.Status != "" },
+		StopKind:      w.stop,
+		ConductorName: w.conductorName,
+		ConductEpic:   w.conductEpic,
+		BoardReady:    func() ([]string, error) { return r.BoardReady(next.ReadyStarted) },
+		OneOffStarted: r.OneOffStarted,
+		MergeRuleStop: w.mergeRuleStop,
+		Cuts:          w.cuts,
+		Start:         w.start,
+	}
+}
+
+// conductField is field, after one fields read of every name conduct_ready reads (conductNames), the
+// first time it is asked: so that read is one bash start, made inside conduct_ready, where its
+// failure counts against a start.
+func (w *nextWire) conductField(name string) (nextArmsAgent, bool) {
+	if !w.conductRead {
+		w.conductRead = true
+		w.prefetch(append(w.conductNames(), name))
+	}
+	return w.field(name)
+}
+
+// nextFieldPane is agent_field's pane field.
+const nextFieldPane = "pane_id"
+
+// conductorName is conductor_name <epic>|backlog.
+func (w *nextWire) conductorName(epic string) string {
+	if epic == nextFrontBacklog {
+		name, _ := w.c.frame.backlogConductor()
+		return name
+	}
+	return next.FrontConductor(epic)
+}
+
+// mergeRuleStop is merge_rule_stop: allowrule's line, and true, when no conductor may start.
+func (w *nextWire) mergeRuleStop() (string, bool) {
+	cfg := os.Getenv(nextClaudeConfigEnv)
+	if cfg == "" {
+		cfg = os.Getenv(nextHomeEnv) + nextClaudeDir
+	}
+	r := allowrule.Reader{Store: w.c.store, Repo: git.Repo{}, ConfigDir: cfg, Project: w.c.frame.project}
+	return r.Stop(w.c.frame.setting(mergeKey))
+}
+
+// The folder merge_rule_stop hands _merge-rule stop: CLAUDE_CONFIG_DIR, else ~/.claude.
+const (
+	nextClaudeConfigEnv = "CLAUDE_CONFIG_DIR"
+	nextHomeEnv         = "HOME"
+	nextClaudeDir       = "/.claude"
+)
+
+// start runs `swarm.sh conduct <arg>`, which logs its own conduct line as a dispatched conduct does,
+// to its end however long it takes: a start cut partway would leave a pane with no conductor. Its
+// stdout and stderr come back together. What it wrote shows to every read after it: the snapshot ends.
+func (w *nextWire) start(arg string) (int, string) {
+	var out bytes.Buffer
+	sub := *w.c
+	sub.stdout, sub.stderr, sub.bridgeEnv = &out, &out, nil
+	sub.frame.dieFile = ""
+	code := sub.swarm(&out, nextConductCmd, arg)
+	if w.snap != nil {
+		w.snap.drop()
+	}
+	return code, out.String()
+}
+
+// nextConductCmd is the command a conductor start runs.
+const nextConductCmd = "conduct"
+
+// stepDeps is next_step's reads over the wire.
+func (w *nextWire) stepDeps() next.StepDeps {
+	r, h, st := w.ready(), w.holds(), w.stage()
+	cd := w.conduct()
+	return next.StepDeps{
+		Board: w.c.frame.board, HerdrEnv: w.herdrEnv,
+		Stories: func() []string { return w.files(nextStories) },
+		Epics:   func() []string { return w.files(nextEpics) },
+		FM:      w.fm,
+		GetFM:   w.getFM,
+		MainRed: func() (string, string) {
+			s, err := w.mainRed()
+			if err != nil || s.Red == nil {
+				return "", ""
+			}
+			return s.Red.Sha, s.Red.Checks
+		},
+		NoAgent:           w.noAgent,
+		Seen:              w.seen,
+		Conductors:        w.running,
+		ConductorReported: func(c string) bool { return w.c.store.IsFile(w.report(c)) },
+		ConductorStop:     cd.ConductorStop,
+		BetweenTurns:      w.between,
+		BlockingLeads:     h.BlockingLeads,
+		PlannableEpic:     r.PlannableEpic,
+		UnblockedEpic:     r.UnblockedEpic,
+		BuildableStory:    func(f string) bool { yes, err := r.BuildableStory(f); w.warn(err); return yes },
+		OneOffStarted:     func(s string) bool { yes, err := r.OneOffStarted(s); w.warn(err); return yes },
+		StageDue: func() (string, string, string, string) {
+			open, err := st.StageDue()
+			w.warn(err)
+			return open.Stage, open.When, open.Base, strings.Join(open.Slugs, nextSep)
+		},
+		EpicBuilt:       func(e string) bool { yes, err := w.board.EpicBuilt(e); w.warn(err); return yes },
+		EpicReportStale: w.board.EpicReportStale,
+		EpicReported:    func(e string) bool { return w.c.store.IsFile(w.c.frame.project + nextReportStart + e + nextReportEnd) },
+		HLDsDue:         w.hldsDue,
+		HLDBlocked:      func(f string) string { why, err := st.HLDBlocked(f); w.warn(err); return why },
+		HLDPROpen:       func(hld, kind string) bool { return boardstate.HLDPROpen(w.c.store, w.c.frame.project, hld, kind) },
+		IsEscalated:     func(f string) bool { yes, err := boardstate.IsEscalated(w.reader, f); w.warn(err); return yes },
+		ResetAt:         func(s string) string { at, _ := boardstate.ResetAt(w.c.store, w.c.frame.eventsLog, s); return at },
+		ImpossibleBlock: func(f string) bool { yes, _ := boardstate.ImpossibleBlock(w.c.store, w.c.frame.project, f); return yes },
+		Release:         w.release,
+		WaitingOnUser: func() (string, error) {
+			rows, err := w.wait().WaitingOnUser("", false)
+			return strings.Join(rows, "\n"), err
+		},
+	}
+}
+
+// noAgent is no_agent_lines' lines and whether it checked: the lines a caller handed in, else the
+// step kind's.
+func (w *nextWire) noAgent() ([]string, bool) {
+	if w.given != nil {
+		return *w.given, true
+	}
+	// With no agent list no_agent_lines cannot check, and returns at once: no bash start for it.
+	if _, ok := w.agentList(); !ok {
+		return nil, false
+	}
+	s, err := w.stepReads()
+	if err != nil || s.NoAgentExit != 0 {
+		return nil, false
+	}
+	return s.NoAgent, true
+}
+
+// seen is .swarm/lead/next-seen's lines, none when it is not there.
+func (w *nextWire) seen() []string {
+	data, err := w.base.ReadFile(w.c.frame.project + nextSeenFile)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.TrimRight(string(data), "\n"), "\n")
+}
+
+// hldsDue is hlds_due: `<plan|finish> <file>` for each HLD the hld-due form calls due, in board
+// order. A file whose read fails says so on stderr and is not due, as the form gave it no line.
+func (w *nextWire) hldsDue() ([]next.StepHLD, error) {
+	var out []next.StepHLD
+	for _, f := range w.files(nextHLD) {
+		due, err := readerHLDFileDue(w.c, nil, f)
+		w.warn(err)
+		if due != "" {
+			out = append(out, next.StepHLD{Due: due, File: f})
+		}
+	}
+	return out, nil
+}
+
+// release is next_step's release arm (next.Release) over the release reads, with board_excludes'
+// lines from the step kind and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
+func (w *nextWire) release() ([]string, string, error) {
+	s, err := w.redReads()
+	if err != nil {
+		return nil, "", err
+	}
+	end := time.Time{}
+	if w.bounded {
+		end, _ = releaseReadsDeadline(w.window.End)
+	}
+	st := next.Release(release.Deps{
+		Repo: git.Repo{}, Host: gh.Host{}, Store: w.c.store, Clock: clock.Real,
+		Reads: releaseReads{store: w.c.store, fm: w.reader, home: w.c.frame.home, project: w.c.frame.project,
+			reposDir: w.c.frame.setting(reposDirKey), ghDir: &w.c.frame.ghCache},
+		ProjectDir: w.c.frame.project, Board: w.c.frame.board, BoardRel: w.c.frame.boardRel,
+		BoardInRepo: w.c.frame.boardInRepo, Excludes: s.Excludes,
+		NonFixWait: os.Getenv(nextNonFixWait), ReportEnd: end, ReportSeconds: strconv.Itoa(w.window.Seconds),
+	})
+	return st.Lines, st.Held, nil
+}
+
+// reportDeps is next_report's reads over the wire.
+func (w *nextWire) reportDeps() next.ReportDeps {
+	cd := w.conduct()
+	return next.ReportDeps{
+		HerdrEnv: w.herdrEnv,
+		Step:     w.reportStep,
+		Queued:   w.queued,
+		Running:  w.running,
+		ConductReady: func() ([]string, int) {
+			lines, failed, err := cd.ConductReady(false, nil)
+			w.warn(err)
+			if failed {
+				return lines, 1
+			}
+			return lines, 0
+		},
+		Holds:      w.holdLines,
+		Unlisted:   w.unlisted,
+		Skipped:    func() string { line, _ := w.window.Skipped(w.base); return line },
+		Idle:       w.idleLines,
+		Bottleneck: w.bottleneck,
+		Store:      w.base, SeenFile: w.c.frame.project + nextSeenFile,
+		Out: w.c.stdout,
+	}
+}
+
+// conductNames is every agent name conduct_ready reads the fields of: the running conductors and each
+// ready group's conductor, read in one bash start.
+func (w *nextWire) conductNames() []string {
+	names := w.running()
+	ready, _ := w.ready().BoardReady(next.ReadyStarted)
+	for _, l := range ready {
+		if f := strings.Fields(l); len(f) == 2 {
+			e := f[1]
+			if e == nextNoEpic {
+				e = nextFrontBacklog
+			}
+			names = append(names, w.conductorName(e))
+		}
+	}
+	return names
+}
+
+// nextNoEpic is board_ready's epic column for a story with no epic.
+const nextNoEpic = "-"
+
+// queued is next_queued: inside herdr, each working conductor's (running, with no report) queued_lines,
+// each line ending in (<conductor>), read in one bash start as conductors_queued read them.
+func (w *nextWire) queued() []string {
+	if !w.herdrEnv {
+		return nil
+	}
+	var cs []string
+	for _, c := range w.running() {
+		if !w.c.store.IsFile(w.report(c)) {
+			cs = append(cs, c)
+		}
+	}
+	if len(cs) == 0 {
+		return nil
+	}
+	got, err := nextArmsQueuedRead(w.reads, cs)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for i, lines := range got {
+		for _, l := range lines {
+			out = append(out, l+" ("+cs[i]+")")
+		}
+	}
+	return out
+}
+
+// holdLines is lead_hold_lines: the _hold --list entry's lines, run in-process. A read that failed is
+// a warning on stderr, and no line.
+func (w *nextWire) holdLines() []string {
+	var out bytes.Buffer
+	sub := *w.c
+	sub.stdout, sub.stderr, sub.args = &out, io.Discard, []string{holdList}
+	sub.frame.dieFile = ""
+	if code := holdCmd(&sub); code != 0 {
+		w.warnNow("warning: the lead's holds could not be read (exit " + strconv.Itoa(code) + "), so no lead-hold: line is shown")
+		return nil
+	}
+	return nextLines(out.String())
+}
+
+// warnNow writes a warning on stderr at once.
+func (w *nextWire) warnNow(line string) {
+	_, _ = fmt.Fprintln(w.c.stderr, line) // stderr that fails to take a warning cannot change next's lines
+}
+
+// nextLines is text's lines, as $( ) and a read loop take them: none for "".
+func nextLines(text string) []string {
+	text = strings.TrimRight(text, "\n")
+	if text == "" {
+		return nil
+	}
+	return strings.Split(text, "\n")
+}
+
+// idleLines is idle_lines <step>: the idle rules' lines, the check's warning and read errors on stderr.
+func (w *nextWire) idleLines(step string) []string {
+	lines, warning, err := w.idle().IdleLines(step)
+	w.warn(err)
+	if warning != nil {
+		w.warnNow(warning.Error())
+	}
+	return lines
+}
+
+// bottleneck is lead_bottleneck <step> <idle> <agents>: the check's line, run in-process with own_panes'
+// ids; one that fails warns on stderr.
+func (w *nextWire) bottleneck(step string, idle []string) []string {
+	caller := ""
+	if os.Getenv(nextEnvAgent) == "" && os.Getenv(nextEnvGhCaller) == "" {
+		caller = os.Getenv(nextEnvPane)
+	}
+	own := map[string]bool{}
+	for _, p := range w.ownPanes() {
+		own[p] = true
+	}
+	listing, _ := w.agentList()
+	line, err := w.c.leadBottleneckLine(leadBottleneckIn{step: step, idle: strings.Join(idle, "\n"), agents: listing,
+		projects: w.c.frame.claudeProjects, caller: caller, own: own})
+	if err != nil {
+		w.warnNow("warning: the lead-bottleneck check failed (exit " + strconv.Itoa(exitLeadBottleneck) + ")")
+		return nil
+	}
+	return nextLines(line)
+}
+
+// unlisted is unlisted_prs: Unlisted over the project's origin, under the report's deadline, through
+// the report cache when it is on.
+func (w *nextWire) unlisted() []string {
+	res, err := git.Repo{}.Run(iface.GitCall{Dir: w.c.frame.project, Args: []string{"remote", "get-url", "origin"}, Bound: nextGitBound})
+	if err != nil || res.Code != 0 {
+		return nil
+	}
+	origin := strings.TrimRight(res.Stdout, "\n")
+	d := next.UnlistedDeps{Origin: origin, Host: gh.Host{Group: true}, Window: w.window, Now: clock.Real, Prs: w.allPrs}
+	if dir, age, on := w.reportCache(); on {
+		d.Host = nextCachedHost{c: w.c, dir: dir, age: age}
+		d.Kept = func(args []string) ([]byte, bool) { return w.kept(dir, age, args) }
+	}
+	return next.Unlisted(d)
+}
+
+// nextGitBound bounds the origin read, a local git call.
+const nextGitBound = 10 * time.Second
+
+// allPrs is the prs: value of every story and epic, as fm gives it.
+func (w *nextWire) allPrs() []string {
+	var out []string
+	for _, f := range append(w.files(nextStories), w.files(nextEpics)...) {
+		v, _ := w.fm(f, "prs")
+		out = append(out, v)
+	}
+	return out
+}
+
+// The report cache: REPORT_CACHE_SECONDS from SWARM_REPORT_CACHE_SECONDS, 90 unless it is a whole
+// number, 0 turning it off, and its folder under the project.
+const (
+	nextCacheEnv     = "SWARM_REPORT_CACHE_SECONDS"
+	nextCacheDefault = "90"
+	nextCacheOff     = "0"
+	nextCacheDir     = "/.swarm/report-cache"
+	nextGhProgram    = "gh"
+)
+
+// reportCache is the report cache's folder and max age, and whether it is on, as report_cache_on sets
+// REPORT_CACHE_RUN.
+func (w *nextWire) reportCache() (dir, age string, on bool) {
+	age = os.Getenv(nextCacheEnv)
+	if age == "" || !releaseReadsDigits(age) {
+		age = nextCacheDefault
+	}
+	if n, err := strconv.Atoi(age); err != nil || n <= 0 {
+		return "", nextCacheOff, false
+	}
+	return w.c.frame.project + nextCacheDir, age, true
+}
+
+// kept is kept_read gh <args>: the report cache's answer to the read, when it keeps one young enough;
+// it never starts gh, nor waits on another reader's lock.
+func (w *nextWire) kept(dir, age string, args []string) ([]byte, bool) {
+	var out bytes.Buffer
+	sub := *w.c
+	sub.stdout, sub.stderr = &out, io.Discard
+	sub.args = append([]string{dir, age, pollSeparator, nextGhProgram}, args...)
+	if reportKept(&sub) != 0 {
+		return nil, false
+	}
+	return out.Bytes(), true
+}
+
+// nextCachedHost is gh through the report cache, as REPORT_CACHE_RUN's _poll-cache runs a read: a run
+// that exits 0 is kept for the next report. Each run is bound by the context Run gets.
+type nextCachedHost struct {
+	c        *call
+	dir, age string
+}
+
+// nextPollCut is the panic nextCachedHost's pause raises once ctx has ended: the poll cache pauses only
+// while another reader holds the read's lock, and that wait keeps to the report's deadline too.
+type nextPollCut struct{}
+
+// Run runs gh <args> through the cache, its gh and its wait on another reader's lock bound by ctx; a
+// run ctx ended is cut short.
+func (h nextCachedHost) Run(ctx context.Context, args ...string) (res iface.GhResult) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(nextPollCut); !ok {
+				panic(r)
+			}
+			res = iface.GhResult{CutShort: true}
+		}
+	}()
+	var out bytes.Buffer
+	pause := func(d time.Duration) {
+		if at, ok := ctx.Deadline(); ok {
+			d = min(d, at.Sub(clock.Real()))
+		}
+		if ctx.Err() != nil || d <= 0 {
+			panic(nextPollCut{})
+		}
+		clock.Sleep(d)
+	}
+	d := merge.PollCmd{Host: nextCtxHost{ctx: ctx}, Store: h.c.store, Pid: os.Getpid(), Pause: pause, Stdout: &out, Stderr: io.Discard}
+	code := merge.PollCache(d, append([]string{h.dir, h.age, pollSeparator, nextGhProgram}, args...))
+	if ctx.Err() != nil {
+		return iface.GhResult{CutShort: true}
+	}
+	return iface.GhResult{Exit: code, Stdout: out.Bytes()}
+}
+
+// nextCtxHost is gh bound by ctx, whatever context the poll cache runs it with.
+type nextCtxHost struct{ ctx context.Context }
+
+// Run runs gh with args under the host's context.
+func (h nextCtxHost) Run(_ context.Context, args ...string) iface.GhResult {
+	return gh.Host{Group: true}.Run(h.ctx, args...)
+}
+
+// nextStepWork is next_step alone, as _step prints it: the step and its why (and any lines after them),
+// with no deadline, no report lines and no write, and exit 0. A step that fails prints the lines worked
+// out before it and exits 1 with one line, as errexit stopped next_step.
+func nextStepWork(c *call) int {
+	w, err := newNextWire(c, nextMode{snap: true})
+	if err != nil {
+		return c.die(1, "_step: "+err.Error())
+	}
+	defer w.close(false)
+	res, err := w.stepRun()
+	w.flush()
+	if len(res.Lines) > 0 {
+		if _, werr := io.WriteString(c.stdout, strings.Join(res.Lines, "\n")+"\n"); werr != nil {
+			return c.die(1, "_step: cannot write the step: "+werr.Error())
+		}
+	}
+	if err != nil {
+		return c.die(1, "_step: the step could not be worked out: "+err.Error())
+	}
+	return 0
+}

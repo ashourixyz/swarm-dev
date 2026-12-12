@@ -119,6 +119,9 @@ type call struct {
 	stdout, stderr io.Writer
 	frame          frame
 	store          iface.Store
+	// bridgeEnv is NAME=value pairs the bridge adds to the bash it starts, after every other variable,
+	// so they reach that run alone: next hands the bash reads its report's deadline and agent list so.
+	bridgeEnv []string
 }
 
 // die stops the entry as bin/swarm.sh's die() does: msg goes on stderr after "swarm: ", and its first

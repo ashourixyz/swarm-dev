@@ -248,10 +248,11 @@ cmd/swarm/waiting_agents*.go internal/panes/waiting*.go	tests/review_test.sh tes
 # row, upgrade_test.sh upgrade's resume, and nopy_test.sh runs fx_session_body with python3 stubbed. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 cmd/swarm/session_for_pane*.go internal/panes/session*.go internal/panes/testdata/session.json internal/adapter/herdr/agents*.go	tests/config_test.sh tests/cost_test.sh tests/upgrade_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# next's rules: internal/next and the binary's _next-front entry, which next_report runs first. next_test.sh
-# drives the front lines through swarm.sh next; the Go row's tests are its floor. ready.go, which nothing runs
-# yet, has only its Go test (ready_test.go, over testdata/ready/), which go-checks runs.
-internal/next/** cmd/swarm/next_front*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
+# next's rules (internal/next) and the binary's entries that run them: next and _step (next.go, the step
+# cache in step_cache.go), _next-front, _next-form (the forms bash's callers run) and the _next-reads bridge
+# they ask bash through (next_arms.go). The tests drive next, _step and the forms through swarm.sh: next,
+# status, wait --lead, merge's conductor start and the lead's Stop hook. The Go row's tests are its floor.
+internal/next/** cmd/swarm/next*.go cmd/swarm/step_cache*.go	tests/next_test.sh tests/next_agents_test.sh tests/next_release_test.sh tests/next_time_limit_test.sh tests/next_watch_cache_test.sh tests/next_reads_parallel_test.sh tests/idle_epic_test.sh tests/idle_ready_test.sh tests/concurrency_check_test.sh tests/lead_stop_test.sh tests/flow_run_times_test.sh tests/unsent_brief_test.sh tests/conduct_preflight_test.sh tests/workspace_labels_test.sh tests/queue_test.sh tests/no_agent_test.sh tests/merge_board_root_test.sh tests/report_deadline_test.sh tests/agent_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
 # The board snapshot a report reads from (internal/boardsnap), which nothing runs yet: its Go test
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
@@ -424,9 +425,9 @@ README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh
 # sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split,
 # port_tests_list_test.sh's check of each test against docs/port/tests.tsv and port_copies_test.sh's
 # scan of every tests/*.sh for an import of a Python copy (docs/port/copies.tsv).
-# internal/boardstate, the epic and story reads next shares with bash, has no caller yet: CI's go-checks job runs its
-# Go tests, and its compare tests run the bash copies beside the Go. next's port wires it and adds next_test.sh here.
-internal/boardstate/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/boardstate, the epic and story reads next shares with bash: next_test.sh drives them through next,
+# and CI's go-checks job runs their Go tests, whose compare tests run the bash copies left beside the Go.
+internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh, and

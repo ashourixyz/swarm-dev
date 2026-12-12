@@ -21,6 +21,9 @@ type Host struct {
 	// Dir is the folder Run starts gh in, so gh reads that repo's remotes, as bash's
 	// (cd <repo> && gh ...) does. The zero Host leaves it empty and runs gh in this process's folder.
 	Dir string
+	// Group starts gh in a process group of its own, and the end of ctx kills that whole group, as
+	// bash's within does, so nothing gh started (the gh shim's real gh, a stub's sleep) runs on past it.
+	Group bool
 }
 
 var _ iface.CodeHost = Host{}
@@ -43,6 +46,9 @@ func (h Host) Run(ctx context.Context, args ...string) iface.GhResult {
 	}
 	cmd := exec.CommandContext(ctx, ghProgram, args...) // no-timeout: ctx is the caller's bound, as iface.CodeHost's Run says
 	cmd.Dir = h.Dir
+	if h.Group {
+		ghGroupKill(cmd)
+	}
 	// Files, not buffers, so Wait returns when gh ends and the reads below are Run's own to stop.
 	cmd.Stdout, cmd.Stderr = outW, errW
 	err = cmd.Start()
@@ -121,4 +127,11 @@ func howEnded(ctx context.Context, state *os.ProcessState, err error) iface.GhRe
 		run.Signal = int(status.Signal())
 	}
 	return run
+}
+
+// ghGroupKill puts cmd in a process group of its own, and has its context's end send that whole group
+// SIGKILL, as within's kill -KILL of the negative pid does.
+func ghGroupKill(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 }

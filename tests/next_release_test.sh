@@ -332,13 +332,12 @@ else echo "FAIL next_step makes ${n} git log call(s) when release_due is not due
 n="$(step_git_logs "${STAGE}" "${REVIEW}" "echo x > bin/x" "${FIX}")"
 if [[ "${n}" == 1 ]]; then echo "ok   next_step reads the stages with one git log call once a release is due"
 else echo "FAIL next_step makes ${n} git log call(s) once a release is due, not 1"; fails=$((fails + 1)); fi
-# The stages read each epic's parent: and the epic: of every story merged since the tag inside the
-# binary's one `_reader release-stage` start, however the value is written, and next starts no
-# `_reader slug-list` for either, or its starts would grow with each child epic and each merge since
-# the tag. The report's snapshot still reads every epic's parent: in one `_reader fm-list parent`
-# start. BIN_LOG's swarm notes each start of the binary, then runs make test's. CHILD's parent: is in
-# brackets, a value only slug_list can read. next_step alone (the Stop hook's _step) takes no
-# snapshot, and starts none for it either.
+# The stages read each epic's parent: and the epic: of every story merged since the tag in next's own
+# binary, however the value is written, and next starts no `_reader slug-list` for either, or its
+# starts would grow with each child epic and each merge since the tag; nor any `_reader release-due`
+# or `release-stage`, whose rules it runs in its own process. BIN_LOG's swarm notes each start of the
+# binary, then runs make test's: next's own start is the check that it logs. CHILD's parent: is in
+# brackets, a value only slug_list can read. The Stop hook's _step starts none for it either.
 BIN_LOG="${STUB_BIN}/bin-log"; BIN_CALLS="${STUB_BIN}/bin-calls"; mkdir -p "${BIN_LOG}"
 # shellcheck disable=SC2016 # the $1, $2 and $3 are the wrapper's own
 printf '#!/bin/sh\necho "$1 $2 $3" >> "%s"\nexec "%s" "$@"\n' "${BIN_CALLS}" "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${BIN_LOG}/swarm"
@@ -355,9 +354,11 @@ MERGED="item stories/m1.md 'status: ready' 'kind: code' 'epic: e1'"
 ONE=("${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${COMMIT}" "git rm -q docs/stories/m1.md" "echo x > bin/x" "${COMMIT}")
 THREE=("${STAGE}" "${CHILD}" "${REVIEW}" "${MERGED}" "${MERGED//m1/m2}" "${MERGED//m1/m3}" "${COMMIT}" \
   "git rm -q docs/stories/m1.md docs/stories/m2.md docs/stories/m3.md" "echo x > bin/x" "${COMMIT}")
-n="$(step_starts next 'fm-list parent$' "${ONE[@]}")"
-if [[ "${n}" -ge 1 ]]; then echo "ok   next reads the epics' parent: through _reader fm-list, which the wrapper logs"
-else echo "FAIL next starts _reader fm-list parent ${n} time(s), not at least once"; fails=$((fails + 1)); fi
+n="$(release_repo "${ONE[@]}"; rm -f "${BIN_CALLS}"
+  (cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" SWARMDEV_BIN="${BIN_LOG}/swarm" bash "${SWARM}" next > /dev/null)
+  grep -c '^next ' "${BIN_CALLS}" || true; rm -rf "${rdir}")"
+if [[ "${n}" -ge 1 ]]; then echo "ok   the wrapper logs next's own start of the binary"
+else echo "FAIL next's start of the binary was logged ${n} time(s), not at least once"; fails=$((fails + 1)); fi
 n="$(step_starts next 'slug-list ' "${ONE[@]}")"
 if [[ "${n}" == 0 ]]; then echo "ok   next starts no _reader slug-list for a bracketed parent: and one story merged since the tag"
 else echo "FAIL next starts _reader slug-list ${n} time(s) with one story merged since the tag, not 0"; fails=$((fails + 1)); fi
@@ -368,8 +369,8 @@ n="$(step_starts _step 'slug-list ' "${THREE[@]}")"
 if [[ "${n}" == 0 ]]; then echo "ok   next_step alone starts no _reader slug-list for the bracketed parent:, with three stories merged since the tag"
 else echo "FAIL next_step alone starts _reader slug-list ${n} time(s) with three stories merged since the tag, not 0"; fails=$((fails + 1)); fi
 n="$(step_starts next 'release-(due|stage) ' "${THREE[@]}")"
-if [[ "${n}" == 2 ]]; then echo "ok   next reads the release and the stages in one start each, with three stories merged since the tag"
-else echo "FAIL next starts _reader release-due and release-stage ${n} time(s) with three stories merged since the tag, not 2"; fails=$((fails + 1)); fi
+if [[ "${n}" == 0 ]]; then echo "ok   next reads the release and the stages in its own process, with three stories merged since the tag"
+else echo "FAIL next starts _reader release-due and release-stage ${n} time(s) with three stories merged since the tag, not 0"; fails=$((fails + 1)); fi
 # A story of the staged epic, its epic: in brackets, merged since the tag in a fix PR, is staged
 # work, and next names no release: the binary reads the bracketed epic: as e1.
 STAGED_FIX=("${STAGE}" "${REVIEW}" "item stories/s0.md 'status: ready' 'kind: code' 'epic: [e1]'" "${COMMIT}" \

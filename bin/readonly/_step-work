@@ -1,1 +1,0 @@
-_step-work writes nothing: it is next_step, which the binary's _step runs on a miss and keeps the answer of in .swarm/step-cache

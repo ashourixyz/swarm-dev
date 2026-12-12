@@ -384,7 +384,7 @@ binary_exe() {
 # works it out only for these, on each of their runs; every other entry runs with the name unset, and
 # cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's callers
 # run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form"
 
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
