@@ -26,6 +26,18 @@ _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/l
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
+_heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
+_heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
+_heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
+_lead-events	0	the lines events.tsv gained hold a merge line	internal/prqueue/events.go:Events	none
+_lead-events	1	no merge line among them, or no log	internal/prqueue/events.go:Events	none
+_lead-events	2	the merges or offset file could not be written; or an argument	internal/prqueue/events.go:Events	none
+_lead-heads	0	the heads pass wrote its verdicts	cmd/swarm/lead_heads.go:leadHeadsPass	none
+_lead-heads	1	the holds, the review items or a write could not be had; says why, and the verdicts stay as the last good pass left them	cmd/swarm/lead_heads.go:leadHeadsPass	none
+_lead-heads	2	no --wait <seconds>, or an argument after it	cmd/swarm/lead_heads.go:leadHeadsPass	none
+_lead-merged	0	printed the merged slugs	cmd/swarm/lead_heads.go:leadHeadsMerged	none
+_lead-merged	1	stdin could not be read	cmd/swarm/lead_heads.go:leadHeadsMerged	none
+_lead-merged	2	an argument	cmd/swarm/lead_heads.go:leadHeadsMerged	none
 _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test.sh
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor); says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
@@ -39,6 +51,12 @@ _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	bin/lib/agents.sh:next_pane	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
 _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
+_review-items	0	printed the review items	cmd/swarm/lead_heads.go:leadHeadsItems	none
+_review-items	1	a read it needs failed; says why	cmd/swarm/lead_heads.go:leadHeadsItems	none
+_review-items	2	an argument	cmd/swarm/lead_heads.go:leadHeadsItems	none
+_review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
+_review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
+_review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-red-scan	0	the scan ran	bin/swarm.sh:main	none
 _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.sh:review_red_scan	none
 _role	0	printed the role the story is built as	bin/swarm.sh:main	tests/roles_test.sh

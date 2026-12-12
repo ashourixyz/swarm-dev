@@ -31,7 +31,7 @@ cat >> "${ROOT}/bin/gh" <<'STUB'
 case "$*" in
   "pr list"*) cat "${R}/prs.json" 2>/dev/null || echo '[]' ;;
   "repo view"*) echo na-owner/na-repo ;;
-  # The heads pass's read (pr_head's --json headRefOid,state,baseRefName,changedFiles) gets its fields.
+  # The heads pass's read of a PR's head (gh pr view --json headRefOid,state,baseRefName,changedFiles) gets its fields.
   "pr view"*baseRefName*) read -r _ || true; echo "${H} OPEN main 1" ;;
   "pr view"*) read -r _ || true; echo "${H}" ;;
   *check-runs*) echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"u"}]}' ;;

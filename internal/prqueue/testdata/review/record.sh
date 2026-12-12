@@ -4,6 +4,9 @@
 # bash the Go in review.go replaces. Run it from anywhere, with no argument:
 # `bash internal/prqueue/testdata/review/record.sh`.
 #
+# The bash it sources is gone: the binary runs these rules now (cmd/swarm/lead_heads.go). To record again,
+# run it on a checkout whose bin/lib/lifecycle.sh still defines them.
+#
 # It sources those functions, the heads pass's heads_green, pr_head and held_heads, within
 # (bin/lib/merge.sh), and board.sh's protected_holds, dropped_lines_what and merge_rows, with a gate_bin
 # that names a swarm binary built from this tree, so ci_gate head is the real one. gh is a stand-in on

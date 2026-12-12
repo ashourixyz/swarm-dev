@@ -2,8 +2,8 @@ package prqueue
 
 // The heads pass's reads, rule for rule from bin/lib/lifecycle.sh's heads_green, pr_head and
 // held_heads: a PR's head as gh reads it (PRHead), whether every head of a story's PRs is green
-// (HeadsGreen), and the heads of the PRs a protected hold names (HeldHeads). Nothing runs them yet:
-// bash's own copies stand until the heads pass moves to Go.
+// (HeadsGreen), and the heads of the PRs a protected hold names (HeldHeads). cmd/swarm/lead_heads.go's
+// entries run them, and bash's copies are gone.
 
 import (
 	"context"
