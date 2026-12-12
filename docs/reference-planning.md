@@ -199,6 +199,11 @@ When the sum is more than twice the stated size, the line says so first, so the 
 
 **Ship code switched off.** Code that adds a flag or setting merges with it off, so the merge changes no behaviour; a separate `lead` story turns it on.
 
+**Quoted touches entries.** A `touches` entry written in double quotes is kept whole: its commas do not split it, and the quotes are dropped.
+So `["chart (new): values.yaml, network.yaml", values.yaml]` is two entries, and the first does not clash with another story's bare `values.yaml`.
+A single quote is text, as in `x_test.sh:codex_review's functions`.
+Still write one entry per path: the paths inside a quoted entry are one part of its first file, so they clash with nothing.
+
 **One repo per story.** A story builds in one worktree, and its review agent reviews only a PR of that worktree's repo.
 A change that spans two repos, such as a template repo and an app rendered from it, is one story per repo.
 `board-pr open` refuses a story the PR adds or changes whose `repo:` and `touches` (with their `<repo>: ` prefixes) name two repos, and names both.
