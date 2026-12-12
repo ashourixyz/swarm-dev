@@ -12,6 +12,10 @@
 # --run --docker runs the same list through make test-docker, in a Linux container, in place of make test.
 # Before its tests, --run on a story/<slug> branch that changes a .go file runs the Go siblings check
 # (go_siblings_check below), and fails when HEAD does not build merged with a ref it names.
+# Then, on any branch that changes a .go file, --run runs errcheck over ./... at the version
+# .github/workflows/go.yml pins (errcheck_check below), as that workflow's errcheck step does, and
+# fails when it exits non-zero; with errcheck missing, or at another version, it prints the
+# `go install` line to run and fails.
 # select-tests.sh --check-map < <paths> — names each path under bin/, scripts/, commands/, hooks/ or
 # docs/, and each Go file, go.mod or go.sum wherever it sits, that the map leaves out, and fails when
 # there is one.
@@ -121,6 +125,15 @@ gs_build() {
   gs_clean
 }
 
+# changes_go_file — from the repository root: does the branch change a .go file (committed,
+# uncommitted or untracked, against its merge base with origin/main)? Yes with no merge base (no
+# origin/main), as a doubt does.
+changes_go_file() {
+  local base
+  base="$(git merge-base HEAD origin/main 2>/dev/null)" || return 0
+  [[ -n "$(git diff --name-only --no-renames "${base}" -- '*.go')$(git ls-files -o --exclude-standard -- '*.go')" ]]
+}
+
 # go_siblings_check — on a story/<slug> branch that changes a .go file (committed, uncommitted or
 # untracked, against its merge base with origin/main), build HEAD merged with each ref
 # `bin/swarm.sh _go-siblings <slug> --refs` prints as the check runs: each open sibling's branch on
@@ -132,17 +145,13 @@ gs_build() {
 # checkout and the sibling's worktree are never changed: only origin's remote-tracking refs move.
 # The build is of HEAD, so it says so when uncommitted .go changes are left out.
 go_siblings_check() {
-  local branch slug base refs ref out errs
+  local branch slug refs ref out errs
   branch="$(git symbolic-ref -q --short HEAD)" || return 0
   [[ "${branch}" == story/?* ]] || return 0
   slug="${branch#story/}"
   # From the root, so the pathspecs below cover the whole tree; --run goes there for make in any case.
   cd "$(git rev-parse --show-toplevel)" || return 1
-  # No merge base (no origin/main): check, as a doubt does.
-  if base="$(git merge-base HEAD origin/main 2>/dev/null)" \
-    && [[ -z "$(git diff --name-only --no-renames "${base}" -- '*.go')$(git ls-files -o --exclude-standard -- '*.go')" ]]; then
-    return 0
-  fi
+  changes_go_file || return 0
   # Its stderr apart from the refs: a warning it prints on success (a removed config key) is no ref.
   errs="$(mktemp "${TMPDIR:-/tmp}/go-siblings-check-err.XXXXXX")"
   if ! refs="$("${here}/../bin/swarm.sh" _go-siblings "${slug}" --refs 2> "${errs}")"; then
@@ -169,7 +178,55 @@ go_siblings_check() {
   trap - EXIT HUP INT TERM
 }
 
+# EC_TAG starts each line the errcheck check prints.
+EC_TAG="select-tests: errcheck"
+
+# ec_pin <key> — the value of <key> (ERRCHECK_MODULE or ERRCHECK_VERSION) in .github/workflows/go.yml,
+# where the go-checks job pins it, so this check and CI never name two versions. Empty when the file
+# lacks it or names it twice.
+ec_pin() {
+  local found
+  found="$(sed -n "s/^ *$1: *\\([^ #]*\\) *\$/\\1/p" .github/workflows/go.yml 2>/dev/null)" || return 0
+  [[ "${found}" != *$'\n'* ]] || return 0
+  printf '%s' "${found}"
+}
+
+# errcheck_check — on a branch that changes a .go file, run errcheck over ./... from the repository
+# root, the working tree as it is, at the version go.yml pins, and fail on its exit status, as the
+# workflow's errcheck step does. It looks for errcheck on PATH, then in `go env GOBIN`, where
+# `go install` leaves it (go 1.27 defaults it to the first GOPATH folder's bin). With none there, or one
+# of another version, it prints the `go install` line to run and fails; it installs nothing itself.
+errcheck_check() {
+  local root module version bin gobin got out rc=0 install
+  root="$(git rev-parse --show-toplevel)" || return 1
+  cd "${root}" || return 1
+  changes_go_file || return 0
+  module="$(ec_pin ERRCHECK_MODULE)"; version="$(ec_pin ERRCHECK_VERSION)"
+  if [[ ! "${module}" =~ ^[a-z0-9./-]+$ || ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "${EC_TAG}: .github/workflows/go.yml has no single ERRCHECK_MODULE and ERRCHECK_VERSION line to read the pin from" >&2; return 1
+  fi
+  install="go install ${module}@${version}"
+  if ! bin="$(command -v errcheck)"; then
+    gobin="$(go env GOBIN 2>/dev/null || true)"
+    bin="${gobin}/errcheck"
+    if [[ -z "${gobin}" || ! -x "${bin}" ]]; then
+      echo "${EC_TAG}: errcheck is not installed, and go-checks runs it on a .go change: run \`${install}\`, with its folder on PATH, then run this again" >&2; return 1
+    fi
+  fi
+  got="$("${bin}" -version 2>/dev/null)" || got=""
+  if [[ "${got}" != "errcheck ${version}" ]]; then
+    echo "${EC_TAG}: ${bin} is '${got:-of no version}', not the ${version} that .github/workflows/go.yml pins: run \`${install}\`, with its folder first on PATH, then run this again" >&2; return 1
+  fi
+  out="$("${bin}" ./... 2>&1)" || rc=$?
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${out}" ]] || printf '%s\n' "${out}" >&2
+    echo "${EC_TAG}: errcheck ${version} exited ${rc} over ./..., as go-checks would fail it: fix each line above" >&2; return 1
+  fi
+  echo "${EC_TAG}: errcheck ${version} found nothing over ./..." >&2
+}
+
 go_siblings_check || exit 1
+errcheck_check || exit 1
 tests="$(python3 "${here}/select_tests.py" --known)"
 if [[ -z "${tests}" ]]; then
   echo "select-tests: nothing to run"
