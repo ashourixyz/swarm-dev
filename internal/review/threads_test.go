@@ -98,11 +98,11 @@ func (h threadsTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 
 // threadsTestOpen reads threadsTestURL's open review-bot threads through a stub that answers with
 // pages, bot_logins set to bots, and gives what it read and the gh calls it made.
-func threadsTestOpen(t *testing.T, bots []string, pages ...string) (Threads, error, []string) {
+func threadsTestOpen(t *testing.T, bots []string, pages ...string) (Threads, []string, error) {
 	t.Helper()
 	var calls []string
 	got, err := ThreadsReader{Host: threadsTestGh{calls: &calls, pages: pages}, Bots: bots}.Open(threadsTestURL)
-	return got, err, calls
+	return got, calls, err
 }
 
 // The bots and people of the cases.
@@ -133,7 +133,7 @@ func TestThreadsHoldOnlyAnOpenBotThread(t *testing.T) {
 			"open review-bot threads: a.go:12: _Potential issue_; e.go: y"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err, calls := threadsTestOpen(t, c.bots, threadsTestPage(threadsTestHead, false, c.nodes...))
+			got, calls, err := threadsTestOpen(t, c.bots, threadsTestPage(threadsTestHead, false, c.nodes...))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,7 +182,7 @@ func TestThreadsReadFailsClosed(t *testing.T) {
 			}
 		})
 	}
-	got, err, calls := threadsTestOpen(t, nil, threadsTestPage(threadsTestHead, true), threadsTestPage(threadsTestHead, false, bot))
+	got, calls, err := threadsTestOpen(t, nil, threadsTestPage(threadsTestHead, true), threadsTestPage(threadsTestHead, false, bot))
 	if err != nil || len(got.Open) != 1 || len(calls) != 2 || !strings.HasSuffix(calls[1], "-f after="+threadsTestAfter) {
 		t.Errorf("two pages: got %+v, %v, calls %q; want the second page's thread, read after %s", got, err, calls, threadsTestAfter)
 	}
