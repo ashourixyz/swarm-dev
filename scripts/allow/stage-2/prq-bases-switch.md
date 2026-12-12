@@ -398,3 +398,16 @@ The hunks are diff-run's own, from tests/diff_run.sh --base --draft in a Linux c
  gh repo view https://github.com/o/r.git --json nameWithOwner -q .nameWithOwner
 +gh pr list -R o/r --state open --limit 1000 --json url\,headRefName\,headRefOid\,mergeable\,statusCheckRollup\,createdAt\,isCrossRepository
 ```
+
+## test_running_lead calls:[bash <tree>/bin/swarm.sh wait --lead 0] gh pr list -R trx-o/trx-r --state open --limit 1000 --json url\,headRefName\,headRefOid\,mergeable\,statusCheckRollup\,createdAt\,isCrossRepository
+
+```diff
+-gh pr list -R trx-o/trx-r --state open --limit 1000 --json url\,headRefName\,headRefOid\,mergeable\,statusCheckRollup\,createdAt\,isCrossRepository
+```
+
+## test_running_lead calls:fg
+
+```diff
+ gh repo view https://github.com/trx-o/trx-r.git --json nameWithOwner -q .nameWithOwner
++gh pr list -R trx-o/trx-r --state open --limit 1000 --json url\,headRefName\,headRefOid\,mergeable\,statusCheckRollup\,createdAt\,isCrossRepository
+```
