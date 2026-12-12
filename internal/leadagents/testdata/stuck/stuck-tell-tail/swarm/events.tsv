@@ -1,0 +1,4 @@
+2026-12-01T08:00:00Z	story	a	w:1	ok ~~ version=0.45.0
+2026-12-01T11:00:00Z	tell	a	w:1	ok ~~ version=0.45.0 kind=findings
+2026-12-01T08:00:00Z	escalate	b	w:1	ok
+2026-12-01T10:00:00Z	tell:findings	b	w:1	queued: herdr sent it the brief ~~ version=0.45.0
