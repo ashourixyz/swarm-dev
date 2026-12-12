@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -63,5 +64,22 @@ func TestNextFormAnswers(t *testing.T) {
 		if code != c.code || out != c.out {
 			t.Errorf("_next-form %q: exit %d, stdout %q (stderr %q); want exit %d, stdout %q", c.args, code, out, errs, c.code, c.out)
 		}
+	}
+}
+
+// nextFormsClosed is a stdout whose reader has gone: every write fails.
+type nextFormsClosed struct{}
+
+func (nextFormsClosed) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
+
+// If a form's write to a reader that stopped early (`| head -1`) turned its answer into a failure, a
+// caller under pipefail would read a listing that worked as one that failed: this goes red.
+func TestNextFormReaderGone(t *testing.T) {
+	w := &nextWire{c: &call{stdout: nextFormsClosed{}}}
+	if code := w.nextFormPrint([]string{"a -", "b -"}, 0); code != 0 {
+		t.Errorf("a listing whose reader is gone exits %d; want 0", code)
+	}
+	if code := w.nextFormPrint([]string{"a"}, nextFormNo); code != nextFormNo {
+		t.Errorf("a no whose reader is gone exits %d; want %d", code, nextFormNo)
 	}
 }

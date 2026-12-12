@@ -77,9 +77,10 @@ st="$(status busy --all)"
 check "a conductor herdr reads done with a make test live stays working in status" grep -qE '^  conduct-w +working  \[' <<< "${st}"
 check "next's why for that conductor says it is still working" grep -qF "the conductor conduct-w is still working (it has not written its report)" <<< "${st}"
 
-# status --all's graph reads start the binary once a loop, however big the board: blocked_why's reasons
-# for the blocked stories, the costs tags of the stories in review, and plannable_epics' epic_after_only
-# and open_item for the active epics with no stories. A SWARMDEV_BIN that logs each run's form, then runs
+# status --all's graph reads start the binary once a loop, however big the board. Its waiting rows and
+# its next lines are the binary's _next-form forms, which read the blocked stories' reasons and the
+# active epics' after-only and open answers in their own process; the costs tags of the stories in
+# review are bash's (costs_tags, through the forms' rows read), one money-walk start for them all. A SWARMDEV_BIN that logs each run's form, then runs
 # the real binary, counts them on a board with one blocked story, one such epic and one costs hold, and on
 # one with five, two and two. If a loop went back to a binary start per item, the bigger board starts
 # more, and this goes red. Outside herdr, so no agent is read.
@@ -103,8 +104,8 @@ graph_forms() {
   grep -E '^_reader (blocked-why|open-deps|open-parents|open-item|has-child-epics|epic-after-only|money-walk|money-why|costs-money|costs-value)$' "${ROOT}/graph-$1$2$3.log" | sort || true
 }
 graph_one="$(graph_forms 1 1 1)"
-check "status --all on one blocked story, epic and costs hold runs blocked-why, epic-after-only, money-walk and open-item once each" \
-  [ "${graph_one}" == "$(printf '_reader %s\n' blocked-why epic-after-only money-walk open-item)" ]
+check "status --all on one blocked story, epic and costs hold runs money-walk once, and the other graph forms in-process" \
+  [ "${graph_one}" == "_reader money-walk" ]
 check "status --all on five blocked stories, two epics and two costs holds starts the binary's graph forms no more often" \
   [ "$(graph_forms 5 2 2)" == "${graph_one}" ]
 
@@ -137,14 +138,13 @@ for how in crashed gone; do
   check "status --all with the graph forms ${how}: rev-none reads as costs money" \
     [ "$(graph_failing "${how}")" == "  awaiting your merge (costs money): rev-none https://github.com/o/r/pull/1" ]
 done
-# The blocked row of the same three runs, which graph_failing kept in gf-<how>.out. A blocked-why that
-# fails answers nothing, and the row says so. If it printed the empty answer, `blocked: blk-1 ()` would
-# read as a story that waits on nothing.
-check "status --all with the real binary: blk-1 waits on rev-none" \
-  [ "$(grep '^  blocked: ' "${ROOT}/gf-real.out")" == "  blocked: blk-1 (by rev-none)" ]
-for how in crashed gone; do
-  check "status --all with the graph forms ${how}: blk-1's row says why it waits could not be read" \
-    [ "$(grep '^  blocked: ' "${ROOT}/gf-${how}.out")" == "  blocked: blk-1 (why it waits could not be read)" ]
+# The blocked row of the same three runs, which graph_failing kept in gf-<how>.out. The waiting rows are
+# the binary's waiting-on-user form, which reads blk-1's reason in its own process, so the stand-in's
+# failing blocked-why reaches none of them: the row names rev-none on all three. internal/next's
+# WaitingOnUser says `why it waits could not be read` for a reason it cannot read.
+for how in real crashed gone; do
+  check "status --all with the graph forms ${how}: blk-1 waits on rev-none" \
+    [ "$(grep '^  blocked: ' "${ROOT}/gf-${how}.out")" == "  blocked: blk-1 (by rev-none)" ]
 done
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

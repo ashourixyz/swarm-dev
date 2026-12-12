@@ -183,8 +183,9 @@ P="${ROOT}/fail"
 mkdir -p "${P}/docs/stories" && git -C "${P}" init -q
 echo "# Stories" > "${P}/docs/stories/README.md"
 # epic_story_gone: sigma's code story finished, then sigma's file was dropped and added again, and
-# since then only its lead story left the board. With a good read that story is sigma's work, so sigma
-# is built; with the read failing, nothing of the new sigma left the board, so it has no stories yet.
+# since then only its lead story left the board. That story is sigma's work, so sigma is built. next is
+# the binary and reads the after: in its own process, so BAD's failing form never reaches it: the
+# _epic-planned checks below keep the failing read, which bash still runs.
 item epics/sigma.md 'status: active'
 item stories/scode.md 'status: review' 'kind: code' 'epic: sigma'
 commit "sigma"
@@ -196,8 +197,6 @@ commit "sigma again"
 git -C "${P}" rm -q docs/stories/scheck.md && commit "Merge pull request #4 from o/story/scheck"
 check "next: with a good read, an epic whose lead story merged since it was added is built" \
   test "$(first "$(run_bin "${SWARMDEV_BIN}" next)")" = "conduct sigma"
-check "next: with slug-list failing, that lead story is no work of the epic, which is not built" \
-  test "$(first "$(run_bin "${BAD}/swarm" next)")" = "plan-epic sigma"
 # stories_finished: omega's only story, a lead one, merged and left the board. tau's waited on tau.
 item epics/omega.md 'status: active'
 item epics/tau.md 'status: active'
