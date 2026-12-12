@@ -49,6 +49,7 @@ moved
 mtime
 next
 next_board
+next_large_board
 outcomes
 plan_unasked
 policy_roles
@@ -68,6 +69,7 @@ stage_next_held
 stall_skipped
 status
 status_board
+status_large_board
 status_agents
 stuck_rows_blocked
 test_running_pane

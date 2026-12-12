@@ -3,8 +3,9 @@
 # swarm.sh status --all and swarm.sh next on a populated board, where the seed fixtures in
 # diff_fixtures_cmds.sh run them on an empty one. A port of the graph reads (blocked_why, open_item,
 # money_why and the readers under them) must print the same lines, write the same files and log the
-# same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board, so a port that
-# starts a process per story shows there. fx_status_board_unreadable adds a story no one can read,
+# same events on it, and tests/speed_list.txt times fx_status_board and fx_next_board. A port that
+# starts a process per story costs too little on this board's 26 stories to show there, so
+# diff_fixtures_large_board.sh times the same commands on 500. fx_status_board_unreadable adds a story no one can read,
 # which holds every PR, so it gets a board of its own. fx_reader_graph_body runs each graph form of the
 # binary's _reader on the board directly, for tests/nopy_list.txt.
 # The project has no origin and runs outside herdr, so no fixture makes a gh or herdr call: FX_CALLS
