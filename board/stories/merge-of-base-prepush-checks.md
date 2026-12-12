@@ -1,6 +1,6 @@
 ---
 kind: code
-status: ready
+status: blocked
 depends_on: [errcheck-local]
 needs: errcheck-local (both edit scripts/select-tests.sh)
 touches: [scripts/select-tests.sh:merge checks, tests/select_tests_test.sh:merge checks case]

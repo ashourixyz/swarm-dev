@@ -28,8 +28,8 @@ check "it prints merge: <slug> <PR URL>" test "$(out)|$(rc)" == "merge: r ${URL}
 check "it logs lead-woken for the review story" test "$(events)" == "lead-woken r"
 
 # A green check run is not all green needs: pr.yml, which every pull_request runs, has no run on the head,
-# so the heads pass does not count it green until it has a green one (heads_green's ci_gate head gets the
-# PR's base, number and file count, as wait-pr does). If heads_green drops them, the item wakes it at once.
+# so the heads pass does not count it green until it has a green one (its ci_gate head gets the PR's base,
+# number and file count, as wait-pr does). If the heads pass drops them, the item wakes it at once.
 fresh "merge = human"; checks failure; mkdir -p "${FX}/wf"; printf 'name: pr\non: pull_request\n' > "${FX}/wf/pr.yml"
 item r "kind: code" "status: review" "prs: ${URL}"
 start 20000
@@ -40,9 +40,9 @@ printf '{"total_count":1,"workflow_runs":[{"id":1,"name":"pr","path":".github/wo
 check "once that workflow's pull_request run on the head is green, it wakes" returned 25
 check "it prints merge: <slug> <PR URL>, once that run is green" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 
-# A workflow read that hangs: heads_green's ci_gate head runs within SWARM_LEAD_PRS_WAIT, as pr_head's
-# read does, and a read cut off there is unread, never red, so it wakes no one and the next poll comes.
-# The limit is 10 s, so pr_head's own read gets its answer, and the hang 120 s. If the call loses its
+# A workflow read that hangs: the heads pass's ci_gate head runs within SWARM_LEAD_PRS_WAIT, as its read of
+# the PR's head does, and a read cut off there is unread, never red, so it wakes no one and the next poll comes.
+# The limit is 10 s, so the read of the head gets its answer, and the hang 120 s. If the call loses its
 # bound, the first heads pass waits out the hang: start gives up on it after 60 s, and no verdict is written.
 fresh "merge = human"; mkdir -p "${FX}/wf"; printf 'name: pr\non: pull_request\n' > "${FX}/wf/pr.yml"; touch "${FX}/wf.hang"
 item r "kind: code" "status: review" "prs: ${URL}"
@@ -92,6 +92,22 @@ echo "${H2}" > "${FX}/head"; checks failure "${H2}"; item r "kind: code" "status
 must "a poll ended" first_read "$(seen_id)"; must "a poll ended" first_read "$(seen_id)"
 check "an item back in review with a red head before the next pass does not wake it" nothing_yet
 stop
+
+# A heads pass that fails keeps the verdicts the last good pass wrote, so the queue keeps its merge: line and wakes
+# no one again for it. SWARMDEV_BIN is a script that exits 1 on _lead-heads, noting the call, and runs the real
+# binary for every other entry. If lead_heads emptied .swarm/lead/heads on a failure, seen would lose the line.
+REAL_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
+# shellcheck disable=SC2016 # the stub's own sh expands $1 and $@
+printf '#!/bin/sh\nif [ "$1" = _lead-heads ]; then echo x >> "%s"; exit 1; fi\nexec "%s" "$@"\n' "${ROOT}/heads-failed" "${REAL_BIN}" > "${ROOT}/fail-heads"
+chmod +x "${ROOT}/fail-heads"
+fresh "merge = human"; item r "kind: code" "status: review" "prs: ${URL}"
+lead 1000   # a good first run only records what it saw: merge: r is in seen, its verdict green
+cp "${P}/.swarm/lead/heads" "${ROOT}/heads.before"; rm -f "${ROOT}/heads-failed"
+again; lead SWARMDEV_BIN="${ROOT}/fail-heads" 0
+check "a failed heads pass: the run's heads pass reached _lead-heads" test -s "${ROOT}/heads-failed"
+check "a failed heads pass keeps the last good pass's verdicts" cmp -s "${ROOT}/heads.before" "${P}/.swarm/lead/heads"
+check "a failed heads pass keeps the merge: line the last good poll had" grep -qxF "merge: r ${URL}" "${P}/.swarm/lead/seen"
+check "a failed heads pass wakes no one again for it" test "$(out)|$(rc)" == "|1"
 
 # A story a close kept (kept:, its PR not reviewed) is listed as kept, never offered to merge, though
 # its head is green; once review clears kept:, it is.

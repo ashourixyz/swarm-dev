@@ -3,6 +3,9 @@
 # bash the Go in heads.go replaces. Run it from anywhere, with no argument:
 # `bash internal/prqueue/testdata/heads/record.sh`.
 #
+# The bash it sources is gone: the binary runs these rules now (cmd/swarm/lead_heads.go). To record again,
+# run it on a checkout whose bin/lib/lifecycle.sh still defines them.
+#
 # It sources those three functions and within (bin/lib/merge.sh), with a gate_bin that names a swarm
 # binary built from this tree, so heads_green's ci_gate head is the real one. gh is a stand-in on PATH
 # that answers from gh.tsv and logs each call. A gh.tsv row is <key> TAB <exit> TAB <mode> TAB <stdout>:

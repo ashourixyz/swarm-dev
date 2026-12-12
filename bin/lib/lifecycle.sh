@@ -565,7 +565,7 @@ NOT_CLOSED="not closed: <name>'s pane is still open, so nothing was counted or c
 # branches stay, and nothing is counted.
 keep_build() {
   local f="${BOARD}/stories/$1.md" head rc=0 reviewed=1 note="" money=""
-  mkdir -p "${LEAD_DIR}"   # heads_green records a green head beside LEAD_GREEN
+  mkdir -p "${LEAD_DIR}"   # heads_green records a green head in .swarm/lead/green.new
   # shellcheck disable=SC2086 # one URL per word
   LEAD_FRESH=1 heads_green $3 || rc=$?
   case "${rc}" in 0) ;; 2) note="checks not read" ;; *) note="not green" ;; esac
@@ -3011,16 +3011,11 @@ DRIVE_NEED=10
 # as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
 LEAD_SEEN="${LEAD_DIR}/seen"          # the lead's queue at wait --lead's last read, kept across runs
-LEAD_GREEN="${LEAD_DIR}/green"        # "<PR URL> <sha>" per head ci_gate passed, so it runs once per head
 LEAD_PID="${LEAD_DIR}/pid"            # the running wait --lead, which a new one takes over from
-LEAD_HEADS="${LEAD_DIR}/heads"        # each review item's verdict from the last heads pass (lead_heads)
 LEAD_HEADS_EVERY="${SWARM_LEAD_HEADS_EVERY:-300}"   # seconds between heads passes, at least 1
 LEAD_HEADS_AT=""                      # SECONDS at this run's last heads pass, empty before the first
-LEAD_EVENTS_AT="${LEAD_DIR}/events-at"   # "<byte offset> <inode>" of events.tsv that lead_events has read
-LEAD_MERGES="${LEAD_DIR}/merges"      # build starts and merges, folded from events.tsv and the heads pass (lead_events, pr_head)
 # shellcheck disable=SC2034 # board.sh reads it
-LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (held_heads)
-LEAD_KNOWN=""                         # "<PR URL> <sha> <base> <changed>" lines this heads pass has read already, which heads_green takes
+LEAD_HELD="${LEAD_DIR}/held"          # "<PR URL> <sha> <epoch>" per PR a protected hold names, read by the last heads pass (lead_heads)
 LEAD_WORKSPACE="${LEAD_DIR}/workspace"   # "<herdr workspace id>\t<its label, refused or kept>[\t<note>]" per line (lead_rename)
 LEAD_HERDR_WAIT="${SWARM_LEAD_HERDR_WAIT:-5}"   # seconds each herdr call of lead_label may take (within)
 # usage_line's: the /usage reading the user copies in (docs/reference-models.md § Settings gives its form), the
@@ -3130,268 +3125,38 @@ lead_label() {
   else rm -f "${tmp}"; fi
 }
 
+# The heads pass and the lead queue's review items run the binary (cmd/swarm/lead_heads.go, the rules in
+# internal/prqueue). Each function below is one of its entries, kept under its name for the bash that calls it.
+
 # heads_green <pr-url>... — 0 when there is at least one PR and every one's head is green, 1 when one is
-# not or a URL is not a PR, 2 when none is red but gh or ci_gate could not read one. ci_gate head is
-# skipped for a head LEAD_GREEN holds, setting LEAD_CACHED, unless LEAD_FRESH is set; each green head
-# goes to LEAD_GREEN.new. ci_gate head gets the PR's base, number and changed file count, as wait-pr
-# passes them, so a workflow its pull_request runs with no run on the head yet is pending, not green; a
-# PR whose base or count gh did not give is unread. ci_gate head runs within LEAD_PRS_WAIT seconds, all its
-# gh reads together, so a read that hangs cannot stall the poll; one cut short there is unread, never red,
-# as is one whose read failed (3). A red or pending head is read again each time: a
-# re-run can turn it green with no new SHA. LEAD_RED is "<url> <head>" for the red or pending head it
-# stopped at, else empty. A head LEAD_KNOWN holds is taken from it, with its base and count, not read again.
-heads_green() {
-  local url repo n known head base changed rc=0 g
-  LEAD_CACHED=""; LEAD_RED=""
-  [[ $# -gt 0 ]] || return 1
-  for url in "$@"; do
-    [[ "${url}" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || return 1
-    repo="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
-    known="${LEAD_KNOWN#*$'\n'"${url} "}"   # loose-match: ok quoted, a whole "<url> " line start
-    if [[ "${known}" != "${LEAD_KNOWN}" ]]; then known="${known%%$'\n'*}"; else known="$(pr_head "${url}")"; fi
-    read -r head base changed <<< "${known}"
-    [[ "${head}" =~ ^[0-9a-f]{40}$ ]] || { rc=2; continue; }
-    if [[ -z "${LEAD_FRESH:-}" ]] && grep -qxF "${url} ${head}" "${LEAD_GREEN}" 2>/dev/null; then
-      LEAD_CACHED=1
-    else
-      [[ "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] || { rc=2; continue; }
-      g=0; within "${LEAD_PRS_WAIT}" "$(gate_bin)" _ci-gate head "${repo}" "${head}" "${base}" "${n}" "${changed}" \
-        </dev/null >/dev/null 2>&1 || g=$?
-      # A read that failed (3), was cut off (within's 142) or never started (within's 127: gate_bin found
-      # no binary, as when a checkout's Go does not build) is no answer: unread, never red.
-      [[ ${g} -eq 0 ]] || { [[ ${g} -eq 3 || ${g} -eq 142 || ${g} -eq 127 ]] || { LEAD_RED="${url} ${head}"; return 1; }; rc=2; continue; }
-    fi
-    echo "${url} ${head}" >> "${LEAD_GREEN}.new"
-  done
-  return "${rc}"
-}
+# not or a URL is not a PR, 2 when none is red but gh or ci_gate could not read one (the binary's
+# _heads-green). With LEAD_FRESH set it reads every head's CI again, a cached one too. Each gh read, and
+# each ci_gate head with all its reads, is cut off after LEAD_PRS_WAIT seconds and then counts as unread.
+# Each green head goes to .swarm/lead/green.new.
+heads_green() { binary_run _heads-green ${LEAD_FRESH:+--fresh} --wait "${LEAD_PRS_WAIT}" "$@"; }
 
-# pr_head <pr-url> — "<head SHA> <base branch> <changed file count>", the PR's as gh reads them, for
-# heads_green's ci_gate head; nothing (or less) when it cannot, or when the read runs over LEAD_PRS_WAIT
-# seconds (within): a hung gh must not stall the poll. The same read gives the PR's state: one that
-# reads MERGED gets a `G <time> <PR URL>` line in LEAD_MERGES (lead_merged), which covers a merge made
-# on GitHub, with no merge event.
-pr_head() {
-  local out head state base changed
-  [[ "$1" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || return 0
-  out="$(within "${LEAD_PRS_WAIT}" gh pr view "${BASH_REMATCH[2]}" --repo "${BASH_REMATCH[1]}" --json headRefOid,state,baseRefName,changedFiles \
-    --jq '[.headRefOid, .state, .baseRefName, (.changedFiles | tostring)] | join(" ")' </dev/null 2>/dev/null)" || true
-  read -r head state base changed <<< "${out}"
-  [[ "${state}" != MERGED ]] || printf 'G\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "${LEAD_MERGES}" 2>/dev/null || true
-  printf '%s\n' "${head}${base:+ ${base}}${changed:+ ${changed}}"
-}
+# lead_events — fold the lines events.tsv gained since the last call into .swarm/lead/merges, and true when
+# one of them is a merge line, of any outcome (the binary's _lead-events). False with no log, or when it
+# could not write.
+lead_events() { binary_run _lead-events; }
 
-# lead_events — fold the lines events.tsv gained since the last call into LEAD_MERGES, and true when one of
-# them is a merge line, of any outcome. It reads from the byte offset LEAD_EVENTS_AT keeps, never the whole
-# file, up to the last whole line, so a line still being written is read next time. A file that shrank or
-# was replaced (another inode) is folded again from its start. LEAD_MERGES gets, in the log's order, `S
-# <time> <slug>` for an ok story or escalate line and `A <time> <agent>` for an ok agent line (a build start,
-# as build_started reads one), and `M <time> <target>` for a merge line that ends ok or merged elsewhere
-# (<target> is what the merge was given: a PR URL or a slug). False with no log, or when it could not write.
-lead_events() {
-  perl -e '
-    my ($log, $at_file, $fold, $sep) = @ARGV;
-    my ($at, $ino) = (0, "");
-    if (open my $a, "<", $at_file) { my $l = <$a> // ""; ($at, $ino) = ($1, $2) if $l =~ /^(\d+) (\d+)$/; }
-    open my $h, "<", $log or exit 1;
-    my @st = stat $h;
-    my $mode = ">>";
-    if ($st[7] < $at || $st[1] ne $ino) { ($at, $mode) = (0, ">"); }
-    seek $h, $at, 0 or exit 1;
-    my $new = do { local $/; <$h> } // "";
-    $new = substr($new, 0, rindex($new, "\n") + 1);
-    my ($out, $merge) = ("", 0);
-    for my $line (split /\n/, $new) {
-      my @f = split /\t/, $line, -1;
-      next if @f < 5;
-      my $o = $f[4]; my $i = index($o, $sep); $o = substr($o, 0, $i) if $i >= 0;
-      if ($f[1] eq "merge") { $merge = 1; $out .= "M\t$f[0]\t$f[2]\n" if $o eq "ok" || $o eq "merged elsewhere"; }
-      elsif ($o =~ /^ok/ && ($f[1] eq "story" || $f[1] eq "escalate")) { $out .= "S\t$f[0]\t$f[2]\n"; }
-      elsif ($o =~ /^ok/ && $f[1] eq "agent") { $out .= "A\t$f[0]\t$f[2]\n"; }
-    }
-    open my $o, $mode, $fold or exit 2; print $o $out; close $o or exit 2;
-    open my $t, ">", "$at_file.tmp" or exit 2; print $t $at + length($new), " $st[1]\n"; close $t or exit 2;
-    rename "$at_file.tmp", $at_file or exit 2;
-    exit($merge ? 0 : 1);
-  ' "${EVENTS_LOG}" "${LEAD_EVENTS_AT}" "${LEAD_MERGES}" "${EVENT_SEP}" 2>/dev/null
-}
+# lead_merged — of the slugs on stdin, one a line, each whose story on the board counts as merged by
+# .swarm/lead/merges, one a line (the binary's _lead-merged). It reads that file and board files, never gh.
+lead_merged() { binary_run _lead-merged; }
 
-# lead_merged — of the slugs on stdin, one a line, each whose story on the board counts as merged, one a
-# line: since its last build start (an S or A line in LEAD_MERGES), every URL on its prs: has an M or a G
-# line (a heads pass read it MERGED, pr_head), or, for a story with at most one PR, the slug itself has an M
-# line. swarm.sh merge logs a story PR's merge under the story's slug, which does not say which PR merged,
-# so one merged PR of two never hides the other's lines. Exact matches only. Reads LEAD_MERGES and board
-# files, never gh.
-lead_merged() {
-  local s f rows="" had=" "
-  [[ -s "${LEAD_MERGES}" ]] || { cat > /dev/null; return 0; }
-  while IFS= read -r s; do
-    [[ -n "${s}" && "${s}" != */* && "${had}" != *" ${s} "* ]] || continue
-    had+="${s} "; f="${BOARD}/stories/${s}.md"
-    [[ -f "${f}" ]] || continue
-    rows+="${s}"$'\t'"$(agent_name "${s}")"$'\t'"$(story_prs "${f}")"$'\n'
-  done
-  [[ -n "${rows}" ]] || return 0
-  awk -F'\t' '
-    function reset(s,  i) { whole[s] = 0; for (i = 1; i <= n[s]; i++) delete got[s, pr[s, i]] }
-    FILENAME == ARGV[1] {
-      want[$1] = 1; by_agent[$2] = $1; n[$1] = split($3, u, " ")
-      for (i = 1; i <= n[$1]; i++) { pr[$1, i] = u[i]; owners[u[i]] = owners[u[i]] " " $1 }
-      next
-    }
-    $1 == "S" && ($3 in want) { reset($3); next }
-    $1 == "A" && ($3 in by_agent) { reset(by_agent[$3]); next }
-    $1 == "M" || $1 == "G" {
-      if (($3 in want) && n[$3] <= 1) whole[$3] = 1
-      if ($3 in owners) { k = split(owners[$3], o, " "); for (j = 1; j <= k; j++) got[o[j], $3] = 1 }
-    }
-    END {
-      for (s in want) {
-        m = whole[s]
-        if (!m && n[s] > 0) { m = 1; for (i = 1; i <= n[s]; i++) if (!((s, pr[s, i]) in got)) m = 0 }
-        if (m) print s
-      }
-    }' <(printf '%s' "${rows}") "${LEAD_MERGES}"
-}
-
-# held_heads — the heads pass's first read: the head of each PR a protected hold names (protected_holds
-# urls), story PR or not, to LEAD_HELD as `<PR URL> <head> <epoch>`, which protected_holds weighs a hold
-# against, and to LEAD_KNOWN with its base and changed file count (pr_head), so heads_green reads none of
-# them twice. <epoch> is the second the pass
-# began, before any read, so a read it stamps later than a hold came after that hold. A PR whose head
-# cannot be read is left out: its hold stands.
-held_heads() {
-  local u h t held=""
-  LEAD_KNOWN=""; t="$(date +%s)"
-  while IFS= read -r u; do
-    h="$(pr_head "${u}")"
-    [[ "${h%% *}" =~ ^[0-9a-f]{40}$ ]] || continue
-    LEAD_KNOWN+=$'\n'"${u} ${h}"; held+="${u} ${h%% *} ${t}"$'\n'
-  done < <(protected_holds urls)
-  printf '%s' "${held}" > "${LEAD_HELD}.tmp" && mv "${LEAD_HELD}.tmp" "${LEAD_HELD}"
-  LEAD_KNOWN+=$'\n'
-}
-
-# lead_review_items — waiting_on_user's review items as the lead's queue weighs them: a `kept: <slug>
-# <PR URL>... (not reviewed)` line as it is, and with merge = human (or for a held item, under merge =
-# agent too) `<tag> merge: <slug> <PR URL>...` for a story or epic awaiting a merge, <tag> p for a row
-# of PRs held for a protected path or for dropped base lines (its ` (protected path)` or ` (dropped base
-# lines)` tag, with or without costs money), 1 for a costs: money one, else -. It reads files only. [holds] goes to waiting_on_user.
-lead_review_items() {
-  local line tag
-  # waiting_on_user's last line has no newline.
-  while IFS= read -r line || [[ -n "${line}" ]]; do
-    # A kept story (a give-up's PR, not reviewed) is the lead's to look at, never one to merge.
-    if [[ "${line}" == "  kept: "* ]]; then echo "${line#  }"; continue; fi
-    case "${line}" in
-      "  awaiting your merge (protected path): "* | "  awaiting your merge (costs money) (protected path): "* \
-        | "  awaiting your merge (dropped base lines): "* | "  awaiting your merge (costs money) (dropped base lines): "*) tag=p ;;
-      "  awaiting your merge (costs money): "*) tag=1 ;;
-      "  awaiting your merge: "*) tag=- ;;
-      *) continue ;;
-    esac
-    # With merge = agent only a held item waits on the user: merge holds it for them.
-    # shellcheck disable=SC2154 # assigned in another file
-    [[ "${CFG_merge}" == human || "${tag}" != - ]] || continue
-    line="${line#*): }"; line="${line#  awaiting your merge: }"; line="${line#epic }"
-    echo "${tag} merge: ${line}"
-  done < <(waiting_on_user "$@")
-}
-
-# lead_merge_shown <tag> <merge: line> <holds> — the line as lead_queue prints it, and so as LEAD_SEEN
-# holds it: for a held row (tag p) the line, then ` (held: <why>; exit: <exit>)`, <why> from each PR's
-# entry in <holds> (protected_holds), joined by "; ": `changes <path>[, <path>]...` for the paths and
-# `its files could not be read: <why>` for each unreadable one, with the exit `the user merges it`; a
-# dropped-lines entry (dropped_lines_what) as it is, with the exit `the builder restores them in a commit
-# of its own, or the user reads the PR's answer and merges by hand`, or for an unchecked one `the user
-# checks the merge by hand and merges it, or runs swarm.sh merge again`. A row with more than one exit
-# joins them by "; ". Any other line as it is.
-# LEAD_HEADS keeps the bare line, whose every word after the slug is a PR URL.
-lead_merge_shown() {
-  local u w e paths="" why="" exits=""
-  [[ "$1" == p ]] || { echo "$2"; return 0; }
-  for u in ${2#merge: * }; do
-    w="$(awk -v u="${u}" '$1 == u { sub(/^[^ ]+ /, ""); print; exit }' <<< "$3")"
-    e="the user merges it"
-    case "${w}" in
-      "") continue ;;
-      "unreadable: "*) w="its files could not be read: ${w#unreadable: }" ;;
-      *) if ! dropped_lines_what "${w}"; then
-           [[ ", ${paths}, " == *", ${w}, "* ]] || paths+="${paths:+, }${w}"   # loose-match: ok quoted, a whole ", <path>, " entry
-           w=""
-         elif [[ "${w}" == "dropped base lines: "* ]]; then
-           e="the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand"
-         else e="the user checks the merge by hand and merges it, or runs swarm.sh merge again"; fi ;;
-    esac
-    [[ -z "${w}" || "; ${why}; " == *"; ${w}; "* ]] || why+="${why:+; }${w}"   # loose-match: ok quoted, a whole "; <why>; " entry
-    [[ "; ${exits}; " == *"; ${e}; "* ]] || exits+="${exits:+; }${e}"   # loose-match: ok quoted, a whole "; <exit>; " entry
-  done
-  [[ -z "${paths}" ]] || why="changes ${paths}${why:+; }${why}"
-  echo "$2 (held: ${why:-a protected path}; exit: ${exits:-the user merges it})"
-}
-
-# lead_unreported <seen> <PR URL>... — each URL that <seen> (space-separated) does not hold, after a space.
-lead_unreported() {
-  local s=" $1 " u
-  shift
-  for u in "$@"; do [[ "${s}" == *" ${u} "* ]] || printf ' %s' "${u}"; done
-}
-
-# lead_heads — the heads pass: read the PR heads of each review item lead_review_items lists
-# (heads_green) and write its verdict to LEAD_HEADS, `<verdict> merge: <slug> <PR URL>...`: green when
-# every head is, unread when none is red but one could not be read, red otherwise. wait_lead runs it on a
-# run's first read and then at most once every LEAD_HEADS_EVERY seconds, as does open_story_prs beside it,
-# so the polls between make no gh call. A held PR (costs: money, a protected path or dropped base lines) an earlier item already
-# reports is not read again: a later held row loses it (lead_unreported), and a row left with none gets no
-# verdict. It reads the heads of the held PRs first (held_heads), so a hold the builder pushed past is
-# stale before the holds are read. The verdict is keyed by the item's whole line, as lead_queue looks it up. Whether the lead has seen
-# an item is read from LEAD_SEEN in its printed form (lead_merge_shown).
-lead_heads() {
-  local tag line slug prs rc v urls="" seen=" " red="|" holds shown
-  : > "${LEAD_GREEN}.new"; : > "${LEAD_HEADS}.new"
-  held_heads
-  holds="$(protected_holds)"
-  while read -r tag line; do
-    [[ "${tag}" != kept: ]] || continue
-    slug="${line#merge: }"; slug="${slug%% *}"; prs="${line#merge: "${slug}"}"; urls+="${prs}"; rc=0
-    if [[ "${tag}" != - ]]; then
-      # A held PR is reported once, under the first item listing it (a story and its epic both may).
-      # shellcheck disable=SC2086 # prs: is a space-separated list of URLs
-      prs="$(lead_unreported "${seen}" ${prs})"
-      [[ -n "${prs}" ]] || continue
-    fi
-    shown="$(lead_merge_shown "${tag}" "merge: ${slug}${prs}" "${holds}")"
-    # shellcheck disable=SC2086 # prs: is a space-separated list of URLs
-    heads_green ${prs} || rc=$?
-    if [[ ${rc} -eq 0 && -n "${LEAD_CACHED}" ]] && ! grep -qxF "${shown}" "${LEAD_SEEN}" 2>/dev/null; then
-      # About to wake the lead: a cached head can have gone red on a re-run since, so read each one again.
-      # shellcheck disable=SC2086 # as above
-      LEAD_FRESH=1 heads_green ${prs} || rc=$?
-      # A cached head the re-read found red or pending leaves the cache, or every pass reads it fresh again.
-      [[ -z "${LEAD_RED}" ]] || red+="${LEAD_RED}|"
-    fi
-    case "${rc}" in 0) v=green ;; 2) v=unread ;; *) v=red ;; esac
-    echo "${v} ${line}" >> "${LEAD_HEADS}.new"
-    # Seen once reported: a later item listing the PR still wakes the lead when this one was not green.
-    [[ "${tag}" == - ]] || ! lead_head_wakes "${v}" "${shown}" || seen+="${prs# } "
-  done < <(lead_review_items "${holds}")
-  mv "${LEAD_HEADS}.new" "${LEAD_HEADS}"
-  # A green head this pass did not reach (gh failed, or an earlier PR of its item was red) stays cached
-  # while its PR is still in review. A head this pass's fresh re-read found red or pending (red) goes.
-  touch "${LEAD_GREEN}"
-  awk -v keep="${urls} " -v red="${red}" 'index(red, "|" $0 "|") { next }
-    FILENAME == ARGV[1] { if (!($1 in got)) print; got[$1] = 1; next }
-    !($1 in got) && index(keep, " " $1 " ") { print }' "${LEAD_GREEN}.new" "${LEAD_GREEN}" > "${LEAD_GREEN}.tmp"
-  mv "${LEAD_GREEN}.tmp" "${LEAD_GREEN}"; rm -f "${LEAD_GREEN}.new"; LEAD_KNOWN=""
-}
-
-# lead_head_wakes <verdict> <merge: line> — true when a review item with that verdict is in the lead's
-# queue: green, or unread while LEAD_SEEN has the line (as lead_merge_shown prints it), so a gh error wakes no one.
-lead_head_wakes() { [[ "$1" == green ]] || { [[ "$1" == unread ]] && grep -qxF "$2" "${LEAD_SEEN}" 2>/dev/null; }; }
+# lead_heads — the heads pass (the binary's _lead-heads): it reads the heads of the PRs a protected hold
+# names (protected_holds urls) to LEAD_HELD, then the holds, then the heads of each review item
+# waiting_on_user lists, and writes each item's verdict to .swarm/lead/heads, `<verdict> merge: <slug>
+# <PR URL>...`: green when every head is, unread when none is red but one could not be read, red
+# otherwise. wait_lead runs it on a run's first read and then at most once every LEAD_HEADS_EVERY seconds,
+# as does open_story_prs beside it, so the polls between make no gh call. A pass that fails says why on
+# stderr and leaves .swarm/lead/heads and .swarm/lead/green as the last good pass left them, and the poll
+# goes on.
+lead_heads() { binary_run _lead-heads --wait "${LEAD_PRS_WAIT}" < <(protected_holds urls) || true; }
 
 LEAD_PRS="${LEAD_DIR}/prs"            # the open story PRs the last heads pass read (open_story_prs), for pr_lines
 LEAD_PRS_AT=0                         # the epoch second this run's last heads pass that wrote LEAD_PRS started, for restack_lines
-LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, pr_head), or heads_green's ci_gate head with all its reads, may take before it counts as failed
+LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads pass (open_story_prs, lead_heads), or heads_green's ci_gate head with all its reads, may take before it counts as failed
 LEAD_PRS_WARN_AFTER="${SWARM_LEAD_PRS_WARN_AFTER:-3}"   # heads passes in a row a repo's or a base's read fails before wait --lead warns
 LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run resolved, so each costs one gh repo view a run
 LEAD_PRS_FAILS=""                     # "<name> <n>": the heads passes in a row that could not read the repo's open PRs
@@ -3905,13 +3670,13 @@ restack_lines() {
 }
 
 # lead_queue — one line per item waiting on the lead, as wait --lead prints it: `held: <slug> (<cause>)`
-# for a story with held_for:, `escalated: <slug>` for any other escalated one, a `kept:` line
-# (lead_review_items), `merge: <slug> <PR URL>...` for a review item whose verdict in LEAD_HEADS, the last
-# heads pass's (lead_heads), wakes the lead (lead_head_wakes), with ` (held: changes <path>; exit: the user
-# merges it)` after the URLs of a row held for a protected path, or its dropped-lines why and exit after
-# those of a row held for dropped base lines (lead_merge_shown), and less any held PR an
-# earlier line reported (lead_unreported). It reads the holds once (protected_holds) for its rows and its
-# lines. Then, from no_agent_lines record: `step-up
+# for a story with held_for:, `escalated: <slug>` for any other escalated one, then the binary's
+# _review-lines: a `kept:` line for a story a close kept, and `merge: <slug> <PR URL>...` for a review item
+# whose verdict in .swarm/lead/heads, the last heads pass's (lead_heads), wakes the lead (green, or unread
+# while LEAD_SEEN has the line), with ` (held: changes <path>; exit: the user merges it)` after the URLs
+# of a row held for a protected path, or its dropped-lines why and exit after those of a row held for
+# dropped base lines, and less any held PR an earlier line reported. It reads the holds once
+# (protected_holds) for its rows and its lines. Then, from no_agent_lines record: `step-up
 # failed: <slug>, exit: swarm.sh step-up --resume <slug>` for a ready story whose step-up stopped
 # after closing its builder, `no-agent: <slug>, exit: <exit>` for a started story no agent works
 # on, and `no-review: <slug> <pr>, exit: ...` for one whose review agent never started or went. Those read the poll's herdr list (lead_agents) and one ps, and write a `no-agent <slug>`
@@ -3928,14 +3693,15 @@ restack_lines() {
 # with stuck_lines' just before them, queue_dropped_lines' `queue-dropped:` lines and restack_lines' `restack:` lines after them, and main_red_lines' `main-red:` lines (from events.tsv and the file the
 # last heads pass wrote, lead_bases), reported_lines' and sign_blocked_lines' after, and unpushed_lines' `unpushed:`
 # lines last.
-# It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read. It never calls gh. It drops
-# from LEAD_HEADS the verdict of an item no longer in review, so a review item that entered review, or
+# It fails, with that read's status, when a story's held_for: or the holds (on a second read) cannot be read,
+# or _review-lines fails. It never calls gh. _review-lines drops
+# from .swarm/lead/heads the verdict of an item no longer in review, so a review item that entered review, or
 # came back to it, since the last pass waits for the next. next's idle: lines (idle_warned) come before
 # no_agent_lines', read afresh each poll, so one goes once its dependency is in review or done; a poll
 # whose check fails keeps the ones the last poll saw.
 # It fails with the entry's status, too, when pr_lines' or main_red_lines' binary entry fails.
 lead_queue() {
-  local f held tag line v keep="" holds shown slug prs seen=" "
+  local f held holds
   # A read that fails (a state file or story file that cannot be read, whose die ends only its $(...))
   # fails the queue with its status, so lead_wake keeps LEAD_SEEN as the last good read left it. The holds
   # are read twice before that: a merge's reconcile can remove a state file between protected_holds' list
@@ -3946,24 +3712,9 @@ lead_queue() {
     if [[ -n "${held}" ]]; then echo "held: $(basename "${f}" .md) (${held})"
     elif is_escalated "${f}"; then echo "escalated: $(basename "${f}" .md)"; fi
   done < <(board stories)
-  while read -r tag line; do
-    if [[ "${tag}" == kept: ]]; then echo "kept: ${line}"; continue; fi
-    v="$(awk -v l="${line}" 'substr($0, index($0, " ") + 1) == l { print $1; exit }' "${LEAD_HEADS}" 2>/dev/null)" || v=""
-    [[ -z "${v}" ]] || keep+="${v} ${line}"$'\n'
-    shown="${line}"
-    if [[ "${tag}" != - ]]; then
-      # As lead_heads: a held PR an earlier line reported leaves this one, and a line left with none goes.
-      slug="${line#merge: }"; slug="${slug%% *}"
-      # shellcheck disable=SC2086 # the words after the slug are PR URLs
-      prs="$(lead_unreported "${seen}" ${line#merge: "${slug}"})"
-      [[ -n "${prs}" ]] || continue
-      shown="$(lead_merge_shown "${tag}" "merge: ${slug}${prs}" "${holds}")"
-    fi
-    lead_head_wakes "${v}" "${shown}" || continue
-    echo "${shown}"; [[ "${tag}" == - ]] || seen+="${prs# } "
-  done < <(lead_review_items "${holds}")
-  # A verdict on a head read before its item left review says nothing about the head it comes back with.
-  [[ ! -f "${LEAD_HEADS}" ]] || { printf '%s' "${keep}" > "${LEAD_HEADS}.tmp" && mv "${LEAD_HEADS}.tmp" "${LEAD_HEADS}"; }
+  # The review items' kept: and merge: lines, from the verdicts the last heads pass wrote (the binary's
+  # _review-lines), over the holds read here.
+  binary_run _review-lines <<< "${holds}" || return
   # Advisory, as in next: a failed check warns on stderr, one line per poll, and keeps the idle: lines
   # the last poll saw (LEAD_SEEN), so the queue does not lose them and the next good poll wakes no one again.
   idle_warned "the idle: lines the last poll saw stand" || grep '^idle: ' "${LEAD_SEEN}" 2>/dev/null || true
