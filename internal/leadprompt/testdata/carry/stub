@@ -1,0 +1,4 @@
+now 1800000000
+row a1 p1 carry
+read p1 scr-perm
+kind scr-perm prompt

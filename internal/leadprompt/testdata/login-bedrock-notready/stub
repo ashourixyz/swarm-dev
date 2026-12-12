@@ -1,0 +1,6 @@
+now 1800000000
+bedrock 1
+row b1 p1 idle:1000
+read p1 scr-login
+kind scr-login login
+builder b1 1
