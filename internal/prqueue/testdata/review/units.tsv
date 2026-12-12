@@ -1,0 +1,23 @@
+items-human-each-tag	items	human	  awaiting your merge: s1 @1 @2|  awaiting your merge (costs money): s2 @3|  awaiting your merge (protected path): s3 @4|  awaiting your merge (costs money) (protected path): s4 @7|  awaiting your merge (dropped base lines): s5 @15|  awaiting your merge (costs money) (dropped base lines): epic e1 @1|  awaiting your merge: epic e2 @2	-
+items-agent-drops-plain	items	agent	  awaiting your merge: s1 @1|  awaiting your merge (costs money): s2 @3|  awaiting your merge (protected path): s3 @4|  awaiting your merge: epic e2 @2	-
+items-kept-and-others	items	agent	  blocked: s9 (waits on s8)|  kept: s6 @1 (not reviewed)|  kept: s7  (not reviewed)|  review: s8 (its merge rows could not be read)|  later story: s10|awaiting your merge: s11 @1	-
+items-none	items	human	-	-
+shown-plain	shown	-	merge: s1 @1 @2	@1 bin/x.sh
+shown-costs	shown	1	merge: s1 @1	@1 bin/x.sh
+shown-paths	shown	p	merge: s1 @1 @2 @3	@1 bin/x.sh|@2 hooks/y.sh|@3 bin/x.sh
+shown-unreadable	shown	p	merge: s1 @1 @2	@1 unreadable: gh failed|@2 unreadable: gh failed
+shown-dropped	shown	p	merge: s1 @1	@1 dropped base lines: 2, first a.sh: x
+shown-dropped-unchecked	shown	p	merge: s1 @1	@1 dropped base lines unchecked: no merge base
+shown-mixed	shown	p	merge: s1 @1 @2 @3 @4	@1 dropped base lines: 1, first a.sh: x|@2 bin/x.sh|@3 unreadable: gone|@4 dropped base lines unchecked: no base
+shown-no-entry	shown	p	merge: s1 @1 @2	@3 bin/x.sh
+shown-no-holds	shown	p	merge: s1 @1	-
+shown-first-entry	shown	p	merge: s1 @1	@1 bin/a.sh|@1 bin/b.sh
+shown-two-blanks	shown	p	merge: s1 @1	@1  bin/a b.sh
+shown-bare-url	shown	p	merge: s1 @1	@1
+unreported-none-seen	unreported	 	@1|@2	-
+unreported-some-seen	unreported	 @1 @3 	@1|@2|@3|@4	-
+wakes-green	wakes	green	merge: s1 @1	-
+wakes-unread-seen	wakes	unread	merge: s1 @1	kept: s6 @9 (not reviewed)|merge: s1 @1
+wakes-unread-unseen	wakes	unread	merge: s1 @1	merge: s1 @1 @2
+wakes-unread-no-file	wakes	unread	merge: s1 @1	-
+wakes-red-seen	wakes	red	merge: s1 @1	merge: s1 @1

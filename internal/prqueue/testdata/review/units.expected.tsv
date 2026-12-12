@@ -1,0 +1,23 @@
+items-human-each-tag	- merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2\n1 merge: s2 https://github.com/o/r/pull/3\np merge: s3 https://github.com/o/r/pull/4\np merge: s4 https://github.com/o/r/pull/7\np merge: s5 https://github.com/o/r/pull/15\np merge: e1 https://github.com/o/r/pull/1\n- merge: e2 https://github.com/o/r/pull/2\n	0
+items-agent-drops-plain	1 merge: s2 https://github.com/o/r/pull/3\np merge: s3 https://github.com/o/r/pull/4\n	0
+items-kept-and-others	kept: s6 https://github.com/o/r/pull/1 (not reviewed)\nkept: s7  (not reviewed)\n	0
+items-none		0
+shown-plain	merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2\n	0
+shown-costs	merge: s1 https://github.com/o/r/pull/1\n	0
+shown-paths	merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2 https://github.com/o/r/pull/3 (held: changes bin/x.sh, hooks/y.sh; exit: the user merges it)\n	0
+shown-unreadable	merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2 (held: its files could not be read: gh failed; exit: the user merges it)\n	0
+shown-dropped	merge: s1 https://github.com/o/r/pull/1 (held: dropped base lines: 2, first a.sh: x; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)\n	0
+shown-dropped-unchecked	merge: s1 https://github.com/o/r/pull/1 (held: dropped base lines unchecked: no merge base; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)\n	0
+shown-mixed	merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2 https://github.com/o/r/pull/3 https://github.com/o/r/pull/4 (held: changes bin/x.sh; dropped base lines: 1, first a.sh: x; its files could not be read: gone; dropped base lines unchecked: no base; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand; the user merges it; the user checks the merge by hand and merges it, or runs swarm.sh merge again)\n	0
+shown-no-entry	merge: s1 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2 (held: a protected path; exit: the user merges it)\n	0
+shown-no-holds	merge: s1 https://github.com/o/r/pull/1 (held: a protected path; exit: the user merges it)\n	0
+shown-first-entry	merge: s1 https://github.com/o/r/pull/1 (held: changes bin/a.sh; exit: the user merges it)\n	0
+shown-two-blanks	merge: s1 https://github.com/o/r/pull/1 (held: changes  bin/a b.sh; exit: the user merges it)\n	0
+shown-bare-url	merge: s1 https://github.com/o/r/pull/1 (held: changes https://github.com/o/r/pull/1; exit: the user merges it)\n	0
+unreported-none-seen	 https://github.com/o/r/pull/1 https://github.com/o/r/pull/2	0
+unreported-some-seen	 https://github.com/o/r/pull/2 https://github.com/o/r/pull/4	0
+wakes-green		0
+wakes-unread-seen		0
+wakes-unread-unseen		1
+wakes-unread-no-file		2
+wakes-red-seen		1
