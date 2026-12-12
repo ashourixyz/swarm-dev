@@ -367,7 +367,8 @@ func exSkipRuns(paths ...string) recorded {
 // If headExpected left a workflow whose types skip synchronize out with no word, a review would pass a
 // later head that workflow never checked; if it named one that ran on the head (a PR's first head), or
 // one that holds synchronize, or spoke or read runs where no workflow skips, it would cry wolf or spend
-// reads. If the line changed the wait, a head would wait on a run that never comes. Each goes red: the
+// reads. If the line changed the wait, a head would wait on a run that never comes, and if a failed
+// runs read that only the line needs ended the read, a wait would end on it. Each goes red: the
 // want is the notes, red and waiting lines, and the gh calls.
 func TestHeadExpectedNamesAWorkflowWhoseTypesSkipALaterHead(t *testing.T) {
 	const opened, sync = "on:\n  pull_request:\n    types: [opened, reopened]\n", "on:\n  pull_request:\n    types: [opened, synchronize]\n"
@@ -386,6 +387,8 @@ func TestHeadExpectedNamesAWorkflowWhoseTypesSkipALaterHead(t *testing.T) {
 		{"types [closed], which never checks a head", exSkipAnswers("on:\n  pull_request:\n    types: [closed]\n"), nil, nil, 5},
 		{"a workflow with no types", append(exSkipAnswers("on: pull_request\n"), exSkipRuns()), nil, []string{exWF + "w0.yml (no run on abc1234)"}, 6},
 		{"no workflows", exSkipAnswers(), nil, nil, 2},
+		{"types [opened], its runs not read", append(exSkipAnswers(opened), recorded{args: hdRuns, result: failed(1, "HTTP 502: Bad Gateway")}),
+			[]string{"not checked on abc1234 (its runs could not be read: gh " + strings.Join(hdRuns, " ") + ": HTTP 502: Bad Gateway): " + exWF + "w0.yml (its types skip synchronize)"}, nil, 6},
 	} {
 		host := &seqHost{t: t, answers: c.answers}
 		red, wait, notes, err := hostCalls{host}.headExpected(t.Context(), &spyStore{}, headCall{repo: "o/r", sha: wfSHA, args: []string{"main", "12", "1"}})
@@ -393,6 +396,12 @@ func TestHeadExpectedNamesAWorkflowWhoseTypesSkipALaterHead(t *testing.T) {
 			t.Errorf("%s: headExpected gave %q, %q, %q, %v after %d calls; want no red, %q, %q after %d",
 				c.name, red, wait, notes, err, len(host.calls), c.wait, c.notes, c.calls)
 		}
+	}
+	// A workflow it waits on still needs its runs: a failed read there ends the read as before.
+	host := &seqHost{t: t, answers: append(exSkipAnswers(opened, sync), recorded{args: hdRuns, result: failed(1, "HTTP 502: Bad Gateway")})}
+	_, _, _, err := hostCalls{host}.headExpected(t.Context(), &spyStore{}, headCall{repo: "o/r", sha: wfSHA, args: []string{"main", "12", "1"}})
+	if !isErr(err) {
+		t.Errorf("a failed runs read beside a waited workflow gave %v; want the Err", err)
 	}
 }
 

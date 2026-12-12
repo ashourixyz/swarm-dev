@@ -313,6 +313,17 @@ func expectedTrigger(text, event, base string, files fileList) (hit, skips bool,
 	return false, slices.ContainsFunc(expectedStartTypes, holds), nil
 }
 
+// expectedUnchecked is the note for skipped when sha's runs could not be read, so no line can say
+// whether each ran: "not checked on <short sha> (its runs could not be read: <why>): <path> (its
+// types skip synchronize)", the paths joined by "; ".
+func expectedUnchecked(skipped []string, sha string, why error) string {
+	named := make([]string, len(skipped))
+	for i, p := range skipped {
+		named[i] = p + expectedSkipNote
+	}
+	return fmt.Sprintf("not checked on %s (its runs could not be read: %s): %s", cutRunes(sha, shortSHA), why, strings.Join(named, "; "))
+}
+
 // expectedNotRun is the line that names each workflow of skipped with no pull_request run among
 // sha's runs, "not run on <short sha>: <path> (its types skip synchronize)", joined by "; ", or ""
 // when every one ran (sha is the PR's first head) or skipped is empty.

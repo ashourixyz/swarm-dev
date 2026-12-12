@@ -84,7 +84,8 @@ func headVerdict(d Deps, v verdict, notes []string) int {
 // were not read, then the not-run line (expectedNotRun) for those whose types skip synchronize. With
 // none expected or skipped, it reads no runs. Else it reads sha's workflow runs (shaRuns), or takes
 // c.runs when c.runsRead is set, and judges each expected workflow by its newest pull_request run
-// (expectedRuns).
+// (expectedRuns). With none expected, a runs read gh fails (an Err) does not change the verdict: the
+// note says the skipped workflows were not checked (expectedUnchecked), and the error is dropped.
 func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall) (red, wait, notes []string, err error) {
 	want, unread, skipped, err := h.headWant(ctx, st, c)
 	if len(unread) > 0 {
@@ -95,7 +96,11 @@ func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall)
 	}
 	runs := c.runs
 	if !c.runsRead {
-		if runs, err = h.shaRuns(ctx, c.repo, c.sha); err != nil {
+		var failed *Err
+		if runs, err = h.shaRuns(ctx, c.repo, c.sha); len(want) == 0 && errors.As(err, &failed) {
+			return nil, nil, append(notes, expectedUnchecked(skipped, c.sha, failed)), nil
+		}
+		if err != nil {
 			return nil, nil, nil, err
 		}
 	}
