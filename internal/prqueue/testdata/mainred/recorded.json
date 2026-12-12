@@ -1,0 +1,89 @@
+{
+ "recorded": "bash 3.2.57(1)-release's main_red_lines from bin/lib/lifecycle.sh, LC_ALL=C, over the fixtures TestMainRedRecord builds",
+ "cases": [
+  {
+   "name": "no story, every run failed",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: read .swarm/lead/fix-main-aaaaaaa.log, as no run wrote fix-main-aaaaaaa, then fix main by hand\n"
+  },
+  {
+   "name": "no story, a run going",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: wait for fix-main-aaaaaaa, which a fix-main run is writing and next then names first\n"
+  },
+  {
+   "name": "no story, a run due",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: wait for fix-main-aaaaaaa, which a fix-main run is writing and next then names first\n"
+  },
+  {
+   "name": "no story, red only on unrequired checks",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "no story, no LEAD_FIXES row",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "no story, no LEAD_FIXES",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "held for the lead",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix-main-aaaaaaa waits on the lead: handle its held: or escalated: line\n"
+  },
+  {
+   "name": "escalated",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix-main-aaaaaaa waits on the lead: handle its held: or escalated: line\n"
+  },
+  {
+   "name": "build begun",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: wait for fix-main-aaaaaaa, whose build has started, to merge\n"
+  },
+  {
+   "name": "in review",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: wait for fix-main-aaaaaaa, whose build has started, to merge\n"
+  },
+  {
+   "name": "buildable, no pick",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: build fix-main-aaaaaaa, which next names first\n"
+  },
+  {
+   "name": "buildable, the pick",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: build fix-main-aaaaaaa, which next names first\n"
+  },
+  {
+   "name": "a pick on another base",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: build fix-main-aaaaaaa, which next names after fix-main-bbbbbbb\nmain-red: bbbbbbb o/r dev (lint), exit: build fix-main-bbbbbbb, which next names first\n"
+  },
+  {
+   "name": "not one next builds",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix-main-aaaaaaa is not one next builds: check its status and kind\n"
+  },
+  {
+   "name": "a logged red hides its LEAD_BASES row",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\nmain-red: ccccccc o/r dev (e2e), exit: fix dev by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "an empty LEAD_BASES",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "no LEAD_BASES",
+   "lines": "main-red: aaaaaaa o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "a red head only in LEAD_BASES",
+   "lines": "main-red: ccccccc o/r main (unit (failure) lint), exit: fix main by hand, as no fix-main story covers it yet\nmain-red: aaaaaaa o/r rel (), exit: fix rel by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "nothing red",
+   "lines": ""
+  },
+  {
+   "name": "checks with a tab and runs of spaces",
+   "lines": "main-red: aaaaaaa o/r main (test (failure);lint  (failure)), exit: fix main by hand, as no fix-main story covers it yet\n"
+  },
+  {
+   "name": "a row with no base",
+   "lines": "main-red: bbbbbbb o/r main (test), exit: fix main by hand, as no fix-main story covers it yet\n"
+  }
+ ]
+}
