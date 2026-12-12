@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # events_tail_merge_test.sh — merge.sh's and board.sh's events.tsv readers read the outcome without its
 # key=value tail (EVENT_OUTCOME_AWK's outcome()): base_merged (dropped_lines' read too, with an empty
-# slug), base_merged_from, report_collected, key_reds, red_mains, stacked_parents, fix_main_owner,
-# merge_refused, last_event and reset_at. Each runs over two stand-in projects (events_tail_helpers.sh):
+# slug), base_merged_from, key_reds, red_mains, stacked_parents, last_event and reset_at. Each runs over
+# two stand-in projects (events_tail_helpers.sh):
 # the committed fixture plus inline rows for forms its cut lacks, plain, and the same with a tail on
 # every row. For every target of the rows it reads (every main_key for key_reds), a text reader prints
 # the same in both and a predicate gives the same status; each gives its expected output, or its
-# expected success and failure statuses, in both.
+# expected success and failure statuses, in both. next's readers of the log moved to Go (internal/next's
+# ReportCollected, FixMainOwner and MergeRefused, read through eventsoutcome): their tests' events.tsv
+# has tailed rows.
 # swarm.sh hold refuses a story whose last row is a tailed reconcile reopen, as it does untailed.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -60,7 +62,7 @@ row 6 reset zzr "ok (re-scoped)"
 row 6 reconcile zzr "ok (reopened)"
 
 # Both projects: the fixture's zzd story was started from pane wb:pb, which a tab record names as
-# conductor conduct-zzq (fix_main_owner), and zzr and zzs are ready stories on the board (hold).
+# conductor conduct-zzq, and zzr and zzs are ready stories on the board (hold).
 PLAIN="${ROOT}/plain/proj"; TAILED="${ROOT}/tailed/proj"
 for p in "${PLAIN}" "${TAILED}"; do
   if [[ "${p}" == "${TAILED}" ]]; then events_project "${p}" "${EVENTS}" "${TAIL}"; else events_project "${p}" "${EVENTS}"; fi
@@ -69,11 +71,6 @@ for p in "${PLAIN}" "${TAILED}"; do
 done
 all_tailed() { awk -F'\t' -v t="${TAIL}" 'substr($5, length($5) - length(t) + 1) != t { bad = 1 } END { exit bad || NR < 400 }' "$1"; }
 check "the tailed copy's rows all end in the tail" all_tailed "${TAILED}/.swarm/events.tsv"
-
-# Two reports for report_collected: one written before every row, one after them all (whose status is
-# 1 for every target in both projects, so only its expected-value check reads it).
-OLD="${ROOT}/report-old.md"; NEW="${ROOT}/report-new.md"
-: > "${OLD}"; : > "${NEW}"; touch -t 200001010000 "${OLD}"; touch -t 209901010000 "${NEW}"
 
 # targets <commands> — every target of the events file's rows whose command matches the regex
 # <commands>. A reader runs for each target of the rows it reads: for any other it reads no row, and
@@ -126,15 +123,11 @@ MERGES="$(targets '^merge$')"
 check "base_merged, a head named alone: the same status for every merge target" same each_rc "${MERGES}" base_merged "${BM1}"
 check "base_merged, a head named with its from: the same status for every merge target" same each_rc "${MERGES}" base_merged "${BM2}"
 check "base_merged_from: the same head for every merge target" same each "${MERGES}" base_merged_from "${BM2}"
-check "report_collected, a report older than every row: the same status for every close target" \
-  same each_rc "$(targets '^close')" report_collected "${OLD}"
 check "key_reds: the same reds for every key" same each "${KEYS}" key_reds
 check "key_reds live: the same reds for every key" same each "${KEYS}" key_reds live
 check "red_mains: the same reds" same red_mains
 check "stacked_parents: the same parents for every stacked, story, close or reset target" \
   same each "$(targets '^(stacked|story|close|reset)(:|$)')" stacked_parents
-check "fix_main_owner: the same owner for every story target" same each "$(targets '^story$')" fix_main_owner
-check "merge_refused: the same status for every merge or review target" same each_rc "$(targets '^(merge|review)$')" merge_refused
 check "last_event: the same command and outcome for every target" same each "$(targets .)" last_event
 check "reset_at: the same time for every reset target" same each "$(targets '^reset')" reset_at
 
@@ -146,18 +139,11 @@ check "base_merged: zzx's base merge is not another story's" both 1 rc base_merg
 check "base_merged, empty slug (dropped_lines): any story's base merge" both 0 rc base_merged "" "${BM2}"
 check "base_merged, empty slug (dropped_lines): not a head no row names" both 1 rc base_merged "" "${BM0}"
 check "base_merged_from: the head zzx's base merge came from" both "${BM0}" base_merged_from zzx "${BM2}"
-check "report_collected: an ok close of zza after the report" both 0 rc report_collected zza "${OLD}"
-check "report_collected: zza's only close is before the report" both 1 rc report_collected zza "${NEW}"
-check "report_collected: review-zzeo's close failed" both 1 rc report_collected review-zzeo "${OLD}"
 check "key_reds: both of o/r main's reds" both "${R1}"$'\n'"${R2}" key_reds "o/r main"
 check "key_reds live: the red after the green that names no red" both "${R2}" key_reds "o/r main" live
 check "red_mains: each key's live red, oldest first, a superseded red giving way to the one covering it" \
   both "0000000000000000000000000000000000000002 zzbp/swarm-dev main test (failure)"$'\n'"${R2} o/r main test (failure)"$'\n'"${S2} o/s main test (failure)" red_mains
 check "stacked_parents: zzm's build stacked on zzd" both zzd stacked_parents zzm
-check "fix_main_owner: zzd was started from conduct-zzq's pane" both zzq fix_main_owner zzd
-check "merge_refused: a held merge goes to the user" both 0 rc merge_refused https://github.com/o/r/pull/20
-check "merge_refused: an ok merge does not" both 1 rc merge_refused zzep
-check "merge_refused: a review after the held merge clears it" both 1 rc merge_refused zzh
 check "last_event: zzr's reconcile reopen" both $'reconcile\tok (reopened)' last_event zzr
 check "last_event: zzd's reconcile" both $'reconcile\tok (finished by its PR)' last_event zzd
 check "reset_at: when zzr was reset" both 2026-10-29T06:00:00Z reset_at zzr

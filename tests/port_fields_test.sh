@@ -4,6 +4,8 @@
 # still a function in its file, under bin/, hooks/, cmd/ or internal/ (never a *_test.go), whose body
 # names the field as a whole word: a bash `name() {` or `name() (`, a Python `def name(` (or
 # `<file>:__main__`, the file's `if __name__ == "__main__":` block), or a Go `func Name(` or method.
+# A Go body may name it through a constant or variable its package sets to the field's name
+# (`readyKeyUnasked = "unasked_plan"`), as the Go readers do.
 # So a port that moves a reader must point read_by at the new function. The fixture cases pin that
 # rule; the last case checks the real inventory against the code.
 # In a body, full-line comments do not count, nor does the line that declares the function, up to
@@ -86,12 +88,31 @@ def bodies(path, name):
                 j += 1
             out.append(([m.group(3)] + lines[i + 1:j + 1], "#"))
     return out
+def go_keys(path, field):
+    # The names that a Go file of the same package (its folder, no *_test.go) gives the field as a
+    # constant or variable: <name> = "<field>", as readyKeyUnasked = "unasked_plan" in a const block.
+    folder = path.rpartition("/")[0]
+    key = re.compile(r"^\s*(?:const\s+|var\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s+string)?\s*=\s*\"" + re.escape(field) + r"\"")
+    names = set()
+    for f in files:
+        f = f[2:] if f.startswith("./") else f
+        if f.rpartition("/")[0] != folder or not f.endswith(".go") or f.endswith("_test.go"):
+            continue
+        try:
+            for l in open(f, encoding="utf-8", errors="replace"):
+                m = key.match(l)
+                if m:
+                    names.add(m.group(1))
+        except OSError:
+            pass
+    return names
 def reads(entry, field):
     path, _, name = entry.rpartition(":")
     if path not in files and "./" + path not in files:
         return False
-    word = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(field) + r"(?![A-Za-z0-9_-])")
-    return any(word.search(l) for body, c in bodies(path, name) for l in body if not l.strip().startswith(c))
+    names = {field} | (go_keys(path, field) if path.endswith(".go") else set())
+    words = [re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(n) + r"(?![A-Za-z0-9_-])") for n in names]
+    return any(w.search(l) for body, c in bodies(path, name) for l in body if not l.strip().startswith(c) for w in words)
 try:
     lines = open(tsv, encoding="utf-8").read().split("\n")
 except (OSError, UnicodeDecodeError) as e:
@@ -125,6 +146,7 @@ fixture() {
   printf 'color' > "${p}/bin/lib/__pycache__/p.cpython-39.pyc"
   printf 'package x\n\nfunc OnlyReader() string { return "hue" }\n\nfunc ColorOf(f string) string {\n\treturn fm(f, "color")\n}\n\nfunc Ended(f string) string {\n\treturn fm(f, "hue")\n} // end\n\nfunc Noted() string { return "hue" } // note\n\nfunc Link() string { return "a // b hue" }\n\nfunc Tint(color string) string { return "hue" }\n\nfunc (b *Board) Shade(f string) string {\n\treturn b.fm(f, "color")\n}\n' > "${p}/internal/x/x.go"
   printf 'package x\n\nfunc TestColor(t *testing.T) { _ = "color" }\n' > "${p}/internal/x/x_test.go"
+  printf 'package x\n\nconst (\n\tkeyColor = "color"\n\tkeyHue   = "hue"\n)\n\nfunc Through(f string) string {\n\treturn fm(f, keyColor)\n}\n\nfunc ThroughHue(f string) string {\n\treturn fm(f, keyHue)\n}\n' > "${p}/internal/x/keys.go"
   echo "${p}"
 }
 row() { printf '# header\nstory\tcolor\t%s\n' "$2" > "$1/docs/port/fields.tsv"; }
@@ -138,6 +160,8 @@ row "${p}" "internal/x/x.go:ColorOf"
 check "a Go func that names the field, in place of the bash reader, passes" "" "$(unread "${p}")"
 row "${p}" "internal/x/x.go:Shade"
 check "a Go method that names the field passes" "" "$(unread "${p}")"
+row "${p}" "internal/x/keys.go:Through"
+check "a Go func that names the field through its package's constant passes" "" "$(unread "${p}")"
 row "${p}" "bin/lib/p.py:color_of bin/lib/p.py:__main__"
 check "a Python def and a __main__ block pass" "" "$(unread "${p}")"
 row "${p}" "bin/lib/gone.sh:color_of bin/lib/a.sh:color_of"
@@ -172,6 +196,8 @@ row "${p}" "bin/lib/p.py:color"
 check "a Python def named for the field is no reader of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "internal/x/x.go:Tint"
 check "a Go parameter named for the field is no read of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
+row "${p}" "internal/x/keys.go:ThroughHue"
+check "a Go func that names a constant of another field is no reader of it" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 row "${p}" "bin/lib/a.sh:hue_of"
 check "a one-line bash function with a trailing comment ends at its own brace" "${want}" "$(unread "${p}" | cut -d'(' -f1 | sed 's/ $//')"
 rm "${p}/docs/port/fields.tsv"

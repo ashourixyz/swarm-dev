@@ -562,7 +562,8 @@ board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_D
 # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
 BOARD="$(abs_path "${CFG_board_dir}")"
 [[ -d "${BOARD}" ]] && BOARD="$(cd "${BOARD}" && pwd -P)"   # so a board_dir with .. is compared as the real path
-REPOS_DIR="$(dirname "${PROJECT_DIR}")"; [[ -z "${CFG_repos_dir}" ]] || REPOS_DIR="$(abs_path "${CFG_repos_dir}")"
+# shellcheck disable=SC2034 # binary_run hands it to the binary as the repos_dir setting (bin/lib/binary.sh)
+{ REPOS_DIR="$(dirname "${PROJECT_DIR}")"; [[ -z "${CFG_repos_dir}" ]] || REPOS_DIR="$(abs_path "${CFG_repos_dir}")"; }
 PROJECT_IS_GIT=0; [[ -e "${PROJECT_DIR}/.git" ]] && PROJECT_IS_GIT=1
 # A builder can change the board in its own PR only when the board is in the project's repo.
 BOARD_IN_REPO=0; [[ ${PROJECT_IS_GIT} == 1 && "${BOARD}/" == "${PROJECT_DIR}/"* ]] && BOARD_IN_REPO=1
@@ -775,7 +776,11 @@ dispatch() {
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
-  if is_ported "${cmd}"; then binary_run "${cmd}" "$@"; return; fi
+  # next keeps its row in .swarm/run-times.tsv (timed), as its bash arm did.
+  if is_ported "${cmd}"; then
+    if [[ "${cmd}" == next ]]; then timed next binary_run next "$@"; else binary_run "${cmd}" "$@"; fi
+    return
+  fi
   case "${cmd}" in
     agent)  require_herdr; agent_cmd "$@" ;;
     story)  require_herdr; [[ $# -le 2 ]] || die "story: too many arguments: $*"
@@ -801,7 +806,6 @@ dispatch() {
     # _review-red-scan: wait-pr's, on a red head, under its deadline (review_red_scan); not logged
     _review-red-scan) review_red_scan "${1:?repo}" "${2:?head}" "${3:-}" "${4:-}" ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
-    next)   timed next next_report ;;
     status) timed status status_report "${1:-}" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
               [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
@@ -844,7 +848,6 @@ dispatch() {
             esac ;;
     _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
-    _step-work) next_step ;;                                      # the binary's _step (cmd/swarm/step_cache.go) on a miss: next's step without the gh calls next_report adds
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
     _brief) src="$(repo_dir "$(fm "${BOARD}/stories/${1:?slug}.md" repo)")" || die "${src}"; story_brief "$1" "${src}" main ;;   # test hook: a story's builder brief

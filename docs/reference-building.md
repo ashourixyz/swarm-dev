@@ -1245,6 +1245,7 @@ A base pick (`swarm.sh base`, or the one a build start, a merge or a stacked che
 A read cut off there, or due after it, counts as a failed read, so its section shows what it shows when that read fails, and a last line such as `skipped (over 30 s): herdr agent list, gh pr list` names it.
 Each run reads the board's story, epic and HLD files, and their board state, once at its start, so an edit made to them during the run shows on the next run.
 A board-state change any swarm.sh makes during the run shows on the next run too, as a file edit does.
+The Waiting on you and Next sections are worked out by the swarm binary, which reads the board's files as they are when each of those sections runs.
 The Stacked, Waiting on you and Next sections (Next with its `idle:` lines) each start only before the deadline.
 One due at or past it does not run: its heading reads, for example, `Waiting on you: skipped (over 30 s)` with no rows, and the last line names it after the cut reads (`skipped (over 30 s): herdr pane list, Stacked, Waiting on you, Next`).
 A section that started in time runs to its end, so a run takes at most the deadline plus its slowest section.

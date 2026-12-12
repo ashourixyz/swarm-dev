@@ -17,6 +17,9 @@ import (
 // It also holds the two halves of the bridge's bounded form (bridge.go's bridgeWithin): the attribute
 // that starts bash in a process group of its own, and the kill of that whole group. bridge.go assigns
 // the one and calls the other, so it imports no syscall.
+//
+// And it holds signalsIgnorePipe, which next runs before it prints, as next_report's trap '' PIPE
+// did: a reader that stops after the step's first line leaves next exiting 0.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -120,4 +123,10 @@ func signalsKillGroup(pgid int) error {
 		return os.ErrProcessDone
 	}
 	return err
+}
+
+// signalsIgnorePipe ignores SIGPIPE for the rest of the run, so a write to a stdout whose reader has
+// gone fails with an error the writer drops, where Go would end the program with the signal.
+func signalsIgnorePipe() {
+	signal.Ignore(syscall.SIGPIPE)
 }

@@ -4,7 +4,7 @@
 # `swarm.sh wait --lead 0` (once: the next poll is quiet) and in `swarm.sh status`. Once the
 # dependency's PR merges and reconcile and unblock run, the line is gone from both, and the story
 # that merge readied, with no build, shows in status's next.
-# A poll whose check fails (a python3 stub that fails touches_rows.py alone) keeps the line the last poll
+# A poll whose check fails (a stand-in binary that fails the check's form alone) keeps the line the last poll
 # saw, warns (one line per poll, no traceback; status too), and the good poll after it wakes no one again.
 # gh is a stub answering the dependency's PR as merged; herdr a stub listing no agent; claude the
 # shared stub.
@@ -14,7 +14,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 HOME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SWARM="${HOME_DIR}/bin/swarm.sh"
-REAL_PY="$(command -v python3)"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -65,14 +64,16 @@ check "the next poll does not print it again" test "$(count "${LINE}" "${out}")"
 out="$(run status)"
 check "status prints the idle: line under next" grep -qxF "  ${LINE}" <<< "${out}"
 
-# The check fails for one poll: python3 fails touches_rows.py alone (a story file reconcile removes
-# between the script's glob and its read fails the same way), and every other python3 call runs as is.
-cat > "${ROOT}/bin/python3" <<STUB
-#!/bin/sh
-case "\$1" in *touches_rows.py) echo "Traceback (most recent call last):" >&2; echo "FileNotFoundError: stub" >&2; exit 1 ;; esac
-exec "${REAL_PY}" "\$@"
-STUB
-chmod +x "${ROOT}/bin/python3"
+# The check fails for one poll. It is the binary's _next-form idle-warned, which says its warning on
+# stderr and exits 1 when it fails (internal/next's IdleWarned, whose Go test holds the warning's text);
+# a stand-in binary fails that form alone, as a story file reconcile removes between the check's list of
+# the stories and its read does, and runs make test's binary for every other entry.
+FAIL_BIN="${ROOT}/fail-idle-bin"
+# shellcheck disable=SC2016 # the $1, $2, $3 and $@ are the stand-in's own
+printf '#!/bin/sh\n[ "$1 $2" = "_next-form idle-warned" ] && { echo "warning: the idle check failed (touches_rows.py --idle)${3:+; $3}" >&2; exit 1; }\nexec "%s" "$@"\n' \
+  "${SWARMDEV_BIN:?run this test through make test, which builds the binary}" > "${FAIL_BIN}"
+chmod +x "${FAIL_BIN}"
+REAL_BIN="${SWARMDEV_BIN}"; export SWARMDEV_BIN="${FAIL_BIN}"
 out="$(run wait --lead 0)"
 # The warning's own text names idle: lines, so the count is of lines that start as one.
 check "a failed check prints no idle: line and wakes no one" test "$(grep -c '^idle: ' <<< "${out}" || true)" = 0
@@ -80,7 +81,7 @@ check "a failed check keeps the idle: line in the lead's seen queue" grep -qxF "
 check "a failed check's poll prints one warning in wait --lead, with no traceback" test "$(count "warning: the idle check failed" "${out}")" = 1 -a "$(count "Traceback" "${out}")" = 0
 out="$(run status)"
 check "status warns on a failed check, with no traceback" test "$(count "warning: the idle check failed" "${out}")" = 1 -a "$(count "Traceback" "${out}")" = 0
-rm "${ROOT}/bin/python3"
+export SWARMDEV_BIN="${REAL_BIN}"
 out="$(run wait --lead 0)"
 check "the good poll after a failed check does not wake the lead again" test "$(count "${LINE}" "${out}")" = 0
 

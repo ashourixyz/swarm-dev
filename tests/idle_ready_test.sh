@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# idle_ready_test.sh — next's idle ready line (touches_rows.py --idle): a ready story an agent builds,
+# idle_ready_test.sh — next's idle ready line (internal/touchesrows' Idle): a ready story an agent builds,
 # with no build started, ready past queue_minutes and clashing by part with no running build, gets
 # `idle: <story> is ready with no build, exit: ...`, naming its running conductor's note, else
 # swarm.sh story --strict; and commands/swarm.md quotes the line the check prints.
@@ -38,10 +38,18 @@ story() {
 # event <command> <target> [time] — an ok events.tsv line, dated 2020 unless a time is given.
 event() { printf '%s\t%s\t%s\t-\tok\n' "${3:-2020-01-01T00:00:00Z}" "$1" "$2" >> "${CASE}/.swarm/events.tsv"; }
 
+# idle — the stories' idle: lines as next prints them: the binary's `_next-form idle-warned`, which
+# next's idle lines and status read, run as make test's binary (SWARMDEV_BIN) with the frame swarm.sh
+# would hand it for CASE (its docs/ board, repos/ as repos_dir, queue_minutes 30, swarm.sh's agent
+# kinds, and conduct-backlog as the backlog conductor's name, as older logs have it). Not through
+# swarm.sh, whose own git reads a hanging git below would stop. The epics' idle lines are left out:
+# this test is about the stories'.
 idle() {
-  SWARM_AGENT_KINDS="code docs chore" SWARM_QUEUE_MINUTES=30 python3 "${REPO}/bin/lib/touches_rows.py" \
-    "${CASE}/docs/stories" --idle "${CASE}" "${CASE}/repos" "${CASE}/.swarm/board-state/stories"
+  SWARMDEV_PROJECT="${CASE}" SWARMDEV_BOARD="${CASE}/docs" SWARMDEV_CFG_repos_dir="${CASE}/repos" \
+    SWARMDEV_CFG_queue_minutes=30 SWARMDEV_AGENT_KINDS="code docs chore" SWARMDEV_BACKLOG_CONDUCTOR=conduct-backlog \
+    SWARMDEV_EVENTS_LOG="${CASE}/.swarm/events.tsv" "${SWARMDEV_BIN}" _next-form idle-warned | grep -v '^idle: epic ' || true
 }
+[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this through make test, which builds one"; exit 1; }
 LINE="idle: a is ready with no build, exit: swarm.sh story --strict a"
 
 board
@@ -108,14 +116,14 @@ board; event conduct --backlog
 check "a story with no epic names a note to the running backlog conductor" \
   "idle: a is ready with no build, exit: swarm.sh tell conduct-backlog note <file>" "$(idle)"
 
-# swarm.md's next idle list quotes the line --idle prints, with <story> for the slug: compared with
+# swarm.md's next idle list quotes the line next prints, with <story> for the slug: compared with
 # the line itself, as printed with no conductor running, not with LINE above.
 board
 # shellcheck disable=SC2016 # backticks are the Markdown's, never expanded
 # `|| true`: with no such quote, grep's exit 1 under pipefail would end the script with no FAIL line.
 quoted="$(grep -o '`idle: <story> is ready with no build[^`]*`' "${REPO}/commands/swarm.md" | head -1 | tr -d '`' || true)"
-if [[ -z "${quoted}" ]]; then echo "FAIL commands/swarm.md quotes the line touches_rows.py prints: no \`idle: <story> is ready with no build ...\` quote in it"; fails=$((fails + 1))
-else check "commands/swarm.md quotes the line touches_rows.py prints" "$(idle)" "${quoted//<story>/a}"; fi
+if [[ -z "${quoted}" ]]; then echo "FAIL commands/swarm.md quotes the line next prints: no \`idle: <story> is ready with no build ...\` quote in it"; fails=$((fails + 1))
+else check "commands/swarm.md quotes the line next prints" "$(idle)" "${quoted//<story>/a}"; fi
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

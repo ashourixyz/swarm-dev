@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# concurrency_check_test.sh — next's idle dependency line (touches_rows.py --idle): a blocked story's
+# concurrency_check_test.sh — next's idle dependency line (internal/touchesrows' Idle): a blocked story's
 # dependency is named over-broad only when they share no touches part (clash-by-part's rule) and the
 # story's needs: does not name it; and commands/swarm.md quotes the line the check prints. Then the
 # clash check story --strict reads (the binary's _touches-rows <slug>): two stories whose only shared touches are
@@ -20,18 +20,21 @@ check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
 
-# idle <b's touches> [b's extra front-matter line] — what --idle prints for a board of two stories:
-# a, ready, touching x.sh:f run and y.sh; b, blocked on a.
+# idle <b's touches> [b's extra front-matter line] — the stories' idle: lines next prints for a board
+# of two stories: a, ready, touching x.sh:f run and y.sh; b, blocked on a. The binary's
+# `_next-form idle-warned`, run as make test's binary with the frame swarm.sh would hand it, the case
+# folder as project and board and queue_minutes 30, its default; the epics' idle lines are left out.
 idle() {
   local dir
   dir="$(mktemp -d "${ROOT}/case.XXXXXX")"
-  mkdir -p "${dir}/stories" "${dir}/state" "${dir}/repos"
+  mkdir -p "${dir}/stories" "${dir}/repos"
   printf -- '---\nstatus: ready\nkind: code\ntouches: [x.sh:f run, y.sh]\n---\n\n# a\n' > "${dir}/stories/a.md"
   { printf -- '---\nstatus: blocked\nkind: code\ndepends_on: [a]\ntouches: [%s]\n' "$1"
     if [[ -n "${2:-}" ]]; then echo "$2"; fi
     printf -- '---\n\n# b\n'; } > "${dir}/stories/b.md"
-  SWARM_AGENT_KINDS="code docs chore" python3 "${REPO}/bin/lib/touches_rows.py" \
-    "${dir}/stories" --idle "${dir}" "${dir}/repos" "${dir}/state"
+  SWARMDEV_PROJECT="${dir}" SWARMDEV_BOARD="${dir}" SWARMDEV_CFG_repos_dir="${dir}/repos" \
+    SWARMDEV_CFG_queue_minutes=30 SWARMDEV_AGENT_KINDS="code docs chore" SWARMDEV_BACKLOG_CONDUCTOR=conduct-backlog \
+    "${SWARMDEV_BIN}" _next-form idle-warned | grep -v '^idle: epic ' || true
 }
 LINE="idle: b waits on a but shares no touches part with it and needs nothing from it"
 
@@ -65,13 +68,13 @@ check "two that share list files and a code part still clash, on the code part a
 check "a .tsv below docs/port/ is no list file, so it still clashes" \
   "$(printf 'b\te2\tready\tdocs/port/x/a.tsv')" "$(rows "docs/port/x/a.tsv" "docs/port/x/a.tsv")"
 
-# swarm.md's next idle list quotes the line --idle prints, with <story> and <dep> for the slugs:
+# swarm.md's next idle list quotes the line next prints, with <story> and <dep> for the slugs:
 # compared with the line itself, as printed for a disjoint pair, not with LINE above.
 # shellcheck disable=SC2016 # backticks are the Markdown's, never expanded
 # `|| true`: with no such quote, grep's exit 1 under pipefail would end the script with no FAIL line.
 quoted="$(grep -o '`idle: <story> waits on <dep>[^`]*`' "${REPO}/commands/swarm.md" | head -1 | tr -d '`' || true)"
-if [[ -z "${quoted}" ]]; then echo "FAIL commands/swarm.md quotes the line touches_rows.py prints: no \`idle: <story> waits on <dep> ...\` quote in it"; fails=$((fails + 1))
-else check "commands/swarm.md quotes the line touches_rows.py prints" "$(idle "c.sh")" "$(sed 's/<story>/b/; s/<dep>/a/' <<< "${quoted}")"; fi
+if [[ -z "${quoted}" ]]; then echo "FAIL commands/swarm.md quotes the line next prints: no \`idle: <story> waits on <dep> ...\` quote in it"; fails=$((fails + 1))
+else check "commands/swarm.md quotes the line next prints" "$(idle "c.sh")" "$(sed 's/<story>/b/; s/<dep>/a/' <<< "${quoted}")"; fi
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

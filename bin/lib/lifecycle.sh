@@ -3011,8 +3011,6 @@ DRIVE_NEED=10
 # as tab records.
 LEAD_DIR="${PROJECT_DIR}/.swarm/lead"
 LEAD_SEEN="${LEAD_DIR}/seen"          # the lead's queue at wait --lead's last read, kept across runs
-# shellcheck disable=SC2034 # board.sh reads it
-NEXT_SEEN="${LEAD_DIR}/next-seen"     # the no-agent: lines swarm.sh next named as its step (next_report)
 LEAD_GREEN="${LEAD_DIR}/green"        # "<PR URL> <sha>" per head ci_gate passed, so it runs once per head
 LEAD_PID="${LEAD_DIR}/pid"            # the running wait --lead, which a new one takes over from
 LEAD_HEADS="${LEAD_DIR}/heads"        # each review item's verdict from the last heads pass (lead_heads)

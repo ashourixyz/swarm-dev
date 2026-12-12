@@ -515,7 +515,7 @@ merge_hold() {
 # costs_note — merge_hold's COSTS_LIFTED line, when it set one: printed, and logged as a merge line with
 # no hold= field under MERGE_TARGET, the item merge_pr merges (the URL with --board or --release). Never
 # under the story the line names, which may be a stacked parent: a merge line there would be that
-# story's last, and hide a hold swarm.sh merge gave it for the user (merge_refused).
+# story's last, and hide a hold swarm.sh merge gave it for the user (internal/next's MergeRefused).
 costs_note() {
   [[ -n "${COSTS_LIFTED}" ]] || return 0
   echo "${COSTS_LIFTED}"
@@ -879,7 +879,7 @@ base_union_try() {
     return 1
   fi
   ok="${ok#union: }"; new="${ok%% *}"; files="${ok#* }"
-  # base-resolved first: a reader of a slug's last merge line (merge_refused) still finds base-merged.
+  # base-resolved first: a reader of a slug's last merge line (internal/next's MergeRefused) still finds base-merged.
   record_event merge "${MERGE_TARGET}" "base-resolved ${new}"
   record_event merge "${MERGE_TARGET}" "base-merged ${new} from $3"
   echo "resolved: ${url}'s conflict with $4 was only in ${files// /, }, where both sides only added lines: merge kept both sides (ours, then theirs) in ${new:0:7}, a signed commit it pushed to ${branch}"
@@ -2080,122 +2080,35 @@ merge_landed() {
   exit 0
 }
 
-# board_ready [--review|--started] — each story next_step would build now (buildable_story) whose
-# build has not started (one_off_started: its worktree exists), as "<slug> <epic>" lines, - for no
-# epic. With --started, started ones too. With --review, each story in review too, worktree or not
-# (reconcile may send one back to ready, which no board PR did).
-board_ready() {
-  local f e mode="${1:-}"
-  while IFS= read -r f; do
-    if [[ "${mode}" == --review && "$(fm "${f}" status)" == review ]] \
-      || { buildable_story "${f}" && { [[ "${mode}" == --started ]] || ! one_off_started "$(basename "${f}" .md)"; }; }; then
-      e="$(fm "${f}" epic)"; echo "$(basename "${f}" .md) ${e:--}"
-    fi
-  done < <(board stories)
-}
+# board_ready [--review|--started] — each story next would build now (buildable_story) whose build has
+# not started (one_off_started: its worktree exists), as "<slug> <epic>" lines, - for no epic. With
+# --started, started ones too. With --review, each story in review too, worktree or not (reconcile may
+# send one back to ready, which no board PR did). The binary's _next-form board-ready (internal/next's
+# BoardReady) lists them.
+board_ready() { binary_run _next-form board-ready "$@"; }
 
 # group_conductor <epic> — the conductor of board_ready's epic column: - is the backlog's.
-group_conductor() { if [[ "$1" == - ]]; then conductor_name backlog; else conductor_name "$1"; fi; }
+group_conductor() { binary_run _next-form group-conductor "$1"; }
 # group_of <epic> — how a note names board_ready's epic column: "of epic <epic>", or for - "with no epic".
 group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1"; fi; }
 
-# conduct_ready — start a conductor, as swarm.sh conduct does, for each group of buildable stories
-# (board_ready --started: an active epic's, or with no epic the backlog's) whose conductor
-# (group_conductor) is not in herdr. One still in its pane is skipped, and named when it has written its
-# report: that report is the lead's to collect, and a start would delete it. So is one whose pane is
-# gone (closed by hand, a herdr restart, a crash) with a report nobody collected (report_collected).
-# One whose name another project's agent holds is skipped and named. fix-main stories are left out: every conductor builds
-# one first, and next names it. Nothing starts while herdr cannot list
-# its agents, since what runs is not known, nor while a working conductor stopped on an expired login
-# or an API error (conductor_stop), which would stop a new one too. No conductor starts for a group
-# while conduct_stop says why not (a why the group before gave is not said again), and none outside herdr: it prints what to run instead. A start that
-# fails is a warning naming start_conductor's last line, and conduct_ready then returns 1. Each start
-# logs a conduct line, ok or its die line, as swarm.sh conduct does; start_conductor's other
-# output is dropped, so next's first line stays the step even with stderr merged.
-# With --say <groups> (ready_tell's call; next's has none, so its lines stay as they are), it also
-# says why it starts none where it would otherwise be silent: when no story is ready to build (or only
-# fix-main ones, which next names), and for
-# each of <groups> (board_ready's epic column, one a line) whose conductor runs already.
-# Under a report's deadline (next runs it with next_reads on), its reads are cut there too, and it
-# fails closed: once a read made since it began is cut (report_cuts), no conductor starts, and each it
-# would have started is named with a line telling the lead to run next again. A cut read could hide a
-# conductor stopped on an expired login or an API error. The start itself runs without next_reads'
-# forms, so it is never cut.
-conduct_ready() {
-  local e name arg ready all log c why todo report stop said="" rc=0 cuts say="" groups=""
-  [[ "${1:-}" != --say ]] || { say=1; groups="${2:-}"; }
-  all="$(board_ready --started)"
-  ready="$(awk '$1 !~ /^fix-main-/' <<< "${all}")"
-  if [[ -z "${ready}" ]]; then
-    if [[ -z "${say}" ]]; then :
-    elif [[ -n "${all}" ]]; then echo "no conductor started: only fix-main stories are ready, and swarm.sh next names them first"
-    else echo "no conductor started: no story is ready to build"; fi
-    return 0
-  fi
-  cuts="$(report_cuts)"
-  if ! herdr agent list >/dev/null 2>&1; then
-    echo "warning: herdr cannot list its agents, so which conductors run is not known; none was started for ready work"; return 0
-  fi
-  # On fd 3, as below: herdr and python must not read the list.
-  while read -r c <&3; do
-    [[ -n "${c}" && ! -f "$(conductor_report "${c}")" ]] || continue
-    case "$(conductor_stop "${c}")" in
-      auth) echo "no conductor started: ${c} stopped on an expired login, which would stop a new one too"; return 0 ;;
-      stuck) echo "no conductor started: ${c} stopped on an API error, which would stop a new one too"; return 0 ;;
-      model) echo "no conductor started: ${c} stopped on a model error, which would stop a new one too"; return 0 ;;
-    esac
-  done 3<<< "$(running_conductors)"
-  while read -r e <&3; do
-    [[ -n "${e}" ]] || continue
-    name="$(group_conductor "${e}")"; arg="${e}"; [[ "${e}" != - ]] || arg=--backlog
-    if [[ -n "$(agent_field "${name}" pane_id)" ]]; then
-      if [[ -f "$(conductor_report "${name}")" ]]; then echo "no conductor started: ${name} has reported; collect it first"
-      elif [[ -n "${say}" ]] && grep -qxF -- "${e}" <<< "${groups}"; then echo "no conductor started: ${name} runs already"; fi
-      continue
-    fi
-    [[ -z "$(agent_field "${name}" agent_status any)" ]] || { echo "no conductor started: another project's agent holds the name ${name}"; continue; }
-    report="$(conductor_report "${name}")"
-    if [[ -f "${report}" ]] && ! report_collected "${name}" "${report}"; then
-      echo "no conductor started: ${name} is gone, and nobody collected ${report}; read it, then delete it"; continue
-    fi
-    # shellcheck disable=SC2046 # slugs, [a-z0-9-]
-    if stop="$(conduct_stop "${e}" $(awk -v e="${e}" '$2 == e { print $1 }' <<< "${ready}"))"; then
-      # The merge rule's line is the same for every group: once is enough.
-      [[ "${stop}" == "${said}" ]] || echo "${stop}"; said="${stop}"; continue
-    fi
-    if [[ "${HERDR_ENV:-}" != 1 ]]; then echo "no conductor: run swarm.sh conduct ${arg} for its ready stories"; continue; fi
-    if [[ "$(report_cuts)" != "${cuts}" ]]; then
-      echo "no conductor started: ${name}: a read it needs was cut at the report's deadline; run swarm.sh next again"; continue
-    fi
-    log="$(mktemp "${TMPDIR:-/tmp}/swarm-conduct.XXXXXX")"
-    ( set -e; unset -f herdr gh claude; start_conductor "${arg}" ) > "${log}" 2>&1 &
-    # Logged as a dispatched swarm.sh conduct logs it, with its die line on a failure: outcomes builds
-    # its conductor runs from these lines.
-    if wait $!; then
-      record_event conduct "${arg}"; echo "started: ${name} (swarm.sh conduct ${arg})"
-    else
-      c=$?; why="$(tail -1 "${log}")"; record_event conduct "${arg}" "${why#swarm: }"
-      # An agent (a conductor's own board merge) has only its allowlisted env, which may be why: the
-      # lead's next starts it.
-      todo="run it yourself"; [[ -z "${SWARM_AGENT:-}" ]] || todo="the lead's swarm.sh next starts it"
-      echo "warning: swarm.sh conduct ${arg} failed (exit ${c}: ${why}); ${todo}"; rc=1
-    fi
-    rm -f "${log}"
-  done 3< <(awk '{ print $2 }' <<< "${ready}" | sort -u)
-  return "${rc}"
-}
+# conduct_ready [--say <groups>] — start a conductor, by running swarm.sh conduct, for each group of
+# buildable stories (board_ready --started: an active epic's, or with no epic the backlog's) whose
+# conductor (group_conductor) is not in herdr, and print a line for each start and each group it skips;
+# return 1 when a start failed. The binary's _next-form conduct-ready (internal/next's ConductReady)
+# decides, and says when it starts none (internal/next/conduct.go). With --say <groups>
+# (ready_tell's call), it also says why it starts none where it would otherwise be silent: when no
+# story is ready to build (or only fix-main ones, which next names), and for each of <groups>
+# (board_ready's epic column, one a line) whose conductor runs already.
+conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 
 # report_collected <conductor> <report> [tried] — the lead collected <report>: events.tsv has, at or
 # after the report's time, an ok close of <conductor> (swarm.sh close, collect's last step; ok without
 # its key=value tail), or a close-when-idle line saying close_idle_wait closed it, which it does only
 # once that close was tried. With tried, any close of <conductor> counts, a refused one too: collect ran
-# its close, whatever the close said.
-report_collected() {
-  local t
-  t="$(date -u -r "$2" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" || return 1
-  awk -F'\t' -v n="$1" -v t="${t}" -v any="${3:-}" "${EVENT_OUTCOME_AWK}"'$3 == n && $1 >= t && (($2 ~ /^close(:|$)/ && (any != "" || outcome($5) == "ok")) || ($2 == "close-when-idle" && outcome($5) ~ /^closed /)) { f = 1 } END { exit !f }' \
-    "${EVENTS_LOG}" 2>/dev/null
-}
+# its close, whatever the close said. The binary's _next-form report-collected (internal/next's
+# ReportCollected) reads events.tsv.
+report_collected() { binary_run _next-form report-collected "$@"; }
 
 # merge_rule_stop — prints why no conductor may start and returns 0 under merge = agent when Claude
 # Code's settings have no allow rule for swarm.sh merge (merge_allowed): Claude Code would refuse the
@@ -2214,38 +2127,6 @@ merge_rule_stop() {
 # MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
 MERGE_RULE_MAY_START=3
 
-# conduct_stop <epic> <slug>... — prints why no conductor may start for these ready stories of <epic>
-# (board_ready's column: - for the backlog) and returns 0: under merge = agent, no allow rule for
-# swarm.sh merge (merge_rule_stop); or, as /swarm-dev:swarm's story and resume
-# steps stop (docs/reference-building.md § Building, The backlog conductor): its conductor's report (conductor_report) is
-# newer than every story and epic file, and than the state files (BOARD_STATE_DIR) of the group's epic
-# and of <slug>..., so a new one would stop as the last did; or, for the backlog, the
-# report lists one whose worktree is still there under not started: (a build that died). Returns 1
-# when one may start.
-conduct_stop() {
-  local report what="conductor for epic $1" s newer=""
-  merge_rule_stop && return 0
-  report="$(conductor_report "$(group_conductor "$1")")"
-  [[ "$1" != - ]] || what="backlog conductor"
-  [[ -f "${report}" ]] || return 1
-  [[ -z "$(find "${BOARD}/stories" "${BOARD}/epics" \( -name '*.md' -o -type d \) -newer "${report}" 2>/dev/null)" ]] || newer=1
-  # And the group's own state files, where unblock and reset ready a story: never the state dirs, whose
-  # time every state write moves (its lock), nor another group's items.
-  [[ "$1" == - || ! "${BOARD_STATE_DIR}/epics/$1" -nt "${report}" ]] || newer=1
-  for s in "${@:2}"; do [[ ! "${BOARD_STATE_DIR}/stories/${s}" -nt "${report}" ]] || newer=1; done
-  if [[ -z "${newer}" ]]; then
-    echo "no ${what} started: no story or epic changed after ${report}, so a new one would stop as the last did; read it"; return 0
-  fi
-  [[ "$1" == - ]] || return 1
-  shift
-  for s in "$@"; do
-    if one_off_started "${s}" && grep -qE "not started: ${s}([ (]|\$)" "${report}"; then   # loose-match: ok slugs are [a-z0-9-], ended by a space, ( or the line end
-      echo "no backlog conductor started: ${report} lists ${s} under not started: and its worktree is still there, so its build died; clear it first"; return 0
-    fi
-  done
-  return 1
-}
-
 # at_rev <rev> <path> <key> — <key>'s first value in the board file <path> at <rev>, or nothing.
 at_rev() { { git -C "${PROJECT_DIR}" show "$1:$2" 2>/dev/null || true; } | sed -n "s/^$3: *//p" | head -1 || true; }
 
@@ -2261,7 +2142,7 @@ live_at() {
 
 # conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
 # - is the backlog's) with <file>, through its inbox (tell_agent); [slugs] are the stories it says are
-# ready. One that has written its report has finished (conductors_queued): nobody reads its inbox.
+# ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
 # With none running, or only that one, print the ready now: line for [slugs], or nothing without
 # them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
 # runs after merge has merged the PR, or after review has set the story's state, so its herdr calls,
@@ -2845,7 +2726,7 @@ green_mains() {
 # main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main (red_mains) whose
 # fix-main story is on the board, buildable (buildable_story: ready, an agent's kind, so not one
 # escalated or held for the lead) with no build; nothing when no red main of any repo and base
-# has such a fix. It reads the board and events.tsv alone, never gh: next_step runs it on every status
+# has such a fix. It reads the board and events.tsv alone, never gh: next's step runs it on every status
 # and next, and reconcile's green_mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
 main_red() {
   local line pick="" sha f
@@ -3068,7 +2949,7 @@ report_read() {
 }
 
 # REPORT_CACHE_SECONDS: how long next keeps a repo's answer to the reads it makes once per repo (its
-# origin's gh repo view, its open PRs' gh pr list, unlisted_prs' list), in REPORT_CACHE_DIR under the
+# origin's gh repo view, its open PRs' gh pr list, next's unlisted read), in REPORT_CACHE_DIR under the
 # project, so the next report within it asks GitHub nothing for that repo: SWARM_REPORT_CACHE_SECONDS
 # when it is a whole number, else 90. 0 turns the cache off, and next makes those reads one after
 # another, as the tests whose gh stub changes between runs need (tests/test_helpers.sh sets it).
@@ -3081,7 +2962,7 @@ REPORT_CACHE_DIR=".swarm/report-cache"
 REPORT_CACHE_RUN=()
 
 # report_cache_on — set REPORT_CACHE_RUN for the rest of this report, unless the cache is off
-# (REPORT_CACHE_SECONDS 0). next_report calls it.
+# (REPORT_CACHE_SECONDS 0). next_bridge_reads calls it under next's deadline.
 report_cache_on() {
   local bin
   (( REPORT_CACHE_SECONDS > 0 )) || return 0
@@ -3138,7 +3019,7 @@ report_due() {
 }
 
 # report_wrappers — define herdr, gh and claude as functions, one set that status (status_reads) and next
-# (next_reads) share, so every report names a cut read the same way. Each runs
+# (next_bridge_reads, under next's deadline) share, so every report names a cut read the same way. Each runs
 # its program through report_read with stdin from /dev/null, since within runs it in a process group of
 # its own, where a read of the terminal would stop it until the deadline (and a read inside a while-read
 # loop must not eat the loop's input). A read is named for the program and its first two words
@@ -3160,16 +3041,33 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 # answered for the binary in one bash start, one `<key><TAB><value>` record a line. Kinds:
 #   step              main_red's line as `red <sha> <owner/repo> <base> <checks>` (tab-separated, its
 #                     checks as ci_data makes them), when it has one; then `no-agent <line>` for each line
-#                     no_agent_lines prints, and `no-agent-exit <its exit>` (2: it could not check).
+#                     no_agent_lines prints, and `no-agent-exit <its exit>` (2: it could not check); then
+#                     `exclude <line>` for each of board_excludes' lines, which the release arm reads.
+#   red               the step kind's records with no read of no_agent_lines (its exit 2, as when it could
+#                     not check): next reads it for its front lines, before herdr's list.
 #   report <name>...  `own <pane>` for each of own_panes' panes, once; then for each agent name
 #                     `name <name>`, `pane <agent_field pane_id>`, `status <agent_field agent_status any>`,
 #                     `stop <stop_kind on that pane, none with no pane>`, `epic <conduct_epic>` (an empty value for none),
-#                     and `queued <line>` for each line queued_lines prints, in next_queued's poll-cache
+#                     and `queued <line>` for each line queued_lines prints, in next_bridge_queued's poll-cache
 #                     context (WATCH_SHARE set, and ci_gate cut at the deadline).
 #   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
-#   rows <file>...    for each item file in review, `item <file>`, then `row <line>` for each of
-#                     merge_rows' lines, with protected_holds and costs_tags read once for them all, as
-#                     waiting_on_user reads them. A story's rows name its slug, an epic's `epic <slug>`.
+#   rows [--holds <holds>] <file>...  for each item file in review, `item <file>`, then `row <line>` for
+#                     each of merge_rows' lines, with protected_holds (or the <holds> the caller read) and
+#                     costs_tags read once for them all, as waiting_on_user reads them. A story's rows name
+#                     its slug, an epic's `epic <slug>`.
+#   fields <name>...  the report kind's `own` lines, then each name's `name`, `pane`, `status` and `epic`
+#                     records: what it reads from herdr's one list and the board, with no pane read and
+#                     no gh call.
+#   stop <name> <pane>  `stop <stop_kind <name> <pane>>`, an empty value for none: one pane read, as
+#                     conductor_stop makes it, even for an empty pane; then, as conductor_stop's
+#                     session_state reads it next, `claude <line>` for each line of claude_agents' listing
+#                     and `claude-exit <its exit>`.
+#   between <name>    `between yes` when between_turns says the agent is between turns, else `between no`.
+#   queued <name>...  for each conductor `name <name>`, then `queued <line>` for each line queued_lines
+#                     prints, in next_bridge_queued's context, with queued_prefetch's reads first when
+#                     the report cache is on.
+#   records <label>... `records <label> <yes|no>` for each: has_records.
+#   costs <file>...   `costs <file> <tag>` for each item: costs_tags' tag, an empty value for none.
 # herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so every
 # reader here sees the same agents and none asks herdr for it again. With no file, or one that cannot
 # be read, the list failed, and every reader fails alike, as an empty LEAD_AGENTS_OK says. With
@@ -3178,10 +3076,25 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 # SWARM_REPORT_SKIP_FILE, and queued_lines' gh reads go through the report cache (report_cache_on). It
 # writes nothing but those caches and the skip file, as next writes them. Dies on an unknown kind or a
 # deadline that is not epoch seconds.
+# next_bridge_queued <conductor> — queued_lines' lines for the conductor, in next's queued lines'
+# poll-cache context: WATCH_SHARE set as watch sets it, and under a report's deadline ci_gate run through
+# report_read, as its gh calls are the binary's, which report_wrappers' gh never sees. The arm runs it
+# in a process substitution, so both end with it.
+# shellcheck disable=SC2329 # queued_line calls ci_gate
+next_bridge_queued() {
+  # shellcheck disable=SC2034 # queued_line reads it
+  local WATCH_SHARE; WATCH_SHARE="$(watch_share)"
+  [[ -z "${REPORT_END:-}" ]] || ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
+  queued_lines "$1"
+}
+
 # shellcheck disable=SC2329 # herdr and ci_gate are called by the readers it runs
 next_bridge_reads() {
   local kind="${1:-}" file="${SWARM_REPORT_AGENTS_FILE:-}" line rc sha repo base checks n pane k f slug granted=" "
   shift || true
+  # next ran these readers inside its command substitutions, where errexit is off: so they run here, and
+  # a reader's own failed test (queued_prefetch's last && chain, under pipefail) ends no reader early.
+  set +e
   # shellcheck disable=SC2034 # the readers below (no_agent_lines, herdr) read them
   local LEAD_AGENTS="" LEAD_AGENTS_OK="" LEAD_AGENTS_READ=1
   if [[ -n "${file}" ]] && LEAD_AGENTS="$(cat "${file}" 2>/dev/null)"; then LEAD_AGENTS_OK=1; else LEAD_AGENTS=""; fi
@@ -3199,25 +3112,59 @@ next_bridge_reads() {
     if [[ -n "${REPORT_END:-}" ]]; then report_herdr "$@"; else command herdr "$@"; fi
   }
   case "${kind}" in
-    step)
+    step|red)
       read -r sha repo base checks <<< "$(main_red)" || true
       [[ -z "${sha}" ]] || printf 'red\t%s\t%s\t%s\t%s\n' "${sha}" "${repo}" "${base}" "$(ci_data <<< "${checks}")"
-      rc=0; line="$(no_agent_lines)" || rc=$?
+      rc=2; line=""
+      if [[ "${kind}" == step ]]; then rc=0; line="$(no_agent_lines)" || rc=$?; fi
       while IFS= read -r n; do [[ -z "${n}" ]] || printf 'no-agent\t%s\n' "${n}"; done <<< "${line}"
-      printf 'no-agent-exit\t%s\n' "${rc}" ;;
-    report)
+      printf 'no-agent-exit\t%s\n' "${rc}"
+      while IFS= read -r line; do printf 'exclude\t%s\n' "${line}"; done < <(board_excludes) ;;
+    report|fields)
       while IFS= read -r pane; do [[ -z "${pane}" ]] || printf 'own\t%s\n' "${pane}"; done < <(own_panes)
       for n in "$@"; do
-        # With no pane of this project, no pane text is read: stop_kind would find no stop in none.
-        pane="$(agent_field "${n}" pane_id)"; k=""; [[ -z "${pane}" ]] || k="$(stop_kind "${n}" "${pane}")" || k=""
-        printf 'name\t%s\npane\t%s\nstatus\t%s\nstop\t%s\nepic\t%s\n' "${n}" "${pane}" \
-          "$(agent_field "${n}" agent_status any)" "${k}" "$(conduct_epic "${n}")"
-        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(
-          # shellcheck disable=SC2034 # queued_line reads it
-          WATCH_SHARE="$(watch_share)"
-          [[ -z "${REPORT_END:-}" ]] || ci_gate() { report_read "ci_gate $1" "$(gate_bin)" _ci-gate "$@" </dev/null; }
-          queued_lines "${n}")
+        pane="$(agent_field "${n}" pane_id)"
+        printf 'name\t%s\npane\t%s\nstatus\t%s\n' "${n}" "${pane}" "$(agent_field "${n}" agent_status any)"
+        if [[ "${kind}" == report ]]; then
+          # With no pane of this project, no pane text is read: stop_kind would find no stop in none.
+          k=""; [[ -z "${pane}" ]] || k="$(stop_kind "${n}" "${pane}")" || k=""
+          printf 'stop\t%s\n' "${k}"
+        fi
+        printf 'epic\t%s\n' "$(conduct_epic "${n}")"
+        [[ "${kind}" == report ]] || continue
+        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(next_bridge_queued "${n}")
       done ;;
+    stop)
+      k="$(stop_kind "${1:-}" "${2:-}")" || k=""
+      printf 'stop\t%s\n' "${k}"
+      rc=0; line="$(claude_agents)" || rc=$?
+      while IFS= read -r n; do printf 'claude\t%s\n' "${n}"; done <<< "${line}"
+      printf 'claude-exit\t%s\n' "${rc}" ;;
+    between)
+      if between_turns "${1:-}"; then printf 'between\tyes\n'; else printf 'between\tno\n'; fi ;;
+    queued)
+      # The prefetch reads every repo the conductors' watches cover at once in the
+      # background while the lines are worked out, and is waited for before the arm returns.
+      local pre="" cs=""
+      for n in "$@"; do cs+="${n}"$'\n'; done
+      if [[ -n "${cs}" && ${#REPORT_CACHE_RUN[@]} -gt 0 ]]; then
+        queued_prefetch "${cs}" </dev/null >/dev/null 2>&1 & pre=$!
+      fi
+      for n in "$@"; do
+        printf 'name\t%s\n' "${n}"
+        while IFS= read -r line; do [[ -z "${line}" ]] || printf 'queued\t%s\n' "${line}"; done < <(next_bridge_queued "${n}")
+      done
+      [[ -z "${pre}" ]] || wait "${pre}" 2>/dev/null || true ;;
+    records)
+      for slug in "$@"; do
+        k="no"; if has_records "${slug}"; then k="yes"; fi
+        printf 'records\t%s\t%s\n' "${slug}" "${k}"
+      done ;;
+    costs)
+      [[ $# -gt 0 ]] || return 0
+      local i=0 tags=()
+      while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "$@")
+      for f in "$@"; do printf 'costs\t%s\t%s\n' "${f}" "${tags[i]-}"; i=$((i + 1)); done ;;
     holds)
       if [[ $# -gt 0 ]]; then granted+="$(granted_merge "$@" | tr '\n' ' ')"; fi
       for slug in "$@"; do
@@ -3226,9 +3173,10 @@ next_bridge_reads() {
         printf 'hold\t%s\t%s\t%s\n' "${slug}" "${line}" "${k}"
       done ;;
     rows)
+      local holds="" hread="" tags=() i=0
+      if [[ "${1:-}" == --holds ]]; then holds="${2-}"; hread=1; shift 2 || shift $#; fi
       [[ $# -gt 0 ]] || return 0
-      local holds tags=() i=0
-      holds="$(protected_holds)"
+      [[ -n "${hread}" ]] || holds="$(protected_holds)"
       while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "$@")
       for f in "$@"; do
         slug="${f##*/}"; slug="${slug%.md}"
@@ -3237,7 +3185,7 @@ next_bridge_reads() {
         while IFS= read -r line; do printf 'row\t%s\n' "${line}"; done < <(merge_rows "${f}" "${slug}" "${holds}" "${tags[i]-}")
         i=$((i + 1))
       done ;;
-    *) die "_next-reads: takes step, report <name>..., holds <slug>... or rows <file>..., not '${kind}'" ;;
+    *) die "_next-reads: takes step, red, report <name>..., fields <name>..., stop <name> <pane>, between <name>, queued <name>..., records <label>..., costs <file>..., holds <slug>... or rows [--holds <holds>] <file>..., not '${kind}'" ;;
   esac
 }
 
@@ -4384,7 +4332,7 @@ watch_scope() {
 # repo_slug <name> — the repo's owner/name, from its own origin: repos on one board need not share an
 # owner. Under next the read of a repo with an origin goes through the report cache (cached_read). Prints why and fails when
 # there is no such repo or it has no GitHub origin; when the read was cut at a report's deadline
-# (report_read's 142, under next's next_reads), which says nothing of the origin, it says so and
+# (report_read's 142, under next's deadline), which says nothing of the origin, it says so and
 # returns 142.
 # The name gh gives is kept (repo_name) while that origin URL is unchanged, and a kept name is printed
 # with no read at all, so each watch poll does not ask gh again. A read that failed or was cut keeps
@@ -4447,7 +4395,7 @@ watch_repos() {
 # green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
 # checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell,
 # but a `not checked:` line naming the PR when next's ci_gate age was cut at the deadline (142).
-# With WATCH_SHARE set (watch_prs, and next_queued for next's queued: lines), ci_gate age's check-runs and
+# With WATCH_SHARE set (watch_prs, and next_bridge_queued for next's queued: lines), ci_gate age's check-runs and
 # status reads go through the poll cache, so concurrent watches and next share them. Under watch_prs
 # (WATCH_ETAG) they are conditional reads too (watch_gh).
 queued_line() {
@@ -4525,7 +4473,7 @@ queued_sent() {
 # once on stderr. A GraphQL read is never shared or conditional.
 # On the REST reads, concurrent watches share each poll's reads: the open-PR list (watch_rows), each head's check runs and
 # queued_line's ci_gate age reads go through the poll cache (the binary's _poll-cache and _ci-gate, .swarm/poll-cache),
-# which takes a read another watch, or next's queued: lines (next_queued), made under WATCH_SHARE seconds
+# which takes a read another watch, or next's queued: lines (next_bridge_queued), made under WATCH_SHARE seconds
 # ago, and keeps a read only when it succeeded. WATCH_SHARE is one second under a poll (WATCH_POLL,
 # scaled as nap: 59 s), so a lone watch never reads its own; 0 (a scaled poll under 2 s) is off. A
 # shared read can be up to that old, so a change can take a poll longer to be seen. The mergeable read
@@ -5057,7 +5005,7 @@ stacked_lines() {
 }
 
 # status [--all] — one summary for the user: first a No agent section with each started story no
-# agent works on (no_agent_lines, from status's own herdr list, which next_step then takes; a failed
+# agent works on (no_agent_lines, from status's own herdr list, which next's step then takes (next_lines); a failed
 # step-up labelled; a no-review: line, for a PR whose review agent never started or went, as wait
 # --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
 # builds whose parent moved or merged (stacked_lines; no section when there are none), what is
@@ -5106,7 +5054,7 @@ status_report() {
     echo "No agent: not checked; it needs herdr's agent list, so run status inside a herdr pane"
   elif agents=$(herdr agent list 2>/dev/null); then
     if noagent="$(no_agent_from "${agents}")"; then
-      # shellcheck disable=SC2034 # next_step (board.sh) reads it
+      # shellcheck disable=SC2034 # next_lines (board.sh) hands them to next's step, which then reads none of its own
       NO_AGENT_NOW="${noagent}"
       noagent="$(sed -e 's/^no-agent: //' -e 's/^step-up failed: \([^,]*\),/\1 (step-up failed),/' <<< "${noagent}")"
       [[ -z "${noagent}" ]] || printf 'No agent\n  %s\n\n' "${noagent//$'\n'/$'\n'  }"
@@ -5116,9 +5064,6 @@ status_report() {
   else
     agents=""; echo "No agent: not checked; herdr gave no agent list"
   fi
-  # next_step, at the end, takes these lines rather than asking herdr and ps again.
-  # shellcheck disable=SC2034 # next_step (board.sh) reads it
-  NO_AGENT_SET=1
   status_time no-agent
   if [[ -z "${agents}" ]]; then
     if [[ "${HERDR_ENV:-}" == 1 ]]; then echo "Agents: herdr gave no agent list, so their states are not available"

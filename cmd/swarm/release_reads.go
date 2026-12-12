@@ -66,6 +66,9 @@ type releaseReads struct {
 	fm                      frontmatter.Reader
 	home, project, reposDir string
 	snap                    map[releaseReadsSnapKey]string
+	// ghDir, when not nil, is the patch gate's cache folder in place of SWARM_GH_CACHE: bash's
+	// GH_CACHE, as next reads the gates in-process with no release_reader to export it.
+	ghDir *string
 }
 
 var _ release.Reads = releaseReads{}
@@ -288,7 +291,7 @@ func releaseReadsPySpace(c rune) bool {
 // off. ghcache reads the folder and the fresh run itself (ghcache.Root and ghcache.Fresh), from the
 // variables release_reader exports.
 func (r releaseReads) NonFixGet(key release.NonFixKey) (string, bool) {
-	got, ok := ghcache.Cache{Store: r.store}.GetNonFix(releaseReadsNonFix(key))
+	got, ok := ghcache.Cache{Store: r.store, Dir: r.ghDir}.GetNonFix(releaseReadsNonFix(key))
 	if !ok {
 		return "", false
 	}
@@ -298,7 +301,7 @@ func (r releaseReads) NonFixGet(key release.NonFixKey) (string, bool) {
 // NonFixPut is what bash's `non_fix_cache put ... <<< "<answer>"` did: PutNonFix with the newline <<<
 // adds, which it takes off again. It is best effort, as bash's `|| true` made the put.
 func (r releaseReads) NonFixPut(key release.NonFixKey, answer string) {
-	ghcache.Cache{Store: r.store}.PutNonFix(releaseReadsNonFix(key), []byte(answer+"\n"))
+	ghcache.Cache{Store: r.store, Dir: r.ghDir}.PutNonFix(releaseReadsNonFix(key), []byte(answer+"\n"))
 }
 
 // releaseReadsNonFix is key as ghcache names the same answer.

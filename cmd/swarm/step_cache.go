@@ -12,10 +12,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
-// stepCacheWorkForm is the bash form that works next's step out: bin/swarm.sh's _step-work arm, which
-// runs next_step.
-const stepCacheWorkForm = "step-work"
-
 // stepCacheEnvNames names the settings of the caller's environment that change next's step: inside herdr
 // or not, which herdr, and the PATH its herdr, gh and git come from.
 var stepCacheEnvNames = []string{"HERDR_ENV", "HERDR_SOCKET_PATH", "PATH"}
@@ -24,14 +20,15 @@ var stepCacheEnvNames = []string{"HERDR_ENV", "HERDR_SOCKET_PATH", "PATH"}
 const stepCacheSwarmPrefix = "SWARM_"
 
 func init() {
-	// bin/swarm.sh's _step arm ran next_step in bash; the entry shares its answer between callers.
+	// bin/swarm.sh's _step arm ran next_step in bash; the entry works it out in Go (nextStepWork) and
+	// shares its answer between callers.
 	register("_step", entry{needsFrame: true, run: stepCache})
 }
 
 // stepCache is the _step entry: next's step, without the gh calls next_report adds, as
 // hooks/lead-stop.sh's Go form and /epic and /hld read it. It prints what next.StepCache's Step gives
 // and exits with its code: the kept answer of a run that ended under next.StepCacheTTL ago on the same
-// board, else what the bash form _step-work printed, waiting first for a run another caller has
+// board, else what nextStepWork prints, waiting first for a run another caller has
 // working. A stale lock it breaks gets one line on stderr. With any argument it exits exitUsage with
 // one line.
 func stepCache(c *call) int {
@@ -73,11 +70,12 @@ func (c *call) stepCacheEnv() []string {
 	return env
 }
 
-// stepCacheWork runs the bash form _step-work, its stdout kept to be shared, and gives what it
-// printed and its exit code.
+// stepCacheWork is nextStepWork, its stdout kept to be shared: what it printed and its exit code.
 func (c *call) stepCacheWork() ([]byte, int) {
 	var out bytes.Buffer
-	code := c.swarm(&out, "_"+stepCacheWorkForm)
+	sub := *c
+	sub.stdout = &out
+	code := nextStepWork(&sub)
 	return out.Bytes(), code
 }
 

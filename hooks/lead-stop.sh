@@ -19,7 +19,7 @@
 # hook's stdin itself, and the hook starts no python3. In an agent's session (SWARM_AGENT or
 # SWARM_GH_CALLER, lead_project's first rule) it exits before it reads anything.
 # The binary decides as this hook did up to v0.40.0. It reads next's step with
-# `swarm.sh _step`, next_step alone: next adds gh calls (conductors_queued) for lines past the first.
+# `swarm.sh _step`, next's step alone: next adds gh calls (its queued: lines) for lines past the first.
 # When the step is plan-epic, plan-hld, hld, story, resume, collect or conduct and has not started,
 # it prints a block decision naming the line; any other step allows the stop. collect is the lead's
 # own step, so it always blocks. hld has started once its finish board-PR worktree,
@@ -35,7 +35,7 @@
 # report lists the slug under `not started:`. stop_hook_active (the turn was blocked once already)
 # allows the stop, so a lead with a reason not to act says so and stops. The whole decision runs
 # within 45 seconds (times SWARM_SLEEP_SCALE, as make test sets it; 1 at least), under hooks.json's
-# 60: next_step alone takes up to half a minute on a busy board, so nothing runs it twice.
+# 60: next's step alone takes up to half a minute on a busy board, so nothing runs it twice.
 # Every verdict after the step was read is one events.tsv line, `lead-stop <step> blocked|allowed`, its
 # outcome's tail role=lead and version= the plugin's; the checkout the tests run from (SWARM_FORBID_PROJECT), or a worktree of it, gets none.
 # Any error (no swarm.sh, no herdr, a lookup that fails, the deadline) allows the stop, with nothing
