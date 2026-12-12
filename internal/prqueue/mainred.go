@@ -1,8 +1,9 @@
 package prqueue
 
 // mainred.go is bin/lib/lifecycle.sh's main_red_lines, rule for rule: the lead queue's `main-red:`
-// lines, one per red base, each with the exit that fix-main-<short sha> stands at. Nothing runs it
-// yet. It reads LEAD_BASES, LEAD_FIXES and the board through the store, never gh.
+// lines, one per red base, each with the exit that fix-main-<short sha> stands at. The binary's
+// _main-red-lines entry runs it (cmd/swarm/lead_lines.go), and bash's main_red_lines runs that. It
+// reads LEAD_BASES, LEAD_FIXES and the board through the store, never gh.
 //
 // red_mains' rows and main_red's pick are data the caller passes in, read before the entry starts, as
 // bash reads them before its loop. ci_data is a func the caller gives.

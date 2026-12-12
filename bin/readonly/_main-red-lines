@@ -1,0 +1,1 @@
+_main-red-lines writes nothing: it reads the lead's files and the board, and asks _lead-reads ci-data, which writes nothing
