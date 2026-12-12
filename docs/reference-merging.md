@@ -304,6 +304,8 @@ completed as success, skipped or neutral, and every commit status a success.
 Merge also checks the PR's expected workflows, as `swarm.sh wait-pr` does (§ Commands): each workflow that a `pull_request` into the base runs with the PR's files needs a `pull_request` run on the head that finished green.
 An expected workflow with no run on the head yet counts as pending, so a head with one fast green check is refused as not green, naming the workflow: `the head <sha> is not green: <path> (no run on <sha>)`.
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
+A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
+When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -1686,6 +1688,9 @@ An expected workflow that has not started counts as pending, as `<path> (no run 
 If that newest run finished as anything but success, skipped or neutral, the head is red.
 A `push` run of the same workflow does not count.
 A workflow whose triggers it cannot read is not waited on, and a line of its own names it: `not waited on: <path> (triggers not read: <why>)`.
+A workflow whose `types` hold `opened`, `reopened` or `ready_for_review` but not `synchronize` runs when a PR opens, reopens or is marked ready, and never after a push.
+It is not waited on, and when it has no `pull_request` run on the head, a line of its own names it: `not run on <sha7>: <path> (its types skip synchronize)`.
+The line does not change the wait or its exit, and wait-pr prints it once per head.
 It exits 2 when gh fails (a dropped connection, timeout or rate limit is retried first, up to 3 times in a row), at once when the PR conflicts with its base (`conflicts with <base>: merge origin/<base> in, then push`; GitHub's `UNKNOWN` on an open PR, still computing, is read again each poll, with the checks read beside it), when no check run appears within 5 minutes of the first read that found none (`SWARM_WAIT_PR_GRACE`) or an expected workflow still has no run by then (naming it), and when it is still waiting after `--timeout` seconds (30 minutes by default, `SWARM_MERGE_CI_SECONDS`), naming it; a read that hangs ends there too.
 Exit 1 always means a red check: any other failure, a bad config line included, exits 2.
 The first rate limit that comes while the budget it came from (GraphQL's for a `GraphQL:` error, else REST's) is spent is not retried that way: wait-pr prints `rate limited: GitHub's API budget resets at <time>; waiting until then`, waits until that time, moves its deadline back by the same amount, and starts its count of retries over.

@@ -208,10 +208,11 @@ func exPR(bad bool) []recorded {
 		{args: exCompare, result: answered(`{"files": ` + exFiles("src/a.go") + `}`)}}
 }
 
-// exPRWant is pr_expected's want on exPR, and exOdd its unread line for odd.yml.
+// exPRWant is pr_expected's want on exPR, exOdd its unread line for odd.yml and exSkipped its skipped.
 var (
-	exPRWant = []string{exWF + "ci.yml", exWF + "labeled.yml", exWF + "é.yml"}
-	exOdd    = exWF + "odd.yml (triggers not read: no on: key)"
+	exPRWant  = []string{exWF + "ci.yml", exWF + "labeled.yml", exWF + "é.yml"}
+	exOdd     = exWF + "odd.yml (triggers not read: no on: key)"
+	exSkipped = []string{exWF + "opened.yml"}
 )
 
 // If prExpected waited on a types list without synchronize, or on a workflow Actions disabled, head
@@ -220,10 +221,11 @@ var (
 // line for bad.yml ends with re.error's "nothing to repeat at position 0"; the Go's has glob's words.
 func TestPRExpectedWaitsOnlyOnWhatAPRHeadRuns(t *testing.T) {
 	host := &seqHost{t: t, answers: exPR(true)}
-	want, unread, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, "1"))
+	want, unread, skipped, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, "1"))
 	wantUnread := []string{exOdd, exWF + "bad.yml (triggers not read: bad filter pattern \"+x\": missing argument to repetition operator: `+`)"}
-	if err != nil || !slices.Equal(want, exPRWant) || !slices.Equal(unread, wantUnread) || len(host.calls) != 11 {
-		t.Errorf("prExpected gave %q, %q, %v after %d calls; want %q, %q after 11", want, unread, err, len(host.calls), exPRWant, wantUnread)
+	if err != nil || !slices.Equal(want, exPRWant) || !slices.Equal(unread, wantUnread) || !slices.Equal(skipped, exSkipped) || len(host.calls) != 11 {
+		t.Errorf("prExpected gave %q, %q, %q, %v after %d calls; want %q, %q, %q after 11",
+			want, unread, skipped, err, len(host.calls), exPRWant, wantUnread, exSkipped)
 	}
 }
 
@@ -258,8 +260,8 @@ func TestPRExpectedReadsTheTreeAndFilesPythonReads(t *testing.T) {
 		{"no workflows", none, "1", []string{}, 2, none[1].args},
 	} {
 		host := &seqHost{t: t, answers: c.answers}
-		want, unread, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, c.changed))
-		if err != nil || !slices.Equal(want, c.want) || len(unread) != 0 || len(host.calls) != c.calls ||
+		want, unread, skipped, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, c.changed))
+		if err != nil || !slices.Equal(want, c.want) || len(unread) != 0 || len(skipped) != 0 || len(host.calls) != c.calls ||
 			!slices.Equal(host.calls[len(host.calls)-1], c.last) {
 			t.Errorf("%s: prExpected gave %q, %q, %v after %q; want %q, [] after %d calls, the last %q",
 				c.name, want, unread, err, host.calls, c.want, c.calls, c.last)
@@ -268,58 +270,129 @@ func TestPRExpectedReadsTheTreeAndFilesPythonReads(t *testing.T) {
 }
 
 // pyMemo is the memo python3's head_expected wrote for exPR(false) through json.dump, é as its \u
-// escape.
-const pyMemo = `[[".github/workflows/ci.yml", ".github/workflows/labeled.yml", ".github/workflows/\u00e9.yml"], ` +
-	`[".github/workflows/odd.yml (triggers not read: no on: key)"]]`
+// escape. Python knew no skipped list, so it has two lists; exMemo is the Go's, which adds skipped.
+const (
+	pyMemo = `[[".github/workflows/ci.yml", ".github/workflows/labeled.yml", ".github/workflows/\u00e9.yml"], ` +
+		`[".github/workflows/odd.yml (triggers not read: no on: key)"]]`
+	exMemo = `[[".github/workflows/ci.yml", ".github/workflows/labeled.yml", ".github/workflows/\u00e9.yml"], ` +
+		`[".github/workflows/odd.yml (triggers not read: no on: key)"], [".github/workflows/opened.yml"]]`
+)
 
 // exHeadRun is what one headWant run gave, with its count of gh calls and its store's log.
 type exHeadRun struct {
-	want, unread []string
-	err          error
-	calls        int
-	log          []string
+	want, unread, skipped []string
+	err                   error
+	calls                 int
+	log                   []string
 }
 
 // exHead runs headWant on args, gh answering from answers, through a spy on the real store.
 func exHead(t *testing.T, answers []recorded, args ...string) exHeadRun {
 	host := &seqHost{t: t, answers: answers}
 	st := &spyStore{}
-	want, unread, err := hostCalls{host}.headWant(t.Context(), st, headCall{repo: "o/r", sha: wfSHA, args: args})
-	return exHeadRun{want, unread, err, len(host.calls), st.log}
+	want, unread, skipped, err := hostCalls{host}.headWant(t.Context(), st, headCall{repo: "o/r", sha: wfSHA, args: args})
+	return exHeadRun{want, unread, skipped, err, len(host.calls), st.log}
 }
 
 // fresh reports whether r is exPR(false)'s answer, read from GitHub in 10 calls, with log as its
 // store's writes.
 func (r exHeadRun) fresh(log ...string) bool {
-	return r.err == nil && slices.Equal(r.want, exPRWant) && slices.Equal(r.unread, []string{exOdd}) && r.calls == 10 &&
-		slices.Equal(r.log, log)
+	return r.err == nil && slices.Equal(r.want, exPRWant) && slices.Equal(r.unread, []string{exOdd}) &&
+		slices.Equal(r.skipped, exSkipped) && r.calls == 10 && slices.Equal(r.log, log)
 }
 
-// If headWant wrote the memo in other bytes than json.dump's, a Python head would not read a Go
-// memo, or the reverse, while the switch runs both; if it read the workflows again past a memo, a wait
-// would spend its reads; if it took an unreadable memo, it would wait on nothing. Each goes red.
+// If headWant wrote the memo in other bytes than json.dump's, or dropped its skipped list, a later read
+// of the memo would lose the not-run line; if it could not read a two-list memo, Python's, it would
+// read the workflows again; if it read them again past a memo, a wait would spend its reads; if it
+// took an unreadable memo, it would wait on nothing. Each goes red.
 func TestHeadWantKeepsTheMemoAsPythonDoes(t *testing.T) {
 	memo := filepath.Join(t.TempDir(), "memo")
 	for _, c := range []struct{ name, content string }{
 		{"an empty memo, as mktemp leaves it", ""}, {"a truncated one", `[["a"`}, {"one not UTF-8", "[[\"\xff\"], []]"},
 		{"one of [5, 6], which Python unpacks", "[5, 6]"}, {"one of [[5], []], which Python takes", "[[5], []]"},
-		{"one of three lists", "[[], [], []]"},
+		{"one of four lists", "[[], [], [], []]"}, {"one whose third list holds no strings", "[[], [], [5]]"},
 	} {
 		if err := os.WriteFile(memo, []byte(c.content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		r := exHead(t, exPR(false), "main", "12", "1", memo)
-		if data, _ := os.ReadFile(memo); !r.fresh("write "+memo) || string(data) != pyMemo {
+		if data, _ := os.ReadFile(memo); !r.fresh("write "+memo) || string(data) != exMemo {
 			t.Errorf("%s: headWant gave %+v, memo %q; want %q, [%q] after 10 calls, one write, memo %q",
-				c.name, r, data, exPRWant, exOdd, pyMemo)
+				c.name, r, data, exPRWant, exOdd, exMemo)
 		}
 	}
-	if err := os.WriteFile(memo, []byte(pyMemo), 0o600); err != nil {
-		t.Fatal(err)
+	for _, c := range []struct {
+		memo    string
+		skipped []string
+	}{{pyMemo, []string{}}, {exMemo, exSkipped}} {
+		if err := os.WriteFile(memo, []byte(c.memo), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r := exHead(t, nil, "main", "12", "1", memo)
+		if r.err != nil || !slices.Equal(r.want, exPRWant) || !slices.Equal(r.unread, []string{exOdd}) ||
+			!slices.Equal(r.skipped, c.skipped) || r.calls != 0 || len(r.log) != 0 {
+			t.Errorf("the memo %s gave %+v; want %q, [%q], %q with no call and no write", c.memo, r, exPRWant, exOdd, c.skipped)
+		}
 	}
-	r := exHead(t, nil, "main", "12", "1", memo)
-	if r.err != nil || !slices.Equal(r.want, exPRWant) || !slices.Equal(r.unread, []string{exOdd}) || r.calls != 0 || len(r.log) != 0 {
-		t.Errorf("a memo Python wrote gave %+v; want %q, [%q] with no call and no write", r, exPRWant, exOdd)
+}
+
+// exSkipAnswers is a head's workflows, one per text, named w0.yml, w1.yml and on, with no merge ref,
+// none disabled and one file changed; with no texts, its workflows folder is missing.
+func exSkipAnswers(texts ...string) []recorded {
+	names := make([]string, len(texts))
+	for i := range texts {
+		names[i] = "w" + strconv.Itoa(i) + ".yml"
+	}
+	if len(texts) == 0 {
+		return []recorded{exMissing, {args: exListing(wfSHA).args, result: failed(1, "HTTP 404: Not Found")}}
+	}
+	answers := []recorded{exMissing, exListing(wfSHA, names...)}
+	for i, text := range texts {
+		answers = append(answers, exRaw(wfSHA, names[i], text))
+	}
+	return append(answers, recorded{args: exWorkflows, result: answered(`{"total_count": 0, "workflows": []}`)},
+		recorded{args: exCompare, result: answered(`{"files": ` + exFiles("src/a.go") + `}`)})
+}
+
+// exSkipRuns is sha's workflow runs: a green pull_request run of each of paths.
+func exSkipRuns(paths ...string) recorded {
+	items := make([]string, len(paths))
+	for i, p := range paths {
+		items[i] = `{"id": ` + strconv.Itoa(i+1) + `, "path": "` + p + `", "event": "pull_request", "head_sha": "` + wfSHA +
+			`", "status": "completed", "conclusion": "success"}`
+	}
+	return recorded{args: hdRuns, result: answered(`{"total_count": ` + strconv.Itoa(len(paths)) + `, "workflow_runs": [` + strings.Join(items, ", ") + `]}`)}
+}
+
+// If headExpected left a workflow whose types skip synchronize out with no word, a review would pass a
+// later head that workflow never checked; if it named one that ran on the head (a PR's first head), or
+// one that holds synchronize, or spoke or read runs where no workflow skips, it would cry wolf or spend
+// reads. If the line changed the wait, a head would wait on a run that never comes. Each goes red: the
+// want is the notes, red and waiting lines, and the gh calls.
+func TestHeadExpectedNamesAWorkflowWhoseTypesSkipALaterHead(t *testing.T) {
+	const opened, sync = "on:\n  pull_request:\n    types: [opened, reopened]\n", "on:\n  pull_request:\n    types: [opened, synchronize]\n"
+	notRun := "not run on abc1234: " + exWF + "w0.yml (its types skip synchronize)"
+	pending := []string{exWF + "w1.yml (no run on abc1234)"}
+	for _, c := range []struct {
+		name        string
+		answers     []recorded
+		notes, wait []string
+		calls       int
+	}{
+		{"types [opened] on a later head", append(exSkipAnswers(opened), exSkipRuns()), []string{notRun}, nil, 6},
+		{"types [opened] on the head it ran on", append(exSkipAnswers(opened), exSkipRuns(exWF+"w0.yml")), nil, nil, 6},
+		{"types [opened] beside a workflow it waits on", append(exSkipAnswers(opened, sync), exSkipRuns()), []string{notRun}, pending, 7},
+		{"types with synchronize", append(exSkipAnswers(sync), exSkipRuns()), nil, []string{exWF + "w0.yml (no run on abc1234)"}, 6},
+		{"types [closed], which never checks a head", exSkipAnswers("on:\n  pull_request:\n    types: [closed]\n"), nil, nil, 5},
+		{"a workflow with no types", append(exSkipAnswers("on: pull_request\n"), exSkipRuns()), nil, []string{exWF + "w0.yml (no run on abc1234)"}, 6},
+		{"no workflows", exSkipAnswers(), nil, nil, 2},
+	} {
+		host := &seqHost{t: t, answers: c.answers}
+		red, wait, notes, err := hostCalls{host}.headExpected(t.Context(), &spyStore{}, headCall{repo: "o/r", sha: wfSHA, args: []string{"main", "12", "1"}})
+		if err != nil || len(red) != 0 || !slices.Equal(wait, c.wait) || !slices.Equal(notes, c.notes) || len(host.calls) != c.calls {
+			t.Errorf("%s: headExpected gave %q, %q, %q, %v after %d calls; want no red, %q, %q after %d",
+				c.name, red, wait, notes, err, len(host.calls), c.wait, c.notes, c.calls)
+		}
 	}
 }
 
@@ -376,7 +449,7 @@ func TestExpectedPathsAreStrings(t *testing.T) {
 			"the PR's files hold a path that is not a string: 5"},
 	} {
 		host := &seqHost{t: t, answers: c.answers}
-		want, _, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, "1"))
+		want, _, _, err := hostCalls{host}.prExpected(t.Context(), exCall(wfSHA, "1"))
 		if err == nil || isErr(err) || err.Error() != c.want {
 			t.Errorf("%s that is not a string gave %q, %v; want the error %q, not an Err", c.name, want, err, c.want)
 		}

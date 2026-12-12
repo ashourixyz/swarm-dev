@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -39,6 +40,13 @@ const typesKey = "types"
 // headTypes are the activity types a PR head's pull_request run has: a PR's first head is opened,
 // a later one synchronize. A types filter that lacks either is not waited on.
 var headTypes = []string{"opened", "synchronize"}
+
+// expectedStartTypes are the activity types that start a run on a PR's head with no push: a types
+// filter that holds one of them and no synchronize checks a first head and never a later one.
+var expectedStartTypes = []string{"opened", "reopened", "ready_for_review"}
+
+// expectedSkipNote ends each workflow a not-run line names: its types filter has no synchronize.
+const expectedSkipNote = " (its types skip synchronize)"
 
 // missingRef is the HTTP status of a merge ref GitHub has not made, anywhere in gh's Err, as Python's
 // re.search has it.
@@ -206,48 +214,53 @@ func (h hostCalls) inactive(ctx context.Context, repo string) (map[string]bool, 
 // prExpected is the Python ci_gate's pr_expected: the workflows at prTree that a pull_request into c.base,
 // with PR n's files at head c.sha, runs and whose activity types hold both headTypes, and a line
 // "<path> (triggers not read: <why>)" for each the trigger reader or glob does not read, which is
-// not waited on. Only when there is a workflow does it read inactive, leave out each workflow Actions
+// not waited on. skipped is the path of each workflow those filters cover whose types start a run on
+// a head but skip synchronize (expectedTrigger): it is not waited on either. Only when there is a workflow does it read inactive, leave out each workflow Actions
 // has disabled and read the PR's files: from the compare of base...sha up to compareFiles, else from
 // the PR files API.
-func (h hostCalls) prExpected(ctx context.Context, c expectCall) (want, unread []string, err error) {
+func (h hostCalls) prExpected(ctx context.Context, c expectCall) (want, unread, skipped []string, err error) {
 	tree, err := h.prTree(ctx, c.repo, c.sha, c.n)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	texts, err := h.workflows(ctx, c.repo, tree)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var files fileList
 	if len(texts) > 0 {
 		if texts, err = h.active(ctx, c.repo, texts); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		fc := filesCall{repo: c.repo, n: c.n, changed: c.changed}
 		if !below(compareFiles, c.changed) {
 			fc.base, fc.sha = c.base, c.sha
 		}
 		if files, err = h.prFileList(ctx, fc); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
-	want, unread = []string{}, []string{}
+	want, unread, skipped = []string{}, []string{}, []string{}
 	for _, w := range texts {
-		hit, err := triggered(w.text, prEvent, c.base, files)
+		hit, skips, err := expectedTrigger(w.text, prEvent, c.base, files)
 		var u *Unread
 		var bad *badPattern
 		switch {
 		case errors.As(err, &u) || errors.As(err, &bad):
 			unread = append(unread, fmt.Sprintf("%s (triggers not read: %s)", Str(w.path), err))
 		case err != nil:
-			return nil, nil, err
+			return nil, nil, nil, err
 		case hit:
 			if want, err = appendPath(want, w.path); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
+			}
+		case skips:
+			if skipped, err = appendPath(skipped, w.path); err != nil {
+				return nil, nil, nil, err
 			}
 		}
 	}
-	return want, unread, nil
+	return want, unread, skipped, nil
 }
 
 // active is texts without the workflows inactive names, as pr_expected's p not in off tests each.
@@ -273,77 +286,130 @@ func (h hostCalls) active(ctx context.Context, repo string, texts []workflowFile
 // cover them and, for a pull_request, its types hold both headTypes. It passes on onFilters' Unread
 // and covers' badPattern.
 func triggered(text, event, base string, files fileList) (bool, error) {
+	hit, _, err := expectedTrigger(text, event, base, files)
+	return hit, err
+}
+
+// expectedTrigger is triggered's answer, with skips true for a pull_request whose filters cover the
+// files and whose types hold one of expectedStartTypes but no synchronize: it runs on a PR's first
+// head, or on a reopen or a ready for review, and on no later push.
+func expectedTrigger(text, event, base string, files fileList) (hit, skips bool, err error) {
 	f, on, err := onFilters(text, event)
 	if err != nil || !on {
-		return false, err
+		return false, false, err
 	}
-	hit, err := covers(f, base, files)
+	hit, err = covers(f, base, files)
 	if err != nil || !hit || event != prEvent {
-		return hit, err
+		return hit, false, err
 	}
 	types, ok := f[typesKey]
 	if !ok {
 		types = headTypes
 	}
-	return slices.Contains(types, headTypes[0]) && slices.Contains(types, headTypes[1]), nil
+	holds := func(t string) bool { return slices.Contains(types, t) }
+	if holds(headTypes[1]) {
+		return holds(headTypes[0]), false, nil
+	}
+	return false, slices.ContainsFunc(expectedStartTypes, holds), nil
 }
 
-// headWant is head_expected's want and unread (the Python ci_gate's lines 678-686): pr_expected's answer for c.sha,
+// expectedNotRun is the line that names each workflow of skipped with no pull_request run among
+// sha's runs, "not run on <short sha>: <path> (its types skip synchronize)", joined by "; ", or ""
+// when every one ran (sha is the PR's first head) or skipped is empty.
+func expectedNotRun(skipped []string, sha string, runs []*Object) (string, error) {
+	if len(skipped) == 0 {
+		return "", nil
+	}
+	newest, err := newestPRRuns(runs)
+	if err != nil {
+		return "", err
+	}
+	var named []string
+	for _, p := range skipped {
+		if _, ran := newest[p]; !ran {
+			named = append(named, p+expectedSkipNote)
+		}
+	}
+	if len(named) == 0 {
+		return "", nil
+	}
+	return "not run on " + cutRunes(sha, shortSHA) + ": " + strings.Join(named, "; "), nil
+}
+
+// headWant is head_expected's want and unread (the Python ci_gate's lines 678-686), with prExpected's
+// skipped: prExpected's answer for c.sha,
 // taken from the memo file when one is named and holds it, and else read from GitHub and, for a memo
-// named with a path, kept there as json.dump writes [want, unread]. A memo that cannot be read, or
+// named with a path, kept there as json.dump writes [want, unread], or [want, unread, skipped] when
+// skipped names a workflow. A memo that cannot be read, or
 // that json.loads refuses (Loads refuses text that is not UTF-8, which Python's read cannot decode),
 // is read again from GitHub, as Python's except arm has it.
-// So is one json.loads reads that is not two lists of strings, where Python would go on with what
-// its unpacking gives: head_expected writes the memo, and only ever such lists. A memo nested past
+// So is one json.loads reads that is not two or three lists of strings, where Python would go on with
+// what its unpacking gives: head_expected writes the memo, and only ever such lists. A memo nested past
 // maxDepth is Python's RecursionError, and a memo that cannot be written is Python's OSError: errors
 // that are not Errs.
-func (h hostCalls) headWant(ctx context.Context, st iface.Store, c headCall) (want, unread []string, err error) {
+func (h hostCalls) headWant(ctx context.Context, st iface.Store, c headCall) (want, unread, skipped []string, err error) {
 	memo := ""
 	if len(c.args) > headMemoArg {
 		memo = c.args[headMemoArg]
-		want, unread, kept, err := readMemo(st, memo)
-		if err != nil || kept {
-			return want, unread, err
+		m, err := readMemo(st, memo)
+		if err != nil || m.kept {
+			return m.want, m.unread, m.skipped, err
 		}
 	}
 	if len(c.args) <= headChangedArg {
-		return nil, nil, errors.New(indexOut)
+		return nil, nil, nil, errors.New(indexOut)
 	}
 	changed, err := pyInt(c.args[headChangedArg])
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	want, unread, err = h.prExpected(ctx, expectCall{repo: c.repo, sha: c.sha, base: c.args[headBaseArg], n: c.args[headPRArg], changed: Int(changed)})
+	want, unread, skipped, err = h.prExpected(ctx, expectCall{repo: c.repo, sha: c.sha, base: c.args[headBaseArg], n: c.args[headPRArg], changed: Int(changed)})
 	if err != nil || memo == "" {
-		return want, unread, err
+		return want, unread, skipped, err
 	}
-	if err := st.WriteFile(memo, []byte(Dumps([]any{want, unread}))); err != nil {
-		return nil, nil, err
+	kept := []any{want, unread}
+	if len(skipped) > 0 {
+		kept = append(kept, skipped)
 	}
-	return want, unread, nil
+	if err := st.WriteFile(memo, []byte(Dumps(kept))); err != nil {
+		return nil, nil, nil, err
+	}
+	return want, unread, skipped, nil
 }
 
-// readMemo is the memo file path's [want, unread], kept true when it holds them as headWant reads
-// them. Its one error is a memo nested past maxDepth.
-func readMemo(st iface.Store, path string) (want, unread []string, kept bool, err error) {
+// expectedMemo is what readMemo read: the memo's want, unread and skipped, and kept true when it holds
+// them as headWant reads them.
+type expectedMemo struct {
+	want, unread, skipped []string
+	kept                  bool
+}
+
+// readMemo is the memo file path's [want, unread] or [want, unread, skipped]. Its one error is a memo
+// nested past maxDepth.
+func readMemo(st iface.Store, path string) (expectedMemo, error) {
 	data, err := st.ReadFile(path)
 	if err != nil {
-		return nil, nil, false, nil
+		return expectedMemo{}, nil
 	}
 	v, err := Loads(string(data))
 	switch {
 	case errors.Is(err, ErrTooDeep):
-		return nil, nil, false, err
+		return expectedMemo{}, err
 	case err != nil:
-		return nil, nil, false, nil
+		return expectedMemo{}, nil
 	}
-	pair, ok := v.([]any)
-	if !ok || len(pair) != 2 {
-		return nil, nil, false, nil
+	lists, ok := v.([]any)
+	if !ok || len(lists) < 2 || len(lists) > 3 {
+		return expectedMemo{}, nil
 	}
-	want, wantOK := strList(pair[0])
-	unread, unreadOK := strList(pair[1])
-	return want, unread, wantOK && unreadOK, nil
+	m, kept := expectedMemo{skipped: []string{}}, true
+	for i, dst := range []*[]string{&m.want, &m.unread, &m.skipped}[:len(lists)] {
+		var listOK bool
+		*dst, listOK = strList(lists[i])
+		kept = kept && listOK
+	}
+	m.kept = kept
+	return m, nil
 }
 
 // strList is v as a list of strings, and false when it is not one.

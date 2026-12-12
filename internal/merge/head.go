@@ -24,7 +24,7 @@ const (
 	headWaiting = 2
 )
 
-// notWaited starts head's second line, which names each workflow whose triggers were not read.
+// notWaited starts the note line of head's that names each workflow whose triggers were not read.
 const notWaited = "not waited on: "
 
 // headMode is the Python ci_gate's head arm, `head <owner/repo> <sha> [<base> <pr> <changed> [<memo>]]`:
@@ -32,7 +32,9 @@ const notWaited = "not waited on: "
 // and with no check red, it judges the expected workflows' runs too (headExpected). A red head is red
 // whatever has run, so the expected workflows are read only when nothing is red. It prints the red
 // and waiting lines, or the passes when there are none, joined by "; ". When a workflow's triggers
-// were not read, a second line names them: "not waited on: <workflows>". It exits headRed when a line
+// were not read, a line after them names them: "not waited on: <workflows>". When a workflow whose
+// types skip synchronize has no run on sha, a line after that names it: "not run on <short sha>:
+// <path> (its types skip synchronize)". Neither changes the exit. It exits headRed when a line
 // is red, headWaiting when one waits, else 0. The bare `head <owner/repo> <sha>` is the form
 // scripts/board-only.sh runs.
 func headMode(d Deps, repo string, args []string) (int, error) {
@@ -44,28 +46,29 @@ func headMode(d Deps, repo string, args []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var unread []string
+	var notes []string
 	if len(args) > 1 && len(v.red) == 0 {
 		var red, wait []string
-		if red, wait, unread, err = h.headExpected(ctx, d.Store, headCall{repo: repo, sha: sha, args: args[1:]}); err != nil {
+		if red, wait, notes, err = h.headExpected(ctx, d.Store, headCall{repo: repo, sha: sha, args: args[1:]}); err != nil {
 			return 0, err
 		}
 		v.red, v.wait = append(v.red, red...), append(v.wait, wait...)
 	}
-	return headVerdict(d, v, unread), nil
+	return headVerdict(d, v, notes), nil
 }
 
 // headVerdict prints head's lines for v, the red and waiting lines or else the passes, joined by
-// "; ", and, when unread names a workflow, the second line. It returns head's exit for them: headRed
-// when a line is red, headWaiting when one waits, else 0. head and poll print their verdicts by it.
-func headVerdict(d Deps, v verdict, unread []string) int {
+// "; ", then each of notes on a line of its own (headExpected's). It returns head's exit for them:
+// headRed when a line is red, headWaiting when one waits, else 0. head and poll print their verdicts
+// by it.
+func headVerdict(d Deps, v verdict, notes []string) int {
 	lines := slices.Concat(v.red, v.wait)
 	if len(lines) == 0 {
 		lines = v.ok
 	}
 	printLine(d, strings.Join(lines, "; "))
-	if len(unread) > 0 {
-		printLine(d, notWaited+strings.Join(unread, "; "))
+	for _, n := range notes {
+		printLine(d, n)
 	}
 	switch {
 	case len(v.red) > 0:
@@ -77,13 +80,18 @@ func headVerdict(d Deps, v verdict, unread []string) int {
 }
 
 // headExpected is the Python ci_gate's head_expected: head's red and waiting lines for the workflows headWant
-// expects, and the lines headWant gives for those whose triggers were not read. With none expected,
-// it reads no runs. Else it reads sha's workflow runs (shaRuns), or takes c.runs when c.runsRead is
-// set, and judges each expected workflow by its newest pull_request run (expectedRuns).
-func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall) (red, wait, unread []string, err error) {
-	want, unread, err := h.headWant(ctx, st, c)
-	if err != nil || len(want) == 0 {
-		return nil, nil, unread, err
+// expects, and the note lines to print after them: "not waited on: <lines>" for those whose triggers
+// were not read, then the not-run line (expectedNotRun) for those whose types skip synchronize. With
+// none expected or skipped, it reads no runs. Else it reads sha's workflow runs (shaRuns), or takes
+// c.runs when c.runsRead is set, and judges each expected workflow by its newest pull_request run
+// (expectedRuns).
+func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall) (red, wait, notes []string, err error) {
+	want, unread, skipped, err := h.headWant(ctx, st, c)
+	if len(unread) > 0 {
+		notes = []string{notWaited + strings.Join(unread, "; ")}
+	}
+	if err != nil || (len(want) == 0 && len(skipped) == 0) {
+		return nil, nil, notes, err
 	}
 	runs := c.runs
 	if !c.runsRead {
@@ -91,8 +99,14 @@ func (h hostCalls) headExpected(ctx context.Context, st iface.Store, c headCall)
 			return nil, nil, nil, err
 		}
 	}
-	red, wait, err = expectedRuns(want, c.sha, runs)
-	return red, wait, unread, err
+	if red, wait, err = expectedRuns(want, c.sha, runs); err != nil {
+		return nil, nil, nil, err
+	}
+	notRun, err := expectedNotRun(skipped, c.sha, runs)
+	if notRun != "" {
+		notes = append(notes, notRun)
+	}
+	return red, wait, notes, err
 }
 
 // expectedRuns judges each workflow of want, in order, by its newest pull_request run among runs
