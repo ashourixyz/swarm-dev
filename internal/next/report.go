@@ -103,6 +103,8 @@ type ReportDeps struct {
 	HerdrEnv bool
 	// Step is next_step. Its error stops next, and Report prints nothing.
 	Step func() (ReportStep, error)
+	// Prompts is PromptLines over wait --lead's queue: the prompt: lines of agents still stopped.
+	Prompts func() []string
 	// Queued is next_queued: every working conductor's queued: lines.
 	Queued func() []string
 	// Running is running_conductors: this project's conductors in herdr, a name a line.
@@ -133,8 +135,11 @@ type ReportDeps struct {
 // and written to Out in one write, whose error is dropped, so a reader that stops after the step
 // (`next | head -1`) leaves next exiting 0. The reads run in next_report's order: the step, the
 // queued lines, Seen, conduct_ready, the unlisted lines, the skipped line, the holds, then the idle
-// and bottleneck lines. It prints, a line each:
+// and bottleneck lines; the prompt: lines, which bash's next never printed, are read after the step.
+// It prints, a line each:
 //   - the step's first two lines: the step and its why;
+//   - the prompt: lines of agents wait --lead found stopped and still there (Prompts), so a lead that
+//     only runs next sees an agent waiting on a question;
 //   - after a wait step, or a no-agent step inside herdr while a conductor runs, conduct_ready's lines,
 //     and its warning when it fails (it starts conductors for ready work, so it runs after no other step);
 //   - after any other step inside herdr, ConductReview's lines and its warning when it fails: the starts
@@ -154,6 +159,7 @@ func Report(d ReportDeps) error {
 		return err
 	}
 	step := reportText(st.Lines)
+	prompts := reportText(d.Prompts())
 	queued := reportText(d.Queued())
 	Seen(d.Store, d.SeenFile, d.HerdrEnv, st)
 	start := d.ConductReady
@@ -172,6 +178,7 @@ func Report(d ReportDeps) error {
 		}
 		queued = reportJoin(started, queued)
 	}
+	queued = reportJoin(prompts, queued)
 	unlisted := reportText(d.Unlisted())
 	skipped := reportText([]string{d.Skipped()})
 	if queued != "" {
@@ -451,4 +458,194 @@ func reportSplit(step string) (string, string) {
 		return step, ""
 	}
 	return reportText(lines[:reportStepHead]), reportText(lines[reportStepHead:])
+}
+
+// The lead queue's prompt: lines, as prompt_lines (bin/lib/lifecycle.sh) writes them into wait
+// --lead's seen file: `prompt: <agent> (<kind>)[ waiting <N> min], exit: <exit>`.
+const (
+	reportPromptHead    = "prompt: "
+	reportPromptKind    = " ("
+	reportPromptKindEnd = ")"
+	reportPromptExit    = ", exit: "
+	reportPromptWaiting = " waiting "
+	reportPromptMin     = " min"
+	// reportPromptAsk is the kind of a stop on a question or a dialog, the one kind whose record
+	// keeps when it was first found, and so the one whose line names its wait.
+	reportPromptAsk = "prompt"
+	// reportPromptManual is manual mode, a state wait --lead carries while the agent works.
+	reportPromptManual = "manual"
+	// reportPromptCarry is the row key of a working agent whose last read found manual mode.
+	reportPromptCarry = "carry"
+	// reportPromptNoWork is a row key's work when no own work was found in the session log.
+	reportPromptNoWork = "-"
+	reportPromptSep    = ":"
+)
+
+// The fields of a line of wait --lead's stuck record: agent, pane, key, kind, read time and, for a
+// prompt, when the stop was first found.
+const (
+	reportStuckPane   = 1
+	reportStuckKey    = 2
+	reportStuckKind   = 3
+	reportStuckSince  = 5
+	reportStuckFields = 6
+	reportStuckMin    = 5
+)
+
+// reportSecondsPerMinute turns question_minutes into seconds.
+const reportSecondsPerMinute = 60
+
+// PromptIn is what PromptLines reads. Every field comes from a file or a read the wiring made.
+type PromptIn struct {
+	// Seen is wait --lead's queue at its last read (.swarm/lead/seen).
+	Seen []byte
+	// Stuck is wait --lead's stuck record (.swarm/lead/stuck): one line per agent it read.
+	Stuck []byte
+	// Rows is _stuck-rows' rows over this run's herdr list, `<agent>\t<pane>\t<key>` each: the agents
+	// herdr shows stopped in a pane this project opened, each keyed by its status and newest own work.
+	Rows []string
+	// Checked is true when Rows came from a herdr list that worked. With false, no line is dropped.
+	Checked bool
+	// Now is the time in epoch seconds, from internal/clock.
+	Now int64
+	// QuestionMinutes is the question_minutes setting.
+	QuestionMinutes int
+}
+
+// reportStuck is one agent's line in the stuck record.
+type reportStuck struct {
+	name, pane, key, kind, since string
+}
+
+// PromptLines is the prompt: lines next prints after the step's why: each one wait --lead's queue
+// holds, with the same text and exit, while the agent still sits at that stop. It starts no read of
+// its own: the queue and the stuck record are wait --lead's, and the rows come from the herdr list
+// next already read. With Checked, a line goes when the agent has moved on: no stuck record for it, a
+// record of another kind, no row for the record's pane (herdr shows it working or gone), or a row whose
+// newest own work is known and differs from the record's (it did work since, so it was answered; after
+// a prompt record with no work found, only work later than its first-found time counts). A
+// manual line stays while herdr lists the agent in that pane, working (a carry row) or stopped after
+// more turns, since only a pane read ends manual mode. A prompt stop the record first found
+// question_minutes or more ago reads `prompt: <agent> (prompt) waiting <N> min, exit: <exit>`, N the
+// whole periods of question_minutes it has waited, as prompt_lines words it. Without Checked every
+// queue line stays, as prompt_seen keeps them when wait --lead cannot check.
+func PromptLines(in PromptIn) []string {
+	stuck := reportStuckRecords(in.Stuck)
+	rows := map[[2]string]string{}
+	for _, r := range in.Rows {
+		if f := strings.Split(r, "\t"); len(f) == 3 {
+			rows[[2]string{f[0], f[1]}] = f[2]
+		}
+	}
+	var out []string
+	for _, l := range strings.Split(string(in.Seen), "\n") {
+		name, kind, exit, ok := reportPromptParse(l)
+		if !ok {
+			continue
+		}
+		rec, has := stuck[name]
+		if in.Checked && !reportPromptStands(rec, has, kind, rows) {
+			continue
+		}
+		if kind == reportPromptAsk {
+			l = reportPromptHead + name + reportPromptKind + kind + reportPromptKindEnd +
+				reportPromptWaited(rec, has, in.Now, in.QuestionMinutes) + reportPromptExit + exit
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// reportPromptParse is a queue line's agent, kind and exit, and true when it is a prompt: line.
+func reportPromptParse(l string) (name, kind, exit string, ok bool) {
+	rest, isPrompt := strings.CutPrefix(l, reportPromptHead)
+	head, exit, hasExit := strings.Cut(rest, reportPromptExit)
+	name, after, hasKind := strings.Cut(head, reportPromptKind)
+	kind, _, closed := strings.Cut(after, reportPromptKindEnd)
+	if !isPrompt || !hasExit || !hasKind || !closed || name == "" || strings.Contains(name, " ") {
+		return "", "", "", false
+	}
+	return name, kind, exit, true
+}
+
+// reportPromptStands is true while the agent still sits at the stop its record names: a record of the
+// line's kind and a row for its pane, whose work is the record's or unknown (-), or, for a record with
+// no work found then, work no later than when the prompt was first found. A manual line needs only the row, a
+// carry row or any other.
+func reportPromptStands(rec reportStuck, has bool, kind string, rows map[[2]string]string) bool {
+	if !has || rec.kind != kind {
+		return false
+	}
+	key, listed := rows[[2]string{rec.name, rec.pane}]
+	if !listed {
+		return false
+	}
+	// Manual mode is a state, not a stop: a turn since leaves it on, and only a pane read ends it.
+	if kind == reportPromptManual {
+		return true
+	}
+	if key == reportPromptCarry {
+		return false
+	}
+	// No own work found now (no log, or a read that failed) is no sign of work since, as for
+	// prompt_lines' new stop.
+	work, was := reportPromptWork(key), reportPromptWork(rec.key)
+	if work == reportPromptNoWork || work == was {
+		return true
+	}
+	// A prompt record with no work found when the stop was first found: only work after that is work
+	// since. The record's read time is no such mark, as a read that failed moves it too. A record of
+	// another kind keeps no such time, so any work found counts, as prompt_lines' new stop takes it.
+	return was == reportPromptNoWork && !reportPromptAfter(work, rec.since)
+}
+
+// reportPromptAfter is true unless work and since are both epoch seconds and work is no later.
+func reportPromptAfter(work, since string) bool {
+	w, werr := strconv.ParseInt(work, 10, 64)
+	s, serr := strconv.ParseInt(since, 10, 64)
+	return werr != nil || serr != nil || w > s
+}
+
+// reportPromptWork is a key's newest own work: the part after its status, or the whole key with none.
+func reportPromptWork(key string) string {
+	_, work, found := strings.Cut(key, reportPromptSep)
+	if !found {
+		return key
+	}
+	return work
+}
+
+// reportPromptWaited is ` waiting <N> min` for a prompt stop first found question_minutes or more ago,
+// N rounded down to whole periods of question_minutes, else "".
+func reportPromptWaited(rec reportStuck, has bool, now int64, minutes int) string {
+	if !has || rec.kind != reportPromptAsk || minutes <= 0 {
+		return ""
+	}
+	if rec.since == "" || strings.Trim(rec.since, "0123456789") != "" {
+		return ""
+	}
+	since, err := strconv.ParseInt(rec.since, 10, 64)
+	period := int64(minutes) * reportSecondsPerMinute
+	if err != nil || now-since < period {
+		return ""
+	}
+	return reportPromptWaiting + strconv.FormatInt((now-since)/period*int64(minutes), 10) + reportPromptMin
+}
+
+// reportStuckRecords is each agent's last line in the stuck record, by its name: the 5-field lines of
+// a kind with no first-found time, and the 6-field lines of a prompt.
+func reportStuckRecords(data []byte) map[string]reportStuck {
+	out := map[string]reportStuck{}
+	for _, l := range strings.Split(string(data), "\n") {
+		f := strings.Split(l, "\t")
+		if len(f) < reportStuckMin || len(f) > reportStuckFields {
+			continue
+		}
+		rec := reportStuck{name: f[0], pane: f[reportStuckPane], key: f[reportStuckKey], kind: f[reportStuckKind]}
+		if len(f) == reportStuckFields {
+			rec.since = f[reportStuckSince]
+		}
+		out[f[0]] = rec
+	}
+	return out
 }
