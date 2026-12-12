@@ -471,7 +471,17 @@ func prsRun(t *testing.T, c prsCase, now int64) (lines, ps []string, bounds []ti
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines = PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: c, calls: &ps, bound: &bounds},
+	// The bash these cases were recorded from read no thread: the heads pass read none open on each
+	// PR's head.
+	threads := filepath.Join(b.project, "threads")
+	var none strings.Builder
+	for _, row := range StoryPRRows(PRStories(c.prsStoriesText()), prsExpand(c.prs, now), c.prsKindsOf()) {
+		if f := strings.Fields(row); len(f) > 2 {
+			none.WriteString(f[1] + " " + f[2] + " " + threadsNone + "\n")
+		}
+	}
+	prsWrite(t, threads, none.String())
+	lines = PRLines(PRLinesInput{Store: store.Files{}, Runner: prsRunner{c: c, calls: &ps, bound: &bounds}, Threads: threads,
 		Project: b.project, PRs: b.prs, Seen: b.seen, Stories: PRStories(c.prsStoriesText()), Kinds: c.prsKindsOf(),
 		Stuck: c.stuck, QueueMinutes: queue, Now: now,
 		ReviewPass: func(slug, head string) bool {

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_test_running.sh — tests/diff_run.sh's fixtures for test_running (bin/lib/agents.sh) and
-# stuck_test_run (bin/lib/lifecycle.sh): whether a test suite runs under an agent's pane, over herdr's
+# the stuck: lines' test-run read (cmd/swarm/lead_stuck.go): whether a test suite runs under an agent's pane, over herdr's
 # process info for the pane and one ps read. A base tree runs panes.py's test_running in an inline
 # Python program; a head tree with the binary's _test-running entry (its marker under bin/ported/) runs
 # that. Each fixture answers herdr's process info with a stub and ps with a stub that prints a fixed
@@ -107,7 +107,7 @@ fx_test_running_other_pane() { tr_stall "${TR_INFO}" "${TR_OTHER}"; }
 fx_test_running_no_shell() { tr_stall '{"result":{"process_info":{}}}' "${TR_SHELL}"; }
 
 # One `swarm.sh wait --lead 0` poll: tr's PR has conflicted on its head for 90 minutes and its builder
-# sits idle, so stuck_lines asks stuck_test_run about its pane. The make test under the pane's shell is
+# sits idle, so the stuck: lines read its pane's test run. The make test under the pane's shell is
 # work, so no stuck: line, and the conflict: line stands. gh answers the PR list from a stub.
 # The story started, and the PR opened, two hours before the fixture's own clock (created).
 fx_test_running_lead() {

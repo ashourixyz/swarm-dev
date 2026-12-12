@@ -29,6 +29,7 @@ const (
 	trailersPattern     = `^` + trailerPattern + `([[:space:]]*;[[:space:]]*` + trailerPattern + `)*$`
 	variableNamePattern = `^[A-Z_][A-Z0-9_]*$`
 	loadPattern         = `^[0-9]+(\.[0-9]+)?$`
+	loginsPattern       = `^[,[:space:]]*([A-Za-z0-9-]+(\[bot\])?([,[:space:]]+[A-Za-z0-9-]+(\[bot\])?)*)?[,[:space:]]*$`
 )
 
 var (
@@ -42,6 +43,7 @@ var (
 	trailersRE     = regexp.MustCompile(trailersPattern)
 	variableNameRE = regexp.MustCompile(variableNamePattern)
 	loadRE         = regexp.MustCompile(loadPattern)
+	loginsRE       = regexp.MustCompile(loginsPattern)
 )
 
 // findingKindMax is the most characters a finding kind may have, as FINDING_KIND_MAX sets it.
@@ -241,6 +243,11 @@ func check(name, value, home string) (string, string) {
 		// A load average per core: digits with an optional fraction, not zero.
 		if value != "off" && (!loadRE.MatchString(value) || !strings.ContainsAny(value, "123456789")) {
 			return value, bad("off or a positive number such as 1.5, a load average per core")
+		}
+	case "bot_logins":
+		// GitHub logins, a bot's with its [bot], separated by commas or blanks.
+		if !loginsRE.MatchString(value) {
+			return value, bad("logins separated by commas, such as qa-reviewer,ci-bot")
 		}
 	case "agent_env":
 		// Reserved names are refused outside load_config, once they are known.

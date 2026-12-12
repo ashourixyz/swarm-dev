@@ -48,6 +48,12 @@ case "$1 $2" in
   "repo view") [ ! -e "${FX}/repo.fail" ] || exit 1; echo o/r ;;
   "pr list") cat "${FX}/prs.json" 2>/dev/null || echo '[]' ;;
   api*) case "$*" in
+          # A PR's review threads (the heads pass's read): ${FX}/threads.<n>, else ${FX}/threads, else none
+          # open, at the PR's head.
+          *reviewThreads*) n=""; for a in "$@"; do case "${a}" in number=*) n="${a#number=}" ;; esac; done
+                           cat "${FX}/threads.${n}" 2>/dev/null || cat "${FX}/threads" 2>/dev/null \
+                             || printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' \
+                                  "$(cat "${FX}/head.${n}" 2>/dev/null || cat "${FX}/head")" ;;
           *check-runs*) sha="${path#*/commits/}"; sha="${sha%%/*}"
                         cat "${FX}/${sha}.checks" 2>/dev/null || cat "${FX}/checks" ;;
           */status*) sha="${path#*/commits/}"; sha="${sha%%/*}"

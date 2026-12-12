@@ -12,6 +12,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/merge"
+	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 // The files under testdata/review/. record.sh says what each holds, and writes the two expected files
@@ -50,6 +51,9 @@ const (
 	reviewTestVerdicts = "heads"
 	reviewTestHeld     = "held"
 	reviewTestMerges   = "merges"
+	reviewTestThreads  = "threads"
+	// reviewTestThreadsHead is the head the no-thread reader gives every PR.
+	reviewTestThreadsHead = "0000000000000000000000000000000000000001"
 )
 
 // reviewTestAt is a case's @<n>.
@@ -238,6 +242,9 @@ func reviewTestDeps(t *testing.T, dir string, answers map[string]headsTestAnswer
 		Holds:       func() (string, error) { return reviewTestHolds(t, held, entries, false), nil },
 		Seen:        filepath.Join(dir, reviewTestSeen),
 		Verdicts:    filepath.Join(dir, reviewTestVerdicts),
+		// The bash these cases were recorded from read no thread: every PR has none open.
+		Threads:     func(string) (review.Threads, error) { return review.Threads{Head: reviewTestThreadsHead}, nil },
+		ThreadsFile: filepath.Join(dir, reviewTestThreads),
 	}
 }
 
@@ -376,7 +383,7 @@ func reviewTestLeft(t *testing.T, dir string) string {
 	var left []string
 	for _, e := range entries {
 		switch e.Name() {
-		case reviewTestSeen, reviewTestGreen, reviewTestVerdicts, reviewTestHeld:
+		case reviewTestSeen, reviewTestGreen, reviewTestVerdicts, reviewTestHeld, reviewTestThreads:
 		default:
 			left = append(left, e.Name())
 		}

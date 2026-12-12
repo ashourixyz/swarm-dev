@@ -541,6 +541,10 @@ load_config() {
         # A load average per core: digits with an optional fraction, not zero. awk compares it (load_hold).
         [[ "${value}" == off || ( "${value}" =~ ^[0-9]+(\.[0-9]+)?$ && "${value}" == *[1-9]* ) ]] \
           || die "${where}: max_load must be off or a positive number such as 1.5, a load average per core, not '${value}'" ;;
+      bot_logins)
+        # GitHub logins, a bot's with its [bot], separated by commas or blanks (review.ParseBots splits them).
+        [[ "${value}" =~ ^[,[:space:]]*([A-Za-z0-9-]+(\[bot\])?([,[:space:]]+[A-Za-z0-9-]+(\[bot\])?)*)?[,[:space:]]*$ ]] \
+          || die "${where}: bot_logins must be logins separated by commas, such as qa-reviewer,ci-bot, not '${value}'" ;;
       agent_env)
         # Reserved names are refused once agents.sh, which defines them, is loaded (reserved_env).
         read -r -a words <<< "${value}"   # read, not a bare word list, so a * is never globbed
@@ -897,7 +901,7 @@ dispatch() {
 # doctor writes nothing: it reads files and runs version and login probes.
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
 # _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
-# _test-running is the binary's helper entry that test_running and stuck_test_run run: it reads ps and writes nothing.
+# _test-running is the binary's helper entry that test_running runs: it reads ps and writes nothing.
 # _sign-blocked is the binary's helper entry that sign_blocked runs: it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
