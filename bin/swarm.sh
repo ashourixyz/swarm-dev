@@ -541,6 +541,10 @@ load_config() {
         # A load average per core: digits with an optional fraction, not zero. awk compares it (load_hold).
         [[ "${value}" == off || ( "${value}" =~ ^[0-9]+(\.[0-9]+)?$ && "${value}" == *[1-9]* ) ]] \
           || die "${where}: max_load must be off or a positive number such as 1.5, a load average per core, not '${value}'" ;;
+      bot_logins)
+        # GitHub logins, a bot's with its [bot], separated by commas or blanks (review.ParseBots splits them).
+        [[ "${value}" =~ ^[,[:space:]]*([A-Za-z0-9-]+(\[bot\])?([,[:space:]]+[A-Za-z0-9-]+(\[bot\])?)*)?[,[:space:]]*$ ]] \
+          || die "${where}: bot_logins must be logins separated by commas, such as qa-reviewer,ci-bot, not '${value}'" ;;
       agent_env)
         # Reserved names are refused once agents.sh, which defines them, is loaded (reserved_env).
         read -r -a words <<< "${value}"   # read, not a bare word list, so a * is never globbed

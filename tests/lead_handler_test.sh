@@ -34,6 +34,8 @@ case "$*" in
   # The heads pass's read of a PR's head (gh pr view --json headRefOid,state,baseRefName,changedFiles) gets its fields.
   "pr view"*baseRefName*) read -r _ || true; echo "${H} OPEN main 1" ;;
   "pr view"*) read -r _ || true; echo "${H}" ;;
+  # The heads pass's read of a PR's review threads: none open, at the head.
+  "api graphql "*reviewThreads*) printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${H}" ;;
   *check-runs*) echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"success","html_url":"u"}]}' ;;
   *status*) echo '{"total_count":0,"statuses":[]}' ;;
   # No merge ref (a 422) and no .github/workflows at the head (a 404): ci_gate head waits on no pull_request workflow.

@@ -174,6 +174,8 @@ func StoryPRRows(stories []PRStory, prs, kinds string) []string {
 // story's findings file is <Project>/.swarm/reviews/<slug>.md. Stuck is STUCK_PRS, the PR URLs
 // stuck_lines named this poll. QueueMinutes is the queue_minutes setting and Now the poll's time, in
 // Unix seconds. ReviewPass is review_pass <slug> <head>, and ReviewItems lead_review_items' lines.
+// Threads is the file the last heads pass wrote with PRThreads, which says whether a PR has an open
+// review-bot thread at its head.
 type PRLinesInput struct {
 	Store        iface.Store
 	Runner       iface.AgentRunner
@@ -186,6 +188,7 @@ type PRLinesInput struct {
 	Now          int64
 	ReviewPass   func(slug, head string) bool
 	ReviewItems  func() string
+	Threads      string
 }
 
 // prsPoll is one PRLines call: its input, LEAD_SEEN's lines and the reads made once a line is due.
@@ -208,7 +211,9 @@ type prsPoll struct {
 // file's mtime and the PR's opening are QueueMinutes or more ago, gives `unmerged: <slug> <PR URL>,
 // exit: swarm.sh merge --head <sha> <PR URL>`; when that file lists findings (FindingsOpen) the exit
 // is `triage .swarm/reviews/<slug>.md, then swarm.sh merge --head <sha> <PR URL> once every finding
-// is declined`. There is no unmerged: line for a PR a review item's merge: line names, or one a ps
+// is declined`. Unless the threads file says a read at that head found no open review-bot thread, the
+// exit asks first that each open thread it names be fixed or answered and resolved, or, with no read
+// at that head, that they be read (threadsStep), and its merge waits until none is open. There is no unmerged: line for a PR a review item's merge: line names, or one a ps
 // line of a swarm.sh merge names. The items and ps are read once, at the first PR due a line. A ps
 // read that fails keeps the PR's unmerged: line from LEAD_SEEN: a list not read says nothing about a
 // running merge.
@@ -286,8 +291,14 @@ func (p *prsPoll) unmerged(slug, url, head, opened string) ([]string, bool) {
 		return nil, false
 	}
 	exit := "swarm.sh merge --head " + head + " " + url
-	if FindingsOpen(p.in.Store, file) {
+	step := threadsStep(p.in.Store, p.in.Threads, url, head)
+	switch {
+	case FindingsOpen(p.in.Store, file) && step != "":
+		exit = "triage " + prsReviews + slug + ".md, " + step + ", then " + exit + " once every finding is declined and " + threadsNoneOpen
+	case FindingsOpen(p.in.Store, file):
 		exit = "triage " + prsReviews + slug + ".md, then swarm.sh merge --head " + head + " " + url + " once every finding is declined"
+	case step != "":
+		exit = step + ", then " + exit + " once " + threadsNoneOpen
 	}
 	return []string{prsUnmerged + " " + slug + " " + url + ", exit: " + exit}, true
 }

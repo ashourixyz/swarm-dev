@@ -32,6 +32,7 @@ var codeSample = map[string]string{
 	"usage_warn_percent":     "80",
 	"wake_action_floor":      "25",
 	"max_load":               "1.5",
+	"bot_logins":             "qa-reviewer, ci[bot]",
 }
 
 var codeRefused = map[string]string{
@@ -49,6 +50,7 @@ var codeRefused = map[string]string{
 	"usage_warn_percent":     "101",
 	"wake_action_floor":      "on",
 	"max_load":               "0.0",
+	"bot_logins":             "qa reviewer!",
 }
 
 // sample is a value name's check passes, and a value it refuses, or false for a code key with no

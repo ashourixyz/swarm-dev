@@ -3,8 +3,9 @@
 # names no codex-review and has the PR body say `codex: off (review bot)`. codex-review prints
 # `codex skipped: off`, exits 0 and starts no codex, for a story or none (a planning pass's, or a call by
 # hand). The review agent's brief triages the review bot from both comment stores, after a wait for
-# the bot's review bounded by codex_minutes, which is run here as written. With codex on, set or not, both
-# briefs keep the codex loop. codex, gh and sleep are stubs on PATH.
+# the bot's review bounded by codex_minutes, which the binary's _bot-review runs (internal/review's
+# BotWait, whose Go tests time it). With codex on, set or not, both briefs keep the codex loop, and
+# both end the round's last gate with the PR's open review-bot threads. codex is a stub on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -100,62 +101,16 @@ check "it reads both comment stores, triages each bot comment as a finding from 
 check "its wait for the bot's review is bounded by codex_minutes, and with none it goes on and hands over no review bot review on the head" "yes|yes|yes" \
   "$(has "First wait for a bot's review of ${HEAD_SHA}, for at most 7 minutes (\`codex_minutes\`), with this one command in the background (Bash run_in_background)" "${f_off}")|$(has "On that line, go on without a review, and pass the line on, as your review's second line and in your reply" "${f_off}")|$(has "when no bot review of ${HEAD_SHA} came in time, its second is \`no review bot review on ${HEAD_SHA}\`." "${f_off}")"
 
-# The wait as the brief gives it, run with a gh that answers from reviews.json through the brief's own jq
-# filter, on a fake clock: date prints it, sleep moves it on and returns at once, and a slow gh moves it
-# on by the seconds in the file slow per read. It must end at once on a bot's review of the head, and
-# only once codex_minutes have passed (7 minutes, a read every 30 s: 14) on a human's review or a bot's
-# of another head, slow reads counting against them and no sleep running past the end. If the filter,
-# the bound, the clock, the sleep's cap or the last line changes, this goes red.
-# shellcheck disable=SC2016 # the backquotes are the brief's own
-wait_cmd="$(grep -E '^`r=""; ' <<< "${r_off}" | sed 's/^`//; s/`$//' || true)"
-check "the brief gives the wait as one command on its own line" "1" "$(grep -c . <<< "${wait_cmd}" || true)"
-WBIN="${ROOT}/wbin"; mkdir -p "${WBIN}"
-CLOCK="${ROOT}/clock"
-cat > "${WBIN}/gh" <<EOF
-#!/bin/sh
-echo "\$*" >> "${ROOT}/gh-calls"
-[ ! -e "${ROOT}/slow" ] || echo \$((\$(cat "${CLOCK}") + \$(cat "${ROOT}/slow"))) > "${CLOCK}"
-while [ "\$#" -gt 0 ] && [ "\$1" != --jq ]; do shift; done
-jq -r "\$2" "${ROOT}/reviews.json"
-# With the file fail, every read fails after it printed what it read, as a paginated read can.
-[ ! -e "${ROOT}/fail" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
-EOF
-printf '#!/bin/sh\ncat "%s"\n' "${CLOCK}" > "${WBIN}/date"
-# shellcheck disable=SC2016 # the stub's own $1, expanded when it runs
-printf '#!/bin/sh\necho $(($(cat "%s") + $1)) > "%s"\n' "${CLOCK}" "${CLOCK}" > "${WBIN}/sleep"
-chmod +x "${WBIN}/gh" "${WBIN}/date" "${WBIN}/sleep"
-# bot_wait <reviews JSON> — the wait's stdout, the gh calls it made and the seconds on the clock when it
-# ended, as <output>|<calls>|<seconds>.
-bot_wait() {
-  printf '%s\n' "$1" > "${ROOT}/reviews.json"; rm -f "${ROOT}/gh-calls"; echo 1000000 > "${CLOCK}"
-  # Its answer is on stdout; gh's error lines go to stderr, kept apart in wait-err.
-  local o; o="$(PATH="${WBIN}:${PATH}" bash -c "${wait_cmd}" 2> "${ROOT}/wait-err")" || o="exit $?: ${o} $(cat "${ROOT}/wait-err")"
-  local n=0; [[ ! -f "${ROOT}/gh-calls" ]] || n="$(wc -l < "${ROOT}/gh-calls" | tr -d ' ')"
-  printf '%s|%s|%s' "${o}" "${n}" "$(($(cat "${CLOCK}") - 1000000))"
-}
-OTHER='[{"user":{"login":"ann","type":"User"},"commit_id":"'"${HEAD_SHA}"'"},{"user":{"login":"rbot[bot]","type":"Bot"},"commit_id":"fedcba"}]'
-check "a human's review of the head, or a bot's of another head, is no bot review: it reads 14 times in 7 minutes, then says so" \
-  "no review bot review on ${HEAD_SHA}|14|420" "$(bot_wait "${OTHER}")"
-ON_HEAD="${OTHER%]},{\"user\":{\"login\":\"rbot[bot]\",\"type\":\"Bot\"},\"commit_id\":\"${HEAD_SHA}\"}]"
-check "a bot's review of the head ends the wait at its first poll, naming the bot" "bot review on ${HEAD_SHA}: rbot[bot]|1|0" \
-  "$(bot_wait "${ON_HEAD}")"
-echo 10 > "${ROOT}/slow"
-check "reads of 10 s count against codex_minutes, and the last sleep stops at the end: 11 reads, ending at 420 s" \
-  "no review bot review on ${HEAD_SHA}|11|420" "$(bot_wait "${OTHER}")"
-echo 200 > "${ROOT}/slow"
-check "reads of 200 s: two reads, then no review, only the read still running at the end taking it past" \
-  "no review bot review on ${HEAD_SHA}|2|430" "$(bot_wait "${OTHER}")"
-rm -f "${ROOT}/slow"
-# A failed read is no answer, even when it printed a bot's review before it failed. If the wait took a
-# GitHub outage for no review, the round would pass with the bot's findings unread, and this goes red.
-touch "${ROOT}/fail"
-check "every read failing is no review: it says it could not read the reviews, not that no bot reviewed" \
-  "could not read the reviews of ${HEAD_SHA}|14|420" "$(bot_wait "${OTHER}")"
-check "a failed read's output is dropped, so a bot's review it printed is no review" \
-  "could not read the reviews of ${HEAD_SHA}|14|420" "$(bot_wait "${ON_HEAD}")"
-rm -f "${ROOT}/fail"
+# The wait is the binary's (internal/review's BotWait; its Go tests time it on a fake clock). If the brief
+# gave the old shell loop, or a command that names another PR or head, the agent would wait on nothing.
+check "the brief gives the wait as one command on its own line: _bot-review on the PR and its head" "1|yes" \
+  "$(grep -cxF "\`${SW} _bot-review ${PR} ${HEAD_SHA}\`" <<< "${r_off}" || true)|$(lacks 'r=""; ok=""' "${r_off}")"
+# A review bot's inline thread left open is a point nobody answered. With codex on, nothing else reads a
+# bot's comments, so if either brief lost the threads step, a pass could come with one open: red here.
+check "with codex on or off, the round's last gate ends with the PR's open review-bot threads, resolved once logged" "yes|yes|yes" \
+  "$(has "run \`${SW} _review-threads ${PR}\`." "$(flat "${r_default}")")|$(has "run \`${SW} _review-threads ${PR}\`." "${f_off}")|$(has "\`${SW} _review-threads --resolve ${PR} <id> <that file>\`" "${f_off}")"
 check "the brief stops on a second failed wait, and on a comment store that cannot be read twice" "yes|yes" \
-  "$(has "It prints \`could not read the reviews of ${HEAD_SHA}\` when every read of GitHub failed, which is no answer: run it once more, and on a second such line stop with that line as the why, as above." "${f_off}")|$(has "When one of these reads fails, run it once more: a second failure leaves the bots' findings unread, so stop with \`stopped: could not read the bots' comments: <gh's last line>\`, as above." "${f_off}")"
+  "$(has "It prints \`could not read the reviews of ${HEAD_SHA}\` and exits 1 when every read of GitHub failed, which is no answer: run it once more, and on a second such line stop with that line as the why, as above." "${f_off}")|$(has "When one of these reads fails, run it once more: a second failure leaves the bots' findings unread, so stop with \`stopped: could not read the bots' comments: <gh's last line>\`, as above." "${f_off}")"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

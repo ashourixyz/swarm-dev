@@ -201,6 +201,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh codex-review` is unchanged: its `codex exec review` never searches (reference-building.md § Building).
   A value other than `live` or `off` is refused, naming the file and line
 - `fallback_reviewer` (default empty): a model such as `sonnet`. When codex reports a usage limit, or a rate limit that its one retry did not clear (or left no time to retry), or cannot reach its provider, or times out, `codex-review` starts a review agent on it in codex's place (role `review-fallback`), waits for its findings and prints them in codex's form. Empty keeps `codex skipped: usage limit` (or `rate limit`, `unreachable` or `timed out after <N> min`). § Building has the details
+- `bot_logins` (default empty): logins, separated by commas, that count as a review bot beside GitHub's bot accounts and logins ending `[bot]`, such as a machine user a team runs its reviews from.
+  A review pass, and `wait --lead`'s `merge:` and `unmerged:` lines, wait while a thread a bot opened on the PR is unresolved (reference-building.md § Review bots' threads).
+  A value that is not logins (letters, digits and `-`, a bot's with its `[bot]`) separated by commas or blanks is refused, naming the file and line
 - `lead` (default `off`): nothing reads it since the terminal dashboard was deleted. A config that sets it still loads, with no warning, until a release removes the key.
 - `merge_admin` (default `off`): `on`: `swarm.sh merge` passes `--admin` to `gh pr merge`, so it merges in a repo whose ruleset requires an approving review, which no agent can give.
   It does so only after the checks it always makes: the head is green, no `costs: money` hold applies, the `--board` or `--release` scope holds, and the head is the one `--head` names, or adds to it only git's own clean merges of the base ([reference-merging.md § Merging](reference-merging.md#merging), Held for dropped base lines).
