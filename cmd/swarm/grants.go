@@ -72,13 +72,14 @@ func grantsRun(c *call, host iface.CodeHost, repo iface.Repo) int {
 }
 
 // grantsHLD is grants' HLD over arg, or "" for none, and else "" and the line it dies with. A PR URL
-// (one that starts https://) is under readerPRHLDFind's HLD, unpinned. Any other name is its story or
+// (one that starts https://) is under readerPRHLDFind's HLD, unpinned, and its reason for none is
+// dropped, so grants prints none for it as before. Any other name is its story or
 // epic file (readerItemFilePath), under hld.ItemHLD's HLD. A slug with neither, whose HLD file
 // hld/<slug>.md is on the board, is that HLD when its status is agreed, and none otherwise: a story or
 // epic of the name wins. readerItemFilePath's slug test is the HLD's too, so the two stay in step.
 func grantsHLD(c *call, host iface.CodeHost, repo iface.Repo, arg string) (string, string) {
 	if strings.HasPrefix(arg, grantsPRPrefix) {
-		h, err := readerPRHLDFind(c, host, repo, arg, "", "")
+		h, _, err := readerPRHLDFind(c, host, repo, arg, "", "")
 		if err != nil {
 			return "", err.Error()
 		}
