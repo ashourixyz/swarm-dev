@@ -34,6 +34,7 @@ const (
 	boardStateDir   = ".swarm/board-state"   // where a story's or epic's board-state file lives
 	boardDirKey     = "board_dir"            // the config key naming the board
 	boardMergeKey   = "merge"                // the config key the waits read a review's entry by
+	boardCostsOnKey = "merge_costs"          // the config key that lifts a money story's review wait
 	boardDirDefault = "docs"                 // the board with no board_dir set
 	boardHome       = "HOME"                 // the variable ~ expands from
 	boardStories    = "stories"
@@ -60,8 +61,18 @@ type Board struct {
 	project string
 	dir     string
 	merge   string
+	costsOn string
 	texts   map[string]boardText
 }
+
+// BoardCosts is what CostsMoney reads for a story's costs.
+type BoardCosts int
+
+const (
+	BoardCostsNone    BoardCosts = iota // no costs: value, none in any case, or an epic
+	BoardCostsMoney                     // any other value, read from the story's text
+	BoardCostsUnknown                   // a story neither the board nor git has
+)
 
 // boardText is one cached StoryText answer: ok is false where Python's story_text gives None.
 type boardText struct {
@@ -89,6 +100,7 @@ func NewBoard(st iface.Store, repo iface.Repo, events string, getenv func(string
 		project: project,
 		dir:     boardJoin(project, boardExpandUser(dir, getenv(boardHome))),
 		merge:   cfg[boardMergeKey],
+		costsOn: cfg[boardCostsOnKey],
 		texts:   map[string]boardText{},
 	}
 }
@@ -101,6 +113,10 @@ func (b *Board) Dir() string { return b.dir }
 
 // Merge is the config's merge value, as the Python's cfg.get("merge") reads it: "" when unset.
 func (b *Board) Merge() string { return b.merge }
+
+// MergeCosts is the config's merge_costs value, read as Merge reads merge: "" when unset, and a
+// later line wins.
+func (b *Board) MergeCosts() string { return b.costsOn }
 
 // boardConfigValues is each loose `key = value` line of a config file read in text mode with errors
 // ignored: a # cuts the rest of any line, the key is [a-z_]+, and space round the key, the = and the
@@ -349,17 +365,21 @@ func (b *Board) IsEpic(slug string) (bool, error) {
 
 // CostsMoney is costs_money, as board.sh's costs_value and costs_money read a story: its front
 // matter's first costs: value, with a block list's lines after it joined; comments, quotes,
-// brackets, commas, dashes and Python's \s gone; anything but empty or none, in any case, is money.
-// A story StoryText cannot read is money too (it fails closed), unless slug is an epic, whose
-// costs: is ignored.
-func (b *Board) CostsMoney(slug string) (bool, error) {
+// brackets, commas, dashes and Python's \s gone; anything but empty or none, in any case, is
+// BoardCostsMoney. A story StoryText cannot read is BoardCostsUnknown, which the waits count as
+// money whatever merge_costs says (it fails closed), unless slug is an epic, whose costs: is
+// ignored.
+func (b *Board) CostsMoney(slug string) (BoardCosts, error) {
 	text, ok, err := b.StoryText(slug)
 	if err != nil {
-		return false, err
+		return BoardCostsNone, err
 	}
 	if !ok {
 		epic, err := b.IsEpic(slug)
-		return !epic && err == nil, err
+		if err != nil || epic {
+			return BoardCostsNone, err
+		}
+		return BoardCostsUnknown, nil
 	}
 	v := strings.Map(func(r rune) rune {
 		if boardSpace(r) || strings.ContainsRune(`[]"',-`, r) {
@@ -369,7 +389,10 @@ func (b *Board) CostsMoney(slug string) (bool, error) {
 	}, boardCosts(boardFront(text)))
 	// No code point but N, O and E lowers to a string of n, o and e (python3 3.14.7, every code
 	// point), so an ASCII fold is Python's lower() here.
-	return v != "" && !strings.EqualFold(v, boardNone), nil
+	if v == "" || strings.EqualFold(v, boardNone) {
+		return BoardCostsNone, nil
+	}
+	return BoardCostsMoney, nil
 }
 
 // boardCosts is the costs value the Python's loop builds: the first costs: line's value up to a #,
