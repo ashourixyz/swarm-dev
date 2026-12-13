@@ -3669,7 +3669,7 @@ main_red_run() {
 # (upgrade_holder) it reads nothing, as resend_pass. lead_wake runs it after resend_pass, inside that
 # pass's read budget (LEAD_READ_DEADLINE: no read starts past it; RESEND_HERDR_WAIT seconds a read),
 # and takes a pane resend_pass read this poll from LEAD_READS, never reading it twice; a pane
-# resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
+# resend_pass failed to read is not read again. .swarm/lead/stuck keeps each agent's key (herdr's status and
 # the time of the newest own-work entry in its Claude session log, found by report.Logs.SessionLog and
 # read by sessiontail.LastWork, - with no log or no such entry; a write to the log that is no
 # work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
@@ -3714,7 +3714,6 @@ main_red_run() {
 # CO_WRITER_ROLES: the roles of agents that talk with the user in their own pane (/hld, /epic): their
 # questions are the user's to answer there, never the lead's to pass on.
 CO_WRITER_ROLES="hld epic"
-LEAD_STUCK="${LEAD_DIR}/stuck"
 LEAD_READS=""; LEAD_READ_DEADLINE=""
 # prompt_wanted — true when the poll's herdr list may hold a pane this project opened (own_panes) whose
 # agent is blocked, idle or done: one awk over the list's text, an object to a record, with no python.
@@ -3777,7 +3776,7 @@ OUTAGE_RESUME_MSG="wait --lead: your last turn ended on a network error, as the 
 # wait_lead_resume <agent> <stop> <sum> [<kind>] — prompt_lines' resume of <agent>, whose turn ended on Claude
 # Code's "API Error: Your computer went to sleep mid-response" (its sleep kind), or on a network error
 # once the network answers (<kind> outage), <stop> the time of its
-# newest own work (its LEAD_STUCK key past the status) and <sum> the pane read's sleep_sum: write
+# newest own work (its .swarm/lead/stuck key past the status) and <sum> the pane read's sleep_sum: write
 # SLEEP_RESUME_MSG (OUTAGE_RESUME_MSG for an outage) and the time to LEAD_RESUME/<agent>.md and run
 # `swarm.sh tell <agent> resume` with it, detached, as review_restart runs its start, so the poll never
 # waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
@@ -4389,7 +4388,7 @@ lead_wake() {
   # One read budget and one read per pane for resend_pass and prompt_lines. The reads sit in
   # .swarm/lead/reads, emptied at each poll's start and end, never in TMPDIR. lead_lock stops an earlier
   # run's bash, but not a $(prompt_lines) it had started: that subshell runs to its end (up to the read
-  # budget), writing into the reads directory and over LEAD_SEEN and LEAD_STUCK after the new run has, so
+  # budget), writing into the reads directory and over LEAD_SEEN and .swarm/lead/stuck after the new run has, so
   # a stop it moves out of LEAD_SEEN can wake the lead a second time. Each poll empties the directory first.
   LEAD_READ_DEADLINE=$((SECONDS + RESEND_PASS_WAIT))
   LEAD_READS="${LEAD_DIR}/reads"; rm -rf "${LEAD_READS}"; mkdir -p "${LEAD_READS}" 2>/dev/null || LEAD_READS=""

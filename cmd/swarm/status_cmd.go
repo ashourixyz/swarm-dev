@@ -16,13 +16,14 @@ package main
 // file, the skip file and the sessions file), and every read runs under the context the catch gives
 // (call.ctx). A TERM, HUP or INT cancels it, so each read in flight is killed and each later one fails at
 // once; once the entry returns, the catch removes the files and exits 128+N, as report_cleanup's EXIT
-// trap ended bash's status. SIGPIPE is ignored, so a reader that stops early leaves the report to run
+// trap ended bash's status. When next's step cannot be worked out, the report stops there and the
+// entry exits 1, as bash's status_report died under set -e (statusWire.next). SIGPIPE is ignored, so a reader that stops early leaves the report to run
 // to its end and its cleanup. From the signal on, the report prints nothing more (statusMuted): the lines
 // its cancelled reads would still give say what no read found. bin/lib/binary.sh's binary_run relays
 // the signal from swarm.sh to the binary (BINARY_RELAY_ENTRIES), which would otherwise never get it.
 //
-// It exits 0 once the report is printed, 1 when the report's deadline cannot start, and exitUsage when
-// it is not given its three arguments.
+// It exits 0 once the report is printed, 1 when the report's deadline cannot start or next's step cannot
+// be worked out, and exitUsage when it is not given its three arguments.
 
 import (
 	"context"
@@ -66,10 +67,16 @@ func statusRun(c *call, catch statusCatch, exit func(int)) int {
 	ctx, stop := catch(context.Background(), s.remove, exit)
 	defer stop()
 	c.ctx = ctx // before the report starts: next's wire takes its copy of the call then
+	shown, halt := context.WithCancel(ctx)
+	defer halt()
+	s.halt = halt
 	d := s.deps()
-	d.Out, d.Err = statusMuted{ctx: ctx, w: c.stdout}, statusMuted{ctx: ctx, w: c.stderr}
+	d.Out, d.Err = statusMuted{ctx: shown, w: c.stdout}, statusMuted{ctx: shown, w: c.stderr}
 	if err := status.Report(d); err != nil {
 		return c.die(1, err.Error())
+	}
+	if s.stepErr != nil {
+		return 1 // the step's warning said why
 	}
 	return 0
 }
@@ -87,7 +94,8 @@ func statusArgsIn(args []string) (statusIn, error) {
 }
 
 // statusMuted writes to w until ctx ends, then takes each write and drops it: once a signal has
-// cancelled the report's reads, what they give is not what status read, so none of it is printed.
+// cancelled the report's reads, what they give is not what status read, so none of it is printed; and
+// once next's step could not be worked out, the report has stopped, as bash's did.
 type statusMuted struct {
 	ctx context.Context
 	w   io.Writer

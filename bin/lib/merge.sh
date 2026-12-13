@@ -3945,6 +3945,7 @@ release_confirmed() {
 # rules (bin/lib/binary.sh), kept apart from its download: --list runs, it has exactly one sha256
 # checksums line and at least one asset line, and every name matches BINARY_NAME_RE. Else it prints
 # why, naming build.sh, and fails. It reads no network.
+# shellcheck disable=SC2128,SC2178,SC2179 # names is this function's own string: shellcheck takes it for another function's local array of that name
 release_files() {
   local build="${SWARM_HOME}/scripts/build.sh" list kind f2 f3 names="" n_asset=0 n_sums=0 bad=""
   [[ -f "${build}" ]] || { echo "${build} is missing"; return 1; }

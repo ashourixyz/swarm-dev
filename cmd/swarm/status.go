@@ -80,7 +80,8 @@ var errStatusEnded = errors.New("the report was ended before it started")
 // statusWire is one status run: the call, what status was given, next's wire once the report starts,
 // herdr's agent list's file and claude agents' listing file (each "" until read, and when the read
 // failed). mu guards w, the two file names and removed, which remove reads from the signal catch's
-// goroutine.
+// goroutine. stepErr is next's step that could not be worked out, and halt, when the entry sets it,
+// stops what the report prints from there on.
 type statusWire struct {
 	c        *call
 	in       statusIn
@@ -89,6 +90,8 @@ type statusWire struct {
 	agents   string
 	sessions string
 	removed  bool
+	stepErr  error
+	halt     func()
 }
 
 // statusDeps is internal/status.Report's Deps for one status run over c. The reads run through the wire
@@ -359,18 +362,30 @@ func (s *statusWire) questions(agents string) string {
 }
 
 // next is next_lines, handed the no-agent lines status read, so the step reads no herdr list and no ps
-// of its own. A step that fails says why on stderr, after the lines worked out before it.
+// of its own. A step that fails says why on stderr and ends the report there, as bash's status_report
+// ended under set -e when next_lines failed: it gives no lines, halt stops the printing (so no Next
+// section shows with no step in it), the idle check and the bottleneck line do not run, and the entry
+// exits 1.
 func (s *statusWire) next(noAgent string) string {
 	lines, err := s.w.linesGiven(nextLines(noAgent))
 	s.w.flush()
 	if err != nil {
 		s.w.warnNow(nextWarnHead + "next: the step could not be worked out: " + err.Error())
+		s.stepErr = err
+		if s.halt != nil {
+			s.halt()
+		}
+		return ""
 	}
 	return strings.Join(lines, "\n")
 }
 
 // idle is idle_warned given the step: the idle: lines, or the check's warning on stderr and an error.
+// After a step that could not be worked out it checks nothing.
 func (s *statusWire) idle(step string) (string, error) {
+	if s.stepErr != nil {
+		return "", nil
+	}
 	lines, warning := s.w.idle().IdleWarned("", step)
 	s.w.flush()
 	if warning != nil {
@@ -380,7 +395,11 @@ func (s *statusWire) idle(step string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-// bottleneck is lead_bottleneck given the step and the idle lines, over the run's one agent list.
+// bottleneck is lead_bottleneck given the step and the idle lines, over the run's one agent list, and
+// nothing after a step that could not be worked out.
 func (s *statusWire) bottleneck(step, idle, _ string) string {
+	if s.stepErr != nil {
+		return ""
+	}
 	return strings.Join(s.w.bottleneck(step, nextLines(idle)), "\n")
 }

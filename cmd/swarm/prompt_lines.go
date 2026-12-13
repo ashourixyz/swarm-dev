@@ -65,7 +65,7 @@ const (
 	promptLinesBusyUnread = 2
 )
 
-// The .swarm/lead files the prompt: lines keep: LEAD_STUCK, LEAD_SEEN and LEAD_MANUAL.
+// The .swarm/lead files the prompt: lines keep: stuck, and bash's LEAD_SEEN and LEAD_MANUAL.
 const (
 	promptLinesLeadDir = "/.swarm/lead"
 	promptLinesStuck   = promptLinesLeadDir + "/stuck"

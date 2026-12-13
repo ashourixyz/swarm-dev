@@ -164,3 +164,36 @@ func TestStatusCmdBridgeCancel(t *testing.T) {
 		t.Errorf("the read within started in its own group (pid %d) outlived the cancel", pid)
 	}
 }
+
+// If status goes on past a next step it could not work out, it prints a Next section with no step in it,
+// which reads as nothing to do, runs the idle check, and exits 0, where bash's status stopped there under
+// set -e with exit 1: this goes red.
+func TestStatusCmdStepFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file whatever its mode")
+	}
+	fx := statusTestSetup(t, false, "120")
+	// The fixture's one story, which next's step reads first.
+	locked := fx.proj + "/docs/stories/s1.md"
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o644) })
+	var out, errs bytes.Buffer
+	checkout, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &call{args: []string{"", noAgentTestAsks, "3"}, stdin: strings.NewReader(""), stdout: &out, stderr: &errs,
+		store: store.Files{}, frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
+			agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
+			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
+			claudeProjects: fx.root + "/claude/projects"}}
+	code := statusRun(c, (&statusCmdCatch{}).catch, func(int) {})
+	if code != 1 || strings.Contains(out.String(), "\nNext\n") || !strings.Contains(errs.String(), "the step could not be worked out") {
+		t.Errorf("status with an unreadable story exited %d, printed\n%s\nstderr\n%s\nwant exit 1, no Next section, and the step's warning", code, out.String(), errs.String())
+	}
+	if strings.Contains(errs.String(), "idle check failed") {
+		t.Errorf("status ran the idle check after the step failed: %s", errs.String())
+	}
+}

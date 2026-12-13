@@ -9,6 +9,8 @@
 # lines (`_next-reads red`, pane-check and upgrade-status, and `_lead-reads claude-agents`), and fails
 # any other with a line on stderr. So the run starts no swarm.sh of the tree's own: what it starts is
 # the binary's. FX_EXPECT is the Next section's step line, so a run that stops before its body is red.
+# It names no FX_CALLS, as next's body fixtures name none: a tree whose binary has no status entry
+# makes none of them.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -45,7 +47,6 @@ fx_status_body() {
   chmod +x "${ROOT}/herdr-stub"
   FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV+=(HERDR_ENV=1 HERDR_PANE_ID=w:me)
-  FX_CALLS=("herdr agent list" "herdr agent read w:1")
   FX_CMD=("${bin}" status "" "${STATUS_BODY_ASKS}" "${STATUS_BODY_STARTS}")
   FX_EXPECT="  story a"
 }
