@@ -832,7 +832,6 @@ dispatch() {
     drop)   drop_story "${1:-}" "${*:2}" ;;
     dialog) dialog_answered "${1:-}" "${2:-}" ;;
     plan-unasked) plan_unasked "$@" ;;
-    swarms) [[ $# -eq 0 ]] || die "swarms: takes no arguments (swarm.sh swarms)"; swarms ;;
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;

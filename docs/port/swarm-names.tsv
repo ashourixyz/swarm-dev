@@ -89,7 +89,6 @@ SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh
 SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
-SWARM_RECORD	handoff	bin/lib/agents.sh
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
 SWARM_REMOVE_WAIT	setting	bin/lib/board.sh
@@ -106,7 +105,6 @@ SWARM_RESUME	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh hooks/agent-state.sh
 SWARM_REWORK_SINCE	handoff	cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go internal/outcomes/report.go internal/outcomesjoin/join.go
 SWARM_ROWS	handoff	cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh
-SWARM_SEP	handoff	bin/lib/agents.sh
 SWARM_SESSIONS	handoff	bin/lib/merge.sh cmd/swarm/panes_env.go
 SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/lead-stop.sh internal/clock/clock.go internal/leadstop/verdict.go
 SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
