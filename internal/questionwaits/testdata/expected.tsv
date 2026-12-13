@@ -1,0 +1,16 @@
+at-limit	  question: bob waiting 5 min, exit: the user answers it in pane w:1
+co-writer	
+empty-stuck	
+no-agents	
+no-stuck	
+not-json	
+not-own	
+other-pane	
+past-limit	  question: bob waiting 11 min, exit: the user answers it in pane w:1
+rows-mix	  question: bob waiting 25 min, exit: the user answers it in pane w:1
+same-work	  question: bob waiting 11 min, exit: the user answers it in pane w:1
+seen-exit	  question: bob waiting 11 min, exit: approve it in pane w:1, exit: twice\n  question: amy waiting 21 min, exit: the user answers it in pane w:2
+two	  question: bob waiting 11 min, exit: the user answers it in pane w:1\n  question: amy waiting 66 min, exit: the user answers it in pane w:2
+under-limit	
+worked-since	
+working	
