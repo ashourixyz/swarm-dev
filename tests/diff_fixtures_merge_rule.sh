@@ -40,9 +40,11 @@ fx_merge_rule_init_origin() {
 
 # merge_rule_bin — the tree's binary, as its swarm.sh finds it under diff_run.sh, which passes make
 # test's SWARMDEV_BIN on only for a tree with no .git (PASS_BIN): that one, else the one binary_path
-# builds from the tree. Run in the fixture's build, which keeps the real programs.
+# builds from the tree. A tree with no bin/lib/binary.sh (v0.31.2, the stage run's) has no binary: it
+# prints nothing. Run in the fixture's build, which keeps the real programs.
 merge_rule_bin() {
   local drop=()
+  [[ -f "${TREE}/bin/lib/binary.sh" ]] || return 0
   [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
   # shellcheck disable=SC2016 # the inner bash expands $1
   env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"
