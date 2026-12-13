@@ -1121,6 +1121,38 @@ grep -q "^   - ${NF_IDLE}" "${nf_docs}/commands/swarm.md" || got+=" swarm.md has
 if [[ -z "${got}" ]]; then echo "ok   reference-lead.md and swarm.md each name the idle conductor line as its own item"
 else echo "FAIL${got}"; fails=$((fails + 1)); fi
 
+# The no-wait: line. A lead whose wait --lead is gone hears so from next once its seen file and its
+# own pane's newest event are both older than the window. (a) a lost loop: stale seen, no wait --lead,
+# no recent event from the caller's pane, prints the line; (b) a normal tick after a long turn: the
+# same, with a recent event from the caller's pane (a merge's main-ci line), prints none; (c) a live
+# process whose command is swarm.sh wait --lead, in this test's own group, prints none.
+nw_dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+mkdir -p "${nw_dir}/docs/stories" "${nw_dir}/.swarm/lead" "${nw_dir}/stub"
+echo "# Stories" > "${nw_dir}/docs/stories/README.md"
+( cd "${nw_dir}" && git init -q )
+printf '\n' > "${nw_dir}/.swarm/lead/seen"; touch -t 202001010000 "${nw_dir}/.swarm/lead/seen"
+printf '2020-01-01T00:00:00Z\tmerge\ts\tw:nw\tok\n' > "${nw_dir}/.swarm/events.tsv"
+NW_GLOB="no-wait: no swarm.sh wait --lead has run for * min, exit: swarm.sh wait --lead, in the background"
+nw_run() { out="$(cd "${nw_dir}" && HERDR_PANE_ID=w:nw env -u HERDR_ENV bash "${SWARM}" next 2>/dev/null)" || true; }
+# shellcheck disable=SC2053 # NW_GLOB is a glob
+nw_line() { [[ "${out##*$'\n'}" == ${NW_GLOB} ]]; }
+nw_run
+if nw_line; then echo "ok   a lost loop (stale seen, no wait --lead, no recent event) prints the no-wait: line last"
+else echo "FAIL a lost loop prints no no-wait: line last: ${out}"; fails=$((fails + 1)); fi
+printf '%s\tmain-ci\ts\tw:nw\tgreen\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${nw_dir}/.swarm/events.tsv"
+nw_run
+if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a tick after a long turn (a recent event from the caller's pane) prints no no-wait: line"
+else echo "FAIL a tick after a long turn: ${out}"; fails=$((fails + 1)); fi
+printf '2020-01-01T00:00:00Z\tmerge\ts\tw:nw\tok\n' > "${nw_dir}/.swarm/events.tsv"
+printf 'while :; do sleep 1; done\n' > "${nw_dir}/stub/swarm.sh"
+bash "${nw_dir}/stub/swarm.sh" wait --lead & nw_pid=$!
+echo "${nw_pid}" > "${nw_dir}/.swarm/lead/pid"
+nw_run
+kill "${nw_pid}" 2>/dev/null || true; wait "${nw_pid}" 2>/dev/null || true
+if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a running swarm.sh wait --lead prints no no-wait: line"
+else echo "FAIL a running swarm.sh wait --lead: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${nw_dir}"
+
 # Every step recorded above has an arm in commands/swarm.md: an arm line that starts
 # '   - `<step>' followed by a space or a backtick. A step with none is one the lead's loop cannot act on.
 # The one-off cases that keep only next's why line, or its stdout with its exit status, record nothing.
