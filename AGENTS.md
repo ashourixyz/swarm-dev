@@ -313,6 +313,9 @@ Each run builds `./cmd/swarm` from the tree it runs in, once, before any test fi
 When a test starts a make test of the same tree while the run that built the binary is still going, that make test reuses the binary and builds nothing.
 
 The `speed` job (`.github/workflows/speed.yml`) runs on each PR that is not board-only.
+It times only a PR that changes code it runs: a path under `bin/`, `cmd/`, `internal/` or `hooks/`, `go.mod`, `go.sum`, `tests/speed_run.sh`, `tests/speed_list.txt`, a `tests/diff_fixtures_*.sh` file, `scripts/speed-paths.sh` or `speed.yml` itself.
+`scripts/speed-paths.sh` decides it from the paths `scripts/board-only.sh` would read, and the job skips the timing and passes on any other PR.
+A run by hand, and a PR whose paths cannot be read, are timed in full.
 It installs strace, then runs `tests/speed_run.sh --require-count` with the PR's base as tree a and the PR's merge commit as tree b.
 The merge commit is the head merged into the base, which GitHub checks out, so the run measures only the PR's own change.
 Tree a is where the merge commit meets the base branch, since the event's `base.sha` stays where the branch was when the PR opened.
