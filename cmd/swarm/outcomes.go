@@ -29,8 +29,14 @@ func init() {
 // outcomesCmd is swarm.sh outcomes [--since YYYY-MM-DD] (outcomes.Report, over the frame's logs,
 // lists, settings, gh cache and backlog conductor). It prints the rows, then the recurring block, and
 // exits 0. Every stop exits outcomesFailed with its line, after what the join made before it failed.
-// It runs gh and git from PATH, and writes nothing but .swarm/outcomes-prs.tsv and the gh cache.
+// It runs gh and git from PATH, and writes nothing but .swarm/outcomes-prs.tsv and the gh cache. It
+// reads GitHub's budget first (reportBudget), before outcomes.Report parses the arguments: a budget
+// under half, or one it cannot read, is a stop that prints no row. flow and dataset run
+// outcomes.Report itself, not this entry, so their run reads the budget once.
 func outcomesCmd(c *call) int {
+	if code, refused := reportBudget(c, gh.Host{}, "outcomes", outcomesFailed); refused {
+		return code
+	}
 	rows, block, err := outcomes.Report(outcomesIn(c, c.args))
 	if _, werr := io.WriteString(c.stdout, rows+block); werr != nil && err == nil {
 		return c.die(outcomesFailed, "outcomes: write the rows: "+werr.Error())

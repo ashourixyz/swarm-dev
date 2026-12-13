@@ -78,6 +78,8 @@
 # reads one after another, as a base from before the cache did: a kept answer's read time is in its
 # file, which no mask covers. tests/next_reads_parallel_test.sh checks the cache; a fixture of it sets
 # its own.
+# SWARMDEV_REPORT_BUDGET=off goes in there too, so flow, outcomes, dataset, optimise and retro make no
+# rate_limit call against a fixture's gh stub, which a base from before the budget check never made.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -834,6 +836,7 @@ run_one() {
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
   [[ -e "${tree}/.git" || -z "${!PASS_BIN+x}" ]] || envs+=("${PASS_BIN}=${!PASS_BIN}")
   envs+=(SWARM_LEAD_DRIVE=off SWARM_REPORT_CACHE_SECONDS=0)   # before FX_ENV, which may set them (the header says why)
+  envs+=(SWARMDEV_REPORT_BUDGET=off)   # before FX_ENV too (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")

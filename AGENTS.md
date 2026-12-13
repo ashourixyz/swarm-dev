@@ -396,6 +396,7 @@ Development rules for anyone, agent or person, working in this repository:
   `swarm.sh flow --since` from your worktree is left. Kill by PID only what names your worktree or
   a test temp dir.
   `optimise` reads gh as these do: run it once against the real repo, after `gh api rate_limit`.
+  `flow`, `outcomes`, `dataset`, `optimise` and `retro` each read GitHub's two budgets first, and refuse to run while either is under half its limit or `gh api rate_limit` cannot be read; `cmd/swarm/report_budget_test.go` holds it.
 - A stress or load run uses at most 4 CPUs in all, with `make test` at `JOBS=4` or fewer, and you
   tear every load process and container down when the check ends.
 - Prove a mutation without git. Before the PR opens, copy the file aside, break the original, then
@@ -423,6 +424,7 @@ skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
 It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
+It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `tests/env_allowlist_test.sh` holds it.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
 into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the

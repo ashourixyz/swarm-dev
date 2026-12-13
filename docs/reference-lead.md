@@ -1266,6 +1266,7 @@ A start, close or step-up that cannot read the holds stops, doing nothing.
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
+Once its arguments parse, it reads GitHub's budget before anything else, as `flow` does ([reference-logs.md § Flow and features](reference-logs.md#flow-and-features)): under half, or a read that fails, stops it with exit 1.
 It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
 A row that only reports, such as a `lead share` at or under its level, has no fix: `<n>. <kind>: <what and its numbers>.`
 A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
