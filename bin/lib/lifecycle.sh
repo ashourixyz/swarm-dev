@@ -5139,6 +5139,9 @@ upgrade_status() {
 # (upgrade_restart, waiting one round at most, upgrade_round_end), one whose session is gone is
 # skipped as closed (upgrade_closed), a busy or unknown one waits; last, each conductor whose builders
 # are all moved or left is moved (upgrade_conductor).
+# An idle review agent waits too while a swarm.sh merge of its story's PR still runs (upgrade_merging),
+# since its restart would end that merge; its mheld- file names the PR for upgrade_end.
+# The next round after the merge exits restarts it.
 # Fails while any agent waits, and when herdr's list cannot be read, so that round counts as waiting
 # rather than as one with nothing left to move. A conductor paused here that a good list no longer
 # holds is left.
@@ -5168,7 +5171,7 @@ upgrade_round() {
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${role}" != conduct && "${cur}" == old ]] || continue
     e="$(upgrade_epic "${name}" "${role}")"
-    rm -f "${UPGRADE_DIR}/rheld-${name}"
+    rm -f "${UPGRADE_DIR}/rheld-${name}" "${UPGRADE_DIR}/mheld-${name}"
     case "$(upgrade_hold "${e}" "${list}")" in
       left) upgrade_left "${name}" "$(upgrade_held_why "${e}" left)"; continue ;;
       wait) held+="${e} "; continue ;;
@@ -5179,6 +5182,10 @@ upgrade_round() {
     if [[ "${st}" != gone ]]; then
       h="$(upgrade_hold "${e}" "${list}" "$(upgrade_reviewer "${name}" "${role}")")"
       if [[ "${h}" == "review "* ]]; then echo "${h}" > "${UPGRADE_DIR}/rheld-${name}"; held+="${e} "; continue; fi
+    fi
+    if [[ "${st}" == idle ]]; then
+      h="$(upgrade_merging "${name}")"
+      if [[ -n "${h}" ]]; then echo "${h}" > "${UPGRADE_DIR}/mheld-${name}"; held+="${e} "; continue; fi
     fi
     case "${st}" in
       idle) rc=0; upgrade_restart "${name}" "${pane}" "${role}" "$2" "$(upgrade_round_end "$3")" || rc=$?
@@ -5394,7 +5401,9 @@ upgrade_end() {
     e="$(upgrade_epic "${name}" "${role}")"
     h="$(upgrade_hold "${e}" "${list}" "$(upgrade_reviewer "${name}" "${role}")")"
     [[ -n "${h}" ]] || h="$(cat "${UPGRADE_DIR}/rheld-${name}" 2>/dev/null)" || h=""   # held by it in the last round
-    if [[ -z "${h}" ]]; then upgrade_left "${name}" "still busy at the end of the wait"
+    if [[ -z "${h}" && -s "${UPGRADE_DIR}/mheld-${name}" ]]; then
+      upgrade_left "${name}" "its swarm.sh merge of $(cat "${UPGRADE_DIR}/mheld-${name}") still ran at the end of the wait"
+    elif [[ -z "${h}" ]]; then upgrade_left "${name}" "still busy at the end of the wait"
     else upgrade_left "${name}" "$(upgrade_held_why "${e}" "${h}")"; fi
   done <<< "${list}"
   while IFS=$'\t' read -r name pane role cur; do
@@ -5611,6 +5620,29 @@ upgrade_review_busy() {
     case "${st}" in idle|gone) return 1 ;; *) return 0 ;; esac
   done < "${UPGRADE_DIR}/list"
   return 1
+}
+
+# upgrade_merging <name> — the URL of the first PR of review agent <name>'s story (its prs:) that a
+# swarm.sh merge still holds, or nothing. A merge claims its PR for its pid as it starts and lets go as
+# it ends (merge_claim): the claim is .swarm/merge-waiters/<owner>/<repo>/<n>, the repo in lower case,
+# "<pid> <start> <command>", as the binary's _merge-waiter writes it. A claim holds while its pid runs.
+# A pid reused after its merge died can hold the agent too, but no longer than the run's time limit.
+# This is a small bash fix: the port-upgrade epic carries it into Go, where merge.Waiter's Waiting reads
+# the claim.
+upgrade_merging() {
+  local slug f u pid
+  slug="$(awk -F'\t' -v n="$1" '$3 == n { print $1; exit }' "${UPGRADE_DIR}/stories" 2>/dev/null)" || slug=""
+  f="${BOARD}/stories/${slug}.md"
+  [[ -n "${slug}" && -f "${f}" ]] || return 0
+  for u in $(story_prs "${f}"); do
+    [[ "${u}" =~ ^https://github[.]com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || continue
+    f="$(printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')/${BASH_REMATCH[3]}"
+    read -r pid _ 2>/dev/null < "${PROJECT_DIR}/.swarm/merge-waiters/${f}" || continue
+    [[ "${pid}" =~ ^[1-9][0-9]*$ ]] || continue
+    kill -0 "${pid}" 2>/dev/null || continue
+    echo "${u}"
+    return 0
+  done
 }
 
 # upgrade_ask <conductor> <pane> <epic> <version> — where the conductor is with its handover. The

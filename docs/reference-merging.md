@@ -1319,6 +1319,10 @@ next round, as a busy one does; a gone one is skipped as closed.
 An agent that reads unknown 5 times in a row, one read a round, over at least 5 rounds, is left at once, on a `not moved: <name> (its state read gave no answer <n> times in a row, over <s>s)` line.
 A review agent left that way holds its builder no longer.
 A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
+An idle review agent also waits while a `swarm.sh merge` of its story's PR still runs, since its restart would end that merge.
+upgrade reads this from the merge's claim on the PR and the pid in it.
+The round after the merge exits restarts the agent.
+One whose merge still runs at the time limit is left, on `<name>: left on <old>: its swarm.sh merge of <PR URL> still ran at the end of the wait`.
 A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
