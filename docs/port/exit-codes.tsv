@@ -232,9 +232,9 @@ story	0	the builder started	bin/swarm.sh:main	tests/board_state_test.sh
 story	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
 story	1	story not ready, not a code story, build exists or the start failed	bin/lib/build.sh:build_story	tests/env_allowlist_test.sh,tests/board_state_test.sh
 story	1	too many arguments or an unknown flag; says which	bin/swarm.sh:dispatch	none
-swarms	0	the swarms on this machine listed	bin/swarm.sh:main	tests/swarms_test.sh
-swarms	1	herdr gave no workspace, pane or agent list, or cut it short	bin/lib/agents.sh:swarms	tests/swarms_test.sh
-swarms	1	an argument was given; swarms takes none	bin/swarm.sh:dispatch	tests/swarms_test.sh
+swarms	0	the swarms on this machine listed	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
+swarms	1	herdr gave no workspace, pane or agent list, or cut it short, or gave one that is not JSON	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
+swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 tell	0	the findings, nudge or resume was sent, queued, or noted	bin/swarm.sh:main	tests/next_agents_test.sh
 tell	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agents.sh:tell_agent	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh

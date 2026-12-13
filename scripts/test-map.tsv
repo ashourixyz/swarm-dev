@@ -354,6 +354,9 @@ cmd/swarm/agent_where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/n
 # runs fx_where_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 cmd/swarm/where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarms' entry: swarms_test.sh drives swarm.sh swarms through it, and nopy_test.sh runs fx_swarms_body with
+# python3, awk, sed and perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/swarms*.go	tests/swarms_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's _close-cut entry and internal/closeagent's cut rule: name_cut_test.sh drives swarm.sh close through
 # them, and diff_fixtures_close_cut.sh runs them against the base. The Go row's tests are its floor, since a path
 # takes this row and not that one.
@@ -498,9 +501,10 @@ internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh 
 # internal/status, status's sections in Go, has no caller yet: CI's go-checks job runs its Go tests, which hold
 # it to the bash's recorded outputs. A story that wires a caller adds that caller's tests here.
 internal/status/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/swarms, swarm.sh swarms' rules in Go, has no caller yet: CI's go-checks job runs its Go test, which
-# replays testdata/ that agents.sh's swarms recorded. The floor is the tests that read every Go file by a glob.
-internal/swarms/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/swarms, swarm.sh swarms' rules in Go, which the swarms entry runs: CI's go-checks job runs its Go
+# test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
+# through it. The floor is the tests that read every Go file by a glob.
+internal/swarms/**	tests/swarms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The _lead-reads bridge's funcs (lead_reads.go), which nothing runs yet: their Go tests, which go-checks runs,
 # run the arm, and lead_reads_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -521,9 +525,10 @@ internal/report/reads*.go cmd/swarm/report_reads*.go	tests/next_reads_parallel_t
 # binary's _report-read entry, whose detached copy bridge.go starts; next_reads_parallel_test.sh cuts
 # a read and finds its answer kept, and repo_name_cache_test.sh reads origins through it.
 internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go	tests/next_reads_parallel_test.sh tests/repo_name_cache_test.sh tests/next_time_limit_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The herdr adapter's pane, workspace and tab lists (lists.go), which nothing runs yet: their Go tests, which
-# go-checks runs, drive each through a stub herdr. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/adapter/herdr/lists*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The herdr adapter's pane, workspace and tab lists (lists.go), which where and swarms read: their Go tests, which
+# go-checks runs, drive each through a stub herdr, and where_test.sh and swarms_test.sh drive the two commands.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+internal/adapter/herdr/lists*.go	tests/where_test.sh tests/swarms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
