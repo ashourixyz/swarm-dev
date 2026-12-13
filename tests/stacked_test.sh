@@ -220,19 +220,11 @@ check "three parents, only the third conflicting: the second is merged in and th
 # refuses the Stacked line's merge or lets the conflicting one through, and this goes red.
 check "the stacked starts record each parent merged in, and not r2, in .swarm/stack/<slug>, an earlier build's line dropped" "story/p|story/r3 story/r1|story/r1" \
   "$(cat "${p}/.swarm/stack/child" 2>&1)|$(paste -sd ' ' - < "${p}/.swarm/stack/clash" 2>&1)|$(cat "${p}/.swarm/stack/pair" 2>&1)"
-# parents_of <child> — merge.sh's stacked_parents with no mode (every parent, merged in then left out,
-# as a handover's Merge after names them) over this project's events.tsv, with the bin/lib files it
-# needs sourced in swarm.sh's order (events_tail_merge_test.sh's lib does the same). The merged-in and
-# left-out answers are read from status's Stacked lines below.
-# shellcheck disable=SC2034 # the sourced files read these
-parents_of() {
-  ( PROJECT_DIR="${p}"; SWARM_HOME="${SWARM%/bin/swarm.sh}"; BOARD="${b}"; STATE_DIR="${p}/.swarm/state"
-    for l in agents build board merge; do
-      # shellcheck source=/dev/null
-      . "${SWARM_HOME}/bin/lib/${l}.sh"
-    done
-    stacked_parents "$1" ) 2>/dev/null
-}
+# parents_of <child> — swarm.sh _stacked-parents with no mode (every parent, merged in then left out,
+# as a handover's Merge after names them) over this project's events.tsv: the entry stacked_parents
+# runs, so no bin/lib file is sourced here. The merged-in and left-out answers are read from status's
+# Stacked lines below.
+parents_of() { (cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV bash "${SWARM}" _stacked-parents "$1" 2>/dev/null); }
 # status's Stacked lines for pair and clash (stacked_status_test.sh reads the section the same way).
 # A long report deadline: on a loaded machine a gh read past the 30-second default reads as could not check.
 stacked_for() { (export SWARM_REPORT_SECONDS=300; run status || true) | awk '/^Stacked$/ { s = 1; next } s && /^  / { sub(/^  /, ""); print; next } { s = 0 }' \

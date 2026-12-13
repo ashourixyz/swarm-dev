@@ -216,6 +216,13 @@ internal/ghcache/** cmd/swarm/non_fix_cache*.go	tests/non_fix_cache_test.sh test
 # events_tail_merge_test.sh run the bash it records; the rest are the Go floor. The row names parents*.go, not the
 # package, so it maps whichever of this and the stacked lines' Go merges first.
 internal/stacked/parents*.go internal/stacked/testdata/parents/**	tests/stacked_test.sh tests/events_tail_merge_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# stacked_parents' _stacked-parents entry, which bash's stacked_parents runs: stacked_test.sh calls it through
+# swarm.sh and reads status's Stacked lines, events_tail_merge_test.sh runs stacked_parents over a plain and a
+# tailed log, stacked_status_test.sh and stacked_restack_test.sh reach it through status and a restack,
+# guard_forms_test.sh and review_handoff_gaps_test.sh through review_brief's stack note, events_test.sh checks
+# its bin/readonly/ file, and nopy_test.sh runs fx_stacked_parents_body with python3, awk, sed and perl stubbed.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/stacked_parents*.go	tests/stacked_test.sh tests/events_tail_merge_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/guard_forms_test.sh tests/review_handoff_gaps_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The wiring that fills status's Stacked reads (cmd/swarm/stacked.go's stackedDeps): nothing runs it yet, so its
 # own Go test, over stubbed gh, git and swarm.sh and a fake ssh, is what tests it, and go-checks runs it. The Go
 # row's tests are its floor.
