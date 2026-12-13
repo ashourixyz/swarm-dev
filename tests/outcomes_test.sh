@@ -373,5 +373,33 @@ check "a step-up closes the build it replaced, and the next is the same attempt"
   "$(cd "${SU}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/nobin:${PATH}" bash "${SWARM}" outcomes | tail -n +2 | cut -f2,6,13,17,23)" \
   "$(printf '%s\n' $'stepped\tsonnet\t1\t1\tstep-up:stalled' $'stepped\topus\t0\t1\t')"
 
+# A story whose PRs can no longer change is read from gh once and then from .swarm/outcomes-prs.tsv, by
+# outcomes and flow alike, whichever runs first: one off the board with no PR, one off the board with
+# no text, one on the board with status blocked and no PR, and one off the board whose PRs are all
+# merged or closed. A ready story, which may have a build whose PR is not open yet, and a story with
+# an OPEN PR are read every run. If any of the four is read from gh again, or either of the two is
+# read from the cache, this goes red.
+K="${dir}/kept"; mkdir -p "${K}/.swarm" "${K}/docs/stories" "${dir}/keptbin"; git -C "${K}" init -q
+for s in gone-none gone-done gone-open; do printf -- '---\nkind: code\nstatus: ready\n---\n' > "${K}/docs/stories/${s}.md"; done
+git -C "${K}" add -A && git -C "${K}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm stories
+git -C "${K}" rm -q docs/stories/gone-none.md docs/stories/gone-done.md docs/stories/gone-open.md
+git -C "${K}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm merged
+mkdir -p "${K}/docs/stories"
+printf -- '---\nkind: code\nstatus: ready\n---\n' > "${K}/docs/stories/ready-none.md"
+printf -- '---\nkind: code\nstatus: blocked\n---\n' > "${K}/docs/stories/blocked-none.md"
+for s in gone-none no-text blocked-none gone-done ready-none gone-open; do printf '2026-10-20\tcode\t%s\tclaude\topus\thigh\t-\n' "${s}"; done > "${K}/.swarm/agents.tsv"
+# The stub logs every call, then answers each story's pr list --head: two settled PRs, an OPEN one, or none.
+# shellcheck disable=SC2016 # the stub's own shell expands these
+printf '#!/bin/sh\necho "$*" >> "%s/kept-gh.log"\n[ "$1 $2 $3" = "pr list --head" ] || exit 1\npr() { printf "https://github.com/o/r/pull/$1\\t$2\\t2026-10-21T10:00:00Z\\t2026-10-20T10:00:00Z\\t0\\t\\t\\t2026-10-21T10:00:00Z\\t0\\n"; }\ncase "$4" in\n  story/gone-done) pr 41 MERGED; pr 42 CLOSED ;;\n  story/gone-open) pr 43 OPEN ;;\nesac\n' "${dir}" > "${dir}/keptbin/gh"
+chmod +x "${dir}/keptbin/gh"
+krun() { (cd "${K}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/keptbin:${PATH}" bash "${SWARM}" "$@" > /dev/null 2>&1) || true; }
+for pair in "outcomes outcomes" "flow outcomes" "outcomes flow"; do
+  read -r first second <<< "${pair}"
+  rm -rf "${K}/.swarm/outcomes-prs.tsv" "${K}/.swarm/gh-cache"
+  krun "${first}"; : > "${dir}/kept-gh.log"; krun "${second}"
+  check "${first} then ${second}, from an empty cache: the second run asks gh only for the ready story and the one with an OPEN PR" \
+    "$(grep -o '^pr list --head story/[a-z-]*' "${dir}/kept-gh.log" | sort)" $'pr list --head story/gone-open\npr list --head story/ready-none'
+done
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -204,6 +204,28 @@ func TestPlanHLD(t *testing.T) {
 	})
 }
 
+// planRidesRun is PlanRides over planPRFiles. It fails t when the Held breaks its rule: set exactly
+// when PlanRides gives false with no error.
+func planRidesRun(t *testing.T, b PlanBoard, plan string, view planMapView) (bool, Held, error) {
+	t.Helper()
+	ok, held, err := b.PlanRides(plan, planPRFiles, view)
+	if set := held != (Held{}); set != (!ok && err == nil) {
+		t.Errorf("PlanRides = %v, %q, %v; a Held comes exactly with false and no error", ok, held, err)
+	}
+	return ok, held, err
+}
+
+// The reasons PlanRides gives for the plan PR the cases use, its board under docs/.
+const (
+	planHeldPlanned  = "docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
+	planHeldDue      = "docs/hld/plan.md is not due a plan, as it is planned already or an epic names it"
+	planHeldTop      = "the PR changes docs/hld/plan.md above its last ## Epics"
+	planHeldLinks    = "the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
+	planHeldNotDraft = "epic docs/epics/p-two.md is not a draft at the PR's head, and docs/hld/plan.md does not grant epics"
+	planHeldGoneHLD  = "the PR's head deletes docs/hld/plan.md, a board file the PR changes"
+	planHeldGoneEpic = "the PR's head deletes docs/epics/p-two.md, a board file the PR changes"
+)
+
 // If PlanRides lets a plan PR ride its HLD when the head changes the HLD's text above ## Epics (its
 // front matter or its body), writes a planned: line that is not one exact date (none, two, a word, one
 // in the body), plans an HLD that hld_due does not say is due a plan, adds anything after ## Epics but
@@ -211,7 +233,9 @@ func TestPlanHLD(t *testing.T) {
 // too), or adds an epic that is not a draft without the epics grant, its case goes red. So does a case
 // where a plan the HLD grants epics to, or one adding only drafts, is refused, where the links handed
 // to EpicLinks are not the lines after the board's top, or where Grants is read, or its error
-// dropped, out of pr_hld's order.
+// dropped, out of pr_hld's order. Each refused case goes red when its Held does not name its cause
+// (the file it deletes, the epic that is not a draft), and any case goes red when a Held comes with
+// a ride or an error, or none comes with a refusal.
 func TestPlanRides(t *testing.T) {
 	epics := map[string]string{"epics/p-one.md": planDraftFM, "epics/p-two.md": planDraftFM, "epics/b-old.md": planActiveFM}
 	view := func(hld string, over map[string]string) planMapView {
@@ -236,30 +260,31 @@ func TestPlanRides(t *testing.T) {
 		grants []string
 		view   planMapView
 		want   bool
+		held   string
 	}{
-		{"the plan, every epic a draft", "plan", []string{"merge"}, view(planned, nil), true},
-		{"with the epics grant, an active epic rides", "plan", []string{"merge", "epics"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), true},
-		{"without the epics grant, an active epic rides not", "plan", []string{"merge"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), false},
-		{"a grant named like epics is not it", "plan", []string{"epics-all", " epics"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), false},
-		{"an epic with no status", "plan", nil, view(planned, map[string]string{"epics/p-two.md": "# An epic\n"}), false},
-		{"two planned: lines", "plan", []string{"merge"}, view(planHeadHLD(planToday, planToday), nil), false},
-		{"no planned: line", "plan", []string{"merge"}, view(planHeadHLD(), nil), false},
-		{"planned: a word", "plan", []string{"merge"}, view(planHeadHLD("planned: today"), nil), false},
-		{"planned: with a time", "plan", []string{"merge"}, view(planHeadHLD(planToday+"T10:00"), nil), false},
-		{"planned: in the body only", "plan", []string{"merge"}, view(planHeadHLD()+planToday+"\n", nil), false},
-		{"hld_due says finish", "finish", []string{"merge"}, view(planned, nil), false},
-		{"hld_due says nothing", "", []string{"merge"}, view(planned, nil), false},
-		{"a body line above ## Epics changed", "plan", []string{"merge"}, view(strings.Replace(planned, "the design", "another design", 1), nil), false},
-		{"the status changed in the head", "plan", []string{"merge"}, view(strings.Replace(planned, "status: agreed", "status: superseded", 1), nil), false},
-		{"the grants changed in the head", "plan", []string{"merge"}, view(strings.Replace(planned, "grants: [merge]", "grants: [merge, release]", 1), nil), false},
-		{"a line dropped above ## Epics", "plan", []string{"merge"}, view(strings.Replace(planned, "the design\n", "", 1), nil), false},
-		{"a section after the links", "plan", []string{"merge"}, view(planned+"\n## After\n", nil), false},
-		{"a link to an epic the view does not have", "plan", []string{"merge"}, view(planned+"- [p-three](../epics/p-three.md)\n", nil), false},
-		{"a link to an epic on the board", "plan", []string{"merge"}, view(planned+"- [b-old](../epics/b-old.md)\n", nil), true},
-		{"the head deletes the HLD", "plan", []string{"merge", "epics"}, view("", map[string]string{"hld/plan.md": ""}), false},
-		{"the head deletes an epic it links", "plan", []string{"merge", "epics"}, view(planned, map[string]string{"epics/p-two.md": ""}), false},
-		{"an epic it adds and does not link", "plan", []string{"merge", "epics"}, view(unlinked, nil), true},
-		{"the head deletes an epic it does not link", "plan", []string{"merge", "epics"}, view(unlinked, map[string]string{"epics/p-two.md": ""}), false},
+		{"the plan, every epic a draft", "plan", []string{"merge"}, view(planned, nil), true, ""},
+		{"with the epics grant, an active epic rides", "plan", []string{"merge", "epics"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), true, ""},
+		{"without the epics grant, an active epic rides not", "plan", []string{"merge"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), false, planHeldNotDraft},
+		{"a grant named like epics is not it", "plan", []string{"epics-all", " epics"}, view(planned, map[string]string{"epics/p-two.md": planActiveFM}), false, planHeldNotDraft},
+		{"an epic with no status", "plan", nil, view(planned, map[string]string{"epics/p-two.md": "# An epic\n"}), false, planHeldNotDraft},
+		{"two planned: lines", "plan", []string{"merge"}, view(planHeadHLD(planToday, planToday), nil), false, planHeldPlanned},
+		{"no planned: line", "plan", []string{"merge"}, view(planHeadHLD(), nil), false, planHeldPlanned},
+		{"planned: a word", "plan", []string{"merge"}, view(planHeadHLD("planned: today"), nil), false, planHeldPlanned},
+		{"planned: with a time", "plan", []string{"merge"}, view(planHeadHLD(planToday+"T10:00"), nil), false, planHeldPlanned},
+		{"planned: in the body only", "plan", []string{"merge"}, view(planHeadHLD()+planToday+"\n", nil), false, planHeldPlanned},
+		{"hld_due says finish", "finish", []string{"merge"}, view(planned, nil), false, planHeldDue},
+		{"hld_due says nothing", "", []string{"merge"}, view(planned, nil), false, planHeldDue},
+		{"a body line above ## Epics changed", "plan", []string{"merge"}, view(strings.Replace(planned, "the design", "another design", 1), nil), false, planHeldTop},
+		{"the status changed in the head", "plan", []string{"merge"}, view(strings.Replace(planned, "status: agreed", "status: superseded", 1), nil), false, planHeldTop},
+		{"the grants changed in the head", "plan", []string{"merge"}, view(strings.Replace(planned, "grants: [merge]", "grants: [merge, release]", 1), nil), false, planHeldTop},
+		{"a line dropped above ## Epics", "plan", []string{"merge"}, view(strings.Replace(planned, "the design\n", "", 1), nil), false, planHeldTop},
+		{"a section after the links", "plan", []string{"merge"}, view(planned+"\n## After\n", nil), false, planHeldLinks},
+		{"a link to an epic the view does not have", "plan", []string{"merge"}, view(planned+"- [p-three](../epics/p-three.md)\n", nil), false, planHeldLinks},
+		{"a link to an epic on the board", "plan", []string{"merge"}, view(planned+"- [b-old](../epics/b-old.md)\n", nil), true, ""},
+		{"the head deletes the HLD", "plan", []string{"merge", "epics"}, view("", map[string]string{"hld/plan.md": ""}), false, planHeldGoneHLD},
+		{"the head deletes an epic it links", "plan", []string{"merge", "epics"}, view(planned, map[string]string{"epics/p-two.md": ""}), false, planHeldGoneEpic},
+		{"an epic it adds and does not link", "plan", []string{"merge", "epics"}, view(unlinked, nil), true, ""},
+		{"the head deletes an epic it does not link", "plan", []string{"merge", "epics"}, view(unlinked, map[string]string{"epics/p-two.md": ""}), false, planHeldGoneEpic},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			look := &planFake{}
@@ -267,8 +292,8 @@ func TestPlanRides(t *testing.T) {
 			plan := b.Board + "/hld/plan.md"
 			look.due = map[string]string{plan: c.due}
 			look.grants = map[string][]string{plan: c.grants}
-			if got, err := b.PlanRides(plan, planPRFiles, c.view); err != nil || got != c.want {
-				t.Errorf("PlanRides = %v, %v; want %v", got, err, c.want)
+			if got, held, err := planRidesRun(t, b, plan, c.view); err != nil || got != c.want || held.String() != c.held {
+				t.Errorf("PlanRides = %v, %q, %v; want %v, %q", got, held, err, c.want, c.held)
 			}
 		})
 	}
@@ -278,7 +303,7 @@ func TestPlanRides(t *testing.T) {
 		b := planBoardFor(t, look, map[string]string{"plan": planBoardHLD})
 		plan := b.Board + "/hld/plan.md"
 		look.due = map[string]string{plan: "plan"}
-		if _, err := b.PlanRides(plan, planPRFiles, view(planned, nil)); err != nil {
+		if _, _, err := planRidesRun(t, b, plan, view(planned, nil)); err != nil {
 			t.Fatal(err)
 		}
 		want := [][]string{{"", "- [p-one](../epics/p-one.md)", "- [p-two](../epics/p-two.md)"}}
@@ -292,19 +317,19 @@ func TestPlanRides(t *testing.T) {
 		b := planBoardFor(t, look, map[string]string{"plan": planBoardHLD})
 		plan := b.Board + "/hld/plan.md"
 		look.due = map[string]string{plan: "plan"}
-		if got, err := b.PlanRides(plan, planPRFiles, view(planHeadHLD(planToday, planToday), nil)); got || err != nil || len(look.grantsFor) != 0 {
-			t.Errorf("a head that plans nothing: PlanRides = %v, %v, Grants read for %q; want false, no error, none", got, err, look.grantsFor)
+		if got, held, err := planRidesRun(t, b, plan, view(planHeadHLD(planToday, planToday), nil)); got || err != nil || held.String() != planHeldPlanned || len(look.grantsFor) != 0 {
+			t.Errorf("a head that plans nothing: PlanRides = %v, %q, %v, Grants read for %q; want false, %q, no error, none", got, held, err, look.grantsFor, planHeldPlanned)
 		}
-		if got, err := b.PlanRides(plan, planPRFiles, view(planned, nil)); got || !errors.Is(err, look.grantsErr) || !slices.Equal(look.grantsFor, []string{plan}) {
-			t.Errorf("the plan: PlanRides = %v, %v, Grants read for %q; want false and Grants' error, read for %s", got, err, look.grantsFor, plan)
+		if got, held, err := planRidesRun(t, b, plan, view(planned, nil)); got || held != (Held{}) || !errors.Is(err, look.grantsErr) || !slices.Equal(look.grantsFor, []string{plan}) {
+			t.Errorf("the plan: PlanRides = %v, %q, %v, Grants read for %q; want false, no Held and Grants' error, read for %s", got, held, err, look.grantsFor, plan)
 		}
 	})
 
 	t.Run("HLDDue's error", func(t *testing.T) {
 		look := &planFake{dueErr: errors.New("hld_due: cannot read the events log")}
 		b := planBoardFor(t, look, map[string]string{"plan": planBoardHLD})
-		if got, err := b.PlanRides(b.Board+"/hld/plan.md", planPRFiles, view(planned, nil)); got || !errors.Is(err, look.dueErr) {
-			t.Errorf("PlanRides = %v, %v; want false and HLDDue's error", got, err)
+		if got, held, err := planRidesRun(t, b, b.Board+"/hld/plan.md", view(planned, nil)); got || held != (Held{}) || !errors.Is(err, look.dueErr) {
+			t.Errorf("PlanRides = %v, %q, %v; want false, no Held and HLDDue's error", got, held, err)
 		}
 	})
 }
