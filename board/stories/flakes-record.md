@@ -1,8 +1,9 @@
 ---
 kind: lead
-status: ready
+status: blocked
 epic: flakes
-after: flakes
+depends_on: [herdr-cut-reap, watch-opened-polls]
+needs: herdr-cut-reap and watch-opened-polls: their fixes on main, whose record this story reads
 ---
 
 # Read CI's record for the four flakes fixed before this epic, and agree it meets the Done when
