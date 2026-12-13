@@ -402,7 +402,9 @@ so: a `flaky tests:` line, or `rework` unknown for the PRs merged before the cut
 temp file and renamed, so a parallel `flow` never reads half of one; one that cannot be read or
 parsed is read from `gh` again and rewritten, and one that would not change is not written.
 `--no-cache` reads nothing from the cache, `.swarm/outcomes-prs.tsv` included, and writes what `gh`
-answers over it, so it also shows a rerun the cache missed. Setting `SWARM_GH_CACHE` empty turns the
+answers over it, so it also shows a rerun the cache missed.
+It also shows a PR opened by hand for a story whose PRs outcomes kept, which no other run sees until that story's next build.
+Setting `SWARM_GH_CACHE` empty turns the
 cache off (the tests whose `gh` stub changes between runs do).
 
 `swarm.sh wait-pr` and `swarm.sh watch` keep their CI reads in `.swarm/poll-cache/`
@@ -1274,9 +1276,14 @@ The reviewer is codex, fallback, code-review, ci, conductor, lead, skeptic, crit
 
 **`swarm.sh outcomes`**
 One row per build: model, cost and tokens by type, review rounds and other tells, its epic, whether its PR and its story merged and when, findings fixed and declined by reviewer, when it started, why it was last closed, its escalation steps, and minutes from start to PR and from PR to merge.
-Once a story is finished (its file is off the board, every PR is merged or closed, and every check on them has finished), its PRs are read from gh once and kept in `.swarm/outcomes-prs.tsv`.
+Once a story's PRs can no longer change, they are read from gh once and kept in `.swarm/outcomes-prs.tsv`.
+That is a story off the board, with its text or without, or on the board with status `blocked`.
+Its gh answer must also have no PR open and no check still running; an answer with no PR at all is kept too.
+A story on the board in any other status is read every run, since its build may not have opened its PR yet.
+A gh read that fails is never kept, and neither is a story whose text could not be read.
 `flow` then reads them from there instead of asking GraphQL on every run; `dataset` reads them there too, but still lists each merged story's PRs with gh itself.
 The cache is keyed by the story's newest build, so a rebuild reads gh again.
+A PR opened by hand for a kept story, with no new build, stays unseen until `flow --no-cache`.
 A cache that cannot be written is said on stderr and the report still prints.
 
 **`swarm.sh retro [--since <tag>] [--memory <dir>]`**

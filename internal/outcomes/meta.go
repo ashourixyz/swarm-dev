@@ -1,6 +1,7 @@
 // Package outcomes is swarm.sh outcomes moved to Go. meta.go is what was bash's outcomes_report's per-story loop
 // (bin/lib/reports.sh, before the port): one meta line per story the rows name, with its kind, risk, PRs, epic and
-// whether gh answered, and the .swarm/outcomes-prs.tsv cache of a finished story's PRs. Report
+// whether gh answered, and the .swarm/outcomes-prs.tsv cache of the PRs of a story whose PRs can no
+// longer change. Report
 // (report.go) runs it.
 package outcomes
 
@@ -40,6 +41,8 @@ const (
 	metaEpic  = "epic"
 	metaRepo  = "repo"
 	metaLead  = "lead"
+	metaStat  = "status"
+	metaBlock = "blocked"    // the status that keeps an on-board story's PRs in the cache
 	metaCode  = "code"       // the kind of a story whose text names none
 	metaAsked = "1"          // the asked field when gh answered for a story with text
 	metaOpen  = "OPEN"       // the PR state that keeps a story's PRs out of the cache
@@ -110,10 +113,11 @@ func Meta(rows string, in MetaIn) (string, error) {
 }
 
 // metaItem is what metaPRs reads of one story: its slug, its text as $( ) left it, its cache key,
-// and whether it is finished (off the board, with text).
+// and whether its PRs may be kept in the cache: metaKeepable, and its text read did not fail, since
+// a story whose text could not be read may name a repo gh was not asked in.
 type metaItem struct {
 	slug, txt, key string
-	finished       bool
+	keep           bool
 }
 
 // metaStory is one slug's meta line.
@@ -127,13 +131,16 @@ func metaStory(in MetaIn, rows, slug string) (string, error) {
 	txt := metaSub(text)
 	item := in.Board + metaStories + slug + metaSuffix
 	onBoard := in.Store.IsFile(item)
-	var kind, from string
+	var kind, from, status string
 	if onBoard {
 		var err error
 		if kind, err = metaFM(fm, item, metaKind); err != nil {
 			return "", err
 		}
 		if from, err = metaFM(fm, item, metaFrom); err != nil {
+			return "", err
+		}
+		if status, err = metaFM(fm, item, metaStat); err != nil {
 			return "", err
 		}
 	} else {
@@ -145,19 +152,30 @@ func metaStory(in MetaIn, rows, slug string) (string, error) {
 	if kind == metaLead && from != "" {
 		kind = strings.TrimSuffix(from, metaDflt)
 	}
-	finished := !onBoard && txt != ""
-	prs, asked := metaPRs(in, metaItem{slug: slug, txt: txt, key: metaKey(rows, slug), finished: finished})
+	keep := !failed && metaKeepable(onBoard, status)
+	prs, asked := metaPRs(in, metaItem{slug: slug, txt: txt, key: metaKey(rows, slug), keep: keep})
 	return slug + "\t" + kind + "\t" + metaFirst(txt, metaRisk) + "\t" + prs + "\t" + metaFirst(txt, metaEpic) + "\t" + asked + "\n", nil
 }
 
-// metaPRs is a story's PRs field and asked: its cached line when it is finished, the cache is on and
+// metaKeepable reports whether a story's PRs can be kept in the cache: it is off the board, with its
+// text or without, or on the board with status blocked. A story on the board in any other status may
+// have a build in flight whose PR is not open yet, so it is read every run.
+func metaKeepable(onBoard bool, status string) bool {
+	return !onBoard || status == metaBlock
+}
+
+// metaPRs is a story's PRs field and asked: its cached line when it is keepable, the cache is on and
 // fresh is off and a line has its key; otherwise gh's answer, written to the cache once it can no
-// longer change. A story with no repo, or a gh that fails, cannot start or runs past metaGHSeconds,
-// has no PRs and asked empty.
+// longer change (metaSettled), an empty answer included. A story with no repo, or a gh that fails,
+// cannot start or runs past metaGHSeconds, has no PRs and asked empty, and nothing is written. asked
+// is metaAsked for a story with text, whether its PRs came from gh or the cache.
 func metaPRs(in MetaIn, it metaItem) (prs, asked string) {
-	if it.finished && in.Cache && !in.Fresh {
+	if it.txt != "" {
+		asked = metaAsked
+	}
+	if it.keep && in.Cache && !in.Fresh {
 		if prs, ok := metaCached(in, it); ok {
-			return prs, metaAsked
+			return prs, asked
 		}
 	}
 	dir, err := base.RepoDir(in.Store, in.ProjectDir, in.ReposDir, metaFirst(it.txt, metaRepo))
@@ -169,10 +187,7 @@ func metaPRs(in MetaIn, it metaItem) (prs, asked string) {
 		return "", ""
 	}
 	prs = metaJoin(got)
-	if it.txt != "" {
-		asked = metaAsked
-	}
-	if it.finished && prs != "" && in.Cache && metaSettled(got) {
+	if it.keep && in.Cache && metaSettled(got) {
 		metaWrite(in, it, prs)
 	}
 	return prs, asked
