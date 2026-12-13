@@ -787,7 +787,9 @@ so the merged code gets a review. A merged PR logs `merge ok`, and a
 workflows that run only on a push to the base (a release, a deploy) run where the base was pushed.
 The queue pushes a batch of PRs at its last commit, so `merge` waits on the base's head once it holds
 the PR's merge commit, not on that commit itself. A PR that reads merged
-before GitHub shows its merge commit is read again, up to three times. A PR that leaves the queue
+before GitHub shows its merge commit is read again, up to three times.
+A removal whose reason is `merged` is the queue merging the PR, which GitHub can still read as open: `merge` reads it again, and calls it a dequeue only when three reads find it still open.
+A PR that leaves the queue
 unmerged is a dequeue when GitHub logged its removal after this enqueue (one dropped within seconds
 for a conflict counts, an earlier run's does not), even while its auto-merge still reads on, which
 `merge` then turns off; or when three reads in a row, after one showed it
