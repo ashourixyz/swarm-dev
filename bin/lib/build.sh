@@ -2739,8 +2739,8 @@ epic_workspace() {
 
 # path_hash — 6 hex characters of a checksum of the project's path, which tell two dirs of one name apart,
 # and no newline. The binary's _path-hash works them out (internal/pathhash, POSIX cksum's CRC mod 2^24),
-# as the binary's own backlog conductor name does; swarms' Python in agents.sh still has a copy of its
-# own. A failed run prints nothing and returns its code.
+# as the binary's own backlog conductor name and its swarms entry do. A failed run prints nothing and
+# returns its code.
 path_hash() { binary_run _path-hash "${PROJECT_DIR}"; }
 
 # conductor_name <epic>|backlog — a conductor's agent name. herdr's names span projects and every

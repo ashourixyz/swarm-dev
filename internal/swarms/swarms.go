@@ -1,5 +1,5 @@
 // Package swarms is swarm.sh swarms' rules: every swarm herdr runs on this machine, from herdr's
-// workspace, pane and agent lists, as bin/lib/agents.sh's swarms prints them. It reads files only
+// workspace, pane and agent lists, as bin/lib/agents.sh's swarms printed them. It reads files only
 // through iface.Store, and takes HOME, the workspace label separator, the lead-agents record's name
 // and the path hash as arguments, so it starts no process and reads no environment.
 package swarms
@@ -68,7 +68,8 @@ type swarmsRun struct {
 	boards   map[string]string
 }
 
-// Swarms is the swarms program in bin/lib/agents.sh, rule for rule. It prints each lead (a
+// Swarms is the swarms program bin/lib/agents.sh had, rule for rule; the binary's swarms entry
+// (cmd/swarm/swarms.go) runs it. It prints each lead (a
 // workspace labelled `swarm-lead<Sep><label>`) as `<label>  <dir>`, then its workspaces, its own
 // first, each as `  <label>: <agents>`. Its error is the line to print after "swarm: ", as the
 // program's stop: a list that is not JSON, or a field the program would have crashed on.

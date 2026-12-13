@@ -3,6 +3,11 @@ package herdr
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -58,5 +63,55 @@ func TestListsCutAtBound(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// listsChildAlive reports whether the process whose pid the file at path holds still runs, waiting up
+// to startBound for the file and, when gone is true, for the process to end.
+func listsChildAlive(t *testing.T, path string, gone bool) (int, bool) {
+	t.Helper()
+	deadline := time.Now().Add(startBound)
+	pid := 0
+	for pid == 0 && time.Now().Before(deadline) {
+		b, _ := os.ReadFile(path)
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+		time.Sleep(pollEvery)
+	}
+	if pid == 0 {
+		t.Fatalf("the stub's child never wrote its pid to %s", path)
+	}
+	for {
+		alive := syscall.Kill(pid, 0) == nil
+		if !alive || !gone || !time.Now().Before(deadline) {
+			return pid, alive
+		}
+		time.Sleep(pollEvery)
+	}
+}
+
+// If a list under Group killed only herdr at its cut, a child herdr started (a wrapper's, a stub's
+// sleep) would run on past the bound, as bash's within never let one: under Group the child must be
+// gone, and with no Group it must still run, so the test tells the two apart.
+func TestListsGroupKillsChildAtCut(t *testing.T) {
+	for _, group := range []bool{true, false} {
+		for _, c := range []struct {
+			name string
+			call func(Runner, time.Duration) ([]byte, error)
+		}{{"Panes", Runner.Panes}, {"Workspaces", Runner.Workspaces}, {"Tabs", Runner.Tabs}} {
+			t.Run(c.name+"/group="+strconv.FormatBool(group), func(t *testing.T) {
+				pidFile := filepath.Join(t.TempDir(), "child.pid")
+				stub(t, "herdr", "sleep "+sleepSecs+" & echo $! > '"+pidFile+"'; wait")
+				if _, err := c.call(Runner{Group: group}, holdBound); !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("%s() past its bound = %v; want a cut", c.name, err)
+				}
+				pid, alive := listsChildAlive(t, pidFile, group)
+				if !group {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+				}
+				if alive == group {
+					t.Errorf("%s() with Group %v: herdr's child alive = %v after the cut", c.name, group, alive)
+				}
+			})
+		}
 	}
 }

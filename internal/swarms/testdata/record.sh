@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # record.sh — rewrites expected.tsv and hashes.tsv from bin/lib/agents.sh's swarms, the bash the Go in
 # swarms.go replaces. Run it from anywhere, with no argument: `bash internal/swarms/testdata/record.sh`.
+# That bash is deleted now that the binary runs swarms, so run the script in a checkout of a commit
+# that still has it (git worktree add <dir> <commit>), and copy the rows it writes back here.
 #
 # It builds the fixture root from tree.tsv in a new temp folder, made real (pwd -P), as swarms_test.go
 # builds it, with HOME at <root>/home. Each @HASH:<path>@ in cases.tsv is the cksum path hash of
