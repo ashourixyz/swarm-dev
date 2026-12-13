@@ -1,0 +1,1025 @@
+[
+ {
+  "name": "outside herdr",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "No agent: not checked; it needs herdr's agent list, so run status inside a herdr pane\nAgents: not inside herdr, so their states are not available\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    ""
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "herdr gives no agent list",
+  "herdr": true,
+  "agents_fail": true,
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "No agent: not checked; herdr gave no agent list\nAgents: herdr gave no agent list, so their states are not available\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    ""
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "herdr gives an empty agent list",
+  "herdr": true,
+  "agents": "",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents: herdr gave no agent list, so their states are not available\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    ""
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    ""
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "the no-agent parse or ps fails, and the pane list fails",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "no_agent_fail": true,
+  "panes_fail": true,
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "No agent: not checked; herdr's agent list could not be read or ps failed\nAgents: herdr gave no pane list, so their states are not available\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "no-agent lines, their prefix dropped and a failed step-up labelled",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "no_agent": "no-agent: a has no builder (swarm.sh story a)\nstep-up failed: b, no model above opus\nno-agent: step-up failed: c, again\nstep-up failed: no comma here\nno-review: https://github.com/o/r/pull/2\n",
+  "upgrade": "Upgrade\n  swarm-dev 0.45.1 is out; run claude plugin update\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "No agent\n  a has no builder (swarm.sh story a)\n  b (step-up failed), no model above opus\n  c (step-up failed), again\n  step-up failed: no comma here\n  no-review: https://github.com/o/r/pull/2\n\nAgents\n  build-a  working  p1\nUpgrade\n  swarm-dev 0.45.1 is out; run claude plugin update\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    "no-agent: a has no builder (swarm.sh story a)\nstep-up failed: b, no model above opus\nno-agent: step-up failed: c, again\nstep-up failed: no comma here\nno-review: https://github.com/o/r/pull/2"
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "no no-agent lines print no section",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "no_agent": "",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "stacked lines",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "stacked": "a: merge origin/story/b\nc: could not check d (no builder)\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nStacked\n  a: merge origin/story/b\n  c: could not check d (no builder)\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "every section past the deadline after the agents",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "costs": {
+   "rows": 31000
+  },
+  "cuts": {
+   "panelist": "herdr pane list"
+  },
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nStacked: skipped (over 30 s)\n\nWaiting on you: skipped (over 30 s)\n\nNext: skipped (over 30 s)\n\nskipped (over 30 s): herdr pane list, Stacked, Waiting on you, Next\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "Waiting on you and Next past the deadline after Stacked",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "costs": {
+   "stacked": 30000
+  },
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "seconds": 30,
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you: skipped (over 30 s)\n\nNext: skipped (over 30 s)\n\nskipped (over 30 s): Waiting on you, Next\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ]
+  ]
+ },
+ {
+  "name": "Next past the deadline after Waiting on you",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "costs": {
+   "questions": 5000
+  },
+  "seconds": 5,
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  review: a https://github.com/o/r/pull/1\n  plan: e\n  2 blocked stories wait on others (swarm.sh status --all lists them)\n\nNext: skipped (over 5 s)\n\nskipped (over 5 s): Next\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "blocked rows counted without --all, questions first",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "questions": "  question: build-a asks which base (2 min)",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  question: build-a asks which base (2 min)\n  review: a https://github.com/o/r/pull/1\n  plan: e\n  2 blocked stories wait on others (swarm.sh status --all lists them)\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "blocked rows listed with --all",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "all": "--all",
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "an argument other than --all counts the blocked rows",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "all": "all",
+  "waiting": "  review: a https://github.com/o/r/pull/1\n  blocked: b waits on c\n  plan: e\n  blocked: d waits on c",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  review: a https://github.com/o/r/pull/1\n  plan: e\n  2 blocked stories wait on others (swarm.sh status --all lists them)\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "only blocked rows without --all",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "waiting": "  blocked: b waits on c\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  1 blocked stories wait on others (swarm.sh status --all lists them)\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "nothing waiting",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "waiting": "",
+  "next": "",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    ""
+   ],
+   [
+    "bottleneck",
+    "",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "Next with an idle line and the bottleneck line",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "idle": "idle: epic e can start\nidle: f has no build\n",
+  "bottleneck": "lead-bottleneck: you have worked 25 min\n",
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n  idle: epic e can start\n  idle: f has no build\n  lead-bottleneck: you have worked 25 min\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "idle: epic e can start\nidle: f has no build",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "a failed idle check prints no idle line",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "idle": "idle: half",
+  "idle_fail": true,
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "the skipped line names each cut read once",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "cuts": {
+   "panelist": "herdr pane list",
+   "rows": "herdr agent read",
+   "stacked": "herdr pane list",
+   "waiting": "gh pr list"
+  },
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n\nskipped (over 30 s): herdr pane list, herdr agent read, gh pr list\n",
+  "want_err": "",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "the time lines in order on a fake clock",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "times": true,
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "idle": "idle: x\n",
+  "costs": {
+   "agentlist": 120,
+   "noagent": 3,
+   "panelist": 40,
+   "rows": 2500,
+   "upgrade": 7,
+   "stacked": 1001,
+   "waiting": 88,
+   "questions": 2,
+   "next": 4321,
+   "idle": 15,
+   "bottleneck": 1
+  },
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext\n  story a\n    why: a is ready\n  queued: x\n  idle: x\n",
+  "want_err": "time: no-agent 0.123\ntime: agents 2.547\ntime: stacked 1.001\ntime: waiting 0.090\ntime: next 4.321\ntime: idle 0.016\ntime: total 8.098\n",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "next",
+    ""
+   ],
+   [
+    "idle",
+    "story a"
+   ],
+   [
+    "bottleneck",
+    "story a",
+    "idle: x",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ },
+ {
+  "name": "the time lines with Next past the deadline",
+  "herdr": true,
+  "agents": "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+  "panes": "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}",
+  "rows": "Agents\n  build-a  working  p1\n",
+  "times": true,
+  "seconds": 2,
+  "next": "story a\n  why: a is ready\nqueued: x",
+  "costs": {
+   "rows": 1500,
+   "waiting": 600
+  },
+  "want_out": "Agents\n  build-a  working  p1\n\nWaiting on you\n  nothing\n\nNext: skipped (over 2 s)\n\nskipped (over 2 s): Next\n",
+  "want_err": "time: no-agent 0.000\ntime: agents 1.500\ntime: stacked 0.000\ntime: waiting 0.600\ntime: next 0.000\ntime: idle 0.000\ntime: total 2.100\n",
+  "want_calls": [
+   [
+    "agentlist"
+   ],
+   [
+    "noagent",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "panelist"
+   ],
+   [
+    "rows",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}",
+    "{\"result\":{\"panes\":[{\"pane_id\":\"p1\"}]}}"
+   ],
+   [
+    "upgrade",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ],
+   [
+    "stacked"
+   ],
+   [
+    "waiting"
+   ],
+   [
+    "questions",
+    "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
+   ]
+  ]
+ }
+]
