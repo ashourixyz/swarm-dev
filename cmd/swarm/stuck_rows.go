@@ -24,7 +24,7 @@ func init() {
 }
 
 // stuckRows is the _stuck-rows entry, the row program of prompt_lines: it reads herdr's agent list on
-// stdin, <agents.tsv> and <stuck> (LEAD_STUCK), and prints stuckrows.Rows' rows, one per line,
+// stdin, <agents.tsv> and <stuck> (.swarm/lead/stuck), and prints stuckrows.Rows' rows, one per line,
 // `<name>\t<pane>\t<key>`. <panes> is own_panes' output and <roles> CO_WRITER_ROLES. Each key's work
 // is the newest own work in the agent's main session log under <projects> (sessiontail.LastWork).
 // It writes nothing. Where the program failed as a whole (a list that is not herdr's JSON), it prints

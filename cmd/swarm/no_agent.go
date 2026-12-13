@@ -412,7 +412,7 @@ func (x *noAgentWire) linesDeps(q noAgentQuery) noagent.Deps {
 		},
 		BuildExists: x.buildExists,
 		Processes: func() ([]byte, error) {
-			ps, err := herdr.Runner{}.ProcessesWide(noAgentPsColumns, noAgentPsBound)
+			ps, err := herdr.Runner{Ctx: c.ctx}.ProcessesWide(noAgentPsColumns, noAgentPsBound)
 			return []byte(ps), err
 		},
 		StepUpClosed: func(slug string) bool {

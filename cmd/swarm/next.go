@@ -347,7 +347,7 @@ func (w *nextWire) readAgents() {
 		}
 		bound = left
 	}
-	out, err := herdr.Runner{Group: true}.Agents(bound)
+	out, err := herdr.Runner{Group: true, Ctx: w.c.ctx}.Agents(bound)
 	if err != nil {
 		if _, ok := w.window.Left(clock.Real()); w.bounded && !ok {
 			w.cut(nextAgentsName)
@@ -403,7 +403,7 @@ func (w *nextWire) arms(stdout io.Writer, args ...string) int {
 		return bridgeCutExit
 	}
 	at := time.Unix(0, int64(end*float64(time.Second))).Add(nextBridgeGrace)
-	ctx, cancel := context.WithDeadline(context.Background(), at)
+	ctx, cancel := context.WithDeadline(w.c.readCtx(), at)
 	defer cancel()
 	return w.c.bridgeWithin(ctx, stdout, "_"+nextReadsForm, args...)
 }

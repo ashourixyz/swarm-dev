@@ -781,9 +781,14 @@ dispatch() {
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
-  # next keeps its row in .swarm/run-times.tsv (timed), as its bash arm did.
+  # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
+  # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   if is_ported "${cmd}"; then
-    if [[ "${cmd}" == next ]]; then timed next binary_run next "$@"; else binary_run "${cmd}" "$@"; fi
+    case "${cmd}" in
+      next) timed next binary_run next "$@" ;;
+      status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
+      *) binary_run "${cmd}" "$@" ;;
+    esac
     return
   fi
   case "${cmd}" in
@@ -811,7 +816,6 @@ dispatch() {
     # _review-red-scan: wait-pr's, on a red head, under its deadline (review_red_scan); not logged
     _review-red-scan) review_red_scan "${1:?repo}" "${2:?head}" "${3:-}" "${4:-}" ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
-    status) timed status status_report "${1:-}" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
               [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
               tidy_board
@@ -882,7 +886,7 @@ dispatch() {
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
-# _stuck-rows is the binary's helper entry that question_waits runs, and _prompt-lines in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
+# _stuck-rows is the binary's helper entry that _prompt-lines runs in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
 # _restart-took is the one restart_took runs: it reads a session's log and writes nothing.
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
@@ -921,8 +925,8 @@ unset _ro
 # timed <command> <function> [args] — run the function, then log the run's row in RUN_TIMES_LOG (run_time_end).
 # run_time_start <command> — note the run's start, its time and the 1-minute load average then.
 # run_time_end — append the noted run's row, once: its start (UTC), command, seconds and load (- when
-# uptime gives none). Only the
-# status and next arms call these: _step and wait --lead read the board as next does, and log
+# uptime gives none). Only
+# dispatch's status and next paths call these: _step and wait --lead read the board as next does, and log
 # nothing. A run that fails before its end logs no row, nor does one with no .swarm/ to log in.
 # A clock (now_ms) or a write that fails is skipped, and never fails the run. A run under
 # a timed one is not

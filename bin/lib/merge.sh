@@ -2937,41 +2937,24 @@ within() {
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' -- "$@"
 }
 
-# report_start — a report (status, next) starts: its reads have REPORT_SECONDS from now, and no
-# read is skipped yet. REPORT_END is that deadline as an epoch to the millisecond: bash's SECONDS counts
-# whole seconds, which would put a cut up to a second late. The skipped names go in a file, as a read
-# is often run in a $( ) subshell: REPORT_SKIP_FILE, named for the shell and the deadline so each report
-# has its own, and made only by the first skip, so a report that skips nothing leaves none behind. A
-# report that is killed mid-frame removes it through report_cleanup, its caller's EXIT trap.
-# Then it reads the board's files once (board_snapshot), and fm, get_fm and epic_stories answer from
-# that read for the rest of the report, so an edit made to a board file during it shows on the next
-# report, and so does a board-state write another swarm.sh makes. One this process makes (state_set,
-# state_drop, in a $( ) subshell too) ends the snapshot (its mark is REPORT_SKIP_FILE.written), so the
-# next read sees it.
-# A snapshot that fails leaves every read to the files, as before.
-report_start() {
-  [[ -z "${REPORT_SKIP_FILE:-}" ]] || rm -f "${REPORT_SKIP_FILE}"
-  REPORT_END="$(perl -MTime::HiRes=time -e 'printf "%.3f\n", time + shift' -- "${REPORT_SECONDS}")" || return 1
-  REPORT_SKIP_FILE="${TMPDIR:-/tmp}/swarm-report.$$.${REPORT_END}"
-  board_snapshot "${REPORT_SKIP_FILE}.written" || true
-}
-
 # report_read <name> <command>... — a read that can block (a herdr list or read, a gh call, a git
 # fetch), run within the time the report has left, with its output and status. One cut off there
 # (142, keeping what it printed), or that would start at or past the deadline (142 at once, not run),
-# is recorded as <name> for report_skipped. Reads only: no write and no agent start goes through it.
-# With no report_start it ends the shell it runs in (bash's ${:?}), which a caller's || cannot catch.
+# is named <name> in the skip file (REPORT_SKIP_FILE), which the binary's report reads for its skipped
+# line. Reads only: no write and no agent start goes through it.
+# With no deadline (REPORT_END unset) it ends the shell it runs in (bash's ${:?}), which a caller's ||
+# cannot catch.
 # <command> must be a program: within runs it with perl's exec, so a shell function (a gh or herdr
 # wrapper of swarm.sh's), a builtin or a pipeline is not found, exits 127 and is never named as
 # skipped. Pass the program itself (gh, herdr, git), or `bash -c '<script>' bash <args>` with what the
 # script needs inside it: a function it calls is defined or sourced there.
-# A cut read is named only while the report's own shell ($$, which a $( ) subshell shares) is still
-# running. A TERM, HUP or INT can end that shell while a $( ) waits on a read: bash 5 runs the EXIT
-# trap (report_cleanup) and exits at once, and the subshell would make the skip file afresh at the
-# deadline, with nothing left to remove it. macOS's bash 3.2 waits for the $( ) first.
+# A cut read is named only while the shell that runs it ($$, which a $( ) subshell shares) is still
+# running. A TERM, HUP or INT can end that shell while a $( ) waits on a read: bash 5 exits at once,
+# and the subshell would make the skip file afresh at the deadline, after the report removed it.
+# macOS's bash 3.2 waits for the $( ) first.
 report_read() {
   local name="$1" rc=0; shift
-  within "@${REPORT_END:?report_read: no report_start}" "$@" || rc=$?
+  within "@${REPORT_END:?report_read: no report deadline}" "$@" || rc=$?
   (( rc != 142 )) || [[ -z "${REPORT_SKIP_FILE:-}" ]] || ! kill -0 "$$" 2>/dev/null || echo "${name}" >> "${REPORT_SKIP_FILE}"
   return "${rc}"
 }
@@ -3032,7 +3015,7 @@ kept_read() {
 # Prints nothing and returns 0. With REPORT_CACHE_RUN empty it reads nothing.
 report_prefetch() {
   [[ ${#REPORT_CACHE_RUN[@]} -gt 0 ]] || { cat > /dev/null; return 0; }
-  within "@${REPORT_END:?report_prefetch: no report_start}" "${REPORT_CACHE_RUN[0]}" _report-reads \
+  within "@${REPORT_END:?report_prefetch: no report deadline}" "${REPORT_CACHE_RUN[0]}" _report-reads \
     "${PROJECT_DIR}/${REPORT_CACHE_DIR}" "${REPORT_CACHE_SECONDS}" >/dev/null 2>&1 || true
 }
 
@@ -3040,26 +3023,24 @@ report_prefetch() {
 # as cached_read's caller splits it back (IFS=$'\t' read -r -a), so both make the same read.
 read_args() { local IFS=$'\t'; printf '%s\n' "$*"; }
 
-# report_due <section> — succeed while the report's deadline (REPORT_END) is ahead. At or past it,
-# add <section> to the skip file, after the reads already cut there, and fail: the caller runs none of
-# the section and prints `<section>: skipped (over <REPORT_SECONDS> s)` in its place. A section that
-# started before the deadline runs to its end, so a report runs at most the deadline plus its slowest
-# section. Only status calls it.
+# report_due <name> — succeed while the report's deadline (REPORT_END) is ahead. At or past it, add
+# <name> to the skip file, after the reads already cut there, and fail, so the caller makes none of
+# that read. Only between_turns calls it, under the _next-reads arm's deadline.
 report_due() {
-  perl -MTime::HiRes=time -e 'exit(time < shift ? 0 : 1)' -- "${REPORT_END:?report_due: no report_start}" && return 0
+  perl -MTime::HiRes=time -e 'exit(time < shift ? 0 : 1)' -- "${REPORT_END:?report_due: no report deadline}" && return 0
   [[ -z "${REPORT_SKIP_FILE:-}" ]] || echo "$1" >> "${REPORT_SKIP_FILE}"
   return 1
 }
 
-# report_wrappers — define herdr, gh and claude as functions, one set that status (status_reads) and next
-# (next_bridge_reads, under next's deadline) share, so every report names a cut read the same way. Each runs
+# report_wrappers — define herdr, gh and claude as functions, one set the _next-reads arm (next_bridge_reads)
+# sets under a report's deadline, next's or status's, so every report names a cut read the same way. Each runs
 # its program through report_read with stdin from /dev/null, since within runs it in a process group of
 # its own, where a read of the terminal would stop it until the deadline (and a read inside a while-read
 # loop must not eat the loop's input). A read is named for the program and its first two words
 # (`herdr agent list`, `gh pr list`), claude for one (`claude agents`), and any gh api read `gh api`
-# alone: its path differs per call, and each would be named. Safe under set -u with fewer words. A caller
-# adds its own on top: status's git, next's answer to herdr agent list, whose other reads go on to
-# report_herdr. unset -f herdr gh claude removes them.
+# alone: its path differs per call, and each would be named. Safe under set -u with fewer words. The arm
+# adds its answer to herdr agent list on top, whose other reads go on to report_herdr. unset -f herdr gh
+# claude removes them.
 # shellcheck disable=SC2329 # the readers status and next run call these functions by name
 report_wrappers() {
   herdr() { report_herdr "$@"; }
@@ -3102,7 +3083,7 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #   records <label>... `records <label> <yes|no>` for each: has_records.
 #   costs <file>...   `costs <file> <tag>` for each item: costs_tags' tag, an empty value for none.
 #   pane-check <name> <pane>...  pane_check for each name and pane pair, its output dropped as
-#                     status_report drops it, then `checked <name>`: it keeps PANE_DIR/<name> and logs a
+#                     status drops it, then `checked <name>`: it keeps PANE_DIR/<name> and logs a
 #                     stop it finds, as status's pane reads do.
 #   builder-state <slug>...  `builder <slug> <open|none|unknown>` for each: builder_state.
 #   upgrade-status [<sessions file>]  `upgrade <line>` for each line upgrade_status prints, blank ones
@@ -3228,7 +3209,7 @@ next_bridge_reads() {
       done ;;
     pane-check)
       (( $# % 2 == 0 )) || die "_next-reads: pane-check takes <name> <pane> pairs, and was given $# argument(s)"
-      # shellcheck disable=SC2034 # pane_check sets them for its caller, as status_report keeps them local
+      # shellcheck disable=SC2034 # pane_check sets them for its caller, kept local here
       local pane_kind pane_at pane_line
       while [[ $# -gt 0 ]]; do
         pane_check "$1" "$2" > /dev/null
@@ -3237,38 +3218,13 @@ next_bridge_reads() {
     builder-state)
       for slug in "$@"; do printf 'builder\t%s\t%s\n' "${slug}" "$(builder_state "${slug}" </dev/null)"; done ;;
     upgrade-status)
-      # upgrade_status reads status_report's agents and sessions as its caller's locals.
+      # upgrade_status reads agents and sessions as its caller's locals.
       # shellcheck disable=SC2034 # upgrade_status reads them
       local agents="${LEAD_AGENTS}" sessions=""
       [[ -z "${1:-}" ]] || sessions="$(cat "$1" 2>/dev/null)" || sessions=""
       while IFS= read -r line; do printf 'upgrade\t%s\n' "${line}"; done < <(upgrade_status) ;;
     *) die "_next-reads: takes step, red, report <name>..., fields <name>..., stop <name> <pane>, between <name>, queued <name>..., records <label>..., costs <file>..., holds <slug>..., rows [--holds <holds>] <file>..., pane-check <name> <pane>..., builder-state <slug>... or upgrade-status [<sessions file>], not '${kind}'" ;;
   esac
-}
-
-# report_cuts — how many reads report_read has cut or skipped since report_start or the last
-# report_skipped, 0 outside a report: a count that changed between two calls means a read between
-# them was cut.
-report_cuts() {
-  if [[ -n "${REPORT_SKIP_FILE:-}" && -f "${REPORT_SKIP_FILE}" ]]; then wc -l < "${REPORT_SKIP_FILE}" | tr -d ' '; else echo 0; fi
-}
-
-# report_skipped — print `skipped (over <REPORT_SECONDS> s): <names>`, each skipped read named once in
-# the order it was first skipped, or nothing when none was, and forget those names by removing the file:
-# so it works in a $( ) as well, and a read skipped after it is named alone by the next call.
-report_skipped() {
-  local names
-  names="$(awk '!seen[$0]++ { printf "%s%s", (n++ ? ", " : ""), $0 }' "${REPORT_SKIP_FILE:-/dev/null}" 2>/dev/null)" || names=""
-  [[ -z "${REPORT_SKIP_FILE:-}" ]] || rm -f "${REPORT_SKIP_FILE}"
-  [[ -z "${names}" ]] || echo "skipped (over ${REPORT_SECONDS} s): ${names}"
-}
-
-# report_cleanup — a report's exit: remove its skip file and the snapshot mark (REPORT_SKIP_FILE and
-# BOARD_SNAP_MARK), so a report killed (TERM, HUP, INT) or stopped midway leaves no swarm-report.*
-# file in TMPDIR. status and next set it as their EXIT trap; bash runs that trap on those signals.
-report_cleanup() {
-  [[ -z "${REPORT_SKIP_FILE:-}" ]] || rm -f "${REPORT_SKIP_FILE}"
-  [[ -z "${BOARD_SNAP_MARK:-}" ]] || rm -f "${BOARD_SNAP_MARK}"
 }
 
 # rate_reset <seconds> <core|graphql> — when that budget of gh's (REST's is core) is spent, print the epoch
@@ -3988,6 +3944,7 @@ release_confirmed() {
 # rules (bin/lib/binary.sh), kept apart from its download: --list runs, it has exactly one sha256
 # checksums line and at least one asset line, and every name matches BINARY_NAME_RE. Else it prints
 # why, naming build.sh, and fails. It reads no network.
+# shellcheck disable=SC2128,SC2178,SC2179 # names is this function's own string: shellcheck takes it for another function's local array of that name
 release_files() {
   local build="${SWARM_HOME}/scripts/build.sh" list kind f2 f3 names="" n_asset=0 n_sums=0 bad=""
   [[ -f "${build}" ]] || { echo "${build} is missing"; return 1; }
@@ -4951,8 +4908,7 @@ review_red_scan() {
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
 # git cannot tell (a missing ref, or a merge-base cut at its bound), and 128 plus the signal when a TERM,
 # HUP or INT stopped it. The binary's _ref-in answers (internal/base's RefIn), with merge-base bound at
-# RefReadWait (60 s) under a report too, as status's git wrapper (status_reads) bounded only fetch and
-# ls-remote.
+# RefReadWait (60 s) under a report too.
 ref_in() { binary_run _ref-in "$1" "$2" "$3" </dev/null; }
 
 # fetch_branch <repo-dir> <branch> — fetch origin's <branch> into origin/<branch>; returns 2 when
@@ -4960,11 +4916,11 @@ ref_in() { binary_run _ref-in "$1" "$2" "$3" </dev/null; }
 # for any other failure; its callers tell only 0 and 2 apart. The binary's _fetch-branch fetches
 # (internal/base's FetchBranch). With no report running (REPORT_END unset), the fetch and then ls-remote
 # each run within RefReadWait (60 s). A fetch cut there still asks ls-remote, as any failed fetch does, so
-# a hung origin holds it at most twice the bound. Under a report (status), each runs within the time left
-# before REPORT_END, handed down as SWARM_REPORT_END, and a read cut there, or due at or past it, is named
-# in REPORT_SKIP_FILE (SWARM_REPORT_SKIP_FILE), as status's git wrapper names its own. git runs in a
+# a hung origin holds it at most twice the bound. Under a report, each runs within the time left before
+# REPORT_END, handed down as SWARM_REPORT_END, and a read cut there, or due at or past it, is named in
+# REPORT_SKIP_FILE (SWARM_REPORT_SKIP_FILE), as report_read names a cut read. git runs in a
 # process group of its own, which a cut, or a signal that stops the binary, kills whole, ssh and all. A
-# fetch KILLed mid-update can leave a <ref>.lock behind, as status_reads says of its own. Its callers then
+# fetch KILLed mid-update can leave a <ref>.lock behind. Its callers then
 # fail closed (merge --release refuses), and git's error on the next fetch by hand names the lock file,
 # which the lead removes once no git runs in that clone.
 fetch_branch() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _fetch-branch "$1" "$2" </dev/null; }
@@ -4978,245 +4934,3 @@ fetch_branch() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${RE
 # stderr.
 stacked_parents() { binary_run _stacked-parents "$@" </dev/null; }
 
-# stacked_parent <repo-dir> <child-ref> <p> — what the child must do about parent p: `merge
-# origin/story/<p>` when p's PR is open (or p, on the board, has none) and its head is not in
-# <child-ref>; `merged` when p's PR merged, or p's file is gone and it has no PR; `lost story/<p>`
-# when p's only PRs closed unmerged (a dropped p too), or its branch is gone while its PR is open or
-# it is on the board. Nothing when the child has it. A gh or git call that fails returns 1.
-stacked_parent() {
-  local src="$1" have="$2" p="$3" state rc=0
-  state="$( (cd "${src}" && gh pr list --head "story/${p}" --state all --json state) 2>/dev/null \
-    | json "next((s for s in ('OPEN', 'MERGED', 'CLOSED') if any(x['state'] == s for x in d)), '')" 2>/dev/null)" || return 1
-  [[ -n "${state}" || -f "${BOARD}/stories/${p}.md" ]] || state=MERGED   # finished with no PR
-  case "${state}" in
-    CLOSED) echo "lost story/${p}" ;;
-    MERGED) echo merged ;;
-    *)
-      fetch_branch "${src}" "story/${p}" || rc=$?
-      case ${rc} in 0) ;; 2) echo "lost story/${p}"; return ;; *) return 1 ;; esac
-      rc=0; ref_in "${src}" "origin/story/${p}" "${have}" || rc=$?
-      case ${rc} in 0) ;; 1) echo "merge origin/story/${p}" ;; *) return 1 ;; esac ;;
-  esac
-}
-
-# stacked_child <story> — stacked_lines' lines for one story. The child's branch is origin's (fetched),
-# so a merge not yet pushed still shows; its local branch only while origin has none. Parents that
-# merged give one base line; the base is looked up once per repo in a row (STACKED_SRC). A parent
-# stack_start left out (stacked_parents left) gives no `merge origin/story/<p>` line while its PR is
-# open, as that merge conflicts; once it merges, it is in the base line.
-stacked_child() {
-  local child src parents left p line have builder="" done_ps="" rc=0
-  child="$(basename "$1" .md)"
-  src="$(repo_dir "$(fm "$1" repo)")" || return 0
-  [[ -d "$(worktree_for "${src}" "${child}")" ]] || return 0
-  parents="$(stacked_parents "${child}" on)"; [[ -n "${parents}" ]] || return 0
-  left=" $(stacked_parents "${child}" left) "
-  # Outside herdr the agents cannot be read, so no line claims the builder is gone.
-  [[ "${HERDR_ENV:-}" != 1 || "$(builder_state "${child}")" != none ]] || builder=" (no builder)"
-  fetch_branch "${src}" "story/${child}" || rc=$?
-  case ${rc} in
-    0) have="origin/story/${child}" ;;
-    2) have="story/${child}" ;;
-    *) echo "${child}: could not check story/${child} on origin${builder}"; return 0 ;;
-  esac
-  for p in ${parents//,/ } ${left}; do
-    if [[ ! "${p}" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then echo "${child}: could not check ${p}${builder}"; continue; fi
-    line="$(stacked_parent "${src}" "${have}" "${p}")" || line="could not check ${p}"
-    # A left-out parent's branch conflicts with the child's: it arrives through the base line below.
-    [[ "${left}" != *" ${p} "* || "${line}" != "merge origin/story/${p}" ]] || continue
-    case "${line}" in merged) done_ps+="${done_ps:+, }${p}" ;; ?*) echo "${child}: ${line}${builder}" ;; esac
-  done
-  [[ -n "${done_ps}" ]] || return 0
-  # ponytail: caches the last repo's base only; boards span few repos, so a miss is one more fetch.
-  [[ "${STACKED_SRC}" == "${src}" ]] || { STACKED_BASE="$(base_for "${src}" 2>/dev/null)" || STACKED_BASE=""; STACKED_SRC="${src}"; }
-  rc=2; [[ -z "${STACKED_BASE}" ]] || { rc=0; ref_in "${src}" "origin/${STACKED_BASE}" "${have}" || rc=$?; }
-  case ${rc} in
-    0) ;;
-    1) echo "${child}: merge origin/${STACKED_BASE} (${done_ps} merged)${builder}" ;;
-    *) echo "${child}: could not check the base for ${done_ps}${builder}" ;;
-  esac
-}
-
-# stacked_lines — one line per parent of a stacked build that needs action (stacked_child): a ready
-# or blocked story with a worktree whose current build stacked on parents. A line ends (no builder)
-# when herdr shows no builder open for the child; a gh or git call that fails gives a `could not
-# check` line. herdr, gh and git read no stdin, which feeds the loop, and git never prompts for a
-# credential or an ssh passphrase on the terminal: status must not hang, so such a fetch fails into
-# a could-not-check line.
-stacked_lines() {
-  local story
-  STACKED_SRC=""; STACKED_BASE=""
-  while IFS= read -r story; do
-    case "$(fm "${story}" status)" in
-      ready|blocked)
-        GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" stacked_child "${story}" </dev/null ;;
-    esac
-  done < <(board stories)
-}
-
-# status [--all] — one summary for the user: first a No agent section with each started story no
-# agent works on (no_agent_lines, from status's own herdr list, which next's step then takes (next_lines); a failed
-# step-up labelled; a no-review: line, for a PR whose review agent never started or went, as wait
-# --lead prints it; none when there are none), then the agents that need a look or are working, the stacked
-# builds whose parent moved or merged (stacked_lines; no section when there are none), what is
-# waiting on them, and what `next` would do, with next's idle: lines for blocked stories, ready stories with no build, and epics that can start or have no plan running (idle_warned, given the step next would take, so the epic that step names gets no line; a failed check warns on stderr), then lead_bottleneck's line; idle agents and blocked stories are only counted unless
-# --all. Waiting on you starts with question_waits' lines: agents wait --lead found on a prompt question_minutes
-# or more ago, which herdr's list still shows stopped. Each agent's row ends with its pane, its workspace's label and its tab's (herdr's workspace and
-# tab lists, each read once, after pane_check's pane reads and before the binary's, with the Stacked,
-# Waiting on you and Next reads after them, all under the one deadline; a tab with no label shows the name
-# swarm-dev gave it, as where does). A pane with no agent in it is shown as empty: a start that failed. Panes
-# closed by hand are left out. A Claude agent's state is its session's (one claude_agents call per run); herdr's word
-# only for codex, an agent with no session recorded, and a retired one. A busy session that herdr reads done or idle,
-# its turn ended with only its own swarm.sh waits live (internal/statusagents asks bgtasks' Between), shows as idle, between turns.
-# Its reads share one REPORT_SECONDS deadline (report_start; SWARM_REPORT_SECONDS sets another, for a
-# test): status_reads routes every herdr, gh and claude call, and git's fetch and ls-remote, through
-# report_read, its own and those of the functions it calls; the pane reads of the binary's _status-agents
-# entry (one herdr agent read per agent) take the deadline and the skip file from the environment and keep
-# to them the same way, and base_for's fetch and ls-remote, in the binary's _base, take them as arguments. A read cut there, or due after it, fails as it would on an error, and
-# report_skipped's line, printed last, names it. The Stacked, Waiting on you and Next (with its idle:
-# lines) sections each start only before the deadline (report_due): one due at or past it is not run,
-# its heading reads `<section>: skipped (over N s)`, and the last line names it after the reads cut.
-# status_time [<section>|total] — with SWARM_REPORT_TIMES=1 (for diagnosis, like SWARM_REPORT_SECONDS;
-# no config key), write `time: <section> <s.mmm>` to stderr: the seconds since the last mark, or with
-# total since the first, by now_ms, run_time_start's clock. No argument only sets the first mark. Any
-# other value, or none, reads no clock and prints nothing. status_report marks its sections in order:
-# no-agent, agents, stacked, waiting, next, idle, then total.
-STATUS_TIME_START=""; STATUS_TIME_AT=""
-status_time() {
-  [[ "${SWARM_REPORT_TIMES:-}" == 1 ]] || return 0
-  local now since
-  now="$(now_ms 2>/dev/null)" || return 0
-  if [[ -z "${1:-}" ]]; then STATUS_TIME_START="${now}"; STATUS_TIME_AT="${now}"; return 0; fi
-  [[ -n "${STATUS_TIME_AT}" ]] || return 0
-  if [[ "$1" == total ]]; then since="${STATUS_TIME_START}"; else since="${STATUS_TIME_AT}"; fi
-  STATUS_TIME_AT="${now}"
-  printf 'time: %s %d.%03d\n' "$1" $(((now - since) / 1000)) $(((now - since) % 1000)) >&2
-}
-
-status_report() {
-  local all="${1:-}" agents="" panes waiting sessions noagent workspaces tabs
-  status_time
-  report_start || die "status: cannot start the report deadline"
-  trap report_cleanup EXIT
-  status_reads
-  # No agent needs only herdr's agent list, so a failed pane list still shows it.
-  if [[ "${HERDR_ENV:-}" != 1 ]]; then
-    echo "No agent: not checked; it needs herdr's agent list, so run status inside a herdr pane"
-  elif agents=$(herdr agent list 2>/dev/null); then
-    if noagent="$(no_agent_from "${agents}")"; then
-      # shellcheck disable=SC2034 # next_lines (board.sh) hands them to next's step, which then reads none of its own
-      NO_AGENT_NOW="${noagent}"
-      noagent="$(sed -e 's/^no-agent: //' -e 's/^step-up failed: \([^,]*\),/\1 (step-up failed),/' <<< "${noagent}")"
-      [[ -z "${noagent}" ]] || printf 'No agent\n  %s\n\n' "${noagent//$'\n'/$'\n'  }"
-    else
-      echo "No agent: not checked; herdr's agent list could not be read or ps failed"
-    fi
-  else
-    agents=""; echo "No agent: not checked; herdr gave no agent list"
-  fi
-  status_time no-agent
-  if [[ -z "${agents}" ]]; then
-    if [[ "${HERDR_ENV:-}" == 1 ]]; then echo "Agents: herdr gave no agent list, so their states are not available"
-    else echo "Agents: not inside herdr, so their states are not available"; fi
-  elif ! panes=$(herdr pane list 2>/dev/null); then
-    echo "Agents: herdr gave no pane list, so their states are not available"
-  else
-    sessions="$(claude_agents)" || sessions=""   # a failed call reads as unknown, as an empty one does
-    # Each agent in this project's panes, read once (pane_check): when its pane last changed, and an
-    # API error or auto mode denial it stopped on.
-    # shellcheck disable=SC2034 # pane_kind, pane_at and pane_line are pane_check's, kept local here
-    local own pane name pane_kind pane_at pane_line; own=" $(own_panes | tr '\n' ' ') "
-    while read -r pane name; do
-      [[ "${own}" != *" ${pane} "* ]] || pane_check "${name}" "${pane}" > /dev/null
-    done < <(json '"\n".join(str(a.get("pane_id")) + " " + str(a.get("name") or "") for a in d["result"]["agents"])' <<< "${agents}" 2>/dev/null || true)
-    # Read here, after pane_check and before the binary's pane reads, as they only label its rows
-    # (internal/panes' PaneWhere); the Stacked, Waiting on you and Next reads below share the deadline
-    # and come after them. One herdr does not give leaves the workspace - and the tab its record's name with its id.
-    workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
-    tabs="$(herdr tab list 2>/dev/null)" || tabs=""
-    # The binary's _status-agents entry (cmd/swarm/status_agents.go) draws the Agents rows. Its pane reads, one per
-    # agent, keep to the same deadline and name themselves in the same skip file. The five lists go on
-    # stdin with a NUL between each two, never as arguments or variables: Linux refuses either past
-    # 131,072 bytes.
-    SWARM_OWN="$(own_panes)" SWARM_REPORT_END="${REPORT_END}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE}" \
-      binary_run _status-agents "${STATE_DIR}" "${all}" "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" \
-      < <(printf '%s\0%s\0%s\0%s\0%s' "${agents}" "${panes}" "${workspaces}" "${tabs}" "${sessions}")
-    upgrade_status
-  fi
-  status_time agents
-  # Each section below runs only while the deadline is ahead (report_due); one due at or past it is
-  # skipped, its heading says so, and the last line names it after the reads cut.
-  local stacked cut="skipped (over ${REPORT_SECONDS} s)"
-  if ! report_due Stacked; then printf '\nStacked: %s\n' "${cut}"
-  else
-    stacked="$(stacked_lines)" || true
-    [[ -z "${stacked}" ]] || printf '\nStacked\n  %s\n' "${stacked//$'\n'/$'\n'  }"
-  fi
-  status_time stacked
-  echo
-  if ! report_due "Waiting on you"; then echo "Waiting on you: ${cut}"
-  else
-    echo "Waiting on you"
-    waiting="$(waiting_on_user)"
-    # An agent wait --lead found on a prompt question_minutes or more ago, still stopped there.
-    local questions; questions="$(question_waits "${agents}")"
-    [[ -z "${questions}" ]] || waiting="${questions}${waiting:+$'\n'}${waiting}"
-    if [[ "${all}" != --all ]]; then
-      local blocked
-      blocked=$(grep -c '^  blocked:' <<< "${waiting}" || true)
-      waiting="$(grep -v '^  blocked:' <<< "${waiting}" || true)"
-      [[ "${blocked}" -eq 0 ]] || waiting+="${waiting:+$'\n'}  ${blocked} blocked stories wait on others (swarm.sh status --all lists them)"
-    fi
-    if [[ -n "${waiting}" ]]; then printf '%s\n' "${waiting}"; else echo "  nothing"; fi
-  fi
-  status_time waiting
-  echo
-  if ! report_due Next; then echo "Next: ${cut}"; status_time next
-  else
-    local nx; nx="$(next_lines)"
-    echo "Next"
-    [[ -z "${nx}" ]] || printf '%s\n' "${nx}" | sed 's/^/  /'
-    status_time next
-    # A failed check warns on stderr (idle_warned), so a Next with no idle: line means none. The step
-    # next would take goes with it, so the epic that step names gets no idle: line.
-    local idle; idle="$(idle_warned "" "${nx%%$'\n'*}")" || idle=""
-    [[ -z "${idle}" ]] || printf '%s\n' "${idle}" | sed 's/^/  /'
-    lead_bottleneck "${nx%%$'\n'*}" "${idle}" "${agents}" | sed 's/^/  /'
-  fi
-  status_time idle
-  local skipped; skipped="$(report_skipped)"
-  [[ -z "${skipped}" ]] || printf '\n%s\n' "${skipped}"
-  status_time total
-}
-
-# status_reads — define herdr, gh, claude and git as functions for the rest of this run (only status
-# calls it; after status_report only timed's run_time_end runs, which calls none of these): herdr, gh
-# and claude are report_wrappers', and git's reads go through report_read too, named `git <subcommand>`,
-# with stdin from /dev/null, as report_wrappers' are. Of git,
-# only fetch and ls-remote, which reach origin, go through it; the rest run as they are. One of those is
-# a network read too: `git remote set-head origin --auto` (base_for, on stacked_child's path, when
-# base_branches is empty) asks origin and writes refs/remotes/origin/HEAD. It is left unbounded on
-# purpose, as a KILL mid-write would leave a stale ref lock. A fetch KILLed at the deadline mid-update
-# can leave such a <ref>.lock behind, which fails that ref's later fetches (builds' and merges' too)
-# until it is removed. A call that already runs under within execs the program itself and keeps its
-# own wait. base_for's git runs in the binary, out of this git's reach, so base_for is defined here too:
-# it hands the binary the deadline and the skip file, and the binary runs fetch and ls-remote within
-# the time left and names a cut one as this git does (internal/base's Report), leaving set-head to its
-# own bound. fetch_branch's git runs in the binary too (_fetch-branch), which takes the deadline and the
-# skip file from the environment and bounds and names its fetch and ls-remote the same way.
-# shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git, base_for
-status_reads() {
-  report_wrappers
-  base_for() { binary_run _base "$1" "${REPORT_END:?base_for: no report_start}" "${REPORT_SKIP_FILE:-}"; }
-  git() {
-    local i=1
-    # The subcommand is the first word past git's own options; -C and -c take a value.
-    while (( i <= $# )); do
-      case "${!i}" in -C|-c) i=$((i + 2)) ;; -*) i=$((i + 1)) ;; *) break ;; esac
-    done
-    case "${!i:-}" in
-      fetch|ls-remote) report_read "git ${!i}" git "$@" </dev/null ;;
-      *) command git "$@" ;;   # remote set-head too: unbounded on purpose (above)
-    esac
-  }
-}

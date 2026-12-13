@@ -3669,7 +3669,7 @@ main_red_run() {
 # (upgrade_holder) it reads nothing, as resend_pass. lead_wake runs it after resend_pass, inside that
 # pass's read budget (LEAD_READ_DEADLINE: no read starts past it; RESEND_HERDR_WAIT seconds a read),
 # and takes a pane resend_pass read this poll from LEAD_READS, never reading it twice; a pane
-# resend_pass failed to read is not read again. LEAD_STUCK keeps each agent's key (herdr's status and
+# resend_pass failed to read is not read again. .swarm/lead/stuck keeps each agent's key (herdr's status and
 # the time of the newest own-work entry in its Claude session log, found by report.Logs.SessionLog and
 # read by sessiontail.LastWork, - with no log or no such entry; a write to the log that is no
 # work of the agent's, or work in its Task subagents' logs, leaves it as it was), what its pane showed, when it was last read
@@ -3714,7 +3714,6 @@ main_red_run() {
 # CO_WRITER_ROLES: the roles of agents that talk with the user in their own pane (/hld, /epic): their
 # questions are the user's to answer there, never the lead's to pass on.
 CO_WRITER_ROLES="hld epic"
-LEAD_STUCK="${LEAD_DIR}/stuck"
 LEAD_READS=""; LEAD_READ_DEADLINE=""
 # prompt_wanted — true when the poll's herdr list may hold a pane this project opened (own_panes) whose
 # agent is blocked, idle or done: one awk over the list's text, an object to a record, with no python.
@@ -3755,49 +3754,6 @@ manual_marked() {
   s="$(cat "${LEAD_MANUAL}/$1" 2>/dev/null)" || return 1
   [[ -n "${s}" && "${s}" == "$2" ]]
 }
-# question_waits <herdr agent list> — `  question: <agent> waiting <N> min, exit: <exit>` for each agent
-# whose LEAD_STUCK record, as wait --lead last wrote it, has it on a prompt first found question_minutes
-# or more ago, while <herdr agent list> still shows it blocked, idle or done in that pane and its newest
-# own work (prompt_lines' key, past the status) is still the record's: an agent that did work since was
-# answered. Both come from prompt_lines' own rows (the binary's _stuck-rows entry) over <herdr agent
-# list>: the agents it would read this poll, each with its key. N is the whole minutes since. <exit> is
-# the one its prompt: line in LEAD_SEEN names (a prompt over the manual-mode footer adds turning manual
-# mode off), else the user answers it in its pane. status lists these under Waiting on you. Nothing when
-# there is no record, or a read does not parse.
-question_waits() {
-  local rows
-  [[ -s "${LEAD_STUCK}" && -n "$1" ]] || return 0
-  # With no binary, binary_run's die ends only the $(...): no rows, so no question.
-  rows="$(binary_run _stuck-rows "${AGENTS_LOG}" "${CLAUDE_PROJECTS}" "${LEAD_STUCK}" "$(own_panes)" "${CO_WRITER_ROLES}" \
-    <<< "$1" 2>/dev/null)" || return 0
-  # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
-  python3 -I -c '
-import sys
-stuck, seen, rows = sys.argv[1:4]
-now, limit = int(sys.argv[4]), int(sys.argv[5]) * 60
-# Each agent _stuck-rows keys by its stop (not a carry), and its newest own work: the key past the status.
-work, exits = {}, {}
-for l in rows.split("\n"):
-    f = l.split("\t")
-    if len(f) == 3 and ":" in f[2]:
-        work[(f[0], f[1])] = f[2].split(":", 1)[1]
-try:
-    for l in open(seen, encoding="utf-8", errors="replace"):
-        l = l.rstrip("\n")
-        if l.startswith("prompt: ") and ", exit: " in l:
-            exits[l[8:].split(" ", 1)[0]] = l.split(", exit: ", 1)[1]
-except OSError:
-    pass
-for l in open(stuck, encoding="utf-8", errors="replace"):
-    f = l.rstrip("\n").split("\t")
-    if len(f) != 6 or f[3] != "prompt" or not f[5].isdigit() or now - int(f[5]) < limit or (f[0], f[1]) not in work:
-        continue
-    if work[(f[0], f[1])] != f[2].split(":", 1)[-1]:
-        continue
-    print("  question: %s waiting %d min, exit: %s" % (f[0], (now - int(f[5])) // 60,
-          exits.get(f[0], "the user answers it in pane " + f[1])))
-' "${LEAD_STUCK}" "${LEAD_SEEN}" "${rows}" "$(date +%s)" "${CFG_question_minutes}" 2>/dev/null || true
-}
 # prompt_lines — the prompt: lines the comment before CO_WRITER_ROLES gives: the binary's _prompt-lines, with
 # poll_ps' list on fd 3 when it holds this poll's read (POLL_PS_OK).
 # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh
@@ -3820,7 +3776,7 @@ OUTAGE_RESUME_MSG="wait --lead: your last turn ended on a network error, as the 
 # wait_lead_resume <agent> <stop> <sum> [<kind>] — prompt_lines' resume of <agent>, whose turn ended on Claude
 # Code's "API Error: Your computer went to sleep mid-response" (its sleep kind), or on a network error
 # once the network answers (<kind> outage), <stop> the time of its
-# newest own work (its LEAD_STUCK key past the status) and <sum> the pane read's sleep_sum: write
+# newest own work (its .swarm/lead/stuck key past the status) and <sum> the pane read's sleep_sum: write
 # SLEEP_RESUME_MSG (OUTAGE_RESUME_MSG for an outage) and the time to LEAD_RESUME/<agent>.md and run
 # `swarm.sh tell <agent> resume` with it, detached, as review_restart runs its start, so the poll never
 # waits on it. The tell logs its own tell:resume line. Under <agent>'s lock (mkdir, tried once), as two
@@ -4432,7 +4388,7 @@ lead_wake() {
   # One read budget and one read per pane for resend_pass and prompt_lines. The reads sit in
   # .swarm/lead/reads, emptied at each poll's start and end, never in TMPDIR. lead_lock stops an earlier
   # run's bash, but not a $(prompt_lines) it had started: that subshell runs to its end (up to the read
-  # budget), writing into the reads directory and over LEAD_SEEN and LEAD_STUCK after the new run has, so
+  # budget), writing into the reads directory and over LEAD_SEEN and .swarm/lead/stuck after the new run has, so
   # a stop it moves out of LEAD_SEEN can wake the lead a second time. Each poll empties the directory first.
   LEAD_READ_DEADLINE=$((SECONDS + RESEND_PASS_WAIT))
   LEAD_READS="${LEAD_DIR}/reads"; rm -rf "${LEAD_READS}"; mkdir -p "${LEAD_READS}" 2>/dev/null || LEAD_READS=""
@@ -5160,7 +5116,7 @@ upgrade_unlock() {
 
 # upgrade_status — status's lines on agents' versions. First, under the Agents rows, one line per
 # running agent on an older plugin than this one: the binary's _old-version entry
-# (cmd/swarm/old_version.go) over status_report's `agents` and `sessions`, herdr's agent list and
+# (cmd/swarm/old_version.go) over its caller's `agents` and `sessions` (the _next-reads arm's), herdr's agent list and
 # Claude Code's as it read them, which this reads as its caller's locals. Then, while an upgrade runs
 # here, its scope, pid and log, and the agents in its scope not yet on the version it moves them to.
 upgrade_status() {
@@ -5387,7 +5343,7 @@ upgrade_read_said() { local s; s="$(upgrade_read_s)"; printf '%ss\n' "${s%.000}"
 # upgrade_herdr — herdr's agent list: the round's copy (UPGRADE_HERDR) while a round runs, else read
 # now, within UPGRADE_READ_MS; a read the deadline cuts off fails, and says so on stderr, which the
 # run's log takes, so its stdout stays a list or nothing. A caller whose herdr is a function of its
-# own (status_reads, for a report's deadline) keeps it: within would run the program past it.
+# own (the _next-reads arm's, for a report's deadline) keeps it: within would run the program past it.
 upgrade_herdr() {
   local rc=0
   [[ -z "${UPGRADE_HERDR}" ]] || { printf '%s\n' "${UPGRADE_HERDR}"; return 0; }

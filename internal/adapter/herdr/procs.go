@@ -66,8 +66,8 @@ func readAll(r io.Reader) chan []byte {
 // Processes runs ps -A -o columns from PATH, stdin closed, and gives what it printed on stdout. ps
 // is killed once bound passes. The error is for a ps that could not start, that failed, or that bound
 // cut short.
-func (Runner) Processes(columns string, bound time.Duration) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+func (r Runner) Processes(columns string, bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	out, _, err := run(ctx, exec.CommandContext(ctx, "ps", "-A", "-o", columns))
 	return string(out), err
@@ -76,8 +76,8 @@ func (Runner) Processes(columns string, bound time.Duration) (string, error) {
 // ProcessesWide runs ps -A -ww -o columns from PATH, stdin closed, and gives what it printed on
 // stdout. -ww keeps each line whole, however long. ps is killed once bound passes. The error is for a
 // ps that could not start, that failed, or that bound cut short.
-func (Runner) ProcessesWide(columns string, bound time.Duration) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+func (r Runner) ProcessesWide(columns string, bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	out, _, err := run(ctx, exec.CommandContext(ctx, "ps", "-A", "-ww", "-o", columns))
 	return string(out), err

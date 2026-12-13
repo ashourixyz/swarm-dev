@@ -47,7 +47,6 @@ between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's don
 turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
-question_waits  status's question: rows: herdr's blocked, idle or done in status's one list says the agent is still stopped in that pane; the session log (prompt_lines' key, from _stuck-rows) decides it did no work since
 prompt_wanted   wait --lead's skip of prompt_lines: herdr's blocked, idle or done on this project's panes says whether to look at all
 next_bridge_reads the _next-reads arm's report kind: agent_field's agent_status any over the one list next read, a name check for the binary's next (does any project's agent hold the name), never an agent's state
 "

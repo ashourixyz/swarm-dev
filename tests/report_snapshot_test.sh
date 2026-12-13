@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# report_snapshot_test.sh — a report (status, next) reads the board's files once, at
-# report_start (board_snapshot), and fm and get_fm answer from that read.
+# report_snapshot_test.sh — a report reads the board's files once, at its start, and answers from that
+# read: bash's board_snapshot, which fm and get_fm answer from, and the binary's own for status and next.
 # From outside, as a user runs swarm.sh (status --all, next, grants), on copies of the fixture boards:
-# - status --all and next print the same with the snapshot as with its one read failed, and print what
-#   the state rules give: a key set in state, a @base the item no longer matches, two names that differ
-#   only in - and _2d, an epic's status in state, an epic: in state that swarm.sh does not write, and an
-#   HLD's state, never read. A value with $( ) in it is never run.
-# - A story made mid-report (by a herdr stub's agent list, after report_start) is read from its file, in
-#   its epic too, and one gone since is no open depends_on. On a board of names the snapshot leaves out,
-#   status leaves its caller's stdin to the caller.
-# - status --all's idle epics follow the story-to-epic index's rules, and with the snapshot it starts a
-#   small share of the sed, awk and head runs it starts with its read failed.
+# - status --all and next, the binary, print the same with bash's snapshot read failed, as each reads its
+#   own, and print what the state rules give: a key set in state, a @base the item no longer matches, two
+#   names that differ only in - and _2d, an epic's status in state, an epic: in state that swarm.sh does
+#   not write, and an HLD's state, never read. A value with $( ) in it is never run.
+# - A story made mid-report (by a herdr stub's agent list, after the report's start) is read from its
+#   file, in its epic too, and one gone since is no open depends_on. On a board of names the snapshot
+#   leaves out, status leaves its caller's stdin to the caller.
+# - status --all's idle epics follow the story-to-epic index's rules.
 # - The Waiting on you lines of the graph's readers: blocked_why's each reason, open_deps on done, open
 #   and hand-step slugs, and costs_tag's (costs money).
 # Inside, with board.sh sourced, as no command has a route to these:
@@ -42,11 +41,6 @@ mkdir -p "${TMPDIR}" "${ROOT}/bin" "${ROOT}/count"
 # tens a story: before the snapshot, as fm and get_fm ran sed, head or awk on every read; then as board
 # and the report loops ran basename on every item, in walks made once per epic or per story in review.
 GROWTH_BOUND=2.5
-# SNAP_SHARE: with the snapshot, one status --all on board V starts at most 1/SNAP_SHARE of the sed, awk
-# and head runs it starts with the snapshot's read failed (14 against 389 when it was set; 12 against 36
-# once status's waiting rows and next lines moved to the binary's forms, which read the board in their
-# own process, so most of the reads the snapshot saved left bash).
-SNAP_SHARE=2
 
 # The counting wrappers: each logs its name to COUNT_LOG, then runs the real program.
 COUNTED="sed awk head basename perl cat rm mkdir mv grep tr wc"
@@ -62,7 +56,7 @@ chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/claude"
 # nosnap/awk fails the snapshot's one read (the awk given SNAP_BOARD), logging each time to
 # nosnap.log, and runs every other awk through the counting wrapper: a report then reads every value
 # from the files, as with no snapshot. herdr/herdr is a herdr with no agent list; its agent list call,
-# which status makes after report_start took the snapshot, first runs the script HERDR_EDIT names, once.
+# which status makes after the report starts and takes its snapshot, first runs the script HERDR_EDIT names, once.
 mkdir -p "${ROOT}/nosnap" "${ROOT}/herdr"
 # shellcheck disable=SC2016 # the stubs' lines are literal
 printf '#!/bin/sh\n[ -z "${SNAP_BOARD+x}" ] || { echo refused >> "%s"; exit 2; }\nexec "%s" "$@"\n' \
@@ -91,15 +85,10 @@ project() {
   git -C "$1" -c user.name=t -c user.email=t@t add -A
   git -C "$1" -c user.name=t -c user.email=t@t commit -qm init
 }
-# same <name> <project> <command>... — <command>'s output with the snapshot is the output with its read
-# failed, and that read did fail.
-same() {
-  local with without
-  : > "${ROOT}/nosnap.log"
-  with="$(sw "${@:2}")"; without="$(NOSNAP=1 sw "${@:2}")"
-  is "$1" "${without}" "${with}"
-  [[ -s "${ROOT}/nosnap.log" ]] || is "$1: the snapshot's read was failed" refused ""
-}
+# same <name> <project> <command>... — <command>'s output is the same with bash's snapshot read failed:
+# status and next are the binary, which takes its own snapshot of the board in its own process, so the
+# failing awk never reaches it.
+same() { is "$1" "$(NOSNAP=1 sw "${@:2}")" "$(sw "${@:2}")"; }
 
 fails=0
 is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
@@ -140,10 +129,8 @@ put epics/e.md --- 'status: active' 'hld: h' ---
 
 # --- From outside: status --all, next and grants on a copy of E.
 EO="${ROOT}/eq-out"; cp -R "${E}" "${EO}"; project "${EO}"
-same "status --all prints the same with the snapshot as with its read failed" "${EO}" status --all
-# next is the binary, which takes its own snapshot of the board in its own process: the failing awk
-# never reaches it, and it prints the same either way.
-is "next prints the same with bash's snapshot read failed, as it reads its own" "$(NOSNAP=1 sw "${EO}" next)" "$(sw "${EO}" next)"
+same "status --all prints the same with bash's snapshot read failed, as it reads its own" "${EO}" status --all
+same "next prints the same with bash's snapshot read failed, as it reads its own" "${EO}" next
 eo="$(sw "${EO}" status --all)"
 is "status --all: a's status and prs from its state, over the file's" \
   "  awaiting your merge: a https://github.com/o/r/pull/1" "$(grep '^  awaiting your merge' <<< "${eo}" || true)"
@@ -343,22 +330,13 @@ printf 'kind: lead\nkind@base: code\n' > "${V}/.swarm/board-state/stories/e"
 vput stories/f.md --- 'kind: code' 'status: ready' --- '' 'epic: vd'
 project "${V}"
 idle() { grep '^  idle: epic ' | sed 's/^  idle: epic \([^ ]*\) .*/\1/' | tr '\n' ' ' || true; }
-same "status --all prints the same on V with the snapshot as with its read failed" "${V}" status --all
+same "status --all prints the same on V with bash's snapshot read failed, as it reads its own" "${V}" status --all
 is "status --all's idle epics: an after: lead story of its own epic, or of kind: lead in state, counts in none; one naming another epic counts, and so does an epic: in the body" \
   "va vc " "$(sw "${V}" status --all | idle)"
 VM="${ROOT}/v-mid"; cp -R "${V}" "${VM}"
 printf "printf '%%s\\\\n' --- 'kind: code' 'epic: va' 'status: ready' --- > '%s'\n" "${VM}/docs/stories/g.md" > "${ROOT}/edit-v"
 is "status --all counts a story made after the snapshot in its epic, read from its file" \
   "vc " "$(HERDR_EDIT="${ROOT}/edit-v" sw "${VM}" status --all | idle)"
-# The counting wrappers' read counts: with the snapshot, status's reads of V start next to no sed, awk or
-# head; with its read failed, every read runs them.
-: > "${ROOT}/v-snap"; : > "${ROOT}/v-nosnap"
-COUNT_LOG="${ROOT}/v-snap" sw "${V}" status --all > /dev/null
-COUNT_LOG="${ROOT}/v-nosnap" NOSNAP=1 sw "${V}" status --all > /dev/null
-vs="$(grep -cxE 'sed|awk|head' "${ROOT}/v-snap" || true)"; vn="$(grep -cxE 'sed|awk|head' "${ROOT}/v-nosnap" || true)"
-echo "status --all's sed, awk and head runs on V: ${vs} with the snapshot, ${vn} with its read failed"
-holds "with the snapshot, status --all starts at most 1/${SNAP_SHARE} of the sed, awk and head runs on V it starts with its read failed" \
-  "a * ${SNAP_SHARE} <= b" "${vs}" "${vn}"
 
 # --- From outside: the graph's readers through status --all's Waiting on you lines: blocked_why on
 # each reason a story waits, open_deps on done, open and hand-step slugs, and costs_tag on costs: money,
@@ -378,7 +356,7 @@ gput stories/n.md --- 'kind: code' 'status: review' 'costs: none' 'prs: https://
 gput stories/k.md --- 'kind: code' 'status: review' 'depends_on: [m]' 'prs: https://github.com/o/r/pull/9' ---
 gput stories/q.md --- 'kind: code' 'status: review' 'costs:' '  - Money' 'prs: https://github.com/o/r/pull/10' ---
 project "${G}"
-same "status --all prints the same on G with the snapshot as with its read failed" "${G}" status --all
+same "status --all prints the same on G with bash's snapshot read failed, as it reads its own" "${G}" status --all
 go="$(sw "${G}" status --all)"
 is "blocked_why: a blocked story with no depends_on waits by hand" \
   "  blocked: blk-hand (by hand: no depends_on)" "$(grep '^  blocked: blk-hand ' <<< "${go}" || true)"

@@ -7,11 +7,9 @@
 # runs make test's binary. Both runs must start it the same number of times, take the same first step
 # (its ready story may be a copy, which sorts first), and read the lead stories' after: values through
 # one `_reader fm-list after` start (board_snap_index's batch).
-# status --all prints a blocked row for every blocked story, and on both boards it must start
-# `_reader story-deps`, `fm-list` and `slug-list` the same number of times: the report's snapshot
-# reads the stories' and epics' lists once (board_snap_lists), and no reader of one item's list runs
-# the binary itself. The second board's copy of the after: story writes its after: in brackets, a
-# value only slug_list can read. next, on a board whose active epic has no stories, reads that epic's
+# status --all, the binary, prints a blocked row for every blocked story, and on neither board starts
+# `_reader story-deps`, `fm-list` or `slug-list`: it reads every item's lists in its own process. The
+# second board's copy of the after: story writes its after: in brackets, a value only slug_list can read. next, on a board whose active epic has no stories, reads that epic's
 # parent: and depends_on from the snapshot. Outside a report, next_step alone (the Stop hook's _step)
 # starts the binary for an after: in brackets and not for a bare one.
 # A list read that fails is no answer: with the binary's fm-list and story-deps forms made to fail,
@@ -121,13 +119,10 @@ check "status --all has a blocked row for each of the first board's blocked stor
   "${blocked}" "$(grep -c '^  blocked: ' <<< "${sone}" || true)"
 check "and for each of the second board's, twice as many" \
   "$((blocked * 2))" "$(grep -c '^  blocked: ' <<< "${stwo}" || true)"
-check "status --all starts the list readers on the first board" yes \
-  "$([[ "$(list_starts one)" -gt 0 ]] && echo yes || echo no)"
-# If a reader of one story's list ran the binary itself in a report (board_snap_index's after_story
-# for each story, in place of its one batch), the second board's count is higher: it has twice the
-# stories, and an after: in brackets.
-check "status --all starts _reader story-deps, fm-list and slug-list as many times on the board with twice the stories" \
-  "$(list_starts one)" "$(list_starts two)"
+# If a read of status's ran bash's list readers (a bridged form that reads each story's lists), the
+# starts show up here, more of them on the board with twice the stories.
+check "status --all starts no _reader story-deps, fm-list or slug-list, on either board" "0|0" \
+  "$(list_starts one)|$(list_starts two)"
 # The Stop hook's _step is the binary too, and reads each lead story's after:, bare or in brackets, in
 # its own process: it starts no _reader slug-list for either.
 ab="${ROOT}/afterb"

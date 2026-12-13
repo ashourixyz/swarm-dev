@@ -1,7 +1,8 @@
 // Package status is swarm.sh status in Go, rule for rule from bin/lib/merge.sh's status_report and
-// status_time. Nothing runs it yet: every read the report makes comes in as a func in Deps, so the
-// reads themselves (herdr's lists, the Agents rows, the stacked lines, what waits on the user, next's
-// lines) and the report window's start and end stay the wiring's.
+// status_time, which it replaced. The status entry (cmd/swarm/status_cmd.go) runs it. Every read the
+// report makes comes in as a func in Deps, so the reads themselves (herdr's lists, the Agents rows, the
+// stacked lines, what waits on the user, next's lines) and the report window's start and end stay the
+// wiring's.
 package status
 
 import (

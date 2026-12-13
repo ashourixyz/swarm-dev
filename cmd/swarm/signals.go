@@ -15,17 +15,18 @@ import (
 // that may import os/signal and syscall (internal/layers' signalsFile), so internal/merge takes both
 // helpers as functions in its Deps. SIGQUIT is left as Go has it: it ends the run with a goroutine dump.
 //
-// It also holds the two halves of the bridge's bounded form (bridge.go's bridgeWithin): the attribute
-// that starts bash in a process group of its own, and the kill of that whole group. bridge.go assigns
-// the one and calls the other, so it imports no syscall.
+// It also holds the parts of the bridge's bounded form (bridge.go's bridgeWithin): the attribute that
+// starts bash in a process group of its own, the TERM and the kill of that whole group, and the check
+// that it has emptied. bridge.go assigns the one and calls the others, so it imports no syscall.
 //
 // And it holds signalsIgnorePipe, which next runs before it prints, as next_report's trap '' PIPE
-// did: a reader that stops after the step's first line leaves next exiting 0.
+// did: a reader that stops after the step's first line leaves next exiting 0. status runs it too, so
+// its report still removes its files.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 //
 // And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
-// report_cleanup EXIT trap ends status on them (bin/lib/merge.sh).
+// report_cleanup EXIT trap ended status on them. The status entry (status_cmd.go) runs it.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -118,6 +119,23 @@ func holdStops(f func()) os.Signal {
 // the program's pid, as within's setpgrp does (bin/lib/merge.sh).
 func signalsGroupAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setpgid: true}
+}
+
+// signalsTermGroup sends SIGTERM to every process in the group pgid leads, so a process that traps it,
+// as within's perl does, ends what it started before it exits. A group with no process left gives
+// ESRCH, which it returns as os.ErrProcessDone.
+func signalsTermGroup(pgid int) error {
+	err := syscall.Kill(-pgid, syscall.SIGTERM)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+	return err
+}
+
+// signalsGroupGone reports whether no process is left in the group pgid leads: a signal 0 to it finds
+// none (ESRCH). Any other answer, such as a member another user owns, counts as not gone.
+func signalsGroupGone(pgid int) bool {
+	return errors.Is(syscall.Kill(-pgid, 0), syscall.ESRCH)
 }
 
 // signalsKillGroup sends SIGKILL to every process in the group pgid leads, as within's kill -KILL

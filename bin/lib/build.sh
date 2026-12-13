@@ -2512,7 +2512,7 @@ EOF
 goal_rule_if_on() { [[ "${CFG_goal}" == off ]] || printf '\n\n%s' "$(goal_rule)"; }
 
 # stacked_rule <epic>|backlog — how a conductor keeps its own stacked builds on their parents:
-# unblock --startable after each wait, watch and new PR, then act on status's Stacked lines (stacked_lines),
+# unblock --startable after each wait, watch and new PR, then act on status's Stacked lines (internal/stacked),
 # which cover the whole board, for its own stories only.
 stacked_rule() {
   local mine="a story with \`epic: $1\`"

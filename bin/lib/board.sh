@@ -15,14 +15,14 @@ fm() {
 # a report starts reads the board for itself.
 BOARD_SNAP=""
 # BOARD_SNAP_MARK: the file a board-state write during the report makes (board_snap_written), so a
-# shell that took the snapshot drops it, a write in a $( ) subshell included; report_cleanup removes it on exit.
+# shell that took the snapshot drops it, a write in a $( ) subshell included.
 BOARD_SNAP_MARK=""
 # BOARD_SNAP_RE: the names of the snapshot's variables, which board_snapshot checks each one against
 # before it sets it: _BS_<s|e|h>_<the file's name, encoded> marks a file in it, with __F_<key> (fm's
 # value) or __G_<key> (get_fm's) after it for a key's value.
 BOARD_SNAP_RE='^_BS_[seh]_[A-Za-z0-9_]+$'
 
-# board_snapshot <mark-file> — report_start's one read of the board: every story, epic and HLD file
+# board_snapshot <mark-file> — a report's one read of the board (tidy --board's): every story, epic and HLD file
 # and its state file (BOARD_STATE_DIR), in one awk, into shell variables that fm and get_fm_or_gone
 # answer from (board_snap_read) until the report ends or a board-state write drops them. Per file it
 # keeps each key's first line anywhere (fm's rule) and its front-matter value (get_fm's), with a
@@ -207,7 +207,7 @@ board_snap_read() {
 }
 
 # board_snap_records <key>... — the report's snapshot as lines a release form of the binary reads on
-# stdin (release_reader --snap), so its get_fm answers from the read report_start took, as
+# stdin (release_reader --snap), so its get_fm answers from the read board_snapshot took, as
 # board_snap_read does here: for each file `board epics` and `board stories` list and each plain-name
 # <key> board_snap_read G answers for, one line `<e|s> <file name> <key>`, a tab, then the value (empty
 # for a key the file had none of). A file the snapshot left out has no line, and the binary reads it.

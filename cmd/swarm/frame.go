@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -122,6 +123,19 @@ type call struct {
 	// bridgeEnv is NAME=value pairs the bridge adds to the bash it starts, after every other variable,
 	// so they reach that run alone: next hands the bash reads its report's deadline and agent list so.
 	bridgeEnv []string
+	// ctx is the context the entry's reads run under, nil for none: status sets its signal catch's
+	// (signals.go), so a TERM, HUP or INT kills each read in flight. The bridge (bridge.go) and the
+	// herdr and gh reads status's wiring starts derive their own contexts from it (readCtx), and
+	// Stacked's git runs under it (stacked.go).
+	ctx context.Context
+}
+
+// readCtx is the call's context, or context.Background() when it has none.
+func (c *call) readCtx() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
 }
 
 // die stops the entry as bin/swarm.sh's die() does: msg goes on stderr after "swarm: ", and its first
