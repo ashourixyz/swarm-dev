@@ -62,8 +62,6 @@ var errStackedCut = errors.New("cut at the report's deadline")
 
 // stackedRepo is git with the no-prompt env added to every run: the fetch and ls-remote, the
 // ancestry check and the base's pick alike, as stacked_lines' env reached every git stacked_child ran.
-// Its git runs in a process group of its own, which a cut kills whole, ssh and all, as within killed
-// status_reads' git; and under the call's context (status's signal catch), whose end kills it at once.
 type stackedRepo struct {
 	git.Repo
 	env []string
@@ -109,7 +107,7 @@ func stackedDepsWith(c *call, window reportwindow.Window, run nextArmsRunner) st
 		ssh = stackedSSHDefault
 	}
 	w := &stackedWire{c: c, window: window, run: run, herdr: os.Getenv(nextEnvHerdr) == nextHerdrOn,
-		repo:   stackedRepo{Repo: git.Repo{Group: true, Stop: c.ctx}, env: []string{stackedNoPrompt, stackedSSHEnv + "=" + ssh + stackedSSHBatch}},
+		repo:   stackedRepo{env: []string{stackedNoPrompt, stackedSSHEnv + "=" + ssh + stackedSSHBatch}},
 		reader: frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}}
 	return stacked.Deps{
 		Stories:     w.storyFiles,
@@ -231,7 +229,7 @@ func (w *stackedWire) prList(dir, p string) (string, error) {
 		w.cut(stackedPRRead)
 		return "", errStackedCut
 	}
-	ctx, cancel := context.WithTimeout(w.c.readCtx(), bound)
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
 	defer cancel()
 	got := gh.Host{Dir: dir, Group: true}.Run(ctx, "pr", "list", "--head", "story/"+p, "--state", "all", "--json", "state")
 	switch {
