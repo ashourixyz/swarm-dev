@@ -17,7 +17,7 @@ HLD goal 18. All watchers of a repo on one machine share one read of its open PR
 - Two logins, or two hosts, share nothing.
 - A `wait-pr` or `wait` on a PR the shared copy holds makes no read of that PR's head inside one `watch_poll`. The PR lists each read they still make themselves, and why.
 - With a pinned clock, a copy older than one `watch_poll` is read again.
-- tests/watch_cache_test.sh's claims hold on the GraphQL path.
+- tests/watch_cache_test.sh's claims hold on the GraphQL path, with its flakes fix kept (ON=0.2 and the rename, https://github.com/ashourixyz/swarm-dev/pull/1119).
 
 ## Out of scope
 

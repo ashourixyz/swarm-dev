@@ -352,7 +352,11 @@ Development rules for anyone, agent or person, working in this repository:
 - While the port to Go runs, new commands and new logic land in Go, not in more bash or Python.
   A new command is a binary entry (its own file under `cmd/swarm/` and a marker in `bin/ported/`), with its rules in a rules package under `internal/`.
   New logic in an area the port already has in Go goes in that Go package.
-  A fix to bash or Python not yet ported stays small and in place, and its PR says which port story or epic picks it up.
+  A fix to bash or Python not yet ported goes into the PR that ports that code.
+  That PR gives the fix its own test and a stage allow entry that names each line the fix changes.
+  The rule is in [the v0.48 HLD](board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md).
+  One exception: a bug that breaks the swarm's own loop gets a small fix in place, and its PR names the port story that picks it up.
+  A second exception: a one-sentence change to an agent's brief may land in place.
 - Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which hands a form still in bash to `bin/swarm.sh` and goes with the last one.

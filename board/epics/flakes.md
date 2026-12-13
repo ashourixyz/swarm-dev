@@ -29,7 +29,7 @@ HLD goal 24. For each of the six flakes the HLD names, the cause is found and fi
 - It carries no `stage:`, so a flake whose cause is slow to find does not hold v0.48.0. A change only under tests/ passes the patch gate in this repo (internal/release/nonfix_rules.go:91).
 - A story that does not find its cause stops with what it tried, and the lead takes that to the user.
 
-**Areas:** tests, internal/herdrwait, .github/workflows
+**Areas:** tests, internal/adapter/herdr, scripts/test-map.tsv
 
 **Your part:**
 
