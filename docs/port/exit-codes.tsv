@@ -234,9 +234,10 @@ review-agent	1	--recheck refused: bad input, wrong head, point not in findings o
 review-yield	0	prints that review-yield moved into flow's reviewers section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 status	0	the status report was printed	cmd/swarm/status_cmd.go:statusRun	tests/idle_epic_test.sh
 status	1	cannot start the report deadline	cmd/swarm/status_cmd.go:statusRun	none
-status	2	the binary not given its three arguments (dispatch always gives them); says so	cmd/swarm/status_cmd.go:statusRun	none
-status	129	a HUP ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/status_cmd_test.go
-status	130	an INT ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/status_cmd_test.go
+status	1	next's step could not be worked out; the report stops there and says why	cmd/swarm/status_cmd.go:statusRun	cmd/swarm/status_cmd_test.go
+status	2	the binary not given its three arguments (dispatch always gives them); says so	cmd/swarm/status_cmd.go:statusRun	cmd/swarm/status_cmd_test.go
+status	129	a HUP ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/signals_test.go
+status	130	an INT ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	cmd/swarm/signals_test.go
 status	143	a TERM ended it: its reads killed, its files removed	cmd/swarm/signals.go:signalsReportCatch	tests/report_deadline_test.sh
 step-up	0	the build stepped up to the next model, or the resume started	bin/swarm.sh:main	tests/escalate_ladder_test.sh
 step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
