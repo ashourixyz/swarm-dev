@@ -7,6 +7,8 @@
 # cannot give, prints -; a tab with no label, or no tab list, prints the name swarm-dev gave the tab (its
 # record's) with the tab's id, `t1 (w1:t2)`, as status does, so it never reads as herdr's label;
 # with no tab id from herdr, the record's name alone; all still with the pane.
+# A herdr that never answers one list is cut after SWARM_WHERE_HERDR_WAIT seconds: a hung agent list
+# fails as a failed one does, and a hung tab list reads as a failed one does, both within 3 s.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -24,7 +26,17 @@ check() { # <name> <want> <got>
 }
 
 mkdir -p "${ROOT}/bin"
-printf '#!/bin/sh\nexec python3 "%s/bin/herdr.py" "$@"\n' "${ROOT}" > "${ROOT}/bin/herdr"
+# A file ${ROOT}/hang-<list> (hang-agent, hang-tab) makes that list a herdr that never answers: the
+# stub writes the time in ms to hang-<list>.at and execs a 37 s sleep, which only where's bound on the
+# read can cut short.
+cat > "${ROOT}/bin/herdr" <<EOF
+#!/bin/sh
+if [ -e "${ROOT}/hang-\$1" ]; then
+  perl -MTime::HiRes -e 'printf "%d\\n", Time::HiRes::time() * 1000' > "${ROOT}/hang-\$1.at"
+  exec sleep 37
+fi
+exec python3 "${ROOT}/bin/herdr.py" "\$@"
+EOF
 cat > "${ROOT}/bin/herdr.py" <<'EOF'
 import json, os, sys
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -81,6 +93,24 @@ check "a workspace list herdr cannot give prints -, with the pane" $'s1: pane w1
 rm "${ROOT}/fail-workspace"; touch "${ROOT}/fail-tab"
 check "a tab list herdr cannot give prints the tab's record name with its id, with the pane" $'s1: pane w1:p1, workspace a · e1, tab t1 (w1:t1)\n0' "$(where_in "${A}" s1)"
 rm "${ROOT}/fail-tab"
+
+# hung_where <project> <agent> <list> — where_in under SWARM_WHERE_HERDR_WAIT=1 with herdr's <list>
+# hung, then `in time` on the last line when where returned under 3 s after the hung read started, or
+# how long it took. The clock starts at the read, not at swarm.sh's start, which a loaded machine slows.
+hung_where() {
+  local out ms
+  touch "${ROOT}/hang-$3"; rm -f "${ROOT}/hang-$3.at"
+  out="$(SWARM_WHERE_HERDR_WAIT=1 where_in "$1" "$2")"
+  ms="$(perl -MTime::HiRes -e 'printf "%d\n", Time::HiRes::time() * 1000')"
+  rm "${ROOT}/hang-$3"
+  if [[ ! -s "${ROOT}/hang-$3.at" ]]; then printf '%s\nthe %s list was never read\n' "${out}" "$3"
+  elif ((ms - $(cat "${ROOT}/hang-$3.at") < 3000)); then printf '%s\nin time\n' "${out}"
+  else printf '%s\ntook %s ms after the read\n' "${out}" "$((ms - $(cat "${ROOT}/hang-$3.at")))"; fi
+}
+check "a hung agent list fails as a failed one does, within 3 s" \
+  $'swarm: where: herdr gave no agent list\n1\nin time' "$(hung_where "${A}" s1 agent)"
+check "a hung tab list prints the tab's record name with its id, as a failed one does, within 3 s" \
+  $'s1: pane w1:p1, workspace a · e1, tab t1 (w1:t1)\n0\nin time' "$(hung_where "${A}" s1 tab)"
 check "where logs nothing (read-only)" "no log" "$([[ -s "${A}/.swarm/events.tsv" ]] && echo logged || echo "no log")"
 
 if [[ ${fails} -eq 0 ]]; then echo "all passed"; else echo "${fails} failed"; exit 1; fi

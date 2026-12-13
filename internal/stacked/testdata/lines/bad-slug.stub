@@ -1,0 +1,5 @@
+story c ready -
+repodir - r
+worktree c
+on c Bad -x p
+pr p [{"state":"OPEN"}]
