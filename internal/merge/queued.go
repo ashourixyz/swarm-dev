@@ -70,6 +70,7 @@ type queuedWait struct {
 	running, group, pr  any     // the group whose CI end bounds, the last group seen, the last read
 	missed, absent, out int
 	nocommit            int
+	landed              int // open reads after a removal whose reason is merged (queuedMergedReason)
 	seen                bool
 	clear               bool    // the last read was auto-merge with no entry in a clearStates state
 	clearAt             float64 // when the reads in a row that clear counts began
@@ -276,7 +277,8 @@ func (w *queuedWait) moved(ctx context.Context, pr *Object, state any) (int, str
 
 // onOpen is what queued makes of an open PR at the head checked: a removal since the enqueue that
 // left it out of the queue is a dequeue (1), stopped first when auto-merge could enqueue it again
-// unwatched; out of the queue with no entry and DIRTY, a conflict, is the conflict refusal (1) at
+// unwatched, but one whose reason is merged is the queue landing the PR, so it waits for GitHub to
+// read it MERGED, and is a dequeue only once readTries such reads find it open; out of the queue with no entry and DIRTY, a conflict, is the conflict refusal (1) at
 // once, stopped first; in the queue or waiting for auto-merge it waits, but auto-merge with no entry
 // past entryWait while nothing holds it back is an error (3), stopped first; out of the queue after it
 // was seen in, readTries reads in a row, is a dequeue too; never seen in, readTries reads, is exit 4.
@@ -289,6 +291,14 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 	dropped := w.dropped(pr, !inQueue && auto)
 	switch {
 	case len(gone) > 0 && !inQueue:
+		if queuedLanded(gone) {
+			// GitHub's state lags the queue: the next read should say MERGED, with its merge commit.
+			w.landed++
+			if w.landed < readTries {
+				w.last = "the merge queue merged it, but GitHub does not read it as merged yet"
+				return 0, "", false, nil
+			}
+		}
 		why, err := w.h.dequeued(ctx, w.dequeue(pr))
 		if err == nil && auto {
 			var line string
@@ -329,6 +339,17 @@ func (w *queuedWait) onOpen(ctx context.Context, pr *Object) (int, string, bool,
 		w.last = "not yet read as queued"
 	}
 	return 0, "", false, nil
+}
+
+// queuedMergedReason is the reason GitHub gives a removal from the merge queue that merged the PR, in
+// any case.
+const queuedMergedReason = "merged"
+
+// queuedLanded is whether the last of gone, the removals since the enqueue, is the queue merging the
+// PR: its reason is queuedMergedReason, in any case.
+func queuedLanded(gone []*Object) bool {
+	reason, ok := pyGet(gone[len(gone)-1], "reason").(string)
+	return ok && strings.EqualFold(reason, queuedMergedReason)
 }
 
 // conflict is queued's line for an open PR out of the queue that conflicts with its base: the

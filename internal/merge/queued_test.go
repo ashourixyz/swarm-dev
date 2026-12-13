@@ -523,3 +523,63 @@ func TestQueuedConflictWithAutoMergeStillOnIsAnError(t *testing.T) {
 	checkQueued(t, host, got, printed{ciError, "error #12 conflicts with main (GitHub reads it DIRTY), and the merge queue never takes a PR " +
 		"that conflicts\ndisablePullRequestAutoMerge failed (gh api graphql -f id=PR_1 -f " + autoOff + ": HTTP 502: Bad Gateway): " + byHand + "\n", ""}, "read", "autoOff")
 }
+
+// The reads of the removal-reason tests: PR_1 in the queue in merge group queuedGroup, then out of it
+// with a removal since the enqueue for reason.
+const queuedGroup = "group0123456789"
+
+var queuedInGroup = queueRead(`, "isInMergeQueue": true, "mergeQueueEntry": {"state": "AWAITING_CHECKS", "headCommit": {"oid": "` + queuedGroup + `"}}`)
+
+func queuedRemovedFor(reason string) recorded {
+	return queueRead(`, "isInMergeQueue": false, "mergeQueueEntry": null, "timelineItems": {"nodes": [{"reason": "` + reason + `", "createdAt": "` + after + `"}]}`)
+}
+
+// queuedGroupChecks are dequeued's reads of the merge group's checks, all green, and the kinds
+// seqHost names them by.
+func queuedGroupChecks() ([]recorded, []string) {
+	reads := commitReads(queuedGroup, []string{okRun}, nil)
+	var kinds []string
+	for _, r := range reads {
+		kinds = append(kinds, Repr(r.args))
+	}
+	return reads, kinds
+}
+
+// PR 2012 on 2026-12-13: the queue removed it with the reason merged while GitHub still read it
+// open, and the next read had it MERGED. If queued took every removal for a dequeue, as it did, the
+// run would end on the open read with dequeued's line and merge would skip main's CI and reconcile:
+// this goes red, in either case of the reason.
+func TestQueuedRemovalForMergedWaitsForTheMerge(t *testing.T) {
+	for _, reason := range []string{"MERGED", "merged"} {
+		t.Run(reason, func(t *testing.T) {
+			host := &seqHost{t: t, answers: []recorded{queuedInGroup, queuedRemovedFor(reason), mergedRead}}
+			got := runQueuedAt(host)
+			checkQueued(t, host, got, printed{queuedMerged, "merged M1\n", ""}, "read", "read", "read")
+		})
+	}
+}
+
+// A PR that still reads open readTries reads after a removal for merged is a dequeue, as before the
+// wait for the merge, so a lag that lasts cannot hang the run. If the wait had no bound, the run would
+// end on the test's TERM; if it gave up sooner, it would make fewer reads: either goes red.
+func TestQueuedRemovalForMergedStillOpenIsADequeue(t *testing.T) {
+	checks, kinds := queuedGroupChecks()
+	host := &seqHost{t: t, answers: append([]recorded{queuedInGroup, queuedRemovedFor("merged")}, checks...)}
+	got := runQueuedAt(host)
+	reads := slices.Repeat([]string{"read"}, 1+readTries)
+	checkQueued(t, host, got, printed{queuedOut, "dequeued (merged): no red check on the merge group's commit group01\n", ""}, append(reads, kinds...)...)
+}
+
+// A removal for any other reason is a dequeue on the read that first shows it, as it always was. If
+// the wait for the merge took in other reasons too, the run would read the PR again: this goes red.
+func TestQueuedRemovalForAnotherReasonIsADequeueAtOnce(t *testing.T) {
+	for _, reason := range []string{"failed_checks", "MERGE_CONFLICT"} {
+		t.Run(reason, func(t *testing.T) {
+			checks, kinds := queuedGroupChecks()
+			host := &seqHost{t: t, answers: append([]recorded{queuedInGroup, queuedRemovedFor(reason)}, checks...)}
+			got := runQueuedAt(host)
+			checkQueued(t, host, got, printed{queuedOut, "dequeued (" + reason + "): no red check on the merge group's commit group01\n", ""},
+				append([]string{"read", "read"}, kinds...)...)
+		})
+	}
+}
