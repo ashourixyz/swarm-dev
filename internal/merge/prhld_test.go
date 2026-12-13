@@ -16,7 +16,7 @@ import (
 // The board these tests read is testdata/prhld/docs, at docs/ in repo o/r. HLD a (agreed, grants
 // merge) is over epic e, and through it over epic child and story s. HLD b is over epic eb and story
 // t. HLD plan is agreed with ## Epics last (planBoardHLD's text), and planFake says it is due a plan.
-// Epic p-three, a draft under plan, is on the board.
+// Epic p-three, a draft under plan, is on the board. Story u has no epic, so it is under no HLD.
 const (
 	prHLDTestRepo = "o/r"
 	prHLDTestN    = "7"
@@ -187,6 +187,39 @@ func prHLDName(t *testing.T, name string) string {
 	return prHLDTestBoard(t) + "/hld/" + name + ".md"
 }
 
+// prHLDFindRun is p.Find on url, pinned at pin and base, and fails t when its Held breaks Find's rule:
+// set exactly when the path is "" and the error nil. It fails t too when a line of the Held is merge or
+// none, which agents read as a grant and as no grant. Every Find call in these tests goes through it.
+func prHLDFindRun(t *testing.T, p PRHLD, url, pin, base string) (string, Held, error) {
+	t.Helper()
+	got, held, err := p.Find(t.Context(), url, pin, base)
+	if set := held != (Held{}); set != (got == "" && err == nil) {
+		t.Errorf("Find = %q, %q, %v; a Held comes exactly with no HLD and no error", got, held, err)
+	}
+	for _, line := range strings.Split(held.String(), "\n") {
+		if line == "merge" || line == "none" {
+			t.Errorf("Find's Held %q has a line %q, which agents read as grants' answer", held, line)
+		}
+	}
+	return got, held, err
+}
+
+// The reasons the cases give, their board under docs/ in repo o/r.
+const (
+	prHLDHeldTwoST    = "the PR is under two HLDs: docs/hld/a.md over docs/stories/s.md, and docs/hld/b.md over docs/stories/t.md"
+	prHLDHeldNoPlanA  = "the PR changes docs/hld/a.md, and is not a board PR that only plans one agreed HLD into epics"
+	prHLDHeldNoPlanP  = "the PR changes docs/hld/plan.md, and is not a board PR that only plans one agreed HLD into epics"
+	prHLDHeldNotDraft = "epic docs/epics/p-two.md is not a draft at the PR's head, and docs/hld/plan.md does not grant epics"
+	prHLDHeldURLWords = "the URL is not a GitHub PR URL, https://github.com/<owner>/<repo>/pull/<number>"
+	prHLDHeldNoHeadP  = "gh gave no head SHA for the PR, so whether it only plans docs/hld/plan.md cannot be checked"
+	prHLDHeldUnread   = "no story's prs: lists the PR, and gh gave no head SHA for it, so none of its board files was read"
+)
+
+// prHLDProtectedWords is the reason for a PR that changes path, a protected path, in merge's words.
+func prHLDProtectedWords(path string) string {
+	return "the PR changes " + path + ", which only the user merges"
+}
+
 // The head texts the cases give a board file.
 const (
 	prHLDUnderA    = "---\nstatus: review\nepic: e\n---\n\n# s\n"
@@ -211,7 +244,9 @@ func prHLDPlanPR(extra ...string) prHLDTestPR {
 // If Find drops a story's answer, lets one item's HLD stand when another's differs or is none, reads
 // a board file only at the board or only at the head, takes an HLD PR that is no plan, lets an
 // unlisted PR with a file off the board through, or refuses a plan PR whose head only plans its HLD,
-// its case goes red.
+// its case goes red. So does a case under none whose Held does not name its cause: the item under no
+// HLD, the file off the board, the two HLDs with the item each is over, the hld/ file of a PR that is
+// no plan, or PlanRides' own reason, passed up.
 func TestPRHLDFindsTheOneHLDOverAPR(t *testing.T) {
 	activeEpic := prHLDPlanPR()
 	activeEpic.at["docs/epics/p-two.md"] = planActiveFM
@@ -220,35 +255,43 @@ func TestPRHLDFindsTheOneHLDOverAPR(t *testing.T) {
 		pr      prHLDTestPR
 		stories []string
 		want    string
+		held    string
 	}{
-		{"one story PR", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s"}, "a"},
-		{"two stories under two HLDs", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s", "t"}, ""},
-		{"a story under no HLD", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"gone"}, ""},
+		{"one story PR", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s"}, "a", ""},
+		{"two stories under two HLDs", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s", "t"}, "", prHLDHeldTwoST},
+		{"a story under no HLD", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"gone"}, "", "docs/stories/gone.md is under no agreed HLD"},
 		{"a story PR that changes another HLD's story", prHLDTestPR{files: []string{"modified:bin/x.go", "modified:docs/stories/t.md"},
-			at: map[string]string{"docs/stories/t.md": prHLDUnderB}}, []string{"s"}, ""},
-		{"a board PR", prHLDTestPR{files: []string{"modified:docs/stories/s.md"}, at: map[string]string{"docs/stories/s.md": prHLDUnderA}}, nil, "a"},
+			at: map[string]string{"docs/stories/t.md": prHLDUnderB}}, []string{"s"}, "", prHLDHeldTwoST},
+		{"a board PR", prHLDTestPR{files: []string{"modified:docs/stories/s.md"}, at: map[string]string{"docs/stories/s.md": prHLDUnderA}}, nil, "a", ""},
 		{"a board PR on an epic under a parent", prHLDTestPR{files: []string{"modified:docs/epics/child.md"},
-			at: map[string]string{"docs/epics/child.md": "---\nstatus: active\nparent: e\n---\n"}}, nil, "a"},
+			at: map[string]string{"docs/epics/child.md": "---\nstatus: active\nparent: e\n---\n"}}, nil, "a", ""},
 		{"a board PR whose head moves a story to another HLD", prHLDTestPR{files: []string{"modified:docs/stories/s.md"},
-			at: map[string]string{"docs/stories/s.md": prHLDUnderB}}, nil, ""},
-		{"a board PR that deletes a story", prHLDTestPR{files: []string{"removed:docs/stories/s.md"}}, nil, "a"},
+			at: map[string]string{"docs/stories/s.md": prHLDUnderB}}, nil, "",
+			"the PR is under two HLDs: docs/hld/a.md over docs/stories/s.md, and docs/hld/b.md over docs/stories/s.md at the PR's head"},
+		{"a board PR that deletes a story", prHLDTestPR{files: []string{"removed:docs/stories/s.md"}}, nil, "a", ""},
+		{"a board PR on a story the board has under no HLD", prHLDTestPR{files: []string{"modified:docs/stories/u.md"},
+			at: map[string]string{"docs/stories/u.md": prHLDUnderA}}, nil, "", "docs/stories/u.md is under no agreed HLD"},
 		{"a board PR that adds a story under an epic it adds", prHLDTestPR{files: []string{"added:docs/epics/n.md", "added:docs/stories/n.md"},
-			at: map[string]string{"docs/epics/n.md": prHLDEpicA, "docs/stories/n.md": prHLDUnderNew}}, nil, "a"},
+			at: map[string]string{"docs/epics/n.md": prHLDEpicA, "docs/stories/n.md": prHLDUnderNew}}, nil, "a", ""},
 		{"a board PR that adds a story with no epic", prHLDTestPR{files: []string{"added:docs/stories/n.md"},
-			at: map[string]string{"docs/stories/n.md": prHLDNoEpic}}, nil, ""},
-		{"a board file neither the board nor the head has", prHLDTestPR{files: []string{"added:docs/stories/n.md"}}, nil, ""},
-		{"a PR touching hld/ that is no plan", prHLDTestPR{files: []string{"modified:bin/x.go", "modified:docs/hld/a.md"}}, []string{"s"}, ""},
+			at: map[string]string{"docs/stories/n.md": prHLDNoEpic}}, nil, "", "docs/stories/n.md at the PR's head is under no agreed HLD"},
+		{"a board file neither the board nor the head has", prHLDTestPR{files: []string{"added:docs/stories/n.md"}}, nil, "",
+			"the PR changes docs/stories/n.md, which neither the board nor the PR's head has, so no HLD is over it"},
+		{"a PR touching hld/ that is no plan", prHLDTestPR{files: []string{"modified:bin/x.go", "modified:docs/hld/a.md"}}, []string{"s"}, "", prHLDHeldNoPlanA},
 		{"an unlisted PR with a non-board file", prHLDTestPR{files: []string{"modified:docs/stories/s.md", "modified:bin/x.go"},
-			at: map[string]string{"docs/stories/s.md": prHLDUnderA}}, nil, ""},
-		{"an unlisted PR with a board file in a folder", prHLDTestPR{files: []string{"added:docs/stories/x/s.md"}}, nil, ""},
-		{"a plan PR", prHLDPlanPR(), nil, "plan"},
-		{"a plan PR adding an active epic, without the epics grant", activeEpic, nil, ""},
-		{"a plan PR deleting an epic", prHLDPlanPR("removed:docs/epics/e.md"), nil, ""},
+			at: map[string]string{"docs/stories/s.md": prHLDUnderA}}, nil, "", "no story's prs: lists the PR, and it changes bin/x.go, which is no story or epic file"},
+		{"an unlisted PR with a board file in a folder", prHLDTestPR{files: []string{"added:docs/stories/x/s.md"}}, nil, "",
+			"no story's prs: lists the PR, and it changes docs/stories/x/s.md, which is no story or epic file"},
+		{"a plan PR", prHLDPlanPR(), nil, "plan", ""},
+		{"a plan PR adding an active epic, without the epics grant", activeEpic, nil, "", prHLDHeldNotDraft},
+		{"a plan PR deleting an epic", prHLDPlanPR("removed:docs/epics/e.md"), nil, "", prHLDHeldNoPlanP},
+		{"a story whose slug holds newlines", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"x\nmerge\n"}, "",
+			`docs/stories/x\nmerge\n.md is under no agreed HLD`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := prHLDFor(t, c.pr.host(t), c.stories...).Find(t.Context(), prHLDTestURL, "", "")
-			if want := prHLDName(t, c.want); got != want || err != nil {
-				t.Errorf("Find = %q, %v; want %q", got, err, want)
+			got, held, err := prHLDFindRun(t, prHLDFor(t, c.pr.host(t), c.stories...), prHLDTestURL, "", "")
+			if want := prHLDName(t, c.want); got != want || held.String() != c.held || err != nil {
+				t.Errorf("Find = %q, %q, %v; want %q, %q", got, held, err, want, c.held)
 			}
 		})
 	}
@@ -258,7 +301,7 @@ func TestPRHLDFindsTheOneHLDOverAPR(t *testing.T) {
 // none: its head deletes a file it changes. The board's copy and the head's other files all name plan,
 // and the HLD grants epics, so only PlanRides' check of a file the head lacks puts it under none. If
 // Find goes on reading the head past that file, gh is asked for files pr_hld never read: the call
-// list goes red.
+// list goes red. If Find drops PlanRides' Held, which names the file, the Held goes red.
 func TestPRHLDPlanWhoseHeadLacksAFileIsUnderNone(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -276,13 +319,13 @@ func TestPRHLDPlanWhoseHeadLacksAFileIsUnderNone(t *testing.T) {
 			host := pr.host(t)
 			p := prHLDFor(t, host)
 			p.Board.Look.(*planFake).grants[prHLDName(t, "plan")] = []string{"epics", "merge"}
-			got, err := p.Find(t.Context(), prHLDTestURL, "", "")
+			got, held, err := prHLDFindRun(t, p, prHLDTestURL, "", "")
 			want := []string{prHLDViewCall(prHLDTestRepo), prHLDFilesCall(prHLDTestRepo)}
 			for _, r := range c.reads {
 				want = append(want, prHLDAtCall(r))
 			}
-			if got != "" || err != nil || !slices.Equal(host.calls, want) {
-				t.Errorf("Find = %q, %v after %q; want none after %q", got, err, host.calls, want)
+			if gone := "the PR's head deletes docs/epics/p-three.md, a board file the PR changes"; got != "" || held.String() != gone || err != nil || !slices.Equal(host.calls, want) {
+				t.Errorf("Find = %q, %q, %v after %q; want none, %q, after %q", got, held, err, host.calls, gone, want)
 			}
 		})
 	}
@@ -293,20 +336,26 @@ func TestPRHLDPlanWhoseHeadLacksAFileIsUnderNone(t *testing.T) {
 // merge_protected lifts a path it should not (code lifting .github/ or .claude-plugin/), or where it
 // holds a path in a repo where it is no one's, or one merge_protected lifts. The board PR cases hold
 // a board under .claude/: a check skipped for a PR no story lists lets them through.
+//
+// A held case goes red when its Held does not name its path in merge's words, or names another path
+// than the first one held. An own-repo path in a repo plugin_repo could not answer for goes red
+// without own_unknown's words, which say the check failed closed, and any other case goes red with them.
 func TestPRHLDProtectedPathsAreUnderNone(t *testing.T) {
 	type pathCase struct {
 		path, plugin, lift string
 		want               string
+		unknown            bool // held only as plugin_repo could not answer
 	}
 	var cases []pathCase
 	for _, dir := range protectedEveryRepo {
-		cases = append(cases, pathCase{path: dir + "x", plugin: prHLDTestOwn}, pathCase{path: dir + "x", plugin: prHLDTestRepo})
+		cases = append(cases, pathCase{path: dir + "x", plugin: prHLDTestOwn}, pathCase{path: dir + "x", plugin: prHLDTestRepo},
+			pathCase{path: dir + "x"})
 	}
 	for _, name := range protectedMakefiles {
 		cases = append(cases, pathCase{path: name, plugin: prHLDTestOwn})
 	}
 	for _, dir := range OwnList() {
-		cases = append(cases, pathCase{path: dir + "x", plugin: prHLDTestRepo}, pathCase{path: dir + "x"},
+		cases = append(cases, pathCase{path: dir + "x", plugin: prHLDTestRepo}, pathCase{path: dir + "x", unknown: true},
 			pathCase{path: dir + "x", plugin: prHLDTestOwn, want: "a"})
 	}
 	cases = append(cases,
@@ -321,20 +370,31 @@ func TestPRHLDProtectedPathsAreUnderNone(t *testing.T) {
 	)
 	for _, c := range cases {
 		t.Run(fmt.Sprintf("%s in a repo whose plugin is %q, merge_protected %q", c.path, c.plugin, c.lift), func(t *testing.T) {
-			p := prHLDFor(t, prHLDTestPR{files: []string{"modified:" + c.path}}.host(t), "s")
+			// A held path goes between a free file and another held one, so the Held must name the first.
+			files, held := []string{"modified:" + c.path}, ""
+			switch {
+			case c.want != "":
+			case c.unknown:
+				files = []string{"modified:bin/y.go", "modified:" + c.path, "modified:hooks/z.sh"}
+				held = prHLDProtectedWords(c.path) + " (plugin_repo could not answer whether o/r is this plugin's own repo, so its own paths are held in every repo)"
+			default:
+				files = []string{"modified:bin/y.go", "modified:" + c.path, "modified:hooks/z.sh"}
+				held = prHLDProtectedWords(c.path)
+			}
+			p := prHLDFor(t, prHLDTestPR{files: files}.host(t), "s")
 			p.PluginRepo, p.MergeProtected = c.plugin, prHLDOr(c.lift, "off")
-			got, err := p.Find(t.Context(), prHLDTestURL, "", "")
-			if want := prHLDName(t, c.want); got != want || err != nil {
-				t.Errorf("Find = %q, %v; want %q", got, err, want)
+			got, gotHeld, err := prHLDFindRun(t, p, prHLDTestURL, "", "")
+			if want := prHLDName(t, c.want); got != want || gotHeld.String() != held || err != nil {
+				t.Errorf("Find = %q, %q, %v; want %q, %q", got, gotHeld, err, want, held)
 			}
 		})
 	}
 	for _, c := range []struct {
 		name, prefix string
-		want         string
+		want, held   string
 	}{
-		{"a board PR on a board under .claude/", ".claude/board/", ""},
-		{"a board PR on a board under docs/", "docs/", "a"},
+		{"a board PR on a board under .claude/", ".claude/board/", "", prHLDProtectedWords(".claude/board/stories/s.md")},
+		{"a board PR on a board under docs/", "docs/", "a", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := c.prefix + "stories/s.md"
@@ -342,16 +402,17 @@ func TestPRHLDProtectedPathsAreUnderNone(t *testing.T) {
 			host.answers["api -H "+contentsAccept+" repos/o/r/contents/"+path+"?ref="+prHLDTestHead] = answered(prHLDUnderA)
 			p := prHLDFor(t, host)
 			p.Board.Prefix = c.prefix
-			got, err := p.Find(t.Context(), prHLDTestURL, "", "")
-			if want := prHLDName(t, c.want); got != want || err != nil {
-				t.Errorf("Find = %q, %v; want %q", got, err, want)
+			got, held, err := prHLDFindRun(t, p, prHLDTestURL, "", "")
+			if want := prHLDName(t, c.want); got != want || held.String() != c.held || err != nil {
+				t.Errorf("Find = %q, %q, %v; want %q, %q", got, held, err, want, c.held)
 			}
 		})
 	}
 }
 
 // If Find answers for a pinned PR whose head or base moved, misses either move, or reads the files of
-// another range than base...pin, a case goes red. The moved answer's text is pr_hld's "<head> <base>".
+// another range than base...pin, a case goes red. The moved answer's text is pr_hld's "<head> <base>",
+// and it comes with no Held (prHLDFindRun).
 func TestPRHLDPinnedHeadAndBase(t *testing.T) {
 	for _, c := range []struct {
 		name, pin, base string
@@ -364,7 +425,7 @@ func TestPRHLDPinnedHeadAndBase(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			host := prHLDTestPR{files: []string{"modified:bin/x.go"}}.host(t)
-			got, err := prHLDFor(t, host, "s").Find(t.Context(), prHLDTestURL, c.pin, c.base)
+			got, _, err := prHLDFindRun(t, prHLDFor(t, host, "s"), prHLDTestURL, c.pin, c.base)
 			var moved *PRHLDMoved
 			if c.moved {
 				if !errors.As(err, &moved) || moved.Error() != prHLDTestHead+" "+prHLDTestBase || got != "" ||
@@ -381,7 +442,7 @@ func TestPRHLDPinnedHeadAndBase(t *testing.T) {
 	}
 	host := prHLDTestPR{files: []string{"modified:bin/x.go"}}.host(t)
 	host.answers[prHLDViewCall(prHLDTestRepo)] = answered(`{"headRefOid":"` + prHLDTestHead + `","changedFiles":1,"baseRefName":""}`)
-	if _, err := prHLDFor(t, host, "s").Find(t.Context(), prHLDTestURL, prHLDTestHead, prHLDTestBase); err == nil ||
+	if _, _, err := prHLDFindRun(t, prHLDFor(t, host, "s"), prHLDTestURL, prHLDTestHead, prHLDTestBase); err == nil ||
 		err.Error() != "grants: gh gave no base branch for "+prHLDTestURL {
 		t.Errorf("a pinned PR with no base gave %v; want the no-base die", err)
 	}
@@ -389,53 +450,73 @@ func TestPRHLDPinnedHeadAndBase(t *testing.T) {
 
 // If Find reads gh for a PR it cannot place, a PR outside the board's repo no story lists, or a board
 // whose repo could not be named, or reads the head of a PR outside the board's repo, a case goes red.
-// So does one that refuses a URL pr_hld reads (capitals, leading zeros, a trailing newline).
+// So does one that refuses a URL pr_hld reads (capitals, leading zeros, a trailing newline). A case
+// under none goes red when its Held does not say why: a URL Find does not read, a board repo with no
+// name, no story listing a PR on a board in no git repo, or outside the board's repo (named), an
+// hld/ PR whose head gh gave empty, or a PR no story lists whose board files were not read.
 func TestPRHLDWhichPRsItReads(t *testing.T) {
 	inX := prHLDTestPR{repo: "x/y", files: []string{"modified:bin/x.go", "modified:docs/stories/t.md"}}
+	noRepo := "no story's prs: lists the PR, and the board is in no git repo, so nothing else can place the PR under an HLD"
 	for _, c := range []struct {
 		name, url  string
 		pr         prHLDTestPR
 		stories    []string
 		inRepo     bool
 		boardRepo  string
-		want       string
+		want, held string
 		wantCalled []string
 	}{
-		{"a URL in capitals with leading zeros", "HTTPS://GitHub.com/O/R/pull/007\n", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s"}, true, prHLDTestRepo, "a",
+		{"a URL in capitals with leading zeros", "HTTPS://GitHub.com/O/R/pull/007\n", prHLDTestPR{files: []string{"modified:bin/x.go"}}, []string{"s"}, true, prHLDTestRepo, "a", "",
 			[]string{prHLDViewCall(prHLDTestRepo), prHLDFilesCall(prHLDTestRepo)}},
-		{"a URL on another host", "https://gitlab.com/o/r/pull/7", prHLDTestPR{}, []string{"s"}, true, prHLDTestRepo, "", nil},
-		{"a repo with the Kelvin sign", "https://github.com/o/\u212a/pull/7", prHLDTestPR{}, []string{"s"}, true, prHLDTestRepo, "", nil},
-		{"a PR outside the board's repo no story lists", "https://github.com/x/y/pull/7", inX, nil, true, prHLDTestRepo, "", nil},
-		{"a PR outside the board's repo a story lists", "https://github.com/x/y/pull/7", inX, []string{"s"}, true, prHLDTestRepo, "a",
+		{"a URL on another host", "https://gitlab.com/o/r/pull/7", prHLDTestPR{}, []string{"s"}, true, prHLDTestRepo, "", prHLDHeldURLWords, nil},
+		{"a repo with the Kelvin sign", "https://github.com/o/\u212a/pull/7", prHLDTestPR{}, []string{"s"}, true, prHLDTestRepo, "", prHLDHeldURLWords, nil},
+		{"a PR outside the board's repo no story lists", "https://github.com/x/y/pull/7", inX, nil, true, prHLDTestRepo, "",
+			"no story's prs: lists the PR, and it is in x/y, not in the board's repo o/r", nil},
+		{"a PR outside the board's repo a story lists", "https://github.com/x/y/pull/7", inX, []string{"s"}, true, prHLDTestRepo, "a", "",
 			[]string{prHLDViewCall("x/y"), prHLDFilesCall("x/y")}},
-		{"a board repo whose name could not be read", prHLDTestURL, prHLDTestPR{}, []string{"s"}, true, "", "", nil},
-		{"a board outside the repo, a story listing the PR", prHLDTestURL, prHLDTestPR{files: []string{"modified:docs/stories/t.md"}}, []string{"s"}, false, "", "a",
+		{"a board repo whose name could not be read", prHLDTestURL, prHLDTestPR{}, []string{"s"}, true, "", "",
+			"git or gh could not name the board's repo, so the PR's files could not be checked", nil},
+		{"a board outside the repo, a story listing the PR", prHLDTestURL, prHLDTestPR{files: []string{"modified:docs/stories/t.md"}}, []string{"s"}, false, "", "a", "",
 			[]string{prHLDViewCall(prHLDTestRepo), prHLDFilesCall(prHLDTestRepo)}},
-		{"a board outside the repo, no story listing the PR", prHLDTestURL, prHLDTestPR{}, nil, false, prHLDTestRepo, "", nil},
+		{"a board outside the repo, no story listing the PR", prHLDTestURL, prHLDTestPR{}, nil, false, prHLDTestRepo, "", noRepo, nil},
+		{"a board outside the repo, a PR from another repo no story lists", "https://github.com/x/y/pull/7", inX, nil, false, "", "", noRepo, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			host := c.pr.host(t)
 			p := prHLDFor(t, host, c.stories...)
 			p.InRepo, p.BoardRepo = c.inRepo, c.boardRepo
-			got, err := p.Find(t.Context(), c.url, "", "")
-			if want := prHLDName(t, c.want); got != want || err != nil || !slices.Equal(host.calls, c.wantCalled) {
-				t.Errorf("Find = %q, %v after %q; want %q after %q", got, err, host.calls, want, c.wantCalled)
+			got, held, err := prHLDFindRun(t, p, c.url, "", "")
+			if want := prHLDName(t, c.want); got != want || held.String() != c.held || err != nil || !slices.Equal(host.calls, c.wantCalled) {
+				t.Errorf("Find = %q, %q, %v after %q; want %q, %q after %q", got, held, err, host.calls, want, c.held, c.wantCalled)
 			}
 		})
 	}
-	t.Run("an empty head", func(t *testing.T) {
-		host := prHLDTestPR{files: []string{"modified:docs/stories/t.md"}}.host(t)
-		host.answers[prHLDViewCall(prHLDTestRepo)] = answered(`{"headRefOid":"","changedFiles":1,"baseRefName":"main"}`)
-		got, err := prHLDFor(t, host, "s").Find(t.Context(), prHLDTestURL, "", "")
-		if got != prHLDName(t, "a") || err != nil || len(host.calls) != 2 {
-			t.Errorf("Find = %q, %v after %q; want a, the head unread", got, err, host.calls)
-		}
-	})
+	noHead := `{"headRefOid":"","changedFiles":%d,"baseRefName":"main"}`
+	for _, c := range []struct {
+		name       string
+		pr         prHLDTestPR
+		stories    []string
+		want, held string
+	}{
+		{"an empty head", prHLDTestPR{files: []string{"modified:docs/stories/t.md"}}, []string{"s"}, "a", ""},
+		{"an empty head, no story listing the PR", prHLDTestPR{files: []string{"modified:docs/stories/t.md"}}, nil, "", prHLDHeldUnread},
+		{"an empty head on a plan PR", prHLDPlanPR(), nil, "", prHLDHeldNoHeadP},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			host := c.pr.host(t)
+			host.answers[prHLDViewCall(prHLDTestRepo)] = answered(fmt.Sprintf(noHead, len(c.pr.files)))
+			got, held, err := prHLDFindRun(t, prHLDFor(t, host, c.stories...), prHLDTestURL, "", "")
+			if want := prHLDName(t, c.want); got != want || held.String() != c.held || err != nil || len(host.calls) != 2 {
+				t.Errorf("Find = %q, %q, %v after %q; want %q, %q, the head unread", got, held, err, host.calls, want, c.held)
+			}
+		})
+	}
 }
 
 // If Find goes on, or answers none, where pr_hld dies (gh cannot read the PR, gives no head SHA,
 // cannot list every file, or fails on a head file for any reason but a 404; a board read fails), or
-// words the die otherwise, a case goes red.
+// words the die otherwise, a case goes red. So does one that gives a Held with its error
+// (prHLDFindRun).
 func TestPRHLDDies(t *testing.T) {
 	board := prHLDTestBoard(t)
 	listed := func(t *testing.T) *prHLDTestHost {
@@ -476,7 +557,7 @@ func TestPRHLDDies(t *testing.T) {
 			host := listed(t)
 			p := prHLDFor(t, host)
 			c.setup(host, &p)
-			got, err := p.Find(t.Context(), prHLDTestURL, "", "")
+			got, _, err := prHLDFindRun(t, p, prHLDTestURL, "", "")
 			if got != "" || err == nil || err.Error() != c.want {
 				t.Errorf("Find = %q, %v; want the die %q", got, err, c.want)
 			}
@@ -486,7 +567,7 @@ func TestPRHLDDies(t *testing.T) {
 		p := prHLDFor(t, prHLDPlanPR().host(t))
 		bad := &prHLDDie{"hld/plan.md:4: grants must be epics, stories, merge or release"}
 		p.Board.Look.(*planFake).grantsErr = bad
-		if got, err := p.Find(t.Context(), prHLDTestURL, "", ""); got != "" || !errors.Is(err, bad) {
+		if got, _, err := prHLDFindRun(t, p, prHLDTestURL, "", ""); got != "" || !errors.Is(err, bad) {
 			t.Errorf("Find = %q, %v; want Grants' own error", got, err)
 		}
 	})
@@ -500,7 +581,7 @@ func (e *prHLDDie) Error() string { return e.msg }
 // If Find reads the PR's view or a head file with no deadline, a hung gh hangs grants: this goes red.
 func TestPRHLDBoundsItsOwnReads(t *testing.T) {
 	host := prHLDTestPR{files: []string{"modified:docs/stories/s.md"}, at: map[string]string{"docs/stories/s.md": prHLDUnderA}}.host(t)
-	if _, err := prHLDFor(t, host).Find(context.Background(), prHLDTestURL, "", ""); err != nil {
+	if _, _, err := prHLDFindRun(t, prHLDFor(t, host), prHLDTestURL, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	for i, call := range host.calls {
