@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: lead-wait-fixes
 fix: true
-depends_on: [lqa-stuck-go, readers-exit, port-lead-wait]
+depends_on: [lqa-stuck-go, readers-exit, port-lead-wait, review-idle-grace]
 needs: lqa-stuck-go: internal/leadagents, its naming rule, stuck's builder checks and failed-read rule, and LEAD_PR_HEADS' WriteAtomic record as the pattern.; the epics this one waits on (readers-exit, port-lead-wait): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/leadagents/idlebuilder.go, internal/leadagents/idlebuilder_test.go]
 estimate_lines: 270
@@ -19,6 +19,8 @@ The line: `idle-builder: <slug> (idle <N> min with uncommitted edits and no back
 The clock is the lead's own sight of the builder, so a task that ended a moment ago never counts as long idle. .swarm/lead/idle-builders holds one line a builder: its slug, its newest own work time (`-` with no session on record) and the first poll that saw it idle with no background task running. It is rewritten each poll with Store.WriteAtomic. A builder seen working, with a task running, or with newer own work loses its line, so its clock starts again.
 Checks, cheapest first, for each candidate: live in the poll's herdr list; idle by the state func; not named by a stuck: or unpushed: line this poll; no `prompt: <name> (` line in LEAD_SEEN, as a stop has its own line and exit; then its newest own work; then the background-task check. Only once its record is queue_minutes old: the test-run check, then the uncommitted-changes check. So a builder makes those two process reads only once it is due, one each a poll.
 A herdr list, state, own-work, task or git read that fails keeps LEAD_SEEN's idle-builder: line for that builder, adds none and leaves its record as it was, as stuck: does.
+
+Re-read note (lead-loop, https://github.com/ashourixyz/swarm-dev/pull/2056): review-idle-grace gives review-idle: the stop grace (120 s) in place of stall_minutes; this story shares that rule.
 
 **Done when:**
 - (1) Go tests over fakes and a fake clock: a ready story's builder, idle with no background task running and uncommitted changes, gets the line once its record is queue_minutes old, and none on the poll a minute before. Each of these gets none: a task still running; an older live task (a swarm.sh wait, or an async agent) beside a newer ended one, as the task func reports it; a test run in its pane; a clean worktree; a working builder; newer own work; a builder a stuck: or unpushed: line named this poll; one with a prompt: line in LEAD_SEEN. (2) A long background task that ended just now, with own work hours old: no line on that poll, and the line on the poll queue_minutes later. (3) A builder seen working between two idle polls restarts its record. A failed herdr, state, own-work, task or git read keeps LEAD_SEEN's line, adds none and leaves the record as it was. The test-run and git funcs are not called for a builder whose record is younger than queue_minutes. (4) On a worktree copy without .git: with the clock taken from own work, (2) goes red; with the task check dropped, (1)'s task cases go red; with the minutes check off by one, (1)'s minute-short case goes red; the PR quotes the FAIL lines. (5) gofmt -l . prints nothing; go vet ./... and go test ./... pass, the layer checks included.

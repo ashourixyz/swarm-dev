@@ -8,6 +8,8 @@ depends_on: [readers-exit, port-lead-wait]
 
 Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md).
 
+- Re-read note (lead-loop, https://github.com/ashourixyz/swarm-dev/pull/2056): stopped-line-told and review-idle-grace rewrite the stopped: and review-idle: arms of commands/swarm.md's wait --lead list; a story here that edits those arms re-reads them.
+
 **Done when:** Four fix: true stories, each with a test that fails on the old behaviour and its named entry in the differential run. lead-stop-wakes and lead-queue-failed-read hold by their own Done when. No `conflict:` line is printed while GitHub has not yet said whether a PR merges, and one is printed once it says the PR conflicts. A builder left idle on an ended background run with uncommitted edits gives a line that names who clears it and how.
 
 **Out of scope:**
