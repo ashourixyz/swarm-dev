@@ -149,6 +149,18 @@ check "b/app, beside a/app, gets app-<its path hash> · x, a workspace of its ow
   "${b_x%|*}|$([[ "${b_x#*|}" != "${a_x#*|}" ]] && echo yes || echo no)"
 a_y="$(conduct "${A}" y)"
 check "a/app keeps its plain label beside b/app's hashed one" "app${SEP}y" "${a_y%|*}"
+# With the binary's _path-hash failing (a stand-in binary that refuses it and runs make test's for the
+# rest), b/app's label has no hash to carry: conduct stops on epic_workspace's line and makes no
+# workspace, never one labelled app- · y with the hash left out.
+NOHASH_BIN="${ROOT}/nohash-swarm"
+# shellcheck disable=SC2016 # the $1 and $@ are the stand-in script's own
+printf '#!/bin/sh\nif [ "$1" = _path-hash ]; then echo "the hash failed" >&2; exit 1; fi\nexec "%s" "$@"\n' "${SWARMDEV_BIN:-make-test-sets-SWARMDEV_BIN}" \
+  > "${NOHASH_BIN}"; chmod +x "${NOHASH_BIN}"
+n="$(creates)"; rc=0
+out="$(cd "${B}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=lead PATH="${ROOT}/bin:${PATH}" SWARMDEV_BIN="${NOHASH_BIN}" \
+  bash "${SWARM}" conduct y 2>&1)" || rc=$?
+check "with _path-hash failing, b/app's conduct y exits 1 on epic_workspace's line and makes no workspace" "1|1|${n}" \
+  "${rc}|$(grep -cxF "swarm: conduct: the binary could not work out this project's path hash, so the workspace for y could not be found" <<< "${out}" || true)|$(creates)"
 
 # --- An older swarm.sh's bare label: reused only where the workspace's cwd is the project's.
 seed keep "${A}"; seed old "${C}"

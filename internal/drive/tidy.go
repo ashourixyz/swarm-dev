@@ -5,12 +5,12 @@ package drive
 // lose. The drive's tidy action is swarm.sh tidy --yes (KindTidy), so the drive closes the same panes.
 
 import (
-	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
+	"github.com/redscaresu/swarm-dev/internal/pathhash"
 )
 
 // The words herdr gives an agent whose turn has ended.
@@ -150,41 +150,13 @@ const nameMax = 32
 // backlogCut is how much of agent_name's conduct-backlog-<folder> conductor_name keeps before the hash.
 const backlogCut = 25
 
-// hashMod keeps path_hash's six hex digits: the checksum modulo 16^6.
-const hashMod = 1 << 24
-
 // BacklogConductor is bash's conductor_name backlog for the project at project: agent_name's
-// conduct-backlog-<the folder's name>, cut to 25, then - and path_hash's six hex digits.
+// conduct-backlog-<the folder's name>, cut to 25, then - and path_hash's six hex digits
+// (pathhash.PathHash, which bash's path_hash runs too).
 func BacklogConductor(project string) string {
 	n := agentnames.Cut(backlogName+filepath.Base(project), nameMax)
 	if len(n) > backlogCut {
 		n = n[:backlogCut]
 	}
-	return fmt.Sprintf("%s-%06x", n, cksum([]byte(project))%hashMod)
-}
-
-// cksumPoly is the CRC-32 polynomial POSIX cksum uses, taken most significant bit first.
-const cksumPoly = 0x04C11DB7
-
-// cksum is POSIX cksum's checksum of data, which path_hash reads from `printf '%s' <path> | cksum`:
-// a CRC over the bytes and then the length, least significant byte first, complemented.
-func cksum(data []byte) uint32 {
-	var crc uint32
-	step := func(b byte) {
-		crc ^= uint32(b) << 24
-		for range 8 {
-			if crc&(1<<31) != 0 {
-				crc = crc<<1 ^ cksumPoly
-			} else {
-				crc <<= 1
-			}
-		}
-	}
-	for _, b := range data {
-		step(b)
-	}
-	for n := len(data); n > 0; n >>= 8 {
-		step(byte(n))
-	}
-	return ^crc
+	return n + "-" + pathhash.PathHash(project)
 }

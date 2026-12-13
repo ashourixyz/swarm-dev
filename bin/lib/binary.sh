@@ -401,10 +401,10 @@ binary_exe() {
 }
 
 # BINARY_BACKLOG_ENTRIES: the entries binary_run hands the backlog conductor's name, as
-# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts basename, two tr and a cksum, so binary_run
-# works it out only for these, on each of their runs; every other entry runs with the name unset, and
-# cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's callers
-# run it in $(...), which drops any variable it sets.
+# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts basename, two tr and the binary's _path-hash,
+# so binary_run works it out only for these, on each of their runs; every other entry runs with the name
+# unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
+# callers run it in $(...), which drops any variable it sets.
 BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue"
 
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe

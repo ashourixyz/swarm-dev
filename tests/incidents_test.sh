@@ -191,13 +191,15 @@ check "a sign-blocked then a sign-clear incident between two waits do not end a 
   "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tsign-blocked: a (unsigned work since 2026-10-29T10:00:00Z)' $'incident\ta\tsign-clear: a')"
 
 # fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
-# build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead.
+# build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. Its
+# path_hash runs the binary's _path-hash, so it gets binary_run's frame.
 fields_for() (
   PROJECT_DIR="${ROOT}/p-fields"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/build.sh
   source "${REPO}/bin/lib/build.sh"
+  lib_frame
   if [[ "$1" == --backlog ]]; then conductor_name backlog; else agent_fields "$@"; fi
 )
 mkdir -p "${ROOT}/p-fields/.swarm" "${ROOT}/p-fields/board/stories"; : > "${ROOT}/p-fields/board/stories/b9.md"; : > "${ROOT}/p-fields/board/stories/7-fix.md"

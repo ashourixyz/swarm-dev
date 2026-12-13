@@ -2695,13 +2695,15 @@ for w in json.loads(ws)["result"]["workspaces"]:
 
 # project_label [<herdr_workspaces lines>] — this project's part of its workspace labels: its dir's
 # name, with -<path_hash> after it only when herdr has a workspace labelled `<that name> · ...` whose
-# cwd is another dir (/a/app's is app, then /b/app's is app-<hash>).
+# cwd is another dir (/a/app's is app, then /b/app's is app-<hash>). It returns 1, printing nothing, when
+# herdr gives no list or the hash it needs cannot be worked out.
 project_label() {
-  local base list="${1-}"
+  local base list="${1-}" h
   base="$(basename "${PROJECT_DIR}")"
   [[ $# -gt 0 ]] || list="$(herdr_workspaces)" || return 1
   if P="${base}${WORKSPACE_SEP}" D="${PROJECT_DIR}" awk -F'\t' 'index($2, ENVIRON["P"]) == 1 && $3 != "" && $3 != ENVIRON["D"] { f = 1 } END { exit !f }' <<< "${list}"; then
-    printf '%s-%s' "${base}" "$(path_hash)"
+    h="$(path_hash)" || return 1
+    printf '%s-%s' "${base}" "${h}"
   else
     printf '%s' "${base}"
   fi
@@ -2715,13 +2717,17 @@ project_label() {
 # <label> an older swarm.sh gave it, and then only with no other project's pane in it (an older
 # swarm.sh put every project's backlog, and each project's same-named epic, in one). A new workspace's placeholder tab is closed once the caller has
 # added its own; a found one has none. Refused, with the reason printed and 1 returned, when herdr
-# gives no list or no new workspace.
+# gives no list or no new workspace, or the project's path hash cannot be worked out.
 epic_workspace() {
-  local label="$1" list base own want ws tab
+  local label="$1" list base own h want ws tab no_hash
   list="$(herdr_workspaces)" || { echo "conduct: herdr gave no workspace or pane list, so the workspace for ${label} could not be found"; return 1; }
   base="$(basename "${PROJECT_DIR}")"
-  own="$(project_label "${list}")${WORKSPACE_SEP}${label}"
-  for want in "${own}" "${base}${WORKSPACE_SEP}${label}" "${base}-$(path_hash)${WORKSPACE_SEP}${label}" "${label}"; do
+  # With the list given, project_label fails only on the hash.
+  no_hash="conduct: the binary could not work out this project's path hash, so the workspace for ${label} could not be found"
+  h="$(path_hash)" || { echo "${no_hash}"; return 1; }
+  own="$(project_label "${list}")" || { echo "${no_hash}"; return 1; }
+  own+="${WORKSPACE_SEP}${label}"
+  for want in "${own}" "${base}${WORKSPACE_SEP}${label}" "${base}-${h}${WORKSPACE_SEP}${label}" "${label}"; do
     ws="$(W="${want}" D="${PROJECT_DIR}" B="${label}" awk -F'\t' '$2 == ENVIRON["W"] && $3 == ENVIRON["D"] && ($2 != ENVIRON["B"] || $4 == 0) { print $1; exit }' <<< "${list}")"
     [[ -z "${ws}" ]] || { printf '%s\t%s\t\n' "${ws}" "${want}"; return; }
   done
@@ -2731,23 +2737,24 @@ epic_workspace() {
   printf '%s\t%s\t%s\n' "${ws}" "${own}" "${tab}"
 }
 
-# path_hash — 6 hex characters of a checksum of the project's path, which tell two dirs of one name apart.
-path_hash() {
-  local crc
-  crc="$(printf '%s' "${PROJECT_DIR}" | cksum)"
-  printf '%06x' $((${crc%% *} % 16777216))
-}
+# path_hash — 6 hex characters of a checksum of the project's path, which tell two dirs of one name apart,
+# and no newline. The binary's _path-hash works them out (internal/pathhash, POSIX cksum's CRC mod 2^24),
+# as the binary's own backlog conductor name does; swarms' Python in agents.sh still has a copy of its
+# own. A failed run prints nothing and returns its code.
+path_hash() { binary_run _path-hash "${PROJECT_DIR}"; }
 
 # conductor_name <epic>|backlog — a conductor's agent name. herdr's names span projects and every
 # project has a backlog, so the backlog conductor's is conduct-backlog-<the dir's name, cut to 9>-<6 hex
 # of the project's path>: 32 characters at most, distinct for two dirs of one name, and never ending
-# like a retired agent's (-done).
+# like a retired agent's (-done). The backlog's returns 1, printing nothing, when its hash cannot be
+# worked out, so binary_run's check of it, and a caller under set -e, stop on a name with no hash.
 conductor_name() {
-  local n
+  local n h
   [[ "$1" == backlog ]] || { agent_name "conduct-$1"; return; }
   # Sanitized before the cut: a multibyte character can become several dashes.
   n="$(agent_name "conduct-backlog-$(basename "${PROJECT_DIR}")")"
-  printf '%s-%s' "${n:0:25}" "$(path_hash)"
+  h="$(path_hash)" || return 1
+  printf '%s-%s' "${n:0:25}" "${h}"
 }
 
 # conductor_report <agent> — where a conductor writes its report as its last act.
