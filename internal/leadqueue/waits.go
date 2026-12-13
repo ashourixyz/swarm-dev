@@ -23,7 +23,7 @@ import (
 type waitsBoard interface {
 	StillWaiting(slug, what string) (bool, error)
 	BlockedNow(slug string, heldBy bool) (bool, error)
-	CostsMoney(slug string) (bool, error)
+	CostsMoney(slug string) (BoardCosts, error)
 }
 
 var _ waitsBoard = (*Board)(nil)
@@ -51,6 +51,7 @@ const (
 	waitsReconcile  = "reconcile"
 	waitsCmdSep     = ":"
 	waitsMergeAgent = "agent" // the merge setting under which a review enters only when it costs money
+	waitsCostsOn    = "on"    // the merge_costs setting under which a readable money story's review enters not
 	waitsNone       = "-"     // a column with nothing to show
 	waitsSecsPerMin = 60
 	waitsDays       = 1 // stop is this many days after --until's midnight
@@ -135,11 +136,13 @@ func waitsSeconds(now time.Time) float64 {
 }
 
 // WaitsInput is what the waits read: events.tsv's rows as ParseEvents gives them, the board, the
-// config's merge value ("" when unset), the stop, and the window's first and last local days.
+// config's merge and merge_costs values ("" when unset), the stop, and the window's first and last
+// local days.
 type WaitsInput struct {
 	Rows         [][]string
 	Board        waitsBoard
 	Merge        string
+	MergeCosts   string
 	Stop         float64
 	Since, Until string
 }
@@ -282,10 +285,16 @@ func (s *waitsState) step(n int, f []string, last map[[2]string]int) error {
 	if _, still := s.waiting[slug]; !enters || still {
 		return nil
 	}
+	// Under merge = agent a review waits on the user only for a story swarm.sh merge holds: one with
+	// a money value, unless merge_costs = on lifts it (board.sh's costs_lifted), or one it cannot
+	// read, which merge_costs never lifts.
 	if cmd == waitsReview && s.in.Merge == waitsMergeAgent {
-		money, err := s.in.Board.CostsMoney(slug)
-		if err != nil || !money {
+		costs, err := s.in.Board.CostsMoney(slug)
+		if err != nil {
 			return err
+		}
+		if costs == BoardCostsNone || (costs == BoardCostsMoney && s.in.MergeCosts == waitsCostsOn) {
+			return nil
 		}
 	}
 	s.put(slug, waitsEnter[cmd], at)

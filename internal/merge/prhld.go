@@ -164,7 +164,8 @@ func (p PRHLD) Find(ctx context.Context, url, pin, base string) (string, error) 
 		}
 	}
 	if plan != "" {
-		if ok, err := p.Board.PlanRides(plan, paths, view); err != nil || !ok {
+		// PlanRides' Held, its reason for none, is dropped here for now.
+		if ok, _, err := p.Board.PlanRides(plan, paths, view); err != nil || !ok {
 			return "", err
 		}
 	}
