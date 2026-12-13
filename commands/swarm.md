@@ -460,11 +460,13 @@ Repeat until a step below says stop:
      asks it to carry on, with the `swarm.sh tell <slug> resume <file>` the exit names. For a conflict,
      the line stands in place of its `conflict:` line. A
      `stopped: <slug> (review-<slug> stopped on <sha>: <why>), exit: <exit>` line is a review
-     agent's stop note that no running conductor has: its tell failed, or the conductor it reached
-     has stopped or was started again since (a new start clears its inbox). To hand it to a
-     conductor, make sure one runs for the story's epic and send it the note with the
-     `swarm.sh tell <conductor> note <file>` the exit names, which hides the line while that
-     conductor runs. Otherwise act on the
+     agent's stop note, past its grace, whether or not its tell reached a conductor.
+     When `.swarm/reviews/<slug>.stop.told` names a conductor that still runs, read its pane once (`herdr agent read <conductor> --source recent-unwrapped`).
+     If it is acting on the note, leave the note to it.
+     Otherwise, told or not, hand the note to a conductor: make sure one runs for the story's epic and send it the note with the
+     `swarm.sh tell <conductor> note <file>` the exit names.
+     A tell leaves the line as it is, so it neither hides the line nor wakes you with it again.
+     Or act on the
      why yourself, as the `kept:` arm above says for a review file with a `stopped:` or `head moved:`
      line: a `head moved:` why gets `swarm.sh review-agent <slug> <PR URL>` again, a `held: <slug>
      waits for <p> to merge` why (after `swarm: `) waits for <p>'s merge, and a builder that pushed nothing gets one
