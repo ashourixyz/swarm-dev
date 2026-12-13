@@ -4,7 +4,7 @@ status: blocked
 epic: readers-exit
 risk: high
 port: true
-depends_on: [stage2-allow-lead-queue, status-agents-speed, helpers-shared, helpers-ci-gate, helpers-flow-queues, helpers-panes, helpers-reports, helpers-flow-reviews, port-board-readers, port-reports, port-release-gates, port-next, port-lead-queue-prs, port-lead-queue-agents, port-status, foundation-exit, board-store, helpers-shared, helpers-ci-gate, helpers-dropped-lines, helpers-flow-queues, helpers-panes, helpers-reports, helpers-flow-reviews, port-board-readers, port-reports, port-release-gates, port-next, port-lead-queue-prs, port-lead-queue-agents, port-status]
+depends_on: [helpers-shared, helpers-ci-gate, helpers-flow-queues, helpers-panes, helpers-reports, helpers-flow-reviews, port-board-readers, port-reports, port-release-gates, port-next, port-lead-queue-prs, port-lead-queue-agents, port-status, foundation-exit, board-store, helpers-shared, helpers-ci-gate, helpers-dropped-lines, helpers-flow-queues, helpers-panes, helpers-reports, helpers-flow-reviews, port-board-readers, port-reports, port-release-gates, port-next, port-lead-queue-prs, port-lead-queue-agents, port-status]
 needs: the epics this one waits on (foundation-exit, board-store, helpers-shared, helpers-ci-gate, helpers-dropped-lines, helpers-flow-queues, helpers-panes, helpers-reports, helpers-flow-reviews, port-board-readers, port-reports, port-release-gates, port-next, port-lead-queue-prs, port-lead-queue-agents, port-status): this epic is planned ahead of them, so every story waits until they land
 touches: [board/stories/stage2-exit.md]
 estimate_lines: 0
@@ -46,3 +46,21 @@ The release was checked first: five assets uploaded (four binaries and SHA256SUM
 **Speed.** https://github.com/ashourixyz/swarm-dev/actions/runs/49112368478 (speed.yml, base=v0.45.0), on 751121b: failure. 88 commands timed, process starts counted. One is slower: status_agents, 560 ms on v0.45.0 and 687 ms on v0.47.2 (127 ms over, past the 100 ms margin), with process starts down from 171 to 151. No MORE-STARTS row. Story status-agents-speed.
 
 **Counts on v0.47.2.** Bash: 23683 lines (bin/swarm.sh, bin/lib/*.sh, hooks/*.sh). Python: 5 files, 684 lines (clock, events_outcome, gh_cache, report, touches_rows). Lines naming python3 outside comments in bin/ and hooks/: 51. bin/ported/ holds 156 markers, the 17 this exit names among them. docs/port/sites.tsv: no data rows. docs/port/copies.tsv: clock (2 py importers), events_outcome (1 py, 19 tests), gh_cache (1 py, 1 test), report (3 tests), touches_rows (2 tests); no story removes them yet, so each is 'no story' for the user to agree at step 6.
+
+## The go, 2026-12-13
+
+The user's go, on 2026-12-13: "i agree go with the waiver i want 47.2 released now".
+It waives, by name, what step 3's v0.47.2 runs found:
+- the 48 fixtures whose only difference is the moved `gh pr list` call: the 20 lead_noagent_*, 20 lead_stuck_* and 8 lead_queue_* fixtures the record above names;
+- lead_queue_idle_fails, its one new stderr warning;
+- review-open-threads-gate's 5 hunks that did not apply (entry lines 50, 329, 710, 1589, 1843);
+- status_agents, 127 ms slower than on v0.45.0.
+
+stage2-allow-lead-queue and status-agents-speed stay on the board as ordinary fixes, and the exit no longer waits on them.
+The go skips steps 5 to 7: the second Mac stayed on stable and was not switched to the prerelease, so v0.47.2 ran on this Mac only before the move. The user agreed scripts/allow/stage-2/ and the five shared modules left under bin/lib (clock, events_outcome, gh_cache, report, touches_rows; no story removes them yet) by the same go.
+
+Step 8: stable moved from v0.45.0 (8387ed8) to v0.47.2 (751121b) as a fast-forward. The `locked` ruleset refused the lead's push, so the user turned it off, pushed stable and turned it back on. `git ls-remote origin stable prerelease` then showed both on 751121babffe57631fe294d6a3cd6821e4829b01, and the ruleset read active.
+
+Step 10, read on 2026-12-13 before the finish PR: .swarm/events.tsv has no unblock line for any of the 444 stories of the 21 stage-3 epics (those whose depends_on names readers-exit). Each is still blocked, except lead-stop-wakes, parked as later on 2026-12-13 when network-stop-screen was dropped.
+
+Step 9 waits on the user: update the second Mac on stable, then run `swarm.sh version` and `swarm.sh status`.
