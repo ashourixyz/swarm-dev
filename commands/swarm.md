@@ -88,7 +88,7 @@ Repeat until a step below says stop:
    A `finish <epic>: no story left on the board` line comes after the conduct lines, for each active epic whose stories have all left.
    No conduct or finish line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
-   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
+   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
    After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
@@ -137,7 +137,7 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
-   - `idle: conductor <name> has reported (<time>), exit: collect it`: a front line, before the step, whatever the step is.
+   - `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: a front line, before the step, whatever the step is.
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
      Collect it as the `collect <agent>` arm below says, then handle the step.
@@ -235,8 +235,8 @@ Repeat until a step below says stop:
      `next` itself starts a conductor for ready work that has none, and prints what it did after
      the why. A `started: <conductor> (swarm.sh conduct <arg>)` line is a conductor now working:
      `wait --until-report` it too. A line that begins `no conductor started:`, `no conductor for epic <e> started:` or
-     `no backlog conductor started:` says why none did: a conductor that has reported (collect it
-     first), a report nobody collected, an expired login or API error, another project's agent
+     `no backlog conductor started:` says why none did: a conductor that has reported (read the
+     report it names and relay it, then `swarm.sh close` it), a report nobody collected, an expired login or API error, another project's agent
      holding the name, a report newer than every story and epic file (the board must change
      first), a read it needed cut at next's deadline (run `swarm.sh next` again), or, under
      `merge = agent`, no allow rule for `swarm.sh merge` (the user adds the rule the line names). The backlog's can also say its report lists a story under `not started:` whose worktree
