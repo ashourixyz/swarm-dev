@@ -311,6 +311,7 @@ A builder with no session to resume starts fresh from a handover brief.
 Its log gets a `moved:` line for each agent as it moves.
 An agent whose state read gives no answer for 5 rounds is left on a `not moved: <agent> (<why>)` line, and the rest still move.
 A conductor left that way has its builders left with it.
+A review agent whose `swarm.sh merge` still runs is restarted only once that merge exits, so the restart never ends it.
 
 swarm-dev's rules, [rules.md](../rules.md), ship with the plugin, so a project gets new rules with
 `claude plugin update`. They reach the agents started after the update. `swarm.sh upgrade` resumes

@@ -3,7 +3,8 @@
 # its restart waits one round. upgrade backlog moves the backlog conductor and the stories with no epic.
 # A builder whose Claude review agent is busy waits for it; one still busy at the end is named, and so
 # is its builder, for it; one skipped as closed holds nothing, whatever Claude Code's list reads at the
-# hold. docs/reference*.md and commands/swarm.md describe it. claude and herdr are stubs on PATH
+# hold. An idle review agent waits while a swarm.sh merge of its story's PR runs, and one whose merge
+# runs past the wait is named for it. docs/reference*.md and commands/swarm.md describe it. claude and herdr are stubs on PATH
 # (upgrade_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # upgrade_fixture.sh runs SWARM, and sets rc, P and the rest
 set -euo pipefail
@@ -124,6 +125,57 @@ WAIT_MS=3000 upgrade e
 rm -f "${H}/promptfail" "${H}/onstart-review-b1"
 check "a left review agent gone busy still holds its idle builder" "1|1||1" \
   "${rc}|$(grep -c '^review-b1: left on 0.21.0: ' "${H}/out")|$(calls 'agent start b1')|$(grep -cx 'b1: left on 0.21.0: its review agent review-b1 stayed busy' "${H}/out")"
+
+# --- An idle review agent whose swarm.sh merge of its story's PR still runs is not restarted while it
+# runs: the restart would end that merge, as the 0.45.0 upgrade ended two mid-queue. The next round
+# after the merge exits restarts it. b1's story names its PR, and each stand-in merge claims it for
+# its pid, as merge_claim does (the repo in lower case). b1 is on this version, so review-b1 is the
+# one agent to move.
+cp "${P}/docs/stories/b1.md" "${H}/b1.md.keep"
+printf -- '---\nkind: code\nstatus: ready\nepic: e\nprs: [https://github.com/O/R/pull/7]\n---\n\n# b1\n' > "${P}/docs/stories/b1.md"
+mkdir -p "${P}/.swarm/merge-waiters/o/r"
+claim() { echo "$1 $(date +%s) merge https://github.com/O/R/pull/7" > "${P}/.swarm/merge-waiters/o/r/7"; }
+# The stand-in merge runs until a round has held review-b1 for it (the run's mheld- file), or 20 s.
+merge_runs() {
+  local i
+  for ((i = 0; i < 1000; i++)); do
+    if compgen -G "${H}/tmp/swarm-upgrade-run.*/mheld-review-b1" > /dev/null; then : > "${H}/merge-held"; return 0; fi
+    sleep 0.02
+  done
+}
+merge_ends() { kill "$1" 2>/dev/null || true; wait "$1" 2>/dev/null || true; rm -f "${P}/.swarm/merge-waiters/o/r/7"; }
+review_b1 idle; echo "${NEW}" > "${P}/.swarm/versions/b1"; rm -f "${H}/merge-held" "${H}/merge-at-start"
+merge_runs & MERGE_PID=$!
+claim "${MERGE_PID}"
+cat > "${H}/onstart-review-b1" <<EOF
+#!/bin/sh
+if kill -0 ${MERGE_PID} 2>/dev/null; then echo running; else echo ended; fi > "${H}/merge-at-start"
+EOF
+chmod +x "${H}/onstart-review-b1"
+upgrade e
+merge_ends "${MERGE_PID}"
+# If upgrade_round ignored the merge, review-b1 would be restarted in the first round while it ran.
+check "an idle review agent waits while a swarm.sh merge of its PR runs, and is restarted once it exits" "0|yes|ended|1" \
+  "${rc}|$([[ -e "${H}/merge-held" ]] && echo yes || echo no)|$(cat "${H}/merge-at-start" 2>/dev/null)|$(grep -c -- "^review-b1: 0.21.0 -> ${NEW}" "${H}/out")"
+# A merge that runs past the wait leaves the agent unrestarted, named for that merge.
+review_b1 idle; echo "${NEW}" > "${P}/.swarm/versions/b1"
+sleep 30 & MERGE_PID=$!
+claim "${MERGE_PID}"
+WAIT_MS=300 upgrade e
+merge_ends "${MERGE_PID}"
+check "one whose merge runs past the wait is left, named for the merge, and never sent a key" "1|1|" \
+  "${rc}|$(grep -cx 'review-b1: left on 0.21.0: its swarm.sh merge of https://github.com/O/R/pull/7 still ran at the end of the wait' "${H}/out")|$(calls 'pane send-keys w:r')"
+# A claim whose merge has died holds nothing: no round holds review-b1 for it, so the first round
+# restarts it, as with no claim. merge_runs here only watches for a hold.
+review_b1 idle; echo "${NEW}" > "${P}/.swarm/versions/b1"; rm -f "${H}/merge-held"
+sleep 0 & MERGE_PID=$!; wait "${MERGE_PID}" || true
+claim "${MERGE_PID}"
+merge_runs & WATCH_PID=$!
+upgrade e
+merge_ends "${WATCH_PID}"
+rm -f "${H}/onstart-review-b1"; cp "${H}/b1.md.keep" "${P}/docs/stories/b1.md"
+check "a claim whose merge died holds nothing: no round holds review-b1, and it is moved" "0|no|1" \
+  "${rc}|$([[ -e "${H}/merge-held" ]] && echo yes || echo no)|$(grep -c -- "^review-b1: 0.21.0 -> ${NEW}" "${H}/out")"
 
 # --- The docs describe it.
 for f in 'docs/reference*.md' commands/swarm.md; do
