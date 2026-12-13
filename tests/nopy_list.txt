@@ -52,6 +52,7 @@ session_state_body python3
 session_id_body python3
 session_body python3 awk sed perl
 agent_where_body python3
+where_body python3 awk sed perl
 restart_took_body python3
 where python3
 flow_tell_refusals_body python3
