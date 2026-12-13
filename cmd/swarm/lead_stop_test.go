@@ -99,6 +99,11 @@ func (h leadStopHerdr) Agents(time.Duration) ([]byte, error) {
 	h.fx.lookups = append(h.fx.lookups, "herdr")
 	return []byte(h.fx.agents), h.fx.agentsErr
 }
+func (leadStopHerdr) Panes(time.Duration) ([]byte, error) { panic("lead-stop lists no panes") }
+func (leadStopHerdr) Workspaces(time.Duration) ([]byte, error) {
+	panic("lead-stop lists no workspaces")
+}
+func (leadStopHerdr) Tabs(time.Duration) ([]byte, error)    { panic("lead-stop lists no tabs") }
 func (leadStopHerdr) Version(time.Duration) (string, error) { panic("lead-stop asks no version") }
 func (leadStopHerdr) Processes(string, time.Duration) (string, error) {
 	panic("lead-stop lists no processes")
