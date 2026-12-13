@@ -1,6 +1,8 @@
 # shellcheck shell=bash
-# harness.sh <prelude> <board.sh> <spec> <progress> — bash_compare_test.go's one bash process. It
-# sources <prelude> (die, as bin/swarm.sh has it) and <board.sh>, then runs <spec>'s lines in order,
+# harness.sh <prelude> <binary.sh> <board.sh> <spec> <progress> — bash_compare_test.go's one bash
+# process. It sources <prelude> (die and board_rel, as bin/swarm.sh has them), <binary.sh> (binary_run,
+# which board.sh's readers of lists start the binary with: board_snapshot's index reads after: so) and
+# <board.sh>, then runs <spec>'s lines in order,
 # each tab-separated, and writes "<op> <first field> <SECONDS>" to <progress> as each line but a pair
 # starts, and "end - <SECONDS>" once all have run, so the test can say how long each pass took:
 #   project <dir> <board>   PROJECT_DIR, BOARD and BOARD_STATE_DIR for the lines after it, with no
@@ -17,9 +19,11 @@ set -euo pipefail
 
 # shellcheck source=/dev/null
 source "$1"
-PROJECT_DIR=""
 # shellcheck source=/dev/null
 source "$2"
+PROJECT_DIR=""
+# shellcheck source=/dev/null
+source "$3"
 
 # stdin_get_fm <file> <key> — get_fm - <key>, with <file> on stdin; a <file> that cannot be opened
 # fails here, with bash's error on the call's stderr.
@@ -62,7 +66,7 @@ pair() {
 }
 
 OUT=""
-exec 8> "$4"
+exec 8> "$5"
 # shellcheck disable=SC2034 # board.sh reads BOARD and BOARD_STATE_DIR
 while IFS=$'\t' read -r op a b c; do
   # Every read finishes before any other line runs: a snapshot, a state write or the next pass.
@@ -78,6 +82,6 @@ while IFS=$'\t' read -r op a b c; do
     written) ( board_snap_written ) ;;
     *) die "harness: unknown line: ${op}" ;;
   esac
-done < "$3"
+done < "$4"
 flush
 printf 'end - %s\n' "${SECONDS}" >&8
