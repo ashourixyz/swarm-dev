@@ -64,3 +64,22 @@ Step 8: stable moved from v0.45.0 (8387ed8) to v0.47.2 (751121b) as a fast-forwa
 Step 10, read on 2026-12-13 before the finish PR: .swarm/events.tsv has no unblock line for any of the 444 stories of the 21 stage-3 epics (those whose depends_on names readers-exit). Each is still blocked, except lead-stop-wakes, parked as later on 2026-12-13 when network-stop-screen was dropped.
 
 Step 9 waits on the user: update the second Mac on stable, then run `swarm.sh version` and `swarm.sh status`.
+
+## The user's go, 2026-12-13
+
+The user said, on 2026-12-13: "i agree go with the waiver i want 47.2 released now". That waives the v0.47.2 stage run's items above, by name:
+
+- the 48 fixtures whose only difference is the moved `gh pr list` call: the 20 lead_noagent_* (event, granted_after, granted_before, held_money, hold_only, herdr_fails, poll, ps_fails, restart, review_cutoff, review_failed, review_merge, review_restart, review_two, review_went, stepup_closed, stepup_ended, stepup_runs, tell_pending, upgrade), the 20 lead_stuck_* (bg, claude_hangs, conflict, findings, findings_early, list_fails, passed, reported_backlog, reported_epic, reported_none, restack, restack_pushed, sign_committed, sign_dirty, sign_git_fails, sign_sorted, tell_old, test_run, unknown, working) and the 8 lead_queue_* (held, main_red_pick, plan_grace, ps_fails, unpushed, unpushed_pushed, unsent_builder, unsent_review);
+- lead_queue_idle_fails, its one new stderr warning;
+- review-open-threads-gate's 5 hunks that did not apply (entry lines 50, 329, 710, 1589, 1843);
+- the speed row status_agents (560 ms to 687 ms).
+
+The stories stage2-allow-lead-queue and status-agents-speed stay on the board as ordinary fixes, and this exit does not wait on them.
+With the go, the user also took the second Mac's prerelease run (steps 5 to 7) as not needed: v0.47.2 is the commit prerelease and this Mac already ran.
+They agreed scripts/allow/stage-2/ and the five shared modules left under bin/lib (clock, events_outcome, gh_cache, report, touches_rows), with the importers step 3 lists and no story yet to move them.
+
+**Step 8.** The `locked` ruleset (27812633) refused the lead's push, so the user disabled it, pushed stable from 8387ed8 (v0.45.0) to 751121b (v0.47.2), and enabled it again. `git ls-remote origin stable prerelease` then showed both refs on 751121b, and the ruleset read `active`.
+
+**Step 10, events.tsv.** Read on 2026-12-13: no unblock line names a story of a stage-3 epic (the 21 epics whose depends_on names readers-exit). Of their 489 stories, 488 are blocked and lead-stop-wakes is later.
+
+Step 9, the second Mac on stable, is the user's and still to come.
