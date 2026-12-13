@@ -508,6 +508,9 @@ README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh
 # and CI's go-checks job runs their Go tests, whose compare tests run the bash copies left beside the Go.
 internal/boardstate/**	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+# The swarms fixtures: tests/speed_list.txt names fx_swarms, and speed_run_test.sh checks that each entry
+# there names a fixture. The rest is the fixtures row below, since a path takes this row and not that one.
+tests/diff_fixtures_swarms.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
