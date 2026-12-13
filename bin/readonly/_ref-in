@@ -1,0 +1,1 @@
+writes nothing: it reads whether a commit is in a branch through git

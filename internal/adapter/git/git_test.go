@@ -106,6 +106,53 @@ exec sleep 30
 	}
 }
 
+// gitGone reports whether pid has ended and been reaped within wait, as signal 0 then gives ESRCH. An
+// orphan the kill ended is reaped by init, not by the test.
+func gitGone(pid int, wait time.Duration) bool {
+	for end := time.Now().Add(wait); ; time.Sleep(50 * time.Millisecond) {
+		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			return true
+		}
+		if time.Now().After(end) {
+			return false
+		}
+	}
+}
+
+// With Group, the bound's end kills what git started too: a child that sleeps on, holding git's stdout,
+// whether git itself hangs or has exited. If Run killed only git, or left the group alone once git had
+// exited, the child would live out its 30 s and a check goes red. The fake ssh a hung fetch leaves is
+// such a child, and status's diff fixtures saw it outlive the read.
+func TestRunGroupKillsAtBound(t *testing.T) {
+	for _, tc := range []struct{ name, last string }{
+		{"git hangs", "exec sleep 30"},
+		{"git exits, its child holds stdout", "exit 0"},
+	} {
+		dir := stubGit(t, "sleep 30 & echo $! > \"$(dirname \"$0\")/child\"\n"+tc.last+"\n")
+		child := filepath.Join(dir, "child")
+		t.Cleanup(func() {
+			if _, err := os.Stat(child); err == nil {
+				_ = syscall.Kill(readPID(t, child), syscall.SIGTERM)
+			}
+		})
+		const bound = 5 * time.Second // long enough for a loaded machine to start sh and its child, as above
+		got, err := Repo{Group: true}.Run(iface.GitCall{Dir: ".", Bound: bound})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.TimedOut {
+			t.Errorf("%s: Run = %#v, want TimedOut", tc.name, got)
+		}
+		if _, err := os.Stat(child); err != nil {
+			t.Errorf("%s: the stub's child never started, so the test did not check it: %v", tc.name, err)
+			continue
+		}
+		if pid := readPID(t, child); !gitGone(pid, 3*time.Second) {
+			t.Errorf("%s: the child %d still runs 3 s after Run returned; want it killed with git's group", tc.name, pid)
+		}
+	}
+}
+
 // If Run let a bound of zero through, the context would end before git started, and the caller
 // would get "context deadline exceeded", which does not say the bound was wrong.
 func TestRunRefusesNoBound(t *testing.T) {

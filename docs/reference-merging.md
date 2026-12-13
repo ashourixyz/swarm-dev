@@ -289,7 +289,7 @@ before `gh pr merge` it fetches the base again. If the base moved, it prints `or
 from <old> to <new> since the release check, so it runs again`, runs every `--release` check again
 on the new base, and refuses if one fails. A story that landed in between under no HLD granting
 `release` is refused like any other.
-Each fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds (`REF_READ_WAIT`).
+Each fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds (the binary's `RefReadWait`).
 A fetch that runs out refuses the release as a failed one does, so a hung origin cannot hold it.
 With `--lead`, for a PR you opened that no story or epic lists, such as a config change or your own doc fix, `swarm.sh merge` takes the PR as yours.
 It runs only under `merge = agent`.
@@ -1005,7 +1005,7 @@ fix-main-<sha>`, naming a red that no other red descends from. Only a red that n
 cleared, and whose fix-main story is still on the board (started or not), counts. Merge reads the
 commits in the project's clone, and only when the repo is that clone's origin. Before it takes the
 lock below, it asks gh which repo the clone is and fetches the base if a red's commit is missing.
-That fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds each (`REF_READ_WAIT`).
+That fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds each (the binary's `RefReadWait`).
 One that runs out leaves the commits the clone already has.
 A red in
 another repo, a red whose commit the clone lacks, and two reds where neither descends from the
