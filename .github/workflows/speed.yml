@@ -6,7 +6,8 @@ name: speed
 # the PR's own change is measured, as ci.yml tests it.
 # A command the checkout runs slower than the base by the time margin, or starts more processes for
 # by the start-count margin, fails the job. No push or
-# merge_group trigger, so it is no part of main's CI.
+# merge_group trigger, so it is no part of main's CI. A PR that changes no code the run times
+# (scripts/speed-paths.sh says which paths) skips the timing and passes.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -55,14 +56,25 @@ jobs:
         run: |
           git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
           bash "${RUNNER_TEMP}/board-only.sh"
-      - name: Install strace, the process counter speed_run.sh uses
+      - name: Gate a PR that changes no code the run times
+        id: paths
         if: steps.gate.outputs.board_only != 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # scripts/speed-paths.sh prints code or none; a run by hand, or a gate that fails, times everything.
+        # The base's copy when it has one, as for the board-only gate.
+        run: |
+          git show "${BASE_SHA}:scripts/speed-paths.sh" > "${RUNNER_TEMP}/speed-paths.sh" || cp scripts/speed-paths.sh "${RUNNER_TEMP}/speed-paths.sh"
+          timed="$(bash "${RUNNER_TEMP}/speed-paths.sh")" || timed=code
+          echo "timed=${timed}" >> "${GITHUB_OUTPUT}"
+      - name: Install strace, the process counter speed_run.sh uses
+        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
         # The runner image does not promise strace, and --require-count fails the run without it.
         run: |
           command -v strace > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends strace; }
           strace -V
       - name: Check the base out beside the checkout
-        if: steps.gate.outputs.board_only != 'true'
+        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_BASE_REF: ${{ github.base_ref }}
@@ -86,10 +98,10 @@ jobs:
           echo "base: $(git -C "${RUNNER_TEMP}/base" log -1 --format='%h %s')"
           echo "checkout: $(git log -1 --format='%h %s')"
       - name: Time each listed command on the base and the checkout
-        if: steps.gate.outputs.board_only != 'true'
+        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
         run: bash tests/speed_run.sh --require-count "${RUNNER_TEMP}/base" "${GITHUB_WORKSPACE}"
       - name: Self-check, one extra exec counts as one more process start
-        if: steps.gate.outputs.board_only != 'true'
+        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
         # A copy of the checkout with /usr/bin/true after bin/swarm.sh's shebang, timed against the checkout on
         # the usage command alone (swarm.sh with no arguments, which starts no second swarm.sh). The
         # copy's row must show exactly one more process start. Its timing is not judged here.

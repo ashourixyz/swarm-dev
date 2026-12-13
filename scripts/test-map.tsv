@@ -57,6 +57,8 @@ scripts/test.sh Makefile	all
 scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
 # build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
 scripts/build.sh	tests/build_test.sh
+# The speed job's paths gate: its test runs it on a fixture repo of its own.
+scripts/speed-paths.sh	tests/speed_paths_test.sh
 # The allow lists: diff_allow_test.sh parses every entry file under scripts/allow/, so no test names
 # one. scripts/*, the row after this one, does not span directories, so it matches none of them.
 scripts/allow/**	tests/diff_allow_test.sh
