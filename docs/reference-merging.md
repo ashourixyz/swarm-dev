@@ -289,6 +289,8 @@ before `gh pr merge` it fetches the base again. If the base moved, it prints `or
 from <old> to <new> since the release check, so it runs again`, runs every `--release` check again
 on the new base, and refuses if one fails. A story that landed in between under no HLD granting
 `release` is refused like any other.
+Each fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds (`REF_READ_WAIT`).
+A fetch that runs out refuses the release as a failed one does, so a hung origin cannot hold it.
 With `--lead`, for a PR you opened that no story or epic lists, such as a config change or your own doc fix, `swarm.sh merge` takes the PR as yours.
 It runs only under `merge = agent`.
 Under `merge = human` it refuses, since no HLD's grant covers a PR outside every story, and you merge it.
@@ -1002,7 +1004,10 @@ on an older commit can finish later. The retired story's `fix-main` line says `r
 fix-main-<sha>`, naming a red that no other red descends from. Only a red that no `main-green` has
 cleared, and whose fix-main story is still on the board (started or not), counts. Merge reads the
 commits in the project's clone, and only when the repo is that clone's origin. Before it takes the
-lock below, it asks gh which repo the clone is and fetches the base if a red's commit is missing. A red in
+lock below, it asks gh which repo the clone is and fetches the base if a red's commit is missing.
+That fetch, and the `git ls-remote` that follows a failed one, may take 60 seconds each (`REF_READ_WAIT`).
+One that runs out leaves the commits the clone already has.
+A red in
 another repo, a red whose commit the clone lacks, and two reds where neither descends from the
 other retire nothing. At worst one story too many stays on the board, and no fix is lost. One merge at a time per
 repo and base does this, under `.swarm/fix-main.<repo>-<base>.lock`. Under that lock it reads events.tsv

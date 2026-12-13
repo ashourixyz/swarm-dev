@@ -1,0 +1,115 @@
+{
+ "recorded": "bash 3.2.57(1)-release's ref_in and fetch_branch from bin/lib/merge.sh, over the git stub TestRefsRecord writes",
+ "ref_in": [
+  {
+   "name": "in the branch",
+   "rc": 0,
+   "calls": [
+    "merge-base --is-ancestor origin/story/p story/p"
+   ]
+  },
+  {
+   "name": "not in the branch",
+   "rc": 1,
+   "calls": [
+    "merge-base --is-ancestor origin/story/p story/p"
+   ]
+  },
+  {
+   "name": "a missing ref",
+   "rc": 2,
+   "calls": [
+    "merge-base --is-ancestor origin/story/p story/p"
+   ]
+  },
+  {
+   "name": "killed",
+   "rc": 2,
+   "calls": [
+    "merge-base --is-ancestor origin/story/p story/p"
+   ]
+  },
+  {
+   "name": "cut at its bound",
+   "rc": 2,
+   "calls": [
+    "merge-base --is-ancestor origin/story/p story/p"
+   ]
+  },
+  {
+   "name": "git does not start",
+   "rc": 2,
+   "calls": []
+  }
+ ],
+ "fetch_branch": [
+  {
+   "name": "fetched",
+   "rc": 0,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p"
+   ]
+  },
+  {
+   "name": "origin has no such branch",
+   "rc": 2,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "ls-remote fails",
+   "rc": 1,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "origin has the branch, but it will not fetch",
+   "rc": 1,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "ls-remote killed",
+   "rc": 1,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "ls-remote cut at its bound",
+   "rc": 1,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "a killed fetch asks ls-remote",
+   "rc": 2,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "a cut fetch asks ls-remote",
+   "rc": 2,
+   "calls": [
+    "fetch -q origin +refs/heads/story/p:refs/remotes/origin/story/p",
+    "ls-remote --exit-code -q origin refs/heads/story/p"
+   ]
+  },
+  {
+   "name": "git does not start",
+   "rc": 1,
+   "calls": []
+  }
+ ]
+}

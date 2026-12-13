@@ -1,0 +1,7 @@
+story c ready -
+repodir - r
+worktree c
+on c p q s
+pr p [{"title":"x"}]
+pr q not json
+pr s {}
