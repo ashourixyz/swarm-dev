@@ -2,8 +2,8 @@
 # test_shard_test.sh — scripts/test.sh's SHARD=i/N split, as CI's test-shard jobs run it: ci.yml's shard
 # list is 1 to N, each once, and for N = 1, 3, 4 and CI's N over the real tests/*_test.sh list, every
 # file lands in exactly one shard. With make's SLOW and SERIAL and CI's N, each of those files has a
-# shard of its own and comes first in it, and SLOW names the two files that timed out the merge queue
-# when they shared a shard (diff_run_test, flow_test_runs_test). The order does not hang on the order of
+# shard of its own and comes first in it, and SLOW names the files that timed out the merge queue or local runs
+# when they shared a shard (diff_run_test, flow_test_runs_test, epic_briefs_test, board_pr_test, nopy_test). The order does not hang on the order of
 # the arguments. A shard says how many files it kept, one that keeps none fails, a SHARD that is not i/N
 # with 1 <= i <= N is refused, and a test does not see SHARD.
 set -euo pipefail
@@ -33,7 +33,7 @@ check "make has SLOW and SERIAL files" "$([[ -n "${slow}" && -n "${serial}" ]] &
 # The merge queue timed these two out at the plain 600 s limit (TIMEOUT after 601 s and 600 s) while they
 # shared a shard; SLOW gives each a shard of its own and three times the limit. If one leaves SLOW, this
 # goes red before the queue starts dropping PRs again.
-for f in tests/diff_run_test.sh tests/flow_test_runs_test.sh; do
+for f in tests/diff_run_test.sh tests/flow_test_runs_test.sh tests/epic_briefs_test.sh tests/board_pr_test.sh tests/nopy_test.sh; do
   check "SLOW names ${f}, so it has a shard of its own and three times the file timeout" \
     "$([[ " ${slow} " == *" ${f} "* ]] && echo yes)" yes
 done
