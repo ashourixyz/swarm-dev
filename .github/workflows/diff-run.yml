@@ -8,7 +8,8 @@ name: Differential run
 # from input names, for the stage's exit.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Not ready_for_review: a draft already ran every job on its head, so marking it ready would run them again.
+    types: [opened, synchronize, reopened]
   # A merge group's head holds every PR queued ahead: scripts/diff-run-branches.sh names them all.
   merge_group:
   workflow_dispatch:
