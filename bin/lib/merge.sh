@@ -4925,26 +4925,12 @@ ref_in() { binary_run _ref-in "$1" "$2" "$3" </dev/null; }
 # which the lead removes once no git runs in that clone.
 fetch_branch() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _fetch-branch "$1" "$2" </dev/null; }
 
-# stacked_parents <child> [on|left] — the parents the child's current build stacked on: the `stacked
-# <child>` event just before its last ok `story <child>` (main logs story once the build is done), or
-# one with no story after it yet (a build still starting). A later ok build with no stacked event
-# (rebuilt from the base) has none. A stacked event a story that failed, a close or a reset follows
-# belongs to no build: a failed or abandoned start. The event is stack_start's `ok (on <merged>)`,
-# with a `; left <p>: conflicts with <q> in <files>` part per parent it left out. With no mode, every
-# parent, merged in then left out (a handover's Merge after names them all); with on, those merged
-# in, whose branches the child holds; with left, those left out, whose code reaches the child only
-# through the base. Outcomes are read without their key=value tail (EVENT_OUTCOME_AWK).
-stacked_parents() {
-  awk -F'\t' -v s="$1" -v want="${2:-}" "${EVENT_OUTCOME_AWK}"'$3 != s { next }
-    { oc = outcome($5) }
-    # has: a stacked event waits for its story line, even one whose left list is empty.
-    $2 == "stacked" && index(oc, "ok (on ") == 1 {
-      n = split(substr(oc, 8, length(oc) - 8), part, "; left "); has = 1; lft = ""
-      for (i = 2; i <= n; i++) lft = lft (i > 2 ? " " : "") substr(part[i], 1, index(part[i] ":", ":") - 1)
-      pend = (want == "on" ? part[1] : want == "left" ? lft : part[1] (lft != "" ? " " lft : ""))
-    }
-    $2 == "story" && index(oc, "ok") == 1 { cur = pend; pend = ""; has = 0; next }
-    $2 == "story" || $2 ~ /^(close|reset)(:|$)/ { pend = ""; has = 0 }
-    END { print (has ? pend : cur) }' "${EVENTS_LOG}" 2>/dev/null || true
-}
+# stacked_parents <child> [on|left] — the parents the child's current build stacked on, on one line: the
+# binary's _stacked-parents (internal/stacked's Parents) over EVENTS_LOG, the one copy of the rule. With
+# no mode, every parent, merged in then left out (a handover's Merge after names them all); with on,
+# those merged in, whose branches the child holds; with left, those left out, whose code reaches the
+# child only through the base. A log that is not there gives no parents. A failed run, one over a log
+# that is there and cannot be read too, prints nothing and returns its code, with the binary's line on
+# stderr.
+stacked_parents() { binary_run _stacked-parents "$@" </dev/null; }
 

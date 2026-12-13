@@ -110,6 +110,9 @@ _role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatc
 _sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
 _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
+_stacked-parents	0	printed the child's parents in the mode asked on one line, an empty line for none: a log that is not there has none	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
+_stacked-parents	1	events.tsv is there but cannot be read; says so and prints nothing	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
+_stacked-parents	2	not one or two arguments, or a mode other than on or left; says so	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _step	0	printed the next step	cmd/swarm/step_cache.go:stepCache	none
 _step	1	a read that stops the step failed; prints the lines before it and says why	cmd/swarm/next.go:nextStepWork	none
 _step	2	given an argument; says so	cmd/swarm/step_cache.go:stepCache	none

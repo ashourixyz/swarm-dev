@@ -39,7 +39,7 @@ TAIL="${SEP}round=2 verdict=pass"
 # (BM2 from BM0). o/r main: red R1, a main-green naming no red (an older record, clearing R1), then red
 # R2. o/s main: red S2, then red S1, whose fix-main story retired, superseded by S2's (red_mains gives
 # S2). zzh: a held merge, then a new review that clears it. zzr: a ready story reset, then reopened by
-# reconcile, its last row.
+# reconcile, its last row. zzc: a stacked start on zzd that a close follows, an abandoned start.
 BM0=b000000000000000000000000000000000000000; BM1=b100000000000000000000000000000000000000
 BM2=b200000000000000000000000000000000000000
 R1=c100000000000000000000000000000000000000; R2=c200000000000000000000000000000000000000
@@ -60,6 +60,8 @@ row 5 merge zzh "held: https://github.com/o/r/pull/90 (costs money); the user me
 row 5 review zzh "ok (https://github.com/o/r/pull/90)"
 row 6 reset zzr "ok (re-scoped)"
 row 6 reconcile zzr "ok (reopened)"
+row 7 stacked zzc "ok (on zzd)"
+row 7 close zzc ok
 
 # Both projects: the fixture's zzd story was started from pane wb:pb, which a tab record names as
 # conductor conduct-zzq, and zzr and zzs are ready stories on the board (hold).
@@ -81,15 +83,22 @@ KEYS="$(awk -F'\t' '$2 == "main-red" || $2 == "main-green" { split($5, w, " "); 
 
 # lib <command>... — <command> over the project in the current directory (same_output cd's into it),
 # with the bin/lib files the readers need sourced in swarm.sh's order, and swarm.sh's agent_name
-# stubbed: the conductor names here are already herdr's.
+# stubbed: the conductor names here are already herdr's. stacked_parents runs the binary's
+# _stacked-parents (binary.sh's binary_run, make test's SWARMDEV_BIN), so lib also sets what binary_run
+# reads from swarm.sh: its die, no die file, no config keys, and the board.
 # shellcheck disable=SC2034 # the sourced files read these
 lib() {
   (
     PROJECT_DIR="${PWD}"; SWARM_HOME="${REPO}"; BOARD="${PWD}/docs"; STATE_DIR="${PWD}/.swarm/state"
-    for l in agents build board merge; do
+    for l in agents build board merge binary; do
       # shellcheck source=/dev/null
       . "${REPO}/bin/lib/${l}.sh"
     done
+    # shellcheck disable=SC2317,SC2329 # binary_run calls them
+    die() { echo "swarm: $*" >&2; exit 1; }
+    # shellcheck disable=SC2317,SC2329 # binary_run calls it
+    board_rel() { echo docs/; }
+    DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
     # shellcheck disable=SC2317,SC2329 # conduct_epic calls it
     agent_name() { printf '%s' "$1"; }
     "$@"
@@ -144,6 +153,7 @@ check "key_reds live: the red after the green that names no red" both "${R2}" ke
 check "red_mains: each key's live red, oldest first, a superseded red giving way to the one covering it" \
   both "0000000000000000000000000000000000000002 zzbp/swarm-dev main test (failure)"$'\n'"${R2} o/r main test (failure)"$'\n'"${S2} o/s main test (failure)" red_mains
 check "stacked_parents: zzm's build stacked on zzd" both zzd stacked_parents zzm
+check "stacked_parents: zzc's stacked start, which a close follows, gives no parents" both "" stacked_parents zzc
 check "last_event: zzr's reconcile reopen" both $'reconcile\tok (reopened)' last_event zzr
 check "last_event: zzd's reconcile" both $'reconcile\tok (finished by its PR)' last_event zzd
 check "reset_at: when zzr was reset" both 2026-10-29T06:00:00Z reset_at zzr

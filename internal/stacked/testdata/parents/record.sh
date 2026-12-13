@@ -4,12 +4,12 @@
 # print one line per run: the child, the mode (none, on or left), and what stacked_parents printed
 # on stdout in base64. It is how recorded.tsv was recorded:
 #
-# Run it over a tree whose bin/lib/merge.sh still has stacked_parents:
+# Run it over a tree whose bin/lib/merge.sh still has stacked_parents' awk, from before it ran the binary:
 #
 #   bash internal/stacked/testdata/parents/record.sh "$PWD" internal/stacked/testdata/parents/events.tsv \
 #     > internal/stacked/testdata/parents/recorded.tsv
 #
-# It sources bin/lib's files in swarm.sh's order, as tests/stacked_test.sh's parents_of does.
+# It sources bin/lib's files in swarm.sh's order, as tests/events_tail_merge_test.sh's lib does.
 set -uo pipefail
 home="$1" log="$2"
 # b64 — stdin in base64 on one line, on macOS's base64 and GNU's.
