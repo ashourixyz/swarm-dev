@@ -452,6 +452,11 @@ internal/fixmain/** cmd/swarm/fix_main_slug*.go	tests/epic_overlap_test.sh tests
 # bin/readonly/ file, and wait_lead_drive_test.sh runs the drive, whose backlog conductor name it hashes.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/workspace_labels_test.sh tests/wait_lead_drive_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# load_hold's _load-hold entry (internal/loadhold): backlog_test.sh runs story --strict through it with
+# uptime and getconf stubbed, wait_lead_drive_test.sh runs the drive's load check through it, and
+# events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor, since a path takes this
+# row and not that one.
+internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_lead_drive_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # story_text's _story-text entry (internal/storytext): outcomes_test.sh, dataset_test.sh, flow_test.sh and
 # flow_sections_test.sh read stories through it, escalate_ladder_test.sh checks the step-up brief's story,
 # and nopy_test.sh runs fx_storytext_body. The Go row's tests are its floor, since a path takes this row and not that one.

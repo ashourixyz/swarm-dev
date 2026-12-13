@@ -349,12 +349,16 @@ old_build ra; g -C "${ROOT}/svc-wt/ra" commit -q --allow-empty -m "not pushed"; 
 check "a reused slug whose old worktree has a commit origin lacks is refused naming it, and keeps that commit" "fail|yes|not pushed|0" \
   "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "its worktree has commits not on origin" "${out}")|$(git -C "${ROOT}/svc-wt/ra" log -1 --format=%s 2>/dev/null)|$(started_n ra)"
 
-# --- max_load: the uptime stub on run's PATH gives ${ROOT}/load as the 1-minute load, a stand-in far
-# above or below any machine's core count. Over max_load per core, story --strict refuses naming the
-# load and makes nothing, and the backlog brief says to hold the story; below it, the story starts.
+# --- max_load: the uptime stub on run's PATH gives ${ROOT}/load as the 1-minute load, and the getconf
+# stub gives 4 cores. Over max_load per core, story --strict refuses naming the load and makes nothing,
+# and the backlog brief says to hold the story. Each build of this project started in the last 60
+# seconds (a story ok line in events.tsv) counts as 5 more load; with none, a load under it starts.
+# events.tsv is emptied first, as the starts above may be under a minute old.
 # shellcheck disable=SC2016 # the $(cat ...) is the stub's, run when it is called
 printf '#!/bin/sh\necho "10:00  up 1 day, 2 users, load averages: $(cat "%s/load") 0.00 0.00"\n' "${ROOT}" > "${ROOT}/bin/uptime"
-chmod +x "${ROOT}/bin/uptime"
+printf '#!/bin/sh\necho 4\n' > "${ROOT}/bin/getconf"
+chmod +x "${ROOT}/bin/uptime" "${ROOT}/bin/getconf"
+: > "${p}/.swarm/events.tsv"
 item "${b}" stories/la.md "status: ready" "kind: code" "repo: svc" "touches: [lib/load.sh]"
 echo "max_load = 1.5" > "${p}/.claude/swarm/config"
 echo 100000.00 > "${ROOT}/load"
@@ -367,9 +371,17 @@ run conduct --backlog >/dev/null
 check "with max_load set, the backlog brief says to hold a story the load refuses and start it once the load drops" "yes" \
   "$(has 'On one that names `over max_load`, run `swarm.sh hold <slug> '"'"'<the load it names>'"'"'` once, and start the story again in a later wave, once the load has dropped.' "$(tr -s '[:space:]' ' ' < "${brief}")")"
 run close "$(sed -n 's/^agent start \(conduct-backlog-[^ ]*\) .*/\1/p' "${ROOT}/herdr.log" | tail -1)" >/dev/null
-echo 0.00 > "${ROOT}/load"
+# 4.00 on 4 cores is 1.00 a core, under 1.5; one build started 10 seconds ago adds 5, so 2.25 a core.
+echo 4.00 > "${ROOT}/load"
+printf '%s\tstory\tlb\tw1:p1\tok ~~ version=0.0.0\n' "$(date -u -v-10S +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ)" >> "${p}/.swarm/events.tsv"
 rc=0; out="$(run story --strict la)" || rc=$?
-check "max_load 1.5, a load of 0.00: story --strict starts la" "0|no|made" \
+check "max_load 1.5, a load under it and one build started 10 seconds ago: story --strict refuses la naming both, and makes nothing" \
+  "fail|yes|no" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "la: the machine's 1-minute load is 4.00 on 4 cores, plus 5 for the 1 build of this project started in the last 60 seconds: 2.25 a core, over max_load 1.5: hold it" "${out}")|$([[ -e "${ROOT}/svc-wt/la" ]] && echo made || echo no)"
+# The same load, with that start gone and one from long ago in its place.
+printf '2026-01-01T00:00:00Z\tstory\tlb\tw1:p1\tok ~~ version=0.0.0\n' > "${p}/.swarm/events.tsv"
+rc=0; out="$(run story --strict la)" || rc=$?
+check "max_load 1.5, the same load with no build started in the last 60 seconds: story --strict starts la" "0|no|made" \
   "${rc}|$(hasnt "over max_load" "${out}")|$([[ -e "${ROOT}/svc-wt/la" ]] && echo made || echo no)"
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }

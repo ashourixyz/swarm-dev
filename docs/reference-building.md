@@ -489,7 +489,7 @@ for a merge. `--strict` may come before or after the slug. Conductors always pas
 `story --strict` also refuses a slug that starts with `fix-main-`, unless swarm.sh wrote it as a fix-main story: the slug is `fix-main-<short sha>`, and `events.tsv` has the `main-red` line for that sha.
 git ignores `<board>/stories/fix-main-*.md` in the clone, so a planner's story with that prefix never reaches a commit.
 
-With `max_load` set, `story --strict` also refuses while the machine's 1-minute load per core is over it, naming the load (reference-models.md § Settings).
+With `max_load` set, `story --strict` also refuses while the machine's 1-minute load per core, with each build started in the last minute counted in, is over it, naming the load and those starts (reference-models.md § Settings).
 The conductor logs a `hold` line for the story with that load, and starts it in a later wave, once the load has dropped.
 With nothing of its own running to end a wave, it waits 5 minutes and tries again.
 

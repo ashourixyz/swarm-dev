@@ -748,23 +748,16 @@ goal_preflight() {
   require_claude "${GOAL_MIN_CLAUDE}"
 }
 
-# load_hold <slug> — with max_load set, die when the machine's 1-minute load average per core
-# (uptime's load over getconf's online cores) is over it, naming the load, so the conductor holds the
-# story and starts it once the load drops. With max_load off it runs no program. A load or core count it
-# cannot read holds nothing, and says so on stderr. Bash until story-port (board/epics/port-story.md)
-# moves build_story to Go.
+# load_hold <slug> — with max_load set, the binary's _load-hold (internal/loadhold) dies when the
+# machine's 1-minute load per core is over it, counting each build of this project started in the last
+# 60 seconds (events.tsv's story lines) as more load, as the average has not risen for those yet. Its
+# line names the load and the recent starts, so the conductor holds the story and starts it once the
+# load drops. With max_load off it runs no program. A load or core count it cannot read holds nothing,
+# and says so on stderr.
 load_hold() {
   # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
   [[ "${CFG_max_load}" != off ]] || return 0
-  local load cores per
-  load="$(LC_ALL=C uptime 2>/dev/null | sed -nE 's/.*load averages?: *([0-9.]+).*/\1/p')" || load=""
-  cores="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" || cores=""
-  if [[ ! "${load}" =~ ^[0-9]+(\.[0-9]+)?$ || ! "${cores}" =~ ^[1-9][0-9]*$ ]]; then
-    echo "swarm: warning: $1: max_load is ${CFG_max_load}, but the machine's load could not be read (load '${load}', cores '${cores}'), so the start is not held" >&2
-    return 0
-  fi
-  per="$(LC_ALL=C awk -v l="${load}" -v c="${cores}" -v m="${CFG_max_load}" 'BEGIN { p = l / c; if (p > m + 0) { printf "%.2f", p; exit 0 } exit 1 }')" || return 0
-  die "$1: the machine's 1-minute load is ${load} on ${cores} cores, ${per} a core, over max_load ${CFG_max_load}: hold it and start it once the load drops; builds already running go on"
+  binary_run _load-hold "$1" "${CFG_max_load}" || exit   # its die line is the outcome
 }
 
 # old_build_hold <slug> <src> <base> — what keeps <slug>'s old build (its worktree, its story/<slug>
