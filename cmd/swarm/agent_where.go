@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -13,7 +14,8 @@ import (
 // <pane list> <workspace list>.
 const agentWhereArgs = 6
 
-// The lines _agent-where prints on stdout, and exits 1 after, as agent_where_in's Python did.
+// The lines _agent-where prints on stdout, and exits 1 after, as agent_where_in's Python did; where
+// (where.go) dies with them.
 const (
 	whereNotJSON = "herdr gave an agent list that is not JSON"
 	whereNoAgent = "herdr lists no agent called %s in this project's panes"
@@ -32,14 +34,15 @@ const (
 )
 
 func init() {
-	// bash's agent_where_in (bin/lib/agents.sh) runs it in place of its inline Python.
+	// No bash calls it since where moved to the binary (where.go), which runs its rule in-process; it
+	// stays for the fixtures that run the rule alone (tests/diff_fixtures_where.sh).
 	register("_agent-where", entry{needsFrame: true, run: agentWhere})
 }
 
-// agentWhere is the _agent-where entry, which agent_where_in runs as `binary_run _agent-where <name>
-// <own panes> <state dir> <agent list> <pane list> <workspace list>`, the tab list in the prefix that
-// panes_env.go names. It prints "<pane>\t<workspace label>\t<tab label>" of the agent called <name>
-// whose pane is one of <own panes> (own_panes's text), and exits 0. The labels are panes.PaneWhere's,
+// agentWhere is the _agent-where entry, `swarm.sh _agent-where <name> <own panes> <state dir> <agent
+// list> <pane list> <workspace list>`, the tab list in the variable that panes_env.go names. It prints
+// "<pane>\t<workspace label>\t<tab label>" of the agent called <name> whose pane is one of <own panes>
+// (own_panes's text), and exits 0. The labels are panes.PaneWhere's,
 // over the pane's entry in the pane list and its agent list's entry, with herdr's workspace and tab
 // labels (the tab list read by panes_env.go's tabList) and the name of the first tab record in <state
 // dir> that holds the pane, - for none. It prints a line and exits 1 when the agent list is not JSON or
@@ -52,42 +55,77 @@ func agentWhere(c *call) int {
 	}
 	name, ownText, state, lists := c.args[0], c.args[1], c.args[2], c.args[3:]
 	agentList, paneList, wsList := lists[0], lists[1], lists[2]
-	agents, ok := herdrList(agentList, whereAgents)
-	if !ok {
-		return whereFail(c, whereNotJSON)
-	}
-	own := map[string]bool{}
-	for _, p := range panes.Fields(ownText) {
-		own[p] = true
-	}
-	a, ok := whereAgent(agents, name, own)
-	if !ok {
-		return c.die(1, "_agent-where: herdr's agent list holds agents that are no list of objects")
-	}
-	if a == nil {
-		return whereFail(c, fmt.Sprintf(whereNoAgent, name))
-	}
-	pane, _ := a.Get(wherePaneID)
-	paneID, _ := pane.(string) // whereAgent matched it among own's strings
-	rec, found, err := panes.FirstRecord(c.store, state, paneID)
+	a, line, err := whereFind(agentList, name, panes.Fields(ownText))
 	if err != nil {
 		return c.die(1, "_agent-where: "+err.Error())
 	}
-	record := whereNoRecord
-	if found {
-		record = rec.Tab
+	if line != "" {
+		return whereFail(c, line)
 	}
-	labels := panes.Labels{
-		Workspaces: panes.HerdrLabels(wsList, "workspaces", "workspace_id"),
-		Tabs:       panes.HerdrLabels(tabList(os.LookupEnv), "tabs", "tab_id"),
+	record, err := whereRecord(c, state, a)
+	if err != nil {
+		return c.die(1, "_agent-where: "+err.Error())
 	}
-	ws, tab := labels.PaneWhere(paneID, []any{livePane(paneList, paneID), a}, record)
+	paneID, ws, tab := whereLabels(a, record, paneList, wsList, tabList(os.LookupEnv))
 	// A stdout that fails to take the line leaves bash an empty answer, as a failed python3 did.
 	_, _ = c.stdout.Write([]byte(paneID + "\t" + ws + "\t" + tab + "\n"))
 	return 0
 }
 
-// whereFail prints line on stdout, where agent_where passes it on, and returns 1.
+// whereFind is the entry of agentList, herdr's agent list as read, for the agent called name whose
+// pane is one of own: the entry, or the line to print and exit 1 after when the list is not JSON or
+// names no such agent. The error is for an agent list whose agents are no list of objects, where the
+// Python raised.
+func whereFind(agentList, name string, own []string) (pyjson.Object, string, error) {
+	agents, ok := herdrList(agentList, whereAgents)
+	if !ok {
+		return nil, whereNotJSON, nil
+	}
+	owned := map[string]bool{}
+	for _, p := range own {
+		owned[p] = true
+	}
+	a, ok := whereAgent(agents, name, owned)
+	if !ok {
+		return nil, "", errors.New("herdr's agent list holds agents that are no list of objects")
+	}
+	if a == nil {
+		return nil, fmt.Sprintf(whereNoAgent, name), nil
+	}
+	return a, "", nil
+}
+
+// whereRecord is the name of the first tab record in state that holds a's pane, whereNoRecord for none.
+// The error is for a tab record it cannot read.
+func whereRecord(c *call, state string, a pyjson.Object) (string, error) {
+	rec, found, err := panes.FirstRecord(c.store, state, wherePane(a))
+	if err != nil || !found {
+		return whereNoRecord, err
+	}
+	return rec.Tab, nil
+}
+
+// whereLabels is a's pane and its workspace and tab labels, panes.PaneWhere's over the pane's entry in
+// paneList and a, with herdr's workspace and tab labels from wsList and tabs and record, the name of
+// the tab record that holds the pane.
+func whereLabels(a pyjson.Object, record, paneList, wsList, tabs string) (pane, ws, tab string) {
+	pane = wherePane(a)
+	labels := panes.Labels{
+		Workspaces: panes.HerdrLabels(wsList, "workspaces", "workspace_id"),
+		Tabs:       panes.HerdrLabels(tabs, "tabs", "tab_id"),
+	}
+	ws, tab = labels.PaneWhere(pane, []any{livePane(paneList, pane), a}, record)
+	return pane, ws, tab
+}
+
+// wherePane is a's pane_id, which whereAgent matched among own's strings.
+func wherePane(a pyjson.Object) string {
+	p, _ := a.Get(wherePaneID)
+	s, _ := p.(string)
+	return s
+}
+
+// whereFail prints line on stdout and returns 1.
 func whereFail(c *call, line string) int {
 	_, _ = c.stdout.Write([]byte(line + "\n"))
 	return 1

@@ -362,6 +362,10 @@ internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check
 # nopy_test.sh runs fx_where and fx_agent_where_body with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 cmd/swarm/agent_where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# where's entry: where_test.sh and agent_labels_test.sh drive swarm.sh where through it, and nopy_test.sh
+# runs fx_where_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor, since a path
+# takes this row and not that one.
+cmd/swarm/where*.go	tests/where_test.sh tests/agent_labels_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's _close-cut entry and internal/closeagent's cut rule: name_cut_test.sh drives swarm.sh close through
 # them, and diff_fixtures_close_cut.sh runs them against the base. The Go row's tests are its floor, since a path
 # takes this row and not that one.
@@ -543,6 +547,9 @@ tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/remo
 # The Stacked section's git fixtures, over a fake ssh: diff_run_test.sh builds the first of them, and the
 # rest read every helper under tests/ as the glob row below says. They run no hook, so no diff_run_hooks_test.sh.
 tests/diff_fixtures_stacked_git.sh	tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+# The swarms fixtures: tests/speed_list.txt names fx_swarms, and speed_run_test.sh checks that each entry
+# there names a fixture. The rest is the fixtures row below, since a path takes this row and not that one.
+tests/diff_fixtures_swarms.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
