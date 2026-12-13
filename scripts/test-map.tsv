@@ -423,6 +423,13 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 # through both, board_pr_test.sh drives board-pr open through the why line, and events_test.sh checks its
 # bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/fixmain/** cmd/swarm/fix_main_slug*.go	tests/epic_overlap_test.sh tests/board_pr_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# path_hash's _path-hash entry (internal/pathhash): binary_dispatch_test.sh counts its runs for the backlog
+# conductor's name and checks its raw output, workspace_labels_test.sh, incidents_test.sh and
+# review_handoff_gaps_test.sh reach it through project_label, epic_workspace and conductor_name, nopy_test.sh
+# runs fx_path_hash_body with python3, awk, sed, perl and cksum stubbed, events_test.sh checks its
+# bin/readonly/ file, and wait_lead_drive_test.sh runs the drive, whose backlog conductor name it hashes.
+# The Go row's tests are its floor, since a path takes this row and not that one.
+internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/workspace_labels_test.sh tests/wait_lead_drive_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # story_text's _story-text entry (internal/storytext): outcomes_test.sh, dataset_test.sh, flow_test.sh and
 # flow_sections_test.sh read stories through it, escalate_ladder_test.sh checks the step-up brief's story,
 # and nopy_test.sh runs fx_storytext_body. The Go row's tests are its floor, since a path takes this row and not that one.

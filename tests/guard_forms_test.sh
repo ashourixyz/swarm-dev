@@ -4,7 +4,8 @@
 # Its backticked forms in each are exactly the ones listed here for that brief, with swarm.sh as the
 # brief writes it; each Bash form it says passes, fed to hooks/merge-guard.sh as an agent's Bash call,
 # is allowed, and the one it says never to write is refused. The Write tool and quoted-heredoc guidance
-# is no Bash call, so it is checked as text, as is the no-prompt delete.
+# is no Bash call, so it is checked as text, as is the no-prompt delete. The backlog conductor's brief also
+# names its own inbox, whose name's hash is cksum's of the project's path.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -37,13 +38,17 @@ git -C "${P}" add . && git -C "${P}" -c user.name=t -c user.email=t@t commit -qm
 # builder <merge> — the brief swarm.sh gives s1's builder under merge = <merge>.
 builder() { echo "merge = $1" > "${P}/.claude/swarm/config"; (cd "${P}" && env -u SWARM_PROJECT bash "${SWARM}" _brief s1 2>&1); }
 # lib <code> — <code> run with swarm.sh's libraries loaded for the project, names as swarm.sh makes them.
+# The backlog conductor's name runs the binary's _path-hash, so it gets binary_run's frame: binary.sh, die
+# and board_rel as swarm.sh has them.
 lib() {
   # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
   PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" bash -c '
     CFG_merge=agent; CFG_goal=off
     agent_name() { printf "%s" "$1"; }
+    die() { echo "swarm: $*" >&2; exit 1; }
+    board_rel() { echo docs/; }
     story_items() { sed -n "/^\*\*$2:\*\*/,/^\$/p" "$1"; }
-    for f in agents reports build board merge lifecycle; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
+    for f in agents reports build board merge lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
     eval "$1"' _ "$1" 2>&1
 }
 # rule_of <brief> — guard_rule as the brief holds it, whitespace flattened; empty when it is not there.
@@ -140,7 +145,13 @@ while IFS= read -r w; do
     "$(call "${w/<*>/0123456789abcdef0123456789abcdef01234567}")"
 done <<< "${past_waits}"
 brief_forms conductor "$(lib 'conduct_brief f')" "${OWN_EPIC}"
-brief_forms "backlog conductor" "$(lib 'conduct_brief backlog')" "${OWN_BACKLOG}"
+bl_brief="$(lib 'conduct_brief backlog')"
+brief_forms "backlog conductor" "${bl_brief}" "${OWN_BACKLOG}"
+# The backlog conductor's inbox is named for it, and its name ends in cksum's hash of the project's path,
+# which the binary's _path-hash works out: with no binary_run frame in lib, the name and the inbox go wrong.
+crc="$(printf '%s' "${P}" | cksum)"; bl_inbox="${P}/.swarm/inbox/conduct-backlog-proj-$(printf '%06x' $((${crc%% *} % 16777216)))"
+check "the backlog conductor's brief names its own inbox, with cksum's hash of the project's path" yes \
+  "$(has "notes while you work, in ${bl_inbox}.md. After each" "$(flat "${bl_brief}")")"
 # The merge sentence, which names no command: a lone swarm.sh merge passes, one joined by && is refused.
 check "the guard passes a lone swarm.sh merge and refuses one joined to another command" "0|2" \
   "$(call "${SWARM} merge --head abc1234 https://github.com/o/r/pull/7")|$(call "cd ${P}/sub || exit 1 && ${SWARM} merge --head abc1234 https://github.com/o/r/pull/7")"
