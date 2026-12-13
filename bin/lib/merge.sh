@@ -3098,14 +3098,22 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #                     the report cache is on.
 #   records <label>... `records <label> <yes|no>` for each: has_records.
 #   costs <file>...   `costs <file> <tag>` for each item: costs_tags' tag, an empty value for none.
+#   pane-check <name> <pane>...  pane_check for each name and pane pair, its output dropped as
+#                     status_report drops it, then `checked <name>`: it keeps PANE_DIR/<name> and logs a
+#                     stop it finds, as status's pane reads do.
+#   builder-state <slug>...  `builder <slug> <open|none|unknown>` for each: builder_state.
+#   upgrade-status [<sessions file>]  `upgrade <line>` for each line upgrade_status prints, blank ones
+#                     too, over herdr's one list and the claude agents listing in the file (none, or one
+#                     that cannot be read, reads as a failed claude call).
 # herdr's agent list is the file SWARM_REPORT_AGENTS_FILE names: the one list the caller read, so every
 # reader here sees the same agents and none asks herdr for it again. With no file, or one that cannot
 # be read, the list failed, and every reader fails alike, as an empty LEAD_AGENTS_OK says. With
 # SWARM_REPORT_END set (the report's deadline, epoch seconds to the millisecond, as REPORT_END), herdr's
 # other reads, gh and claude are report_wrappers', so each read is cut at that deadline and named in
 # SWARM_REPORT_SKIP_FILE, and queued_lines' gh reads go through the report cache (report_cache_on). It
-# writes nothing but those caches and the skip file, as next writes them. Dies on an unknown kind or a
-# deadline that is not epoch seconds.
+# writes nothing but those caches and the skip file, as next writes them, and pane-check's pane files and
+# incident lines, as status writes them. Dies on an unknown kind, a pane-check with an odd number of
+# arguments, or a deadline that is not epoch seconds.
 # next_bridge_queued <conductor> — queued_lines' lines for the conductor, in next's queued lines'
 # poll-cache context: WATCH_SHARE set as watch sets it, and under a report's deadline ci_gate run through
 # report_read, as its gh calls are the binary's, which report_wrappers' gh never sees. The arm runs it
@@ -3215,7 +3223,23 @@ next_bridge_reads() {
         while IFS= read -r line; do printf 'row\t%s\n' "${line}"; done < <(merge_rows "${f}" "${slug}" "${holds}" "${tags[i]-}")
         i=$((i + 1))
       done ;;
-    *) die "_next-reads: takes step, red, report <name>..., fields <name>..., stop <name> <pane>, between <name>, queued <name>..., records <label>..., costs <file>..., holds <slug>... or rows [--holds <holds>] <file>..., not '${kind}'" ;;
+    pane-check)
+      (( $# % 2 == 0 )) || die "_next-reads: pane-check takes <name> <pane> pairs, and was given $# argument(s)"
+      # shellcheck disable=SC2034 # pane_check sets them for its caller, as status_report keeps them local
+      local pane_kind pane_at pane_line
+      while [[ $# -gt 0 ]]; do
+        pane_check "$1" "$2" > /dev/null
+        printf 'checked\t%s\n' "$1"; shift 2
+      done ;;
+    builder-state)
+      for slug in "$@"; do printf 'builder\t%s\t%s\n' "${slug}" "$(builder_state "${slug}" </dev/null)"; done ;;
+    upgrade-status)
+      # upgrade_status reads status_report's agents and sessions as its caller's locals.
+      # shellcheck disable=SC2034 # upgrade_status reads them
+      local agents="${LEAD_AGENTS}" sessions=""
+      [[ -z "${1:-}" ]] || sessions="$(cat "$1" 2>/dev/null)" || sessions=""
+      while IFS= read -r line; do printf 'upgrade\t%s\n' "${line}"; done < <(upgrade_status) ;;
+    *) die "_next-reads: takes step, red, report <name>..., fields <name>..., stop <name> <pane>, between <name>, queued <name>..., records <label>..., costs <file>..., holds <slug>..., rows [--holds <holds>] <file>..., pane-check <name> <pane>..., builder-state <slug>... or upgrade-status [<sessions file>], not '${kind}'" ;;
   esac
 }
 

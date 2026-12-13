@@ -252,6 +252,10 @@ cmd/swarm/tidy_panes*.go	tests/herdr_big_lists_test.sh tests/agent_state_test.sh
 # status_section_budget_test.sh drive status through it, and nopy_test.sh runs fx_status_agents_body with python3
 # stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/statusagents/** cmd/swarm/status_agents*.go	tests/herdr_big_lists_test.sh tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# status's reads through next's _next-reads arm (status_arms.go): its own Go tests run the arm on fixture
+# projects, and no bash test reaches it until status's Go does. The Go row's tests are its floor, since a path
+# takes this row and not that one.
+cmd/swarm/status_arms*.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
 # nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
@@ -330,6 +334,10 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# status's question: rows in Go (internal/questionwaits), which nothing runs yet: its Go test (questions_test.go,
+# over testdata/ that record.sh recorded from the bash), which go-checks runs, holds the bash's answers, so the
+# floor is the tests that read every Go file by a glob.
+internal/questionwaits/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's board read and its _unblock-scan entry: unblock_scan_test.sh runs it, and
 # backlog_test.sh and stacked_test.sh drive unblock through it. The Go row's tests are its floor, since a
 # path takes this row and not that one.
@@ -547,6 +555,9 @@ tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/remo
 # The swarms fixtures: tests/speed_list.txt names fx_swarms, and speed_run_test.sh checks that each entry
 # there names a fixture. The rest is the fixtures row below, since a path takes this row and not that one.
 tests/diff_fixtures_swarms.sh	tests/speed_run_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
+# The Stacked section's git fixtures, over a fake ssh: diff_run_test.sh builds the first of them, and the
+# rest read every helper under tests/ as the glob row below says. They run no hook, so no diff_run_hooks_test.sh.
+tests/diff_fixtures_stacked_git.sh	tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh
 # The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
 # diff_run_test.sh builds the first fixture of each file. removed_test.sh greps every tests/*.sh, and
 # port_tests_list_test.sh reads each helper under tests/, and port_copies_test.sh scans each for an import.
