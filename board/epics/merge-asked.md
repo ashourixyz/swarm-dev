@@ -1,0 +1,51 @@
+---
+status: draft
+hld: 2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges
+stage: v0.49.0
+depends_on: [port-merge]
+---
+
+# swarm.sh merge --asked: merge a PR the operator names
+
+## Goal
+
+HLD goal 5. The operator can have the swarm merge one PR they name: `swarm.sh merge --asked "<the user's words>" <PR URL>`, from the lead's pane only, on the Go that port-merge leaves.
+
+## Done when
+
+**Done when:**
+- From the lead's pane, `merge --asked` merges a PR held for each of: `costs: money`, a protected path, merge = human with no grant, and no story listing it. One case each.
+- It still refuses each case of HLD:277-285, one test each: a story not in review, a head not all green (pending and no checks included), a head that is not the pinned one, dropped base lines, a base that moved, is red or cannot be read, an epic set active with no ticket, a board PR that changes a `costs:` line, a PR not open or with another merge waiting, and the queue's and the method's refusals.
+- On a draft, the first run marks it ready and merges nothing. No merge happens while the CI that marking started runs. A second run, once that CI is green on the pinned head, merges.
+- It refuses a PR that changes .claude-plugin/plugin.json, and refuses to go with --board, --lead or --release.
+- The merge's line in .swarm/events.tsv holds the user's words with tabs, newlines and the field separator removed. With words that hold `the user merges it`, `wait --lead` does not count the PR as the user's.
+- In an agent's session the guard refuses a command that holds `--asked`, the `HERDR_ENV=` and `env -u HERDR_ENV` forms included. From a review agent's pane merge itself refuses.
+
+## Out of scope
+
+- `merge --asked` past a head that is not all green, a red base, the retro gate, the pinned head, the dropped-lines check or the review gate.
+- Widening `--lead`.
+- A superseded lead's refusal in merge (after-ports).
+
+## Constraints
+
+- A new flag is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
+- merge has no Go body until port-merge's merge-run-go and merge-switch land. `--asked` depends on merge-refuse-red-base, so the red-base check exists first (HLD:265).
+- The guard is Python inside hooks/merge-guard.sh (check_cmd, :303-316) until port-guard, which waits on port-merge and port-upgrade (board/epics/port-guard.md:4). Contradiction 10: the epic's first story is that decision, and no other story is ready before it.
+- merge's pane check trusts the caller's environment (bin/lib/merge.sh:303, :313), so the guard's refusal is the second check. The guard tells an agent's session by SWARM_AGENT (hooks/merge-guard.sh:363).
+- A new code path enforces every rule the old paths do (rules.md:13). Every refusal in bin/lib/merge.sh:1731-1910 is kept or lifted by name.
+- merge marks a draft ready once its checks pass, then fails, so that run merges nothing (bin/lib/merge.sh:1899-1901, internal/review/ready.go:224).
+- `wait --lead` matches `the user merges it` in a merge's outcome (internal/prqueue/stops.go:58). Free text goes only in the outcome column (bin/lib/agents.sh:929-931).
+- Every story here touches merge or the guard, so each is listed on the plan's board PR under the carve-out (HLD:473).
+- The lead's instructions (commands/swarm.md) say `--asked` takes only words the user typed to it in that session. A pasted message is not the user asking (HLD:428).
+- `--asked` changes the usage line, the clash rule and the docs' command forms (AGENTS.md:182, docs/reference-merging.md:143).
+- It carries `stage: v0.49.0` only if the guard's refusal lands in place. If it waits for port-guard, the epic gains that depends_on and carries no `stage:`.
+
+**Areas:** internal/merge, cmd/swarm, hooks, internal/prqueue, commands/swarm.md, docs, AGENTS.md, README.md, tests
+
+**Your part:**
+
+- You: decide where the guard's refusal of `--asked` lands (contradiction 10): in the Python hook in place, as a named exception, or after port-guard, which puts `--asked` after v0.49.0.
+- You: your go of 2026-12-13 covers the `merge --asked` stories. The plan's board PR lists them.
+- Lead: set these stories ready only after the last port patch is cut.
+- Lead: pass `--asked` only words you typed to it in that session.

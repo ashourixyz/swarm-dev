@@ -3,6 +3,7 @@ title: "swarm-dev v0.48: port by velocity, operator merges"
 date: 2026-12-13
 status: agreed
 grants: [epics, stories]
+planned: 2026-12-13
 ---
 
 # swarm-dev v0.48: port by velocity, operator merges
@@ -534,3 +535,16 @@ The user answered the design's questions on 2026-12-13. These are for the plan, 
 7. What is the largest cause of review wait? The measure, in v0.48.0. Its fix cannot be planned before then.
 
 ## Epics
+
+- [stage3-order](../epics/stage3-order.md)
+- [hold-reasons](../epics/hold-reasons.md)
+- [lead-loop](../epics/lead-loop.md)
+- [newest-lead](../epics/newest-lead.md)
+- [stages-and-releases](../epics/stages-and-releases.md)
+- [gh-budget](../epics/gh-budget.md)
+- [reliability](../epics/reliability.md)
+- [flakes](../epics/flakes.md)
+- [shared-pr-read](../epics/shared-pr-read.md)
+- [wake-floor](../epics/wake-floor.md)
+- [merge-asked](../epics/merge-asked.md)
+- [after-ports](../epics/after-ports.md)
