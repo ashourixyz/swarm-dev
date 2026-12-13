@@ -30,10 +30,13 @@
 # prints trusted for a folder .claude.json trusts and require_trusted's die line for one it does not.
 # The report constants and log paths: wrapper-fixture prints each as bash holds it (a test arm
 # _frame-values, added to the copy's dispatch, prints bash's), the gh cache empty with SWARM_GH_CACHE set
-# empty, and the backlog conductor's name unset, a caller's too. A cksum stub first on PATH counts
-# conductor_name's starts: none for wrapper-fixture, run once or twice in separate $(...) (a test arm
+# empty, and the backlog conductor's name unset, a caller's too. The wrapper's log counts conductor_name's
+# _path-hash runs (path_hash): none for wrapper-fixture, run once or twice in separate $(...) (a test arm
 # _frame-twice), and one for outcomes (a marker in the copy, run by a stand-in binary), which gets the
-# name _conductor backlog prints.
+# name _conductor backlog prints, its hash the one cksum gives the project's path. A cksum stub first on
+# PATH shows that none of them starts cksum. With the stand-in's _path-hash failing, outcomes stops on
+# binary_run's line and never runs. swarm.sh _path-hash <dir> prints the six digits and no newline, read
+# from its raw stdout, and logs no events.tsv line.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -347,35 +350,60 @@ sw "${T}" SWARMDEV_EVENTS_LOG=stale SWARMDEV_BACKLOG_CONDUCTOR=stale -- wrapper-
 check "report fields: a caller's SWARMDEV_EVENTS_LOG and SWARMDEV_BACKLOG_CONDUCTOR never reach the binary" \
   "events_log = ${EVENTS}|backlog_conductor unset" "$(grep -E '^(events_log = |backlog_conductor)' <<< "${out}" | paste -sd '|' -)"
 
-# The backlog conductor's name: conductor_name backlog starts one cksum (path_hash), so a cksum stub first
-# on PATH that logs each start counts the times binary_run works it out.
+# The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
+# the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum
+# stub first on PATH logs each start, and bash's path_hash started one before the binary did its hash.
 REAL_CKSUM="$(command -v cksum)"
 printf '#!/bin/sh\necho start >> "%s/cksum"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_CKSUM}" > "${STUBS}/cksum"; chmod +x "${STUBS}/cksum"
 cksums() { if [[ -f "${LOGS}/cksum" ]]; then grep -c '' "${LOGS}/cksum"; else echo 0; fi; }
-n="$(cksums)"
+HASH_START="start _path-hash"
+hashes() { grep -cxF "${HASH_START}" "${LOGS}/wrap" || true; }
+# HASH: the project's path hash as the real cksum gives it, its CRC mod 2^24 in six hex digits, which
+# bash's path_hash printed before the binary took it over.
+crc="$(printf '%s' "${P}" | "${REAL_CKSUM}")"; HASH="$(printf '%06x' $((${crc%% *} % 16777216)))"
+n="$(cksums)"; h="$(hashes)"
 sw "${T}" -- _conductor backlog; conductor="${out}"
-check "the control: _conductor backlog prints a name and starts 1 cksum through the stub" "1|conduct-backlog-" \
-  "$(( $(cksums) - n ))|${conductor:0:16}"
-n="$(cksums)"
+check "the control: _conductor backlog prints the name with cksum's hash of the project's path, from 1 _path-hash run and 0 cksum" \
+  "conduct-backlog-proj-${HASH}|1|0" "${conductor}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
+n="$(cksums)"; h="$(hashes)"
 sw "${T}" -- wrapper-fixture t-count
-check "backlog count: a binary_run of wrapper-fixture, outside the list, starts 0 cksum" "0|0" "${rc}|$(( $(cksums) - n ))"
-n="$(cksums)"
+check "backlog count: a binary_run of wrapper-fixture, outside the list, runs 0 _path-hash and starts 0 cksum" "0|0|0" \
+  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
+n="$(cksums)"; h="$(hashes)"
 sw "${T}" -- _frame-twice
-check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), start 0 cksum" "0|0" "${rc}|$(( $(cksums) - n ))"
+check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), run 0 _path-hash and start 0 cksum" "0|0|0" \
+  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
 check "backlog count: both runs reached the binary, each with the name unset" "arg = one|arg = two|2" \
   "$(grep '^arg = ' <<< "${out}" | paste -sd '|' -)|$(grep -c '^backlog_conductor unset$' <<< "${out}" || true)"
 # outcomes, with a marker in the copy, runs a stand-in binary that prints the name it was handed; every
-# other entry, load_settings' _settings-load among them, goes on to make test's binary.
+# other entry, load_settings' _settings-load and _path-hash among them, goes on through the wrapper, which
+# logs it, to make test's binary. With ${ROOT}/hash-fails present, the stand-in's _path-hash fails.
 BACKLOG_BIN="${ROOT}/wrap/backlog"
 # shellcheck disable=SC2016 # the $ names are the stand-in script's own
-printf '#!/bin/sh\nif [ "$1" = outcomes ]; then printf "backlog_conductor = %%s\\n" "${SWARMDEV_BACKLOG_CONDUCTOR-(unset)}"; exit 0; fi\nexec "%s" "$@"\n' \
-  "${REAL_BIN}" > "${BACKLOG_BIN}"; chmod +x "${BACKLOG_BIN}"
+printf '#!/bin/sh\nif [ "$1" = outcomes ]; then printf "backlog_conductor = %%s\\n" "${SWARMDEV_BACKLOG_CONDUCTOR-(unset)}"; exit 0; fi\nif [ "$1" = _path-hash ] && [ -e "%s/hash-fails" ]; then echo "the hash failed" >&2; exit 1; fi\nexec "%s" "$@"\n' \
+  "${ROOT}" "${WRAP}" > "${BACKLOG_BIN}"; chmod +x "${BACKLOG_BIN}"
 : > "${T}/bin/ported/outcomes"
-n="$(cksums)"
+n="$(cksums)"; h="$(hashes)"
 sw "${T}" "SWARMDEV_BIN=${BACKLOG_BIN}" SWARMDEV_BACKLOG_CONDUCTOR=stale -- outcomes
-check "backlog count: a binary_run of outcomes starts 1 cksum" "0|1" "${rc}|$(( $(cksums) - n ))"
+check "backlog count: a binary_run of outcomes runs 1 _path-hash and starts 0 cksum" "0|1|0" \
+  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
 check "backlog count: outcomes gets the name _conductor backlog prints, not a caller's" "backlog_conductor = ${conductor}" "${out}"
-rm -f "${T}/bin/ported/outcomes" "${STUBS}/cksum"
+# A name with no hash would be another project's or none: outcomes stops on binary_run's line instead.
+: > "${ROOT}/hash-fails"
+sw "${T}" "SWARMDEV_BIN=${BACKLOG_BIN}" -- outcomes
+check "backlog count: with _path-hash failing, outcomes exits 1 on binary_run's line and never runs" \
+  "1||1" "${rc}|${out}|$(grep -cxF "swarm: binary: could not work out the backlog conductor's name for outcomes" <<< "${err}" || true)"
+rm -f "${T}/bin/ported/outcomes" "${ROOT}/hash-fails"
+# swarm.sh _path-hash <dir>, read from the raw stdout file (a $(...) would drop a newline after the
+# digits): cksum's hash and nothing after it, exit 0, and no events.tsv line, as it is read-only.
+e="$(events)"
+sw "${T}" -- _path-hash "${P}"
+printf '%s' "${HASH}" > "${ROOT}/want-hash"
+# raw: the stdout's bytes as od shows them when they are not the hash alone.
+raw=same; cmp -s "${ROOT}/want-hash" "${ROOT}/out" || raw="$(od -An -c "${ROOT}/out" | tr -s ' \n' ' ')"
+check "_path-hash: prints cksum's hash of the path and no newline, exits 0 and says nothing on stderr" "same|0|" "${raw}|${rc}|${err}"
+check "_path-hash: logs no events.tsv line" "${e}" "$(events)"
+rm -f "${STUBS}/cksum"
 
 # Every run above had only the stubs for gh and go.
 for s in gh go; do
