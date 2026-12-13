@@ -217,3 +217,18 @@ func TestReportStops(t *testing.T) {
 		t.Errorf("a stop before any read asked gh: %q", *calls)
 	}
 }
+
+// If Report stops handing its Merged to Meta, dataset never gets the merged lines outcomes read:
+// this goes red, as Merged gets nothing for s1, whose one PR merged.
+func TestReportHandsMergedOn(t *testing.T) {
+	in, _, _ := reportProject(t, "")
+	got := map[string]string{}
+	in.Merged = func(slug, lines string) { got[slug] = lines }
+	if _, _, err := Report(in); err != nil {
+		t.Fatalf("Report: %v", err)
+	}
+	// reportHost's answer has no merged columns, so the oid and headlines are empty.
+	if want := reportTestPR + "\t2026-11-02T15:00:00Z\t\t"; len(got) != 1 || got["s1"] != want {
+		t.Errorf("Merged got %q; want s1 alone with %q", got, want)
+	}
+}
