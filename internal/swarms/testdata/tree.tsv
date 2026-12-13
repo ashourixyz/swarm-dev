@@ -1,0 +1,16 @@
+# <path under the fixture root>\t<one line it holds>: a path on more than one row holds each line in turn.
+# A line `@LINK <target>` makes the path a symlink to <target> in place of a file.
+a/proj/.claude/swarm/config	board_dir = board
+a/proj/board/README.md	the board
+b/proj/.claude/swarm/config	board_dir = board
+c/app/.claude/swarm/config	board_dir = board
+c/app/.claude/swarm/config	board_dir = ~/boards/app  # kept outside the repo
+home/boards/app/.claude/swarm/config	board_dir = .
+e/rec/.claude/swarm/config	board_dir = board
+e/rec/.swarm/lead/agents-workspace	w-old	rec-old
+e/rec/.swarm/lead/agents-workspace	w-rec	rec · lead-agents
+f/app/.claude/swarm/config	board_dir = boards-link/../app-board
+f/app/boards-link	@LINK ../../home/boards/x
+home/boards/x/README.md	the folder boards-link names
+home/boards/app-board/.claude/swarm/config	board_dir = .
+f/app/app-board/README.md	the folder a lexical .. would name

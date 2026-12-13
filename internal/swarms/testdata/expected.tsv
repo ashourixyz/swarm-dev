@@ -1,0 +1,14 @@
+no-lead	0	no swarm runs here: herdr has no swarm-lead · <project> workspace\n	
+by-dir	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: lead-planner\n  proj · epic-a: story-x, review-story-x\n  proj · quiet: no agents\n	
+by-board	0	app  @ROOT@/home/boards/app\n  swarm-lead · app: no agents\n  app · epic: story-b\n	
+board-link	0	app  @ROOT@/home/boards/app-board\n  swarm-lead · app: no agents\n  app · epic: story-j\n	
+by-record	0	rec  @ROOT@/e/rec\n  swarm-lead · rec: no agents\n  rec · lead-agents: lead-planner\n	
+by-hash	0	proj  @ROOT@/b/proj\n  swarm-lead · proj: no agents\n  proj-44ad86 · epic: story-c\n	
+shared-name	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: no agents\n	
+prefix-label	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: no agents\n	
+older-label	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: no agents\n  proj · epic: story-h\n	
+unconfigured-worktree	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: no agents\nrepo  (no pane)\n  swarm-lead · repo: no agents\n	
+no-name	0	proj  @ROOT@/a/proj\n  swarm-lead · proj: w-lead:p2 (no name)\n  proj · epic: w1:p3 (no name)\n	
+workspace-not-json	1		swarm: swarms: herdr gave a workspace list that is not JSON\n
+pane-not-json	1		swarm: swarms: herdr gave a pane list that is not JSON\n
+agent-not-json	1		swarm: swarms: herdr gave a agent list that is not JSON\n
