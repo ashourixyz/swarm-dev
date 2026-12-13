@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -113,5 +114,60 @@ func TestListsGroupKillsChildAtCut(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// listsReapSlack is how far past its cut and procsReapBound a run may return on a slow machine, well
+// short of the stub's sleepSecs.
+const listsReapSlack = 3 * time.Second
+
+// listsCutRun runs herdr pane list through run under a context that ends after cutBound, as listsRun
+// makes it, with prep applied to the command first. It gives the command, how long past the context's
+// deadline run returned, and run's error. It skips the test when the machine was too slow to start
+// herdr before its cut, as exec then starts nothing and there is no herdr to reap.
+func listsCutRun(t *testing.T, prep func(*exec.Cmd)) (*exec.Cmd, time.Duration, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), cutBound)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "herdr", "pane", "list")
+	prep(cmd)
+	t.Cleanup(func() {
+		if cmd.Process != nil {
+			_ = cmd.Process.Kill() // a no-op once Wait has reaped it, so it never hits a reused pid
+		}
+	})
+	_, _, err := run(ctx, cmd)
+	deadline, _ := ctx.Deadline()
+	past := time.Since(deadline)
+	if cmd.Process == nil {
+		t.Skipf("herdr did not start before its %s cut (%v): nothing to reap", cutBound, err)
+	}
+	return cmd, past, err
+}
+
+// If run returned at its cut before herdr was reaped, exec's own goroutine could still be about to
+// send the group kill, and a caller that exits at once (swarms does) would lose it: herdr and its
+// child would run on, as fx_swarms_cut once caught. So right after run returns, with no wait or poll,
+// herdr must be reaped.
+func TestListsGroupCutReapsHerdr(t *testing.T) {
+	stub(t, "herdr", "sleep "+sleepSecs+" & wait")
+	cmd, _, err := listsCutRun(t, herdrGroupKill)
+	if reaped := cmd.ProcessState != nil; !errors.Is(err, context.DeadlineExceeded) || !reaped {
+		t.Errorf("run() at its cut = %v, herdr reaped = %v; want a cut and herdr reaped", err, reaped)
+	}
+}
+
+// If run waited for herdr with no bound once its cut had passed, a herdr the kill cannot end (a
+// cmd.Cancel that kills nothing) would hang every cut read past next's 30 s limit. So run must
+// return within procsReapBound of the cut, and not before it, which shows the kill was ignored.
+// Both are measured from the context's deadline, so a slow start of the test eats none of them.
+func TestListsCutReapIsBounded(t *testing.T) {
+	stub(t, "herdr", "exec sleep "+sleepSecs)
+	_, past, err := listsCutRun(t, func(cmd *exec.Cmd) { cmd.Cancel = func() error { return nil } })
+	if limit := procsReapBound + listsReapSlack; !errors.Is(err, context.DeadlineExceeded) || past > limit {
+		t.Errorf("run() on a herdr that ignores the kill = %v, %s past its cut; want a cut within %s", err, past, limit)
+	}
+	if past < procsReapBound {
+		t.Errorf("run() returned %s past its cut, before procsReapBound: the kill was not ignored", past)
 	}
 }
