@@ -37,7 +37,6 @@ HERDR_LIST_WAIT=30      # how long a release's read of herdr's agent list may ta
 UPGRADE_START_WAIT=120  # how long the new version's swarm.sh upgrade may take to start its worker (SWARM_UPGRADE_START_WAIT)
 RELEASE_READ_FLOOR=15   # the least time a release read gets, even past RELEASE_WAIT's deadline
 PARENT_READ_WAIT=30     # how long a release's read of its merge commit's first parent may take (release_parent)
-REF_READ_WAIT=60        # how long each git read of fetch_branch's (outside a report) and ref_in's may take; a test that sources this file sets it
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
@@ -2610,8 +2609,8 @@ key_reds() {
 # live red of <key> whose fix-main story is on the board. Else 0. It reads gh even with no other red
 # on the board, as another merge's red may be logged before this one takes the lock. A fetch that
 # fails, or that a hung origin holds past fetch_branch's bound, leaves the commits the clone has; a
-# red it lacks is left unjudged. Its reads wait at most ANCESTRY_WAIT for gh, then twice REF_READ_WAIT
-# for the fetch.
+# red it lacks is left unjudged. Its reads wait at most ANCESTRY_WAIT for gh, then twice the binary's
+# bound on a ref read (internal/base's RefReadWait, 60 s) for the fetch.
 fix_ancestry() {
   local s origin own need="$2"
   while read -r s; do
@@ -4922,28 +4921,25 @@ review_red_scan() {
 }
 
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
-# git cannot tell (a missing ref, or a merge-base cut at REF_READ_WAIT). The bound holds under a
-# report too: status's git wrapper (status_reads) bounds only fetch and ls-remote, and within runs the
-# git program itself, not the wrapper.
-ref_in() { local rc=0; within "${REF_READ_WAIT}" git -C "$1" merge-base --is-ancestor "$2" "$3" </dev/null 2>/dev/null || rc=$?; (( rc <= 1 )) || rc=2; return "${rc}"; }
+# git cannot tell (a missing ref, or a merge-base cut at its bound), and 128 plus the signal when a TERM,
+# HUP or INT stopped it. The binary's _ref-in answers (internal/base's RefIn), with merge-base bound at
+# RefReadWait (60 s) under a report too, as status's git wrapper (status_reads) bounded only fetch and
+# ls-remote.
+ref_in() { binary_run _ref-in "$1" "$2" "$3" </dev/null; }
 
 # fetch_branch <repo-dir> <branch> — fetch origin's <branch> into origin/<branch>; returns 2 when
-# origin answered and has no such branch, 1 for any other failure. With no report running
-# (REPORT_END unset), the fetch and then ls-remote each run within REF_READ_WAIT. A fetch cut there
-# still asks ls-remote, as any failed fetch does, so a hung origin holds it at most twice the bound.
-# A fetch KILLed there mid-update can leave a <ref>.lock behind, as status_reads says of its own. Its
-# callers then fail closed (merge --release refuses), and git's error on the next fetch by hand names
-# the lock file, which the lead removes once no git runs in that clone.
-# Under a report (status), both run through status_reads' git, whose report_read cuts each at the
-# report's deadline and names a cut one.
-fetch_branch() {
-  local rc=0 bound=()
-  [[ -n "${REPORT_END:-}" ]] || bound=(within "${REF_READ_WAIT}")
-  ${bound[@]+"${bound[@]}"} git -C "$1" fetch -q origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null 2>/dev/null && return 0
-  ${bound[@]+"${bound[@]}"} git -C "$1" ls-remote --exit-code -q origin "refs/heads/$2" </dev/null >/dev/null 2>&1 || rc=$?
-  [[ ${rc} == 2 ]] && return 2
-  return 1
-}
+# origin answered and has no such branch, 128 plus the signal when a TERM, HUP or INT stopped it, and 1
+# for any other failure; its callers tell only 0 and 2 apart. The binary's _fetch-branch fetches
+# (internal/base's FetchBranch). With no report running (REPORT_END unset), the fetch and then ls-remote
+# each run within RefReadWait (60 s). A fetch cut there still asks ls-remote, as any failed fetch does, so
+# a hung origin holds it at most twice the bound. Under a report (status), each runs within the time left
+# before REPORT_END, handed down as SWARM_REPORT_END, and a read cut there, or due at or past it, is named
+# in REPORT_SKIP_FILE (SWARM_REPORT_SKIP_FILE), as status's git wrapper names its own. git runs in a
+# process group of its own, which a cut, or a signal that stops the binary, kills whole, ssh and all. A
+# fetch KILLed mid-update can leave a <ref>.lock behind, as status_reads says of its own. Its callers then
+# fail closed (merge --release refuses), and git's error on the next fetch by hand names the lock file,
+# which the lead removes once no git runs in that clone.
+fetch_branch() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _fetch-branch "$1" "$2" </dev/null; }
 
 # stacked_parents <child> [on|left] — the parents the child's current build stacked on: the `stacked
 # <child>` event just before its last ok `story <child>` (main logs story once the build is done), or
@@ -5192,7 +5188,8 @@ status_report() {
 # own wait. base_for's git runs in the binary, out of this git's reach, so base_for is defined here too:
 # it hands the binary the deadline and the skip file, and the binary runs fetch and ls-remote within
 # the time left and names a cut one as this git does (internal/base's Report), leaving set-head to its
-# own bound.
+# own bound. fetch_branch's git runs in the binary too (_fetch-branch), which takes the deadline and the
+# skip file from the environment and bounds and names its fetch and ls-remote the same way.
 # shellcheck disable=SC2329 # status's callers call these functions by name: herdr, gh, claude, git, base_for
 status_reads() {
   report_wrappers

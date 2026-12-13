@@ -21,8 +21,16 @@ var errBound = errors.New("git: the bound must be positive")
 // errProbe is Probe's error for a probe it does not know.
 var errProbe = errors.New("git: no such probe")
 
-// Repo reads and changes the repository through git.
-type Repo struct{}
+// Repo reads and changes the repository through git. With Group, Run starts git in a process group of
+// its own, and the end of its bound sends SIGKILL to that whole group: git and what it started (the ssh
+// a fetch over ssh runs), as within's kill -KILL of the negative pid did (bin/lib/merge.sh). Without
+// Group only git is killed, and a program it started runs on. With Stop set, Run's bound counts within
+// it, so its end (the caller's stop on a signal) kills git, its group with Group, at once, as the
+// bound's end does: a git in a group of its own gets no signal the caller's own group gets.
+type Repo struct {
+	Group bool
+	Stop  context.Context
+}
 
 var _ iface.Repo = Repo{}
 
@@ -32,16 +40,26 @@ var _ iface.Repo = Repo{}
 // report.py's subprocess.run does, it reads git's output to its end, even after git exits while a
 // program git started (an ssh, say) still holds it, and stops reading at the bound. TimedOut is set
 // when the bound passed before git
-// and its output were done. The error is only for a git that could not start, or a bound that is
+// and its output were done, or Stop ended first. With Group, the bound's end kills git's whole group,
+// and so does a TimedOut run whose git had exited while a program it started held the output. The
+// error is only for a git that could not start (a Stop already ended included), or a bound that is
 // not positive.
-func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
+func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	if call.Bound <= 0 {
 		return iface.GitResult{}, errBound
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), call.Bound)
+	parent := context.Background()
+	if r.Stop != nil {
+		parent = r.Stop
+	}
+	ctx, cancel := context.WithTimeout(parent, call.Bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", call.Dir}, call.Args...)...)
 	cmd.Env = append(os.Environ(), call.Env...)
+	if r.Group {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error { return killGroup(cmd.Process.Pid) }
+	}
 	// Pipes of Run's own, not exec's: Wait then returns once git exits, and Run decides how long to
 	// read on, where exec's pipes would hold Wait until the output ends.
 	outR, outW, err := os.Pipe()
@@ -73,6 +91,10 @@ func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	outDone, errDone := readAll(&stdout, outR), readAll(&stderr, errR)
 	waitErr := cmd.Wait()
 	timedOut := ctx.Err() != nil || !ended(ctx, outDone, errDone)
+	if timedOut && r.Group {
+		// git may have exited before the bound, with a program it started still holding its output.
+		_ = killGroup(cmd.Process.Pid)
+	}
 	// Ends a read a program git left holding the output past the bound, and a write to a stdin that
 	// such a program holds unread.
 	closeAll(outR, errR, inW)
@@ -88,6 +110,16 @@ func (Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 		Stderr:   stderr.String(),
 		TimedOut: timedOut,
 	}, nil
+}
+
+// killGroup sends SIGKILL to every process in the group pgid leads. A group with no process left gives
+// ESRCH, which it gives as os.ErrProcessDone, as exec's Cancel takes the kill of a program already gone.
+func killGroup(pgid int) error {
+	err := syscall.Kill(-pgid, syscall.SIGKILL)
+	if errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
+	}
+	return err
 }
 
 // stdinPipe gives the pipe that carries data to git's stdin, or two nils for empty data, which leaves

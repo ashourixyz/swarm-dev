@@ -8,7 +8,8 @@
 # X and Y, two commits neither of which descends from the other. C, B's child, reaches origin later
 # from another clone, so only a fetch brings it to the project's clone.
 # A git that hangs on a read (fetch, ls-remote, merge-base --is-ancestor) holds fix_main no longer than
-# REF_READ_WAIT a read.
+# the binary's bound a read, which the bound cases set to 1 s through SWARM_REF_READ_WAIT: fetch_branch
+# and ref_in run the binary's _fetch-branch and _ref-in, so run() gives them binary_run's frame.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -48,6 +49,8 @@ is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2'
 # <sha> is fix_main's red main on <repo>'s main, its output in ${ROOT}/out-<short sha>. on_board
 # prints the fix-main stories left, retired the retired: lines logged. state_lock waits up to 2 s for
 # the lock, then fails, as board.sh's does after STATE_LOCK_WAIT, and state_unlock removes it.
+# binary.sh and the frame it needs (die, DIE_FILE, DIE_LEVEL, CONFIG_KEYS, board_rel, BOARD and
+# BOARD_IN_REPO) let fetch_branch and ref_in run the binary, as make test's SWARMDEV_BIN names it.
 # shellcheck disable=SC2034,SC2317,SC2329 # merge.sh's functions read these and call these
 run() {
   (
@@ -58,6 +61,9 @@ run() {
     rm -rf "${BOARD}" "${P}/.swarm" "${ROOT}"/out-* "${ROOT}/gh.log"; mkdir -p "${BOARD}/stories" "${P}/.swarm"
     # shellcheck source=/dev/null
     . "${REPO}/bin/lib/merge.sh"
+    # shellcheck source=bin/lib/binary.sh
+    . "${REPO}/bin/lib/binary.sh"
+    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }
     fm() { sed -n "s/^$2: *//p" "$1" | head -1; }
     one_off_started() { [[ -e "${ROOT}/started-$1" ]]; }
     delete_item() { rm "$1"; }
@@ -152,7 +158,8 @@ is "a red at a commit only a fetch brings (C): it retires fix-main-B" "fix-main-
   "$(run 'red me/proj "${B}"; red me/proj "${C}"; echo "$(on_board)|$(retired)"')"
 # A hung git: ${ROOT}/hang/git runs the real git, but for fetch, ls-remote and merge-base --is-ancestor
 # it logs the subcommand to ${ROOT}/hang.log and execs a 37 s sleep. A check puts it first on PATH and
-# sets REF_READ_WAIT=1 after merge.sh is sourced, so each such read is cut at 1 s.
+# exports SWARM_REF_READ_WAIT=1, which the binary's _fetch-branch and _ref-in read, so each such read is
+# cut at 1 s.
 REAL_GIT="$(command -v git)"
 mkdir -p "${ROOT}/hang"
 { printf '#!/usr/bin/env bash\nreal=%q\nlog=%q\n' "${REAL_GIT}" "${ROOT}/hang.log"
@@ -176,14 +183,14 @@ under() { perl -MTime::HiRes=time -e 'my $d = time - $ARGV[1]; print(($d < $ARGV
 # unbounded takes 37 s.
 is "fetch and ls-remote hang: fix_ancestry still prints 1, after both reads, within 10 s (two 1 s bounds and slack)" \
   "1|fetch ls-remote|fast" \
-  "$(run 'REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; t0="$(now)"; out="$(fix_ancestry "me/proj main" "${F}")"
+  "$(run 'export SWARM_REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; t0="$(now)"; out="$(fix_ancestry "me/proj main" "${F}")"
     echo "${out}|$(paste -sd" " - < "${ROOT}/hang.log")|$(under 10 "${t0}")"')"
 # B descends from A, so a merge-base that answers retires fix-main-A (the first check). Cut, it
 # cannot tell: ref_in gives 2, and both fixes stay. The log names fix_superseded's merge-base, then
 # the one this check's own ref_in asks.
 is "merge-base hangs: fix_superseded retires nothing, as ref_in gives 2" \
   "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")||merge-base merge-base|2" \
-  "$(run 'REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; red me/proj "${B}"; red me/proj "${A}"
+  "$(run 'export SWARM_REF_READ_WAIT=1; PATH="${ROOT}/hang:${PATH}"; rm -f "${ROOT}/hang.log"; red me/proj "${B}"; red me/proj "${A}"
     rc=0; ref_in "${P}" "${A}" "${B}" || rc=$?
     echo "$(on_board)|$(retired)|$(paste -sd" " - < "${ROOT}/hang.log")|${rc}"')"
 
