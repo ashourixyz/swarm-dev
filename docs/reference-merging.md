@@ -790,6 +790,10 @@ The queue pushes a batch of PRs at its last commit, so `merge` waits on the base
 the PR's merge commit, not on that commit itself. A PR that reads merged
 before GitHub shows its merge commit is read again, up to three times.
 A removal whose reason is `merged` is the queue merging the PR, which GitHub can still read as open: `merge` reads it again, and calls it a dequeue only when three reads find it still open.
+When a read fails because GitHub's GraphQL budget is spent, `merge` does not count it as a failed read: it prints `rate limited: GitHub's GraphQL budget resets at <time>; #<pr> stays queued with auto-merge on, and a push is seen only after the wait; waiting until then`, sleeps until the reset that `gh api rate_limit` names, and moves the 30-minute and 3-hour bounds above on by that sleep.
+Once those sleeps add up to more than 2 hours, such a read counts as failed again.
+A push made during the sleep is seen only when the sleep ends, by the first read after it.
+A rate limit with GraphQL budget left (GitHub's secondary limit) does not count either, and the next read comes a minute later.
 A PR that leaves the queue
 unmerged is a dequeue when GitHub logged its removal after this enqueue (one dropped within seconds
 for a conflict counts, an earlier run's does not), even while its auto-merge still reads on, which
