@@ -16,5 +16,7 @@ No deps in this epic. New file internal/brief/rules.go: guard_rule, sign_rule, m
 
 From the plan PR's codex pass: it waits on story-readers-go (now in port-story), whose Go readers codex_rule's security_story branch uses.
 
+Re-read note (lead-loop, https://github.com/ashourixyz/swarm-dev/pull/2056): brief-push-after-codex changes review_tests_rule, stop_run_rule and codex_rule's skip sentences in place; port them as main has them then.
+
 **Done when:**
 - (1) go test ./internal/brief/ compares each rule, under each setting it reads, with the bash's output recorded as testdata (the recording script is in the PR). (2) The two Go checks pass, and on a worktree copy without .git go red with the paste-each-FAIL-line sentence dropped and with a word of the reply sentence changed; quoted. (3) go test ./..., the layer checks and scripts/select-tests.sh --run pass.
