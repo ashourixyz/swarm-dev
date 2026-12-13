@@ -1,8 +1,8 @@
-// Package questionwaits holds question_waits (bin/lib/lifecycle.sh): status's question: rows under
-// Waiting on you, one for each agent wait --lead found on a prompt question_minutes or more ago that
-// is still stopped there. It is the Go copy of the function's inline Python, and takes its candidate
-// rows from stuckrows.Rows, the rows the bash gets from the binary's _stuck-rows entry, so herdr's
-// status is read in one place. Nothing runs it yet: status still runs the bash.
+// Package questionwaits holds question_waits (bin/lib/lifecycle.sh, which it replaced): status's
+// question: rows under Waiting on you, one for each agent wait --lead found on a prompt question_minutes
+// or more ago that is still stopped there. It is the Go of the function's inline Python, and takes its
+// candidate rows from stuckrows.Rows, the rows the binary's _stuck-rows entry gives, so herdr's status
+// is read in one place. status's wiring (cmd/swarm/status.go) runs it.
 package questionwaits
 
 import (
