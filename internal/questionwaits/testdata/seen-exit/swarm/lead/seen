@@ -1,0 +1,4 @@
+prompt: bob (prompt) waiting 5 min, exit: an old exit
+idle: bob is ready
+prompt: bob (prompt) waiting 6 min, exit: approve it in pane w:1, exit: twice
+prompt: amy (prompt) waiting 6 min

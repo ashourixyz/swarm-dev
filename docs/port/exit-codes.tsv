@@ -63,7 +63,7 @@ _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go
 _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-work-left, plan-pr-open), a conductor start that failed (conduct-ready), a failed idle check (idle-warned) or a step that failed (next-lines)	cmd/swarm/next_forms.go:nextForm	none
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
 _next-reads	0	printed the reads' records	bin/swarm.sh:main	none
-_next-reads	1	an unknown kind, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	none
+_next-reads	1	an unknown kind, a pane-check with an odd number of arguments, or a SWARM_REPORT_END that is not epoch seconds; says why	bin/lib/merge.sh:next_bridge_reads	cmd/swarm/status_arms_test.go
 _no-agent-granted	0	the agreed HLD over the story grants merge	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
@@ -278,6 +278,6 @@ wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test
 wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
 watch	0	a story PR opened or changed, or the epic has no agent work left	bin/swarm.sh:main	tests/watch_opened_test.sh
 watch	1	a story's repo could not be resolved; says why	bin/lib/merge.sh:watch_prs	none
-where	0	the agent's pane, workspace and tab printed	bin/swarm.sh:main	tests/where_test.sh
-where	1	herdr gave no agent list, or lists no such agent in this project	bin/lib/agents.sh:agent_where	tests/where_test.sh
-where	1	not exactly one agent named, or the lookup failed; says why	bin/swarm.sh:dispatch	tests/where_test.sh
+where	0	the agent's pane, workspace and tab printed	cmd/swarm/where.go:whereRun	tests/where_test.sh
+where	1	herdr gave no agent list, or lists no such agent in this project, or the panes this project opened could not be read	cmd/swarm/where.go:whereRun	tests/where_test.sh
+where	1	not exactly one agent named, or the lookup failed; says why	cmd/swarm/where.go:whereRun	tests/where_test.sh

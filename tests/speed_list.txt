@@ -73,6 +73,7 @@ status_board
 status_large_board
 status_agents
 stuck_rows_blocked
+swarms
 test_running_pane
 tidy
 trusted_git
