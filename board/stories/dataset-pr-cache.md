@@ -1,0 +1,21 @@
+---
+kind: code
+status: blocked
+epic: gh-budget
+depends_on: [outcomes-merge-fields]
+needs: outcomes-merge-fields: MetaIn and ReportIn's Merged hook, and the cache's 4th field
+touches: [internal/dataset/report.go:reportGH.story, internal/dataset/report.go:ReportIn, internal/dataset/report_cache_test.go, internal/dataset/report_test.go:gh stub state all columns, cmd/swarm/dataset_cmd.go:datasetCmd, cmd/swarm/dataset_cmd_test.go:merged lines case, tests/dataset_test.sh:gh stub state all columns, tests/dataset_test.sh:cache order case, tests/diff_fixtures_dataset.sh:gh stub state all columns, tests/diff_fixtures_dataset_cmd.sh:gh stub state all columns, scripts/allow/stage-3/dataset-pr-cache.md, docs/reference-logs.md:§ Commands outcomes cache paragraph, docs/reference-logs.md:§ Commands dataset entry]
+estimate_lines: 240
+easy: false
+---
+
+# dataset takes a merged story's PRs from outcomes' read, in either order
+
+Needs outcomes-merge-fields' Merged hook and cache field on main. dataset runs outcomes in-process (cmd/swarm/dataset_cmd.go:34), then its own `pr list --head story/<slug> --state merged` for every merged story on every run (internal/dataset/report.go:160, reportGH.story), with no cache. datasetCmd sets outcomes.ReportIn.Merged to collect each story's merged lines, and dataset.ReportIn gains them. reportGH.story takes a merged story's lines from them and makes no gh call, prefixing slug and src as today (:166-170). So dataset's per-story read goes away for every story outcomes answered, settled or not. Either order of flow, outcomes and dataset then makes no `--head` read for a settled story: outcomes' cache serves all three. A merged story missing from them is read as today, so no rule of today's path is lost. None is expected: outcomes answered for it, or its story_merged is empty and it is skipped as today. The lines follow outcomes' `--state all` answer filtered to MERGED; gh lists both newest first. Accepted: gh's default 30-PR limit now applies to all of a story's PRs, so a story with more than 30 could list fewer merged ones than today. The PR gives the largest PR count per story in .swarm/outcomes-prs.tsv. Stubs that answer `--state all` with fewer columns than the filter now gives: tests/dataset_test.sh (:176-186), tests/diff_fixtures_dataset.sh, tests/diff_fixtures_dataset_cmd.sh, cmd/swarm/dataset_cmd_test.go and internal/dataset/report_test.go. Each stub's `--state all` answer gains the oid and headlines its `--state merged` answer gives, so tree a and tree b write the same dataset.jsonl. The `--state merged` stubs stay, for tree a. scripts/allow/stage-3/dataset-pr-cache.md (kind: stage) names the dropped `--state merged` calls, and the dataset_cmd fixtures whose failed `--state merged` read (diff_fixtures_dataset_cmd.sh:63, :84-88) is no longer made. It removes reads only. Docs: docs/reference-logs.md:1278, which says dataset still lists each merged story's PRs with gh itself, and the dataset entry of § Commands (:1201).
+
+**Done when:**
+- (1) Go tests in internal/dataset/report_cache_test.go, over a stub host: with the merged lines handed in, a Report makes no `pr list --head --state merged` call and writes the same dataset lines as a run that read them. A merged story missing from them is read as today, and a failed read skips it as today.
+- (2) cmd/swarm/dataset_cmd_test.go: a dataset run whose outcomes answer holds two merged PRs writes those PRs' lines with their merge commit and headlines, and its gh log has no `--state merged` call.
+- (3) tests/dataset_test.sh, new case, each pair from empty caches: outcomes then dataset, flow then dataset, dataset then outcomes, dataset then flow, and dataset then dataset. The project has a settled merged story, a settled closed story and a ready story. The second run's gh log has no `pr list --head` for the settled stories, and neither run has a `--state merged` call.
+- (4) Each goes red on a worktree copy without .git with the merged lines ignored, so dataset reads gh as before. The PR quotes the FAIL lines.
+- (5) tests/diff_run.sh --base passes with the allow entry. tests/dataset_test.sh and tests/outcomes_test.sh pass. gofmt -l . prints nothing. go vet, errcheck, go test ./... and scripts/select-tests.sh --run pass.
