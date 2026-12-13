@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -573,4 +574,162 @@ func (s metaFailRead) ReadFile(path string) ([]byte, error) {
 		return nil, errMetaFault
 	}
 	return s.Store.ReadFile(path)
+}
+
+// metaKeepCase has one story of each kind the cache keeps or reads again. Each slug's want in
+// metaKeepWant is how many gh pr list --head calls a second Meta over the same rows makes for it.
+var metaKeepCase = metaCase{
+	name: "keeps",
+	builds: []string{
+		"2026-10-01 code gone-none", "2026-10-01 code no-text", "2026-10-01 code blocked-none", "2026-10-01 code blocked-state",
+		"2026-10-01 code gone-done", "2026-10-01 code ready-none", "2026-10-01 code gone-open", "2026-10-01 code gone-pending",
+		"2026-10-01 code gh-fails",
+	},
+	board: map[string]string{
+		"blocked-none":  metaTestStory("kind: code", "status: blocked"),
+		"blocked-state": metaTestStory("kind: code", "status: ready"),
+		"ready-none":    metaTestStory("kind: code", "status: ready"),
+	},
+	// swarm.sh writes a story's status to its state file, which fm reads before the front matter.
+	state: map[string]string{"blocked-state": "status: blocked\n"},
+	gone: map[string]string{
+		"gone-none":    metaTestStory("kind: code"),
+		"gone-done":    metaTestStory("kind: code"),
+		"gone-open":    metaTestStory("kind: code"),
+		"gone-pending": metaTestStory("kind: code"),
+		"gh-fails":     metaTestStory("kind: code"),
+	},
+	gh: map[string]metaAnswer{
+		"gone-none": {}, "no-text": {}, "blocked-none": {}, "blocked-state": {}, "ready-none": {},
+		"gone-done":    {out: metaPR("1", "MERGED", "0") + "\n" + metaPR("2", "CLOSED", "0") + "\n"},
+		"gone-open":    {out: metaPR("3", "CLOSED", "0") + "\n" + metaPR("4", metaOpen, "0") + "\n"},
+		"gone-pending": {out: metaPR("5", "MERGED", "1") + "\n"},
+		"gh-fails":     {out: "partial\n", exit: 1},
+	},
+}
+
+var metaKeepWant = map[string]int{
+	"gone-none": 0, "no-text": 0, "blocked-none": 0, "blocked-state": 0, "gone-done": 0,
+	"ready-none": 1, "gone-open": 1, "gone-pending": 1, "gh-fails": 1,
+}
+
+// metaKeepRows is the outcomes rows of c's builds, `<day> <slug>`, plus extra.
+func metaKeepRows(c metaCase, extra ...string) string {
+	var rows strings.Builder
+	for _, b := range append(slices.Clone(c.builds), extra...) {
+		f := strings.Fields(b)
+		rows.WriteString(f[0] + "\t" + f[2] + "\n")
+	}
+	return rows.String()
+}
+
+// metaKeepRun is one Meta over the project at p, laid out from c under root: its meta and its
+// pr list --head calls by slug.
+func metaKeepRun(t *testing.T, c metaCase, p, root, rows string, fresh bool) (string, map[string]int) {
+	t.Helper()
+	var calls []metaCall
+	var stderr bytes.Buffer
+	in := MetaIn{
+		Store: store.Files{}, Board: p + "/docs", ProjectDir: p, ReposDir: root,
+		Text: func(slug string) ([]byte, bool, bool) {
+			if text, ok := c.board[slug]; ok {
+				return []byte(text), true, false
+			}
+			text, ok := c.gone[slug]
+			return []byte(text), ok, false
+		},
+		Host:   func(dir string) iface.CodeHost { return metaHost{t: t, dir: dir, calls: &calls, c: c} },
+		Cache:  true,
+		Fresh:  fresh,
+		Stderr: &stderr,
+	}
+	meta, err := Meta(rows, in)
+	if err != nil || stderr.Len() > 0 {
+		t.Fatalf("Meta: %v, stderr %q", err, stderr.String())
+	}
+	n := map[string]int{}
+	for _, call := range calls {
+		for i, a := range call.Args {
+			if a == "--head" && i+1 < len(call.Args) {
+				n[strings.TrimPrefix(call.Args[i+1], "story/")]++
+			}
+		}
+	}
+	return meta, n
+}
+
+// metaKeepSetup lays metaKeepCase out and runs Meta over it once from an empty cache, so the second
+// run each test makes reads what the first kept. It gives the project, the root and the first meta.
+func metaKeepSetup(t *testing.T) (p, root, meta string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = metaBuild(t, metaKeepCase, metaLayout{root: root})
+	meta, _ = metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), false)
+	return p, root, meta
+}
+
+// If a story whose PRs can no longer change is read from gh again, or one whose PRs can is read from
+// the cache, this goes red: a second Meta over the same rows asks gh only for the ready story, the
+// story with an OPEN PR, the one with a check pending and the one whose gh failed. It also goes red
+// if a kept line answers otherwise than gh did, asked included: a kept story with no text has asked
+// empty, as its gh answer gave it, and one whose gh failed has it empty too.
+func TestMetaKeeps(t *testing.T) {
+	p, root, first := metaKeepSetup(t)
+	second, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), false)
+	for slug, want := range metaKeepWant {
+		if calls[slug] != want {
+			t.Errorf("second run: %d pr list --head calls for %s, want %d", calls[slug], slug, want)
+		}
+	}
+	metaCompareLines(t, second, first)
+	for _, l := range strings.Split(strings.TrimSuffix(second, "\n"), "\n") {
+		f := strings.Split(l, "\t")
+		want := metaAsked
+		if f[0] == "no-text" || f[0] == "gh-fails" { // no text; a gh that failed
+			want = ""
+		}
+		if f[5] != want {
+			t.Errorf("second run: %s has asked %q, want %q", f[0], f[5], want)
+		}
+	}
+}
+
+// If a kept line is read after the story's newest build changed, this goes red: a new builder row for
+// a kept story makes its key new, so the second run asks gh for it again.
+func TestMetaKeepsNewBuild(t *testing.T) {
+	p, root, _ := metaKeepSetup(t)
+	_, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase, "2026-10-02 code gone-done"), false)
+	if calls["gone-done"] != 1 {
+		t.Errorf("after a new build: %d pr list --head calls for gone-done, want 1", calls["gone-done"])
+	}
+}
+
+// If flow --no-cache (Fresh) reads a kept line, or does not write what gh answers over it, this goes
+// red: the call is made for every story, and a line made stale by hand is rewritten with gh's answer.
+func TestMetaKeepsFresh(t *testing.T) {
+	p, root, first := metaKeepSetup(t)
+	cache := p + metaCacheName
+	b, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := string(b)
+	stale := strings.Replace(kept, "gone-done\t2026-10-01/1\thttps://", "gone-done\t2026-10-01/1\tstale https://", 1)
+	if stale == kept {
+		t.Fatalf("the cache %q has no gone-done line to make stale", kept)
+	}
+	metaWriteFile(t, cache, stale)
+	second, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), true)
+	for slug := range metaKeepWant {
+		if calls[slug] != 1 {
+			t.Errorf("with Fresh: %d pr list --head calls for %s, want 1", calls[slug], slug)
+		}
+	}
+	metaCompareLines(t, second, first)
+	if b, err = os.ReadFile(cache); err != nil || !strings.Contains(string(b), "gone-done\t2026-10-01/1\thttps://") || strings.Contains(string(b), "stale") {
+		t.Errorf("with Fresh: cache %q (%v), want gone-done's line rewritten from gh", b, err)
+	}
 }

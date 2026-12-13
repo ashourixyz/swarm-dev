@@ -144,6 +144,12 @@ internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists
 # fx_grants_body with python3, awk, sed and perl stubbed. It comes before the _reader row, which would
 # take reader_prhld.go and reader_itemfile.go.
 cmd/swarm/grants*.go cmd/swarm/reader_prhld*.go cmd/swarm/reader_itemfile*.go	tests/grants_test.sh tests/pr_contents_test.sh tests/plan_hld_test.sh tests/grant_pinned_head_test.sh tests/merge_note_test.sh tests/review_agent_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pr_hld's Go (internal/merge's Find, the plan-PR rules PlanRides runs, and Held, its reason for none):
+# grants_test.sh drives Find and PlanRides through swarm.sh grants, and grant_pinned_head_test.sh and
+# merge_rules_test.sh through merge's pinned grant. It comes before the internal/merge row, which would
+# take these files and select only the ci_gate tests. The Go row's tests are its floor, since a path
+# takes this row and not that one.
+internal/merge/prhld*.go internal/merge/planpr*.go internal/merge/held*.go	tests/grants_test.sh tests/grant_pinned_head_test.sh tests/merge_rules_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The release gates' Go (internal/release) and the cmd/swarm files that run it: next_test.sh and
 # merge_rules_test.sh drive the gates through next and merge --release, and non_fix_cache_test.sh reads the
 # patch gate's cache. It comes before the _reader row, which would take reader_nonfix.go, reader_stage.go and
@@ -507,9 +513,9 @@ internal/hold/** cmd/swarm/hold*.go	tests/lead_hold_test.sh tests/hold_test.sh t
 # project root, and nopy_test.sh runs the join's and retro's fixtures with python3 stubbed. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/outcomesjoin/** internal/recurring/** cmd/swarm/outcomesjoin*.go cmd/swarm/retrosections*.go	tests/outcomes_test.sh tests/subagent_cost_test.sh tests/recurring_kinds_test.sh tests/retro_recurring_test.sh tests/retro_test.sh tests/lib_path_test.sh tests/flow_test.sh tests/flow_holds_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# outcomes' Go (internal/outcomes): no command runs it yet, so no bash test reaches it, and its Go test
+# outcomes' Go (internal/outcomes): outcomes, flow and dataset run it, so their bash tests drive its cache, and its Go test
 # checks it against bash's recorded loop. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/outcomes/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/outcomes/**	tests/outcomes_test.sh tests/flow_test.sh tests/dataset_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait's poll loop and its _poll-loop entry: wait_poll_loop_test.sh counts the process starts of a wait on
 # herdr's socket, and wait_stall_test.sh holds the wait's exit lines. The Go row's tests are its floor, since a
 # path takes this row and not that one.
@@ -570,7 +576,8 @@ internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go
 # The herdr adapter's pane, workspace and tab lists (lists.go), which where, swarms and status read: their Go tests,
 # which go-checks runs, drive each through a stub herdr, and where_test.sh, swarms_test.sh and the status tests drive
 # the three commands. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/adapter/herdr/lists*.go	tests/where_test.sh tests/swarms_test.sh tests/status_states_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# run (procs.go) runs each list and reaps herdr at a cut, so the same tests cover it.
+internal/adapter/herdr/lists*.go internal/adapter/herdr/procs*.go	tests/where_test.sh tests/swarms_test.sh tests/status_states_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

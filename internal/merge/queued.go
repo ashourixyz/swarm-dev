@@ -75,6 +75,8 @@ type queuedWait struct {
 	clear               bool    // the last read was auto-merge with no entry in a clearStates state
 	clearAt             float64 // when the reads in a row that clear counts began
 	last                string  // what the last read showed, for a timeout's line
+
+	rateMoved time.Duration // how far waits for a spent GraphQL budget have moved the deadlines, in all
 }
 
 // queuedMode is the Python ci_gate's queued arm: queued's code and line. Python reads <pr>, <head> and
@@ -138,14 +140,22 @@ func (w *queuedWait) run() (int, error) {
 }
 
 // wait is queued's loop: one read of the PR every poll seconds until one decides, a timeout, or
-// readTries failed reads in a row. On 2, 3, 4 and 5 the line is the cause, a newline, and what
-// stop did.
+// readTries failed reads in a row. A read a rate limit refused is sorted first (queued_rate.go):
+// one that queued waits out, or slows down for, does not count. On 2, 3, 4 and 5 the line is the
+// cause, a newline, and what stop did.
 func (w *queuedWait) wait(ctx context.Context, owner, name, num string) (int, string, error) {
 	for {
 		pr, err := w.read(ctx, owner, name, num)
 		var unread *Err
+		turn := queuedRatePoll
 		switch {
 		case errors.As(err, &unread):
+			if turn, err = w.queuedRateLimited(ctx, unread); err != nil {
+				return 0, "", err
+			}
+			if turn != queuedRatePoll {
+				break
+			}
 			w.missed++
 			if w.missed == readTries {
 				line, err := w.h.stop(ctx, w.pr, true)
@@ -168,7 +178,7 @@ func (w *queuedWait) wait(ctx context.Context, owner, name, num string) (int, st
 			line, err := w.h.stop(ctx, w.pr, false)
 			return queuedTimeout, fmt.Sprintf("timeout (%s)\n%s", w.last, line), err
 		}
-		if err := w.nap(ctx); err != nil {
+		if err := w.queuedRateTurnNap(ctx, turn); err != nil {
 			return 0, "", err
 		}
 	}

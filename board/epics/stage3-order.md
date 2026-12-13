@@ -62,3 +62,14 @@ HLD goals 1 to 4 and § 11. Stage 3 builds merge path first, in an order the sto
 - Lead: finish stage2-exit only after the order PR has merged.
 - Lead: run each epic's re-read through the planning commands, and finish its gate only after the re-read PR merges. The same holds for the later epics, after this epic has left the board.
 - Lead: post each issue's re-check result, and put the draft epic file on the board in a board PR.
+
+**Decided (2026-12-13), the re-read method (order-reread-method):**
+The user chose a script pass, then an agent on what it flags: "Script, then agent", answered in the lead's session on 2026-12-13.
+For each gated epic, the lead runs a read-only script over the epic's stories first: it checks that each cited file still exists on origin/main, that each cited line range and function name still resolves, and that each `touches` file is still there.
+One read-only survey agent per epic then reads only the stories the script flags, and proposes keep, drop or re-scope for each.
+The cost cap is one survey agent per epic, plus the one codex review the re-read board PR gets.
+Two epics are re-read at once at most (the user's choice, 2026-12-13), so the machine stays near today's load.
+The lead runs the script, starts the agent, writes the re-read board PR and runs its codex review; the user gives the go on the carve-out stories that PR lists.
+A story whose bash is gone is dropped, and the PR says why.
+A story whose lines or callers moved is re-scoped to where they are now.
+A changed story the carve-out covers is listed again for the user's go, then set by step 6 of its gate.

@@ -405,7 +405,9 @@ so: a `flaky tests:` line, or `rework` unknown for the PRs merged before the cut
 temp file and renamed, so a parallel `flow` never reads half of one; one that cannot be read or
 parsed is read from `gh` again and rewritten, and one that would not change is not written.
 `--no-cache` reads nothing from the cache, `.swarm/outcomes-prs.tsv` included, and writes what `gh`
-answers over it, so it also shows a rerun the cache missed. Setting `SWARM_GH_CACHE` empty turns the
+answers over it, so it also shows a rerun the cache missed.
+It also shows a PR opened by hand for a story whose PRs outcomes kept, which no other run sees until that story's next build.
+Setting `SWARM_GH_CACHE` empty turns the
 cache off (the tests whose `gh` stub changes between runs do).
 
 `swarm.sh wait-pr` and `swarm.sh watch` keep their CI reads in `.swarm/poll-cache/`
@@ -1224,6 +1226,7 @@ The project's numbers, a section each:
 - `idle_slots` (per epic, the minutes a story sat ready with no build and nothing it clashed with running, while its conductor ran and while none did, and the most ready at once)
 - `incidents` (incident lines per day and kind, then API-error and auto-mode stops per epic, incidents per kind and cause, the stalled incidents and stalled step-ups with their bg, test and sign inputs, and the count of false stalls)
 - `lead_queue` (per day, the median and longest wait on the lead, and what still waits: held, escalated and kept stories, and PRs waiting for a merge; a kept story waits from its `kept` line until it is reviewed, closed with `--drop`, finished, dropped or reconciled; below it, when the window has any, a table of no-agent items: a started story with no agent (`no-agent`), a failed step-up (`step-up-failed`) and a review agent that never started (`no-review`).
+  Under `merge = agent` a PR waits for a merge only when its story has a `costs:` value other than empty or `none`, unless `merge_costs = on`, and always when its story cannot be read from the board or git.
   Each runs to its `lead-woken` line from the newest close of the story's builder or review agent, or, with no close since its last start, from the first `no-agent` line or failed start.
   A `step-up:failed` line, a review agent's failed start and a `review` or `kept` line restart the clock, and a failed start while the builder still runs starts it only when nothing waits, and never opens an item.
   An ok start, an ok tell, a hold, an ok `upgrade` of the story's epic (but not for a failed step-up) and a reconcile that reopens the story end the wait unmeasured.
@@ -1281,9 +1284,14 @@ The reviewer is codex, fallback, code-review, ci, conductor, lead, skeptic, crit
 **`swarm.sh outcomes`**
 It reads GitHub's budget first, as `flow` does ([§ Flow and features](#flow-and-features)): under half, or a read that fails, stops it with exit 1 and no row.
 One row per build: model, cost and tokens by type, review rounds and other tells, its epic, whether its PR and its story merged and when, findings fixed and declined by reviewer, when it started, why it was last closed, its escalation steps, and minutes from start to PR and from PR to merge.
-Once a story is finished (its file is off the board, every PR is merged or closed, and every check on them has finished), its PRs are read from gh once and kept in `.swarm/outcomes-prs.tsv`.
+Once a story's PRs can no longer change, they are read from gh once and kept in `.swarm/outcomes-prs.tsv`.
+That is a story off the board, with its text or without, or on the board with status `blocked`.
+Its gh answer must also have no PR open and no check still running; an answer with no PR at all is kept too.
+A story on the board in any other status is read every run, since its build may not have opened its PR yet.
+A gh read that fails is never kept, and neither is a story whose text could not be read.
 `flow` then reads them from there instead of asking GraphQL on every run; `dataset` reads them there too, but still lists each merged story's PRs with gh itself.
 The cache is keyed by the story's newest build, so a rebuild reads gh again.
+A PR opened by hand for a kept story, with no new build, stays unseen until `flow --no-cache`.
 A cache that cannot be written is said on stderr and the report still prints.
 
 **`swarm.sh retro [--since <tag>] [--memory <dir>]`**

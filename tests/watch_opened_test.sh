@@ -123,6 +123,16 @@ watch_for() {
   printf '%s|%s' "${out}" "${end}${note}"
 }
 
+# svc_lists — the last watch's open-PR list reads of svc and of every other repo, as "3+|0": the watch
+# lists every 0.12 s and watch_for checks every 0.2 s for its third list, so a fourth read of svc can land
+# first. So svc counts as "3+" from three reads up, and any other repo's read shows as its number.
+svc_lists() {
+  local n others
+  n=$(grep -c 'repos/o/svc/pulls?state=open' "${ROOT}/calls" || true)
+  others=$(grep 'pulls?state=open' "${ROOT}/calls" | grep -vc 'repos/o/svc/pulls?state=open' || true)
+  if [[ ${n} -ge 3 ]]; then echo "3+|${others}"; else echo "${n}|${others}"; fi
+}
+
 # in_new_group may change nothing of a watch but its process group. A launcher that left SIGPIPE ignored,
 # as an exec from python3 does, would have a watch's writer into `| head` print "Broken pipe" and end 1,
 # where a real watch's ends 141 and prints nothing. So that writer ends the same with it and without.
@@ -243,8 +253,8 @@ check "the bare watch never says epic-done" "|polling" "$(watch_for)"
 printf -- '---\nstatus: active\n---\n' > "${p}/docs/epics/brd.md"
 printf -- '---\nstatus: ready\nkind: lead\nepic: brd\nrepo: proj\n---\n' > "${p}/docs/stories/bl.md"
 printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
-check "watch --epic whose lead story names a repo with no clone polls on, saying nothing, and lists svc" "|polling|3" \
-  "$(watch_for --epic brd)|$(grep -c 'repos/o/svc/pulls?state=open' "${ROOT}/calls" || true)"
+check "watch --epic whose lead story names a repo with no clone polls on, saying nothing, and lists svc" "|polling|3+|0" \
+  "$(watch_for --epic brd)|$(svc_lists)"
 # With only that lead story left, the epic has no agent work: the repo with no clone does not hold epic-done.
 printf -- '---\nstatus: done\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
 check "watch --epic with only a lead story left, whose repo has no clone, says epic-done" \
@@ -261,8 +271,8 @@ rm -f "${ROOT}/on-list"
 printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: svc\n---\n' > "${p}/docs/stories/bc.md"
 printf -- '---\nstatus: ready\nkind: code\nepic: brd\nrepo: nosvc\n---\n' > "${p}/docs/stories/bn.md"
 check "watch --epic warns of a code story's repo with no clone, naming it, and watches svc" \
-  "warning: watch: nosvc has no clone at ${ROOT}/repos/nosvc (story bn names it), so watch leaves it out|polling|3" \
-  "$(watch_for --epic brd)|$(grep -c 'repos/o/svc/pulls?state=open' "${ROOT}/calls" || true)"
+  "warning: watch: nosvc has no clone at ${ROOT}/repos/nosvc (story bn names it), so watch leaves it out|polling|3+|0" \
+  "$(watch_for --epic brd)|$(svc_lists)"
 rm -f "${p}/docs/stories/bc.md" "${p}/docs/stories/bn.md" "${p}/docs/epics/brd.md"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} check(s) failed"; exit 1; fi
