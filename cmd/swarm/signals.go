@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 // This file catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its stop
@@ -22,6 +23,9 @@ import (
 // did: a reader that stops after the step's first line leaves next exiting 0.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
+//
+// And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
+// report_cleanup EXIT trap ends status on them (bin/lib/merge.sh).
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -137,3 +141,69 @@ func signalsIgnorePipe() {
 // TTIN and TTOU) on the system the binary is built for. They differ by system, 17 being STOP on macOS
 // and CHLD on Linux, so they come from syscall and not from a table.
 var signalsStopNumbers = []int{int(syscall.SIGSTOP), int(syscall.SIGTSTP), int(syscall.SIGTTIN), int(syscall.SIGTTOU)}
+
+// signalsExitBase is what a shell adds to a signal's number for the exit code of a process the signal
+// ended, as bash's report exits on TERM (143), HUP (129) and INT (130).
+const signalsExitBase = 128
+
+// signalsReportUnwind bounds how long the report's catch waits for the entry to return once it has
+// cancelled the reads. A read the cancel kills ends in milliseconds, so this is ample on a loaded
+// machine, and it still ends the run soon after the signal when a read ignores the cancel.
+const signalsReportUnwind = 3 * time.Second
+
+// signalsReportCatch catches TERM, HUP and INT for a report entry, which calls it at its start and
+// runs its reads under the context it returns. The first of the three cancels that context, with the
+// signal's name as its cause, so exec.CommandContext kills each read in flight. The catch then waits
+// until the entry returns (its stop) or signalsReportUnwind passes, runs cleanup once, and calls exit
+// with 128+N. It waits because exec kills a read from a goroutine of its own, so an exit at the
+// cancel would often leave the read running. Until then the entry's flow goes on, and each read it
+// starts fails at once. Signals after the first are caught and dropped, so none cuts the cleanup short.
+//
+// The stop it returns, which the entry defers, ends the catch. With no signal caught, a signal after
+// the stop is not caught: at Go's default it ends the process, and it runs no cleanup. A signal that
+// came just before the stop is still handled while it is caught, and one that came as the stop
+// stopped catching is sent again, so none is lost. After a signal, the stop returns only once exit
+// has returned, which only a test's exit does. With no signal, the entry runs its own cleanup on its
+// way out: the catch runs cleanup only on a signal.
+func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
+	ctx, cancel := context.WithCancelCause(parent)
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, stopSignals()...)
+	returned := make(chan struct{}) // closed by the stop: the entry has returned
+	ended := make(chan struct{})    // closed once the catch is over, with or without a signal
+	go func() {
+		defer close(ended)
+		var s os.Signal
+		select {
+		case s = <-caught:
+		case <-returned:
+			// A signal that came before the stop is still the report's, handled while it is caught.
+			select {
+			case s = <-caught:
+			default:
+				signal.Stop(caught)
+				// One that came while Stop ran is sent again, to do what a signal after the stop does.
+				select {
+				case late := <-caught:
+					_ = syscall.Kill(os.Getpid(), late.(syscall.Signal))
+				default:
+				}
+				return
+			}
+		}
+		cancel(errors.New(stopName(s)))
+		unwind, done := context.WithTimeout(context.Background(), signalsReportUnwind)
+		defer done()
+		select {
+		case <-returned:
+		case <-unwind.Done():
+		}
+		cleanup()
+		exit(signalsExitBase + int(s.(syscall.Signal)))
+	}()
+	return ctx, func() {
+		close(returned)
+		<-ended
+		cancel(nil)
+	}
+}
