@@ -43,8 +43,8 @@ type whereHerdr interface {
 func init() {
 	register(whereEntry, entry{needsFrame: true, run: func(c *call) int {
 		own := func(stdout io.Writer, args ...string) int { return c.swarm(stdout, "_"+nextReadsForm, args...) }
-		// Group: a cut agent list kills all herdr started, as bash's within did, so no child of
-		// a wrapper herdr holds the read open past its bound or runs on after where.
+		// Group: a cut list kills all herdr started, as bash's within did, so no child of a
+		// wrapper herdr holds the read open past its bound or runs on after where.
 		return whereRun(c, herdr.Runner{Group: true}, own, os.LookupEnv)
 	}})
 }
