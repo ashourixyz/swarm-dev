@@ -144,29 +144,41 @@ func (b PlanBoard) PlanHLD(status []string) (string, error) {
 // under Prefix): the plan PR deletes its HLD or an epic. Otherwise it is true when the head's copy of
 // the HLD only plans it (planHead), and every epic among paths is a draft in view (planDraftEpics),
 // unless the HLD grants epics. Without that grant, an epic the plan adds waits on the user's /epic. Its
-// error is a read's or Grants': the caller dies on it, as pr_hld exits when hld_grants dies.
-func (b PlanBoard) PlanRides(plan string, paths []string, view PlanView) (bool, error) {
+// error is a read's or Grants': the caller dies on it, as pr_hld exits when hld_grants dies. Its Held
+// says why the PR rides no HLD, and is set exactly when it gives false with no error: the head deletes
+// a board file, planHead's reason, or an epic that is not a draft without the epics grant. Each names
+// the file as the PR's paths do, under Prefix.
+func (b PlanBoard) PlanRides(plan string, paths []string, view PlanView) (bool, Held, error) {
 	for _, p := range paths {
 		if rel, ok := strings.CutPrefix(p, b.Prefix); ok && planBoardFile.MatchString(rel) {
 			if _, ok := view.File(rel); !ok {
-				return false, nil
+				return false, heldFor("the PR's head deletes %s, a board file the PR changes", p), nil
 			}
 		}
 	}
-	// ${plan##*/}: the HLD's file name.
-	head, _ := view.File(planHLDDir + plan[strings.LastIndexByte(plan, '/')+1:])
+	head, _ := view.File(planHLDRel(plan))
 	epic := func(slug string) bool {
 		_, ok := view.File(planEpicsDir + slug + planMD)
 		return ok
 	}
-	if ok, err := b.planHead(plan, head, epic); err != nil || !ok {
-		return false, err
+	ok, held, err := b.planHead(plan, head, epic)
+	if err != nil {
+		return false, Held{}, err
+	}
+	if !ok {
+		return false, held, nil
 	}
 	grants, err := b.Look.Grants(plan)
 	if err != nil {
-		return false, err
+		return false, Held{}, err
 	}
-	return slices.Contains(grants, planEpicsGrant) || b.planDraftEpics(paths, view), nil
+	if slices.Contains(grants, planEpicsGrant) {
+		return true, Held{}, nil
+	}
+	if stray, ok := b.planDraftEpics(paths, view); !ok {
+		return false, heldFor("epic %s is not a draft at the PR's head, and %s does not grant epics", stray, b.Prefix+planHLDRel(plan)), nil
+	}
+	return true, Held{}, nil
 }
 
 // planHead is plan_head: true when head, the PR head's copy of the board's HLD file hld, only plans it.
@@ -175,37 +187,53 @@ func (b PlanBoard) PlanRides(plan string, paths []string, view PlanView) (bool, 
 // there. A planned HLD, or one an epic carries, is never due a plan, so a second plan PR rides no
 // grant. head starts with the board's HLDTop, and after it has only blank lines and links to epics
 // that epic finds (EpicLinks): the head adds links under the board's last ## Epics and nothing else.
-func (b PlanBoard) planHead(hld string, head []byte, epic func(string) bool) (bool, error) {
+// When it is false with no error, its Held names the first of these the head fails, and the HLD as
+// the PR's paths name it. With an error, its Held is the zero Held.
+func (b PlanBoard) planHead(hld string, head []byte, epic func(string) bool) (bool, Held, error) {
+	name := b.Prefix + planHLDRel(hld)
 	if p := plannedLines(head); len(p) != 1 || !planDated.MatchString(p[0]) {
-		return false, nil
+		return false, heldFor("%s at the PR's head has not exactly one planned: YYYY-MM-DD line", name), nil
 	}
-	if due, err := b.Look.HLDDue(hld); err != nil || due != planDue {
-		return false, err
+	due, err := b.Look.HLDDue(hld)
+	if err != nil {
+		return false, Held{}, err
+	}
+	if due != planDue {
+		return false, heldFor("%s is not due a plan, as it is planned already or an epic names it", name), nil
 	}
 	text, err := b.planRead(hld)
 	if err != nil {
-		return false, err
+		return false, Held{}, err
 	}
 	top, lines := b.Look.HLDTop(text), b.Look.HLDLines(head)
 	if len(lines) < len(top) || !slices.Equal(top, lines[:len(top)]) {
-		return false, nil
+		return false, heldFor("the PR changes %s above its last ## Epics", name), nil
 	}
-	return b.Look.EpicLinks(lines[len(top):], epic), nil
+	if !b.Look.EpicLinks(lines[len(top):], epic) {
+		return false, heldFor("the PR adds more than links to its epics under the last ## Epics of %s", name), nil
+	}
+	return true, Held{}, nil
 }
 
 // planDraftEpics is draft_epics: true when each epics/*.md among paths, past Prefix, is a draft in view,
-// the PR's head. A plan PR only adds epics (PlanHLD), so none has a board copy to keep.
-func (b PlanBoard) planDraftEpics(paths []string, view PlanView) bool {
+// the PR's head. When one is not, it is false and gives that path as paths has it. A plan PR only adds
+// epics (PlanHLD), so none has a board copy to keep.
+func (b PlanBoard) planDraftEpics(paths []string, view PlanView) (string, bool) {
 	for _, p := range paths {
-		p = strings.TrimPrefix(p, b.Prefix)
-		if !planEpicPath.MatchString(p) {
+		rel := strings.TrimPrefix(p, b.Prefix)
+		if !planEpicPath.MatchString(rel) {
 			continue
 		}
-		if text, ok := view.File(p); !ok || b.Look.FrontMatter(text, planStatusKey) != planDraft {
-			return false
+		if text, ok := view.File(rel); !ok || b.Look.FrontMatter(text, planStatusKey) != planDraft {
+			return p, false
 		}
 	}
-	return true
+	return "", true
+}
+
+// planHLDRel is the board path of the HLD file hld, hld/ and ${hld##*/}, its file name.
+func planHLDRel(hld string) string {
+	return planHLDDir + hld[strings.LastIndexByte(hld, '/')+1:]
 }
 
 // plannedLines is planned_lines: text's front-matter planned: lines, as they are. The front matter is
