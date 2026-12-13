@@ -80,7 +80,19 @@ case "$1" in
 esac
 STUB
 printf '#!/bin/sh\necho "gh $*" >> "%s/scalls.log"\nexit 0\n' "${ROOT}" > "${SB}/gh"
-chmod +x "${SB}/herdr" "${SB}/claude" "${SB}/gh"
+# ps runs the real ps, except that with PS_SLOW set, a read of pid 1 (the upgrade pid file's) made once
+# a skip file is in TMPDIR, so after a read was cut, notes itself (ps) and sleeps PS_SLOW s.
+printf '#!/bin/sh\nREAL_PS="%s"\n' "$(command -v ps)" > "${SB}/ps"
+cat >> "${SB}/ps" <<'STUB'
+cut=""
+for f in "${TMPDIR}"/swarm-report.*; do [ -e "${f}" ] && cut=1; done
+if [ -n "${PS_SLOW:-}" ] && [ -n "${cut}" ] && [ "$*" = "-p 1 -o command=" ]; then
+  t="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"; echo "$$ ${t}" > "${STUB_NOTES}/ps.tmp" && mv "${STUB_NOTES}/ps.tmp" "${STUB_NOTES}/ps"
+  exec sleep "${PS_SLOW}"
+fi
+exec "${REAL_PS}" "$@"
+STUB
+chmod +x "${SB}/herdr" "${SB}/claude" "${SB}/gh" "${SB}/ps"
 
 # status_bg <name> <deadline> [VAR=value...] — start swarm.sh status in the background from the
 # project, the stubs first on PATH, with SWARM_REPORT_SECONDS=<deadline> and each VAR=value; its stdout
@@ -222,17 +234,35 @@ is "status: a slow claude read and the reads after it are named as report_wrappe
 # made. A status that catches the TERM kills the read at once. Either way the stub is gone by the
 # deadline, and status ends within 2 s of it. The stub's note is after report_start, so the deadline is
 # at or before its start time + TERM_SECONDS.
+# The skip files are read once the stub is gone, past the deadline. macOS's bash 3.2 waits for the $( )
+# the read runs in, so the cut read names itself before the trap runs. Linux's bash 5 runs the trap and
+# exits at the TERM, and the $( ) runs on to the deadline: report_read names the cut read only while
+# status's shell runs, or that skip file would be left.
 TERM_SECONDS=6
 status_bg term "${TERM_SECONDS}" LIST_SLOW=1
 read -r lpid ts <<< "$(noted "${NOTES}/list")"
 kill -TERM "${STATUS_PID}" 2>/dev/null || true
-tg="$(gone "${lpid}")"
 status_end
+tg="$(gone "${lpid}")"
 term_by="$(awk -v t="${ts}" -v s="${TERM_SECONDS}" 'BEGIN { printf "%.3f", t + s }')"
 is "status: a TERM during herdr's agent list exits 143" 143 "${STATUS_RC}"
 holds "status: a TERM during herdr's agent list ends it within 2 s of the report's deadline" "a < b + 2" "${STATUS_T9}" "${term_by}"
 is "status: a TERM during herdr's agent list leaves no skip file" "" "$(files)"
 holds "status: the agent list's stub is gone by the report's deadline" "a < b + 1" "${tg}" "${term_by}"
+
+# --- A TERM after a read was cut: its name is in the skip file, and only status's EXIT trap removes it.
+# claude's session list is cut at a 3 s deadline (on a slow machine an earlier read may be cut too),
+# then status's upgrade line, past the deadline, asks ps about the upgrade pid file's pid 1, and the
+# ps stub sleeps PS_SLOW s. (The no-agent check asks ps about it too, before any cut: that call runs.) The TERM lands there: macOS's bash 3.2 ends once ps does, Linux's bash 5 at
+# once, and each runs the trap first.
+printf '1 - %s\n' "${ROOT}/upgrade.log" > "${SP}/.swarm/upgrade.pid"
+status_bg term-cut 3 CLAUDE_SLOW=1 PS_SLOW=5
+read -r ppid _ <<< "$(noted "${NOTES}/ps")"
+kill -TERM "${STATUS_PID}" 2>/dev/null || true
+status_end
+rm -f "${SP}/.swarm/upgrade.pid"
+is "status: a TERM after a read was cut exits 143 and leaves no skip file" "143|yes|" \
+  "${STATUS_RC}|$([[ "${ppid}" != 0 ]] && echo yes || echo no)|$(files)"
 
 # --- swarm.sh next, from outside, names a cut read the same way, and never one that finished in time.
 # Inside herdr, with a working conductor (conduct-e1) and its story s1 in review: next reads herdr's
