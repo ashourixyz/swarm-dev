@@ -1,0 +1,6 @@
+story c ready -
+repodir - r
+worktree c
+on c p
+pr p [{"state":"CLOSED"},{"state":"MERGED"},{"state":"OPEN"}]
+ref r origin/story/p origin/story/c 1
