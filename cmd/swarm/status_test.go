@@ -352,7 +352,7 @@ func TestStatusDepsClaudeDeadline(t *testing.T) {
 	if r.took >= 30*time.Second {
 		t.Errorf("status took %v, past claude's sleep: the claude read was not cut", r.took)
 	}
-	if want := "\nskipped (over 6 s): " + statusClaudeName + ", herdr agent read, "; !strings.Contains(r.out, want) {
+	if want := "\nskipped (over 6 s): claude agents, herdr agent read, "; !strings.Contains(r.out, want) {
 		t.Errorf("status's last line does not start %q:\n%s", want, r.out)
 	}
 	if len(r.left) != 0 {

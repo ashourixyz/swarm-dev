@@ -34,16 +34,29 @@ case "$1 $2" in
 esac
 `
 
+// statusArmsClaude is the claude stub: it logs its call, and prints the fixture's sessions.json as
+// claude agents --json's listing, or fails while there is none.
+const statusArmsClaude = `#!/bin/sh
+echo "$*" >> "$NEXT_ARMS_ROOT/claude.log"
+[ -e "$NEXT_ARMS_ROOT/sessions.json" ] || exit 1
+cat "$NEXT_ARMS_ROOT/sessions.json"
+`
+
 // statusArmsUpgrader is the script a running upgrade's stand-in runs, as `bash <it> upgrade`, so ps
 // names it as upgrade_holder looks for: it waits on its stdin, and ends once the test closes it.
 const statusArmsUpgrader = "read -r -t 60 _ || true\n"
 
-// statusArmsSetup is next_arms_test.go's fixture with statusArmsHerdr in place of its herdr stub, and
-// tab records of panes w:p1 and w:p2 that this project opened.
+// statusArmsSetup is next_arms_test.go's fixture with statusArmsHerdr in place of its herdr stub,
+// statusArmsClaude first on PATH, so no test reaches a real claude, and tab records of panes w:p1 and
+// w:p2 that this project opened.
 func statusArmsSetup(t *testing.T) nextArmsFx {
 	t.Helper()
 	fx := nextArmsSetup(t)
 	nextArmsWrite(t, fx.root+"/bin/herdr", statusArmsHerdr)
+	nextArmsWrite(t, fx.root+"/bin/claude", statusArmsClaude)
+	if err := os.Chmod(fx.root+"/bin/claude", 0o755); err != nil {
+		t.Fatal(err)
+	}
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-1", "w:p1 a1\n")
 	nextArmsWrite(t, fx.proj+"/.swarm/state/tab-2", "w:p2 a2\n")
 	return fx
@@ -59,23 +72,33 @@ func statusArmsLines(t *testing.T, path string) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-// If pane-check reads a pane when a name has none, drops a pane, does not keep each pane's file, keeps a stop for a pane with none, or
-// does not log the API error a pane stopped on, this goes red.
-func TestStatusArmsPaneCheck(t *testing.T) {
+// If status-agents reads a pane when a name has none, drops a pane, does not keep each pane's file, keeps a stop for a pane with none,
+// does not log the API error a pane stopped on, or loses claude agents' listing or reads it more than
+// once, this goes red.
+func TestStatusArmsAgentsPanes(t *testing.T) {
 	fx := statusArmsSetup(t)
 	nextArmsWrite(t, fx.root+"/pane-w:p1.txt", "> go on\n⏺ API Error: 500 internal server error\n")
 	nextArmsWrite(t, fx.root+"/pane-w:p2.txt", "⏺ working on it\n")
 	run := nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, [3]string{"a1", "idle", "w:p1"}, [3]string{"a2", "working", "w:p2"}))
 	// An odd count is refused before any pane is read: with no check, a1's pane is read and its file kept
 	// before the missing pane fails the run.
-	if _, err := nextArmsRead(run, statusArmsPaneCheckKind, "a1", "w:p1", "a2"); err == nil {
-		t.Error("pane-check with a name and no pane: no error; want the arm's exit 1")
+	if _, err := nextArmsRead(run, statusArmsAgentsKind, "a1", "w:p1", "a2"); err == nil {
+		t.Error("status-agents with a name and no pane: no error; want the arm's exit 1")
 	}
 	if _, err := os.Stat(fx.proj + "/.swarm/panes/a1"); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("pane-check with a name and no pane read a1's pane (%v); want no pane read", err)
+		t.Errorf("status-agents with a name and no pane read a1's pane (%v); want no pane read", err)
 	}
-	if err := statusArmsPaneCheck(run, []statusArmsPane{{"a1", "w:p1"}, {"a2", "w:p2"}}); err != nil {
+	listing := "[\n  {\"sessionId\":\"s-a1\",\"status\":\"idle\"}\n]"
+	nextArmsWrite(t, fx.root+"/sessions.json", listing+"\n")
+	got, err := statusArmsAgentsRead(run, []statusArmsPane{{"a1", "w:p1"}, {"a2", "w:p2"}})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if got.Claude != listing {
+		t.Errorf("claude listing %q; want %q", got.Claude, listing)
+	}
+	if calls := statusArmsLines(t, fx.root+"/claude.log"); !slices.Equal(calls, []string{"agents --json"}) {
+		t.Errorf("claude calls %q; want one claude agents --json", calls)
 	}
 	for _, c := range []struct {
 		name string
@@ -121,7 +144,7 @@ func TestStatusArmsBuilderState(t *testing.T) {
 	}
 }
 
-// If pane-check's pane read is not cut at SWARM_REPORT_END, or the cut read is not named in
+// If status-agents' pane read is not cut at SWARM_REPORT_END, or the cut read is not named in
 // SWARM_REPORT_SKIP_FILE, this goes red: the pane read sleeps far past the deadline.
 func TestStatusArmsPaneDeadline(t *testing.T) {
 	fx := statusArmsSetup(t)
@@ -130,7 +153,7 @@ func TestStatusArmsPaneDeadline(t *testing.T) {
 	skip := fx.root + "/skipped"
 	end := strconv.FormatFloat(float64(time.Now().Add(2*time.Second).UnixMilli())/1000, 'f', 3, 64)
 	began := time.Now()
-	err := statusArmsPaneCheck(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, [3]string{"a1", "idle", "w:p1"}),
+	_, err := statusArmsAgentsRead(nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, [3]string{"a1", "idle", "w:p1"}),
 		"SWARM_REPORT_END="+end, "SWARM_REPORT_SKIP_FILE="+skip), []statusArmsPane{{"a1", "w:p1"}})
 	if took := time.Since(began); took >= nextArmsGhSleep*time.Second {
 		t.Errorf("the pane check took %v, past the pane read's sleep: its read was not cut", took)
@@ -185,37 +208,62 @@ func statusArmsInstalled(t *testing.T) string {
 	return string(m[1])
 }
 
-// If upgrade-status loses _old-version's line, reads it over another agent list or session listing
-// than the caller gave, drops the upgrade block's blank line, its scope, pid and log or the agents not
-// yet moved, or prints a block while no upgrade runs, this goes red.
-func TestStatusArmsUpgradeStatus(t *testing.T) {
+// If status-agents' Upgrade lines lose _old-version's line, read it over another agent list or session
+// listing than claude gave, drop the upgrade block's blank line, its scope, pid and log or the agents
+// not yet moved, or print a block while no upgrade runs, this goes red.
+func TestStatusArmsAgentsUpgrade(t *testing.T) {
 	fx := statusArmsSetup(t)
 	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-10-01\tcode\ta1\tclaude\tsonnet\thigh\ts-a1\n")
 	nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", "2026-12-01T09:00:00Z\tstory\ta1\tw:p1\tok ~~ version=0.0.1\n")
-	live, gone := fx.root+"/sessions-live.json", fx.root+"/sessions-gone.json"
-	nextArmsWrite(t, live, `[{"sessionId":"s-a1","status":"idle"}]`)
-	nextArmsWrite(t, gone, `[]`)
+	live, gone := `[{"sessionId":"s-a1","status":"idle"}]`, `[]`
 	run := nextArmsRunnerFor(t, fx, nextArmsAgentsFile(t, fx, [3]string{"a1", "idle", "w:p1"}))
 	old := "  old version: a1 on 0.0.1 (installed " + statusArmsInstalled(t) + "), exit: swarm.sh upgrade"
+	// upgrades is the Upgrade lines over claude's listing, none when claude fails.
+	upgrades := func(listing string) ([]string, error) {
+		if listing == "" {
+			if err := os.Remove(fx.root + "/sessions.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+		} else {
+			nextArmsWrite(t, fx.root+"/sessions.json", listing)
+		}
+		got, err := statusArmsAgentsRead(run, nil)
+		return got.Upgrade, err
+	}
 
-	got, err := statusArmsUpgradeStatus(run, gone)
+	got, err := upgrades(gone)
 	if err != nil || len(got) != 0 {
 		t.Errorf("no upgrade, a1's session gone: %q, %v; want no line", got, err)
 	}
-	got, err = statusArmsUpgradeStatus(run, live)
+	got, err = upgrades(live)
 	if want := []string{old}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("no upgrade, a1 live on 0.0.1: %q, %v; want %q", got, err, want)
 	}
 
 	pid, log := statusArmsUpgrading(t, fx, "9.9.9")
 	block := []string{"", "Upgrade running (pid " + strconv.Itoa(pid) + ", log " + log + ")", "  still on an old version: a1"}
-	got, err = statusArmsUpgradeStatus(run, live)
+	got, err = upgrades(live)
 	if want := append([]string{old}, block...); err != nil || !slices.Equal(got, want) {
 		t.Errorf("an upgrade under way: %q, %v; want %q", got, err, want)
 	}
-	got, err = statusArmsUpgradeStatus(run, "")
+	got, err = upgrades("")
 	if want := append([]string{old}, block...); err != nil || !slices.Equal(got, want) {
-		t.Errorf("an upgrade under way, no session listing: %q, %v; want %q", got, err, want)
+		t.Errorf("an upgrade under way, claude failing: %q, %v; want %q", got, err, want)
+	}
+}
+
+// If statusArmsAgentsRead loses a line of claude's listing, keeps a listing whose read failed, or
+// drops an Upgrade line or its blank ones, this goes red.
+func TestStatusArmsAgentsParse(t *testing.T) {
+	panes := []statusArmsPane{{"a1", "w:p1"}, {"a2", "w:p2"}}
+	out := "claude\t[\nclaude\t\nclaude\t]\nclaude-exit\t%s\nchecked\ta1\nchecked\ta2\nupgrade\t\nupgrade\tUpgrade running\n"
+	got, err := statusArmsAgentsRead(nextArmsCanned(strings.Replace(out, "%s", "0", 1), 0), panes)
+	if want := []string{"", "Upgrade running"}; err != nil || got.Claude != "[\n\n]" || !slices.Equal(got.Upgrade, want) {
+		t.Errorf("read %+v, %v; want claude %q and upgrade %q", got, err, "[\n\n]", want)
+	}
+	got, err = statusArmsAgentsRead(nextArmsCanned(strings.Replace(out, "%s", "142", 1), 0), panes)
+	if err != nil || got.Claude != "" {
+		t.Errorf("a claude read cut with exit 142: %+v, %v; want no listing", got, err)
 	}
 }
 
@@ -239,16 +287,27 @@ printf 'env\t%s|%s|%s|%s\n' "$SWARM_PROJECT" "$SWARM_REPORT_AGENTS_FILE" "$SWARM
 // slug or an unknown record, or a builder state that is none of the three, this goes red.
 func TestStatusArmsRefusals(t *testing.T) {
 	panes := []statusArmsPane{{"a1", "w:p1"}, {"a2", "w:p2"}}
-	if err := statusArmsPaneCheck(nextArmsCanned("checked\ta1\nchecked\ta2\n", bridgeCutExit), panes); !errors.Is(err, errNextArmsCut) {
-		t.Errorf("a cut pane check: %v; want errNextArmsCut", err)
+	agents := func(out string, code int) error {
+		_, err := statusArmsAgentsRead(nextArmsCanned(out, code), panes)
+		return err
+	}
+	if err := agents("claude-exit\t0\nchecked\ta1\nchecked\ta2\n", bridgeCutExit); !errors.Is(err, errNextArmsCut) {
+		t.Errorf("a cut status-agents: %v; want errNextArmsCut", err)
 	}
 	cases := []struct {
 		name string
 		err  error
 	}{
-		{"a failed pane check", statusArmsPaneCheck(nextArmsCanned("checked\ta1\nchecked\ta2\n", 1), panes)},
-		{"a pane check short of a pane", statusArmsPaneCheck(nextArmsCanned("checked\ta1\n", 0), panes)},
-		{"a pane check of another pane", statusArmsPaneCheck(nextArmsCanned("checked\ta2\nchecked\ta1\n", 0), panes)},
+		{"a failed status-agents", agents("claude-exit\t0\nchecked\ta1\nchecked\ta2\n", 1)},
+		{"a status-agents short of a pane", agents("claude-exit\t0\nchecked\ta1\n", 0)},
+		{"a status-agents of another pane", agents("claude-exit\t0\nchecked\ta2\nchecked\ta1\n", 0)},
+		{"a status-agents with no claude exit", agents("claude\t[]\nchecked\ta1\nchecked\ta2\n", 0)},
+		{"a status-agents with no claude exit before a number", func() error {
+			_, err := statusArmsAgentsRead(nextArmsCanned("upgrade\t0\n", 0), nil)
+			return err
+		}()},
+		{"a status-agents with a bad claude exit", agents("claude-exit\tx\nchecked\ta1\nchecked\ta2\n", 0)},
+		{"a status-agents with an unknown record", agents("claude-exit\t0\nchecked\ta1\nchecked\ta2\nupgrade\tx\nother\ty\n", 0)},
 		{"a failed builder state", func() error {
 			_, err := statusArmsBuilderState(nextArmsCanned("builder\ts1\topen\n", 1), []string{"s1"})
 			return err
@@ -259,18 +318,6 @@ func TestStatusArmsRefusals(t *testing.T) {
 		}()},
 		{"a builder state of no kind", func() error {
 			_, err := statusArmsBuilderState(nextArmsCanned("builder\ts1\tmaybe\n", 0), []string{"s1"})
-			return err
-		}()},
-		{"a cut upgrade status", func() error {
-			_, err := statusArmsUpgradeStatus(nextArmsCanned("", bridgeCutExit), "")
-			return err
-		}()},
-		{"a failed upgrade status", func() error {
-			_, err := statusArmsUpgradeStatus(nextArmsCanned("upgrade\tx\n", 1), "")
-			return err
-		}()},
-		{"an upgrade status with an unknown record", func() error {
-			_, err := statusArmsUpgradeStatus(nextArmsCanned("upgrade\tx\nother\ty\n", 0), "")
 			return err
 		}()},
 	}

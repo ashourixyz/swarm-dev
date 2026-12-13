@@ -6,7 +6,8 @@
 # herdr (FX_HERDR) lists one idle agent, a1, in this project's pane w:1, so every section's Go runs:
 # the agent list, the no-agent lines, the pane, workspace and tab lists, a1's pane read and its row.
 # This file's stub swarm.sh in the plugin root answers each bash read status makes here with fixed
-# lines (`_next-reads red`, pane-check and upgrade-status, and `_lead-reads claude-agents`), and fails
+# lines (`_next-reads red` and status-agents; and pane-check, upgrade-status and `_lead-reads
+# claude-agents`, which a base tree's binary reads in status-agents' place), and fails
 # any other with a line on stderr. So the run starts no swarm.sh of the tree's own: what it starts is
 # the binary's. FX_EXPECT is the Next section's step line, so a run that stops before its body is red.
 # It names no FX_CALLS, as next's body fixtures name none: a tree whose binary has no status entry
@@ -29,6 +30,7 @@ fx_status_body() {
   # shellcheck disable=SC2016 # the stub's own sh expands $1, $2 and $*
   printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' \
     '  "_next-reads red") printf "no-agent-exit\t2\nexclude\t:(exclude)docs/\n"; exit 0 ;;' \
+    '  "_next-reads status-agents") printf "claude\t[]\nclaude-exit\t0\nchecked\t%s\n" "$3"; exit 0 ;;' \
     '  "_next-reads pane-check") printf "checked\t%s\n" "$3"; exit 0 ;;' \
     '  "_next-reads upgrade-status") exit 0 ;;' \
     '  "_lead-reads claude-agents") printf "claude-agents\t[]\n"; exit 0 ;;' \
