@@ -51,6 +51,8 @@ import (
 // deadline and skip file; HERDR_ENV; the tmp folder; and the caller names lead_bottleneck reads.
 const (
 	nextEnvSeconds   = "SWARM_REPORT_SECONDS"
+	nextEnvTimes     = "SWARM_REPORT_TIMES" // 1 writes status's time lines to stderr, as status_time read it
+	nextTimesOn      = "1"
 	nextEnvHerdr     = "HERDR_ENV"
 	nextEnvTmp       = "TMPDIR"
 	nextEnvAgent     = "SWARM_AGENT"
@@ -255,6 +257,12 @@ func newNextWire(c *call, mode nextMode) (*nextWire, error) {
 		return nil, errors.New("the store cannot make a temp file")
 	}
 	var store iface.StampStore = st
+	// The deadline starts before the snapshot, as report_start set REPORT_END before board_snapshot,
+	// so the time a snapshot takes comes out of the report's own.
+	var window reportwindow.Window
+	if mode.bounded {
+		window = nextWindow(mode.handed)
+	}
 	var snap *nextSnap
 	if mode.snap {
 		snap = nextTakeSnap(st, c.frame.board, c.frame.project)
@@ -262,25 +270,43 @@ func newNextWire(c *call, mode nextMode) (*nextWire, error) {
 	}
 	wc := *c
 	wc.store = store
-	w := &nextWire{c: &wc, base: st, snap: snap, herdrEnv: os.Getenv(nextEnvHerdr) == nextHerdrOn,
+	w := &nextWire{c: &wc, base: st, snap: snap, herdrEnv: nextHerdrEnv(),
 		fields: map[string]nextArmsAgent{}, costs: map[string]string{}}
 	w.reader = frontmatter.Reader{Store: store, Board: c.frame.board, ProjectDir: c.frame.project}
 	w.graph = graph.Graph{Reader: w.reader, Repo: git.Repo{}}
 	w.board = &boardstate.Board{Graph: w.graph}
-	if mode.bounded {
-		w.startWindow(mode.handed)
-	}
+	w.window, w.bounded = window, mode.bounded
 	return w, nil
+}
+
+// nextHerdrEnv is HERDR_ENV=1: the run is inside a herdr pane.
+func nextHerdrEnv() bool { return os.Getenv(nextEnvHerdr) == nextHerdrOn }
+
+// nextReportTimes is SWARM_REPORT_TIMES=1: status writes a time line for each section to stderr.
+func nextReportTimes() bool { return os.Getenv(nextEnvTimes) == nextTimesOn }
+
+// nextTmpDir is TMPDIR, /tmp when it is unset or empty: where a run's temp files go.
+func nextTmpDir() string {
+	if tmp := os.Getenv(nextEnvTmp); tmp != "" {
+		return tmp
+	}
+	return nextDefaultTmp
 }
 
 // startWindow starts the report's deadline (report_start): its own, or with handed the deadline and
 // skip file a bash report handed down. Every read from here on keeps to it.
 func (w *nextWire) startWindow(handed bool) {
+	w.window, w.bounded = nextWindow(handed), true
+}
+
+// nextWindow is report_start's window from now: SWARM_REPORT_SECONDS from now, or with handed the
+// deadline and skip file a bash report handed down.
+func nextWindow(handed bool) reportwindow.Window {
 	env := reportwindow.Env{Seconds: os.Getenv(nextEnvSeconds), TmpDir: os.Getenv(nextEnvTmp), PID: os.Getpid()}
 	if handed {
 		env.End, env.SkipFile = os.Getenv(envReportEnd), os.Getenv(envReportSkip)
 	}
-	w.window, w.bounded = reportwindow.Start(env, clock.Real()), true
+	return reportwindow.Start(env, clock.Real())
 }
 
 // bridgeEnv is what the bash reads get: the agent list's file, and the report's deadline and skip file
@@ -329,13 +355,9 @@ func (w *nextWire) readAgents() {
 		return
 	}
 	listing := strings.TrimRight(string(out), "\n")
-	tmp := os.Getenv(nextEnvTmp)
-	if tmp == "" {
-		tmp = nextDefaultTmp
-	}
 	// A list the bash reads cannot be handed is no list at all, as herdr giving none: every reader then
 	// fails alike, and no conductor starts on a read that saw nothing.
-	f, err := w.base.CreateTemp(tmp+nextAgentsTemp, []byte(listing))
+	f, err := w.base.CreateTemp(nextTmpDir()+nextAgentsTemp, []byte(listing))
 	if err != nil {
 		w.warnNow(nextWarnHead + "next: cannot keep herdr's agent list for its bash reads (" + err.Error() + "), so it reads none")
 		return
@@ -664,6 +686,13 @@ func (w *nextWire) reportStep() (next.ReportStep, error) {
 	res, err := w.stepRun()
 	return next.ReportStep{Lines: res.Lines, ReleaseHeld: res.Held, NoAgent: res.NoAgentNamed,
 		NoAgentChecked: res.NoAgentChecked, NoAgentNow: res.NoAgentLines}, err
+}
+
+// linesGiven is next_lines, what status shows of next: next.Lines over the step, handed the no-agent
+// lines the caller read (status's), so the step reads neither herdr's list nor ps for them.
+func (w *nextWire) linesGiven(noAgent []string) ([]string, error) {
+	w.given = &noAgent
+	return next.Lines(next.LinesDeps{Step: w.reportStep, Holds: w.holdLines})
 }
 
 // The settings and variables the deps read.
