@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# report_deadline_test.sh — merge.sh's report deadline: report_start gives a report's reads
-# REPORT_SECONDS, report_read runs each within the time left, and report_skipped names the reads cut
-# off or never started. A read that finishes in time gives its output and status; one that sleeps past
-# the time left is cut at the report's deadline, not REPORT_SECONDS from its own start; a read after
-# the deadline is skipped at once. Each read runs in a $( ) subshell, as a report runs it, so a skipped
-# name has to outlive the subshell. And a HUP, INT or TERM to within ends the read under it too.
-# status installs report_wrappers' herdr, gh and claude, which name a cut read by its first words.
-# swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads that way too, and
-# never a read that finished in time.
+# report_deadline_test.sh — a report's deadline, read from outside: swarm.sh status, run with
+# SWARM_REPORT_SECONDS set and herdr, gh and claude stubs that answer at once or sleep, gives its reads
+# that many seconds from the report's start. A read that finishes in time keeps its output and its own
+# status; one that sleeps past the time left is cut at the report's deadline, not REPORT_SECONDS from
+# its own start, keeping what it printed; a read or section due after the deadline is skipped at once,
+# never run, its heading saying so. The last line names each cut or skipped read once, in order, as
+# report_wrappers names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
+# Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
+# Inside, from bin/lib/merge.sh: report_skipped in a $( ) subshell, report_read with no report_start,
+# and a HUP, INT or TERM to within, which end the read under it too.
+# swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
+# and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
-# time), and the first read takes 8 of the report's 20 s, so a read cut at the deadline can be up to
-# 8 s late and still end before a per-read limit would have cut it.
+# time), and the first read takes 10 of the report's 24 s. A cut read's stub notes its start a moment
+# after within starts its clock, so the check wants the cut CUT_MARGIN s before a per-read limit would
+# make it: a read cut at the deadline can still be up to 6 s late.
 # shellcheck disable=SC2034,SC2016 # merge.sh's functions read REPORT_SECONDS; the sh -c scripts are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -21,6 +25,8 @@ ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'stop_test_group; rm -rf "${ROOT}"' EXIT
 export HOME="${ROOT}/home" TMPDIR="${ROOT}/tmp"   # under its own root, so parallel runs share no ~
+export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"  # so status reads no real Claude Code sessions
+unset CLAUDE_PROJECTS_DIR
 mkdir -p "${HOME}" "${TMPDIR}"
 
 fails=0
@@ -39,36 +45,124 @@ PROJECT_DIR="${ROOT}"
 # shellcheck source=/dev/null
 . "${REPO}/bin/lib/merge.sh"
 
+# --- status's project and stubs. Inside herdr, one agent a1 in this project's pane w:1, an empty board.
+# Each stub logs its call to scalls.log. herdr answers each list at once: its agent list after
+# LIST_SLEEP s, or with LIST_SLOW set it notes itself (list) and sleeps 37 s; its pane list exits
+# PANE_LIST_EXIT; its workspace and tab lists sleep AFTER_SLEEP s first. Its agent read, with READ_SLOW
+# set, notes itself (read), prints "partial" and sleeps 60 s. claude lists no session, or with
+# CLAUDE_SLOW set sleeps 60 s. gh answers nothing. A note is "<pid> <start time>" in NOTES/<what>.
+SP="${ROOT}/sproj" SB="${ROOT}/sbin" NOTES="${ROOT}/notes"
+mkdir -p "${SP}/.claude/swarm" "${SP}/docs/epics" "${SP}/docs/stories" "${SP}/.swarm/state" "${SB}" "${NOTES}"
+: > "${SP}/.claude/swarm/config"
+git -C "${SP}" init -q && git -C "${SP}" remote add origin https://github.com/o/svc
+echo "w:1 a1" > "${SP}/.swarm/state/a1"
+printf '#!/bin/sh\necho "herdr $1 $2" >> "%s/scalls.log"\n' "${ROOT}" > "${SB}/herdr"
+cat >> "${SB}/herdr" <<'STUB'
+note() { t="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"; echo "$$ ${t}" > "$1.tmp" && mv "$1.tmp" "$1"; }
+case "$1 $2" in
+  "agent list")
+    [ -z "${LIST_SLOW:-}" ] || { note "${STUB_NOTES}/list"; exec sleep 37; }
+    sleep "${LIST_SLEEP:-0}"
+    echo '{"result":{"agents":[{"name":"a1","agent_status":"idle","pane_id":"w:1"}]}}' ;;
+  "pane list") echo '{"result":{"panes":[{"pane_id":"w:1"}]}}'; exit "${PANE_LIST_EXIT:-0}" ;;
+  "agent read")
+    [ -z "${READ_SLOW:-}" ] || { note "${STUB_NOTES}/read"; exec perl -e '$| = 1; print "partial\n"; sleep 60'; }
+    echo 'a1 is idle' ;;
+  "workspace list") sleep "${AFTER_SLEEP:-0}"; echo '{"result":{"workspaces":[]}}' ;;
+  "tab list") sleep "${AFTER_SLEEP:-0}"; echo '{"result":{"tabs":[]}}' ;;
+esac
+STUB
+printf '#!/bin/sh\necho "claude $*" >> "%s/scalls.log"\n' "${ROOT}" > "${SB}/claude"
+cat >> "${SB}/claude" <<'STUB'
+case "$1" in
+  agents) [ -z "${CLAUDE_SLOW:-}" ] || exec sleep 60; echo '[]' ;;
+  *) exit 1 ;;
+esac
+STUB
+printf '#!/bin/sh\necho "gh $*" >> "%s/scalls.log"\nexit 0\n' "${ROOT}" > "${SB}/gh"
+chmod +x "${SB}/herdr" "${SB}/claude" "${SB}/gh"
+
+# status_bg <name> <deadline> [VAR=value...] — start swarm.sh status in the background from the
+# project, the stubs first on PATH, with SWARM_REPORT_SECONDS=<deadline> and each VAR=value; its stdout
+# in ROOT/<name>.out. STATUS_PID is its pid (the subshell execs env, which execs bash), and STATUS_T0 the
+# time just before it started: report_start comes later, so the report's deadline is after
+# STATUS_T0 + <deadline>.
+status_bg() {
+  local name="$1" deadline="$2"; shift 2
+  : > "${ROOT}/scalls.log"; rm -f "${NOTES}"/*
+  STATUS_T0="$(now)"
+  ( cd "${SP}" || exit 1 && exec env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${SB}:${PATH}" \
+      STUB_NOTES="${NOTES}" SWARM_REPORT_SECONDS="${deadline}" "$@" bash "${REPO}/bin/swarm.sh" status \
+      > "${ROOT}/${name}.out" 2> "${ROOT}/${name}.err" ) &
+  STATUS_PID=$!
+}
+# status_end — wait for that status: STATUS_RC is its exit status, and STATUS_T9 the time it was seen
+# to end. Every stub's sleep ends on its own, so the wait does too.
+status_end() { STATUS_RC=0; wait "${STATUS_PID}" || STATUS_RC=$?; STATUS_T9="$(now)"; }
+# noted <file> — wait up to NOTE_WAIT s for a stub's note in <file>, and print it; `0 0` if none came.
+# swarm.sh's start before the report can take seconds on a loaded machine.
+NOTE_WAIT=120
+noted() {
+  perl -MTime::HiRes=time,sleep -e 'my ($f, $w) = @ARGV; my $end = time + $w;
+    while (time < $end) { if (open(my $h, "<", $f)) { my $l = <$h>; if (defined $l) { print $l; exit } } sleep 0.02 }
+    print "0 0\n"' -- "$1" "${NOTE_WAIT}"
+}
+# gone <pid> — wait up to GONE_WAIT s for <pid> to end, polling every 20 ms, and print when it was seen
+# gone; 9999999999 when it outlives that, or no pid was noted. within reaps the read it KILLs at once.
+GONE_WAIT=90
+gone() {
+  perl -MTime::HiRes=time,sleep -e 'my ($p, $w) = @ARGV; my $end = time + $w;
+    if ($p > 0) { while (kill(0, $p) && time < $end) { sleep 0.02 } }
+    if ($p > 0 && !kill(0, $p)) { printf "%.3f\n", time } else { print "9999999999\n" }' -- "$1" "${GONE_WAIT}"
+}
+
 # --- A read that finishes in time: its output and its own status, nothing named, and no file made.
-REPORT_SECONDS=30
-report_start
-rc=0; out="$(report_read quick sh -c 'echo hello; exit 3')" || rc=$?
-is "a read in time: its output" hello "${out}"
-is "a read in time: its own status" 3 "${rc}"
+# Every stub answers at once: a1, from herdr's agent list, is counted.
+status_bg quick 30; status_end
+is "a read in time: its output" "Agents: 0 need a look or are working, 1 idle or done" "$(head -n 1 "${ROOT}/quick.out")"
 is "report_start and a read in time make no skip file" "" "$(files)"
-is "a read in time: report_skipped names nothing" "" "$(report_skipped)"
+is "a read in time: report_skipped names nothing" "" "$(grep '^skipped ' "${ROOT}/quick.out" || true)"
+# herdr's pane list prints its list and exits 3 at once: status takes it as a failed read, not a cut one,
+# so the last line names nothing.
+status_bg own 30 PANE_LIST_EXIT=3; status_end
+is "a read in time: its own status" "Agents: herdr gave no pane list, so their states are not available|" \
+  "$(head -n 1 "${ROOT}/own.out")|$(grep '^skipped ' "${ROOT}/own.out" || true)"
 
 # --- A read past the time left is cut at the report's deadline, not REPORT_SECONDS from its own start.
-REPORT_SECONDS=20
-report_start
-rc=0; out="$(report_read first sh -c 'sleep 8; echo done')" || rc=$?
-is "a read that uses part of the time: its output" "done|0" "${out}|${rc}"
-t1="$(now)"
-rc=0; out="$(report_read slow perl -e '$| = 1; print "partial\n"; sleep 60; print "late\n"')" || rc=$?
-t2="$(now)"
-is "a cut read: 142, keeping what it printed" "partial|142" "${out}|${rc}"
-holds "a cut read is never cut before the deadline" "a >= b - 0.05" "${t2}" "${REPORT_END}"
+# herdr's agent list takes 10 of the report's 24 s; a1's pane read (pane_check's) then prints "partial"
+# and sleeps past the deadline. status keeps what a pane read printed as the pane's checksum in
+# .swarm/panes/a1, a cut one too. A per-read limit would cut it REPORT_SECONDS from its start, less the
+# moment its stub takes to note itself: CUT_MARGIN s covers that moment.
+REPORT_SECONDS=24 CUT_MARGIN=4
+status_bg cut "${REPORT_SECONDS}" LIST_SLEEP=10 READ_SLOW=1 AFTER_SLEEP=20
+read -r rpid t1 <<< "$(noted "${NOTES}/read")"
+t2="$(gone "${rpid}")"
+status_end
+is "a read that uses part of the time: its output" "Agents: 0 need a look or are working, 1 idle or done" \
+  "$(head -n 1 "${ROOT}/cut.out")"
+cut_last="$(tail -n 1 "${ROOT}/cut.out")"
+is "a cut read: 142, keeping what it printed" "$(printf partial | cksum)|named" \
+  "$(cut -f1 "${SP}/.swarm/panes/a1" 2>/dev/null)|$([[ "${cut_last}" == "skipped (over ${REPORT_SECONDS} s): herdr agent read"* ]] && echo named || echo "not named")"
+holds "a cut read is never cut before the deadline" "a >= b - 0.05" "${t2}" "$(awk -v t="${STATUS_T0}" -v s="${REPORT_SECONDS}" 'BEGIN { printf "%.3f", t + s }')"
 holds "a cut read ends before REPORT_SECONDS from its own start: the deadline is the report's" \
-  "a < b + ${REPORT_SECONDS}" "${t2}" "${t1}"
+  "a < b + ${REPORT_SECONDS} - ${CUT_MARGIN}" "${t2}" "${t1}"
 
-# --- A read after the deadline is skipped at once, and never runs.
-t3="$(now)"
-rc=0; out="$(report_read late sh -c 'touch "$1"; sleep 10' sh "${ROOT}/ran")" || rc=$?
-holds "a read after the deadline returns at once" "a - b < 5" "$(now)" "${t3}"
-is "a read after the deadline: 142, never run" "142|no" "${rc}|$([[ -e "${ROOT}/ran" ]] && echo yes || echo no)"
-rc=0; out="$(report_read slow sleep 5)" || rc=$?
-is "report_skipped names each skipped read once, in order" "skipped (over 20 s): slow, late" "$(report_skipped)"
+# --- A read after the deadline is skipped at once, and never runs: herdr's workspace and tab lists,
+# which would sleep 20 s each, and the binary's own pane read of a1. So is a section due after it, its
+# heading saying so.
+holds "a read after the deadline returns at once" "a - b < 10" "${STATUS_T9}" "${t2}"
+is "a read after the deadline: 142, never run" "named|0" \
+  "$([[ "${cut_last}" == *", herdr workspace list, herdr tab list,"* ]] && echo named || echo "not named")|$(grep -c -E 'workspace list|tab list' "${ROOT}/scalls.log" || true)"
+is "a section due after the deadline is skipped at once, its heading saying so" \
+"Stacked: skipped (over ${REPORT_SECONDS} s)
+Waiting on you: skipped (over ${REPORT_SECONDS} s)
+Next: skipped (over ${REPORT_SECONDS} s)" "$(grep -E '^(Stacked|Waiting on you|Next)' "${ROOT}/cut.out" || true)"
+# a1's pane is read twice past the deadline's start (pane_check's read, cut, then the binary's, skipped):
+# it is named once, where it was first cut.
+is "report_skipped names each skipped read once, in order" \
+  "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "report_skipped leaves no file behind" "" "$(files)"
+
 
 # --- report_skipped works in a $( ): it forgets what it printed, and a new report starts with none.
 # REPORT_SECONDS=0 skips every read at once.
@@ -112,38 +206,33 @@ signalled INT 130
 signalled TERM 143
 signalled HUP 129
 
-# --- status names a cut read as report_wrappers names it: it installs their herdr, gh and claude. A
-# slow gh api read is cut at the deadline and named `gh api` alone, and the reads after it are
-# skipped, each named for its first words, with fewer words than a name takes under set -u. It runs in
-# a subshell of its own, as a report is a run of its own, with stubs on PATH.
-mkdir -p "${ROOT}/bin"
-printf '#!/bin/sh\nexec sleep 30\n' > "${ROOT}/bin/gh"
-printf '#!/bin/sh\nexit 0\n' > "${ROOT}/bin/herdr"
-cp "${ROOT}/bin/herdr" "${ROOT}/bin/claude"
-chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr" "${ROOT}/bin/claude"
-# shellcheck disable=SC2317,SC2329 # board.sh's die
-die() { echo "swarm: $*" >&2; exit 1; }
-# An empty board, as swarm.sh sets BOARD: report_start's board_snapshot (board.sh) reads it.
-BOARD="${ROOT}/board"
-mkdir -p "${BOARD}/stories" "${BOARD}/epics" "${BOARD}/hld"
-# shellcheck source=/dev/null
-. "${REPO}/bin/lib/board.sh"
-# reads — the same reads, through whichever herdr, gh and claude the caller installed.
-reads() {
-  gh api repos/o/r/pulls/1 >/dev/null 2>&1 || true
-  gh pr list >/dev/null 2>&1 || true
-  herdr agent >/dev/null 2>&1 || true
-  claude agents --json >/dev/null 2>&1 || true
-}
-# as_status — start a report and install its wrappers as status does, run the reads, name the cuts.
-as_status() { PATH="${ROOT}/bin:${PATH}"; unset HERDR_ENV; report_start; status_reads; reads; report_skipped; }
-REPORT_SECONDS=1
-out="$(as_status)" || out="exit $?"
-is "status: a slow gh api read and the reads after it are named as report_wrappers names them" \
-  "skipped (over 1 s): gh api, gh pr list, herdr agent, claude agents" "${out}"
-# And the functions it installs are report_wrappers' own, not a copy that names alike today.
-shared() { (report_wrappers; declare -f "$@"); }
-is "status installs report_wrappers' herdr, gh and claude" "$(shared herdr gh claude)" "$(status_reads; declare -f herdr gh claude)"
+# --- status names a cut read as report_wrappers names it: herdr's for the program and its first two
+# words, claude's for one. claude's session list sleeps past the deadline and is cut, and the reads
+# after it are skipped. The deadline is WRAP_SECONDS, not 1 s: herdr's agent and pane lists, read
+# before claude, must end before it on a loaded machine, or they are named too.
+WRAP_SECONDS=10
+status_bg wrap "${WRAP_SECONDS}" CLAUDE_SLOW=1; status_end
+is "status: a slow claude read and the reads after it are named as report_wrappers names them" \
+  "skipped (over ${WRAP_SECONDS} s): claude agents, herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" \
+  "$(tail -n 1 "${ROOT}/wrap.out")"
+
+# --- A TERM to status during the herdr agent list it makes itself ends it with 143, leaving no skip
+# file. The TERM reaches status alone, not the stub: within's alarm KILLs the stub at the deadline, and
+# the bash ends when that read does, its EXIT trap (report_cleanup) removing the skip file the cut read
+# made. A status that catches the TERM kills the read at once. Either way the stub is gone by the
+# deadline, and status ends within 2 s of it. The stub's note is after report_start, so the deadline is
+# at or before its start time + TERM_SECONDS.
+TERM_SECONDS=6
+status_bg term "${TERM_SECONDS}" LIST_SLOW=1
+read -r lpid ts <<< "$(noted "${NOTES}/list")"
+kill -TERM "${STATUS_PID}" 2>/dev/null || true
+tg="$(gone "${lpid}")"
+status_end
+term_by="$(awk -v t="${ts}" -v s="${TERM_SECONDS}" 'BEGIN { printf "%.3f", t + s }')"
+is "status: a TERM during herdr's agent list exits 143" 143 "${STATUS_RC}"
+holds "status: a TERM during herdr's agent list ends it within 2 s of the report's deadline" "a < b + 2" "${STATUS_T9}" "${term_by}"
+is "status: a TERM during herdr's agent list leaves no skip file" "" "$(files)"
+holds "status: the agent list's stub is gone by the report's deadline" "a < b + 1" "${tg}" "${term_by}"
 
 # --- swarm.sh next, from outside, names a cut read the same way, and never one that finished in time.
 # Inside herdr, with a working conductor (conduct-e1) and its story s1 in review: next reads herdr's
