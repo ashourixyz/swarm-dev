@@ -470,7 +470,7 @@ Set by the user on 2026-12-13: `epics` and `stories`. They cover this HLD's own 
 - `stories`: `/plan-epic` writes each epic's stories and opens the board PR without asking.
 - `merge` and `release` are not carried. This board runs `merge = agent`, so they would change nothing day to day. `merge` would only keep these PRs merging after the user set `merge = human`, which is the switch that stops a bad run. `release` could not take effect, since the port stories are under an HLD that does not grant it.
 - To stop a bad run, the user sets `merge = human` in `.claude/swarm/config`. With no `merge` grant, every merge then waits on the user.
-- The carve-out, as in the Go rewrite HLD: the board PR lists for the user any story that touches the guard, `merge` or the release gates, or names `env:`, and waits for the user's go on those. At plan time the lead runs `swarm.sh hold --lead <slug>` on each listed story, so no conductor starts it, and releases it on the user's go. A port story the re-check changes is listed again, even if the user cleared it before.
+- The carve-out, as in the Go rewrite HLD: the board PR lists for the user any story that touches the guard, `merge` or the release gates, or names `env:`, and waits for the user's go on those. The plan's board PR writes each listed story as `status: later`, so no conductor starts it, and the lead sets it `ready` on the user's go. (`swarm.sh hold --lead` cannot be used here: it refuses a story whose file is not on main yet.) A port story the re-check changes is listed again, even if the user cleared it before.
 
 ## Rollout
 
@@ -484,7 +484,7 @@ A merged feature blocks every patch until the next minor (`docs/reference-mergin
 
 Step 1, v0.48.0: the work that needs no port, since its code is Go, tests or CI today. About 30 to 40 new stories, by the co-author's estimate; the plan gives the real number.
 
-- The GitHub budget: the shared read, the back-off, the two caches, and the reports' check. `gh_api` is here if its reads are all in Go; the plan checks, and it goes with the ports if not.
+- The GitHub budget: the shared read, the back-off, the two caches, and the reports' check. `gh_api` is here if its reads are all in Go; the plan checks, and if not it goes to v0.49.0, since a new setting is a feature and cannot ship in a patch.
 - The lead's loop: newest lead wins, the `superseded:` line, `next`'s line for no `wait --lead`, the line when a review agent stops, the false `no-review:`, and `_lead-heads`' temp file.
 - Merging: `grants` saying why, the review agent passing that reason on, and `merge_costs` in the lead queue.
 - `upgrade` waiting for a running merge, `merge` keeping a PR queued on a rate-limited read, the builder's push after codex, and the prompt line on the `cd <dir>;` rule.
@@ -505,7 +505,7 @@ Step 2, four port patches: stage 3's ports, in the order of § Design 1, each fi
 
 A patch holds ports and fixes only, as the patch gate asks. Before each bump the lead runs the differential and speed runs once, from the tag prerelease is on, and reads them.
 
-After each patch the lead watches the first merges and waits on the prerelease before the next group builds.
+After each patch the lead watches the first merges and waits on the prerelease before it cuts the next patch. Groups may build at the same time: the checkpoint holds the next release, not the next build.
 
 Step 3, v0.49.0, with its retro: what is new behaviour on code the patches ported. `merge --asked`, `log-finding --stale`, a conductor's note to the lead, and tidy's new clean-ups.
 
