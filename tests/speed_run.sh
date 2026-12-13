@@ -25,6 +25,8 @@
 # below), before the fixture's FX_ENV, which may set its own the same on both trees.
 # SWARM_LEAD_DRIVE=off goes in before FX_ENV too, so a wait --lead poll times no tick of the drive.
 # SWARMDEV_REPORT_BUDGET=off goes in there too, so a report's run times no rate_limit call or refusal.
+# SWARM_WORKFLOW_CACHE= goes in there too, so tree b's ci_gate is timed with the workflow-file cache
+# off, as tree a's from before the cache runs.
 #
 # Wall time: from the command's start to its exit, in milliseconds, measured by perl's Time::HiRes
 # around the fork and exec. The median of each tree's runs is compared. A command fails (SLOWER) when
@@ -256,6 +258,7 @@ build_one() {
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
   envs+=(SWARM_LEAD_DRIVE=off)   # before FX_ENV, which may set it on (the header says why)
   envs+=(SWARMDEV_REPORT_BUDGET=off)   # before FX_ENV too (the header says why)
+  envs+=(SWARM_WORKFLOW_CACHE=)   # before FX_ENV too (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "SWARM_SLEEP_SCALE=${SPEED_SLEEP_SCALE}"
     "SWARM_DASH_NOW=${SPEED_DASH_NOW}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr")

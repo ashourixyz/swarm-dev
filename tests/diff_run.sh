@@ -80,6 +80,9 @@
 # its own.
 # SWARMDEV_REPORT_BUDGET=off goes in there too, so flow, outcomes, dataset, optimise and retro make no
 # rate_limit call against a fixture's gh stub, which a base from before the budget check never made.
+# SWARM_WORKFLOW_CACHE= goes in there too, so a fixture's ci_gate keeps no workflow-file cache: the
+# cache's folder would join the files stream of every fixture that runs ci_gate, which a base from
+# before the cache never wrote.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -837,6 +840,7 @@ run_one() {
   [[ -e "${tree}/.git" || -z "${!PASS_BIN+x}" ]] || envs+=("${PASS_BIN}=${!PASS_BIN}")
   envs+=(SWARM_LEAD_DRIVE=off SWARM_REPORT_CACHE_SECONDS=0)   # before FX_ENV, which may set them (the header says why)
   envs+=(SWARMDEV_REPORT_BUDGET=off)   # before FX_ENV too (the header says why)
+  envs+=(SWARM_WORKFLOW_CACHE=)   # before FX_ENV too (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")
