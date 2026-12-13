@@ -1,0 +1,22 @@
+---
+kind: code
+status: ready
+epic: lead-loop
+touches: [internal/next/nowait.go, internal/next/nowait_test.go, cmd/swarm/next_nowait.go, cmd/swarm/next_nowait_test.go, cmd/swarm/next.go:nextCmd, tests/next_test.sh:no-wait cases, scripts/allow/stage-3/next-no-wait-line.md, commands/swarm.md:step 1 - the no-wait: line after the step, docs/reference-lead.md:§ The lead - the no-wait paragraph]
+estimate_lines: 300
+easy: false
+---
+
+# next says when no wait --lead runs and the lead has been quiet for a while
+
+HLD goal 8, HLD:66: a lead that restarts has no wait --lead running, and nothing says so. wait --lead's pid file .swarm/lead/pid is read only in bash (lead_holder, bin/lib/lifecycle.sh:4446-4450: a live pid whose ps command holds 'swarm.sh wait --lead'). Every good poll rewrites .swarm/lead/seen (:4435), so its mtime is the last poll's time. An age on seen alone cannot tell a lost loop from a long lead turn: a turn that runs swarm.sh merge waits for CI on main with no wait --lead running, and /swarm runs next first on the next tick, then wait --lead (commands/swarm.md:250, :546). So the age counts from the newer of two times: seen's mtime, and the newest .swarm/events.tsv line whose pane column (append_event's 4th, HERDR_PANE_ID, bin/lib/agents.sh:974) is the caller's HERDR_PANE_ID. A merge run from the lead's pane writes its last line when it ends (its main-ci line), so the tick after a long merge prints nothing. New rule in internal/next/nowait.go: `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` when none runs and both times are N or more minutes old. None while one runs. None with no seen file (a lead that never ran one; /swarm starts it then). None when the ps read or the events read fails, with one stderr warning. With no HERDR_PANE_ID, seen alone counts. Read events.tsv with the store's ReadTail (internal/iface/iface.go:243-245), only back as far as N minutes, never the whole file (7.4 MB on this machine). Check the pid with the store's CheckPid first, and run one ps -p, under a bound, only for a live pid. N is a named constant of at least 15, which the PR justifies. A lead turn longer than N that writes no event still gets the line; its exit is what that tick does anyway, and the PR says so. Wiring in cmd/swarm/next_nowait.go: store, clock, HERDR_PANE_ID and the runner. nextCmd prints the line after Report's lines, so _step and lead-stop are unchanged and the step stays first after the front lines. newest-lead (same stage) adds superseded: and a pid line to next: whichever lands second keeps no-wait: out of a superseded session.
+
+**Done when:**
+- Go tests on a fake store and clock: no pid file, with seen and the caller pane's newest event both N min + 1 s old, gives the line; N min - 1 s gives none; a pid whose ps command is swarm.sh wait --lead gives none; a live pid running another command gives the line; a dead pid gives the line and runs no ps; no seen file gives none; a failed ps read or a failed events read gives no line and one warning; with no HERDR_PANE_ID, seen alone decides.
+- The long-turn case: seen N + 10 min old and a main-ci line from the caller's pane 1 min old gives none; the same line from another pane gives the line.
+- A cmd/swarm test of next: the line comes after the step and its why, and _step's output does not change.
+- tests/next_test.sh, end to end: (a) a lost loop: stale seen, no wait --lead, no recent event from HERDR_PANE_ID, prints the line; (b) a normal tick after a long turn: stale seen and a recent events line from HERDR_PANE_ID, prints none; (c) a process whose command is swarm.sh wait --lead, in the test's own group, prints none.
+- On a worktree copy without .git: with the age check dropped, the N-1 s case goes red; with the pid check dropped, the running case goes red; with the events time dropped, the long-turn case and (b) go red. The PR quotes the FAIL lines.
+- tests/diff_run.sh --base <base> HEAD passes, with scripts/allow/stage-3/next-no-wait-line.md naming each line a fixture now prints, if any.
+- commands/swarm.md has an arm for the line and its exit; docs/reference-lead.md gives it its own paragraph, saying the lead clears it by starting wait --lead, and which two times its age counts from.
+- gofmt -l . prints nothing; go vet ./..., errcheck ./..., go test ./... (the layer checks included) and scripts/select-tests.sh --run pass.
