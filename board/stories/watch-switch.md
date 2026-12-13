@@ -17,6 +17,8 @@ Needs internal/watch's loop (watch-loop-go); the bridge arms (watch-arms); bash 
 
 From the plan PR's codex pass: keep the shared rate helpers (GH_RATE, rate_lines, rate_parse, rate_spent, rate_utc and the POLL_* constants): bash wait_pr still uses them until wait-pr-switch lands, and the shared touches order the two switches without fixing which goes first. wait-pr-switch deletes them once nothing uses them. watch's red-scan calls through the bridge need bridge-deadline's cancellable bridge, so a signal to watch during a step-up stops the bridged call and its children.
 
+Keep the flakes fixes in watch_cache_test.sh (ON=0.2 and the rename, https://github.com/ashourixyz/swarm-dev/pull/1119) and watch_opened_test.sh (at least 3 svc reads and none of another repo, watch-opened-polls) when its proofs are repeated on the Go.
+
 **Done when:**
 - The rate helpers are still defined after this story, and bash wait_pr runs as before; a signal to watch during a bridged step-up stops the bridged call, in a stand-in test.
 - tests/watch_cache_test.sh, watch_opened_test.sh, next_watch_cache_test.sh, gh_graphql_polls_test.sh, gh_rate_backoff_test.sh, escalate_ladder_test.sh, ladder_top_rung_test.sh and queue_test.sh pass as main has them.
