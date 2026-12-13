@@ -256,6 +256,10 @@ internal/statusagents/** cmd/swarm/status_agents*.go	tests/herdr_big_lists_test.
 # projects, and no bash test reaches it until status's Go does. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 cmd/swarm/status_arms*.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# status's wiring (status.go, which fills internal/status's Deps) and the status entry that will call it
+# (status_cmd.go): their Go tests run the wiring on fixture projects, and the status tests drive swarm.sh status
+# once the entry runs it. The Go row's tests are its floor, since a path takes this row and not that one.
+cmd/swarm/status*.go	tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh tests/status_section_times_test.sh tests/status_old_version_test.sh tests/stacked_status_test.sh tests/report_deadline_test.sh tests/herdr_big_lists_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
 # nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
