@@ -828,10 +828,6 @@ dispatch() {
     drop)   drop_story "${1:-}" "${*:2}" ;;
     dialog) dialog_answered "${1:-}" "${2:-}" ;;
     plan-unasked) plan_unasked "$@" ;;
-    where)  [[ $# -eq 1 ]] || die "where: takes one agent (swarm.sh where <agent>)"
-            local out p w t; out="$(agent_where "$1" 2>/dev/null)" || die "where: ${out:-herdr gave a list swarm.sh could not read}"
-            IFS=$'\t' read -r p w t <<< "${out}"
-            echo "$(agent_name "$1"): pane ${p}, workspace ${w}, tab ${t}" ;;
     swarms) [[ $# -eq 0 ]] || die "swarms: takes no arguments (swarm.sh swarms)"; swarms ;;
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
