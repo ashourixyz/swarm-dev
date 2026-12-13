@@ -169,7 +169,8 @@ type SignerResult struct {
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
 // also reads a file bash names in an argument, such as .claude.json. internal/adapter/store is its one
 // implementation.
-// It also says whether a lock's holder still runs, and what python3 --version says.
+// It also says whether a lock's holder still runs, what python3 --version says, and the machine's
+// load and core count.
 type Store interface {
 	// ReadFile returns all of path's bytes, or the error the read returned.
 	ReadFile(path string) ([]byte, error)
@@ -253,7 +254,11 @@ type Store interface {
 	// glob of **/*<suffix> skips it. Its error is the os error for a dir that cannot be listed.
 	WalkFiles(dir, suffix string) (map[string]time.Time, error)
 	// PythonVersion runs python3 --version from PATH and gives what it printed, killing python3 once
-	// bound passes: the one program the store runs, for doctor's check of the Python bin/lib needs. The
-	// error is for a python3 that could not start, that failed, or that bound cut short.
+	// bound passes, for doctor's check of the Python bin/lib needs. The error is for a python3 that
+	// could not start, that failed, or that bound cut short.
 	PythonVersion(bound time.Duration) (string, error)
+	// MachineLoad runs uptime, under LC_ALL=C, and getconf _NPROCESSORS_ONLN from PATH and gives what
+	// each printed on stdout, killing each once bound passes, for story --strict's check of max_load:
+	// "" for one that could not start, that failed, or that bound cut short.
+	MachineLoad(bound time.Duration) (uptime, cores string)
 }

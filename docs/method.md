@@ -123,6 +123,7 @@ So two PRs that each add a setting change no shared line.
 
 `max_load` keeps new builds off a busy machine.
 While the 1-minute load average per core is over it, `swarm.sh story --strict` refuses to start a build and names the load.
+Each build started in the last minute counts as more load, as the average rises only once a build has run a while.
 The conductor then logs a `hold` line for the story with that load, and starts it once the load drops.
 Builds already running go on.
 It is `off` by default (reference-models.md § Settings).

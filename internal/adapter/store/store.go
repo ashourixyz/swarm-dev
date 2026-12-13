@@ -2,7 +2,8 @@
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
 // bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself.
 // It also says whether a pid runs, for a lock's holder.
-// The one program it runs is python3 --version, for doctor's check of the Python bin/lib needs.
+// The programs it runs are python3 --version, for doctor's check of the Python bin/lib needs, and
+// uptime and getconf, for story --strict's check of the machine's load.
 package store
 
 import (
@@ -532,4 +533,28 @@ func (Files) PythonVersion(bound time.Duration) (string, error) {
 	cmd.WaitDelay = bound
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// MachineLoad runs uptime, with LC_ALL=C so its numbers have a point, and then getconf
+// _NPROCESSORS_ONLN, each from PATH with stdin closed, and gives what each printed on stdout. Both are
+// killed once bound passes from the call, and each one's output is read for at most bound after that.
+// A program that could not start, that failed, or that bound cut short gives "".
+func (Files) MachineLoad(bound time.Duration) (uptime, cores string) {
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	up := exec.CommandContext(ctx, "uptime")
+	up.Env = append(os.Environ(), "LC_ALL=C")
+	n := exec.CommandContext(ctx, "getconf", "_NPROCESSORS_ONLN")
+	return outputOrNone(up, bound), outputOrNone(n, bound)
+}
+
+// outputOrNone runs cmd and gives its stdout, or "" when it failed in any way. Its output is read for
+// at most wait after cmd's context ends.
+func outputOrNone(cmd *exec.Cmd, wait time.Duration) string {
+	cmd.WaitDelay = wait
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
 }

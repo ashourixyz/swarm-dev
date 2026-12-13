@@ -261,7 +261,11 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Each plan runs up to about 9 agents, so a higher number costs more load and tokens.
   Any other value stops `swarm.sh` with the file and line.
 - `max_load` (default `off`): a positive number such as `1.5`, a load average per core.
-  While the machine's 1-minute load average (from `uptime`) over its online cores (`getconf _NPROCESSORS_ONLN`) is over it, `swarm.sh story --strict` refuses a new build before it makes anything: `<slug>: the machine's 1-minute load is <load> on <n> cores, <x> a core, over max_load <max>: hold it and start it once the load drops; builds already running go on`.
+  While the machine's 1-minute load average (from `uptime`), plus 5 for each recent start, over its online cores (`getconf _NPROCESSORS_ONLN`) is over it, `swarm.sh story --strict` refuses a new build before it makes anything: `<slug>: the machine's 1-minute load is <load> on <n> cores, plus <5 × starts> for the <starts> builds of this project started in the last 60 seconds: <x> a core, over max_load <max>: hold it and start it once the load drops; builds already running go on`.
+  A recent start is a `story` line with outcome `ok` in `.swarm/events.tsv` from the last 60 seconds, which each build's start leaves.
+  They count because the 1-minute average rises only once a build has run a while, so starts a few seconds apart would all pass a check of the average alone.
+  The 5 is about what one build added to this repo's load on 2026-12-12, when 18 starts in four minutes took it from 10 to about 100 on 14 cores.
+  With no recent start, the line says `and no build of this project started in the last 60 seconds` in place of the `plus` part.
   A conductor then runs `swarm.sh hold <slug> '<the load>'` once and starts the story in a later wave, once the load has dropped ([reference-building.md § Building](reference-building.md#building)).
   Plain `swarm.sh story`, which the lead runs by hand, does not check the load.
   When the load or the core count cannot be read, the start goes ahead, with a warning on stderr that says so.

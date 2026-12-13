@@ -538,7 +538,7 @@ load_config() {
         [[ "${value}" == off || ( "${value}" =~ ^[1-9][0-9]*$ && ${#value} -le 3 && "${value}" -le 100 ) ]] \
           || die "${where}: wake_action_floor must be off or a whole number from 1 to 100, not '${value}'" ;;
       max_load)
-        # A load average per core: digits with an optional fraction, not zero. awk compares it (load_hold).
+        # A load average per core: digits with an optional fraction, not zero. The binary's _load-hold compares it (load_hold).
         [[ "${value}" == off || ( "${value}" =~ ^[0-9]+(\.[0-9]+)?$ && "${value}" == *[1-9]* ) ]] \
           || die "${where}: max_load must be off or a positive number such as 1.5, a load average per core, not '${value}'" ;;
       bot_logins)

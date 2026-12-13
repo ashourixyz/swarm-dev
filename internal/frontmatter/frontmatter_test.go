@@ -292,6 +292,7 @@ func (failing) Alive(int) bool                              { return false }
 func (failing) WriteFile(string, []byte) error              { return errFailing }
 func (failing) Rename(string, string) error                 { return errFailing }
 func (failing) PythonVersion(time.Duration) (string, error) { return "", errFailing }
+func (failing) MachineLoad(time.Duration) (string, string)  { return "", "" }
 func (failing) KeepMeta(string, string) error               { return errFailing }
 func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFailing }
 
