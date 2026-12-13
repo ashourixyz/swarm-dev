@@ -1,0 +1,20 @@
+story a ready one
+story b blocked one
+story x ready two
+story d ready one
+repodir one r1
+repodir two r2
+worktree a
+worktree b
+worktree x
+worktree d
+on a p
+on b p
+on x p
+on d p
+pr p [{"state":"MERGED"}]
+base r1 main
+base r2 trunk
+ref r1 origin/main origin/story/a 1
+ref r2 origin/trunk origin/story/x 1
+ref r1 origin/main origin/story/d 1

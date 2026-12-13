@@ -1,12 +1,11 @@
 # shellcheck shell=bash
-# diff_fixtures_where.sh — tests/diff_run.sh's fixtures for `swarm.sh where <agent>`: agent_where
-# (bin/lib/agents.sh) reads herdr's agent, pane, workspace and tab lists, and agent_where_in finds the
-# agent among this project's panes and gives its pane, workspace label and tab label. A base whose
-# agent_where_in runs its inline Python and a head that runs the binary's _agent-where entry must
-# print the same line, exit the same way and make the same herdr calls. Each fixture runs where in a
-# project whose tab record (.swarm/state/rec) names the panes it opened, with a herdr stub that answers
-# each list from a file. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
-# glob; its header says what a fixture sets.
+# diff_fixtures_where.sh — tests/diff_run.sh's fixtures for `swarm.sh where <agent>`: where reads
+# herdr's agent, pane, workspace and tab lists, finds the agent among this project's panes and gives
+# its pane, workspace label and tab label. A base that runs where in bash and a head that runs the
+# binary's where entry (cmd/swarm/where.go) must print the same line, exit the same way and make the
+# same herdr calls. Each fixture runs where in a project whose tab record (.swarm/state/rec) names the
+# panes it opened, with a herdr stub that answers each list from a file. diff_run.sh sources this file,
+# and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # WHERE_AGENTS: herdr's agent list for the fixtures that find s1: another project's s1 first (its pane
@@ -38,7 +37,7 @@ if [ "$2" = list ] && [ -f "${L}/$1" ]; then cat "${L}/$1"; else echo '{"result"
 STUB
   } > "${ROOT}/herdr-stub"
   chmod +x "${ROOT}/herdr-stub"
-  [[ ! -f "${TREE}/bin/ported/_agent-where" ]] || where_bin > /dev/null 2>&1 || true
+  [[ ! -f "${TREE}/bin/ported/_agent-where" && ! -f "${TREE}/bin/ported/where" ]] || where_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" where s1)
   FX_CALLS=("herdr agent list" "herdr pane list" "herdr workspace list" "herdr tab list")
@@ -81,6 +80,40 @@ fx_where_agents_not_json() {
 # with nothing on stdout, so where fails with its own line, that herdr gave a list it could not read.
 fx_where_agent_not_object() {
   where_project '{"result":{"agents":[7,{"name":"s1","pane_id":"w1:p1"}]}}' "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
+  FX_CALLS=("herdr agent list")
+}
+
+# s1 as S1: where finds this project's s1 and prints the name cut as agent_name cuts it, s1.
+fx_where_name_cut() {
+  where_project "${WHERE_AGENTS}" "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" where S1)
+}
+
+# The own panes cases. Own panes are own_panes': each regular file of the state dir, *.tmp files among
+# them, and only lines of one or two fields whose first is a pane id.
+
+# s1's pane recorded only in a *.tmp file of the state dir: own_panes takes it, so where finds s1.
+fx_where_tmp_record() {
+  where_project "${WHERE_AGENTS}" "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
+  printf 'w1:p2 s2\n' > "${P}/.swarm/state/rec"
+  printf 'w1:p1 s1\n' > "${P}/.swarm/state/rec.tmp"
+}
+
+# s1's pane on a line of three fields, which is no tab record: where finds no s1 in this project's
+# panes and reads no list after the agent list.
+fx_where_three_fields() {
+  where_project "${WHERE_AGENTS}" "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
+  printf 'w1:p1 s1 extra\nw1:p2 s2\n' > "${P}/.swarm/state/rec"
+  FX_CALLS=("herdr agent list")
+}
+
+# s1 in a pane another project's tab record holds: that project's records are not this one's, so where
+# finds no s1 here and reads no list after the agent list.
+fx_where_other_records() {
+  where_project '{"result":{"agents":[{"name":"s1","pane_id":"w2:p1"}]}}' "${WHERE_PANES}" "${WHERE_WS}" "${WHERE_TABS}"
+  mkdir -p "${ROOT}/other/.claude/swarm" "${ROOT}/other/.swarm/state"
+  : > "${ROOT}/other/.claude/swarm/config"
+  printf 'w2:p1 s1\n' > "${ROOT}/other/.swarm/state/rec"
   FX_CALLS=("herdr agent list")
 }
 

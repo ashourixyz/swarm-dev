@@ -1,0 +1,28 @@
+bad-slug	c: could not check Bad\nc: could not check -x\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+base-fail-once	a: could not check the base for p\nb: could not check the base for p\n	fetch r story/a\ngh r p\nbase r\nfetch r story/b\ngh r p\n
+base-once	a: merge origin/main (p merged)\nx: merge origin/trunk (p merged)\nd: merge origin/main (p merged)\n	fetch r1 story/a\ngh r1 p\nbase r1\nref r1 origin/main origin/story/a\nfetch r1 story/b\ngh r1 p\nref r1 origin/main origin/story/b\nfetch r2 story/x\ngh r2 p\nbase r2\nref r2 origin/trunk origin/story/x\nfetch r1 story/d\ngh r1 p\nbase r1\nref r1 origin/main origin/story/d\n
+base-ref-fail	c: could not check the base for p\n	fetch r story/c\ngh r p\nbase r\nref r origin/main origin/story/c\n
+builder-unknown	c: merge origin/story/p\n	builder c\nfetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+child-fetch-fail	c: could not check story/c on origin (no builder)\n	builder c\nfetch r story/c\n
+child-origin-lacks	c: merge origin/story/p\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p story/c\n
+comma-parents	c: merge origin/story/q\nc: merge origin/dev (p merged)\n	fetch r story/c\ngh r p\ngh r q\nfetch r story/q\nref r origin/story/q origin/story/c\nbase r\nref r origin/dev origin/story/c\n
+fetch-fail	c: could not check p\n	fetch r story/c\ngh r p\nfetch r story/p\n
+gh-bad-reply	c: could not check p\nc: could not check q\nc: could not check the base for s\n	fetch r story/c\ngh r p\ngh r q\ngh r s\nbase r\n
+gh-fail	c: could not check p\nc: lost story/q\n	fetch r story/c\ngh r p\ngh r q\n
+has-parent		fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+left-merged	c: merge origin/story/p\nc: merge origin/main (l merged)\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\ngh r l\nbase r\nref r origin/main origin/story/c\n
+left-open-lost	c: lost story/l\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\ngh r l\nfetch r story/l\n
+left-open	c: merge origin/main (p merged)\n	fetch r story/c\ngh r p\ngh r l\nfetch r story/l\nref r origin/story/l origin/story/c\nbase r\nref r origin/main origin/story/c\n
+lost-branch	c: lost story/p\n	fetch r story/c\ngh r p\nfetch r story/p\n
+lost-closed	c: lost story/p\n	fetch r story/c\ngh r p\n
+merge-parent	c: merge origin/story/p\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+merged-base-in		fetch r story/c\ngh r p\nbase r\nref r origin/main origin/story/c\n
+merged-base	c: merge origin/main (p, q merged)\n	fetch r story/c\ngh r p\ngh r q\nbase r\nref r origin/main origin/story/c\n
+merged-over-closed	c: merge origin/main (p merged)\n	fetch r story/c\ngh r p\nbase r\nref r origin/main origin/story/c\n
+no-builder-herdr	c: merge origin/story/p (no builder)\nc: merge origin/main (q merged) (no builder)\n	builder c\nfetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\ngh r q\nbase r\nref r origin/main origin/story/c\n
+no-builder-outside	c: merge origin/story/p\nc: merge origin/main (q merged)\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\ngh r q\nbase r\nref r origin/main origin/story/c\n
+no-pr-file	c: merge origin/story/p\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+no-pr-no-file	c: merge origin/main (gone merged)\n	fetch r story/c\ngh r gone\nbase r\nref r origin/main origin/story/c\n
+open-over-merged	c: merge origin/story/p\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+ref-fail	c: could not check p\n	fetch r story/c\ngh r p\nfetch r story/p\nref r origin/story/p origin/story/c\n
+skipped		fetch r story/blank\n

@@ -1,0 +1,7 @@
+story c ready -
+story p review -
+repodir - r
+worktree c
+on c p
+pr p [{"state":"OPEN"}]
+fetch story/p 2

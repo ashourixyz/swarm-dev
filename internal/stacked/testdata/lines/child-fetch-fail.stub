@@ -1,0 +1,7 @@
+story c ready -
+repodir - r
+worktree c
+on c p
+fetch story/c 1
+herdr 1
+builder c none

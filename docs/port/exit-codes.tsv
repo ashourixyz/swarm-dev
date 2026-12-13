@@ -265,6 +265,6 @@ wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test
 wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
 watch	0	a story PR opened or changed, or the epic has no agent work left	bin/swarm.sh:main	tests/watch_opened_test.sh
 watch	1	a story's repo could not be resolved; says why	bin/lib/merge.sh:watch_prs	none
-where	0	the agent's pane, workspace and tab printed	bin/swarm.sh:main	tests/where_test.sh
-where	1	herdr gave no agent list, or lists no such agent in this project	bin/lib/agents.sh:agent_where	tests/where_test.sh
-where	1	not exactly one agent named, or the lookup failed; says why	bin/swarm.sh:dispatch	tests/where_test.sh
+where	0	the agent's pane, workspace and tab printed	cmd/swarm/where.go:whereRun	tests/where_test.sh
+where	1	herdr gave no agent list, or lists no such agent in this project, or the panes this project opened could not be read	cmd/swarm/where.go:whereRun	tests/where_test.sh
+where	1	not exactly one agent named, or the lookup failed; says why	cmd/swarm/where.go:whereRun	tests/where_test.sh
