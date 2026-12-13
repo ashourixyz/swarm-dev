@@ -37,6 +37,8 @@ const (
 	// harnessWaitDelay is how long the wait for the killed harness's output may take: a process that
 	// left its group can hold the pipe open.
 	harnessWaitDelay = 5 * time.Second
+	// bashCompareBuildTimeout bounds the build of the binary the harness's binary_run starts.
+	bashCompareBuildTimeout = 5 * time.Minute
 	// maxMismatches is how many mismatches a pass names before it only counts the rest.
 	maxMismatches = 20
 	// overSlug is the fixture whose state file the harness rewrites after the snapshot pass.
@@ -58,6 +60,7 @@ var (
 	setFMKeysLine = regexp.MustCompile(`(?m)^SET_FM_KEYS="([^"]*)"$`)
 	itemGoneLine  = regexp.MustCompile(`(?m)^ITEM_GONE=([0-9]+)$`)
 	dieFunc       = regexp.MustCompile(`(?ms)^die\(\) \{$.*?^\}$`)
+	boardRelFunc  = regexp.MustCompile(`(?m)^board_rel\(\) \{.*\}$`)
 	keyLine       = regexp.MustCompile(`(?m)^([a-z_]+):`)
 	absentLine    = regexp.MustCompile(`(?m)^` + absentKey + `:`)
 )
@@ -115,6 +118,7 @@ func TestBashCompare(t *testing.T) {
 	gone := checkBoardSh(t, boardSh)
 	tmp := t.TempDir()
 	prelude := writePrelude(t, root, tmp)
+	bin := bashCompareBuild(t, root, tmp)
 
 	var manifest []string
 	boardCorpus := newProject(tmp, "board-corpus", "board")
@@ -167,7 +171,7 @@ func TestBashCompare(t *testing.T) {
 	if err := os.WriteFile(specFile, []byte(spec.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runHarness(t, bash, prelude, boardSh, specFile, tmp)
+	runHarness(t, bash, root, bin, prelude, boardSh, specFile, tmp)
 	written.want = goAnswers(fixtures.r, written.pairs, gone)
 
 	slices.Sort(manifest)
@@ -210,8 +214,10 @@ func checkBoardSh(t *testing.T, path string) int {
 	return gone
 }
 
-// writePrelude writes die, as bin/swarm.sh has it, with DIE_FILE and DIE_LEVEL as swarm.sh sets them
-// outside a logged command, for the harness to source.
+// writePrelude writes die and board_rel, as bin/swarm.sh has them, with DIE_FILE and DIE_LEVEL as
+// swarm.sh sets them outside a logged command, for the harness to source. bin/lib/binary.sh's
+// binary_run needs board_rel, BOARD_IN_REPO (0, as swarm.sh sets it for a project that is no git
+// checkout, as each temp project is) and CONFIG_KEYS (none: the readers it starts read no setting).
 func writePrelude(t *testing.T, root, tmp string) string {
 	t.Helper()
 	src, err := os.ReadFile(filepath.Join(root, "bin", "swarm.sh"))
@@ -222,12 +228,33 @@ func writePrelude(t *testing.T, root, tmp string) string {
 	if die == nil {
 		t.Fatal("bin/swarm.sh has no die() { ... } at the start of a line")
 	}
+	boardRel := boardRelFunc.Find(src)
+	if boardRel == nil {
+		t.Fatal("bin/swarm.sh has no one-line board_rel() { ... } at the start of a line")
+	}
 	p := filepath.Join(tmp, "prelude.sh")
-	text := string(die) + "\nDIE_FILE=\"\"\nDIE_LEVEL=-1\n"
+	text := string(die) + "\n" + string(boardRel) + "\nDIE_FILE=\"\"\nDIE_LEVEL=-1\nBOARD_IN_REPO=0\nCONFIG_KEYS=\"\"\n"
 	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// bashCompareBuild builds ./cmd/swarm from the checkout at root into tmp and returns its path: the
+// binary the harness's binary_run starts (SWARMDEV_BIN), as a real run does for board.sh's readers
+// that the binary holds the rule of (fm_list_each, story_deps). go test's cache does not key on
+// cmd/swarm's source, which only this build reads.
+func bashCompareBuild(t *testing.T, root, tmp string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), bashCompareBuildTimeout)
+	defer cancel()
+	bin := filepath.Join(tmp, "swarm")
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", bin, "./cmd/swarm")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("go build ./cmd/swarm: %v\n%s", err, out)
+	}
+	return bin
 }
 
 // newProject is a temp project under tmp named name, with BOARD its board folder.
@@ -479,8 +506,9 @@ func goAnswer(gone int) func(out []byte, printed bool, err error) answer {
 }
 
 // runHarness runs the spec in one bash process (harnessRun), stopped at harnessBudget so go test's
-// own deadline does not fire first, and logs how long each pass took.
-func runHarness(t *testing.T, bash, prelude, boardSh, spec, tmp string) {
+// own deadline does not fire first, and logs how long each pass took. The harness sources root's
+// bin/lib/binary.sh, whose binary_run starts bin (SWARMDEV_BIN), with SWARM_HOME root.
+func runHarness(t *testing.T, bash, root, bin, prelude, boardSh, spec, tmp string) {
 	t.Helper()
 	// The test reads the harness and runs that copy, so go test's cache keys on it: bash's own reads
 	// are not seen.
@@ -492,7 +520,9 @@ func runHarness(t *testing.T, bash, prelude, boardSh, spec, tmp string) {
 	writeFile(t, harness, text)
 	progress := filepath.Join(tmp, "progress")
 	d, ok := t.Deadline()
-	h := harnessRun{bash: bash, args: []string{harness, prelude, boardSh, spec, progress}, tmp: tmp,
+	binarySh := filepath.Join(root, "bin", "lib", "binary.sh")
+	h := harnessRun{bash: bash, args: []string{harness, prelude, binarySh, boardSh, spec, progress}, tmp: tmp,
+		env:     []string{"SWARM_HOME=" + root, "SWARMDEV_BIN=" + bin},
 		timeout: harnessBudget(time.Until(d), ok), waitDelay: harnessWaitDelay}
 	start := time.Now()
 	out, err := h.run()
@@ -541,12 +571,13 @@ func logProgress(t *testing.T, path string) {
 	}
 }
 
-// harnessRun is one bash run of a harness: bash runs args, with an environment of PATH, HOME and
-// TMPDIR (tmp) only, so no SWARM_ setting of the caller's reaches board.sh.
+// harnessRun is one bash run of a harness: bash runs args, with an environment of PATH, HOME, TMPDIR
+// (tmp) and env only, so no SWARM_ setting of the caller's reaches board.sh.
 type harnessRun struct {
 	bash      string
 	args      []string
 	tmp       string
+	env       []string
 	timeout   time.Duration
 	waitDelay time.Duration
 }
@@ -560,7 +591,7 @@ func (h harnessRun) run() ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), h.timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, h.bash, h.args...)
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + h.tmp}
+	cmd.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "TMPDIR=" + h.tmp}, h.env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = h.waitDelay
