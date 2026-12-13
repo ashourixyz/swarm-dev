@@ -8,11 +8,21 @@ import (
 	"time"
 )
 
+// procsReapBound is how long run waits, once ctx has ended, for exec's kill to end the program and
+// for Wait to reap it. A kill that lands is reaped in milliseconds; the bound only holds a run whose
+// cmd.Cancel kills nothing, so a cut read still returns well inside next's 30 s limit.
+const procsReapBound = 2 * time.Second
+
 // run starts cmd, made with exec.CommandContext on ctx, with stdin closed, and gives what it wrote on
 // stdout and stderr and how it ended. It returns once the program has exited and its output has
 // closed, or once ctx ends, whichever is first. So a child the program left holding its output open
 // is waited for, as Python's subprocess.run waits, but never past ctx. When ctx ends first the error
 // is ctx's, and no output is given.
+//
+// When ctx ends while the program still runs, run waits for it to be reaped, for at most
+// procsReapBound, before it returns. exec sends the kill (cmd.Cancel) from a goroutine of its own as
+// ctx ends, so a run that returned at once could beat it, and a caller that exits straight after
+// would leave the program, and under a group kill its children, running on.
 //
 // It reads the output from pipes of its own, not exec's, as exec's WaitDelay counts from the
 // program's exit and would cut a child's output short before ctx ends. Closing the read ends once ctx
@@ -47,10 +57,25 @@ func run(ctx context.Context, cmd *exec.Cmd) (stdout, stderr []byte, err error) 
 		case err = <-waitC:
 			waitC = nil
 		case <-ctx.Done():
-			return nil, nil, ctx.Err() // the deferred closes end the reads; exec kills the program
+			procsReap(waitC) // exec kills the program; the deferred closes end the reads
+			return nil, nil, ctx.Err()
 		}
 	}
 	return stdout, stderr, err
+}
+
+// procsReap waits for waitC, run's cmd.Wait, for at most procsReapBound. A nil waitC, a program
+// already reaped, returns at once.
+func procsReap(waitC chan error) {
+	if waitC == nil {
+		return
+	}
+	bound, cancel := context.WithTimeout(context.Background(), procsReapBound)
+	defer cancel()
+	select {
+	case _ = <-waitC: // at a cut the error is ctx's, not Wait's
+	case <-bound.Done():
+	}
 }
 
 // readAll reads r to its end, or until it is closed, and sends what it read.
