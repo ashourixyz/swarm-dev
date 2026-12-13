@@ -2966,10 +2966,14 @@ report_start() {
 # wrapper of swarm.sh's), a builtin or a pipeline is not found, exits 127 and is never named as
 # skipped. Pass the program itself (gh, herdr, git), or `bash -c '<script>' bash <args>` with what the
 # script needs inside it: a function it calls is defined or sourced there.
+# A cut read is named only while the report's own shell ($$, which a $( ) subshell shares) is still
+# running. A TERM, HUP or INT can end that shell while a $( ) waits on a read: bash 5 runs the EXIT
+# trap (report_cleanup) and exits at once, and the subshell would make the skip file afresh at the
+# deadline, with nothing left to remove it. macOS's bash 3.2 waits for the $( ) first.
 report_read() {
   local name="$1" rc=0; shift
   within "@${REPORT_END:?report_read: no report_start}" "$@" || rc=$?
-  (( rc != 142 )) || [[ -z "${REPORT_SKIP_FILE:-}" ]] || echo "${name}" >> "${REPORT_SKIP_FILE}"
+  (( rc != 142 )) || [[ -z "${REPORT_SKIP_FILE:-}" ]] || ! kill -0 "$$" 2>/dev/null || echo "${name}" >> "${REPORT_SKIP_FILE}"
   return "${rc}"
 }
 
