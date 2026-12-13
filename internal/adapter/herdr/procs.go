@@ -57,24 +57,26 @@ func run(ctx context.Context, cmd *exec.Cmd) (stdout, stderr []byte, err error) 
 		case err = <-waitC:
 			waitC = nil
 		case <-ctx.Done():
-			procsReap(waitC) // exec kills the program; the deferred closes end the reads
+			_ = procsReap(waitC) // at a cut the error is ctx's; the deferred closes end the reads
 			return nil, nil, ctx.Err()
 		}
 	}
 	return stdout, stderr, err
 }
 
-// procsReap waits for waitC, run's cmd.Wait, for at most procsReapBound. A nil waitC, a program
-// already reaped, returns at once.
-func procsReap(waitC chan error) {
+// procsReap waits for waitC, run's cmd.Wait, for at most procsReapBound, and gives Wait's error. A
+// nil waitC, a program already reaped, returns nil at once, and so does a bound that passes first.
+func procsReap(waitC chan error) error {
 	if waitC == nil {
-		return
+		return nil
 	}
 	bound, cancel := context.WithTimeout(context.Background(), procsReapBound)
 	defer cancel()
 	select {
-	case _ = <-waitC: // at a cut the error is ctx's, not Wait's
+	case err := <-waitC:
+		return err
 	case <-bound.Done():
+		return nil
 	}
 }
 
