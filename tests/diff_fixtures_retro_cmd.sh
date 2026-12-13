@@ -82,8 +82,10 @@ fx_retro_dies() {
 # rc_bin — the tree's binary, as its swarm.sh finds it under diff_run.sh, which passes make test's
 # SWARMDEV_BIN on only for a tree with no .git (PASS_BIN): that one, else the one binary_path builds
 # from the tree. A plugin copy holds no binary, so the fixture hands it this one.
+# A tree with no bin/lib/binary.sh (v0.31.2, the stage run's) has no binary: it prints nothing.
 rc_bin() {
   local drop=()
+  [[ -f "${TREE}/bin/lib/binary.sh" ]] || return 0
   [[ ! -e "${TREE}/.git" ]] || drop=(-u SWARMDEV_BIN)
   # shellcheck disable=SC2016 # the inner bash expands $1
   env ${drop[@]+"${drop[@]}"} bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}"

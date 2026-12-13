@@ -117,7 +117,9 @@ fx_grants_foreign_github() { grants_listed o/r .github/workflows/ci.yml; }
 
 # grants_tree_bin — the swarm binary the tree's swarm.sh runs: binary_path's answer, which builds it in
 # a git checkout, with SWARMDEV_BIN dropped there, as diff_run.sh passes it only to a tree with no .git.
+# A tree with no bin/lib/binary.sh (v0.31.2, the stage run's) has no binary: it prints nothing.
 grants_tree_bin() (
+  [[ -f "${TREE}/bin/lib/binary.sh" ]] || return 0
   [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN
   # shellcheck source=bin/lib/binary.sh disable=SC1091 # the tree under test's copy
   . "${TREE}/bin/lib/binary.sh"
