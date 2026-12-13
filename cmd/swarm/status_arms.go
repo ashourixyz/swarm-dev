@@ -7,16 +7,18 @@ package main
 // status_report reads the bash functions' output. Each kind runs in one bash start.
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 // The arm's kinds status reads.
 const (
-	statusArmsPaneCheckKind = "pane-check"
-	statusArmsBuilderKind   = "builder-state"
-	statusArmsUpgradeKind   = "upgrade-status"
+	statusArmsAgentsKind  = "status-agents"
+	statusArmsBuilderKind = "builder-state"
 )
 
 // The records' keys.
@@ -53,33 +55,61 @@ func statusArmsRunner(c *call, agents, end, skip string) nextArmsRunner {
 	}
 }
 
-// statusArmsPaneCheck is the pane-check kind: pane_check on each pane, in one bash start, as
-// status_report runs it on this project's panes. pane_check keeps each pane's file under .swarm/panes
-// and logs a stop it finds; status reads neither here. An error says the run failed, or did not get
+// statusArmsAgents is the status-agents kind's answer: claude agents' listing, its lines joined as $( )
+// would take them ("" when the read failed or the deadline cut it), and the lines upgrade_status
+// prints, blank ones too.
+type statusArmsAgents struct {
+	Claude  string
+	Upgrade []string
+}
+
+// statusArmsAgentsRead is the status-agents kind: in one bash start, claude agents' listing, then
+// pane_check on each pane, as status_report runs it on this project's panes, then upgrade_status over
+// herdr's one list and that listing. A claude read that fails, or that the report's deadline cuts,
+// gives no listing: the bash's claude wrapper names a cut one in the skip file. pane_check keeps each
+// pane's file under .swarm/panes and logs a stop it finds; status reads neither here. No upgrade lines
+// is no upgrade running and no agent on an old version, or an _old-version run that failed:
+// upgrade_status drops its failure, as status does. An error says the run failed, or did not get
 // through every pane.
-func statusArmsPaneCheck(run nextArmsRunner, panes []statusArmsPane) error {
-	if len(panes) == 0 {
-		return nil
-	}
-	args := []string{statusArmsPaneCheckKind}
-	names := make([]string, 0, len(panes))
+func statusArmsAgentsRead(run nextArmsRunner, panes []statusArmsPane) (statusArmsAgents, error) {
+	args := []string{statusArmsAgentsKind}
 	for _, p := range panes {
 		args = append(args, p.Name, p.Pane)
-		names = append(names, p.Name)
 	}
 	recs, err := nextArmsRead(run, args...)
 	if err != nil {
-		return err
+		return statusArmsAgents{}, err
 	}
-	for i, r := range recs {
-		if r.key != statusArmsChecked || i >= len(names) || r.value != names[i] {
-			return nextArmsUnknown(statusArmsPaneCheckKind, r)
+	var claude []string
+	i := 0
+	for ; i < len(recs) && recs[i].key == nextArmsClaude; i++ {
+		claude = append(claude, recs[i].value)
+	}
+	if i == len(recs) || recs[i].key != nextArmsClaudeExit {
+		return statusArmsAgents{}, errors.New("_next-reads " + statusArmsAgentsKind + " printed no exit for claude_agents")
+	}
+	code, err := strconv.Atoi(recs[i].value)
+	if err != nil {
+		return statusArmsAgents{}, fmt.Errorf("_next-reads %s printed a bad claude exit %q", statusArmsAgentsKind, recs[i].value)
+	}
+	var got statusArmsAgents
+	if code == 0 {
+		got.Claude = strings.Join(claude, "\n")
+	}
+	i++
+	for _, p := range panes {
+		if i == len(recs) || recs[i].key != statusArmsChecked || recs[i].value != p.Name {
+			return statusArmsAgents{}, fmt.Errorf("_next-reads %s did not check %s's pane", statusArmsAgentsKind, p.Name)
 		}
+		i++
 	}
-	if len(recs) != len(names) {
-		return fmt.Errorf("_next-reads %s checked %d of %d panes", statusArmsPaneCheckKind, len(recs), len(names))
+	for _, r := range recs[i:] {
+		if r.key != statusArmsUpgrade {
+			return statusArmsAgents{}, nextArmsUnknown(statusArmsAgentsKind, r)
+		}
+		got.Upgrade = append(got.Upgrade, r.value)
 	}
-	return nil
+	return got, nil
 }
 
 // statusArmsBuilderState is the builder-state kind: builder_state for each slug, open, none or
@@ -95,27 +125,4 @@ func statusArmsBuilderState(run nextArmsRunner, slugs []string) ([]string, error
 		}
 	}
 	return out, nil
-}
-
-// statusArmsUpgradeStatus is the upgrade-status kind: the lines upgrade_status prints, blank ones too,
-// over herdr's one list and the claude agents listing in the file sessions names ("" for none, which
-// reads as a failed claude call). No lines is no upgrade running and no agent on an old version, or an
-// _old-version run that failed: upgrade_status drops its failure, as status does.
-func statusArmsUpgradeStatus(run nextArmsRunner, sessions string) ([]string, error) {
-	args := []string{statusArmsUpgradeKind}
-	if sessions != "" {
-		args = append(args, sessions)
-	}
-	recs, err := nextArmsRead(run, args...)
-	if err != nil {
-		return nil, err
-	}
-	lines := make([]string, 0, len(recs))
-	for _, r := range recs {
-		if r.key != statusArmsUpgrade {
-			return nil, nextArmsUnknown(statusArmsUpgradeKind, r)
-		}
-		lines = append(lines, r.value)
-	}
-	return lines, nil
 }
