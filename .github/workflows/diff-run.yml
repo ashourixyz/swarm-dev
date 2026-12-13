@@ -4,8 +4,8 @@ name: Differential run
 # the head's own stories and its unmerged stacked parents (--base), then the merge fixtures ten
 # times, head against head (--times 10).
 # No push trigger, so it is no part of main's CI check (bin/lib/merge.sh's ci_gate main reads the
-# workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from v0.31.2, for
-# the stage's exit.
+# workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from the tag its
+# from input names, for the stage's exit.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -14,8 +14,13 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "The stage number <n>, such as 1: the allow lists scripts/allow/stage-1/ through stage-<n>/ apply, from v0.31.2"
+        description: "The stage number <n>, such as 1: the allow lists scripts/allow/stage-1/ through stage-<n>/ apply, from the from tag"
         required: true
+        type: string
+      from:
+        description: "The tag tree a starts from, such as v0.45.0 (the tag stable is on): an entry that tag already holds is skipped"
+        required: false
+        default: v0.31.2
         type: string
 
 # Least-privilege default: every job only reads the repo.
@@ -43,7 +48,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the gate diffs against the PR's base, and the base and v0.31.2 trees are worktrees
+          fetch-depth: 0 # the gate diffs against the PR's base, and the base and tag trees are worktrees
           persist-credentials: false
       # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
       - name: Set up Go from go.mod
@@ -103,13 +108,11 @@ jobs:
       checks: read          # the gate reads main's check runs for a release PR
       statuses: read        # and its commit statuses
       pull-requests: read   # a merge group's PRs, by head branch
-    env:
-      SWARM_TAG: v0.31.2    # the tree a dispatch's stage runs from
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the gate diffs against the PR's base, and the base and v0.31.2 trees are worktrees
+          fetch-depth: 0 # the gate diffs against the PR's base, and the base and tag trees are worktrees
           persist-credentials: false
       # Before the gate: the base's copy of board-only.sh may build and run the swarm binary, which needs Go.
       - name: Set up Go from go.mod
@@ -134,12 +137,14 @@ jobs:
           [[ ${#names[@]} -gt 0 ]] || { echo "tests/diff_fixtures_merge.sh defines no fx_ fixture" >&2; exit 1; }
           git worktree add --detach "${RUNNER_TEMP}/head" HEAD
           bash tests/diff_run.sh --times 10 "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}/head" "${names[@]}"
-      - name: Run one stage's allow lists from v0.31.2
+      - name: Run one stage's allow lists from the from tag
         if: steps.gate.outputs.board_only != 'true' && github.event_name == 'workflow_dispatch'
         env:
           STAGE: ${{ inputs.stage }}
+          FROM: ${{ inputs.from }}
         run: |
-          git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${SWARM_TAG}"
+          [[ "${FROM}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "diff-run: from '${FROM}' is not a tag name such as v0.45.0"; exit 1; }
+          git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${FROM}"
           bash tests/diff_run.sh --stage "${STAGE}" "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
 
   # The one result: green only when every job above passed (or skipped its steps). Named diff-run, as

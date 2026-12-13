@@ -136,6 +136,27 @@ A symbolic link cannot be changed by a hunk.
 
 `tests/diff_allow_test.sh` parses every entry file on disk, so a malformed one fails CI.
 
+## The stage run
+
+When a stage exits, the lead runs the `diff-run` workflow by hand with two inputs:
+
+- `stage`: the stage number `<n>`, so `stage-1/` through `stage-<n>/` apply.
+- `from`: the tag tree a starts from, such as `v0.45.0`, the tag `stable` is on (`git ls-remote origin stable`).
+  It defaults to `v0.31.2`.
+  A value that is not a tag name, `v<x>.<y>.<z>`, fails the job with a line naming it.
+
+The job runs this, with the tag checked out as tree a:
+
+```bash
+bash tests/diff_run.sh --stage <n> <tag-tree> <new-tree>
+```
+
+An entry whose PR merged before the tag is a change the tag's output already has.
+So the run skips each entry whose `scripts/allow/stage-<n>/<slug>.md` the tag's checkout also holds.
+A skipped entry is neither applied nor counted.
+The run's summary names the skipped entries on one line, `skipped (in tree a): <slug> <slug> ...`, or says none were.
+`--only` applies its one entry whatever tree a holds.
+
 ## On each PR
 
 The `diff-run` CI job runs the PR's base against its head:

@@ -20,7 +20,8 @@
 #   --keep <dir>       also write each run's streams, as compared, to <dir>/<fixture>/<a|b>/<stream>
 #                      (<a|b>.<n> for run <n> past the first)
 #   --stage <n>        apply the allow lists scripts/allow/stage-1/ through stage-<n>/ to a's streams
-#                      first, so only a difference no entry's hunk covers is red
+#                      first, so only a difference no entry's hunk covers is red; without --only, an
+#                      entry whose file <tree-a> holds too is a change a has already, so it is skipped
 #   --only <slug>      apply that one story's entry alone (from any stage, or up to --stage's), to
 #                      check it against the story's own merge commit
 #   --base             tree-a is a PR's base and tree-b its head: apply only the entries of the stories
@@ -190,7 +191,7 @@ PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJ
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-usage() { sed -n '6,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "diff_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -262,6 +263,8 @@ if [[ -n "${BASE}" ]]; then
 elif [[ ${#BRANCHES[@]} -gt 0 ]]; then bad "--branch goes with --base"; fi
 [[ ${#allow[@]} -eq 0 ]] || python3 "${HERE}/diff_allow.py" check "${ALLOW_DIR}" "${allow[@]}" > /dev/null || exit 2
 [[ -z "${DRAFT}" ]] || allow+=(--draft)
+# A stage run starts from a tag that may hold some of the entries: their changes are in a already.
+[[ -z "${STAGE}" || -n "${ONLY}" ]] || allow+=(--tree-a "${TREE_A}")
 
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # marked <mark> — the pid of each process whose environment holds DIFF_RUN_MARK=<mark>, a run's

@@ -5,6 +5,8 @@ their hunks to the old tree's streams and compare the result with the new tree's
   python3 tests/diff_allow.py check <allow-dir> [--stage N] [--only <slug>]
   python3 tests/diff_allow.py compare <allow-dir> <work> [--stage N] [--only <slug>] [--draft]
           [--red <fixture>]... -- <fixture>...
+  python3 tests/diff_allow.py compare <allow-dir> <work> --stage N --tree-a <dir> [--draft]
+          [--red <fixture>]... -- <fixture>...
   python3 tests/diff_allow.py compare <allow-dir> <work> --base [--story <slug>]... [--draft]
           [--red <fixture>]... -- <fixture>...
 
@@ -17,7 +19,11 @@ hunk that does not apply, and same <fixture> for a fixture that is not red (--re
 already found red). The files stream is split: files is its list of written and deleted paths, and
 file:<path> the content of one written file. scripts/allow/README.md gives the entry format.
 --base applies the entries of the --story slugs alone, from every stage, and a slug with no entry is
-no error: a story that changes no output has none. check parses every entry with it, so a malformed
+no error: a story that changes no output has none.
+--tree-a, with --stage, names the old tree's checkout: an entry whose path under the allow dir's
+checkout (scripts/allow/stage-<n>/<slug>.md) is a file in that tree too is a change the old tree
+already has, so it is skipped, neither applied nor counted, and the summary's skipped (in tree a):
+line names it. check parses every entry with it, so a malformed
 one is an error whichever applies. An out/ directory compare cannot find is an error, never an empty
 run. A background step's calls, which diff_run.sh leaves in step.<k> with the step's label on line
 <k> of steps, are the stream calls:<label>, as diff_run.sh names it.
@@ -70,6 +76,11 @@ class Entry:
     def pr_label(self):
         """The entry's PR as a line shows it: #<n>, or the branch's PR when the entry gives no pr:."""
         return f"#{self.pr}" if self.pr is not None else f"the PR of story/{self.slug}"
+
+
+def in_tree(tree_a, entry):
+    """True when tree_a holds entry's file at the path it has in the allow dir's checkout."""
+    return os.path.isfile(os.path.join(tree_a, os.path.relpath(entry.path, REL_ROOT[0])))
 
 
 def split(data):
@@ -516,7 +527,8 @@ def rel(path):
     return os.path.relpath(path, REL_ROOT[0]) if REL_ROOT[0] else path
 
 
-def summary(entries):
+def summary(entries, held):
+    """One line per entry that applied, then, with --tree-a (held not None), the entries it skipped."""
     for e in entries:
         line = f"allow {e.slug} ({e.pr_label()}, {e.kind}, stage-{e.stage}): {e.applied} of {len(e.hunks)} hunks applied"
         if e.skipped:
@@ -524,6 +536,9 @@ def summary(entries):
         if e.failed:
             line += f", {e.failed} did not apply"
         emit(line.encode())
+    if held is not None:
+        names = " ".join(e.slug for e in held) if held else "none, as tree a holds no entry these stages have"
+        emit(f"skipped (in tree a): {names}".encode())
 
 
 def main(argv):
@@ -537,6 +552,7 @@ def main(argv):
     ap.add_argument("--base", action="store_true")
     ap.add_argument("--story", action="append", default=[])
     ap.add_argument("--red", action="append", default=[])
+    ap.add_argument("--tree-a")
     ap.add_argument("fixtures", nargs="*")
     args = ap.parse_args(argv)
     allow_dir = os.path.abspath(args.allow_dir)
@@ -548,6 +564,10 @@ def main(argv):
             raise Bad("--base takes neither --stage nor --only: it applies the --story entries alone")
         if args.story and not args.base:
             raise Bad("--story goes with --base")
+        if args.tree_a is not None and (args.stage is None or args.only is not None):
+            raise Bad("--tree-a goes with --stage alone: it skips the entries the old tree already holds")
+        if args.tree_a is not None and not os.path.isdir(args.tree_a):
+            raise Bad(f"--tree-a {args.tree_a}: no such directory")
         for slug in args.story:
             if not SLUG_RE.match(slug):
                 raise Bad(f"--story takes a story slug, not {slug!r}")
@@ -564,7 +584,14 @@ def main(argv):
             # Every entry is parsed, so a malformed one is an error; the --story slugs' alone apply.
             entries = [e for e in load(allow_dir, None, None) if e.slug in stories]
             emit(base_line(allow_dir, stories, entries).encode())
-        if read and not entries:
+        held = None
+        if args.tree_a is not None:
+            held = [e for e in entries if in_tree(args.tree_a, e)]
+            entries = [e for e in entries if e not in held]
+        if held and not entries:
+            upto = "stage-1" if args.stage == 1 else f"stage-1 through stage-{args.stage}"
+            emit(f"allow: tree a holds every entry in {rel(allow_dir)}, {upto}, so none applies and every difference is red".encode())
+        elif read and not entries:
             upto = "every stage" if args.stage is None else ("stage-1" if args.stage == 1 else f"stage-1 through stage-{args.stage}")
             emit(f"allow: no entry file in {rel(allow_dir)}, {upto}, so every difference is red".encode())
         ran = set(args.fixtures)
@@ -576,7 +603,7 @@ def main(argv):
                 status = 1
             elif fx not in args.red:
                 emit(f"same {fx}".encode())
-        summary(entries)
+        summary(entries, held)
         return status
     except Bad as e:
         print(f"diff_allow: {e}", file=sys.stderr)
