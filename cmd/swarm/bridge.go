@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/clock"
 )
 
 // The bridge hands a form of a ported command that is still bash back to bin/swarm.sh. When a
@@ -39,8 +41,12 @@ func (c *call) bridge(name string, args ...string) int {
 }
 
 // swarm runs bin/swarm.sh's command name with args, its stdout to stdout, and returns its exit code, as
-// bridge does for a _ form.
+// bridge does for a _ form. A call with a context of its own (status's signal catch) runs it through
+// bridgeWithin under that context, so the context's end kills bash and all it started.
 func (c *call) swarm(stdout io.Writer, name string, args ...string) int {
+	if c.ctx != nil {
+		return c.bridgeWithin(c.ctx, stdout, name, args...)
+	}
 	if c.frame.home == "" {
 		return c.die(exitUsage, name+": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
 	}
@@ -54,18 +60,25 @@ func (c *call) swarm(stdout io.Writer, name string, args ...string) int {
 // 142 (bin/lib/merge.sh).
 const bridgeCutExit = 142
 
-// bridgeGrace is how long, once bridgeWithin has killed bash's group, it waits for bash to be
-// waited for before it gives up on it: a program that left the group can hold its output open.
+// bridgeGrace is how long, once bridgeWithin has sent bash's group TERM, it waits for the group to
+// empty and for bash to be waited for before it gives up on it: a program that left the group can hold
+// its output open.
 const bridgeGrace = time.Second
+
+// bridgePoll is how often bridgeWithin, once it has sent the group TERM, looks whether it has emptied.
+const bridgePoll = 10 * time.Millisecond
 
 // bridgeWithin runs swarm.sh's command name as swarm does, for an entry that must not wait past a
 // deadline, as _lead-stop's Stop hook must not. It is bound by ctx as within bounds a command
 // (bin/lib/merge.sh): bash starts in a process group of its own (signals.go's signalsGroupAttr), and
-// once ctx ends the whole group gets SIGKILL (signalsKillGroup), so nothing bash started runs on past
-// the deadline, even when bash itself has exited and a child of its still holds its output. Until
-// then it waits as swarm does. A ctx already done starts nothing. A run ctx cut, or never started,
-// gives bridgeCutExit and prints nothing; one that ended first gives what swarm would. A program that
-// leaves the group (setsid) is out of its reach, as it is out of within's.
+// once ctx ends the whole group gets SIGTERM (signalsTermGroup), then, once it is empty or bridgeGrace
+// has passed, SIGKILL (signalsKillGroup), so nothing bash started runs on past the deadline, even when
+// bash itself has exited and a child of its still holds its output. The TERM comes first for within:
+// its perl traps it and kills the read it started in a group of its own, which a SIGKILL of bash's
+// group would leave running. Until then it waits as swarm does. A ctx already done starts nothing. A
+// run ctx cut, or never started, gives bridgeCutExit and prints nothing; one that ended first gives what
+// swarm would. Any other program that leaves the group (setsid) is out of its reach, as it is out of
+// within's.
 func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, args ...string) int {
 	if ctx.Err() != nil {
 		return bridgeCutExit
@@ -91,9 +104,14 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	case <-ctx.Done():
 	}
 	// The group's id is bash's pid. Wait has not returned, so a child of bash still holds the group.
-	_ = signalsKillGroup(cmd.Process.Pid)
+	pgid := cmd.Process.Pid
 	grace, stop := context.WithTimeout(context.Background(), bridgeGrace)
 	defer stop()
+	_ = signalsTermGroup(pgid)
+	for !signalsGroupGone(pgid) && grace.Err() == nil {
+		clock.Sleep(bridgePoll)
+	}
+	_ = signalsKillGroup(pgid)
 	select {
 	case err := <-waited:
 		// The group was killed at the deadline, so the error says no more than that.

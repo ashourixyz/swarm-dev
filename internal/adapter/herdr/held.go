@@ -26,12 +26,17 @@ var errHeldUnknown = errors.New("lsof gave neither its held nor its not-held ans
 // the Python task_ended did, and stops once bound passes; otherwise it asks lsof, killed once bound
 // passes. The error says
 // whether it is held is not known.
-func (Runner) FileHeld(path string, bound time.Duration) (bool, error) {
-	return fileHeld(procDir, path, bound)
+func (r Runner) FileHeld(path string, bound time.Duration) (bool, error) {
+	return fileHeldUnder(r.parent(), procDir, path, bound)
 }
 
 // fileHeld is FileHeld with the /proc folder given, so a test can send it to lsof on Linux.
 func fileHeld(proc, path string, bound time.Duration) (bool, error) {
+	return fileHeldUnder(context.Background(), proc, path, bound)
+}
+
+// fileHeldUnder is fileHeld under parent: once parent ends, the scan or lsof stops as at its bound.
+func fileHeldUnder(parent context.Context, proc, path string, bound time.Duration) (bool, error) {
 	abs, err := filepath.Abs(path) // a /proc link is absolute, as os.path.realpath's answer is
 	if err != nil {
 		return false, err
@@ -47,7 +52,7 @@ func fileHeld(proc, path string, bound time.Duration) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, fmt.Errorf("%s is not a regular file", real)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	ctx, cancel := context.WithTimeout(parent, bound)
 	defer cancel()
 	if self, err := os.Stat(filepath.Join(proc, "self", "fd")); err == nil && self.IsDir() {
 		return procHolds(ctx, proc, real)

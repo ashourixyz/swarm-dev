@@ -12,8 +12,8 @@ import (
 // were done, or was not positive so herdr never started; the text is then
 // empty, as status's pane read gives on a timeout. The error is for a herdr that could not start,
 // that failed, or that bound cut short; on a failed exit the text is still what herdr printed.
-func (Runner) ReadPane(pane string, bound time.Duration) (string, bool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+func (r Runner) ReadPane(pane string, bound time.Duration) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	out, _, err := run(ctx, exec.CommandContext(ctx, "herdr", "agent", "read", pane, "--source", "recent-unwrapped"))
 	if err != nil && ctx.Err() != nil {

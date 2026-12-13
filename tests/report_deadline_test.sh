@@ -7,8 +7,8 @@
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # report_wrappers names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# Inside, from bin/lib/merge.sh: report_skipped in a $( ) subshell, report_read with no report_start,
-# and a HUP, INT or TERM to within, which end the read under it too.
+# Inside, from bin/lib/merge.sh: report_read with no deadline, and a HUP, INT or TERM to within, which
+# end the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
 # The timing checks hold on a loaded machine: a cut is never early (an alarm cannot fire before its
@@ -50,7 +50,8 @@ PROJECT_DIR="${ROOT}"
 # LIST_SLEEP s, or with LIST_SLOW set it notes itself (list) and sleeps 37 s; its pane list exits
 # PANE_LIST_EXIT; its workspace and tab lists sleep AFTER_SLEEP s first. Its agent read, with READ_SLOW
 # set, notes itself (read), prints "partial" and sleeps 60 s. claude lists no session, or with
-# CLAUDE_SLOW set sleeps 60 s. gh answers nothing. A note is "<pid> <start time>" in NOTES/<what>.
+# CLAUDE_SLOW set notes itself (claude) and sleeps 60 s. gh answers nothing. A note is
+# "<pid> <start time>" in NOTES/<what>.
 SP="${ROOT}/sproj" SB="${ROOT}/sbin" NOTES="${ROOT}/notes"
 mkdir -p "${SP}/.claude/swarm" "${SP}/docs/epics" "${SP}/docs/stories" "${SP}/.swarm/state" "${SB}" "${NOTES}"
 : > "${SP}/.claude/swarm/config"
@@ -74,8 +75,9 @@ esac
 STUB
 printf '#!/bin/sh\necho "claude $*" >> "%s/scalls.log"\n' "${ROOT}" > "${SB}/claude"
 cat >> "${SB}/claude" <<'STUB'
+note() { t="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"; echo "$$ ${t}" > "$1.tmp" && mv "$1.tmp" "$1"; }
 case "$1" in
-  agents) [ -z "${CLAUDE_SLOW:-}" ] || exec sleep 60; echo '[]' ;;
+  agents) [ -z "${CLAUDE_SLOW:-}" ] || { note "${STUB_NOTES}/claude"; exec sleep 60; }; echo '[]' ;;
   *) exit 1 ;;
 esac
 STUB
@@ -97,7 +99,7 @@ chmod +x "${SB}/herdr" "${SB}/claude" "${SB}/gh" "${SB}/ps"
 # status_bg <name> <deadline> [VAR=value...] — start swarm.sh status in the background from the
 # project, the stubs first on PATH, with SWARM_REPORT_SECONDS=<deadline> and each VAR=value; its stdout
 # in ROOT/<name>.out. STATUS_PID is its pid (the subshell execs env, which execs bash), and STATUS_T0 the
-# time just before it started: report_start comes later, so the report's deadline is after
+# time just before it started: the report starts later, so its deadline is after
 # STATUS_T0 + <deadline>.
 status_bg() {
   local name="$1" deadline="$2"; shift 2
@@ -132,8 +134,8 @@ gone() {
 # Every stub answers at once: a1, from herdr's agent list, is counted.
 status_bg quick 30; status_end
 is "a read in time: its output" "Agents: 0 need a look or are working, 1 idle or done" "$(head -n 1 "${ROOT}/quick.out")"
-is "report_start and a read in time make no skip file" "" "$(files)"
-is "a read in time: report_skipped names nothing" "" "$(grep '^skipped ' "${ROOT}/quick.out" || true)"
+is "the report's start and a read in time make no skip file" "" "$(files)"
+is "a read in time: the skipped line names nothing" "" "$(grep '^skipped ' "${ROOT}/quick.out" || true)"
 # herdr's pane list prints its list and exits 3 at once: status takes it as a failed read, not a cut one,
 # so the last line names nothing.
 status_bg own 30 PANE_LIST_EXIT=3; status_end
@@ -171,29 +173,13 @@ Waiting on you: skipped (over ${REPORT_SECONDS} s)
 Next: skipped (over ${REPORT_SECONDS} s)" "$(grep -E '^(Stacked|Waiting on you|Next)' "${ROOT}/cut.out" || true)"
 # a1's pane is read twice past the deadline's start (pane_check's read, cut, then the binary's, skipped):
 # it is named once, where it was first cut.
-is "report_skipped names each skipped read once, in order" \
+is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
-is "report_skipped leaves no file behind" "" "$(files)"
+is "the skipped line leaves no file behind" "" "$(files)"
 
-
-# --- report_skipped works in a $( ): it forgets what it printed, and a new report starts with none.
-# REPORT_SECONDS=0 skips every read at once.
-REPORT_SECONDS=0
-report_start
-report_read one true || true
-is "a skip in a report is named" "skipped (over 0 s): one" "$(report_skipped)"
-report_read two true || true
-is "a read skipped after a \$(report_skipped) is named alone" "skipped (over 0 s): two" "$(report_skipped)"
-is "a second \$(report_skipped) names nothing" "" "$(report_skipped)"
-report_read three true || true
-report_start
-report_read four true || true
-is "a new report names none of the last one's skips" "skipped (over 0 s): four" "$(report_skipped)"
-is "no skip file is left once report_skipped ran" "" "$(files)"
-
-# --- A read with no report started ends the shell it runs in rather than run unbounded.
+# --- A read with no report deadline ends the shell it runs in rather than run unbounded.
 rc=0; ( unset REPORT_END; report_read orphan true; echo "not reached" ) > "${ROOT}/orphan" 2>/dev/null || rc=$?
-is "report_read with no report_start ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
+is "report_read with no deadline ends its shell" "1|" "${rc}|$(cat "${ROOT}/orphan")"
 
 # --- A HUP, INT or TERM to within's perl KILLs the read under it, and within exits 128+N. The read
 # writes its pid, and within's perl is its parent.
@@ -229,15 +215,13 @@ is "status: a slow claude read and the reads after it are named as report_wrappe
   "$(tail -n 1 "${ROOT}/wrap.out")"
 
 # --- A TERM to status during the herdr agent list it makes itself ends it with 143, leaving no skip
-# file. The TERM reaches status alone, not the stub: within's alarm KILLs the stub at the deadline, and
-# the bash ends when that read does, its EXIT trap (report_cleanup) removing the skip file the cut read
-# made. A status that catches the TERM kills the read at once. Either way the stub is gone by the
-# deadline, and status ends within 2 s of it. The stub's note is after report_start, so the deadline is
-# at or before its start time + TERM_SECONDS.
-# The skip files are read once the stub is gone, past the deadline. macOS's bash 3.2 waits for the $( )
-# the read runs in, so the cut read names itself before the trap runs. Linux's bash 5 runs the trap and
-# exits at the TERM, and the $( ) runs on to the deadline: report_read names the cut read only while
-# status's shell runs, or that skip file would be left.
+# file. The TERM reaches swarm.sh alone, not the stub: swarm.sh sends it on to the binary
+# (bin/lib/binary.sh's binary_relay), whose catch (cmd/swarm/signals.go) cancels the read, killing the
+# stub's process group at once, removes the report's files and exits 143. So the stub is gone by the
+# deadline, and status ends within 2 s of it. The stub's note is after the report's start, so the
+# deadline is at or before its start time + TERM_SECONDS.
+# The skip files are read once the stub is gone, past the deadline: a read the TERM left running would
+# be cut there and named in a skip file with nothing left to remove it.
 TERM_SECONDS=6
 status_bg term "${TERM_SECONDS}" LIST_SLOW=1
 read -r lpid ts <<< "$(noted "${NOTES}/list")"
@@ -250,11 +234,12 @@ holds "status: a TERM during herdr's agent list ends it within 2 s of the report
 is "status: a TERM during herdr's agent list leaves no skip file" "" "$(files)"
 holds "status: the agent list's stub is gone by the report's deadline" "a < b + 1" "${tg}" "${term_by}"
 
-# --- A TERM after a read was cut: its name is in the skip file, and only status's EXIT trap removes it.
+# --- A TERM after a read was cut: its name is in the skip file, and only status's catch removes it.
 # claude's session list is cut at a 3 s deadline (on a slow machine an earlier read may be cut too),
 # then status's upgrade line, past the deadline, asks ps about the upgrade pid file's pid 1, and the
-# ps stub sleeps PS_SLOW s. (The no-agent check asks ps about it too, before any cut: that call runs.) The TERM lands there: macOS's bash 3.2 ends once ps does, Linux's bash 5 at
-# once, and each runs the trap first.
+# ps stub sleeps PS_SLOW s. (The no-agent check asks ps about it too, before any cut: that call runs.)
+# The TERM lands there: the catch kills that bash read and the ps under it, removes the skip file and
+# exits 143.
 printf '1 - %s\n' "${ROOT}/upgrade.log" > "${SP}/.swarm/upgrade.pid"
 status_bg term-cut 3 CLAUDE_SLOW=1 PS_SLOW=5
 read -r ppid _ <<< "$(noted "${NOTES}/ps")"
@@ -263,6 +248,27 @@ status_end
 rm -f "${SP}/.swarm/upgrade.pid"
 is "status: a TERM after a read was cut exits 143 and leaves no skip file" "143|yes|" \
   "${STATUS_RC}|$([[ "${ppid}" != 0 ]] && echo yes || echo no)|$(files)"
+
+# --- A TERM while a bridged bash read waits on its within: claude's session list, which the binary reads
+# through the _lead-reads arm, sleeps 60 s, well inside a 30 s deadline's own cut of it. The catch sends
+# the arm's process group a TERM first, so within's perl kills the claude it started in a group of its
+# own, and status exits 143, leaving no skip file and no claude running.
+status_bg term-bridged 30 CLAUDE_SLOW=1
+read -r cpid _ <<< "$(noted "${NOTES}/claude")"
+kill -TERM "${STATUS_PID}" 2>/dev/null || true
+status_end
+tc="$(gone "${cpid}")"
+is "status: a TERM during a bridged read exits 143 and leaves no skip file" "143|yes|" \
+  "${STATUS_RC}|$([[ "${cpid}" != 0 ]] && echo yes || echo no)|$(files)"
+holds "status: the bridged read's claude is gone within 5 s of status's end" "a < b + 5" "${tc}" "${STATUS_T9}"
+
+# --- status piped to a reader that has gone: its writes fail, and it runs on to its end and removes its
+# files. claude's session list is cut at a 3 s deadline, which makes the skip file, before status prints
+# its Agents rows. A status that died of the SIGPIPE there would leave that file behind; its exit is
+# not what this checks, so a pipeline that fails does not end the file here.
+( cd "${SP}" || exit 1 && exec env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${SB}:${PATH}" STUB_NOTES="${NOTES}" \
+    SWARM_REPORT_SECONDS=3 CLAUDE_SLOW=1 bash "${REPO}/bin/swarm.sh" status 2>/dev/null ) | true || true
+is "status piped to a reader that has gone leaves no skip file" "" "$(files)"
 
 # --- swarm.sh next, from outside, names a cut read the same way, and never one that finished in time.
 # Inside herdr, with a working conductor (conduct-e1) and its story s1 in review: next reads herdr's

@@ -14,9 +14,20 @@ import (
 
 // Runner runs the agents through herdr. With Group, Agents starts herdr in a process group of its own
 // and its bound kills that whole group, as bash's within does, so nothing herdr started (a stub's
-// sleep) runs on past it.
+// sleep) runs on past it. Ctx, when set, is the parent of each run's context: once it ends, a run in
+// flight is killed as its bound would kill it, and a run not yet started fails at once. A report's
+// signal catch (cmd/swarm/signals.go) ends it on TERM, HUP or INT. nil is context.Background().
 type Runner struct {
 	Group bool
+	Ctx   context.Context
+}
+
+// parent is r.Ctx, or context.Background() when it is nil.
+func (r Runner) parent() context.Context {
+	if r.Ctx == nil {
+		return context.Background()
+	}
+	return r.Ctx
 }
 
 var _ iface.AgentRunner = Runner{}
@@ -24,8 +35,8 @@ var _ iface.AgentRunner = Runner{}
 // Version runs herdr --version from PATH, stdin closed, and gives what it printed on stdout and
 // stderr. herdr is killed once bound passes, and its output is read for at most bound after that. The
 // error is for a herdr that could not start, that failed, or that bound cut short.
-func (Runner) Version(bound time.Duration) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+func (r Runner) Version(bound time.Duration) (string, error) {
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "herdr", "--version")
 	cmd.WaitDelay = bound
@@ -37,7 +48,7 @@ func (Runner) Version(bound time.Duration) (string, error) {
 // killed once bound passes, and its output is read for at most bound after that. The error is for a
 // herdr that could not start, that failed, or that bound cut short.
 func (r Runner) Agents(bound time.Duration) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "herdr", "agent", "list")
 	cmd.WaitDelay = bound

@@ -405,7 +405,13 @@ binary_exe() {
 # works it out only for these, on each of their runs; every other entry runs with the name unset, and
 # cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's callers
 # run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status"
+
+# BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
+# HUP and INT swarm.sh gets on to the binary (binary_relay), as the entry catches them itself: status's
+# report catch (cmd/swarm/signals.go) kills its reads, removes its files and exits 128+N. Run in the
+# foreground, a signal to swarm.sh alone ends bash and leaves the binary running, its files in place.
+BINARY_RELAY_ENTRIES="status"
 
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
@@ -425,7 +431,8 @@ BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue"
 # other, so it never passes on from a parent either. Only swarm.sh calls it: its
 # dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
 # bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
-# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names.
+# settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
+# names runs in a background job instead (binary_relay).
 binary_run() {
   local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
   bin="$(binary_exe 2>&1)" || die "${bin}"
@@ -439,29 +446,56 @@ binary_run() {
     die_file="${DIE_FILE}"
     [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
   fi
-  (
-    for n in $(compgen -e); do
-      case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
-    done
-    export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
-      SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
-      SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
-    export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
-      SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
-      SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
-      SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
-      SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
-      SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
-    unset SWARMDEV_BACKLOG_CONDUCTOR
-    [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
-    for key in ${CONFIG_KEYS}; do
-      # As `swarm.sh config` shows them.
-      case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
-      export "SWARMDEV_CFG_${key}=${!v}"
-      v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"
-    done
-    exec "${bin}" "$@"
-  )
+  if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
+  ( binary_exec "${bin}" "$@" )
+}
+
+# binary_exec <binary> <name> [args] — binary_run's frame, exported, then exec <binary> <name> [args].
+# It replaces the process it runs in, binary_run's subshell or binary_relay's background job, and reads
+# binary_run's locals (rel, die_file, fields_file, backlog, backlog_set).
+binary_exec() {
+  for n in $(compgen -e); do
+    case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
+  done
+  export SWARMDEV_HOME="${SWARM_HOME}" SWARMDEV_PROJECT="${PROJECT_DIR}" SWARMDEV_BOARD="${BOARD}" \
+    SWARMDEV_BOARD_REL="${rel}" SWARMDEV_BOARD_IN_REPO="${BOARD_IN_REPO}" \
+    SWARMDEV_DIE_FILE="${die_file}" SWARMDEV_FIELDS_FILE="${fields_file}"
+  export SWARMDEV_CLAUDE_PROJECTS="${CLAUDE_PROJECTS-}" SWARMDEV_AGENTS_LOG="${AGENTS_LOG-}" \
+    SWARMDEV_EVENTS_LOG="${EVENTS_LOG-}" SWARMDEV_SESSIONS_DIR="${SESSIONS_DIR-}" \
+    SWARMDEV_FINDINGS_LOG="${FINDINGS_LOG_NAME:+${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}}" \
+    SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
+    SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
+    SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
+  unset SWARMDEV_BACKLOG_CONDUCTOR
+  [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
+  for key in ${CONFIG_KEYS}; do
+    # As `swarm.sh config` shows them.
+    case "${key}" in board_dir) v=BOARD ;; repos_dir) v=REPOS_DIR ;; *) v="CFG_${key}" ;; esac
+    export "SWARMDEV_CFG_${key}=${!v}"
+    v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"
+  done
+  exec "$@"
+}
+
+# binary_relay <binary> <name> [args] — binary_exec in the background, stdin kept, while this shell
+# waits, each TERM, HUP or INT it gets sent on to the binary; the exit code is the binary's. A trapped
+# signal ends bash's wait at once, so it waits again while the binary runs: the exit code is then the
+# binary's own, 128+N from its catch. The three traps go back to their defaults after, as dispatch,
+# its one caller, sets none.
+binary_relay() {
+  local pid rc=0
+  binary_exec "$@" <&0 &
+  pid=$!
+  # shellcheck disable=SC2064 # the pid is fixed when each trap is set
+  trap "kill -TERM ${pid} 2>/dev/null || true" TERM
+  # shellcheck disable=SC2064
+  trap "kill -HUP ${pid} 2>/dev/null || true" HUP
+  # shellcheck disable=SC2064
+  trap "kill -INT ${pid} 2>/dev/null || true" INT
+  wait "${pid}" || rc=$?
+  while (( rc > 128 )) && kill -0 "${pid}" 2>/dev/null; do rc=0; wait "${pid}" || rc=$?; done
+  trap - TERM HUP INT
+  return "${rc}"
 }
 
 # BINARY_FETCH_TMP: the prefix of the folder binary_fetch downloads into, in the plugin root; the PID of
