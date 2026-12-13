@@ -282,9 +282,7 @@ func nextFormLinesRun(w *nextWire, _ []string) int {
 	if err != nil {
 		return w.c.die(1, "_next-form next-lines: reading the no-agent lines: "+err.Error())
 	}
-	given := nextLines(string(in))
-	w.given = &given
-	lines, err := next.Lines(next.LinesDeps{Step: w.reportStep, Holds: w.holdLines})
+	lines, err := w.linesGiven(nextLines(string(in)))
 	w.flush()
 	if code := w.nextFormPrint(lines, 0); code != 0 || err == nil {
 		return code
