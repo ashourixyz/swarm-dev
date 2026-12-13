@@ -13,7 +13,10 @@
 # scripts/allow/ parses, and a malformed one, or a stray file, added on a copy is red. (6) --draft's
 # hunks, pasted into an entry, cover every difference they print: a changed, an inserted and a
 # removed line, a line that gains or keeps no newline, an exit code, a new, an empty, a changed and a deleted file,
-# a gh call, and status's own run with an extra gh call that swarm.sh's gh-shim logs.
+# a gh call, and status's own run with an extra gh call that swarm.sh's gh-shim logs. (7) A --stage
+# run skips an entry whose file tree a holds too: of two entries, tree a holding one, the other
+# applies, the held one is neither applied nor red, and the summary's skipped (in tree a): line names
+# it; with tree a holding neither, both apply.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -32,14 +35,15 @@ fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1)); }
 
-# Two copies of what the fixtures run. a's checkout holds the harness that runs, so its
-# scripts/allow/ is the list read; b's is never read.
-A="${ROOT}/a" B="${ROOT}/b"
-for t in "${A}" "${B}"; do
+# Two copies of what the fixtures run, and a third, h, that holds the harness that runs, so its
+# scripts/allow/ is the list read. a's and b's are never read, and a holds no entry until (7) puts
+# one there.
+A="${ROOT}/a" B="${ROOT}/b" H="${ROOT}/h"
+for t in "${A}" "${B}" "${H}"; do
   mkdir -p "${t}/tests"
   (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
-cat > "${A}/tests/diff_fixtures_probe.sh" <<'FX'
+cat > "${H}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash disable=SC2034
 fx_probe() { FX_CMD=(bash "${TREE}/probe.sh"); }
 fx_probe2() { FX_CMD=(bash "${TREE}/probe2.sh"); }
@@ -48,11 +52,11 @@ for t in "${A}" "${B}"; do printf 'echo same\n' > "${t}/probe2.sh"; done
 # probe <a's script> <b's script> — what fx_probe runs in each tree.
 probe() { printf '%s\n' "$1" > "${A}/probe.sh"; printf '%s\n' "$2" > "${B}/probe.sh"; }
 
-# run <rc> [diff_run args...] — run a's diff_run.sh on a and b, its output in ${ROOT}/out, and check
+# run <rc> [diff_run args...] — run h's diff_run.sh on a and b, its output in ${ROOT}/out, and check
 # its exit.
 run() {
   local want="$1" rc=0; shift
-  bash "${A}/tests/diff_run.sh" "$@" > "${ROOT}/out" 2>&1 &
+  bash "${H}/tests/diff_run.sh" "$@" > "${ROOT}/out" 2>&1 &
   DR_PID=$!; wait "${DR_PID}" || rc=$?; DR_PID=""
   [[ ${rc} == "${want}" ]] || { echo "exit ${rc}, not ${want}"; return 1; }
 }
@@ -65,12 +69,12 @@ expect() {
   else ok "${name}"; fi
 }
 
-# entry <stage> <slug> <pr> <body> — write a's scripts/allow/stage-<stage>/<slug>.md, kind stage.
+# entry <stage> <slug> <pr> <body> — write h's scripts/allow/stage-<stage>/<slug>.md, kind stage.
 entry() {
-  mkdir -p "${A}/scripts/allow/stage-$1"
-  printf -- '---\nstory: %s\npr: %s\nkind: stage\n---\n\n# %s\n\n%s\n' "$2" "$3" "$2" "$4" > "${A}/scripts/allow/stage-$1/$2.md"
+  mkdir -p "${H}/scripts/allow/stage-$1"
+  printf -- '---\nstory: %s\npr: %s\nkind: stage\n---\n\n# %s\n\n%s\n' "$2" "$3" "$2" "$4" > "${H}/scripts/allow/stage-$1/$2.md"
 }
-clear_allow() { rm -rf "${A}/scripts/allow"; }
+clear_allow() { rm -rf "${H}/scripts/allow" "${A}/scripts/allow"; }
 FENCE='```'
 # hunk <fixture> <stream> <line>... — a ## heading and one fenced hunk of those lines.
 hunk() { local h="## $1 $2"; shift 2; printf '%s\n\n%s\n' "${h}" "${FENCE}diff"; printf '%s\n' "$@"; printf '%s\n' "${FENCE}"; }
@@ -135,12 +139,12 @@ expect "with no git, entries apply by PR number" 0 "same probe" --stage 1 "${A}"
 # In a git checkout, by the commit that added each: PR 20's entry first, then PR 10's.
 clear_allow
 entry 1 aa 20 "$(hunk probe stdout -two +mid)"
-G=(git -C "${A}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false)
+G=(git -C "${H}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false)
 "${G[@]}" init -q && "${G[@]}" add scripts/allow && "${G[@]}" commit -qm 'PR 20 merged'
 entry 1 zz 10 "$(hunk probe stdout -mid +three)"
 "${G[@]}" add scripts/allow && "${G[@]}" commit -qm 'PR 10 merged'
 expect "in a git checkout, entries apply in the order they merged" 0 "same probe" --stage 1 "${A}" "${B}" probe
-rm -rf "${A}/.git"
+rm -rf "${H}/.git"
 clear_allow
 # PR 1 changes a file a's run writes; PR 2's story stops writing it.
 probe 'echo a > kept' ':'
@@ -187,6 +191,24 @@ if run 1 --draft "${A}" "${B}" probe status > "${ROOT}/why"; then
   else bad "probe compares the same once its drafted hunks apply" "no 'same probe'"; fi
 else bad "--draft names each difference" "$(cat "${ROOT}/why")"; fi
 mv "${ROOT}/swarm.sh.orig" "${B}/bin/swarm.sh"
+clear_allow
+
+# (7) Tree a is a tag that already has e1's change, and its checkout holds e1's entry file; b has e2's too.
+probe "printf 'ONE\\ntwo\\n'" "printf 'ONE\\nTWO\\n'"
+entry 1 e1 1 "$(hunk probe stdout -one +ONE)"
+entry 1 e2 2 "$(hunk probe stdout -two +TWO)"
+mkdir -p "${A}/scripts/allow/stage-1"; cp "${H}/scripts/allow/stage-1/e1.md" "${A}/scripts/allow/stage-1/"
+expect "a stage run skips the entry tree a holds and applies the other" 0 "allow e2 (#2, stage, stage-1): 1 of 1 hunks applied" --stage 1 "${A}" "${B}" probe
+if grep -qxF "skipped (in tree a): e1" "${ROOT}/out"; then ok "the summary names the entry tree a holds"
+else bad "the summary names the entry tree a holds" "no 'skipped (in tree a): e1' line"; fi
+if grep -qF "allow e1 " "${ROOT}/out"; then bad "the entry tree a holds is neither applied nor counted" "e1 has an allow line"
+else ok "the entry tree a holds is neither applied nor counted"; fi
+rm -rf "${A}/scripts/allow"
+probe "printf 'one\\ntwo\\n'" "printf 'ONE\\nTWO\\n'"
+expect "with tree a holding neither entry, both apply" 0 "allow e1 (#1, stage, stage-1): 1 of 1 hunks applied" --stage 1 "${A}" "${B}" probe
+if grep -qF "allow e2 (#2, stage, stage-1): 1 of 1 hunks applied" "${ROOT}/out" && grep -qxF "skipped (in tree a): none, as tree a holds no entry these stages have" "${ROOT}/out"; then
+  ok "e2 applies too, and the summary says tree a held none"
+else bad "e2 applies too, and the summary says tree a held none" "no e2 allow line, or no 'skipped (in tree a): none' line"; fi
 clear_allow
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

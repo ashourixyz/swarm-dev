@@ -8,7 +8,9 @@
 # gives that commit to its later steps as the step's sha output. (2) It stays there once main moves
 # again past the merge, as origin/main's own tip holds changes the checkout lacks. (3) A base branch
 # with no origin/<branch> fails the step with a line naming it, and checks nothing out. (4) speed's
-# run by hand still times the ref it names.
+# run by hand still times the ref it names. (5) diff-run's stage run by hand: a from input that is no
+# tag name fails the step with a line naming it, and checks nothing out; a tag name checks that tag
+# out as tree a.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -138,6 +140,20 @@ done
 if ! dryrun speed.yml speed workflow_dispatch '{"github.event.pull_request.base.sha": "", "github.base_ref": "", "inputs.base": "v1"}'; then bad "speed.yml: a run by hand times the ref it names" "the step failed"
 elif [[ "$(base_at)" != "${A}" ]]; then bad "speed.yml: a run by hand times the ref it names" "base $(base_at), want v1 at ${A}"
 else ok "speed.yml: a run by hand times the ref it names"; fi
+
+# (5) diff-run's stage run, with a stand-in diff_run.sh that prints what it was given.
+STEP="Run one stage's allow lists from the from tag"
+mkdir -p "${CO}/tests"; printf 'echo "diff_run $*"\n' > "${CO}/tests/diff_run.sh"
+git -C "${CO}" tag v1.2.3 "${A}"
+stage_ctx() { printf '{"inputs.stage": "2", "inputs.from": "%s"}' "$1"; }
+if dryrun diff-run.yml diff-run-repeat workflow_dispatch "$(stage_ctx 'v1.2.3; true')"; then bad "diff-run.yml: a from that is no tag name fails" "the step passed"
+elif ! grep -qF "diff-run: from 'v1.2.3; true' is not a tag name" "${ROOT}/out"; then bad "diff-run.yml: a from that is no tag name fails" "no line naming the value"
+elif [[ -e "${ROOT}/rt/tag" ]]; then bad "diff-run.yml: a from that is no tag name fails" "a tree was checked out"
+else ok "diff-run.yml: a from that is no tag name fails the step, naming it, and checks nothing out"; fi
+if ! dryrun diff-run.yml diff-run-repeat workflow_dispatch "$(stage_ctx v1.2.3)"; then bad "diff-run.yml: a stage run starts from the from tag" "the step failed"
+elif [[ "$(git -C "${ROOT}/rt/tag" rev-parse HEAD 2> /dev/null)" != "${A}" ]]; then bad "diff-run.yml: a stage run starts from the from tag" "tree a is not v1.2.3 at ${A}"
+elif ! grep -qF "diff_run --stage 2 ${ROOT}/rt/tag" "${ROOT}/out"; then bad "diff-run.yml: a stage run starts from the from tag" "diff_run.sh was not given --stage 2 and that tree"
+else ok "diff-run.yml: a stage run checks the from tag out as tree a"; fi
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
