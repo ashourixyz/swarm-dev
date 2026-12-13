@@ -3148,18 +3148,25 @@ own_target() {
   echo "${pane}"
 }
 
+# WHERE_HERDR_WAIT: seconds each of where's herdr reads may take, as tell's pane reads get (TELL_HERDR_WAIT),
+# so a herdr that never answers fails where rather than holding it. SWARM_WHERE_HERDR_WAIT, a
+# whole number of seconds at least 1, sets it for tests.
+WHERE_HERDR_WAIT=10
+[[ ! "${SWARM_WHERE_HERDR_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || WHERE_HERDR_WAIT="${SWARM_WHERE_HERDR_WAIT}"
+
 # agent_where <agent> — agent_where_in over herdr's lists, each read once: the agent list first, so
 # an unknown agent fails with no other read, then the pane, workspace and tab lists (every workspace's
 # tabs). A list herdr does not give past the first leaves the workspace label - and the tab its record's
 # name, with its tab id when herdr's pane or agent list gave one: the agent list already gave the pane. Fails, printing why, when herdr gives no agent list or
-# lists no such agent in this project's panes.
+# lists no such agent in this project's panes. Each read gets WHERE_HERDR_WAIT seconds (within): a cut
+# agent list fails as a failed one does, and a cut pane, workspace or tab list reads as one herdr did not give.
 agent_where() {
   local agents out panes workspaces tabs
-  agents="$(herdr agent list 2>/dev/null)" || { echo "herdr gave no agent list"; return 1; }
+  agents="$(within "${WHERE_HERDR_WAIT}" herdr agent list </dev/null 2>/dev/null)" || { echo "herdr gave no agent list"; return 1; }
   out="$(agent_where_in "$1" "${agents}" "" "" "")" || { echo "${out}"; return 1; }
-  panes="$(herdr pane list 2>/dev/null)" || panes=""
-  workspaces="$(herdr workspace list 2>/dev/null)" || workspaces=""
-  tabs="$(herdr tab list 2>/dev/null)" || tabs=""
+  panes="$(within "${WHERE_HERDR_WAIT}" herdr pane list </dev/null 2>/dev/null)" || panes=""
+  workspaces="$(within "${WHERE_HERDR_WAIT}" herdr workspace list </dev/null 2>/dev/null)" || workspaces=""
+  tabs="$(within "${WHERE_HERDR_WAIT}" herdr tab list </dev/null 2>/dev/null)" || tabs=""
   agent_where_in "$1" "${agents}" "${panes}" "${workspaces}" "${tabs}"
 }
 
