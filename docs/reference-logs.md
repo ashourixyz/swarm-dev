@@ -1309,4 +1309,3 @@ When herdr gives no tab id either, the name shows alone.
 `<agent>` is a story's slug, `review-<slug>`, `conduct-<epic>` or a herdr agent name. herdr lists every project's agents, and two can share a name, so only an agent in a pane this project opened counts.
 When herdr lists no such agent there, it says so and exits 1.
 Each of its herdr reads is cut after 10 s: a cut agent list exits 1 with `herdr gave no agent list`, and a cut workspace or tab list shows as one herdr could not give.
-When it cannot read the panes this project opened from its tab records, it says so and exits 1.

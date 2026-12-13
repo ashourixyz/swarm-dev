@@ -1,0 +1,6 @@
+story c ready -
+repodir - r
+worktree c
+on c p
+pr p [{"state":"MERGED"}]
+base r main

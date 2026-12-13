@@ -1,0 +1,64 @@
+2026-10-01T00:00:00Z	stacked	p-one	lead	ok (on r3 r1; left r2: conflicts with r1 in f.txt)
+2026-10-01T00:00:00Z	story	p-one	lead	ok
+2026-10-01T00:00:00Z	stacked	p-two	lead	ok (on a; left b: conflicts with a in x.go; left c: conflicts with b in y.go z.go)
+2026-10-01T00:00:00Z	story	p-two	lead	ok
+2026-10-01T00:00:00Z	stacked	p-none	lead	ok (on r1 r2)
+2026-10-01T00:00:00Z	story	p-none	lead	ok
+2026-10-01T00:00:00Z	stacked	p-nostory	lead	ok (on r1; left r2: conflicts with r1 in f.txt)
+2026-10-01T00:00:00Z	stacked	p-nostory-empty	lead	ok (on )
+2026-10-01T00:00:00Z	stacked	p-failed	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-failed	lead	failed: no commits
+2026-10-01T00:00:00Z	stacked	p-close	lead	ok (on r1)
+2026-10-01T00:00:00Z	close	p-close	lead	ok
+2026-10-01T00:00:00Z	stacked	p-closecolon	lead	ok (on r1)
+2026-10-01T00:00:00Z	close:abandoned	p-closecolon	lead	ok
+2026-10-01T00:00:00Z	stacked	p-reset	lead	ok (on r1)
+2026-10-01T00:00:00Z	reset	p-reset	lead	ok
+2026-10-01T00:00:00Z	stacked	p-resetcolon	lead	ok (on r1)
+2026-10-01T00:00:00Z	reset:retry	p-resetcolon	lead	ok
+2026-10-01T00:00:00Z	stacked	p-close-after-ok	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-close-after-ok	lead	ok
+2026-10-01T00:00:00Z	stacked	p-close-after-ok	lead	ok (on r2; left r3: conflicts with r2 in f.txt)
+2026-10-01T00:00:00Z	close	p-close-after-ok	lead	ok
+2026-10-01T00:00:00Z	stacked	p-reset-after-ok	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-reset-after-ok	lead	ok
+2026-10-01T00:00:00Z	stacked	p-reset-after-ok	lead	ok (on r2)
+2026-10-01T00:00:00Z	reset:x	p-reset-after-ok	lead	ok
+2026-10-01T00:00:00Z	stacked	p-failed-after-ok	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-failed-after-ok	lead	ok
+2026-10-01T00:00:00Z	stacked	p-failed-after-ok	lead	ok (on r2)
+2026-10-01T00:00:00Z	story	p-failed-after-ok	lead	failed: tests
+2026-10-01T00:00:00Z	stacked	p-rebuilt	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-rebuilt	lead	ok
+2026-10-01T00:00:00Z	story	p-rebuilt	lead	ok
+2026-10-01T00:00:00Z	stacked	p-restacked	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-restacked	lead	ok
+2026-10-01T00:00:00Z	stacked	p-restacked	lead	ok (on r2 r3)
+2026-10-01T00:00:00Z	story	p-restacked	lead	ok
+2026-10-01T00:00:00Z	stacked	p-restart	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-restart	lead	failed: x
+2026-10-01T00:00:00Z	stacked	p-restart	lead	ok (on r2)
+2026-10-01T00:00:00Z	stacked	p-skipped	lead	ok (on r1)
+2026-10-01T00:00:00Z	stacked	p-skipped	lead	failed: no parent
+2026-10-01T00:00:00Z	stacked	p-skipped	lead	ok (none)
+2026-10-01T00:00:00Z	story	p-skipped	lead	ok
+2026-10-01T00:00:00Z	stacked	p-mixed	lead	ok (on r1)
+2026-10-01T00:00:00Z	close	p-other	lead	ok
+2026-10-01T00:00:00Z	story	p-other	lead	failed: x
+2026-10-01T00:00:00Z	story	p-mixed	lead	ok
+2026-10-01T00:00:00Z	stacked	p-other	lead	ok (on r9)
+2026-10-01T00:00:00Z	stacked	p-tail	lead	ok (on r1; left r2: conflicts with r1 in f.txt) ~~ round=1 why=a=b
+2026-10-01T00:00:00Z	story	p-tail	lead	ok ~~ round=2 verdict=pass
+2026-10-01T00:00:00Z	stacked	p-tail-nostory	lead	ok (on r1 r2) ~~ x=1
+2026-10-01T00:00:00Z	stacked	p-tail-failed	lead	ok (on r1) ~~ x=1
+2026-10-01T00:00:00Z	story	p-tail-failed	lead	failed: x ~~ ok=1
+2026-10-01T00:00:00Z	stacked	p-okish	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-okish	lead	okay
+2026-10-01T00:00:00Z	stacked	p-noparen	lead	ok (on r1 r2
+2026-10-01T00:00:00Z	story	p-noparen	lead	ok
+2026-10-01T00:00:00Z	stacked	p-emptyon	lead	ok (on ; left r2: conflicts with r1 in f.txt)
+2026-10-01T00:00:00Z	story	p-emptyon	lead	ok
+2026-10-01T00:00:00Z	stacked	p-nocolon	lead	ok (on r1; left r2)
+2026-10-01T00:00:00Z	story	p-nocolon	lead	ok
+2026-10-01T00:00:00Z	stacked	p-short	lead	ok (on r1)
+2026-10-01T00:00:00Z	story	p-short

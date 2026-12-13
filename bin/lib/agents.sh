@@ -3148,6 +3148,28 @@ own_target() {
   echo "${pane}"
 }
 
+# WHERE_HERDR_WAIT: seconds each of where's herdr reads may take, as tell's pane reads get (TELL_HERDR_WAIT),
+# so a herdr that never answers fails where rather than holding it. SWARM_WHERE_HERDR_WAIT, a
+# whole number of seconds at least 1, sets it for tests.
+WHERE_HERDR_WAIT=10
+[[ ! "${SWARM_WHERE_HERDR_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || WHERE_HERDR_WAIT="${SWARM_WHERE_HERDR_WAIT}"
+
+# agent_where <agent> — agent_where_in over herdr's lists, each read once: the agent list first, so
+# an unknown agent fails with no other read, then the pane, workspace and tab lists (every workspace's
+# tabs). A list herdr does not give past the first leaves the workspace label - and the tab its record's
+# name, with its tab id when herdr's pane or agent list gave one: the agent list already gave the pane. Fails, printing why, when herdr gives no agent list or
+# lists no such agent in this project's panes. Each read gets WHERE_HERDR_WAIT seconds (within): a cut
+# agent list fails as a failed one does, and a cut pane, workspace or tab list reads as one herdr did not give.
+agent_where() {
+  local agents out panes workspaces tabs
+  agents="$(within "${WHERE_HERDR_WAIT}" herdr agent list </dev/null 2>/dev/null)" || { echo "herdr gave no agent list"; return 1; }
+  out="$(agent_where_in "$1" "${agents}" "" "" "")" || { echo "${out}"; return 1; }
+  panes="$(within "${WHERE_HERDR_WAIT}" herdr pane list </dev/null 2>/dev/null)" || panes=""
+  workspaces="$(within "${WHERE_HERDR_WAIT}" herdr workspace list </dev/null 2>/dev/null)" || workspaces=""
+  tabs="$(within "${WHERE_HERDR_WAIT}" herdr tab list </dev/null 2>/dev/null)" || tabs=""
+  agent_where_in "$1" "${agents}" "${panes}" "${workspaces}" "${tabs}"
+}
+
 # swarms — every swarm herdr runs on this machine, from its workspace, pane and agent lists, each
 # read under REPORT_SECONDS (within): each workspace labelled `swarm-lead · <label>` as a project,
 # headed by <label> and the lead's dir, then its workspaces, the lead's first, each with its agents'
@@ -3269,6 +3291,21 @@ swarms_read() {
   if (( rc == 142 )); then echo "herdr's $1 list was cut after ${REPORT_SECONDS} s"; return 1; fi
   (( rc == 0 )) || { echo "herdr gave no $1 list"; return 1; }
   printf '%s' "${out}"
+}
+
+# agent_where_in <agent> <agent list> <pane list> <workspace list> <tab list> — "<pane>\t<workspace
+# label>\t<tab label>" of this project's agent called <agent> (a slug, review-<slug>, conduct-<epic> or a
+# herdr agent name, cut as agent_name cuts it), from herdr's lists as read already, so a caller that
+# looks up many agents reads each list once. Only an agent in a pane own_panes recorded counts: herdr
+# lists every project's agents, and another project's may hold the name. The binary's _agent-where entry
+# (cmd/swarm/agent_where.go) gives the labels by internal/panes' PaneWhere, over the pane's entries in
+# the pane list and the agent list, as status prints them on each agent's row: a workspace herdr gives
+# no label for, or whose list is empty or not JSON (a failed read), is -; a tab herdr gives no label for
+# is the name swarm-dev gave it, its tab record's, with the tab's id when herdr gave one, `t1 (w1:t3)`.
+# Fails, printing why, when the agent list is not JSON or names no such agent in this project's panes;
+# an agent list whose agents are no list of objects fails it with nothing printed.
+agent_where_in() {
+  SWARM_TABS="$5" binary_run _agent-where "$(agent_name "$1")" "$(own_panes)" "${STATE_DIR}" "$2" "$3" "$4"
 }
 
 # RETIRED_LOG: one line per retirement, "<pane><tab><new name><tab><old name>": the name the pane's
