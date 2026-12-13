@@ -80,10 +80,13 @@ internal/storyprs/** cmd/swarm/reader_storyprs*.go	tests/merge_rules_test.sh tes
 # roles docs/features.tsv names, restart_test.sh and outcomes_test.sh two of its bash callers, and nopy_test.sh
 # runs fx_policy_body with python3, awk, sed and perl stubbed. Its floor is the Go row's.
 internal/policy/** cmd/swarm/policy*.go	tests/roles_test.sh tests/config_test.sh tests/fallback_reviewer_test.sh tests/features_test.sh tests/restart_test.sh tests/outcomes_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# ref_in's and fetch_branch's Go (internal/base's RefIn and FetchBranch), which nothing runs yet: their own Go
-# tests, over testdata/refs/ that the bash recorded, are what tests them, and go-checks runs those. It comes before
-# the internal/base row, which would take refs.go. The Go row's tests are its floor.
-internal/base/refs*.go internal/base/testdata/refs/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ref_in's and fetch_branch's Go (internal/base's RefIn and FetchBranch) and the _ref-in and _fetch-branch
+# entries bash's two functions run: retire_fixes_ancestry_test.sh drives fix_main's fetch and ancestry reads and
+# their bound, merge_release_queue_test.sh merge --release's fetches of the base, stacked_status_test.sh and
+# stacked_test.sh status's Stacked lines, events_test.sh checks their bin/readonly/ files, and nopy_test.sh runs
+# fx_refs_body with python3, awk, sed and perl stubbed. It comes before the internal/base row, which would take
+# refs.go. The Go row's tests are its floor.
+internal/base/refs*.go internal/base/testdata/refs/** cmd/swarm/refs*.go	tests/retire_fixes_ancestry_test.sh tests/merge_release_queue_test.sh tests/stacked_status_test.sh tests/stacked_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # base_for's and repo_dir's Go (internal/base's Pick and RepoDir), the base and _base entries and _reader's
 # repo-dir form: config_test.sh runs _base on real origins, the other tests assert one of their lines (no
 # repo at, bad repo, cannot fetch) through a command that reaches repo_dir or base_for, the status and
