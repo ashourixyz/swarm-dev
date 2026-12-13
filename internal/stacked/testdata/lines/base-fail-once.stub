@@ -1,0 +1,8 @@
+story a ready -
+story b ready -
+repodir - r
+worktree a
+worktree b
+on a p
+on b p
+pr p [{"state":"MERGED"}]

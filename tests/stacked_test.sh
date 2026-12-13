@@ -109,9 +109,21 @@ parent() {
   [[ -z "${4:-}" ]] || echo "${URL}/$1" > "${ROOT}/open/story-$1"
 }
 head_of() { git -C "${ROOT}/svc" rev-parse "story/$1"; }
-# fm <slug> <key> — <key> as swarm.sh reads it: board.sh's own get_fm.
-# shellcheck source=/dev/null
-fm() { (export BOARD="${b}" PROJECT_DIR="${p}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${b}/stories/$1.md" "$2"); }
+# fm <slug> <key> — <key> as swarm.sh reads it: the value the story's board-state file holds for it
+# (an empty one clears it), unless that file has no line for it or its <key>@base: is no longer the
+# story file's value; else the story file's front matter. swarm.sh writes status, prs, held_by and
+# attempts to that file, never to the story file, so a read of the front matter alone would miss them.
+fm() {
+  local state="${p}/.swarm/board-state/stories/$1"
+  [[ -f "${state}" ]] || state=/dev/null
+  awk -v k="$2" 'function val(l, n) { l = substr(l, n + 1); sub(/^ +/, "", l); return l }
+    FILENAME == ARGV[1] { if (!h && index($0, k ":") == 1) { v = val($0, length(k) + 1); h = 1 }
+      if (!hb && index($0, k "@base:") == 1) { base = val($0, length(k) + 6); hb = 1 }
+      next }
+    /^---$/ && ++n == 2 { exit }
+    n == 1 && index($0, k ":") == 1 { t = val($0, length(k) + 1); exit }
+    END { print ((h && !(hb && t != base)) ? v : t) }' "${state}" "${b}/stories/$1.md" 2>/dev/null || true
+}
 st() { fm "$1" status; }
 # held_ready <brief> — the held-child rule, as has prints its parts: the ready line, never story, the
 # Stacked line for the same child as the one instruction (at most one builder), and the backlog
@@ -208,8 +220,10 @@ check "three parents, only the third conflicting: the second is merged in and th
 # refuses the Stacked line's merge or lets the conflicting one through, and this goes red.
 check "the stacked starts record each parent merged in, and not r2, in .swarm/stack/<slug>, an earlier build's line dropped" "story/p|story/r3 story/r1|story/r1" \
   "$(cat "${p}/.swarm/stack/child" 2>&1)|$(paste -sd ' ' - < "${p}/.swarm/stack/clash" 2>&1)|$(cat "${p}/.swarm/stack/pair" 2>&1)"
-# parents_of <child> [on|left] — merge.sh's stacked_parents over this project's events.tsv, with the
-# bin/lib files it needs sourced in swarm.sh's order (events_tail_merge_test.sh's lib does the same).
+# parents_of <child> — merge.sh's stacked_parents with no mode (every parent, merged in then left out,
+# as a handover's Merge after names them) over this project's events.tsv, with the bin/lib files it
+# needs sourced in swarm.sh's order (events_tail_merge_test.sh's lib does the same). The merged-in and
+# left-out answers are read from status's Stacked lines below.
 # shellcheck disable=SC2034 # the sourced files read these
 parents_of() {
   ( PROJECT_DIR="${p}"; SWARM_HOME="${SWARM%/bin/swarm.sh}"; BOARD="${b}"; STATE_DIR="${p}/.swarm/state"
@@ -217,11 +231,8 @@ parents_of() {
       # shellcheck source=/dev/null
       . "${SWARM_HOME}/bin/lib/${l}.sh"
     done
-    stacked_parents "$@" ) 2>/dev/null
+    stacked_parents "$1" ) 2>/dev/null
 }
-check "stacked_parents reads the stacked event with a left-out parent: every parent (a handover's Merge after), those merged in, and those left out" \
-  "r1 r2|r1|r2|r3 r1 r2|r3 r1|r2" \
-  "$(parents_of pair)|$(parents_of pair on)|$(parents_of pair left)|$(parents_of clash)|$(parents_of clash on)|$(parents_of clash left)"
 # status's Stacked lines for pair and clash (stacked_status_test.sh reads the section the same way).
 # A long report deadline: on a loaded machine a gh read past the 30-second default reads as could not check.
 stacked_for() { (export SWARM_REPORT_SECONDS=300; run status || true) | awk '/^Stacked$/ { s = 1; next } s && /^  / { sub(/^  /, ""); print; next } { s = 0 }' \
@@ -231,12 +242,30 @@ git -C "${ROOT}/svc" checkout -q story/r1; echo r1b > "${ROOT}/svc/r1b.txt"; git
 git -C "${ROOT}/svc" commit -q -m r1b; git -C "${ROOT}/svc" push -q origin story/r1; git -C "${ROOT}/svc" checkout -q main
 check "stacked_parents reads the stacked event with a left-out parent: r1 moved, so status says to merge it, and nothing for r2" \
   "pair: merge origin/story/r1"$'\n'"clash: merge origin/story/r1" "$(stacked_for | sort -r)"
+# move <parent> — one more commit on story/<parent>, pushed: its head is in no child's branch.
+move() {
+  git -C "${ROOT}/svc" checkout -q "story/$1"; echo "$1b" > "${ROOT}/svc/$1b.txt"; git -C "${ROOT}/svc" add "$1b.txt"
+  git -C "${ROOT}/svc" commit -q -m "$1b"; git -C "${ROOT}/svc" push -q origin "story/$1"; git -C "${ROOT}/svc" checkout -q main
+}
+# Every parent has moved now, r2's PR still open: a parent merged in gets its Stacked line, a left-out one none.
+move r3; move r2
+moved="$(stacked_for)"
 # r2's PR squash-merges: the stub reads it MERGED, and main gains its change.
 rm "${ROOT}/open/story-r2"; mkdir -p "${ROOT}/merged"; : > "${ROOT}/merged/story-r2"
 echo two > "${ROOT}/svc/f.txt"; git -C "${ROOT}/svc" commit -q -am "r2 (#2)"; git -C "${ROOT}/svc" push -q origin main
+merged="$(stacked_for)"
 check "once r2 merges, status says to merge origin/main in for it" \
-  "pair: merge origin/story/r1"$'\n'"pair: merge origin/main (r2 merged)"$'\n'"clash: merge origin/story/r1"$'\n'"clash: merge origin/main (r2 merged)" \
-  "$(stacked_for | sort -r)"
+  "pair: merge origin/story/r1"$'\n'"pair: merge origin/main (r2 merged)"$'\n'"clash: merge origin/story/r3"$'\n'"clash: merge origin/story/r1"$'\n'"clash: merge origin/main (r2 merged)" \
+  "$(sort -r <<< "${merged}")"
+# on_of <child> — the parents status's Stacked lines said to merge once every parent moved: those merged
+# in. left_of <child> — the parents its base line named once r2 merged: those left out, whose code
+# reaches the child only through the base (r1 and r3 have not merged). If stacked_parents' on mode also
+# returns the left-out parents, status checks r2 twice, and its base line says (r2, r2 merged).
+on_of() { sed -n "s|^$1: merge origin/story/||p" <<< "${moved}" | paste -sd ' ' -; }
+left_of() { sed -n "s|^$1: merge origin/main (\(.*\) merged)\$|\1|p" <<< "${merged}" | sed 's/, / /g'; }
+check "stacked_parents reads the stacked event with a left-out parent: every parent (a handover's Merge after), those merged in, and those left out" \
+  "r1 r2|r1|r2|r3 r1 r2|r3 r1|r2" \
+  "$(parents_of pair)|$(on_of pair)|$(left_of pair)|$(parents_of clash)|$(on_of clash)|$(left_of clash)"
 rm -r "${ROOT}/merged"
 # A parent whose history is unrelated: the merge fails with no conflicted file.
 git -C "${ROOT}/svc" checkout -q --orphan story/ux && git -C "${ROOT}/svc" rm -q -rf . && echo ux > "${ROOT}/svc/ux.txt"

@@ -1,0 +1,6 @@
+story c ready -
+story p ready -
+repodir - r
+worktree c
+on c p
+ref r origin/story/p origin/story/c 1

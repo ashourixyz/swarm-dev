@@ -27,10 +27,22 @@ STUB_SLEEP=600   # far past any bound: a status that waits out a read fails its 
 SECTION_SLEEP=3  # the one slow section's read
 BOUND=5          # seconds the report may take with that section: the 1 s deadline, the section, slack
 
-# shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads
-PROJECT_DIR="${ROOT}"
-# shellcheck source=/dev/null
-. "${REPO}/bin/lib/merge.sh"   # within, to cap a status that ignores the deadline
+# cap <seconds> <command>... — the command in a process group of its own, the group KILLed after <seconds>
+# with exit 142 (perl's alarm), else the command's own status, as status_time_limit_test.sh's cap: a
+# status that ignores the deadline fails a check rather than the file's time limit. The KILL names the
+# group, so the stubs' sleeps go with it. A HUP, INT or TERM to cap (make test stopping the file) KILLs
+# the group too, exiting 128+N: in a group of its own, status would run on after the temp root is gone.
+cap() {
+  perl -e 'my $t = shift;
+    defined(my $p = fork) or exit 127;
+    if (!$p) { setpgrp; exec @ARGV or exit 127 }
+    setpgrp $p, $p;
+    my %n = (HUP => 1, INT => 2, TERM => 15);
+    for my $s (keys %n) { $SIG{$s} = sub { kill "KILL", -$p, $p; exit 128 + $n{$s} } }
+    $SIG{ALRM} = sub { kill "KILL", -$p, $p; exit 142 };
+    alarm $t; waitpid $p, 0;
+    exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' -- "$@"
+}
 
 mkdir -p "${P}/.swarm/state" "${P}/docs/stories" "${ROOT}/bin"
 cp "${REPO}/tests/claude_stub.sh" "${ROOT}/bin/claude"
@@ -74,12 +86,12 @@ holds() {
 }
 # status <name> <deadline> <env...> — status with SWARM_REPORT_SECONDS=<deadline> and SWARM_REPORT_TIMES=1,
 # its stdout in $ROOT/<name>.out and its stderr in $ROOT/<name>.err, cut after an hour past the deadline
-# (within) so a status that waits out a stub fails a check rather than the file's time limit. Each
+# (cap) so a status that waits out a stub fails a check rather than the file's time limit. Each
 # VAR=value goes to env after the run's own, so HERDR_ENV=0 runs it outside herdr.
 status() {
   local name="$1" deadline="$2"; shift 2
   : > "${ROOT}/gh-calls"
-  (cd "${P}" && within "$((deadline + 3600))" env HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" \
+  (cd "${P}" && cap "$((deadline + 3600))" env HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${ROOT}/bin:${PATH}" \
     SWARM_REPORT_SECONDS="${deadline}" SWARM_REPORT_TIMES=1 "$@" bash "${SWARM}" status \
     > "${ROOT}/${name}.out" 2> "${ROOT}/${name}.err") || true
 }

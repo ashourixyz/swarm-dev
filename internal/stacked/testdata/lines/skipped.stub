@@ -1,0 +1,18 @@
+story done1 done -
+story inprog in-progress -
+story norepo ready nowhere
+story nowt ready -
+story noparents ready -
+story blank ready -
+repodir - r
+worktree done1
+worktree inprog
+worktree norepo
+worktree noparents
+worktree blank
+on done1 p
+on inprog p
+on norepo p
+on nowt p
+on blank  
+pr p [{"state":"CLOSED"}]

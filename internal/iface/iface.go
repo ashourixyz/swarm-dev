@@ -22,6 +22,18 @@ type AgentRunner interface {
 	// holds, killing herdr once bound passes. The error is for a herdr that could not start, that
 	// failed, or that bound cut short.
 	Agents(bound time.Duration) ([]byte, error)
+	// Panes runs herdr pane list from PATH and gives its stdout, the JSON list of every pane, killing
+	// herdr once bound passes. The error is for a herdr that could not start or that failed, and wraps
+	// context.DeadlineExceeded when bound cut it short.
+	Panes(bound time.Duration) ([]byte, error)
+	// Workspaces runs herdr workspace list from PATH and gives its stdout, the JSON list of every
+	// workspace, killing herdr once bound passes. The error is for a herdr that could not start or that
+	// failed, and wraps context.DeadlineExceeded when bound cut it short.
+	Workspaces(bound time.Duration) ([]byte, error)
+	// Tabs runs a bare herdr tab list from PATH, no workspace named, and gives its stdout, the JSON list
+	// of every tab, killing herdr once bound passes. The error is for a herdr that could not start or
+	// that failed, and wraps context.DeadlineExceeded when bound cut it short.
+	Tabs(bound time.Duration) ([]byte, error)
 	// Processes runs ps -A -o columns from PATH and gives its stdout, killing ps once bound passes.
 	// The error is for a ps that could not start, that failed, or that bound cut short.
 	Processes(columns string, bound time.Duration) (string, error)
