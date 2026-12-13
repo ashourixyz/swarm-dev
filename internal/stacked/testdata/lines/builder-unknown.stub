@@ -1,0 +1,9 @@
+story c ready -
+story p review -
+repodir - r
+worktree c
+on c p
+pr p [{"state":"OPEN"}]
+ref r origin/story/p origin/story/c 1
+herdr 1
+builder c unknown
