@@ -1282,6 +1282,7 @@ That is a story off the board, with its text or without, or on the board with st
 Its gh answer must also have no PR open and no check still running; an answer with no PR at all is kept too.
 A story on the board in any other status is read every run, since its build may not have opened its PR yet.
 A gh read that fails is never kept, and neither is a story whose text could not be read.
+Each kept line also holds the URL, merge time, merge commit and commit headlines of each of the story's merged PRs, and is empty there when none merged.
 `flow` then reads them from there instead of asking GraphQL on every run; `dataset` reads them there too, but still lists each merged story's PRs with gh itself.
 The cache is keyed by the story's newest build, so a rebuild reads gh again.
 A PR opened by hand for a kept story, with no new build, stays unseen until `flow --no-cache`.
