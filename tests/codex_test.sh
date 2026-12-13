@@ -65,11 +65,13 @@ review() {
   took=$((SECONDS - t0)); out="$(cat "${ROOT}/out")"
 }
 # finish <pid> — wait for a codex-review started in the background: rc is its exit. After REVIEW_CAP
-# seconds the stubs are KILLed. Stderr off, so the test prints no "Terminated" notice for it.
+# seconds the stubs are KILLed, and capped is yes (empty when codex-review ended by itself). Stderr
+# off, so the test prints no "Terminated" notice for it.
 finish() {
   local i
+  capped=""
   for ((i = 0; i < REVIEW_CAP * 5; i++)); do kill -0 "$1" || break; sleep 0.2; done
-  kill -0 "$1" && { pkill -KILL -f "${BIN}/" || true; }
+  kill -0 "$1" && { capped=yes; pkill -KILL -f "${BIN}/" || true; }
   rc=0; wait "$1" || rc=$?
 } 2>/dev/null
 # started — "yes" once the stub has set its TERM trap and written ready, polled for up to 10 s.
@@ -131,11 +133,17 @@ left "the timeout case"
 
 # --- One that traps TERM and sleeps on is KILLed after the grace, with whatever it started since:
 # never before the limit and the default grace (3 s, GRACE here), and with 3 s to spare after, since
-# each nap of the limit and the grace adds a little to its length.
-stub "trap 'echo TERM ignored' TERM; while :; do \"\${d}/stubsleep\" 60; done"
+# each nap of the limit and the grace adds a little to its length. The 3 s are counted from the stub's
+# start, which it writes in ms to born, as swarm.sh's own start before it is no part of the limit and
+# a loaded runner slows it. A codex that stop_codex never KILLs runs on until finish KILLs it at
+# REVIEW_CAP, which fails the check however late the stub started.
+now_ms() { perl -MTime::HiRes=time -e 'print int(time * 1000)'; }
+stub "perl -MTime::HiRes=time -e 'print int(time * 1000)' > \"\${d}/born\"; trap 'echo TERM ignored' TERM; while :; do \"\${d}/stubsleep\" 60; done"
 review
+# A stub that never wrote born counts as born at 0: ages past the bound, so the check fails.
+born="$(cat "${BIN}/born" 2>/dev/null || true)"; lived=$(( $(now_ms) - ${born:-0} ))
 check "a codex that ignores TERM is stopped after the limit plus the default grace, within 3 s more" "fails|yes|yes" \
-  "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")|$([[ ${took} -ge $((LIMIT + GRACE)) && ${took} -le $((LIMIT + GRACE + 3)) ]] && echo yes || echo "no, ${took}s")|$(gone)"
+  "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")|$([[ ${took} -ge $((LIMIT + GRACE)) && ${lived} -le $(((LIMIT + GRACE + 3) * 1000)) && -z ${capped} ]] && echo yes || echo "no, ${took}s in all, ${lived} ms from the stub's start${capped:+, KILLed by the test at REVIEW_CAP}")|$(gone)"
 check "events.tsv's codex-review line says it timed out" "main|codex skipped: timed out after 10 min" "$(last_event)"
 check "a timed-out codex-review's line says codex=skipped" "codex=skipped" "$(ended)"
 left "the TERM-trapping timeout case"

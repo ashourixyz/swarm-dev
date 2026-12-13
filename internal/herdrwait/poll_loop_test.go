@@ -19,8 +19,9 @@ import (
 // pollSlice is each slice's length here, short so that pollSlices of them run fast.
 const pollSlice = 10 * time.Millisecond
 
-// pollSlices is how many slices away the deadline of every run here is.
-const pollSlices = 30
+// pollSlices is how many slices away the deadline of every run here is: 2 s, so a run to the deadline
+// still has room for many slices on a loaded runner, where one slice has taken 250 ms.
+const pollSlices = 200
 
 // pollStall is the stall_minutes setting every run here has.
 const pollStall = 105
@@ -227,6 +228,7 @@ func pollRun(t *testing.T, l PollLoop) (time.Duration, PollEnd, error) {
 // agent list, ps, a pane read through herdr's CLI), this goes red: a quiet wait runs every slice to its
 // deadline in one call, on the socket alone, one subscription and one screen read a slice, the last too.
 func TestPollLoopQuietSlicesStartNothing(t *testing.T) {
+	t.Parallel() // it runs to the 2 s deadline, as the other runs to it do, so they share one wait
 	s := pollSetup(t)
 	h := pollHerdrWorking()
 	l := s.loop(h, time.Now())
@@ -313,6 +315,7 @@ func TestPollLoopHandsBackWhenAPassMayEnd(t *testing.T) {
 // If someone made a stale wait start, or an old pane, hand back while the builder still works, or
 // read only busy as a busy session, these go red: each is a quiet run to the deadline.
 func TestPollLoopStaysQuiet(t *testing.T) {
+	t.Parallel() // it runs to the 2 s deadline, as the other runs to it do, so they share one wait
 	old := time.Now().Add(-2 * pollStall * time.Minute)
 	cases := []struct {
 		name  string
@@ -344,6 +347,7 @@ func TestPollLoopStaysQuiet(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			s := pollSetup(t)
 			h := pollHerdrWorking()
 			l := s.loop(h, c.since)
@@ -464,6 +468,7 @@ func TestPollLoopClockTakesAChangeBack(t *testing.T) {
 // this goes red: a run to its deadline gives the change it saw, and one whose screen herdr did not
 // give gives none, so pane_check takes its own.
 func TestPollLoopSeenAtTheDeadline(t *testing.T) {
+	t.Parallel() // it runs to the 2 s deadline, as the other runs to it do, so they share one wait
 	s := pollSetup(t)
 	h := pollHerdrWorking()
 	h.screen = func(n int) string { return pollWorking + strconv.Itoa(min(n, 3)) }
@@ -510,6 +515,7 @@ const (
 // after the first slice, which then ends the wait idle. If someone read any log as a turn over, the
 // second goes red: one mid tool call stays quiet to the deadline.
 func TestPollLoopIdleWaitReadsTheLog(t *testing.T) {
+	t.Parallel() // it runs to the 2 s deadline, as the other runs to it do, so they share one wait
 	cases := []struct {
 		name, log string
 		quiet     bool
@@ -519,6 +525,7 @@ func TestPollLoopIdleWaitReadsTheLog(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			s := pollSetup(t)
 			s.write(t, "sess-poll.jsonl", c.log)
 			h := pollHerdrWorking()

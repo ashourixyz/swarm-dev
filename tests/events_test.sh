@@ -169,7 +169,12 @@ was="$(lines)"
 read -r code took <<< "$(term_pid tell s1 findings findings.md)"
 check "a TERM to the pid stops a logged command at once, with exit 143" test "${code}" -eq 143 -a "${took}" -le "${AT_ONCE}"
 check "a TERM is logged as interrupted" bash -c "tail -n +$((was + 1)) '${LOG}' | grep -E \$'^[^\t]*\ttell:findings\ts1\tw:me\tinterrupted( ~~ .*)?\$' > /dev/null"
-check "a TERM leaves no temp file" test -z "$(ls "${ROOT}/sigtmp")"
+# The TERMed tell removes its own message file in its EXIT trap, which can run after swarm.sh has
+# exited, so the folder is given 10 s to empty: a file a trap missed stays for good, and the hang
+# that would end the tell by itself lasts 37 s.
+no_temp() { [[ -z "$(ls "${ROOT}/sigtmp")" ]]; }
+until_ok 10 no_temp || true
+check "a TERM leaves no temp file" no_temp
 gone() { ! pgrep -f "sleep 37[.]$$\$" >/dev/null; }
 # 3 s, far under the 37 s the hang lasts: a sleep the TERM left running is still there, never one that
 # ended by itself.
