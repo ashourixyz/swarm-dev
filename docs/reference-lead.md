@@ -836,9 +836,11 @@ then; a start that fails with no agent running puts the note back. It reads the 
 A review agent can end its turn on a question and write neither its review file nor a stop note.
 Its conductor then counts the review as running, and nothing else names it.
 A review file older than the agent's brief, which is written as the agent starts, is an earlier round's and counts as none.
-`wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for `stall_minutes`.
+`wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for the stop grace, the `SWARM_STOP_GRACE` seconds (120 by default) that `stopped:` lines wait.
+A review agent that waits on its builder runs a background `swarm.sh wait --stall`, which counts, so one with no background task and nothing written is stuck already.
+`swarm.sh stalls` waits `stall_minutes` for the same line.
 It takes the line from the binary's `_review-idle` entry, by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
-N is `stall_minutes`, so the line reads the same each poll and wakes the lead once.
+N is the wait in whole minutes, rounded up, so the line reads the same each poll and wakes the lead once.
 A poll whose list failed keeps the `review-idle:` lines it saw last.
 The line goes once the agent writes its review file or stop note, does work again, or leaves herdr's list.
 
@@ -1396,7 +1398,8 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   A story in review counts for a re-review after a new push, which moves the passed findings file aside.
   herdr lists the review agent idle or done in this project's panes, and its last `agents.tsv` line has the `review` role, since a builder of story `review-<slug>` has the same name.
   Its session log shows no own work for `stall_minutes`, and it runs no background task that counts, such as a `wait-pr`.
-  N is `stall_minutes`, never the minutes elapsed, so `wait --lead`, which prints the same line, wakes the lead with it once.
+  N is `stall_minutes`, never the minutes elapsed, so the line reads the same on each run.
+  `wait --lead` prints the line after the stop grace in place of `stall_minutes`, with N that wait in whole minutes ([§ The lead](#the-lead)).
   The PR URL is the one on the first line of its brief, else `<PR URL>`.
 
 It prints nothing when nothing stalls, and exits 0.
@@ -1517,7 +1520,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note past its grace, told to a conductor or not (`stopped: <slug> (<the note>), exit: <exit>`)
-- a review agent idle past `stall_minutes` with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it
+- a review agent idle past the stop grace with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it after `stall_minutes`
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)

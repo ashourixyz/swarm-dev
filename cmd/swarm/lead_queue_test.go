@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // leadQueueTestArgs is a good argument list: listed, LEAD_PRS_AT, own panes, asks and starts per review,
@@ -154,6 +155,79 @@ func TestLeadQueueReviewIdle(t *testing.T) {
 	r.c.stderr = &stderr
 	if lines, code := r.reviewIdle(); code != 0 || strings.Join(lines, "\n") != strings.Join(kept, "\n") || stderr.Len() != 0 {
 		t.Errorf("an entry that fails: %q, %d, stderr %q; want %q and nothing on stderr", lines, code, stderr.String(), kept)
+	}
+}
+
+// leadQueueTestIdleBoard is a project at root whose story s1, ready, has a review brief and a review
+// agent, review-s1, that herdr lists idle in its own pane and whose session's last own work, a turn
+// ended on a question, was ago seconds before now. It returns herdr's list.
+func leadQueueTestIdleBoard(t *testing.T, root string, ago time.Duration) string {
+	t.Helper()
+	nextTestWrite(t, filepath.Join(root, "docs", "stories", "s1.md"), "---\nkind: code\nstatus: ready\n---\n")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "briefs", "review-s1.md"),
+		"Review https://github.com/o/r/pull/7, the PR of story s1, at its head abc, in this worktree.\n")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "agents.tsv"), "2026-12-09\treview\treview-s1\tclaude\topus\thigh\tsid-r\n")
+	nextTestWrite(t, filepath.Join(root, ".swarm", "state", "tab"), "w:p2 review-s1\n")
+	projects := filepath.Join(root, "projects")
+	t.Setenv(envClaudeProjects, projects)
+	at := time.Now().Add(-ago).UTC().Format(time.RFC3339)
+	nextTestWrite(t, filepath.Join(projects, "p", "sid-r.jsonl"), `{"type":"assistant","timestamp":"`+at+
+		`","message":{"model":"claude-opus","stop_reason":"end_turn","content":[{"type":"text","text":"tell me to go on"}]}}`+"\n")
+	return `{"result":{"agents":[{"name":"review-s1","pane_id":"w:p2","agent_status":"idle"}]}}`
+}
+
+// leadQueueTestIdleLine is s1's review-idle: line, with the wait in whole minutes as it names it.
+func leadQueueTestIdleLine(minutes string) string {
+	return "review-idle: s1 (review-s1 idle " + minutes + " min, no review file), exit: swarm.sh close review-s1, then swarm.sh " +
+		"review-agent s1 https://github.com/o/r/pull/7"
+}
+
+// If the lead queue's review-idle: read passed stall_minutes (30 here, its default) in place of the
+// stop grace, an agent idle 200 s would get no line under the default grace of 120 s; if it read a
+// fixed grace, SWARM_STOP_GRACE=300 would not hold that agent's line back, nor name 5 min once it is
+// idle 400 s: this goes red.
+func TestLeadQueueReviewIdleGrace(t *testing.T) {
+	root := t.TempDir()
+	list := leadQueueTestIdleBoard(t, root, 200*time.Second)
+	t.Setenv(leadPlansStopGraceEnv, "")
+	r, _ := leadQueueTestRun(t, root, "exit 1\n", list, true)
+	if lines, code := r.reviewIdle(); code != 0 || strings.Join(lines, "\n") != leadQueueTestIdleLine("2") {
+		t.Errorf("idle 200 s, the default grace: %q, %d; want %q", lines, code, leadQueueTestIdleLine("2"))
+	}
+	t.Setenv(leadPlansStopGraceEnv, "300")
+	if lines, code := r.reviewIdle(); code != 0 || len(lines) != 0 {
+		t.Errorf("idle 200 s, SWARM_STOP_GRACE=300: %q, %d; want no line", lines, code)
+	}
+	list = leadQueueTestIdleBoard(t, root, 400*time.Second)
+	r, _ = leadQueueTestRun(t, root, "exit 1\n", list, true)
+	if lines, code := r.reviewIdle(); code != 0 || strings.Join(lines, "\n") != leadQueueTestIdleLine("5") {
+		t.Errorf("idle 400 s, SWARM_STOP_GRACE=300: %q, %d; want %q", lines, code, leadQueueTestIdleLine("5"))
+	}
+}
+
+// If _review-idle took a --wait of 0 or a word, a bad grace would pass as stall_minutes; if it refused
+// the flag, the lead queue's read would fail every poll: this goes red.
+func TestReviewIdleWaitArgs(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want int64
+		ok   bool
+	}{
+		{nil, 0, true},
+		{[]string{reviewIdleWaitFlag, "120"}, 120, true},
+		{[]string{reviewIdleWaitFlag, "0"}, 0, false},
+		{[]string{reviewIdleWaitFlag, "-5"}, 0, false},
+		{[]string{reviewIdleWaitFlag, "2m"}, 0, false},
+		{[]string{reviewIdleWaitFlag}, 0, false},
+		{[]string{"--grace", "120"}, 0, false},
+	} {
+		got, err := reviewIdleWait(c.args)
+		if (err == nil) != c.ok || got != c.want {
+			t.Errorf("reviewIdleWait(%q) = %d, %v; want %d, ok %v", c.args, got, err, c.want, c.ok)
+		}
+	}
+	if got := leadQueueReviewWait(0); got != 1 {
+		t.Errorf("a stop grace of 0 waits %d s; want 1", got)
 	}
 }
 
