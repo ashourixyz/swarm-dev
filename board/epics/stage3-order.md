@@ -45,7 +45,7 @@ HLD goals 1 to 4 and § 11. Stage 3 builds merge path first, in an order the sto
 - Carriers, as the code has them. Issue 2034: merge-refuse-red-base (port-merge). Issue 2036's drop: drop-port (port-board-writers), whose Done when asserts `a plain story refused` (board/stories/drop-port.md:16). Issue 2036's `repo:` line: mainfix-go or red-log-go (port-reconcile). Issue 2035: state-drop-port (port-board-writers), contradiction 5. reconcile's crash on a rate-limited read: port-reconcile. `swarm.sh review`'s merge_costs note: review-mark-go (port-reconcile). merge's `no HLD grants merge for it` line on a protected PR (bin/lib/merge.sh:378): merge-protected-go (port-merge). Issue 2037's refusal: review-next-go (port-review-agent). Issue 2032: lead-loop has the Go half (contradiction 6).
 - In-place fixes name the port story that picks them up: net-read-go (port-merge-base), upg-hold-go (port-upgrade), brief-go and conduct-stop-rules-go (port-story), review-shared-rules-go (port-review-agent).
 - The order PR lists each clash between a port story and a file a v0.48.0 epic changes. Known ones: internal/merge/pollcache.go, internal/prqueue/review.go, tests/diff_run.sh, hooks/lead-session.sh. That epic's plan adds the story depends_on, and the port story is re-read after the v0.48.0 story merges.
-- Group 1's gates also wait on stages-and-releases' from-tag run, so no port fixture merges before it.
+- Group 1's gates also wait on stages-and-releases' from-tag run (the fixture-tag-run story), so no port fixture merges before it.
 - Carve-out (HLD:473): a port story the re-read changes is listed again. On the go, one with an open depends_on returns to `blocked`, never `ready`: a conductor asks only for `ready` (internal/next/front.go:280-289).
 - /plan-epic has no form for an epic that already has stories (HLD open question 1). The first story is a lead decision on the method and its cost.
 - Board edits go through `swarm.sh board-pr`. A plan board PR gets a codex review.
@@ -62,3 +62,14 @@ HLD goals 1 to 4 and § 11. Stage 3 builds merge path first, in an order the sto
 - Lead: finish stage2-exit only after the order PR has merged.
 - Lead: run each epic's re-read through the planning commands, and finish its gate only after the re-read PR merges. The same holds for the later epics, after this epic has left the board.
 - Lead: post each issue's re-check result, and put the draft epic file on the board in a board PR.
+
+**Decided (2026-12-13), the re-read method (order-reread-method):**
+The user chose a script pass, then an agent on what it flags: "Script, then agent", answered in the lead's session on 2026-12-13.
+For each gated epic, the lead runs a read-only script over the epic's stories first: it checks that each cited file still exists on origin/main, that each cited line range and function name still resolves, and that each `touches` file is still there.
+One read-only survey agent per epic then reads only the stories the script flags, and proposes keep, drop or re-scope for each.
+The cost cap is one survey agent per epic, plus the one codex review the re-read board PR gets.
+Two epics are re-read at once at most (the user's choice, 2026-12-13), so the machine stays near today's load.
+The lead runs the script, starts the agent, writes the re-read board PR and runs its codex review; the user gives the go on the carve-out stories that PR lists.
+A story whose bash is gone is dropped, and the PR says why.
+A story whose lines or callers moved is re-scoped to where they are now.
+A changed story the carve-out covers is listed again for the user's go, then set by step 6 of its gate.

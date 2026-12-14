@@ -64,8 +64,9 @@ func init() {
 
 // readerPRHLDRun is `_reader pr-hld <pr-url> <sha> <base>`, which merge_grant runs: the one agreed HLD
 // over the PR with its head pinned at <sha> and its base at <base> (readerPRHLDFind). It prints that
-// HLD's file and a LF, or nothing for none, and exits 0. A PR whose head or base is not the pin's prints
-// "<head> <base>", the PR's now, and a LF, and exits merge.PRHLDMovedExit (pr_hld's PR_MOVED), so
+// HLD's file and a LF, or nothing for none, and exits 0: it drops the reason Find gives for none, as
+// merge_grant reads any stdout as the HLD. A PR whose head or base is not the pin's prints "<head>
+// <base>", the PR's now, and a LF, and exits merge.PRHLDMovedExit (pr_hld's PR_MOVED), so
 // merge_grant can say which moved. Any other failure dies with exit 1 and pr_hld's die line. Any other
 // number of arguments, or a frame with no board or home, exits exitUsage with one line.
 func readerPRHLDRun(c *call, host iface.CodeHost, repo iface.Repo) int {
@@ -75,7 +76,7 @@ func readerPRHLDRun(c *call, host iface.CodeHost, repo iface.Repo) int {
 	if msg := readerPRHLDFrame(c, "_reader "+readerPRHLD); msg != "" {
 		return c.die(exitUsage, msg)
 	}
-	h, err := readerPRHLDFind(c, host, repo, c.args[0], c.args[1], c.args[2])
+	h, _, err := readerPRHLDFind(c, host, repo, c.args[0], c.args[1], c.args[2])
 	var moved *merge.PRHLDMoved
 	switch {
 	case errors.As(err, &moved):
@@ -112,13 +113,14 @@ func readerPRHLDFrame(c *call, name string) string {
 // storyprs.Stories, as pr_hld passed it to pr_stories; a story that cannot be read says why on stderr
 // and gives pr_hld's die line. For a board in the repo and a URL Find reads, the board repo's name
 // comes from git and gh (readerPRHLDBoardRepo). The plugin's repo is plugin.json's under the frame's
-// home, or "" when it cannot answer. The error is Find's: a *merge.PRHLDMoved, or a die line.
-func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, base string) (string, error) {
+// home, or "" when it cannot answer. The Held is Find's reason for none. The error is Find's: a
+// *merge.PRHLDMoved, or a die line.
+func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, base string) (string, merge.Held, error) {
 	low := strings.TrimRight(readerPRHLDLower(url), "\n")
 	stories, err := storyprs.Stories(readerHLDReader(c), low)
 	if err != nil {
 		readerStoryPRsSay(c, err)
-		return "", errors.New("grants: a story on the board cannot be read")
+		return "", merge.Held{}, errors.New("grants: a story on the board cannot be read")
 	}
 	p := merge.PRHLD{
 		Host:           host,

@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,8 @@ import (
 
 // metaRecordFile holds what bash's outcomes_report loop gave for each case of metaCases, recorded once
 // by running swarm.sh over the fixtures -outcomes-fixtures builds; the PR that added it shows the run.
+// Its meta lines and warning lines are still bash's. Its gh calls' --json and --jq and its cache lines'
+// merged field are Go's since metaFilter gained the merged columns, which bash never asked for.
 const metaRecordFile = "testdata/meta.json"
 
 // metaRootMark stands for a case's root folder in the recorded gh folders and warning lines.
@@ -573,4 +576,341 @@ func (s metaFailRead) ReadFile(path string) ([]byte, error) {
 		return nil, errMetaFault
 	}
 	return s.Store.ReadFile(path)
+}
+
+// metaKeepCase has one story of each kind the cache keeps or reads again. Each slug's want in
+// metaKeepWant is how many gh pr list --head calls a second Meta over the same rows makes for it.
+var metaKeepCase = metaCase{
+	name: "keeps",
+	builds: []string{
+		"2026-10-01 code gone-none", "2026-10-01 code no-text", "2026-10-01 code blocked-none", "2026-10-01 code blocked-state",
+		"2026-10-01 code gone-done", "2026-10-01 code ready-none", "2026-10-01 code gone-open", "2026-10-01 code gone-pending",
+		"2026-10-01 code gh-fails",
+	},
+	board: map[string]string{
+		"blocked-none":  metaTestStory("kind: code", "status: blocked"),
+		"blocked-state": metaTestStory("kind: code", "status: ready"),
+		"ready-none":    metaTestStory("kind: code", "status: ready"),
+	},
+	// swarm.sh writes a story's status to its state file, which fm reads before the front matter.
+	state: map[string]string{"blocked-state": "status: blocked\n"},
+	gone: map[string]string{
+		"gone-none":    metaTestStory("kind: code"),
+		"gone-done":    metaTestStory("kind: code"),
+		"gone-open":    metaTestStory("kind: code"),
+		"gone-pending": metaTestStory("kind: code"),
+		"gh-fails":     metaTestStory("kind: code"),
+	},
+	gh: map[string]metaAnswer{
+		"gone-none": {}, "no-text": {}, "blocked-none": {}, "blocked-state": {}, "ready-none": {},
+		"gone-done":    {out: metaPR("1", "MERGED", "0") + "\n" + metaPR("2", "CLOSED", "0") + "\n"},
+		"gone-open":    {out: metaPR("3", "CLOSED", "0") + "\n" + metaPR("4", metaOpen, "0") + "\n"},
+		"gone-pending": {out: metaPR("5", "MERGED", "1") + "\n"},
+		"gh-fails":     {out: "partial\n", exit: 1},
+	},
+}
+
+var metaKeepWant = map[string]int{
+	"gone-none": 0, "no-text": 0, "blocked-none": 0, "blocked-state": 0, "gone-done": 0,
+	"ready-none": 1, "gone-open": 1, "gone-pending": 1, "gh-fails": 1,
+}
+
+// metaKeepRows is the outcomes rows of c's builds, `<day> <slug>`, plus extra.
+func metaKeepRows(c metaCase, extra ...string) string {
+	var rows strings.Builder
+	for _, b := range append(slices.Clone(c.builds), extra...) {
+		f := strings.Fields(b)
+		rows.WriteString(f[0] + "\t" + f[2] + "\n")
+	}
+	return rows.String()
+}
+
+// metaKeepRun is one Meta over the project at p, laid out from c under root: its meta and its
+// pr list --head calls by slug.
+func metaKeepRun(t *testing.T, c metaCase, p, root, rows string, fresh bool) (string, map[string]int) {
+	t.Helper()
+	return metaKeepRunIn(t, c, metaKeepAt{p: p, root: root, rows: rows}, func(in *MetaIn) { in.Fresh = fresh })
+}
+
+// metaKeepAt is where a keep test's Meta runs: the project, the root it is laid out under, and the rows.
+type metaKeepAt struct {
+	p, root, rows string
+}
+
+// metaKeepRunIn is metaKeepRun with the cache on, Fresh off and set making any other change to Meta's
+// input.
+func metaKeepRunIn(t *testing.T, c metaCase, at metaKeepAt, set func(*MetaIn)) (string, map[string]int) {
+	t.Helper()
+	var calls []metaCall
+	var stderr bytes.Buffer
+	in := MetaIn{
+		Store: store.Files{}, Board: at.p + "/docs", ProjectDir: at.p, ReposDir: at.root,
+		Text: func(slug string) ([]byte, bool, bool) {
+			if text, ok := c.board[slug]; ok {
+				return []byte(text), true, false
+			}
+			text, ok := c.gone[slug]
+			return []byte(text), ok, false
+		},
+		Host:   func(dir string) iface.CodeHost { return metaHost{t: t, dir: dir, calls: &calls, c: c} },
+		Cache:  true,
+		Stderr: &stderr,
+	}
+	set(&in)
+	meta, err := Meta(at.rows, in)
+	if err != nil || stderr.Len() > 0 {
+		t.Fatalf("Meta: %v, stderr %q", err, stderr.String())
+	}
+	n := map[string]int{}
+	for _, call := range calls {
+		for i, a := range call.Args {
+			if a == "--head" && i+1 < len(call.Args) {
+				n[strings.TrimPrefix(call.Args[i+1], "story/")]++
+			}
+		}
+	}
+	return meta, n
+}
+
+// metaKeepSetup lays metaKeepCase out and runs Meta over it once from an empty cache, so the second
+// run each test makes reads what the first kept. It gives the project, the root and the first meta.
+func metaKeepSetup(t *testing.T) (p, root, meta string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p = metaBuild(t, metaKeepCase, metaLayout{root: root})
+	meta, _ = metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), false)
+	return p, root, meta
+}
+
+// If a story whose PRs can no longer change is read from gh again, or one whose PRs can is read from
+// the cache, this goes red: a second Meta over the same rows asks gh only for the ready story, the
+// story with an OPEN PR, the one with a check pending and the one whose gh failed. It also goes red
+// if a kept line answers otherwise than gh did, asked included: a kept story with no text has asked
+// empty, as its gh answer gave it, and one whose gh failed has it empty too.
+func TestMetaKeeps(t *testing.T) {
+	p, root, first := metaKeepSetup(t)
+	second, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), false)
+	for slug, want := range metaKeepWant {
+		if calls[slug] != want {
+			t.Errorf("second run: %d pr list --head calls for %s, want %d", calls[slug], slug, want)
+		}
+	}
+	metaCompareLines(t, second, first)
+	for _, l := range strings.Split(strings.TrimSuffix(second, "\n"), "\n") {
+		f := strings.Split(l, "\t")
+		want := metaAsked
+		if f[0] == "no-text" || f[0] == "gh-fails" { // no text; a gh that failed
+			want = ""
+		}
+		if f[5] != want {
+			t.Errorf("second run: %s has asked %q, want %q", f[0], f[5], want)
+		}
+	}
+}
+
+// If a kept line is read after the story's newest build changed, this goes red: a new builder row for
+// a kept story makes its key new, so the second run asks gh for it again.
+func TestMetaKeepsNewBuild(t *testing.T) {
+	p, root, _ := metaKeepSetup(t)
+	_, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase, "2026-10-02 code gone-done"), false)
+	if calls["gone-done"] != 1 {
+		t.Errorf("after a new build: %d pr list --head calls for gone-done, want 1", calls["gone-done"])
+	}
+}
+
+// If flow --no-cache (Fresh) reads a kept line, or does not write what gh answers over it, this goes
+// red: the call is made for every story, and a line made stale by hand is rewritten with gh's answer.
+func TestMetaKeepsFresh(t *testing.T) {
+	p, root, first := metaKeepSetup(t)
+	cache := p + metaCacheName
+	b, err := os.ReadFile(cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := string(b)
+	stale := strings.Replace(kept, "gone-done\t2026-10-01/1\thttps://", "gone-done\t2026-10-01/1\tstale https://", 1)
+	if stale == kept {
+		t.Fatalf("the cache %q has no gone-done line to make stale", kept)
+	}
+	metaWriteFile(t, cache, stale)
+	second, calls := metaKeepRun(t, metaKeepCase, p, root, metaKeepRows(metaKeepCase), true)
+	for slug := range metaKeepWant {
+		if calls[slug] != 1 {
+			t.Errorf("with Fresh: %d pr list --head calls for %s, want 1", calls[slug], slug)
+		}
+	}
+	metaCompareLines(t, second, first)
+	if b, err = os.ReadFile(cache); err != nil || !strings.Contains(string(b), "gone-done\t2026-10-01/1\thttps://") || strings.Contains(string(b), "stale") {
+		t.Errorf("with Fresh: cache %q (%v), want gone-done's line rewritten from gh", b, err)
+	}
+}
+
+// metaMergedPR is one line of gh's answer with the merged columns after the pending count: the merge
+// commit's oid and the commits' headlines.
+func metaMergedPR(n, state, oid, heads string) string {
+	return metaPR(n, state, "0") + "\t" + oid + "\t" + heads
+}
+
+// metaMergedHeads is a headline list holding backslashes: two before a t and an n, as gh's @tsv gives
+// one backslash of a headline, and one before a t. A cache that does not escape them gives back one
+// backslash for two, or a tab.
+const metaMergedHeads = `fix C:\\temp\\new` + "\x01" + `second \to`
+
+// metaMergedCase has one story with two MERGED PRs around a CLOSED one, one whose only PR is CLOSED,
+// and one whose headlines hold backslashes. All are off the board and settled, so the cache keeps them.
+var metaMergedCase = metaCase{
+	name:   "merged",
+	builds: []string{"2026-10-01 code two-merged", "2026-10-01 code none-merged", "2026-10-01 code backslash"},
+	gone: map[string]string{
+		"two-merged":  metaTestStory("kind: code"),
+		"none-merged": metaTestStory("kind: code"),
+		"backslash":   metaTestStory("kind: code"),
+	},
+	gh: map[string]metaAnswer{
+		"two-merged": {out: metaMergedPR("1", "MERGED", "aaa", "first\x01second") + "\n" +
+			metaMergedPR("2", "CLOSED", "", "closed") + "\n" + metaMergedPR("3", "MERGED", "ccc", "third") + "\n"},
+		"none-merged": {out: metaMergedPR("4", "CLOSED", "", "closed") + "\n"},
+		"backslash":   {out: metaMergedPR("5", "MERGED", "eee", metaMergedHeads) + "\n"},
+	},
+}
+
+// metaMergedWant is the merged lines each story of metaMergedCase hands to Merged.
+var metaMergedWant = map[string]string{
+	"two-merged": "https://github.com/o/r/pull/1\t2026-10-02T10:00:00Z\taaa\tfirst\x01second\n" +
+		"https://github.com/o/r/pull/3\t2026-10-02T10:00:00Z\tccc\tthird",
+	"none-merged": "",
+	"backslash":   "https://github.com/o/r/pull/5\t2026-10-02T10:00:00Z\teee\t" + metaMergedHeads,
+}
+
+// metaMergedRun is one Meta over metaMergedCase at at, with Merged set when tell is true: its meta,
+// its pr list --head calls by slug, and the lines each story handed to Merged, one entry per call.
+func metaMergedRun(t *testing.T, at metaKeepAt, tell bool) (string, map[string]int, map[string][]string) {
+	t.Helper()
+	got := map[string][]string{}
+	meta, calls := metaKeepRunIn(t, metaMergedCase, at, func(in *MetaIn) {
+		if tell {
+			in.Merged = func(slug, lines string) { got[slug] = append(got[slug], lines) }
+		}
+	})
+	return meta, calls, got
+}
+
+// metaMergedCheck fails unless each story of metaMergedCase handed Merged its want lines once.
+func metaMergedCheck(t *testing.T, run string, got map[string][]string) {
+	t.Helper()
+	for slug, want := range metaMergedWant {
+		if len(got[slug]) != 1 || got[slug][0] != want {
+			t.Errorf("%s: Merged got %q for %s, want once %q", run, got[slug], slug, want)
+		}
+	}
+	if len(got) != len(metaMergedWant) {
+		t.Errorf("%s: Merged got %d stories, want %d", run, len(got), len(metaMergedWant))
+	}
+}
+
+// metaMergedSetup lays metaMergedCase out under a new root and gives where Meta runs over it.
+func metaMergedSetup(t *testing.T) metaKeepAt {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return metaKeepAt{p: metaBuild(t, metaMergedCase, metaLayout{root: root}), root: root, rows: metaKeepRows(metaMergedCase)}
+}
+
+// metaMergedLines is the cache's lines at p by slug.
+func metaMergedLines(t *testing.T, p string) map[string]string {
+	t.Helper()
+	b, err := os.ReadFile(p + metaCacheName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := map[string]string{}
+	for _, l := range metaRecords(b) {
+		lines[strings.SplitN(l, "\t", 2)[0]] = l
+	}
+	return lines
+}
+
+// If outcomes' PR list stops handing on what dataset needs, or the new columns change outcomes' own
+// meta lines, this goes red: Merged gets, for each story, its MERGED PRs' URL, mergedAt, oid and
+// headlines in gh's order, the CLOSED one left out, and "" for a story with no merged PR. The meta
+// lines are the ones the same answers give without the new columns.
+func TestMetaMerged(t *testing.T) {
+	at := metaMergedSetup(t)
+	meta, _, got := metaMergedRun(t, at, true)
+	metaMergedCheck(t, "from gh", got)
+
+	plain := metaMergedCase
+	plain.gh = map[string]metaAnswer{}
+	for slug, a := range metaMergedCase.gh {
+		var lines []string
+		for _, l := range strings.Split(strings.TrimSuffix(a.out, "\n"), "\n") {
+			lines = append(lines, metaCut(l, metaPendingField))
+		}
+		plain.gh[slug] = metaAnswer{out: strings.Join(lines, "\n") + "\n"}
+	}
+	before := metaMergedSetup(t)
+	want, _ := metaKeepRun(t, plain, before.p, before.root, before.rows, false)
+	metaCompareLines(t, meta, want)
+}
+
+// If the cache drops a story's merged lines, or does not escape them, this goes red: a second Meta
+// with Merged set asks gh for no story and hands on the same lines, a backslash before a t or an n
+// included. Each kept line is one record of four fields, the fourth empty for a story with no merged PR.
+func TestMetaMergedCached(t *testing.T) {
+	at := metaMergedSetup(t)
+	first, _, _ := metaMergedRun(t, at, true)
+	second, calls, got := metaMergedRun(t, at, true)
+	for slug, n := range calls {
+		t.Errorf("second run: %d pr list --head calls for %s, want none", n, slug)
+	}
+	metaMergedCheck(t, "from the cache", got)
+	metaCompareLines(t, second, first)
+	lines := metaMergedLines(t, at.p)
+	for slug := range metaMergedWant {
+		if n := strings.Count(lines[slug], "\t"); n != metaCacheMergedField-1 {
+			t.Errorf("cache line %q has %d tabs, want %d", lines[slug], n, metaCacheMergedField-1)
+		}
+	}
+	if l := lines["none-merged"]; !strings.HasSuffix(l, "\t") {
+		t.Errorf("cache line %q, want its merged field empty", l)
+	}
+}
+
+// If a cache line written before the merged field is read again when nothing needs its merged lines,
+// or handed on as none when something does, this goes red. With Merged nil, a three-field line is
+// taken and gh is not asked. With Merged set, gh is asked once for each story and its line is
+// rewritten with four fields.
+func TestMetaMergedOldLine(t *testing.T) {
+	at := metaMergedSetup(t)
+	first, _, _ := metaMergedRun(t, at, false)
+	var old strings.Builder
+	for _, l := range metaMergedLines(t, at.p) {
+		old.WriteString(metaCut(l, metaCachePRsField) + "\n")
+	}
+	metaWriteFile(t, at.p+metaCacheName, old.String())
+
+	meta, calls, _ := metaMergedRun(t, at, false)
+	for slug, n := range calls {
+		t.Errorf("Merged nil: %d pr list --head calls for %s, want none", n, slug)
+	}
+	metaCompareLines(t, meta, first)
+
+	meta, calls, got := metaMergedRun(t, at, true)
+	for slug := range metaMergedWant {
+		if calls[slug] != 1 {
+			t.Errorf("Merged set: %d pr list --head calls for %s, want 1", calls[slug], slug)
+		}
+	}
+	metaMergedCheck(t, "over a three-field line", got)
+	metaCompareLines(t, meta, first)
+	for slug, l := range metaMergedLines(t, at.p) {
+		if n := strings.Count(l, "\t"); n != metaCacheMergedField-1 {
+			t.Errorf("after the read: %s's cache line %q has %d tabs, want %d", slug, l, n, metaCacheMergedField-1)
+		}
+	}
 }

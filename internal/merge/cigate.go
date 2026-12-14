@@ -66,9 +66,12 @@ func registerMode(name string, m Mode) {
 }
 
 // CIGate runs the Python ci_gate's command line, <mode> <owner/repo> [<arg>...], through the registry, and
-// returns its exit code. When the call's environment sets the poll cache up (newPollOn), every mode's
-// pages reads go through it, as the Python ci_gate's pages reads do: the host becomes a pollHost.
+// returns its exit code. When d.Getenv names a workflow-file cache (wfCacheWrap), workflow reads at a
+// commit go through it. When the call's environment sets the poll cache up (newPollOn), every mode's
+// pages reads go through it, as the Python ci_gate's pages reads do: the host becomes a pollHost. The
+// pollHost goes outside, so pages still finds it.
 func CIGate(d Deps, args []string) int {
+	d.Host = wfCacheWrap(d)
 	if on := newPollOn(d.Store, d.Pid, d.Sleep); on.c != nil {
 		d.Host = pollHost{CodeHost: d.Host, on: on}
 	}

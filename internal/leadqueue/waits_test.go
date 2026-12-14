@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata" // the recorded zone, wherever the test runs
@@ -79,9 +80,13 @@ func (b waitsFakeBoard) BlockedNow(slug string, heldBy bool) (bool, error) {
 	return a.Blocked, err
 }
 
-func (b waitsFakeBoard) CostsMoney(slug string) (bool, error) {
+// CostsMoney gives the recording's bool as a readable value: the recording has no unknown story.
+func (b waitsFakeBoard) CostsMoney(slug string) (BoardCosts, error) {
 	a, err := b.get(slug)
-	return a.CostsMoney, err
+	if a.CostsMoney {
+		return BoardCostsMoney, err
+	}
+	return BoardCostsNone, err
 }
 
 // waitsLoad reads the recording and sets time.Local to the zone it was made in, until the test ends.
@@ -218,5 +223,53 @@ func TestWaitsReadEventsMissing(t *testing.T) {
 	}
 	if _, err := ReadEvents(store.Files{}, dir); err == nil {
 		t.Error("a folder named as events.tsv read with no error, where Python's open raises")
+	}
+}
+
+// waitsCostsBoard answers CostsMoney from costs, and says no item still waits nor is blocked.
+type waitsCostsBoard map[string]BoardCosts
+
+func (waitsCostsBoard) StillWaiting(string, string) (bool, error)    { return false, nil }
+func (waitsCostsBoard) BlockedNow(string, bool) (bool, error)        { return false, nil }
+func (b waitsCostsBoard) CostsMoney(slug string) (BoardCosts, error) { return b[slug], nil }
+
+// waitsCostsRows is one review and its finish an hour later for each of the three stories.
+const waitsCostsRows = "2026-10-01T10:00:00Z\treview\tcheap\t-\tok\n2026-10-01T11:00:00Z\tfinish\tcheap\t-\tok\n" +
+	"2026-10-01T10:00:00Z\treview\tdear\t-\tok\n2026-10-01T11:00:00Z\tfinish\tdear\t-\tok\n" +
+	"2026-10-01T10:00:00Z\treview\tgone\t-\tok\n2026-10-01T11:00:00Z\tfinish\tgone\t-\tok\n"
+
+// If merge_costs = on stops lifting a readable money story's review wait under merge = agent, or
+// lifts an unknown story's too, or changes anything under merge = human, a case here goes red.
+func TestWaitsMergeCosts(t *testing.T) {
+	board := waitsCostsBoard{"cheap": BoardCostsNone, "dear": BoardCostsMoney, "gone": BoardCostsUnknown}
+	for _, c := range []struct {
+		merge, costs string
+		want         []string // the slugs whose review waits, sorted
+	}{
+		{"agent", "on", []string{"gone"}},
+		{"agent", "off", []string{"dear", "gone"}},
+		{"agent", "", []string{"dear", "gone"}},
+		{"human", "on", []string{"cheap", "dear", "gone"}},
+		{"human", "off", []string{"cheap", "dear", "gone"}},
+		{"human", "", []string{"cheap", "dear", "gone"}},
+	} {
+		t.Run(c.merge+" merge_costs="+c.costs, func(t *testing.T) {
+			s := &waitsState{in: WaitsInput{Rows: ParseEvents(waitsCostsRows), Board: board, Merge: c.merge, MergeCosts: c.costs},
+				waiting: map[string]waitsOpen{}, keeping: map[string]bool{}, dropped: map[string]float64{}}
+			last := waitsLast(s.in.Rows)
+			for n, f := range s.in.Rows {
+				if err := s.step(n, f, last); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got []string
+			for _, d := range s.done {
+				got = append(got, strings.TrimPrefix(d.name, waitsEnter[waitsReview]+waitsCmdSep))
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("the reviews that waited are %q, want %q", got, c.want)
+			}
+		})
 	}
 }
