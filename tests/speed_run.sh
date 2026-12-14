@@ -25,6 +25,7 @@
 # below), before the fixture's FX_ENV, which may set its own the same on both trees.
 # SWARM_LEAD_DRIVE=off goes in before FX_ENV too, so a wait --lead poll times no tick of the drive.
 # SWARMDEV_REPORT_BUDGET=off goes in there too, so a report's run times no rate_limit call or refusal.
+# build exports it as well, for a fixture whose build runs one of those reports itself.
 #
 # Wall time: from the command's start to its exit, in milliseconds, measured by perl's Time::HiRes
 # around the fork and exec. The median of each tree's runs is compared. A command fails (SLOWER) when
@@ -223,6 +224,7 @@ else COUNTER="${s}"; fi
 build() {
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
+  export SWARMDEV_REPORT_BUDGET=off   # for a report the build runs (the header says why)
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""
   cd "$2"
   "fx_$1"

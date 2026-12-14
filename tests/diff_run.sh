@@ -80,6 +80,7 @@
 # its own.
 # SWARMDEV_REPORT_BUDGET=off goes in there too, so flow, outcomes, dataset, optimise and retro make no
 # rate_limit call against a fixture's gh stub, which a base from before the budget check never made.
+# build exports it as well, for a fixture whose build runs one of those reports itself.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -518,6 +519,7 @@ build() {
   while read -r build_v; do [[ " ${PASS_ENV} " == *" ${build_v} "* ]] || unset "${build_v}"; done < <(compgen -e SWARM_)
   unset CLAUDE_PROJECTS_DIR
   export CLAUDE_CONFIG_DIR="$2/claude-config"
+  export SWARMDEV_REPORT_BUDGET=off   # for a report the build runs (the header says why)
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""
