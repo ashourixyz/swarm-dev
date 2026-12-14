@@ -585,6 +585,7 @@ go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
 .github/workflows/*	named tests/workflow_triggers_test.sh
+scripts/stage-from.sh scripts/stage-from.txt	tests/stage_from_test.sh tests/pr_base_test.sh
 # The docs: the tests that name the file, always the ones that check or read the real docs, and
 # command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
 # epic_briefs_test.sh, plan_epic_test.sh and upgrade_backlog_test.sh read docs/reference*.md through a glob.
