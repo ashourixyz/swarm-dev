@@ -752,6 +752,31 @@ attempt's brief, which may be for another PR. Last comes `prs:` when it holds on
 the line is
 `no-review: <slug>, exit: gh pr list -R <the story's repo's origin> --head story/<slug>, then swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`.
 
+**A green PR that waits with no review wakes the lead too, whether or not a review agent ever started.**
+The review case above needs a review start on record, so a PR whose conductor never started a review agent, or whose head moved after a review that passed and closed, got no line from it.
+`wait --lead` prints `no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it` for a story that passes the `no-agent:` filters on status, kind, `held_for:`, `kept:` and upgrades, when all of these hold:
+
+- the last heads pass (`.swarm/lead/prs`) read its open PR as mergeable and green, draft or not, and the story is not `kept:`;
+- a poll first saw that head (`.swarm/lead/pr-heads`), and the PR opened, `queue_minutes` or more ago;
+- herdr lists no `review-<slug>` in a pane this project opened;
+- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `review_pass` does not pass it;
+- no process answers for the story on that PR, as for `no-agent:`.
+
+A story in review under `merge = human` with no `merge` grant counts too, unless an upgrade covers it: a review that passed handed it to the user, and a newer head may have none.
+A round with findings on the head leaves the builder a push to make, and the `stuck:` line watches that.
+A review that stopped before its findings names the head but reviewed nothing, so the line still comes.
+A `wait --lead` that stopped polling leaves `.swarm/lead/prs` behind, so a list written more than 15 minutes ago gives no line.
+A story that has a `no-agent:` line this poll gets no green line.
+A story with both lines due gets the green one in place of the review case's, which names no head.
+When the review case's says this poll started its review agent again (`(started N of 3)`), or that a try was cut off mid-start, that line stands alone instead: the review agent may be up.
+The line names the head, so a new head that waits too wakes the lead again.
+It makes no gh read: a head no poll has seen yet has no age, and waits for the next poll.
+`status` lists it under No agent, as it lists the review case.
+`next` prints it after its `queued:` lines, unless a `queued:` line names the same story and head.
+
+`next`'s own `queued: <repo> #<n> <branch> green <m>m with no review on <sha7> (<conductor>)` line comes for each running conductor with no report, idle or working, for an open, mergeable PR its watch covers that has been green by `ci_gate` for `queue_minutes` with no review on its head and was not sent to it before ([reference-building.md](reference-building.md#building)).
+A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `_next-reads queued` on the skipped line.
+
 **`wait --lead` starts a review agent again when its start was cut short.** `review-agent` makes up
 to 3 starts itself, and logs each try as it begins, before the brief goes out, as
 `review-agent:try <slug> (try N of 3) started`. A command cut off partway, by a conductor's tool
@@ -1510,6 +1535,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a green PR in review that waits on you
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
+- a green PR whose head has waited `queue_minutes` with no review and no review agent (`no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it`, [§ The lead](reference-lead.md#the-lead))
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)

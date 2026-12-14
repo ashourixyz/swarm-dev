@@ -14,6 +14,7 @@ package main
 //     STARTS_PER_REVIEW as arguments, and AGENT_KINDS, NO_AGENT_STARTS and the merge setting from
 //     the frame;
 //   - ps through the herdr adapter's ProcessesWide, and each repo's origin through the git adapter;
+//   - queue_minutes from the frame and the time from the clock, which the green no-review: case reads;
 //   - in-process: repo_dir (base.RepoDir), worktree_for, build_exists (unblock's BuildExists),
 //     money_walk and prs_held (lead_plans.go's), the HLD's grants (the item-grants reader), and the
 //     no-agent events.tsv line (internal/events);
@@ -441,7 +442,18 @@ func (x *noAgentWire) linesDeps(q noAgentQuery) noagent.Deps {
 			u, err := x.origin(repo)
 			return u, err == nil
 		},
+		Now: clock.Real().Unix(), QueueMinutes: noAgentQueueMinutes(c),
 	}
+}
+
+// noAgentQueueMinutes is the queue_minutes setting the green case waits, 0 (the case off) when it is
+// not a whole number, which the setting's own check refuses before any run gets here.
+func noAgentQueueMinutes(c *call) int {
+	n, err := strconv.Atoi(c.frame.setting(queueMinutesKey))
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
 }
 
 // noAgentProcs is p reading the process list ps.
