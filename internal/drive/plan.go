@@ -70,9 +70,10 @@ func (a Action) Args() []string {
 	}
 }
 
-// Report is a conductor's report that nobody has collected, and the file the caller keeps it in.
+// Report is a conductor's report that nobody has collected, the file the caller keeps it in, and the
+// epic (or Backlog) its conductor ran for.
 type Report struct {
-	Conductor, Kept string
+	Conductor, Kept, Epic string
 }
 
 // HeldPass is a review pass that swarm.sh review held until a parent story finished: the head it
@@ -100,10 +101,12 @@ const (
 // Conduct is an epic next names in a conduct line: it is active, a story of it is ready, and no
 // conductor holds it. Stale is true when its conductor's last report, the file Report, is newer than
 // every change to the board that could ready a story of it, as conduct_stop reads it: a new conductor
-// would stop as the last did.
+// would stop as the last did. Reported is true when that report is there and nobody has collected it,
+// as for an epic whose story turned ready after its conductor reported.
 type Conduct struct {
 	Epic, Report string
 	Stale        bool
+	Reported     bool
 }
 
 // Finish is an epic next names in a finish line: active, planned, with no story left on the board and
@@ -274,7 +277,9 @@ func idleConductors(stalls []string) []string {
 // conducts is the one conductor start of a tick (in's Conducts, ConductTried and ConductStop), for an
 // epic of Conducts that is no kind: lead epic and is not Stale: the one the drive tried longest ago,
 // one never tried first, and of equals the first. So an epic whose start keeps failing takes its turn
-// and does not hold up the rest. A Stale epic gets a need line in place of a start. While load is over
+// and does not hold up the rest. A Stale epic gets a need line in place of a start, and so does a
+// Reported one whose report this tick does not collect (in's Reports): swarm.sh conduct deletes an
+// earlier run's report, so the lead would never read it. While load is over
 // max_load every epic gets one and none starts. While ConductStop says why no conductor may start,
 // one need line says so and none starts.
 func conducts(in Inputs, lead map[string]bool) ([]Action, []string) {
@@ -285,6 +290,9 @@ func conducts(in Inputs, lead map[string]bool) ([]Action, []string) {
 		case c.Stale:
 			needs = append(needs, "conduct: no conductor started for epic "+c.Epic+": no story or epic changed after "+
 				c.Report+", so a new one would stop as the last did; read it")
+		case c.Reported && !slices.ContainsFunc(in.Reports, func(r Report) bool { return r.Epic == c.Epic }):
+			needs = append(needs, "conduct: no conductor started for epic "+c.Epic+": its conductor's report "+c.Report+
+				" is not collected yet, and a new conductor would delete it; a later tick collects it, then starts one")
 		case in.OverLoad:
 			needs = append(needs, "load: over max_load, so no conductor is started for epic "+c.Epic)
 		default:

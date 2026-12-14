@@ -12,6 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/collected"
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/hold"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
 	"github.com/redscaresu/swarm-dev/internal/unblockscan"
@@ -78,26 +79,35 @@ type FrontRecords struct {
 //   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
 //     lead has not collected (collected.Uncollected over Events), in the order given, its time in UTC
 //     as events.tsv writes it. HeldOnly keeps these: collecting a report starts no build.
+//     Right after one comes `conduct <epic>` for an epic that passes the conduct rule but for its
+//     conductor, which has reported, when a story of it turned ready after the report
+//     (frontReadiedAfter). HeldOnly leaves that line out with the other conduct lines.
 //   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` for each
 //     ready lead story that holds an epic open (frontLeads), the epics that wait on it directly or
 //     through other epics. HeldOnly keeps these too: the lead's own steps start no build.
 //
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
-// Nor does one with a report not yet collected: collecting it comes first.
+// Nor does one with a report not yet collected, unless a story of it turned ready after the report:
+// collecting it comes first, so that conduct line follows the report's idle line.
 // HeldOnly leaves the finish lines out with the conduct lines, as a finish opens a board PR to merge
 // and nothing else merges while main is red.
 // A conductor record is never checked against herdr, so one left by a conductor whose pane closed
 // still counts. Epics and stories come in the store's order. Its error is a read that failed.
 func Front(b FrontBoard) ([]string, error) {
 	var lines []string
+	after := map[string]bool{} // the epics whose conduct line follows their report's idle line
 	if !b.HeldOnly {
-		epics, err := FrontConducts(b)
+		conducts, err := frontConductList(b)
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range epics {
-			lines = append(lines, "conduct "+e)
+		for _, c := range conducts {
+			if c.afterReport {
+				after[c.epic] = true
+			} else {
+				lines = append(lines, frontConductLine+c.epic)
+			}
 		}
 		finishes, err := FrontFinishes(b)
 		if err != nil {
@@ -119,6 +129,17 @@ func Front(b FrontBoard) ([]string, error) {
 	}
 	for _, r := range collected.Uncollected(b.Reports, b.Events) {
 		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
+		if e := frontReportEpic(r.File); after[e] {
+			lines = append(lines, frontConductLine+e)
+			delete(after, e)
+		}
+	}
+	// Reported and Uncollected are two readers of events.tsv, so should they ever disagree and an
+	// epic's report get no idle line, its conduct line still comes, in board order.
+	for _, e := range b.Opener.Epics() {
+		if after[frontSlug(e)] {
+			lines = append(lines, frontConductLine+frontSlug(e))
+		}
 	}
 	leads, err := frontLeads(b.Opener)
 	if err != nil {
@@ -127,21 +148,46 @@ func Front(b FrontBoard) ([]string, error) {
 	return append(lines, leads...), nil
 }
 
+// frontConductLine starts a conduct line, before its epic.
+const frontConductLine = "conduct "
+
 // FrontConducts is the epic of each of Front's conduct lines, every one that qualifies and not only
 // the first, in the store's order, whatever HeldOnly says: the epics the drive starts a conductor for.
+// That includes an epic held only by its conductor's report the lead has not collected, when a story
+// of it turned ready after the report (frontReadiedAfter): that conductor never saw the story.
 // Its error is a read that failed.
 func FrontConducts(b FrontBoard) ([]string, error) {
+	conducts, err := frontConductList(b)
+	if err != nil {
+		return nil, err
+	}
 	var epics []string
+	for _, c := range conducts {
+		epics = append(epics, c.epic)
+	}
+	return epics, nil
+}
+
+// frontConduct is one epic a conduct line names. afterReport is true when its conductor's report
+// still holds it, and a story of it turned ready since (frontReadiedAfter).
+type frontConduct struct {
+	epic        string
+	afterReport bool
+}
+
+// frontConductList is FrontConducts' epics, each with whether its line follows its report.
+func frontConductList(b FrontBoard) ([]frontConduct, error) {
+	var out []frontConduct
 	for _, e := range b.Opener.Epics() {
-		ok, err := frontConductless(b, e)
+		ok, afterReport, err := frontConductless(b, e)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			epics = append(epics, frontSlug(e))
+			out = append(out, frontConduct{epic: frontSlug(e), afterReport: afterReport})
 		}
 	}
-	return epics, nil
+	return out, nil
 }
 
 // FrontFinishWhy ends a finish line, after its epic.
@@ -218,27 +264,28 @@ func FrontEventRows(events []byte) [][]string {
 	return rows
 }
 
-// frontConductless is Front's conduct rule for the epic file e.
-func frontConductless(b FrontBoard, e string) (bool, error) {
+// frontConductless is Front's conduct rule for the epic file e: whether it gets a conduct line, and
+// whether that line is one only a story readied after its conductor's report gives (frontReadiedAfter).
+func frontConductless(b FrontBoard, e string) (ok, afterReport bool, err error) {
 	o := b.Opener
 	status, err := o.FM(e, frontKeyStatus)
 	if err != nil || status != frontActive {
-		return false, err
+		return false, false, err
 	}
 	if open, err := o.OpenItem(e); err != nil || !open {
-		return false, err
+		return false, false, err
 	}
 	slug := frontSlug(e)
 	if has, err := frontHasReadyStory(o, slug); err != nil || !has {
-		return false, err
+		return false, false, err
 	}
 	parent, err := o.FMList(e, frontKeyParent)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	deps, err := o.FMList(e, frontKeyDepends)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	var own []string
 	for _, d := range strings.Fields(deps) {
@@ -247,9 +294,93 @@ func frontConductless(b FrontBoard, e string) (bool, error) {
 		}
 	}
 	if open, err := o.OpenDeps(strings.Join(own, " ")); err != nil || open != "" {
-		return false, err
+		return false, false, err
 	}
-	return !frontConductorHeld(b, slug), nil
+	if !frontConductorHeld(b, slug) {
+		return true, false, nil
+	}
+	readied, err := frontReadiedAfter(b, slug)
+	return readied, readied, err
+}
+
+// The events.tsv commands that put a story back to ready: unblock readies it once what it depends
+// on has merged, reset and reset:held once the lead has dealt with its failed or held build. A
+// reconcile reopen is left out, as that story is the lead's to restart (ReopenedReady).
+var frontReadies = []string{"unblock", "reset", "reset:held"}
+
+// frontReportFile and frontReportSuffix wrap an epic in its conductor's report file's name,
+// conduct-<epic>.report.md.
+const (
+	frontReportFile   = "conduct-"
+	frontReportSuffix = ".report.md"
+)
+
+// frontReportEpic is the epic of a report file at path: <epic> in conduct-<epic>.report.md, or "" for
+// a file of any other name.
+func frontReportEpic(path string) string {
+	name := path[strings.LastIndexByte(path, '/')+1:]
+	epic := strings.TrimSuffix(strings.TrimPrefix(name, frontReportFile), frontReportSuffix)
+	if epic == "" || frontReportFile+epic+frontReportSuffix != name {
+		return ""
+	}
+	return epic
+}
+
+// frontReadiedAfter is true when epic's conductor left a report the lead has not collected (Reported,
+// and Reports holds the epic's own file, matched by its whole name, since two long epics can share a
+// conductor's cut name), and a ready story of the epic, of a kind an agent builds and under no lead
+// hold (hold.Leads), has an ok readying line in Events (frontReadies) after the report's second. Such
+// a story was blocked when the conductor reported, so the conductor never saw it. A story ready
+// before the report gets nothing: its conductor saw it and reported anyway.
+func frontReadiedAfter(b FrontBoard, epic string) (bool, error) {
+	if b.Reported == nil || !b.Reported(epic) {
+		return false, nil
+	}
+	at, found := "", false
+	for _, r := range b.Reports {
+		if frontReportEpic(r.File) == epic {
+			at, found = r.Time.UTC().Format(frontTimeLayout), true
+		}
+	}
+	if !found {
+		return false, nil
+	}
+	readied := map[string]bool{}
+	for _, row := range b.Events {
+		if len(row) != frontEventCols || row[0] <= at || !slices.Contains(frontReadies, row[1]) {
+			continue
+		}
+		if out := eventsoutcome.Outcome(row); out == frontOutcomeOK || strings.HasPrefix(out, frontOutcomeOKDetail) {
+			readied[row[2]] = true
+		}
+	}
+	held := map[string]bool{}
+	for _, h := range hold.Leads(frontEventBytes(b.Events)) {
+		held[h.Slug] = true
+	}
+	o := b.Opener
+	for _, s := range o.Stories() {
+		slug := frontSlug(s)
+		if !readied[slug] || held[slug] {
+			continue
+		}
+		ready, err := frontAgentReady(o, s, epic)
+		if err != nil || ready {
+			return ready, err
+		}
+	}
+	return false, nil
+}
+
+// frontEventBytes is events.tsv's text again from its rows (FrontEventRows), for a reader that takes
+// the bytes: the rows rejoined at tabs, a line each.
+func frontEventBytes(rows [][]string) []byte {
+	var sb strings.Builder
+	for _, row := range rows {
+		sb.WriteString(strings.Join(row, "\t"))
+		sb.WriteByte('\n')
+	}
+	return []byte(sb.String())
 }
 
 // frontConductorHeld reports whether a conductor holds epic: a conductor line in a tab that is its own
@@ -266,30 +397,34 @@ func frontConductorHeld(b FrontBoard, epic string) bool {
 	return false
 }
 
-// frontHasReadyStory is true when a story on the board names epic in its epic: (fm), is ready, and is
-// of a kind an agent builds (stalls.AgentKinds): work a conductor would start.
+// frontHasReadyStory is true when a story on the board is one frontAgentReady names for epic: work a
+// conductor would start.
 func frontHasReadyStory(o *unblockscan.Opener, epic string) (bool, error) {
 	for _, s := range o.Stories() {
-		e, err := o.FM(s, frontKeyEpic)
-		if err != nil {
-			return false, err
-		}
-		if e != epic {
-			continue
-		}
-		status, err := o.FM(s, frontKeyStatus)
-		if err != nil {
-			return false, err
-		}
-		kind, err := o.FM(s, frontKeyKind)
-		if err != nil {
-			return false, err
-		}
-		if status == frontReady && slices.Contains(stalls.AgentKinds, kind) {
-			return true, nil
+		ready, err := frontAgentReady(o, s, epic)
+		if err != nil || ready {
+			return ready, err
 		}
 	}
 	return false, nil
+}
+
+// frontAgentReady is true when the story file s names epic in its epic: (fm), is ready, and is of a
+// kind an agent builds (stalls.AgentKinds).
+func frontAgentReady(o *unblockscan.Opener, s, epic string) (bool, error) {
+	e, err := o.FM(s, frontKeyEpic)
+	if err != nil || e != epic {
+		return false, err
+	}
+	status, err := o.FM(s, frontKeyStatus)
+	if err != nil {
+		return false, err
+	}
+	kind, err := o.FM(s, frontKeyKind)
+	if err != nil {
+		return false, err
+	}
+	return status == frontReady && slices.Contains(stalls.AgentKinds, kind), nil
 }
 
 // FrontConductor is conductor_name <epic>: conduct-<epic> as agent_name cuts it.
