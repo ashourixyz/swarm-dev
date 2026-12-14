@@ -27,6 +27,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 	"github.com/redscaresu/swarm-dev/internal/review"
 )
@@ -131,13 +132,32 @@ func leadHeadsWaitFor(s string) time.Duration {
 	return time.Duration(f * float64(time.Second))
 }
 
+// errLeadHeadsNoTemp is the error for a store that cannot make the temp files the lead's files are
+// written through.
+var errLeadHeadsNoTemp = errors.New("the store cannot make a temp file")
+
+// leadHeadsStore is c's store as one that makes temp files, which each write of the lead's files goes
+// through, so two runs at once never share one.
+func leadHeadsStore(c *call) (iface.StampStore, error) {
+	st, ok := c.store.(iface.StampStore)
+	if !ok {
+		return nil, errLeadHeadsNoTemp
+	}
+	return st, nil
+}
+
 // leadHeadsHeads is the heads pass's reads (prqueue's HeadsDeps) for c: gh from PATH, each call in a
-// process group of its own that the end of its wait kills, as within kills one; the store; the real
-// clock; the lead's files; and the rest of ci_gate's deps as the _ci-gate entry fills them.
-func leadHeadsHeads(c *call, wait time.Duration, fresh bool) prqueue.HeadsDeps {
-	return prqueue.HeadsDeps{Host: gh.Host{Group: true}, Store: c.store, Now: clock.Real, Wait: wait,
+// process group of its own that the end of its wait kills, as within kills one; the store
+// (leadHeadsStore); the real clock; the lead's files; and the rest of ci_gate's deps as the _ci-gate
+// entry fills them.
+func leadHeadsHeads(c *call, wait time.Duration, fresh bool) (prqueue.HeadsDeps, error) {
+	st, err := leadHeadsStore(c)
+	if err != nil {
+		return prqueue.HeadsDeps{}, err
+	}
+	return prqueue.HeadsDeps{Host: gh.Host{Group: true}, Store: st, Now: clock.Real, Wait: wait,
 		Merges: leadHeadsPath(c, leadHeadsMergesFile), Green: leadHeadsPath(c, leadHeadsGreenFile),
-		Held: leadHeadsPath(c, leadHeadsHeldFile), Fresh: fresh, Gate: ciGateDeps(c)}
+		Held: leadHeadsPath(c, leadHeadsHeldFile), Fresh: fresh, Gate: ciGateDeps(c)}, nil
 }
 
 // leadHeadsRun is the runner _lead-reads goes through: bin/swarm.sh's arm, unbounded, as bash ran the
@@ -282,13 +302,18 @@ func leadHeadsWaitArgs(args []string, fresh bool) (bool, time.Duration, []string
 
 // leadHeadsGreen is the _heads-green entry, heads_green as keep_build reads it: exit 0 when there is at
 // least one PR and every one's head is green, 1 when one is not or a URL is not a PR, 2 when none is
-// red but gh or ci_gate could not read one. Each green head goes to the green file's .new.
+// red but gh or ci_gate could not read one. Each green head goes to the green file's .new, which the
+// heads pass does not read: it keeps its own.
 func leadHeadsGreen(c *call) int {
 	fresh, wait, urls, ok := leadHeadsWaitArgs(c.args, true)
 	if !ok {
 		return c.die(exitUsage, leadHeadsGreenName+" takes [--fresh] --wait <seconds> <PR URL>..., and was given "+strconv.Quote(strings.Join(c.args, " ")))
 	}
-	return prqueue.HeadsGreen(leadHeadsHeads(c, wait, fresh), urls, nil).Code
+	d, err := leadHeadsHeads(c, wait, fresh)
+	if err != nil {
+		return c.die(leadHeadsFailed, leadHeadsGreenName+": "+err.Error())
+	}
+	return prqueue.HeadsGreen(d, urls, nil).Code
 }
 
 // leadHeadsPass is the _lead-heads entry, lead_heads: the heads pass over the URLs on stdin (the PRs a
@@ -304,7 +329,11 @@ func leadHeadsPass(c *call) int {
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPassName+": reading the held PRs' URLs: "+err.Error())
 	}
-	d, _, done, err := leadHeadsReview(c, leadHeadsHeads(c, wait, false))
+	heads, err := leadHeadsHeads(c, wait, false)
+	if err != nil {
+		return c.die(leadHeadsFailed, leadHeadsPassName+": "+err.Error())
+	}
+	d, _, done, err := leadHeadsReview(c, heads)
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPassName+": "+err.Error())
 	}
@@ -330,7 +359,11 @@ func leadHeadsLines(c *call) int {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": reading the holds: "+err.Error())
 	}
 	holds := strings.TrimSuffix(in, "\n")
-	d, dropped, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Store: c.store})
+	st, err := leadHeadsStore(c)
+	if err != nil {
+		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
+	}
+	d, dropped, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Store: st})
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
 	}
@@ -355,6 +388,10 @@ func leadHeadsPRThreads(c *call) int {
 	if !ok || len(rest) != 0 {
 		return c.die(exitUsage, leadHeadsPRThreadsName+" takes --wait <seconds>, and was given "+strconv.Quote(strings.Join(c.args, " ")))
 	}
+	st, err := leadHeadsStore(c)
+	if err != nil {
+		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": "+err.Error())
+	}
 	w, err := newNextWire(c, nextMode{})
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": "+err.Error())
@@ -365,7 +402,7 @@ func leadHeadsPRThreads(c *call) int {
 	w.flush()
 	read := review.ThreadsReader{Host: gh.Host{Group: true}, Bound: max(wait, leadHeadsMinWait),
 		Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}.Open
-	d := prqueue.PRThreadsDeps{Store: c.store, Read: read, Candidates: candidates, File: leadHeadsPath(c, leadHeadsPRThreadsFile)}
+	d := prqueue.PRThreadsDeps{Store: st, Read: read, Candidates: candidates, File: leadHeadsPath(c, leadHeadsPRThreadsFile)}
 	if err := prqueue.PRThreads(d); err != nil {
 		return c.die(leadHeadsFailed, leadHeadsPRThreadsName+": the open PRs' threads were not written: "+err.Error())
 	}

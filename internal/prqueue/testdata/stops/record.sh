@@ -30,6 +30,10 @@
 #
 # The recorded rows came from this script under bash 3.2 (macOS), LC_ALL=C. Run it again only to add
 # a case, and read the diff.
+# One change since is by hand: StopLines no longer hides a note whose tell reached a running conductor,
+# as stop_lines did. So the stop_lines rows of the cases with a list that parses (human, agent, grace0
+# and badafter) also name the told notes s-alive, s-samesec and s-subsec, in their sorted places, with
+# the same text as an untold note's. A new recording drops those lines: put them back.
 # PROJECT_DIR, BOARD, BOARD_STATE_DIR, EVENTS_LOG, LEAD_*, CFG_merge, STOP_GRACE, EVENT_SEP and
 # EVENT_OUTCOME_AWK are read by the functions sourced.
 # shellcheck disable=SC2034

@@ -121,7 +121,7 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   The lead checks its **Done when** and runs `swarm.sh finish <epic>`, and the drive's tick runs it under a grant (below).
   On 2026-12-10 an epic stayed `active` after its last story left, and held every epic after it while `next` named only another epic's conductor (https://github.com/ashourixyz/swarm-dev/pull/1768).
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
-- `idle: conductor <name> has reported (<time>), exit: collect it`: a conductor's report that the lead has not collected, after the held lines.
+- `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: a conductor's report that the lead has not collected, after the held lines.
   It is any `.swarm/conduct-<epic>.report.md`, the backlog's too, and `<time>` is the file's modification time in UTC, as `events.tsv` writes times.
   The reports are listed from `.swarm`, not the board, since an epic's last story's PR deletes the epic file before its conductor reports.
   The lead has not collected it while `events.tsv` has no ok `close` of the conductor, and no `close-when-idle` that closed it, since that time.
@@ -174,6 +174,20 @@ A stop no `wait --lead` poll has read yet gets no line: `next` finds no new stop
 Handle each line by its exit, as the kinds under "An agent stuck where no agent can help" say.
 `swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
 On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
+
+**`next` says when no `wait --lead` runs and the lead has been quiet a while.**
+After its other lines, `swarm.sh next` prints `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` when no `wait --lead` runs and the lead has been quiet for 15 minutes or more.
+The lead clears it by starting `swarm.sh wait --lead` in the background.
+The quiet counts from the newer of two times: the mtime of `.swarm/lead/seen`, which each good `wait --lead` poll rewrites, and the newest `.swarm/events.tsv` line from the caller's pane (`HERDR_PANE_ID`).
+So a turn that ran a long `swarm.sh merge` gets no line on the tick after it, since the merge logs its last line from the lead's pane when it ends.
+N is the age of the seen file in whole minutes.
+With no `HERDR_PANE_ID`, the seen file alone counts.
+A `wait --lead` counts as running when `.swarm/lead/pid` names a live process whose command holds `swarm.sh wait --lead`.
+There is no line with no seen file, since that lead never ran `wait --lead` and `/swarm-dev:swarm` starts it anyway.
+There is none either when `ps` or the events read fails; `next` then says why once on stderr.
+`swarm.sh _step` never prints it.
+A lead turn of more than 15 minutes that logs no event still gets the line; its exit is what the next tick does anyway.
+On 2026-12-13 a restarted lead had no `wait --lead` running, and nothing said so.
 
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
@@ -250,6 +264,9 @@ therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
+Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
+Each pass writes through temp files of its own, so both finish and each file holds one pass's whole result.
+A pass killed in the middle of a write leaves its temp file beside the lead's files (`green.new.<random>`, or `<file>.tmp.<random>`), which nothing reads, and the file it was writing stays as the last pass left it.
 A story that enters review
 waits for the next read of the heads. So does one that leaves review and comes back: a poll that
 finds a story out of review drops its result from that file.
@@ -752,6 +769,32 @@ attempt's brief, which may be for another PR. Last comes `prs:` when it holds on
 the line is
 `no-review: <slug>, exit: gh pr list -R <the story's repo's origin> --head story/<slug>, then swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`.
 
+**A green PR that waits with no review wakes the lead too, whether or not a review agent ever started.**
+The review case above needs a review start on record, so a PR whose conductor never started a review agent, or whose head moved after a review that passed and closed, got no line from it.
+`wait --lead` prints `no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it` for a story that passes the `no-agent:` filters on status, kind, `held_for:`, `kept:` and upgrades, when all of these hold:
+
+- the last heads pass (`.swarm/lead/prs`) read its open PR as mergeable and green, draft or not, and the story is not `kept:`;
+- a poll first saw that head (`.swarm/lead/pr-heads`), and the PR opened, `queue_minutes` or more ago;
+- herdr lists no `review-<slug>` in a pane this project opened;
+- no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `review_pass` does not pass it;
+- no findings tell reached the builder since a poll first saw that head (a `tell:findings` or `tell` events line that is ok or that herdr sent, as the `stuck:` line reads them);
+- no process answers for the story on that PR, as for `no-agent:`.
+
+A story in review under `merge = human` with no `merge` grant counts too, unless an upgrade covers it: a review that passed handed it to the user, and a newer head may have none.
+A round with findings on the head, or a findings tell since it was first seen, leaves the builder a push to make, and the `stuck:` line watches that.
+A review that stopped before its findings names the head but reviewed nothing, so the line still comes.
+A `wait --lead` that stopped polling leaves `.swarm/lead/prs` behind, so a list written more than 15 minutes ago gives no line.
+A story that has a `no-agent:` line this poll gets no green line.
+A story with both lines due gets the green one in place of the review case's, which names no head.
+When the review case's says this poll started its review agent again (`(started N of 3)`), or that a try was cut off mid-start, that line stands alone instead: the review agent may be up.
+The line names the head, so a new head that waits too wakes the lead again.
+It makes no gh read: a head no poll has seen yet has no age, and waits for the next poll.
+`status` lists it under No agent, as it lists the review case.
+`next` prints it after its `queued:` lines, unless a `queued:` line names the same story and head.
+
+`next`'s own `queued: <repo> #<n> <branch> green <m>m with no review on <sha7> (<conductor>)` line comes for each running conductor with no report, idle or working, for an open, mergeable PR its watch covers that has been green by `ci_gate` for `queue_minutes` with no review on its head and was not sent to it before ([reference-building.md](reference-building.md#building)).
+A read of them that the deadline cuts gives a `not checked:` line in their place, and a cut of the whole read is named `_next-reads queued` on the skipped line.
+
 **`wait --lead` starts a review agent again when its start was cut short.** `review-agent` makes up
 to 3 starts itself, and logs each try as it begins, before the brief goes out, as
 `review-agent:try <slug> (try N of 3) started`. A command cut off partway, by a conductor's tool
@@ -812,18 +855,17 @@ these lines on its first read, and every other line except `held:`, `escalated:`
 `idle:` lines, `tell undelivered:` and `tell goal failed:` lines (§ A tell to a busy agent is queued)
 included. Other commands already show those five, so the first read notes them without printing them.
 
-**A review agent's stop note that no conductor has wakes the lead too.** A review agent that stops
+**A review agent's stop note wakes the lead too.** A review agent that stops
 writes its note to `.swarm/reviews/<slug>.stop.md` and tells it to the story's conductor (§ Building).
 `wait --lead` prints
 `stopped: <slug> (<the note>), exit: act on its why as <conductor>'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note <file>`
 for each such file whose story is on the board and not done, once the note is 120 seconds old
-(`SWARM_STOP_GRACE`), unless a conductor has the note. The agent writes the note, then tells it a
-model turn later, so a younger note may be on its way to its conductor. A
-conductor has it only when the note's `tell` reached it: `tell <conductor> note` then leaves
-`.swarm/reviews/<slug>.stop.told` naming the conductor. That conductor must still run in a pane of
-the poll's herdr list with no report written, and must not have been started again since, because a
-new start clears its inbox. So a note whose tell failed comes to the lead even after a conductor
-starts for the story, and so does one that reached a conductor that has since stopped. A story in
+(`SWARM_STOP_GRACE`). The agent writes the note, then tells it a
+model turn later, so a younger note may be on its way to its conductor.
+A tell that reached a conductor leaves `.swarm/reviews/<slug>.stop.told` naming it, and the line comes all the same, since a conductor that got the note can still sit on it.
+The tell does not change the line's text, so a tell after the line neither hides it nor wakes the lead with it again.
+When the marker names a conductor that still runs, the lead reads that conductor's pane once and leaves the note to it if it is acting on it; otherwise the lead acts on the note as for an untold one.
+A story in
 review whose PR waits on the user's merge gets no line: under `merge = human` with no `merge` grant,
 one that costs money (with `merge_costs` off), or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
 check by hand, goes to the lead, so its note does get a line. `review-agent` removes the note when it starts a new agent, so the line goes
@@ -834,9 +876,11 @@ then; a start that fails with no agent running puts the note back. It reads the 
 A review agent can end its turn on a question and write neither its review file nor a stop note.
 Its conductor then counts the review as running, and nothing else names it.
 A review file older than the agent's brief, which is written as the agent starts, is an earlier round's and counts as none.
-`wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for `stall_minutes`.
+`wait --lead` prints `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>` for it once its session shows no own work for the stop grace, the `SWARM_STOP_GRACE` seconds (120 by default) that `stopped:` lines wait.
+A review agent that waits on its builder runs a background `swarm.sh wait --stall`, which counts, so one with no background task and nothing written is stuck already.
+`swarm.sh stalls` waits `stall_minutes` for the same line.
 It takes the line from the binary's `_review-idle` entry, by the rules § `swarm.sh stalls` gives, over the same herdr list as `no-agent:`.
-N is `stall_minutes`, so the line reads the same each poll and wakes the lead once.
+N is the wait in whole minutes, rounded up, so the line reads the same each poll and wakes the lead once.
 A poll whose list failed keeps the `review-idle:` lines it saw last.
 The line goes once the agent writes its review file or stop note, does work again, or leaves herdr's list.
 
@@ -1212,6 +1256,7 @@ On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+The moved file says `status: done` in its front matter, in place of its old `status:` line or as a new one, and every other line is as it was.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
 When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
 A move that fails stops the command and leaves the file where it was.
@@ -1266,6 +1311,7 @@ A start, close or step-up that cannot read the holds stops, doing nothing.
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.
+Once its arguments parse, it reads GitHub's budget before anything else, as `flow` does ([reference-logs.md § Flow and features](reference-logs.md#flow-and-features)): under half, or a read that fails, stops it with exit 1.
 It prints one numbered line per finding, worst first by the minutes it cost: `<n>. <kind>: <what and its numbers>. Fix: <fix>.`
 A row that only reports, such as a `lead share` at or under its level, has no fix: `<n>. <kind>: <what and its numbers>.`
 A blocking finding, such as a required check the merge queue never gets, comes first, and one with no minutes to count comes last.
@@ -1393,7 +1439,8 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   A story in review counts for a re-review after a new push, which moves the passed findings file aside.
   herdr lists the review agent idle or done in this project's panes, and its last `agents.tsv` line has the `review` role, since a builder of story `review-<slug>` has the same name.
   Its session log shows no own work for `stall_minutes`, and it runs no background task that counts, such as a `wait-pr`.
-  N is `stall_minutes`, never the minutes elapsed, so `wait --lead`, which prints the same line, wakes the lead with it once.
+  N is `stall_minutes`, never the minutes elapsed, so the line reads the same on each run.
+  `wait --lead` prints the line after the stop grace in place of `stall_minutes`, with N that wait in whole minutes ([§ The lead](#the-lead)).
   The PR URL is the one on the first line of its brief, else `<PR URL>`.
 
 It prints nothing when nothing stalls, and exits 0.
@@ -1510,11 +1557,12 @@ Wait until the lead's queue gains one of these, and print each new one:
 - a green PR in review that waits on you
 - a started story with no live agent (`no-agent: <slug>, exit: <exit>`)
 - a PR whose review agent never started or went (`no-review: <slug> <PR URL>, exit: swarm.sh review-agent <slug> <PR URL>, or the fallback reviewer`; for a review-agent start cut short with tries left, it starts the next try itself and the line says `(started N of 3)` after the PR, [§ The lead](reference-lead.md#the-lead))
+- a green PR whose head has waited `queue_minutes` with no review and no review agent (`no-review: <slug> <PR URL> green with no review on <sha7>, exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it`, [§ The lead](reference-lead.md#the-lead))
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
-- a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
-- a review agent idle past `stall_minutes` with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it
+- a review agent's stop note past its grace, told to a conductor or not (`stopped: <slug> (<the note>), exit: <exit>`)
+- a review agent idle past the stop grace with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it after `stall_minutes`
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)

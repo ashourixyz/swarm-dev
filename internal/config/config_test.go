@@ -227,10 +227,21 @@ func TestLineRules(t *testing.T) {
 }
 
 // If tidy_minutes loses its file, its default or its whole-number check, a project with no line gets
-// no 60, or a 0 or a word loads, and this goes red. Each refusal names the file and the line.
+// no 30, or a 0 or a word loads, and this goes red. If the default wins over a project's line, its 60
+// is lost and this goes red too. Each refusal names the file and the line.
 func TestTidyMinutes(t *testing.T) {
-	if s, ok := Defaults().Get("tidy_minutes"); !ok || s != (Setting{Name: "tidy_minutes", Value: "60", Source: "default"}) {
-		t.Errorf("default: got %+v, %v; want 60 from default", s, ok)
+	if s, ok := Defaults().Get("tidy_minutes"); !ok || s != (Setting{Name: "tidy_minutes", Value: "30", Source: "default"}) {
+		t.Errorf("default: got %+v, %v; want 30 from default", s, ok)
+	}
+	if cfg, _, err := Parse(path, []byte("# no tidy_minutes line\n"), "/home/u"); err != nil {
+		t.Errorf("no tidy_minutes line: %v", err)
+	} else if got, _ := cfg.Get("tidy_minutes"); got != (Setting{Name: "tidy_minutes", Value: "30", Source: "default"}) {
+		t.Errorf("no tidy_minutes line: got %+v; want 30 from default", got)
+	}
+	if cfg, _, err := Parse(path, []byte("tidy_minutes = 60\n"), "/home/u"); err != nil {
+		t.Errorf("tidy_minutes = 60: %v", err)
+	} else if got, _ := cfg.Get("tidy_minutes"); got != (Setting{Name: "tidy_minutes", Value: "60", Source: path + ":1"}) {
+		t.Errorf("tidy_minutes = 60: got %+v; want 60 from %s:1", got, path)
 	}
 	for value, want := range map[string]string{
 		"0":    path + ":2: tidy_minutes must be a positive whole number, not '0'",
@@ -273,7 +284,7 @@ func TestDefaults(t *testing.T) {
 		"step_up_findings": "3", "top_rung_rounds": "2", "goal": "off", "codex": "on", "codex_minutes": "10",
 		"lead": "off", "merge_admin": "off", "merge_protected": "off", "merge_costs": "off",
 		"review_verify": "ci", "lead_epics": "off", "lead_stop": "on", "plan_parallel": "3",
-		"tidy_minutes": "60",
+		"tidy_minutes": "30",
 	}
 	empty := []string{"repos_dir", "base_branches", "escalate_ladder", "builder_subagent_model", "fallback_reviewer",
 		"demote_kinds", "commit_trailers", "agent_env", "usage_warn_percent"}

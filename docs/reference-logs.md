@@ -373,6 +373,9 @@ A section that fails prints `error: <name>: <message>` under its heading, or `er
 Once one section spends gh's hourly rate limit, no section after it makes a gh call.
 `flow` hands the limit between them through an empty file under `TMPDIR`, which it names in `SWARM_GH_STATE` and removes when the run ends.
 So `flow` needs the swarm binary, as every ported command does; without one, it stops before any section runs.
+Before it reads anything, `flow` reads GitHub's two budgets with one `gh api rate_limit`.
+When either has under half its limit left, or the read fails, `flow` exits 1 and makes no other gh call; its line names the budget, what is left and the time it resets, or why the read failed.
+The `outcomes` run inside `flow` reads the budget no more, and neither do the report reads of `next` and `status` or the `_flow-sections` and `_retro-sections` helper entries.
 `flow` writes nothing but its own gh calls' lines in `.swarm/gh-calls.tsv` and its cache (below), except that `merge_ins` may fetch a PR's head into its repo, and its `git merge-tree` writes the trees and blobs of each re-merge into the repo's object store. For one release, the old `cost`, `features` and `review-yield`
 commands still run, and each prints which section now holds its numbers.
 
@@ -1079,6 +1082,7 @@ run that could not write `events.tsv`.
 
 Under a cap in `~/.swarm/test-cap`, each run that takes a slot appends a line to `.swarm/test-waits.tsv`, beside `test-runs.tsv`.
 The line holds when the run took its slot (UTC), the seconds it waited, the cap, the branch and the run's PID.
+Those seconds are the wait for a slot alone: in swarm-dev's own repo, a run of `make test` that `max_load` held first leaves the seconds of that hold out.
 A run with no runs log, such as a nested run, writes none, and a write that fails is skipped.
 `swarm.sh optimise` reads it for its `test cap` finding; `flow` does not.
 
@@ -1138,7 +1142,9 @@ A list of check runs it cannot read prints no notes, and findings goes on.
 ### swarm.sh retro
 
 `swarm.sh retro [--since <tag>] [--memory <dir>]` prints the report the lead works through at a release retro.
-It is read-only: it changes no file in the project, logs no event and makes no `gh` call.
+It is read-only: it changes no file in the project and logs no event.
+Its one `gh` call is `gh api rate_limit`, once its flags parse: when either of GitHub's budgets has under half its limit left, or the read fails, it exits 1 before it prints the report, as `flow` does ([§ Flow and features](#flow-and-features)).
+A refusal before a release names the reset time: wait for it, then run the retro again.
 Its window starts on the tag commit's local day: the day its committer time (`git log -1 --format=%ct <tag>`) falls on in local time.
 Each `findings.tsv` row is dated in local time too, so a decline logged on that day is in the window.
 `--since` defaults to the newest `v<x.y.z>` tag on origin's default branch (the local `origin/HEAD`), without a fetch.
@@ -1201,6 +1207,7 @@ The `recurring` block of `outcomes` does not fold.
 
 **`swarm.sh dataset`**
 Write `.swarm/dataset.jsonl`, one JSON line per merged story.
+It reads GitHub's budget first, as `flow` does ([§ Flow and features](#flow-and-features)): under half, or a read that fails, stops it with exit 1 and the file left as it was, and the `outcomes` run inside it reads the budget no more.
 Each line holds the story as the board PR merged it (text, kind, risk, touches, `depends_on`, `estimate_lines`, `easy` and the planner's model), and what happened: diff lines and files of its newest merged PR (the story and epic files left out), builds, findings rounds, fixed findings, rework within 7 days on any of its PRs (`outcomes`' rework column, which flow's `model_fit` reads too; null when `outcomes` could not judge one of its PRs, or one merged in the last 7 days), cost, minutes from start to merge, every model that built it and each escalation with its trigger.
 `was_easy` is true when the story merged on its first build with at most one findings round, no rework and a diff under 100 lines (`was_easy_rule: 1`), and null when an unknown diff or rework is all that could decide it.
 Nothing from the environment or the transcripts goes in.
@@ -1276,6 +1283,7 @@ Log a review finding by kind.
 The reviewer is codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic (the check on a large epic's split), or escaped for a defect found after its PR merged; a gap in a split that a later plan or build finds is logged `--reviewer escaped split-gap` against the split's board PR.
 
 **`swarm.sh outcomes`**
+It reads GitHub's budget first, as `flow` does ([§ Flow and features](#flow-and-features)): under half, or a read that fails, stops it with exit 1 and no row.
 One row per build: model, cost and tokens by type, review rounds and other tells, its epic, whether its PR and its story merged and when, findings fixed and declined by reviewer, when it started, why it was last closed, its escalation steps, and minutes from start to PR and from PR to merge.
 Once a story's PRs can no longer change, they are read from gh once and kept in `.swarm/outcomes-prs.tsv`.
 That is a story off the board, with its text or without, or on the board with status `blocked`.
@@ -1289,7 +1297,7 @@ A PR opened by hand for a kept story, with no new build, stays unseen until `flo
 A cache that cannot be written is said on stderr and the report still prints.
 
 **`swarm.sh retro [--since <tag>] [--memory <dir>]`**
-The release retro's report, read-only and with no `gh` call: the tag and the day its window starts, the `swarm.sh` that wrote it, then one list per section. [§ swarm.sh retro](#swarmsh-retro) describes the window, the runner and each list.
+The release retro's report, read-only, whose one `gh` call is the budget read: the tag and the day its window starts, the `swarm.sh` that wrote it, then one list per section. [§ swarm.sh retro](#swarmsh-retro) describes the window, the runner and each list.
 
 **`swarm.sh swarms`**
 Print every swarm herdr runs on the machine.

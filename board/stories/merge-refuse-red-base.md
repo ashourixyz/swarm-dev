@@ -20,3 +20,4 @@ Needs merge-switch (merge in Go: the entry and its wiring), merge-run-go (Run's 
 - The first case goes red on a worktree copy without .git with the step removed, and the fix-main case with its exception removed; the PR quotes the FAIL lines.
 - tests/diff_run.sh --base <the tree before> HEAD differs only by the allow entry's lines; every other merge fixture is clean.
 - docs/reference-merging.md states the rule; gofmt -l . prints nothing; go vet ./... and go test ./... (internal/layers included) pass. scripts/select-tests.sh --run passes.
+- It keeps merge-red-base-bash's behaviour (issue 2034): that story's tests/merge_test.sh red base cases pass unchanged, and the bash's recorded output this port matches is taken after that story merged.

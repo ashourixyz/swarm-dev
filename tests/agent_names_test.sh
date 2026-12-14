@@ -54,9 +54,10 @@ run_in() {
 }
 
 # reported_then <name> — true when next's output in out is the front line for <name>'s report, which
-# no close collected, then the step collect <name>: both name the conductor by the same name.
+# no close collected, then the step collect <name>: both name the conductor by the same name, and the
+# front line's exit closes it by that name too.
 reported_then() {
-  [[ "${out%%$'\n'*}" == "idle: conductor $1 has reported ("*"), exit: collect it" && "$(sed -n 2p <<< "${out}")" == "collect $1" ]]
+  [[ "${out%%$'\n'*}" == "idle: conductor $1 has reported ("*"), exit: read "*".report.md and relay it, then swarm.sh close $1" && "$(sed -n 2p <<< "${out}")" == "collect $1" ]]
 }
 
 # If conduct_epic stops mapping a cut name back to its epic on the board, next looks for the report

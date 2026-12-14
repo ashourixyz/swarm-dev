@@ -61,18 +61,16 @@ func ReviewCandidates(b Board) []string {
 func (s Story) roundFindings() bool { return s.Findings && s.FindingsAt >= s.BriefAt }
 
 // ReviewIdleLines is the review-idle: line of each candidate (ReviewCandidates) whose review agent
-// herdr shows idle, with no background task, and whose session did no own work for stall_minutes.
-// The line names stall_minutes, never the minutes elapsed, so wait --lead, which dedupes whole lines,
-// prints it once.
+// herdr shows idle, with no background task, and whose session did no own work for the board's review
+// wait (reviewWait). The line names that wait in whole minutes, rounded up, never the minutes elapsed,
+// so wait --lead, which dedupes whole lines, prints it once.
 func ReviewIdleLines(b Board) []string {
-	minutes := b.StallMinutes
-	if minutes <= 0 {
-		minutes = defaultStallMin
-	}
+	wait := b.reviewWait()
+	minutes := (wait + secondsPerMinute - 1) / secondsPerMinute
 	var out []string
 	for _, s := range ReviewCandidates(b) {
 		a := b.Stories[s].ReviewAgent
-		if a == nil || !a.Idle || a.Background || a.LastWork == 0 || b.Now-a.LastWork < float64(minutes)*secondsPerMinute {
+		if a == nil || !a.Idle || a.Background || a.LastWork == 0 || b.Now-a.LastWork < float64(wait) {
 			continue
 		}
 		pr := a.PR
@@ -84,6 +82,19 @@ func ReviewIdleLines(b Board) []string {
 			s, name, minutes, name, s, pr))
 	}
 	return out
+}
+
+// reviewWait is how many seconds a review agent's session does no own work before its review-idle:
+// line: ReviewWait when positive (the lead's stop grace), else stall_minutes, else its default.
+func (b Board) reviewWait() int64 {
+	if b.ReviewWait > 0 {
+		return b.ReviewWait
+	}
+	minutes := b.StallMinutes
+	if minutes <= 0 {
+		minutes = defaultStallMin
+	}
+	return int64(minutes) * secondsPerMinute
 }
 
 // IsReviewAgent reports whether agents.tsv's text (its lines: date, role, name, ...) has name's last

@@ -10,12 +10,12 @@
 STEPS="${STUB_BIN}/steps"; : > "${STEPS}"
 record_step() { local first; first="$(past_reported "$1")"; first="${first%%$'\n'*}"; if [[ -n "${first}" ]]; then echo "${first%% *}" >> "${STEPS}"; fi; }
 # past_reported <out> — next's output past its leading `idle: conductor <name> has reported (<time>),
-# exit: collect it` front lines, one for each report the lead has not collected, and its `lead <slug>
+# exit: read <report> and relay it, then swarm.sh close <name>` front lines, one for each report the lead has not collected, and its `lead <slug>
 # is ready and holds <epics>, exit: ...` front lines after them, so a case that reads the step reads
 # the line after them. No step starts with idle: or lead, so this never drops a step.
 past_reported() {
   local o="$1"
-  while [[ "${o%%$'\n'*}" == "idle: conductor "*" has reported ("*"), exit: collect it" ||
+  while [[ "${o%%$'\n'*}" == "idle: conductor "*" has reported ("*"), exit: read "*" and relay it, then swarm.sh close "* ||
     "${o%%$'\n'*}" == "lead "*" is ready and holds "*", exit: do its steps, then swarm.sh finish "* ]]; do
     if [[ "${o}" == *$'\n'* ]]; then o="${o#*$'\n'}"; else o=""; fi
   done

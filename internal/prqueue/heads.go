@@ -38,9 +38,11 @@ const (
 	headsGTag = "G"
 	// headsGTime is the G line's time, as `date -u +%Y-%m-%dT%H:%M:%SZ` prints it.
 	headsGTime = "2006-01-02T15:04:05Z"
-	// headsNewSuffix names the file each green head goes to, beside the green file.
+	// headsNewSuffix names the file each green head goes to, beside the green file, when HeadsDeps has
+	// no New: _heads-green's green.new. Heads' own file for them starts with it too.
 	headsNewSuffix = ".new"
-	// headsTmpSuffix names the temp file the held file is written through.
+	// headsTmpSuffix starts the name of the temp file each of the lead's files is written through
+	// (reviewReplace), before the random part the store adds.
 	headsTmpSuffix = ".tmp"
 	// headsGateMode is ci_gate's mode for one head: `head <owner/repo> <sha> <base> <pr> <changed>`.
 	headsGateMode = "head"
@@ -64,8 +66,10 @@ var (
 
 // HeadsDeps is what the heads pass's reads work through.
 type HeadsDeps struct {
-	Host  iface.CodeHost
-	Store iface.Store
+	Host iface.CodeHost
+	// Store is the store the files are read and written through. It makes each temp file the pass
+	// writes through (CreateTemp), so two passes at once never share one.
+	Store iface.StampStore
 	// Now is the real clock, which the wiring passes as clock.Real, as bash's date reads it: the G
 	// line's time, and the held file's epoch.
 	Now func() time.Time
@@ -74,6 +78,9 @@ type HeadsDeps struct {
 	Wait time.Duration
 	// Merges, Green and Held are the lead's files: LEAD_MERGES, LEAD_GREEN and LEAD_HELD.
 	Merges, Green, Held string
+	// New is the file each green head goes to. Empty is the green file's .new, which _heads-green
+	// appends to; Heads sets a temp file of its own.
+	New string
 	// Fresh runs ci_gate on every head, the green file's too: LEAD_FRESH.
 	Fresh bool
 	// Gate is the rest of ci_gate's Deps (Getenv, Now, Sleep, Pid, StopContext, IgnoreStops), as the
@@ -142,7 +149,7 @@ func PRHead(d HeadsDeps, url string) (string, bool) {
 // is green, HeadsNotGreen when one is not or a URL is not a PR, HeadsUnread when none is red but gh or
 // ci_gate could not read one. A head known holds is taken from it, with its base and count, and not
 // read again; any other is read by PRHead. ci_gate head is skipped for a head the green file holds,
-// setting Cached, unless d.Fresh is set; each green head goes to the green file's .new beside it.
+// setting Cached, unless d.Fresh is set; each green head goes to d.New (headsNew).
 // ci_gate head gets the PR's base, number and changed file count, as wait-pr passes them, so a
 // workflow its pull_request runs with no run on the head yet is pending, not green; a PR whose base or
 // count gh did not give is unread. ci_gate head runs within d.Wait, all its gh reads together, so a
@@ -188,9 +195,17 @@ func HeadsGreen(d HeadsDeps, urls []string, known HeadsKnown) HeadsResult {
 				return r
 			}
 		}
-		headsAppend(d.Store, d.Green+headsNewSuffix, url+" "+head)
+		headsAppend(d.Store, headsNew(d), url+" "+head)
 	}
 	return r
+}
+
+// headsNew is the file d's green heads go to: d.New, or the green file's .new when d has none.
+func headsNew(d HeadsDeps) string {
+	if d.New != "" {
+		return d.New
+	}
+	return d.Green + headsNewSuffix
 }
 
 // HeldHeads is held_heads, the heads pass's first read: the head of each PR in urls (the PRs a
@@ -198,7 +213,8 @@ func HeadsGreen(d HeadsDeps, urls []string, known HeadsKnown) HeadsResult {
 // holds weigh a hold against, and to the known heads it returns with their base and changed file count
 // (PRHead), so HeadsGreen reads none of them twice. <epoch> is the second the pass began, before any
 // read, so a read it stamps later than a hold came after that hold. A PR whose head cannot be read is
-// left out: its hold stands. The file is written through a temp file beside it; the error is that
+// left out: its hold stands. The file is written through a temp file of this call's own beside it
+// (reviewReplace), so a pass that overlaps another never renames the other's; the error is that
 // write's, or the rename's, and bash ignores it.
 func HeldHeads(d HeadsDeps, urls []string) (HeadsKnown, error) {
 	at := strconv.FormatInt(d.Now().Unix(), 10)
@@ -213,11 +229,7 @@ func HeldHeads(d HeadsDeps, urls []string) (HeadsKnown, error) {
 		known = append(known, HeadsKnownHead{URL: u, Line: h})
 		held.WriteString(u + " " + head + " " + at + "\n")
 	}
-	tmp := d.Held + headsTmpSuffix
-	if err := d.Store.WriteFile(tmp, []byte(held.String())); err != nil {
-		return known, err
-	}
-	return known, d.Store.Rename(tmp, d.Held)
+	return known, reviewReplace(d.Store, d.Held, held.String())
 }
 
 // headsGate runs ci_gate head in-process for one head, within d.Wait: its exit, and true when the wait

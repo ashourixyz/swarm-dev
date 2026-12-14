@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 const (
@@ -25,10 +27,21 @@ const (
 	leadHeadsTestURL9 = "https://github.com/o/r/pull/9"
 )
 
-// leadHeadsTestWorld is one test's project, its stubs and their logs.
+// leadHeadsTestWorld is one test's project, its stubs and their logs, and the store the entries run on:
+// store.Files when st is nil.
 type leadHeadsTestWorld struct {
 	t                                 *testing.T
 	project, home, fx, ghLog, bashLog string
+	st                                iface.Store
+}
+
+// leadHeadsTestNoTemp is a store whose every temp file fails to be made, so no write of the lead's
+// files lands.
+type leadHeadsTestNoTemp struct{ store.Files }
+
+// CreateTemp fails, as a full disk would.
+func (leadHeadsTestNoTemp) CreateTemp(string, []byte) (string, error) {
+	return "", errors.New("no space left on device")
 }
 
 // leadHeadsTestGh is the gh stub: `pr view` prints fx/head, as gh's --jq filter would join the head,
@@ -134,7 +147,11 @@ func (w *leadHeadsTestWorld) lead(name string) string { return w.project + "/.sw
 func (w *leadHeadsTestWorld) run(stdin string, args ...string) (int, string, string) {
 	w.t.Helper()
 	var out, errs bytes.Buffer
-	c := &call{stdin: strings.NewReader(stdin), stdout: &out, stderr: &errs, store: store.Files{},
+	var st iface.Store = store.Files{}
+	if w.st != nil {
+		st = w.st
+	}
+	c := &call{stdin: strings.NewReader(stdin), stdout: &out, stderr: &errs, store: st,
 		frame: frame{home: w.home, project: w.project, board: w.project + "/docs", agentKinds: "code docs chore",
 			eventsLog: w.project + "/.swarm/events.tsv", settings: []setting{{key: "merge", value: "human"}, {key: reviewThreadsBotsKey, value: "machine"}}}}
 	return run(entries, args, c), out.String(), errs.String()
@@ -203,10 +220,15 @@ func TestLeadHeadsGreenEntry(t *testing.T) {
 // If the heads pass read the holds before it wrote the held file, read waiting_on_user's rows without
 // the holds it read (so the rows read its own), or lost the held URLs on stdin, its verdicts would not
 // be bash's: this goes red. The seen file holds the line, so a cached green head needs no fresh read.
+// green.new holds a head _heads-green found green: if the pass folded that file into the green file, or
+// removed it, as the pass did when it kept its own heads there, or left a temp file of its own in the
+// lead folder, this goes red too.
 func TestLeadHeadsPassEntry(t *testing.T) {
 	w := leadHeadsTestNew(t)
 	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
 	w.write(w.lead("green"), leadHeadsTestURL+" "+leadHeadsTestHead+"\n")
+	keepBuild := leadHeadsTestURL9 + " " + leadHeadsTestHead + "\n"
+	w.write(w.lead("green.new"), keepBuild)
 	w.write(w.lead("seen"), "merge: s "+leadHeadsTestURL+"\n")
 	w.write(w.fx+"/holds", "hold\t"+leadHeadsTestURL8+" hooks/a.sh\n")
 	code, out, errs := w.run(leadHeadsTestURL8+"\n"+leadHeadsTestURL9, "_lead-heads", "--wait", "5")
@@ -222,6 +244,20 @@ func TestLeadHeadsPassEntry(t *testing.T) {
 	held := w.read(w.lead("held"))
 	if f := strings.Fields(held); len(f) != 3 || f[0] != leadHeadsTestURL8 || f[1] != leadHeadsTestHead {
 		t.Errorf("held = %q, want PR 8 alone at its head (PR 9 has no line with a newline)", held)
+	}
+	if got := w.read(w.lead("green.new")); got != keepBuild {
+		t.Errorf("green.new = %q, want _heads-green's %q as it was", got, keepBuild)
+	}
+	entries, err := os.ReadDir(w.project + "/.swarm/lead")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if got, want := strings.Join(names, " "), "green green.new heads held seen threads"; got != want {
+		t.Errorf("the lead folder holds %q, want %q", got, want)
 	}
 	bash := w.read(w.bashLog)
 	if want := "_lead-reads holds\n_next-reads rows --holds " + leadHeadsTestURL8 + " hooks/a.sh " + w.project + "/docs/stories/s.md\n"; bash != want {
@@ -340,10 +376,8 @@ func TestLeadHeadsReviewLinesFailures(t *testing.T) {
 	if err := os.Remove(w.fx + "/dropped.fail"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(w.lead("heads.tmp"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if code, out, errs := w.run(leadHeadsTestURL8+" hooks/a.sh\n", "_review-lines"); code != 0 || out != "" || !strings.Contains(errs, "_review-lines: ") {
+	w.st = leadHeadsTestNoTemp{}
+	if code, out, errs := w.run(leadHeadsTestURL8+" hooks/a.sh\n", "_review-lines"); code != 0 || out != "" || !strings.Contains(errs, "_review-lines: no space left on device") {
 		t.Errorf("verdicts write failed: exit %d, stdout %q, stderr %q; want 0, no line and why", code, out, errs)
 	}
 }
