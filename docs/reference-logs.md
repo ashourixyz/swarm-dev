@@ -283,7 +283,12 @@ count in the first build's minutes too, and the first build's in the retry's; a 
 abandoned PR is not counted, as it came before this PR was created. `gh` gives only the latest run of
 each check on the PR's last head, so other CI counts as whichever phase lies under it. A check cancelled while
 queued, which `gh` dates to the year 1, adds no CI. The four after `building_min` cover a PR's time
-in review, from `pr_created_at` to the merge, so they add up to `pr_to_merge_min`. Next comes
+in review, from `pr_created_at` to the merge, so they add up to `pr_to_merge_min`.
+The report's last column, `review_wait_spans` (after `green_to_review_min` below), lists the pieces of this split that went to review wait.
+Each piece is `<from>-<to>` in whole minutes after `started`, and pieces are joined by `;`, as in `10-20;27-30;35-45`.
+It and `review_wait_min` come from one split, so the pieces add up to `review_wait_min` to the minute.
+It is empty where `review_wait_min` is empty, because the minutes could not be split, and where `review_wait_min` is 0, because no minute was review wait.
+After the five phases comes
 `rework`: 1 when a later fix reworked the build's merged PR and 0 when none did, as defined under `flow`'s `model_fit` section
 (below). Any PR merged in the repo can be the fix, whether or not a build made it: `outcomes` lists
 the repo's merged PRs once with `gh`, from the first merge day of the builds it judges to 8 days after
@@ -311,7 +316,7 @@ whole wait from that ready time to the build's start, with or without a conducto
 with no ready signal before its build started (it was readied only after) waited 0. Otherwise it is
 empty where `held_min` is for want of a ready time. A step-up rung keeps attempts at 1, so it carries
 its own `held_min` and `ready_wait_min`, timed to its own start; `flow`'s `time_in_state` counts each
-story once, by its earliest build. The last column, `green_to_review_min`, is the minutes from the
+story once, by its earliest build. Then `green_to_review_min` is the minutes from the
 later of the PR's head going green and the PR opening to its next review round's start; § time_in_state below says how. A story the lead holds after an escalation (`kind: lead` with
 `escalated_from:`) shows the kind it was built as. New columns only ever go on the end, so
 `flow`, which reads them by name, and anything that cuts columns by position keep
@@ -757,7 +762,7 @@ percentile of `green_to_review_min` over the row's merged PRs, the ones the phas
 when none has one. The last two, `review_wait_median` and `review_wait_p90`, do the same for the
 `review_wait_min` phase of those merged PRs, in minutes. They are empty when the row has no merged PR.
 
-`green_to_review_min`, the last `outcomes` column, is the minutes from the later of a PR's head going
+`green_to_review_min`, an `outcomes` column, is the minutes from the later of a PR's head going
 green and the PR opening to the first review round that started after that, before the PR closed.
 A round starts at an events.tsv `review-agent` line for the slug, a review agent's start, whose
 outcome is a bare `ok` (today the conductor starts an agent so for every round, and the agent waits
