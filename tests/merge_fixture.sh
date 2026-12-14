@@ -17,6 +17,7 @@ REPO="$(dirname "${SWARM}")/.."
 P="${ROOT}/proj"; FX="${ROOT}/fx"; S="${P}/docs/stories/s.md"
 H1=1111111111111111111111111111111111111111; H2=2222222222222222222222222222222222222222
 M=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; URL=https://github.com/o/r/pull/7
+TIP=7777777777777777777777777777777777777777   # the base's head before the merge, whose CI red_base reads
 mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
 # The user's settings allow swarm.sh merge, so a conductor may start under merge = agent (merge_rule_stop).
 mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
@@ -319,7 +320,8 @@ item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "$
 # fresh [config line]... — merge = agent (a later line overrides it), since with merge = human the
 # lead merges only under an HLD that grants merge (the grant cases below); story s in review with
 # prs: ${URL}; head ${H1} with one green check run and no status; squash allowed; on the merge commit
-# a green check run and a green run of the one workflow that runs on push to main. At ${H1} itself
+# a green check run and a green run of the one workflow that runs on push to main; the base's head
+# ${TIP} with no check run or status yet, which reads pending, so a story PR's merge goes on. At ${H1} itself
 # .github/workflows lists nothing (workflows.${H1}), so merge's read of the head waits on no pull_request
 # workflow and leaves the other reads' counts as they were; a case that tests that wait lists its own.
 fresh() {
@@ -334,6 +336,7 @@ fresh() {
   checks "${FX}/${H1}.checks" "$(run test completed success)"; statuses "${FX}/${H1}.status"
   checks "${FX}/${M}.checks" "$(run test completed success)"; statuses "${FX}/${M}.status"
   workflows ci; wfruns "${FX}/${M}.runs" "$(run ci completed success "${M}")"; echo '[]' > "${FX}/workflows.${H1}"
+  echo "${TIP}" > "${FX}/commit.main"; checks "${FX}/${TIP}.checks"; statuses "${FX}/${TIP}.status"
   item s "status: review" "prs: ${URL}"
 }
 # merge [VAR=value]... <args> — swarm.sh merge outside herdr unless VARs say otherwise; sets rc,
@@ -394,6 +397,17 @@ parent() { printf '{"files":[{"filename":".claude-plugin/plugin.json"}],"parents
 # The helpers the files split from merge_test.sh and from merge_rules_test.sh share.
 # FM — the fix-main story a red main at M writes.
 FM="${P}/docs/stories/fix-main-${M:0:7}.md"
+# fix_pr [url] [key] — the PR (${URL} unless given) is fix-main-4444444's own, the fix of a red of <key>
+# (o/r main unless given) logged before every other events.tsv line, so it is never the newest red: no
+# other story PR merges while a red's fix-main story is open (red_base), so a case that checks how a
+# merge clears a red main, or writes one, merges this fix.
+FIXSHA=4444444444444444444444444444444444444444
+fix_pr() {
+  local e="${P}/.swarm/events.tsv" l
+  l="$(printf '2026-10-18T09:00:00Z\tmain-red\t%s\t-\t%s test (failure)' "${FIXSHA}" "${2:-o/r main}")"
+  grep -qxF -- "${l}" "${e}" 2>/dev/null || { { printf '%s\n' "${l}"; cat "${e}" 2>/dev/null || true; } > "${e}.new" && mv "${e}.new" "${e}"; }
+  rm -f "${S}"; item "fix-main-${FIXSHA:0:7}" "status: review" "prs: ${1:-${URL}}" "kind: code"
+}
 # required_test — fresh, with a ruleset on main that requires the check test.
 required_test() { fresh; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"; }
 # job <name> <status> <conclusion> <run>/job/<n> — one Actions job, as gh lists it.

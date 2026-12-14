@@ -329,6 +329,23 @@ and any gh error or answer it cannot read is a refusal. It merges with the repo'
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
 
+**A red base.** A story PR does not merge while its base is red, unless it is the fix.
+Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
+It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.
+Every check run and commit status on the head counts.
+A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
+A red head refuses with `<base> is red at <sha7>: <red checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
+An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
+Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
+A head that is pending, or has no check run or status yet, merges as before.
+A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
+When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
+A read that fails on the network is tried again first, as the PR's head is.
+An `events.tsv` that is there but cannot be read refuses with `cannot tell whether a fix-main story is open for <base>: <path> cannot be read; run swarm.sh merge again once it can`.
+A fix-main story's own PR merges over the red, since it is the fix: its slug is `fix-main-<sha7>`, and `events.tsv` has a `main-red` for the same repo and base at a commit that starts with `<sha7>`.
+`--board`, `--lead` and `--release` are not refused.
+A board PR changes only the board, a lead PR may be the fix itself, and a release changes only `.claude-plugin/plugin.json` under its own checks (§ Releases).
+
 **A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
 Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
 It prints nothing for a PR that is not a draft, and merge goes on.

@@ -1699,6 +1699,11 @@ short_shas() {
 # dropped-lines hold (story_files, epic_guard, dropped_hold, recording nothing, as no item is in review)
 # and --board's costs: line check. On the direct path a base with code the head lacks refuses it
 # (base_moved), as the lead merges the base in itself. It waits for its own CI on the base, with no reconcile.
+# Right before its merge or enqueue, under merge_lock, a story PR is refused while its base's head reads
+# red or a fix-main story of its repo and base is open, unless it is that fix-main story's own PR
+# (red_base): read then, after every wait, so a base that went red meanwhile stops it. --board, --lead
+# and --release are not refused: a board PR runs no code, a lead PR may be the fix, and a release
+# changes only plugin.json under release_check.
 # Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
 # Then a PR that is still a draft (story PRs open as drafts) is marked ready for review (_pr-ready
@@ -1912,6 +1917,8 @@ merge_pr() {
     merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
     # shellcheck disable=SC2064 # the path is fixed now
     trap "rm -rf '${lock}'" EXIT
+    # A story PR is not enqueued over a red base, read now, after the lock's wait (red_base).
+    [[ -n "${only}" ]] || red_base "${repo}" "${base}"
     QUEUE_FREE="${lock}"
     if [[ "${only}" == --release ]]; then
       QUEUE_FREE=""
@@ -1950,6 +1957,8 @@ merge_pr() {
         why="$(ci_gate admin "${repo}" "${base}" "${head}" "${method}")" \
           || merge_fail "--admin may not merge ${head:0:7} into ${base}: ${why}; $(pull_first)"
       fi
+      # Nor merged over a red base, read now, under the lock and after base_rounds' waits (red_base).
+      red_base "${repo}" "${base}"
     fi
     why="$(gh pr merge "${n}" --repo "${repo}" "--${method}" --match-head-commit "${head}" ${admin[@]+"${admin[@]}"} 2>&1)" || ran=""
     # Read the PR back either way: a 5xx or a dropped connection can follow a merge GitHub made.
@@ -2761,6 +2770,57 @@ main_red() {
   [[ -z "${pick}" ]] || echo "${pick}"
 }
 
+# red_base <owner/repo> <base> — merge's freeze on a red base, for a story PR (merge_pr's locals f and
+# MERGE_TARGET: the item in review and its slug). A fix-main story's PR is the fix, and goes on: its
+# slug is fix-main-<short sha>, and events.tsv has a main-red under this repo and base (main_key) for a
+# sha that starts with it. Any other PR refuses, exit 1, with no merge or enqueue, when:
+# - a fix-main story is on the board for a red of this repo and base that no main-green has cleared
+#   (key_reds live): the line names the story (reconcile takes a fix-main story off once its PR merges);
+# - else <base>'s head reads red by ci_gate base, the rule wait --lead's heads pass reads a base by
+#   (every check run and commit status on the head, so a scheduled workflow's run counts as a push
+#   run's does): the line names the head and its red checks, URLs taken off.
+# An events.tsv that is there but cannot be read refuses, as does a head or CI that cannot be read,
+# each saying so: each gh read is made again on the network as net_read makes one, within
+# BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right before its merge or
+# enqueue, so it reads the base after every wait. A head that is pending, or has no check
+# run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
+# (port-merge) carries it into Go.
+red_base() {
+  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks
+  key="$(main_key "$1" "$2")"
+  # No events.tsv is no red; one that cannot be read is not known to hold none.
+  if [[ -e "${EVENTS_LOG}" ]]; then
+    { reds="$(key_reds "${key}")" && live="$(key_reds "${key}" live)"; } \
+      || merge_fail "cannot tell whether a fix-main story is open for $2: ${EVENTS_LOG} cannot be read; run swarm.sh merge again once it can"
+  fi
+  [[ "${f}" != "${BOARD}/stories/"* || ! "${MERGE_TARGET}" =~ ^fix-main-([0-9a-f]{7})$ ]] || fix="${BASH_REMATCH[1]}"
+  if [[ -n "${fix}" ]]; then
+    while read -r s; do [[ "${s:0:7}" != "${fix}" ]] || return 0; done <<< "${reds}"
+  fi
+  while read -r s; do
+    [[ "${s}" =~ ^[0-9a-f]{40}$ && -f "${BOARD}/stories/fix-main-${s:0:7}.md" ]] || continue
+    open+="${open:+ and }fix-main-${s:0:7}"
+  done <<< "${live}"
+  [[ -z "${open}" ]] || merge_fail "${open} is open, as $2 of $1 went red: nothing but a fix-main story's PR merges into $2 until that fix lands and CI there is green; run swarm.sh merge again then"
+  out="$(gh_answer merge_gh "${BASE_HEAD_WAIT}" api --jq .sha "repos/$1/commits/$2")" || rc=$?
+  sha="${out##*$'\n'}"
+  if [[ ${rc} -ne 0 || ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+    out="$(ci_data <<< "${out##*$'\n'}")"
+    [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_HEAD_WAIT} s"
+    merge_fail "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
+  fi
+  bin="$(gate_bin 2>&1)" || merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
+  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" "${bin}" _ci-gate base "$1" "${sha}")" || rc=$?
+  case ${rc} in
+    0|2) return 0 ;;
+    1) checks="$(red_names_only "${out%%$'\n'*}" | ci_data)"
+       merge_fail "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
+    142) out="no answer within ${BASE_CI_WAIT} s" ;;
+    *) out="$(ci_data <<< "${out%%$'\n'*}")"; out="${out#error }"; out="${out:-ci_gate base exited ${rc}}" ;;
+  esac
+  merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
+}
+
 # queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
 # head with --auto pinned by --match-head-commit (the queue picks the method), wait up to
 # MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
@@ -2882,7 +2942,8 @@ REQUEUE_SECONDS=300   # how long queue_flake's reads of the merge group's checks
 # head, or on tests alone when every file the PR changes is on the board's paths (board_paths) and
 # none is a README.md, since CI runs no test for such a PR (the binary's `_ci-gate requeue`): log
 # `merge requeued (flake: <tests>)`, say so, and take
-# merge's lock again for the caller's enqueue. A release never requeues: it keeps the lock
+# merge's lock again for the caller's enqueue, refusing a story PR whose base reads red by then
+# (red_base). A release never requeues: it keeps the lock
 # (QUEUE_FREE empty) and joins only an empty queue. Any other dequeue, a requeue that says no and
 # one that fails return 1, after a `not requeued: <why>` line when requeue gave one.
 queue_flake() {
@@ -2899,6 +2960,9 @@ queue_flake() {
   merge_lock "$2" "$4"; lock="${MERGE_LOCK}"
   # shellcheck disable=SC2064 # the path is fixed now
   trap "rm -rf '${lock}'" EXIT
+  # A story PR is not enqueued again over a base that went red while it was queued (red_base, on
+  # merge_pr's locals only and f).
+  [[ -n "${only}" ]] || red_base "$2" "$4"
   QUEUE_FREE="${lock}"
 }
 
