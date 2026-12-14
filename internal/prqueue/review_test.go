@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -443,5 +444,151 @@ func TestReviewFailedReadKeepsFiles(t *testing.T) {
 				t.Errorf("green file: got %q, want %q", got, green)
 			}
 		})
+	}
+}
+
+// reviewTestOverlapStore is one store two runs share. The first Rename onto target runs other, the
+// second run, to its end before that Rename lands: so the second starts after the first has made its
+// temp files and written the one for target, and ends first, as a wait --lead that a newer one stopped
+// can leave its pass running beside the newer one's.
+type reviewTestOverlapStore struct {
+	store.Files
+	target string
+	other  func()
+	ran    *bool
+}
+
+// Rename runs other first, once, when newpath is target.
+func (s reviewTestOverlapStore) Rename(oldpath, newpath string) error {
+	if newpath == s.target && !*s.ran {
+		*s.ran = true
+		s.other()
+	}
+	return s.Files.Rename(oldpath, newpath)
+}
+
+// reviewTestFolder is dir's files and what each holds, one "<name>: <bytes>" a line, in name order.
+func reviewTestFolder(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, e := range entries {
+		b.WriteString(e.Name() + ": " + strconv.Quote(headsTestFile(t, filepath.Join(dir, e.Name()))) + "\n")
+	}
+	return b.String()
+}
+
+// reviewTestPassCase is passes.tsv's case name, its lead folder written to a new folder, and its deps
+// there.
+func reviewTestPassCase(t *testing.T, name string) (ReviewDeps, []string) {
+	t.Helper()
+	for _, c := range reviewTestRead(t, reviewTestPasses, 9) {
+		if c[0] != name {
+			continue
+		}
+		d := reviewTestDeps(t, t.TempDir(), reviewTestAnswers(t), &strings.Builder{}, c[2], c[3], c[4])
+		reviewTestWrite(t, d.Heads.Held, c[5])
+		reviewTestWrite(t, d.Heads.Green, c[6])
+		reviewTestWrite(t, d.Seen, c[7])
+		reviewTestWrite(t, d.Verdicts, c[8])
+		return d, headsTestList(c[4])
+	}
+	t.Fatalf("no case %s in %s", name, reviewTestPasses)
+	return ReviewDeps{}, nil
+}
+
+// reviewTestOverlapHeads is the case TestHeadsOverlap runs: it writes the held, verdicts, threads and
+// green files, each with lines.
+const reviewTestOverlapHeads = "heads-held-story-and-epic"
+
+// reviewTestFiles names the lead folder's files after a heads pass, for the folder checks.
+const reviewTestFiles = "green heads held threads"
+
+// reviewTestNames is dir's file names, space-joined, in name order.
+func reviewTestNames(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return strings.Join(names, " ")
+}
+
+// TestHeadsOverlap runs two heads passes on one store and one lead folder, the second starting once
+// the first has made its file of green heads and written its verdicts' temp file, and ending first.
+// Both must return nil and leave the folder as one pass alone leaves it: the green, verdicts, held and
+// threads files byte for byte, and no temp file. If the pass kept its green heads in a file of a fixed
+// name (green.new), the second pass removes the first's and the first fails at its Remove; if it wrote
+// the verdicts through one of a fixed name, the first fails at its Rename. Either way this goes red.
+func TestHeadsOverlap(t *testing.T) {
+	headsTestNoSettings(t)
+	alone, protected := reviewTestPassCase(t, reviewTestOverlapHeads)
+	dir := filepath.Dir(alone.Verdicts)
+	urls := strings.Split(reviewTestHolds(t, alone.Heads.Held, protected, true), "\n")
+	if err := Heads(alone, urls); err != nil {
+		t.Fatal(err)
+	}
+	if got := reviewTestNames(t, dir); got != reviewTestFiles {
+		t.Errorf("one pass left %q in its folder, want %q", got, reviewTestFiles)
+	}
+	first, _ := reviewTestPassCase(t, reviewTestOverlapHeads)
+	second := first
+	var secondErr error
+	ran := false
+	st := reviewTestOverlapStore{target: first.Verdicts, ran: &ran, other: func() { secondErr = Heads(second, urls) }}
+	first.Heads.Store, second.Heads.Store = st, st
+	if err := Heads(first, urls); err != nil {
+		t.Errorf("the first pass: %v", err)
+	}
+	if !ran || secondErr != nil {
+		t.Errorf("the second pass: ran %v, error %v", ran, secondErr)
+	}
+	if got, want := reviewTestFolder(t, filepath.Dir(first.Verdicts)), reviewTestFolder(t, dir); got != want {
+		t.Errorf("two passes left:\n%s\none pass alone leaves:\n%s", got, want)
+	}
+}
+
+// TestReviewLinesOverlap runs two of the queue's review loops on one store and one lead folder, the
+// second rewriting the verdicts file while the first's temp file for it is there, and ending first.
+// Both must give the lines and the verdicts file one alone gives, with no temp file left. If
+// ReviewLines wrote through a temp file of a fixed name, the second renames the first's away and the
+// first fails at its Rename, and this goes red.
+func TestReviewLinesOverlap(t *testing.T) {
+	headsTestNoSettings(t)
+	const name = "queue-verdicts"
+	alone, protected := reviewTestPassCase(t, name)
+	dir := filepath.Dir(alone.Verdicts)
+	before := reviewTestNames(t, dir)
+	holds := reviewTestHolds(t, alone.Heads.Held, protected, false)
+	want, err := ReviewLines(alone, holds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reviewTestNames(t, dir); got != before {
+		t.Errorf("one loop left %q in its folder, want %q", got, before)
+	}
+	first, _ := reviewTestPassCase(t, name)
+	second := first
+	var secondLines []string
+	var secondErr error
+	ran := false
+	st := reviewTestOverlapStore{target: first.Verdicts, ran: &ran, other: func() { secondLines, secondErr = ReviewLines(second, holds) }}
+	first.Heads.Store, second.Heads.Store = st, st
+	lines, err := ReviewLines(first, holds)
+	if err != nil || !slices.Equal(lines, want) {
+		t.Errorf("the first loop: %q, error %v; want %q", lines, err, want)
+	}
+	if !ran || secondErr != nil || !slices.Equal(secondLines, want) {
+		t.Errorf("the second loop: ran %v, %q, error %v; want %q", ran, secondLines, secondErr, want)
+	}
+	if got, want := reviewTestFolder(t, filepath.Dir(first.Verdicts)), reviewTestFolder(t, dir); got != want {
+		t.Errorf("two loops left:\n%s\none alone leaves:\n%s", got, want)
 	}
 }

@@ -211,7 +211,6 @@ type leadStuckList struct {
 // name and whose pane_id is a string among own's panes, or nil for none. list_field's Python prints
 // nothing when it raises: for a list that is no JSON or has no result.agents, agents that are not a
 // list (an empty object or string reads as no agents), or an agent before the match that is no object.
-// prqueue's stopsListed reads the list by the same rule for a yes or no.
 func (l *leadStuckList) of(name string) pyjson.Object {
 	if !l.decoded {
 		l.decoded = true
