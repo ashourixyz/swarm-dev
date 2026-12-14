@@ -199,7 +199,8 @@ chmod +x "${ROOT}/bin/gh"
 # handoff [config line]... — fresh, with story s building and costs: money, its PR a draft at ${H1}, and
 # pane w:r review-s's: its tab record, herdr's agent in it and the agents.tsv line with role review, as
 # merge_rules_who_test.sh's reviewer sets them. Then the agent's three steps, each one's exit and output
-# kept: ready_rc and ready_out, review_rc and review_out, then merge's rc and ${ROOT}/out.
+# kept: ready_rc and ready_out, review_rc, review_out and reviewed (in_review's answer before merge,
+# whose reconcile finishes s), then merge's rc and ${ROOT}/out.
 handoff() {
   fresh "$@"; item s "status: building" "costs: money"; echo true > "${FX}/draft"
   printf 'w:r review-s\n' > "${P}/.swarm/state/r"
@@ -208,6 +209,7 @@ handoff() {
   mkdir -p "${P}/.swarm/reviews"; printf 'head: %s\n\n## Findings\n\nNone.\n' "${H1}" > "${P}/.swarm/reviews/s.md"
   ready_rc=0; ready_out="$(in_pane _pr-ready s "${URL}")" || ready_rc=$?
   review_rc=0; review_out="$(in_pane review s --head "${H1}" "${URL}")" || review_rc=$?
+  reviewed=no; if in_review; then reviewed=yes; fi
   merge HERDR_ENV=1 HERDR_PANE_ID=w:r --head "${H1}" "${URL}"
 }
 # in_pane <command>... — swarm.sh in the project from pane w:r, its output and errors on stdout.
@@ -220,7 +222,7 @@ for cfg in "merge_costs = on" "merge_costs = off"; do
     "0|marked ready for review: ${URL} at ${H1}, a draft until s's review passed on ${H1:0:7}" "${ready_rc}|${ready_out}"
   is "${c}: gh pr ready ran once, and the PR is no draft" "1|false" "$(grep -c '^pr ready' "${ROOT}/gh.log")|$(cat "${FX}/draft")"
   is "${c}: review exits 0" "0|review: s ${URL}" "${review_rc}|$(tail -1 <<< "${review_out}")"
-  check "${c}: review puts s in review on ${URL}" in_review
+  is "${c}: review puts s in review on ${URL}" yes "${reviewed}"
   check "${c}: events.tsv has review's pass of s" logged '^review-finished s ok'
   if [[ "${cfg}" == *on ]]; then
     is "${c}: merge exits 0" 0 "${rc}"
