@@ -270,6 +270,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Plain `swarm.sh story`, which the lead runs by hand, does not check the load.
   When the load or the core count cannot be read, the start goes ahead, with a warning on stderr that says so.
   Any other value stops `swarm.sh` with the file and line.
+  Under a cap in `~/.swarm/test-cap`, a run of swarm-dev's own `make test` (`scripts/test.sh`) also waits before each try for a slot while the 1-minute load average over the online cores is over it.
+  That wait counts no recent starts, and reads the value from the checkout's `.claude/swarm/config` itself.
+  A value there that is not a positive number holds nothing, and the run says so in one line.
 - `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
