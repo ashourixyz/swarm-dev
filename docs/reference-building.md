@@ -65,7 +65,7 @@ Conductors also start on their own, the backlog's and an epic's alike: after `sw
 builds (`kind` code, docs or chore) and no conductor running, it runs `swarm.sh conduct <epic>`; for
 such stories with no epic, `swarm.sh conduct --backlog`. A conductor still in its pane counts as
 running. When it has written its report, it prints `no conductor started: <conductor> has reported;
-collect it first`: a new start would delete that report before the lead reads it. A conductor whose
+read <report> and relay it, then swarm.sh close <conductor>`: a new start would delete that report before the lead reads it. A conductor whose
 pane is gone (closed by hand, a herdr restart, a crash) and whose report nobody collected (no `close`
 of it in `events.tsv` since the report, as collect's `swarm.sh close` logs, and no `close-when-idle`
 line saying a merge closed it) gets `no conductor started:
