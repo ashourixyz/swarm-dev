@@ -65,7 +65,7 @@ Conductors also start on their own, the backlog's and an epic's alike: after `sw
 builds (`kind` code, docs or chore) and no conductor running, it runs `swarm.sh conduct <epic>`; for
 such stories with no epic, `swarm.sh conduct --backlog`. A conductor still in its pane counts as
 running. When it has written its report, it prints `no conductor started: <conductor> has reported;
-collect it first`: a new start would delete that report before the lead reads it. A conductor whose
+read <report> and relay it, then swarm.sh close <conductor>`: a new start would delete that report before the lead reads it. A conductor whose
 pane is gone (closed by hand, a herdr restart, a crash) and whose report nobody collected (no `close`
 of it in `events.tsv` since the report, as collect's `swarm.sh close` logs, and no `close-when-idle`
 line saying a merge closed it) gets `no conductor started:
@@ -1241,6 +1241,8 @@ It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of y
 A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
+A cut of the whole `queued:` read is named `_next-reads queued` on the skipped line.
+After the `queued:` lines, `next` prints each green `no-review:` line `wait --lead` would print, which reads the heads pass's PR list and no gh, unless a `queued:` line names the same story and head ([§ The lead](reference-lead.md#the-lead)).
 A cut read can change the step.
 Without herdr's agent list it can miss a working conductor.
 Without `claude agents` or `herdr agent read` it can show a conductor stopped on an expired login, an API error or a model error as still working. For a conductor stopped on a model error, the step is `wait <conductor>` with a `stuck:` line: a resume in the same session cannot clear it, so the restart rule starts the conductor in a fresh session.

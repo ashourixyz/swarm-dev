@@ -414,11 +414,12 @@ func TestFrontReportOutstanding(t *testing.T) {
 }
 
 // TestFrontUncollected is the idle line for a conductor's report the lead has not collected. If someone
-// drops the line, prints it for a collected report, or loses the report's time, a case goes red.
+// drops the line, prints it for a collected report, loses the report's time, or names no report path or
+// close in its exit, a case goes red.
 func TestFrontUncollected(t *testing.T) {
 	at := time.Date(2026, 12, 7, 17, 34, 5, 0, time.FixedZone("x", 3600))
 	reports := []collected.Report{{Conductor: "conduct-e", File: "/p/.swarm/conduct-e.report.md", Time: at}}
-	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: collect it"
+	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: read /p/.swarm/conduct-e.report.md and relay it, then swarm.sh close conduct-e"
 	held := "held h (paused), exit: swarm.sh reset h <reason>"
 	cases := []struct {
 		name     string
@@ -464,7 +465,8 @@ func TestFrontUncollected(t *testing.T) {
 // runs for, a case gains a conduct line that starts a conductor with nothing new to do.
 func TestFrontConductAfterReport(t *testing.T) {
 	at := time.Date(2026, 12, 14, 10, 0, 0, 500_000_000, time.UTC) // the report, part way through its second
-	idle := "idle: conductor conduct-e has reported (2026-12-14T10:00:00Z), exit: collect it"
+	// idle is the report's idle line; its <file> stands in for the case's report path.
+	const idle = "idle: conductor conduct-e has reported (2026-12-14T10:00:00Z), exit: read <file> and relay it, then swarm.sh close conduct-e"
 	held := "held h (paused), exit: swarm.sh reset h <reason>"
 	row := func(when, cmd, target, outcome string) string {
 		return when + "\t" + cmd + "\t" + target + "\tw1:p2\t" + outcome + " ~~ version=0.47.3\n"
@@ -536,6 +538,9 @@ func TestFrontConductAfterReport(t *testing.T) {
 			got, err := Front(b)
 			if err != nil {
 				t.Fatal(err)
+			}
+			for i, l := range got {
+				got[i] = strings.Replace(l, root+"/.swarm/conduct-e.report.md", "<file>", 1)
 			}
 			if !reflect.DeepEqual(got, c.want) {
 				t.Errorf("Front = %q, want %q", got, c.want)
