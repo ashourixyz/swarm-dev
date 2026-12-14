@@ -1214,6 +1214,7 @@ On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+The moved file says `status: done` in its front matter, in place of its old `status:` line or as a new one, and every other line is as it was.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
 When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
 A move that fails stops the command and leaves the file where it was.
