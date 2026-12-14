@@ -9,6 +9,7 @@ Right before a story PR's merge or enqueue, merge reads the base's head (`gh api
 merge_fixture.sh's base head is 7777777, with no check run or status yet: it reads pending, so each of these fixtures merges as before, after three more gh reads.
 The stub counts each read in a `.n` file, so the run writes three more of them.
 merge_red_main's reconcile read the base's head once before, so its count goes from 1 to 2.
+dropped_merge_own_story's own gh stub answers the base's head the same way, as 7777777 with no check run or status, and counts no reads.
 
 ## merge_direct files
 
@@ -316,6 +317,25 @@ merge_red_main's reconcile read the base's head once before, so its count goes f
 
 ```diff
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_own_story file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_own_story calls:fg
+
+```diff
+ gh api repos/o/r/compare/ef3318880c33c1f48f7474ecd2479bed419ad0ec...main
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100

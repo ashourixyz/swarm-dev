@@ -23,7 +23,8 @@ dropped_git() {
 # <head>, with fixed answers: open until gh pr merge (pinned to <head>) marks it merged in
 # ${ROOT}/fx/state, its merge commit then ${DROPPED_MERGE_SHA}; one green check run on <head> and on
 # that commit, and on that commit a green run of ci.yml, the one workflow, which runs on push to main,
-# and on <head> no run (its pull_request types skip synchronize);
+# and on <head> no run (its pull_request types skip synchronize); the base's head 7777777, with no
+# check run or status yet, which reads pending;
 # its commits from ${ROOT}/fx/prcommits through --jq; the PRs that hold any commit
 # (commits/<sha>/pulls, merged_parent's read) from ${ROOT}/fx/pulls through --jq, while a fixture has
 # written it; its one file the story's; no merge queue, no rules and no branch protection; the base
@@ -53,6 +54,11 @@ case "$1 $2" in
         case "${path}" in
           */pulls/7/files\?*) echo "${files}" ;;
           */commits/refs/pull/*) echo "gh: No commit found for SHA: refs/pull/7/merge (HTTP 422)" >&2; exit 1 ;;
+          # The base's head (merge's red-base read, --jq .sha): 7777777, with no check run or status yet,
+          # so it reads pending and the merge goes on.
+          */commits/main) echo 7777777777777777777777777777777777777777 ;;
+          */commits/7777777777777777777777777777777777777777/check-runs\?*) echo '{"total_count":0,"check_runs":[]}' ;;
+          */commits/7777777777777777777777777777777777777777/status\?*) echo '{"total_count":0,"statuses":[]}' ;;
           */commits/"${H}"/check-runs\?*|*/commits/"${M}"/check-runs\?*) printf '{"total_count":1,"check_runs":[%s]}\n' "$(run test "${M}")" ;;
           */commits/"${H}"/status\?*|*/commits/"${M}"/status\?*) echo '{"total_count":0,"statuses":[]}' ;;
           */contents/.github/workflows\?*) echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' ;;

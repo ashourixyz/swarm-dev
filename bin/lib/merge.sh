@@ -2802,7 +2802,8 @@ red_base() {
     open+="${open:+ and }fix-main-${s:0:7}"
   done <<< "${live}"
   [[ -z "${open}" ]] || merge_fail "${open} is open, as $2 of $1 went red: nothing but a fix-main story's PR merges into $2 until that fix lands and CI there is green; run swarm.sh merge again then"
-  out="$(gh_answer merge_gh "${BASE_HEAD_WAIT}" api --jq .sha "repos/$1/commits/$2")" || rc=$?
+  # A base's / quoted, as merge_base_update's branch read has it: release/x is one ref, not a path.
+  out="$(gh_answer merge_gh "${BASE_HEAD_WAIT}" api --jq .sha "repos/$1/commits/${2//\//%2F}")" || rc=$?
   sha="${out##*$'\n'}"
   if [[ ${rc} -ne 0 || ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
     out="$(ci_data <<< "${out##*$'\n'}")"

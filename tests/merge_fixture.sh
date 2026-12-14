@@ -257,9 +257,13 @@ case "$1 $2" in
       # before GitHub makes one, so they are read at the head. Actions' workflows: none disabled.
       */commits/refs/pull/*) echo "gh: No commit found for SHA: refs/pull/7/merge (HTTP 422)" >&2; exit 1 ;;
       */actions/workflows\?*) echo '{"total_count":0,"workflows":[]}' ;;
-      # A branch's head commit (gh api repos/o/r/commits/<branch> --jq .sha): commit.<branch>. A
-      # commit's files: commit.<sha>, else one file outside the board.
-      */commits/*) [ -e "${FX}/commit.${sha}" ] || { echo '{"files":[{"filename":"bin/x"}]}'; exit 0; }; serve "commit.${sha}" ;;
+      # A branch's head commit (gh api repos/o/r/commits/<branch> --jq .sha, a / in it as %2F):
+      # commit.<branch>; one with no fixture of its own, such as release%2Fx, is at main's head
+      # (commit.main, fresh's ${TIP}). A commit's files: commit.<sha>, else one file outside the board.
+      */commits/*) if [ ! -e "${FX}/commit.${sha}" ] && [ "${#sha}" != 40 ] && [ -e "${FX}/commit.main" ]; then
+                     case " $* " in *" --jq .sha "*) serve commit.main; exit ;; esac
+                   fi
+                   [ -e "${FX}/commit.${sha}" ] || { echo '{"files":[{"filename":"bin/x"}]}'; exit 0; }; serve "commit.${sha}" ;;
       *) echo "stub: no fixture for ${path}" >&2; exit 1 ;;
     esac ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
