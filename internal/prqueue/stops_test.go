@@ -20,11 +20,9 @@ const (
 	stopsTestCases    = "cases.tsv"
 	stopsTestExpected = "expected.tsv"
 	stopsTestTimes    = "times"
-	stopsTestPanes    = "panes"
 	stopsTestGranted  = "granted"
 	stopsTestHeld     = "held"
 	stopsTestSeen     = "seen"
-	stopsTestListings = "listings"
 	stopsTestBoard    = "board"
 	stopsTestSwarm    = "swarm"
 	stopsTestDotSwarm = ".swarm"
@@ -135,7 +133,7 @@ func stopsTestStops(t *testing.T, dir, merge string, grace int64, listing string
 	s := Stops{
 		Store: store.Files{}, Project: dir, Board: dir + "/" + stopsTestBoard,
 		EventsLog: dir + "/" + stopsTestDotSwarm + "/events.tsv", Seen: filepath.Join(stopsTestDir, stopsTestSeen),
-		Merge: merge, Grace: grace, Now: time.Unix(stopsTestPin, 0), OwnPanes: stopsTestLines(t, stopsTestPanes),
+		Merge: merge, Grace: grace, Now: time.Unix(stopsTestPin, 0), Listed: listing != stopsTestNoList,
 		NoAgentGranted: func(slug string) bool { return slices.Contains(granted, slug) },
 		PRsHeld: func(urls []string) ([]string, error) {
 			out := make([]string, len(urls))
@@ -146,16 +144,7 @@ func stopsTestStops(t *testing.T, dir, merge string, grace int64, listing string
 			}
 			return out, nil
 		},
-		ConductEpic:    func(agent string) string { return strings.TrimPrefix(agent, "conduct-") },
 		StoryConductor: func(slug string) string { return "conduct-of-" + slug },
-	}
-	if listing != stopsTestNoList {
-		b, err := os.ReadFile(filepath.Join(stopsTestDir, stopsTestListings, listing+".json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		// bash passes $(cat <listing>) through a here-string: its trailing newlines cut, then one added.
-		s.Listed, s.Agents = true, []byte(strings.TrimRight(string(b), "\n")+"\n")
 	}
 	return s
 }
@@ -182,11 +171,9 @@ func stopsTestStories(t *testing.T, board string) []string {
 // no story file, a dot name or a folder shown; a review story whose PR waits on the user's merge
 // shown, or one that does not hidden (kept, a merge grant under merge = human, costs money, a held:
 // merge, a merge outcome that names the user's merge, a review ok since, a later merge, a tail cut
-// off); a note under the grace shown, or one exactly at it hidden; a told conductor that is alive
-// shown, or a note hidden whose conductor restarted since the marker, wrote its report, is gone, runs
-// in another project's pane, or whose marker is empty or older than the note, in whole seconds; a
-// herdr list Python raised on that still hides a note, or one whose fault comes after the match that
-// does not; no herdr list that does not keep LEAD_SEEN's stopped: lines; a note's CR or NUL kept.
+// off); a note under the grace shown, or one exactly at it hidden; a told note hidden, whatever its
+// marker, its conductor or herdr's list says; no herdr list that does not keep LEAD_SEEN's stopped:
+// lines; a note's CR or NUL kept. The told notes' lines are not the bash's: record.sh says why.
 func TestStopsAgainstBash(t *testing.T) {
 	want := map[string]string{}
 	for _, r := range stopsTestRead(t, stopsTestExpected, 4) {
@@ -235,5 +222,97 @@ func TestStopsAgainstBash(t *testing.T) {
 	}
 	if checked != len(want) {
 		t.Errorf("checked %d of %s's %d rows: a row names a case or story the test does not run", checked, stopsTestExpected, len(want))
+	}
+}
+
+// The told test's project: its notes' line, conductor and grace, and the pinned time it polls at.
+const (
+	stopsToldTestNote    = "the PR's head moved under the review"
+	stopsToldTestCond    = "conduct-e"
+	stopsToldTestGrace   = 120
+	stopsToldTestNoteAge = 600
+)
+
+// stopsToldTestProject writes a project under a temp folder and the Stops that reads it. Its three
+// stories each have a stop note stopsToldTestNoteAge seconds before the pin: told-ready is ready,
+// told-done is done, and told-review is in review under merge = human with no grant, so its PR waits
+// on the user's merge. Conductor conduct-e has a brief older than every note and no report.
+func stopsToldTestProject(t *testing.T) (string, Stops) {
+	t.Helper()
+	dir := t.TempDir()
+	noted := time.Unix(stopsTestPin-stopsToldTestNoteAge, 0)
+	write := func(p, text string, at time.Time) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for slug, status := range map[string]string{"told-ready": "ready", "told-done": "done", "told-review": "review"} {
+		write(filepath.Join(dir, "board", "stories", slug+".md"), "---\nstatus: "+status+"\nkind: code\n---\n", noted)
+		write(filepath.Join(dir, ".swarm", "reviews", slug+".stop.md"), stopsToldTestNote+"\n", noted)
+	}
+	write(filepath.Join(dir, ".swarm", "briefs", stopsToldTestCond+".md"), "brief\n", noted.Add(-time.Hour))
+	return dir, Stops{
+		Store: store.Files{}, Project: dir, Board: dir + "/board", EventsLog: dir + "/.swarm/events.tsv",
+		Seen: dir + "/.swarm/lead/seen", Merge: "human", Grace: stopsToldTestGrace, Now: time.Unix(stopsTestPin, 0),
+		Listed:         true,
+		NoAgentGranted: func(string) bool { return false },
+		PRsHeld:        func(urls []string) ([]string, error) { return make([]string, len(urls)), nil },
+		StoryConductor: func(string) string { return stopsToldTestCond },
+	}
+}
+
+// stopsToldTestTell writes each note's tell marker as `swarm.sh tell conduct-e note <note>` leaves
+// it: the note's path with .md swapped for .told, naming the conductor, a second after the note.
+func stopsToldTestTell(t *testing.T, dir string) {
+	t.Helper()
+	notes, err := filepath.Glob(filepath.Join(dir, ".swarm", "reviews", "*.stop.md"))
+	if err != nil || len(notes) != 3 {
+		t.Fatalf("notes %q, %v; want 3", notes, err)
+	}
+	at := time.Unix(stopsTestPin-stopsToldTestNoteAge+1, 0)
+	for _, n := range notes {
+		marker := strings.TrimSuffix(n, ".md") + ".told"
+		if err := os.WriteFile(marker, []byte(stopsToldTestCond+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(marker, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// If StopLines hid a note whose tell reached a running conductor, the lead heard nothing while that
+// conductor sat on it; if the tell's marker changed the line's text, a tell after the line would wake
+// the lead with it again, as LEAD_SEEN holds whole lines; if a told note skipped the grace, the done
+// check or UserMerges, the lead would hear of a note on its way, a merged story or the user's merge:
+// this goes red. Only told-ready gets a line, the first poll at its grace, before and after the tell.
+func TestStopsToldNote(t *testing.T) {
+	dir, s := stopsToldTestProject(t)
+	want := []string{"stopped: told-ready (" + stopsToldTestNote + "), exit: act on its why as " + stopsToldTestCond +
+		"'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note " +
+		dir + "/.swarm/reviews/told-ready.stop.md"}
+	before := s.StopLines()
+	if !slices.Equal(before, want) {
+		t.Fatalf("untold notes: %q\nwant %q", before, want)
+	}
+	stopsToldTestTell(t, dir)
+	if after := s.StopLines(); !slices.Equal(after, before) {
+		t.Errorf("told notes: %q\nwant the untold lines, byte for byte: %q", after, before)
+	}
+	noted := time.Unix(stopsTestPin-stopsToldTestNoteAge, 0)
+	s.Now = noted.Add((stopsToldTestGrace - 1) * time.Second)
+	if got := s.StopLines(); len(got) != 0 {
+		t.Errorf("told notes a second inside the grace: %q; want none", got)
+	}
+	s.Now = noted.Add(stopsToldTestGrace * time.Second)
+	if got := s.StopLines(); !slices.Equal(got, want) {
+		t.Errorf("told notes the first poll at the grace: %q\nwant %q", got, want)
 	}
 }

@@ -518,8 +518,8 @@ func (c *conductRun) startGroups(say bool, groups, ready, todo []string) {
 			arg = conductBacklogArg
 		}
 		if d.AgentField(name, conductPaneField) != "" {
-			if d.Store.IsFile(d.conductReport(name)) {
-				c.say("no conductor started: " + name + " has reported; collect it first")
+			if report := d.conductReport(name); d.Store.IsFile(report) {
+				c.say("no conductor started: " + name + " has reported; read " + report + " and relay it, then swarm.sh close " + name)
 			} else if say && slices.Contains(groups, e) {
 				c.say("no conductor started: " + name + " runs already")
 			}

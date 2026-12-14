@@ -274,7 +274,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
-- `tidy_minutes` (default `60`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
+- `tidy_minutes` (default `30`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
   `swarm.sh optimise` reads it, and so does the drive on each tick ([reference-lead.md § The lead](reference-lead.md#the-lead)).
   `swarm.sh config tidy_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.

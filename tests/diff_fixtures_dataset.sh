@@ -104,12 +104,14 @@ fx_dataset_kept() {
 
 # dataset_build_env — the environment the build's swarm.sh outcomes runs with, as diff_run.sh gives
 # a command: no SWARM_ setting of the caller's, the scene's gh first on PATH, today pinned, and make
-# test's binary only for a tree with no .git, which its swarm.sh would otherwise build.
+# test's binary only for a tree with no .git, which its swarm.sh would otherwise build. The reports'
+# budget check is off, as diff_run.sh turns it off for a command.
 dataset_build_env() {
   local bin=()
   [[ -e "${TREE}/.git" || -z "${SWARMDEV_BIN:-}" ]] || bin=("SWARMDEV_BIN=${SWARMDEV_BIN}")
   env -i PATH="${ROOT}/bin:${PATH}" HOME="${HOME}" TMPDIR="${ROOT}" TZ=UTC SWARM_DASH_NOW="${OUTCOMES_NOW}" \
-    CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} "$@"
+    CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} \
+    SWARMDEV_REPORT_BUDGET=off "$@"
 }
 
 # fx_dataset_body — the writer alone over dataset_scene, with the arguments and environment bash's

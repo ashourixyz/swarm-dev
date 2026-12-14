@@ -55,7 +55,7 @@ func flowLeadQueue(in Input) int {
 	}
 	rows := leadqueue.ParseEvents(text)
 	waits, err := leadqueue.NewWaits(leadqueue.WaitsInput{Rows: rows, Board: board, Merge: board.Merge(),
-		Stop: stop, Since: since, Until: until})
+		MergeCosts: board.MergeCosts(), Stop: stop, Since: since, Until: until})
 	if err != nil {
 		return in.Fail(err.Error())
 	}
