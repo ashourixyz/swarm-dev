@@ -123,6 +123,11 @@ check "1 a merge refused as not green after the PR went ready waits on wait-pr o
 # refusal names, this goes red.
 check "1 a merge refused after merge marked the draft waits on the head the refusal names" yes \
   "$(has 'When it refuses with `marked ready for review:` (the PR was still a draft, and merge marked it), run the wait-pr command that line names, on the head it names (a head merge took as adding only merges of the base), the same way, then the merge once more.' "${sbrief}")"
+# A base merge merge cannot check is GitHub's new head on the PR, which the builder's worktree lacks.
+# If the brief stops naming that refusal, stops having the builder pull its branch, or stops on it in
+# place of reviewing the new head in the same session (the lead then restarts the review by hand), this goes red.
+check "1 merge's base merge unchecked: refusal has the builder pull its branch, then follows the new head in the same session" yes \
+  "$(has 'When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR'"'"'s branch, but merge could not check that new head, so it merged nothing. Move your pass of '"${HB}"' aside with `mv '"${ROOT}"'/a\ b/s1.md '"${ROOT}"'/a\ b/s1.md.prev`, and nudge the builder ('"${ROOT}"'/a b/s1.nudge.md, then `swarm.sh tell s1 nudge '"${ROOT}"'/a b/s1.nudge.md`) to pull its branch (`git pull --ff-only origin story/s1`) and change nothing else. Then review the new head in this session: run the green step above on the new head, waiting with `swarm.sh wait-pr --head <that head, from git rev-parse HEAD> '"${URL}"'`, then run `swarm.sh review-agent --next s1 '"${URL}"'` and do the round it prints in this session' "${sbrief}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
 rule="$(flat "$(lib review_rule)")"
 check "1 the conductor starts a new review on a head moved: note" yes \
