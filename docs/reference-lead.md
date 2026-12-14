@@ -250,6 +250,9 @@ therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
 A heads pass that cannot read the holds or the review items says why on stderr and writes no results: `.swarm/lead/heads` keeps the last pass's results, and the poll goes on.
+Two heads passes can run at once, as when a newer `wait --lead` stops an older one whose pass is still going.
+Each pass writes through temp files of its own, so both finish and each file holds one pass's whole result.
+A pass killed in the middle of a write leaves its temp file beside the lead's files (`green.new.<random>`, or `<file>.tmp.<random>`), which nothing reads, and the file it was writing stays as the last pass left it.
 A story that enters review
 waits for the next read of the heads. So does one that leaves review and comes back: a poll that
 finds a story out of review drops its result from that file.
