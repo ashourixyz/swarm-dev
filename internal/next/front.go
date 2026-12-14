@@ -75,9 +75,10 @@ type FrontRecords struct {
 //   - `finish <epic>: no story left on the board` for each epic FrontFinishes names;
 //   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>` for each story with held_for:
 //     (get_fm: its board state, else its front matter);
-//   - `idle: conductor <name> has reported (<time>), exit: collect it` for each of Reports that the
-//     lead has not collected (collected.Uncollected over Events), in the order given, its time in UTC
-//     as events.tsv writes it. HeldOnly keeps these: collecting a report starts no build.
+//   - `idle: conductor <name> has reported (<time>), exit: read <file> and relay it, then swarm.sh close
+//     <name>` for each of Reports that the lead has not collected (collected.Uncollected over Events),
+//     in the order given, its time in UTC as events.tsv writes it and <file> the report's path as the
+//     caller found it. HeldOnly keeps these: collecting a report starts no build.
 //   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` for each
 //     ready lead story that holds an epic open (frontLeads), the epics that wait on it directly or
 //     through other epics. HeldOnly keeps these too: the lead's own steps start no build.
@@ -118,7 +119,7 @@ func Front(b FrontBoard) ([]string, error) {
 		}
 	}
 	for _, r := range collected.Uncollected(b.Reports, b.Events) {
-		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: collect it")
+		lines = append(lines, "idle: conductor "+r.Conductor+" has reported ("+r.Time.UTC().Format(frontTimeLayout)+"), exit: read "+r.File+" and relay it, then swarm.sh close "+r.Conductor)
 	}
 	leads, err := frontLeads(b.Opener)
 	if err != nil {

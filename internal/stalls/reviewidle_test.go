@@ -2,6 +2,7 @@ package stalls
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -122,6 +123,63 @@ func TestBriefPR(t *testing.T) {
 	} {
 		if got := BriefPR(c.brief, c.slug); got != c.want {
 			t.Errorf("BriefPR(%q, %q) = %q, want %q", c.brief, c.slug, got, c.want)
+		}
+	}
+}
+
+// The stop grace the lead's form passes, in seconds, and the line it gives: the wait in whole minutes.
+const (
+	reviewGrace     = 120
+	reviewGraceIdle = "review-idle: s (review-s idle 2 min, no review file), exit: swarm.sh close review-s, then swarm.sh review-agent s " + reviewURL
+)
+
+// If ReviewIdleLines drops ReviewWait for stall_minutes, the lead waits 30 minutes on an agent the
+// grace names after 2, and the grace+1 s case goes red; if it ignores stall_minutes with no ReviewWait,
+// swarm.sh stalls names the agent at once, and the stalls wait's grace+1 s case goes red; if the
+// minutes round down, a wait of 121 s reads 2 min, not 3.
+func TestReviewIdleGrace(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		wait int64   // the board's ReviewWait; 0 leaves stall_minutes (30)
+		idle float64 // seconds since its last own work
+		want []string
+	}{
+		{"the lead's wait, grace+1 s", reviewGrace, reviewGrace + 1, []string{reviewGraceIdle}},
+		{"the lead's wait, grace-1 s", reviewGrace, reviewGrace - 1, nil},
+		{"the stalls wait, grace+1 s", 0, reviewGrace + 1, nil},
+		{"the stalls wait, stall_minutes-1 s", 0, 30*60 - 1, nil},
+		{"the stalls wait, stall_minutes+1 s", 0, 30*60 + 1, []string{reviewIdle}},
+		{"a wait of 121 s rounds up", 121, 122, []string{strings.Replace(reviewGraceIdle, "idle 2 min", "idle 3 min", 1)}},
+	} {
+		b := reviewBoard()
+		b.ReviewWait = c.wait
+		b.Stories["s"].ReviewAgent.LastWork = now - c.idle
+		if got := ReviewIdleLines(b); !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
+
+// If the lead's shorter wait skipped a guard, an agent that waits on a background task, or has written
+// its review file in this round or its stop note, would get a line within the grace: this goes red.
+func TestReviewIdleGraceGuards(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		edit func(b *Board)
+	}{
+		{"it waits on a background task", func(b *Board) { b.Stories["s"].ReviewAgent.Background = true }},
+		{"its review file is as new as its brief", func(b *Board) {
+			s := b.Stories["s"]
+			s.Findings, s.FindingsAt, s.BriefAt = true, now-90*60, now-90*60
+			b.Stories["s"] = s
+		}},
+		{"its stop note is written", func(b *Board) { s := b.Stories["s"]; s.Stopped = true; b.Stories["s"] = s }},
+	} {
+		b := reviewBoard()
+		b.ReviewWait = reviewGrace
+		c.edit(&b)
+		if got := ReviewIdleLines(b); len(got) != 0 {
+			t.Errorf("%s, under the lead's wait: want no line, got %q", c.name, got)
 		}
 	}
 }
