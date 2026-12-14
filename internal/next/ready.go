@@ -70,10 +70,14 @@ const (
 //   - EpicStories is epic_stories <epic>: the story files that count in it, in board order;
 //   - RepoDir is repo_dir <name>: where a story's repo is, "" for the project; an error for no such repo;
 //   - WorktreeFor is worktree_for <src> <slug>: the worktree a build of <slug> from <src> uses.
+//
+// Held is each story slug under the lead's hold (FrontLeadHolds), which BoardReady leaves out: no
+// conductor starts one. Nil, as board_ready's bash form leaves it, holds none.
 type ReadyDeps struct {
 	Graph      graph.Graph
 	InRepo     bool
 	AgentKinds string
+	Held       map[string]bool
 
 	EpicBuilt      func(epic string) (bool, error)
 	EpicHasStories func(epic string) (bool, error)
@@ -100,12 +104,16 @@ func (d ReadyDeps) OneOffStarted(slug string) (bool, error) {
 // BoardReady is `board_ready [--review|--started]`: a "<slug> <epic>" line, - for no epic, for each
 // story on the board, in board order, that BuildableStory holds for and whose build has not started
 // (OneOffStarted). ReadyStarted lists started ones too. ReadyReview lists every story in review too,
-// worktree or not: reconcile may send one back to ready, which no board PR did.
+// worktree or not: reconcile may send one back to ready, which no board PR did. A story in Held is
+// left out in every mode.
 func (d ReadyDeps) BoardReady(mode ReadyMode) ([]string, error) {
 	r := d.readyRun()
 	var out []string
 	for _, f := range r.board(readyStories) {
 		slug := readySlug(f)
+		if d.Held[slug] {
+			continue
+		}
 		if !(mode == ReadyReview && r.fm(f, readyKeyStatus) == readyReview) &&
 			!(r.buildable(f) && (mode == ReadyStarted || !r.started(slug))) {
 			continue

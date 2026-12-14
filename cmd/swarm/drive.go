@@ -887,7 +887,7 @@ func (d driveTick) front() ([]drive.Conduct, []drive.Finish) {
 		d.warn("the conductors' reports could not be read, so no conductor is started and no epic finished: " + err.Error())
 		return nil, nil
 	}
-	b := next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported, Reports: reports, Events: c.nextFrontEvents()}
+	b := next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported, Reports: reports, Events: c.nextFrontEvents(), Held: c.nextFrontHeld()}
 	epics, err := next.FrontConducts(b)
 	if err != nil {
 		d.warn("the board could not be read, so no conductor is started and no epic finished: " + err.Error())

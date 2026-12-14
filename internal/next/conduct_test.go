@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
@@ -209,6 +212,52 @@ func TestConductReadyStartsOnceAndWritesNoEvent(t *testing.T) {
 		}
 		if want := name == "start-fails"; failed != want || len(lines) != 1 {
 			t.Errorf("%s: lines %q, failed %v; want one line and failed %v", name, lines, failed, want)
+		}
+	}
+}
+
+// TestConductReadyLeadHold checks next's conductor starts over a board whose epic e-start has one
+// ready story, h1: with h1 under the lead's hold, BoardReady (with Held from FrontLeadHolds, as next
+// wires it) leaves it out and ConductReady starts no conductor; once the hold is released it starts
+// e-start's. If BoardReady stopped leaving a held story out, the held case starts a conductor that
+// finds nothing to build, and goes red.
+func TestConductReadyLeadHold(t *testing.T) {
+	c := conductTestCaseMap(t)["start-works"]
+	held := "2026-12-14T09:00:00Z\thold\th1\tlead\tlead (the user's call)\n"
+	cases := []struct {
+		name, events string
+		want         []string
+	}{
+		{"held", held, nil},
+		{"released", held + "2026-12-14T10:00:00Z\thold\th1\tlead\treleased\n", []string{"e-start"}},
+	}
+	for _, tc := range cases {
+		root := conductTestProject(t, "lead-hold-"+tc.name, c.touch)
+		board := filepath.Join(t.TempDir(), "board")
+		items := map[string]string{
+			"stories/h1.md":    "---\nstatus: ready\nkind: code\nepic: e-start\n---\n",
+			"epics/e-start.md": "---\nstatus: active\n---\n",
+		}
+		for rel, text := range items {
+			p := filepath.Join(board, rel)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r := frontmatter.Reader{Store: store.Files{}, Board: board, ProjectDir: root}
+		ready := ReadyDeps{Graph: graph.Graph{Reader: r, Repo: git.Repo{}}, AgentKinds: readyTestAgentKinds,
+			Held: FrontLeadHolds([]byte(tc.events))}
+		var calls []string
+		d := conductTestDeps(t, root, c, &calls)
+		d.BoardReady = func() ([]string, error) { return ready.BoardReady(ReadyStarted) }
+		if _, _, err := d.ConductReady(false, nil); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if !slices.Equal(calls, tc.want) {
+			t.Errorf("%s: Start ran for %q, want %q", tc.name, calls, tc.want)
 		}
 	}
 }
