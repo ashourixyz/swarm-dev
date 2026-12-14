@@ -562,6 +562,11 @@ cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/
 # The _lead-starts bridge's funcs (lead_starts.go), which nothing runs yet: their Go tests run the arm, and
 # lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh stable's reads (stable_reads.go) and the store's two methods for them (stable_store.go), which
+# nothing runs yet: their Go tests, which go-checks runs, drive each read through a fake gh, git and store, and
+# the contract through a stub script and the tree's scripts/build.sh. A story that wires a caller adds that
+# caller's tests here. The Go row's tests are its floor.
+cmd/swarm/stable_reads*.go internal/iface/stable_store.go internal/adapter/store/stable_store*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
