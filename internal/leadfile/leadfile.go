@@ -140,9 +140,9 @@ func parseRow(line string) (Row, error) {
 	if err != nil || pid < 0 || strconv.Itoa(pid) != fields[2] {
 		return Row{}, fmt.Errorf("pid %q is not a number", fields[2])
 	}
-	at, err := time.Parse(TimeLayout, fields[4])
+	at, err := time.Parse(TimeLayout, fields[4]) // outcome-scan: ok leads.tsv's time column, not events.tsv's outcome
 	if err != nil {
-		return Row{}, fmt.Errorf("time %q is not %s", fields[4], TimeLayout)
+		return Row{}, fmt.Errorf("time %q is not %s", fields[4], TimeLayout) // outcome-scan: ok leads.tsv's time column
 	}
 	row := Row{Kind: fields[0], Session: fields[1], Pid: pid, Start: fields[3], At: at}
 	if err := row.check(); err != nil {
