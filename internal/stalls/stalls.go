@@ -11,6 +11,7 @@
 //	idle: conductor <name> is idle with <slug>[, <slug>...] startable, for <age>, exit: swarm.sh tell <name> note <file>
 //	idle: <slug>'s step-up failed to start, for <age>, exit: swarm.sh step-up --resume <slug>
 //	review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>
+//	unread-note: <conductor> (note <age> old, not read), exit: swarm.sh close <conductor>, then swarm.sh conduct <epic>|--backlog
 //
 // With --ready it lists the PRs that wait only on a merge in their place (ready.go).
 package stalls
@@ -124,12 +125,16 @@ type Board struct {
 	Reports        map[string]bool                    // epic slug, or "backlog", whose conductor's report file is there
 	Backlog        string                             // the backlog conductor's name (conductor_name backlog)
 	Conductors     []Agent                            // nil when herdr was not read
+	// Inboxes is when the oldest note in each conductor's inbox, .swarm/inbox/<name>.md, was written
+	// (touchesrows.UnreadSince), epoch seconds, by the conductor's name. A read in progress,
+	// <name>.reading.md, is no entry.
+	Inboxes map[string]float64
 }
 
 // Lines is every stall on b, one line each: the blocked stories, the epics with no stories left, the
 // passed reviews nobody handed on, the failed step-ups, the idle review agents with no review file,
-// then the ready stories with no build, each group by slug, and an idle conductor's line in place of
-// the ready lines of the stories it could start.
+// the conductors with an unread note (by name), then the ready stories with no build, each group by
+// slug, and an idle conductor's line in place of the ready lines of the stories it could start.
 func Lines(b Board) []string {
 	slugs := b.slugs()
 	var out []string
@@ -152,7 +157,31 @@ func Lines(b Board) []string {
 		}
 	}
 	out = append(out, ReviewIdleLines(b)...)
+	out = append(out, unreadLines(b)...)
 	return append(out, readyLines(b, slugs)...)
+}
+
+// unreadLines are the lines for each running conductor, of an epic on the board or the backlog,
+// whose inbox holds a note past touchesrows.UnreadNoteMinutes, sorted by name. The age runs from its
+// oldest note, and the exit is its restart (touchesrows.UnreadRestart).
+func unreadLines(b Board) []string {
+	var out []string
+	for _, e := range append(b.epicSlugs(), "") {
+		c := b.conductor(e)
+		if since, ok := b.unread(c); ok {
+			out = append(out, fmt.Sprintf("unread-note: %s (note %s old, not read), exit: %s", c, Age(b.Now-since),
+				touchesrows.UnreadRestart(c, e)))
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// unread is when the oldest note in the inbox of the conductor named name was written, and whether
+// it is past touchesrows.UnreadNoteMinutes: false for no conductor ("") or no inbox.
+func (b Board) unread(name string) (float64, bool) {
+	since, ok := b.Inboxes[name]
+	return since, name != "" && ok && touchesrows.UnreadOver(since, b.Now)
 }
 
 // stepUpLine is the line for a ready story an agent builds, not held, whose step-up closed its builder
@@ -393,7 +422,8 @@ func findingsOpen(text string) bool {
 
 // readyLines are the lines for the ready stories with no build past queue_minutes (touches_rows.py
 // --idle's second check), but where the story's conductor runs and herdr shows it idle: those stories
-// go on one line for the conductor.
+// go on one line for the conductor. A conductor with an unread note (unread) gets no such line: each
+// of its stories keeps its own, whose exit is the conductor's restart in place of another note.
 func readyLines(b Board, slugs []string) []string {
 	var lines []string
 	byConductor := map[string][]string{}
@@ -405,7 +435,8 @@ func readyLines(b Board, slugs []string) []string {
 		}
 		epic := b.Stories[s].FM["epic"]
 		c := b.conductor(epic)
-		if c != "" && b.idle(c, epic) {
+		_, unread := b.unread(c)
+		if c != "" && !unread && b.idle(c, epic) {
 			if _, seen := byConductor[c]; !seen {
 				order = append(order, c)
 			}
@@ -414,7 +445,10 @@ func readyLines(b Board, slugs []string) []string {
 			continue
 		}
 		exit := "swarm.sh story --strict " + s
-		if c != "" {
+		switch {
+		case unread:
+			exit = touchesrows.UnreadRestart(c, epic)
+		case c != "":
 			exit = "swarm.sh tell " + c + " note <file>"
 		}
 		lines = append(lines, fmt.Sprintf("idle: %s is ready with no build, for %s, exit: %s", s, Age(b.Now-b.since(s)), exit))

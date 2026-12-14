@@ -137,6 +137,7 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
+     While a note to that conductor has sat unread in its inbox for over an hour, the exit is its restart, `swarm.sh close <conductor>, then swarm.sh conduct <epic>`: run it by the restart rule for a conductor under "More rules for the lead", which saves the inbox first, then send the saved notes again.
    - `idle: conductor <name> has reported (<time>), exit: collect it`: a front line, before the step, whatever the step is.
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.

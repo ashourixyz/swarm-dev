@@ -1379,6 +1379,7 @@ List the work that waits on nobody, one line per stall, with how long it has wai
 Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` line, with the age before the exit:
 
 - `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
+  While that conductor has the `unread-note:` line below, the exit is that line's restart, and no idle conductor's line takes the story.
 - `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`. Its epic's `depends_on`, less the epic's `parent:`, has nothing open either, as `unblock` reads it.
 - `idle: <slug> is blocked by its epic's dependency <epic>, for <age>, exit: swarm.sh finish <epic>`: in place of the unblock line, for each open entry of its epic's `depends_on` that has the no-stories-left line below. An entry still being built gets no line, as the story waits on its builds. The age is the unblock line's.
 - `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.
@@ -1398,6 +1399,11 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   Its session log shows no own work for `stall_minutes`, and it runs no background task that counts, such as a `wait-pr`.
   N is `stall_minutes`, never the minutes elapsed, so `wait --lead`, which prints the same line, wakes the lead with it once.
   The PR URL is the one on the first line of its brief, else `<PR URL>`.
+- `unread-note: <conductor> (note <age> old, not read), exit: swarm.sh close <conductor>, then swarm.sh conduct <epic>`: a running conductor whose inbox, `.swarm/inbox/<conductor>.md`, has held a note for over 60 minutes.
+  `swarm.sh tell <conductor> note` appends each note there, and the conductor moves the file to `.reading.md` when it reads it, so a note still there is unread.
+  A conductor on its own long background wait reads its inbox only between turns, so another note would go unread too.
+  The age runs from the first note's `From the lead (<time>):` line, since each later note moves the file's mtime.
+  The exit is the restart that `/swarm-dev:swarm`'s restart rule gives a conductor, which saves the inbox first; the backlog's conductor restarts with `swarm.sh conduct --backlog`.
 
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
