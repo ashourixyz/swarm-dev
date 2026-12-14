@@ -127,6 +127,9 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protecte
 # The costs: line rule in a diff (internal/costsdiff), costs_diff's awk in Go: grants_test.sh drives it
 # through swarm.sh grants once grants reads it. It comes before the Go module row, which would take it.
 internal/costsdiff/**	tests/grants_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
+# and go test covers the package. It comes before the Go module row, which would take it.
+internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The board's HLD readers (internal/hld) and their _reader forms: grants_test.sh, merge_rules_test.sh,
 # merge_rules_who_test.sh and board_pr_test.sh drive item_hld and hld_grants through swarm.sh grants,
 # merge and board-pr; next_test.sh, plan_hld_test.sh and idle_epic_test.sh drive hld_due, epics_last and
@@ -165,6 +168,9 @@ internal/release/** cmd/swarm/release_reads*.go cmd/swarm/reader_nonfix*.go cmd/
 # program the bash started stubbed. It comes before the _reader row, which would take reader_unblock.go.
 # The Go row's tests are its floor.
 internal/unblock/** cmd/swarm/unblock.go cmd/swarm/unblock_test.go cmd/swarm/reader_unblock.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The parent-branch _reader form that stack_start runs for a stacked story's parents takes the unblock row's
+# tests. It comes before the _reader row, which would take reader_open_pr.go.
+cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
@@ -584,6 +590,9 @@ internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go
 # the three commands. The Go row's tests are its floor, since a path takes this row and not that one.
 # run (procs.go) runs each list and reaps herdr at a cut, so the same tests cover it.
 internal/adapter/herdr/lists*.go internal/adapter/herdr/procs*.go	tests/where_test.sh tests/swarms_test.sh tests/status_states_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The herdr adapter's ps -p of one pid (pid_command.go), which next's no-wait: line reads: its Go tests drive it
+# through a stub ps and the real one, and next_test.sh's no-wait cases drive it through next.
+internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

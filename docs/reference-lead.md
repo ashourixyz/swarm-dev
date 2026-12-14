@@ -175,6 +175,20 @@ Handle each line by its exit, as the kinds under "An agent stuck where no agent 
 `swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
 On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
 
+**`next` says when no `wait --lead` runs and the lead has been quiet a while.**
+After its other lines, `swarm.sh next` prints `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` when no `wait --lead` runs and the lead has been quiet for 15 minutes or more.
+The lead clears it by starting `swarm.sh wait --lead` in the background.
+The quiet counts from the newer of two times: the mtime of `.swarm/lead/seen`, which each good `wait --lead` poll rewrites, and the newest `.swarm/events.tsv` line from the caller's pane (`HERDR_PANE_ID`).
+So a turn that ran a long `swarm.sh merge` gets no line on the tick after it, since the merge logs its last line from the lead's pane when it ends.
+N is the age of the seen file in whole minutes.
+With no `HERDR_PANE_ID`, the seen file alone counts.
+A `wait --lead` counts as running when `.swarm/lead/pid` names a live process whose command holds `swarm.sh wait --lead`.
+There is no line with no seen file, since that lead never ran `wait --lead` and `/swarm-dev:swarm` starts it anyway.
+There is none either when `ps` or the events read fails; `next` then says why once on stderr.
+`swarm.sh _step` never prints it.
+A lead turn of more than 15 minutes that logs no event still gets the line; its exit is what the next tick does anyway.
+On 2026-12-13 a restarted lead had no `wait --lead` running, and nothing said so.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
@@ -1242,6 +1256,7 @@ On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+The moved file says `status: done` in its front matter, in place of its old `status:` line or as a new one, and every other line is as it was.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
 When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
 A move that fails stops the command and leaves the file where it was.
@@ -1407,6 +1422,7 @@ List the work that waits on nobody, one line per stall, with how long it has wai
 Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` line, with the age before the exit:
 
 - `idle: <slug> is ready with no build, for <age>, exit: <exit>`: a ready story an agent builds, with no build started and no `story/<slug>` branch, ready past `queue_minutes`, and clashing with no running build. The exit is a note to its running conductor, else `swarm.sh story --strict <slug>`.
+  While that conductor has the `unread-note:` line below, the exit is that line's restart, and no idle conductor's line takes the story.
 - `idle: <slug> is blocked but every story it depends on has merged, for <age>, exit: swarm.sh unblock`: no entry of its `depends_on` is still on the board unfinished. The age runs from the newest `merge` line of those stories in `events.tsv`. Its epic's `depends_on`, less the epic's `parent:`, has nothing open either, as `unblock` reads it.
 - `idle: <slug> is blocked by its epic's dependency <epic>, for <age>, exit: swarm.sh finish <epic>`: in place of the unblock line, for each open entry of its epic's `depends_on` that has the no-stories-left line below. An entry still being built gets no line, as the story waits on its builds. The age is the unblock line's.
 - `idle: epic <epic> has no stories left, for <age>, exit: swarm.sh finish <epic>`: an active epic with an ok `conduct` line in `events.tsv`, no story on the board whose `epic:` names it, and no child epic. A `kind: lead` story waiting on it with `after:` still names it, so that epic gets no line. The `conduct` line shows it was planned, since an epic nobody planned has no stories either. The age runs from its newest `conduct` or `report` line, since `events.tsv` does not say which epic a story was in.
@@ -1427,6 +1443,11 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
   N is `stall_minutes`, never the minutes elapsed, so the line reads the same on each run.
   `wait --lead` prints the line after the stop grace in place of `stall_minutes`, with N that wait in whole minutes ([§ The lead](#the-lead)).
   The PR URL is the one on the first line of its brief, else `<PR URL>`.
+- `unread-note: <conductor> (note <age> old, not read), exit: swarm.sh close <conductor>, then swarm.sh conduct <epic>`: a running conductor whose inbox, `.swarm/inbox/<conductor>.md`, has held a note for over 60 minutes.
+  `swarm.sh tell <conductor> note` appends each note there, and the conductor moves the file to `.reading.md` when it reads it, so a note still there is unread.
+  A conductor on its own long background wait reads its inbox only between turns, so another note would go unread too.
+  The age runs from the first note's `From the lead (<time>):` line, since each later note moves the file's mtime.
+  The exit is the restart that `/swarm-dev:swarm`'s restart rule gives a conductor, which saves the inbox first; the backlog's conductor restarts with `swarm.sh conduct --backlog`.
 
 It prints nothing when nothing stalls, and exits 0.
 It writes nothing and takes no lock.
