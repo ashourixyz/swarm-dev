@@ -1210,6 +1210,8 @@ It reads GitHub's budget first, as `flow` does ([§ Flow and features](#flow-and
 Each line holds the story as the board PR merged it (text, kind, risk, touches, `depends_on`, `estimate_lines`, `easy` and the planner's model), and what happened: diff lines and files of its newest merged PR (the story and epic files left out), builds, findings rounds, fixed findings, rework within 7 days on any of its PRs (`outcomes`' rework column, which flow's `model_fit` reads too; null when `outcomes` could not judge one of its PRs, or one merged in the last 7 days), cost, minutes from start to merge, every model that built it and each escalation with its trigger.
 `was_easy` is true when the story merged on its first build with at most one findings round, no rework and a diff under 100 lines (`was_easy_rule: 1`), and null when an unknown diff or rework is all that could decide it.
 Nothing from the environment or the transcripts goes in.
+It takes each merged story's PRs (URL, merge time, merge commit and commit headlines) from the PR list the `outcomes` run inside it made, or from the outcomes cache, with no gh call of its own.
+It lists a merged story's PRs with `gh pr list --state merged` only where `outcomes` handed it none.
 A story whose repo cannot be found, or whose PRs `gh` cannot read, is skipped and keeps its line from the last run, and so does any story the run does not read, so the file never loses a story.
 When `gh` itself is down (`gh auth status` fails) or the logs cannot be read, it stops and leaves the file as it was.
 
@@ -1290,7 +1292,8 @@ Its gh answer must also have no PR open and no check still running; an answer wi
 A story on the board in any other status is read every run, since its build may not have opened its PR yet.
 A gh read that fails is never kept, and neither is a story whose text could not be read.
 Each kept line also holds the URL, merge time, merge commit and commit headlines of each of the story's merged PRs, and is empty there when none merged.
-`flow` then reads them from there instead of asking GraphQL on every run; `dataset` reads them there too, but still lists each merged story's PRs with gh itself.
+`flow` then reads them from there instead of asking GraphQL on every run, and `dataset` reads them there too.
+`dataset` also takes each merged story's PRs from the merged lines `outcomes` hands it, kept or just read, so a kept story costs no gh call in any order of `flow`, `outcomes` and `dataset`.
 The cache is keyed by the story's newest build, so a rebuild reads gh again.
 A PR opened by hand for a kept story, with no new build, stays unseen until `flow --no-cache`.
 A cache that cannot be written is said on stderr and the report still prints.
