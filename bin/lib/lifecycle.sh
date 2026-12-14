@@ -5687,7 +5687,7 @@ upgrade_pane_merging() {
   [[ -n "${pids}" ]] || return 0
   if declare -F herdr >/dev/null; then info="$(herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || rc=$?
   else info="$(within "$(upgrade_read_s)" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || rc=$?; fi
-  [[ ${rc} -ne 0 || ! "${info}" =~ ${re} ]] || shell="${BASH_REMATCH[1]}"
+  [[ ${rc} -ne 0 || ! "${info}" =~ ${re} ]] || shell="${BASH_REMATCH[1]}"   # loose-match: ok re is a fixed pattern, set on the local line
   if [[ -z "${shell}" ]] || ! ps="$(ps -A -o pid=,ppid= 2>/dev/null)" || [[ -z "${ps}" ]]; then
     echo "${urls%% *} unread"; return 0
   fi
