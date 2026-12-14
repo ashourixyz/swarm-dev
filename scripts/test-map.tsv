@@ -548,6 +548,9 @@ internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh 
 # internal/status, status's sections in Go, has no caller yet: CI's go-checks job runs its Go tests, which hold
 # it to the bash's recorded outputs. A story that wires a caller adds that caller's tests here.
 internal/status/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/stable, swarm.sh stable's rules in Go, has no caller yet: CI's go-checks job runs its Go tests,
+# whose contract test reads scripts/build.sh --list. A story that wires a caller adds that caller's tests here.
+internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/swarms, swarm.sh swarms' rules in Go, which the swarms entry runs: CI's go-checks job runs its Go
 # test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
 # through it. The floor is the tests that read every Go file by a glob.
