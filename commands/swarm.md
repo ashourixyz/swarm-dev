@@ -104,6 +104,7 @@ Repeat until a step below says stop:
    run `swarm.sh next` again later.
    A `not checked: ... (<read> cut at <n> s)` line names a read cut at the deadline and the lines it would have fed, such as one repo's `queued:` lines.
    It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.
+   A `no-review: <slug> <PR URL> green with no review on <sha7>, exit: ...` line names a green PR that waited `queue_minutes` with no review and no review agent: run its exit.
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
