@@ -3389,7 +3389,7 @@ restack_children() {
 # events.tsv line and starts again a review agent whose start was cut short), the stopped:, review-idle:,
 # planned:, plan-missing: and plan-stalled: lines, the stuck: lines, the conflict: and unmerged: lines of
 # the open story PRs the last heads pass read (open_story_prs), the queue-dropped:, restack: and main-red:
-# lines, then the reported:, sign-blocked: and unpushed: lines. wait --lead adds the unsent brief: and
+# lines, then the reported:, sign-blocked:, unpushed: and note: lines. wait --lead adds the unsent brief: and
 # prompt: lines after it. The order, and which failed read fails the queue, are
 # internal/leadagents/queue.go's Queue: the holds read twice, the second time saying why; a held_for:
 # read; and each entry that fails, except the idle check, which warns and keeps the idle: lines LEAD_SEEN

@@ -55,6 +55,8 @@ type QueueDeps struct {
 	// QueueDropped, Restack, MainRed, Reported, Sign and Unpushed are queue_dropped_lines,
 	// restack_lines, main_red_lines, reported_lines, sign_blocked_lines and unpushed_lines.
 	QueueDropped, Restack, MainRed, Reported, Sign, Unpushed QueueProducer
+	// ToLead is the note: lines of the conductors' notes to the lead (ToLeadLines), which no bash read.
+	ToLead QueueProducer
 }
 
 // Queue gives one line per item waiting on the lead, as wait --lead prints it, and its status:
@@ -64,7 +66,7 @@ type QueueDeps struct {
 //   - held: <slug> (<cause>) for each story with held_for:, else escalated: <slug> for one escalated.
 //     A held_for: read that fails fails the queue with its status.
 //   - Then the review lines over the holds, the idle: lines, the no-agent lines, then stop, review-idle,
-//     plan, stuck, PR, queue-dropped, restack, main-red, reported, sign-blocked and unpushed lines.
+//     plan, stuck, PR, queue-dropped, restack, main-red, reported, sign-blocked, unpushed and note lines.
 //   - A failed idle check warns on stderr and gives the idle: lines LEAD_SEEN has, so the queue keeps
 //     what the last poll saw. A no-agent status, whatever it is, fails nothing.
 //   - Every other producer's failure fails the queue with its status: no later producer runs.
@@ -117,7 +119,7 @@ func Queue(d QueueDeps) ([]string, int) {
 		return append(out, lines...), rc
 	}
 	out = append(out, lines...)
-	for _, p := range []QueueProducer{d.QueueDropped, d.Restack, d.MainRed, d.Reported, d.Sign, d.Unpushed} {
+	for _, p := range []QueueProducer{d.QueueDropped, d.Restack, d.MainRed, d.Reported, d.Sign, d.Unpushed, d.ToLead} {
 		if lines, rc = p(); rc != 0 {
 			return append(out, lines...), rc
 		}
