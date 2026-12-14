@@ -132,6 +132,8 @@ The setting lifts only that hold. A board story it cannot read still holds the P
 With it on, the rest of the swarm stops counting such a PR as yours: `status` gives it no `(costs money)` tag, `wait --lead` does not list it as a merge that waits on you, and the epic's conductor does not finish while its review agent still has the merge to make.
 `flow`'s `lead_queue` no longer counts such a PR's wait on you, but still counts one whose story it cannot read.
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still leaves a `costs: money` PR, and a board PR that changes a `costs:` line, for you.
+To turn it on, set `merge = agent` and add the line `merge_costs = on` to `.claude/swarm/config`.
+What you give up is your look at each `costs: money` PR before it merges and starts to spend money.
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
