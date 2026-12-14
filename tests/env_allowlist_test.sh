@@ -89,6 +89,9 @@ PROVIDER=(CLAUDE_CODE_USE_BEDROCK=1 CLAUDE_CODE_USE_VERTEX=0 CLAUDE_CODE_USE_FOU
 # The Go binary and the bash-to-Go handoff names (SWARMDEV_*), as a lead's session may hold them. No agent
 # gets them. SWARMDEV_BIN keeps the binary make test hands every test, so a ported command still runs.
 HANDOFF=(SWARMDEV_BIN="${SWARMDEV_BIN:-${ROOT}/swarm-bin}" SWARMDEV_PROJECT="${p}" SWARMDEV_DIE_FILE="${ROOT}/die")
+# The reports' budget skip, which tests/test_helpers.sh sets: an agent that got it would run flow and
+# the other reports with no budget check.
+HANDOFF+=(SWARMDEV_REPORT_BUDGET=off)
 LEAD_PATH="${STUB_BIN}:${PATH}" TEST_HOME="${ROOT}/home"
 mkdir -p "${TEST_HOME}"; : > "${ROOT}/gitconfig"
 for f in zshenv zprofile zshrc; do echo "export ZSH_LEAK=${f}" > "${TEST_HOME}/.${f}"; done

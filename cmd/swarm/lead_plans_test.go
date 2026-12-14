@@ -199,10 +199,11 @@ shift 2; for s; do printf 'conductor\t%s\tconduct-%s\n' "${s}" "${s}"; done
 }
 
 // If _stop-lines' wire asked herdr for its agent list again, where bash's stop_lines read the poll's
-// one list, a poll would call herdr twice; if conduct_epic's read were not asked, or a failed one
-// were taken for an epic, a note whose tell reached a running conductor would wake the lead with it
-// too: this goes red. Note a's tell reached conduct-e, which herdr's list on stdin shows in this
-// project's pane, so a gets no line; the epic comes from one _next-reads fields read.
+// one list, a poll would call herdr twice; if it still hid a note whose tell reached a running
+// conductor, the lead would hear nothing while that conductor sat on it; if it took a failed read for
+// an answer, a line would name no conductor: this goes red. Note a's tell reached conduct-e, which
+// herdr's list on stdin shows in this project's pane, and a still gets the line an untold note gets,
+// its conductor from one _lead-reads conductor read and no read of conduct-e's fields.
 func TestLeadPlansStopsTold(t *testing.T) {
 	t.Setenv(leadPlansStopGraceEnv, "")
 	root := t.TempDir()
@@ -223,15 +224,19 @@ func TestLeadPlansStopsTold(t *testing.T) {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv(nextEnvHerdr, nextHerdrOn)
 	list := `{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}` + "\n"
-	home, log := leadPlansTestLog(t, `[ "$1 $2" = "_next-reads fields" ] || exit 1
-printf 'own\tw:c\nname\t%s\npane\t\nstatus\t\nepic\te\n' "$3"
+	home, log := leadPlansTestLog(t, `case "$1 $2" in
+"_lead-reads conductor") shift 2; for s; do printf 'conductor\t%s\tconduct-e\n' "${s}"; done ;;
+"_next-reads fields") printf 'own\tw:c\nname\t%s\npane\t\nstatus\t\nepic\te\n' "$3" ;;
+*) exit 1 ;;
+esac
 `)
 	c, out, errs := leadLinesTestCall(root, home, list)
-	if code := leadPlansStops(c); code != 0 || out.Len() != 0 {
-		t.Errorf("_stop-lines with a told conductor: exit %d, stdout %q, stderr %q; want exit 0 and no line", code, out.String(), errs.String())
+	want := leadPlansTestStopLine(root, "a", "conduct-e") + "\n"
+	if code := leadPlansStops(c); code != 0 || out.String() != want {
+		t.Errorf("_stop-lines with a told conductor: exit %d, stdout %q, stderr %q; want exit 0 and %q", code, out.String(), errs.String(), want)
 	}
-	if calls := leadPlansTestCalls(t, log); !slices.Equal(calls, []string{"_next-reads fields conduct-e"}) {
-		t.Errorf("bridge calls %q; want one fields read of conduct-e", calls)
+	if calls := leadPlansTestCalls(t, log); !slices.Equal(calls, []string{"_lead-reads conductor a"}) {
+		t.Errorf("bridge calls %q; want one conductor read of a", calls)
 	}
 	if calls := leadPlansTestCalls(t, herdrLog); calls != nil {
 		t.Errorf("herdr was called %q; want no call: the poll's list came on stdin", calls)
@@ -239,7 +244,7 @@ printf 'own\tw:c\nname\t%s\npane\t\nstatus\t\nepic\te\n' "$3"
 	home = leadLinesTestHome(t, "exit 1\n")
 	c, out, _ = leadLinesTestCall(root, home, list)
 	if code := leadPlansStops(c); code != 1 || out.Len() != 0 {
-		t.Errorf("_stop-lines with a failing conduct_epic read: exit %d, stdout %q; want exit 1 and no line", code, out.String())
+		t.Errorf("_stop-lines with a failing story_conductor read: exit %d, stdout %q; want exit 1 and no line", code, out.String())
 	}
 }
 

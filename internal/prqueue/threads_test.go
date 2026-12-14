@@ -231,3 +231,35 @@ func TestThreadCandidatesAreTheUnmergedLinesPRs(t *testing.T) {
 		t.Errorf("ThreadCandidates = %q; want %q", got, want)
 	}
 }
+
+// TestPRThreadsOverlap runs two PRThreads on one store, the second writing pr-threads while the
+// first's temp file for it is still there, and ending first. Both must return nil, and pr-threads must
+// hold one run's whole output, with no temp file left beside it. If PRThreads wrote through a temp file
+// of a fixed name (pr-threads.tmp), the second renames the first's away and the first fails at its
+// Rename, and this goes red.
+func TestPRThreadsOverlap(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "pr-threads")
+	var reads []string
+	candidates := []string{reviewTestURL + "1", reviewTestURL + "4"}
+	first := PRThreadsDeps{Read: threadsTestReader(&reads), File: file, Candidates: candidates}
+	second := first
+	var secondErr error
+	ran := false
+	st := reviewTestOverlapStore{target: file, ran: &ran, other: func() { secondErr = PRThreads(second) }}
+	first.Store, second.Store = st, st
+	if err := PRThreads(first); err != nil {
+		t.Errorf("the first PRThreads: %v", err)
+	}
+	if !ran || secondErr != nil {
+		t.Errorf("the second PRThreads: ran %v, error %v", ran, secondErr)
+	}
+	want := reviewTestURL + "1 " + reviewTestThreadsHead + " open open review-bot thread: a.go:12: The loop never ends.\n" +
+		reviewTestURL + "4 " + reviewTestThreadsHead + " none\n"
+	if got := headsTestFile(t, file); got != want {
+		t.Errorf("pr-threads:\n got %q\nwant %q", got, want)
+	}
+	if got := reviewTestNames(t, dir); got != "pr-threads" {
+		t.Errorf("the folder holds %q, want pr-threads alone", got)
+	}
+}

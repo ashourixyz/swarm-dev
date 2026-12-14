@@ -466,6 +466,31 @@ func TestDriveTimers(t *testing.T) {
 	f.unlocked()
 }
 
+// If the drive's tidy_minutes default (bin/settings/325-tidy_minutes) goes back to 60, or the drive
+// stops falling back to it when the frame holds no tidy_minutes, the tidy 31 min ago is not due and
+// this goes red; if the tick runs a tidy before the default has passed, the one 29 min ago goes red.
+func TestDriveTidyDefaultDue(t *testing.T) {
+	for _, tc := range []struct {
+		ago  time.Duration
+		want []string
+	}{
+		{31 * time.Minute, []string{"reconcile", "unblock", "tidy --yes"}},
+		{29 * time.Minute, []string{"reconcile", "unblock"}},
+	} {
+		f := newDriveFixture(t, map[string]string{}, driveRow(time.Now().Add(-tc.ago), "tidy", "-", "-", "ok"))
+		fr := f.frame()
+		fr.settings = slices.DeleteFunc(fr.settings, func(s setting) bool { return s.key == driveTidyKey })
+		var out, errs bytes.Buffer
+		c := &call{args: []string{driveTickArg}, stdout: &out, stderr: &errs, frame: fr, store: store.Files{}}
+		code := driveCmd(c, driveHost{t: t}, driveRepo{}, driveHerdr{list: f.herdrList()})
+		if code != 0 || !slices.Equal(f.log(), tc.want) {
+			t.Errorf("a tick %s after a tidy, no tidy_minutes in the frame: exit %d, ran %q, stderr %q; want %q",
+				tc.ago, code, f.log(), errs.String(), tc.want)
+		}
+		f.unlocked()
+	}
+}
+
 // If --load-held stops holding the wake, holds anything else, or holds it with no need line saying so,
 // this goes red.
 func TestDriveLoadHeldDropsTheWake(t *testing.T) {
