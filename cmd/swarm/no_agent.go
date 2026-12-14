@@ -442,7 +442,7 @@ func (x *noAgentWire) linesDeps(q noAgentQuery) noagent.Deps {
 			u, err := x.origin(repo)
 			return u, err == nil
 		},
-		Now: clock.Real().Unix(), QueueMinutes: noAgentQueueMinutes(c),
+		Now: clock.Real().Unix(), QueueMinutes: noAgentQueueMinutes(c), EventsLog: log,
 	}
 }
 

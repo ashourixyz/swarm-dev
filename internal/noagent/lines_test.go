@@ -330,6 +330,11 @@ type linesGreenCase struct {
 	want                                 string
 }
 
+// linesGreenTell is events.tsv's row for a findings tell to g1's builder, ago minutes before the poll.
+func linesGreenTell(ago int64) string {
+	return time.Unix(linesGreenNow-ago*60, 0).UTC().Format("2006-01-02T15:04:05Z") + "\ttell:findings\tg1\tw:r\tok\n"
+}
+
 // linesGreenFake writes c's project: story g1 ready in epic e1, its builder started and listed idle
 // beside its idle conductor conduct-e1, and the heads pass's LEAD_PRS with g1's PR MERGEABLE and
 // green on the new head.
@@ -391,7 +396,9 @@ func linesGreenFake(t *testing.T, c linesGreenCase) *linesFake {
 // after its pass, gets the line for a newer head: if the filters that leave it out of the review case
 // left it out here too, that case goes red. Such a story gets none while an upgrade covers it, as
 // the other filters' stories get none. A try cut off mid-start keeps the review case's line, whose
-// exit checks for a pane first, and no green line beside it.
+// exit checks for a pane first, and no green line beside it. A findings tell to the builder since a
+// poll first saw the head is a round on that head, which the stuck: line watches: it gives none, and
+// one told before that head gives the line.
 func TestLinesGreenPRWithNoReview(t *testing.T) {
 	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
 	passed := "2026-12-13T10:10:00Z\treview-agent\tg1\t-\tok\n2026-12-13T10:20:00Z\tclose\treview-g1\t-\tok\n"
@@ -418,13 +425,15 @@ func TestLinesGreenPRWithNoReview(t *testing.T) {
 				"2026-12-13T10:11:00Z\treview-agent:try\tg1\t-\t(try 2 of 3) started\n",
 			want: "no-review: g1 " + linesGreenURL + " (try 2 of 3 was cut off mid-start and may have sent the brief), exit: check that no pane holds " +
 				"review-g1 (swarm.sh status, then swarm.sh tidy for an empty one), then swarm.sh review-agent g1 " + linesGreenURL + ", or the fallback reviewer"},
+		{name: "findings-told-on-head", seenAgo: 40, events: linesGreenTell(30)},
+		{name: "findings-told-before-head", seenAgo: 40, events: linesGreenTell(50), want: linesGreenLine},
 		{name: "head-moved-after-pass", seenAgo: 40, events: passed, pass: linesGreenOld,
 			findings: "head: " + linesGreenOld + "\n## Findings\nnone\n", want: linesGreenLine},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := linesGreenFake(t, c)
 			d := f.deps(t, starts, kinds)
-			d.Now, d.QueueMinutes = linesGreenNow, linesGreenWait
+			d.Now, d.QueueMinutes, d.EventsLog = linesGreenNow, linesGreenWait, filepath.Join(f.root, ".swarm", "events.tsv")
 			res, err := Lines(d, false)
 			if err != nil {
 				t.Fatal(err)

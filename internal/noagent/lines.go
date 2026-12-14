@@ -13,7 +13,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
@@ -70,6 +72,8 @@ const (
 	// linesPRsFresh is how old, in seconds, LEAD_PRS may be for the green case to read it: three heads
 	// passes at their default 300 s apart.
 	linesPRsFresh = 3 * 300
+	// linesEventTime is an events.tsv row's time.
+	linesEventTime = "2006-01-02T15:04:05Z"
 )
 
 // The text of the lines and of stories_fm's warning.
@@ -153,6 +157,8 @@ type Deps struct {
 	// green PR's head waits with no review before the green case names it. 0 turns that case off.
 	Now          int64
 	QueueMinutes int
+	// EventsLog is events.tsv, where the green case reads the findings tells.
+	EventsLog string
 }
 
 // Result is what Lines prints: its lines on stdout, and stories_fm's warnings on stderr, which come
@@ -340,8 +346,9 @@ type linesGreenPR struct{ slug, url, head string }
 // linesGreenDue is the green case's PRs by the files alone, in LEAD_PRS' order, one per story: each
 // open PR of a story in cand that wait --lead's last heads pass (LEAD_PRS, through story_pr_rows'
 // join) read as MERGEABLE and green, draft or not, and not kept, once both that head's first sighting
-// by a poll (pr-heads) and the PR's opening are QueueMinutes or more ago. A head no poll has seen yet
-// has no age, and waits for the next poll. It reads no gh, and asks nothing of Deps' funcs: a missing or
+// by a poll (pr-heads) and the PR's opening are QueueMinutes or more ago, and no findings tell reached
+// the builder since that sighting: a review round on that head left the builder a push to make, which
+// the stuck: line watches. A head no poll has seen yet has no age, and waits for the next poll. It reads no gh, and asks nothing of Deps' funcs: a missing or
 // empty LEAD_PRS, or one written more than linesPRsFresh ago, gives none.
 func linesGreenDue(d Deps, rows []linesStory, cand map[string]bool) []linesGreenPR {
 	if d.QueueMinutes <= 0 || len(cand) == 0 {
@@ -362,6 +369,7 @@ func linesGreenDue(d Deps, rows []linesStory, cand map[string]bool) []linesGreen
 			Kept: r.v[linesKept], Repo: r.v[linesRepo]})
 	}
 	seen := linesHeadsSeen(d.Store, d.ProjectDir+linesPRHeads)
+	told := linesTold(d.Store, d.EventsLog)
 	due, taken := int64(d.QueueMinutes)*linesMinute, map[string]bool{}
 	var out []linesGreenPR
 	for _, row := range prqueue.StoryPRRows(stories, string(prs), strings.Join(d.AgentKinds, " ")) {
@@ -375,7 +383,7 @@ func linesGreenDue(d Deps, rows []linesStory, cand map[string]bool) []linesGreen
 		}
 		first, ok := seen[slug+" "+head]
 		at, err := strconv.ParseInt(opened, 10, 64)
-		if !ok || err != nil || d.Now-max(first, at) < due {
+		if !ok || err != nil || d.Now-max(first, at) < due || told[slug] >= first {
 			continue
 		}
 		taken[slug] = true
@@ -404,6 +412,28 @@ func linesGreen(d Deps, due []linesGreenPR, live map[string]bool, ps []byte, sai
 			", exit: swarm.sh review-agent "+p.slug+" "+p.url+linesGreenExit)
 	}
 	return out, of
+}
+
+// linesTold is each story's newest findings tell in events.tsv, in Unix seconds: a tell:findings or
+// tell to its slug that is ok or that herdr sent, as the stuck: line reads them. A log it cannot read,
+// and a row whose time does not parse, give none.
+func linesTold(st iface.Store, log string) map[string]int64 {
+	out := map[string]int64{}
+	rows, err := eventsRows(st, log)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		cmd, o := row[eventsCmd], eventsoutcome.Outcome(row)
+		if (cmd != eventsTell && cmd != eventsTellFindings) || (o != eventsOK && !strings.Contains(o, eventsHerdrSent)) {
+			continue
+		}
+		at, err := time.Parse(linesEventTime, row[eventsTime])
+		if err == nil && at.Unix() > out[row[eventsSlug]] {
+			out[row[eventsSlug]] = at.Unix()
+		}
+	}
+	return out
 }
 
 // linesHeadsSeen is pr-heads as `<slug> <head>` to the Unix second a poll first saw that head; a file

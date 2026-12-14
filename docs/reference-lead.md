@@ -760,10 +760,11 @@ The review case above needs a review start on record, so a PR whose conductor ne
 - a poll first saw that head (`.swarm/lead/pr-heads`), and the PR opened, `queue_minutes` or more ago;
 - herdr lists no `review-<slug>` in a pane this project opened;
 - no review is on that head: neither the findings file `.swarm/reviews/<slug>.md` nor the round file `.swarm/reviews/<slug>.round.md` beside it is a finished review of it (its `head:` line, a line that starts `## Findings` and no `head moved:` line), and `review_pass` does not pass it;
+- no findings tell reached the builder since a poll first saw that head (a `tell:findings` or `tell` events line that is ok or that herdr sent, as the `stuck:` line reads them);
 - no process answers for the story on that PR, as for `no-agent:`.
 
 A story in review under `merge = human` with no `merge` grant counts too, unless an upgrade covers it: a review that passed handed it to the user, and a newer head may have none.
-A round with findings on the head leaves the builder a push to make, and the `stuck:` line watches that.
+A round with findings on the head, or a findings tell since it was first seen, leaves the builder a push to make, and the `stuck:` line watches that.
 A review that stopped before its findings names the head but reviewed nothing, so the line still comes.
 A `wait --lead` that stopped polling leaves `.swarm/lead/prs` behind, so a list written more than 15 minutes ago gives no line.
 A story that has a `no-agent:` line this poll gets no green line.
