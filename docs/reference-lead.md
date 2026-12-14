@@ -1520,7 +1520,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
 - a review agent's stop note past its grace, told to a conductor or not (`stopped: <slug> (<the note>), exit: <exit>`)
-- a review agent idle past `stall_minutes` with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it
+- a review agent idle past the stop grace with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it after `stall_minutes`
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
 - a story PR reviewed, green and left unmerged past `queue_minutes` (`unmerged: <slug> <PR URL>, exit: swarm.sh merge --head <sha> <PR URL>`)
