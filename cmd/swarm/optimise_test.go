@@ -52,6 +52,7 @@ func optTidyRun(t *testing.T, ago time.Duration, list string) (string, string) {
 	t.Helper()
 	home, project := t.TempDir(), t.TempDir()
 	t.Setenv(envUserHome, home)                                // no test cap of the machine's
+	t.Setenv(reportBudgetEnv, reportBudgetOff)                 // the budget check has its own tests (report_budget_test.go)
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(project)) // no repo above it, so no gh read
 	for path, body := range map[string]string{
 		filepath.Join(home, "bin", "swarm.sh"):         optTidyStub,

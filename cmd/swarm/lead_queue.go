@@ -41,6 +41,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -337,20 +338,27 @@ func (r *leadQueueRun) stop() ([]string, int) {
 }
 
 // reviewIdle is review_idle_lines: none with no review brief; with herdr's list, _review-idle's lines
-// with its stderr dropped; and the review-idle: lines LEAD_SEEN has on a poll with no list, or when the
-// entry fails.
+// with its stderr dropped, after the stop grace (leadQueueReviewWait); and the review-idle: lines
+// LEAD_SEEN has on a poll with no list, when SWARM_STOP_GRACE is no whole number (the stopped: lines
+// fail the poll and say so), or when the entry fails.
 func (r *leadQueueRun) reviewIdle() ([]string, int) {
 	if len(r.globbed(leadQueueBriefsDir, leadQueueReviewBriefs)) == 0 {
 		return nil, 0
 	}
-	if r.a.listed {
+	if grace, err := leadPlansStopGrace(os.Getenv(leadPlansStopGraceEnv)); r.a.listed && err == nil {
 		idle := func(c *call) int { return reviewIdleCmd(c, herdr.Runner{}) }
-		if lines, code := r.entry(idle, r.list, io.Discard); code == 0 {
+		wait := strconv.FormatInt(leadQueueReviewWait(grace), 10)
+		if lines, code := r.entry(idle, r.list, io.Discard, reviewIdleWaitFlag, wait); code == 0 {
 			return lines, 0
 		}
 	}
 	return r.seen(leadQueueSeenIdle), 0
 }
+
+// leadQueueReviewWait is the review-idle: wait for a stop grace of grace seconds: the grace, as the
+// stopped: lines wait, and at least a second, since _review-idle takes no wait of 0 (a zero wait on a
+// stalls.Board means stall_minutes).
+func leadQueueReviewWait(grace int64) int64 { return max(grace, 1) }
 
 // plans is plan_lines: none with no tab record and no start mark of a plan swarm, else _plan-lines with
 // the grace, over the list.

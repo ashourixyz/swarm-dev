@@ -2,7 +2,7 @@ package main
 
 // lead_plans.go holds two entries from bash's lead queue (bin/lib/lifecycle.sh), which the lead queue's
 // _lead-queue (lead_queue.go) runs in-process: _stop-lines is stop_lines, the stopped: lines of review
-// agents' stop notes no conductor has, and _plan-lines is plan_lines, the planned:, plan-missing: and
+// agents' stop notes, and _plan-lines is plan_lines, the planned:, plan-missing: and
 // plan-stalled: lines of each plan swarm. Their rules are
 // internal/prqueue's (stops.go and plans.go). Each reads the poll's herdr agent list on stdin, as
 // `herdr agent list` printed it (LEAD_AGENTS), and an empty stdin as a poll with no list (LEAD_AGENTS_OK
@@ -11,12 +11,11 @@ package main
 //   - the merge setting, stall_minutes and the log paths from the frame, and the time from the clock;
 //   - SWARM_STOP_GRACE from the environment, as bash's STOP_GRACE read it, and PLAN_START_GRACE,
 //     whose formula reads the agent starts' timings, from _plan-lines' --start-grace;
-//   - in-process: own_panes (next's wiring), no_agent_granted (the item-grants reader), prs_held for
-//     costs_tag (pr_stories' and money_walk's Go), plan_pr_open (internal/next) and bg_running
-//     (internal/bgtasks over the agent's session log);
-//   - story_conductor and label_record through the _lead-reads bridge (lead_reads.go), and
-//     conduct_epic through next's _next-reads fields read: each asked only when a line needs it, and
-//     each kind asked for every slug or file it may need in one bash start.
+//   - in-process: no_agent_granted (the item-grants reader), prs_held for costs_tag (pr_stories' and
+//     money_walk's Go), plan_pr_open (internal/next) and bg_running (internal/bgtasks over the agent's
+//     session log);
+//   - story_conductor and label_record through the _lead-reads bridge (lead_reads.go): each asked only
+//     when a line needs it, and each kind asked for every slug or file it may need in one bash start.
 //
 // A bridge read that fails fails the entry with exit 1, and it prints no line. So the queue fails as
 // a die inside the bash's lead_queue did, and wait --lead keeps LEAD_SEEN as the last good poll left it.
@@ -83,7 +82,7 @@ func init() {
 
 // leadPlansStops is the _stop-lines entry: prqueue.Stops' StopLines, one line a stopped: line, with
 // herdr's list on stdin, and exit 0. It exits 1 with one line when stdin cannot be read, when
-// SWARM_STOP_GRACE is not a whole number, or when its story_conductor or conduct_epic read fails;
+// SWARM_STOP_GRACE is not a whole number, or when its story_conductor read fails;
 // exitUsage with an argument.
 func leadPlansStops(c *call) int {
 	if len(c.args) != 0 {
@@ -107,18 +106,13 @@ func leadPlansStops(c *call) int {
 	s := prqueue.Stops{
 		Store: c.store, Project: c.frame.project, Board: c.frame.board, EventsLog: c.frame.eventsLog,
 		Seen: c.frame.project + leadLinesDir + leadLinesSeenFile, Merge: c.frame.setting(mergeKey),
-		Grace: grace, Now: clock.Real(), Listed: len(list) > 0, Agents: list, OwnPanes: w.ownPanes(),
+		Grace: grace, Now: clock.Real(), Listed: len(list) > 0,
 		NoAgentGranted: func(slug string) bool {
 			// granted_merge drops item-grants' stderr, and a grants: it cannot read grants nothing.
 			yes, _ := holds.NoAgentGranted(slug)
 			return yes
 		},
-		PRsHeld: leadPlansHeld(c, w),
-		ConductEpic: func(agent string) string {
-			e, err := w.conductEpicErr(agent)
-			reads.fail(err)
-			return e
-		},
+		PRsHeld:        leadPlansHeld(c, w),
 		StoryConductor: reads.conductor,
 	}
 	lines := s.StopLines()
@@ -170,8 +164,7 @@ func leadPlansPlans(c *call) int {
 }
 
 // leadPlansWire is next's wiring for an entry, which asks herdr for no agent list: the poll's list
-// comes on stdin, as bash's readers took LEAD_AGENTS, and herdr is not asked again. The one bash read
-// made through the wire, conduct_epic's fields read, reads no list, so it gets none.
+// comes on stdin, as bash's readers took LEAD_AGENTS, and herdr is not asked again.
 func leadPlansWire(c *call) (*nextWire, error) {
 	w, err := newNextWire(c, nextMode{})
 	if err == nil {

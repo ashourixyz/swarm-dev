@@ -373,3 +373,35 @@ func TestHeadsFields(t *testing.T) {
 		}
 	}
 }
+
+// TestHeldHeadsOverlap runs two HeldHeads on one store, the second writing the held file while the
+// first's temp file for it is there, and ending first. Both must return nil and leave the held file one
+// alone writes, and no temp file. If HeldHeads wrote through a temp file of a fixed name, the second
+// renames the first's away and the first fails at its Rename, and this goes red.
+func TestHeldHeadsOverlap(t *testing.T) {
+	headsTestNoSettings(t)
+	urls := []string{reviewTestURL + "1", reviewTestURL + "15"}
+	alone := reviewTestDeps(t, t.TempDir(), reviewTestAnswers(t), &strings.Builder{}, reviewHuman, headsTestNone, headsTestNone).Heads
+	if _, err := HeldHeads(alone, urls); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(alone.Held)
+	if got := reviewTestNames(t, dir); got != reviewTestHeld {
+		t.Errorf("one HeldHeads left %q in its folder, want %q", got, reviewTestHeld)
+	}
+	first := reviewTestDeps(t, t.TempDir(), reviewTestAnswers(t), &strings.Builder{}, reviewHuman, headsTestNone, headsTestNone).Heads
+	second := first
+	var secondErr error
+	ran := false
+	st := reviewTestOverlapStore{target: first.Held, ran: &ran, other: func() { _, secondErr = HeldHeads(second, urls) }}
+	first.Store, second.Store = st, st
+	if _, err := HeldHeads(first, urls); err != nil {
+		t.Errorf("the first HeldHeads: %v", err)
+	}
+	if !ran || secondErr != nil {
+		t.Errorf("the second HeldHeads: ran %v, error %v", ran, secondErr)
+	}
+	if got, want := reviewTestFolder(t, filepath.Dir(first.Held)), reviewTestFolder(t, dir); got != want {
+		t.Errorf("two HeldHeads left:\n%s\none alone leaves:\n%s", got, want)
+	}
+}

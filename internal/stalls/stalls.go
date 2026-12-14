@@ -111,6 +111,7 @@ type Board struct {
 	Now            float64                            // epoch seconds
 	QueueMinutes   int                                // queue_minutes
 	StallMinutes   int                                // stall_minutes; its default when not positive
+	ReviewWait     int64                              // seconds before a review-idle: line; stall_minutes when not positive
 	Merge          string                             // the merge setting
 	MergeCosts     string                             // the merge_costs setting
 	MergeProtected string                             // the merge_protected setting

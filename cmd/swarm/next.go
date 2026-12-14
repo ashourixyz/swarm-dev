@@ -24,6 +24,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/next"
+	"github.com/redscaresu/swarm-dev/internal/noagent"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
@@ -1159,8 +1161,16 @@ func (w *nextWire) reviewStories() ([]string, error) {
 const nextNoEpic = "-"
 
 // queued is next_queued: inside herdr, each working conductor's (running, with no report) queued_lines,
-// each line ending in (<conductor>), read in one bash start as conductors_queued read them.
+// each line ending in (<conductor>), read in one bash start as conductors_queued read them, then
+// greenNoReview's lines. A queued read that fails is counted as a failed read, and one the deadline cut
+// is named on the skipped line, so a cut never reads as no PR waiting.
 func (w *nextWire) queued() []string {
+	out := w.conductorsQueued()
+	return append(out, w.greenNoReview(out)...)
+}
+
+// conductorsQueued is the working conductors' queued: lines, each ending in (<conductor>).
+func (w *nextWire) conductorsQueued() []string {
 	if !w.herdrEnv {
 		return nil
 	}
@@ -1175,6 +1185,7 @@ func (w *nextWire) queued() []string {
 	}
 	got, err := nextArmsQueuedRead(w.reads, cs)
 	if err != nil {
+		w.readFailed(nextArmsQueuedKind, err)
 		return nil
 	}
 	var out []string
@@ -1185,6 +1196,35 @@ func (w *nextWire) queued() []string {
 	}
 	return out
 }
+
+// greenNoReview is, inside herdr, the green no-review: lines of the step's no-agent read (noagent's
+// green case: a green PR whose head has waited queue_minutes with no review and no review agent), less
+// those whose story and head a queued: line already names. They come from wait --lead's last heads
+// pass, not a gh read of next's, so a queued read cut at the deadline, or no conductor running, hides
+// no green PR that pass saw.
+func (w *nextWire) greenNoReview(queued []string) []string {
+	if !w.herdrEnv {
+		return nil
+	}
+	lines, _ := w.noAgent()
+	var out []string
+	for _, l := range lines {
+		slug, head, ok := noagent.GreenLine(l)
+		if !ok || slices.ContainsFunc(queued, func(q string) bool {
+			return strings.Contains(q, nextQueuedBranch+slug+" ") && strings.Contains(q, nextQueuedHead+head)
+		}) {
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// The words of a queued: line that name its PR's branch and head.
+const (
+	nextQueuedBranch = " story/"
+	nextQueuedHead   = " with no review on "
+)
 
 // holdLines is lead_hold_lines: the _hold --list entry's lines, run in-process. A read that failed is
 // a warning on stderr, and no line.
