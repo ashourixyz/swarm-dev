@@ -1,0 +1,87 @@
+# fetch-download: a comment both sides reworded, merged into one
+pr: https://github.com/redscaresu/swarm-dev/pull/1124
+story: fetch-download
+held: 2026-11-22T05:11:08Z v0.31.3 2 bin/lib/binary.sh: # swarm.sh's alone. Only binary_build builds, and only binary_path calls it, in a git checkout; nothing
+expect: hold
+first: bin/lib/binary.sh: # swarm.sh's alone. Only binary_build builds, and only binary_path calls it, in a git checkout; nothing
+dropped: nothing: the merge rewrote main's reworded comment into one that keeps what main's lines said (binary_build builds, binary_path calls it) and replaces "nothing here downloads" with the PR's binary_download sentence
+events: none
+tip: m3
+head: p3
+commit: m1
+file: b1 bin/lib/binary.sh
+commit: m2 m1
+file: b1 bin/lib/binary.sh
+commit: m3 m2
+file: b2 bin/lib/binary.sh
+commit: p1 m1
+file: b3 bin/lib/binary.sh
+commit: p2 p1 m2
+file: b3 bin/lib/binary.sh
+commit: p3 p2 m3
+file: b4 bin/lib/binary.sh
+blob: b1 14
+# shellcheck shell=bash
+# binary.sh — find the swarm binary a command runs, and run it. A hook sources it on its own, and
+# bin/swarm.sh with its other libs: it needs no other bin/lib file, sets no shell option and starts no
+# process when sourced, and binary_find and is_ported start none either. binary_path and binary_run are
+# swarm.sh's alone. Only binary_path builds, and only in a git checkout; nothing here downloads.
+
+# BINARY_BUILD_PATH: where a git checkout of the plugin keeps the binary built from its tree, relative to
+# the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
+# ignores, and it is outside bin/, which several tests scan file by file.
+BINARY_BUILD_PATH=swarm
+# BINARY_BUILD_TMP: the suffix of the file binary_path builds into beside BINARY_BUILD_PATH, before its
+# rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
+# untracked file.
+BINARY_BUILD_TMP=.build-
+blob: b2 15
+# shellcheck shell=bash
+# binary.sh — find the swarm binary a command runs, and run it. A hook sources it on its own, and
+# bin/swarm.sh with its other libs: it needs no other bin/lib file, sets no shell option and starts no
+# process when sourced, and binary_find and is_ported start none either. binary_path and binary_run are
+# swarm.sh's alone. Only binary_build builds, and only binary_path calls it, in a git checkout; nothing
+# here downloads.
+
+# BINARY_BUILD_PATH: where a git checkout of the plugin keeps the binary built from its tree, relative to
+# the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
+# ignores, and it is outside bin/, which several tests scan file by file.
+BINARY_BUILD_PATH=swarm
+# BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
+# rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
+# untracked file.
+BINARY_BUILD_TMP=.build-
+blob: b3 16
+# shellcheck shell=bash
+# binary.sh — find the swarm binary a command runs, run it, and download a release's binary. A hook
+# sources it on its own, and bin/swarm.sh with its other libs: it needs no other bin/lib file, sets no
+# shell option and starts no process when sourced, and binary_find and is_ported start none either.
+# binary_path and binary_run are swarm.sh's alone. Only binary_path builds, and only in a git checkout.
+# Only binary_download downloads: with gh, into a folder its caller gives, and it checks the file
+# against the release's checksum file. It never writes <root>/swarm.
+
+# BINARY_BUILD_PATH: where a git checkout of the plugin keeps the binary built from its tree, relative to
+# the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
+# ignores, and it is outside bin/, which several tests scan file by file.
+BINARY_BUILD_PATH=swarm
+# BINARY_BUILD_TMP: the suffix of the file binary_path builds into beside BINARY_BUILD_PATH, before its
+# rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
+# untracked file.
+BINARY_BUILD_TMP=.build-
+blob: b4 16
+# shellcheck shell=bash
+# binary.sh — find the swarm binary a command runs, run it, and download a release's binary. A hook
+# sources it on its own, and bin/swarm.sh with its other libs: it needs no other bin/lib file, sets no
+# shell option and starts no process when sourced, and binary_find and is_ported start none either.
+# binary_path and binary_run are swarm.sh's alone. Only binary_build builds, and only binary_path calls
+# it, in a git checkout. Only binary_download downloads: with gh, into a folder its caller gives, and it
+# checks the file against the release's checksum file. It never writes <root>/swarm.
+
+# BINARY_BUILD_PATH: where a git checkout of the plugin keeps the binary built from its tree, relative to
+# the plugin root. It is the file `go build ./cmd/swarm` writes at the root, which .gitignore already
+# ignores, and it is outside bin/, which several tests scan file by file.
+BINARY_BUILD_PATH=swarm
+# BINARY_BUILD_TMP: the suffix of the file binary_build builds into beside BINARY_BUILD_PATH, before its
+# rename; the caller's PID follows it. .gitignore ignores it too, so a build cut short leaves no
+# untracked file.
+BINARY_BUILD_TMP=.build-
