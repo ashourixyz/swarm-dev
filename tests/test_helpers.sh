@@ -33,6 +33,11 @@ export SWARM_LEAD_DRIVE=off
 # next's report cache is off, so each next reads its gh stub afresh, as a test whose stub changes
 # between runs needs; a test of the cache turns it on (tests/next_reads_parallel_test.sh).
 export SWARM_REPORT_CACHE_SECONDS=0
+# The GitHub budget check of flow, outcomes, dataset, optimise and retro is off
+# (cmd/swarm/report_budget.go), so no test makes the rate_limit call against its gh stub or meets a
+# refusal; tests/flow_test.sh turns it back on for its refusal case. No agent gets it, which
+# tests/env_allowlist_test.sh checks.
+export SWARMDEV_REPORT_BUDGET=off
 _th_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if _th_common="$(git -C "${_th_repo}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
   export SWARM_FORBID_PROJECT; SWARM_FORBID_PROJECT="$(dirname "${_th_common}")"

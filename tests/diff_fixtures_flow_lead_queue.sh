@@ -102,3 +102,16 @@ fx_flow_lead_queue_body() {
   FX_ENV=("TZ=${LQ_TZ}" SWARM_AGENT_NAME_MAX=20)
   flow_body lead_queue "${LQ_SINCE}" "${LQ_UNTIL}"
 }
+
+# lead_queue alone over the scene with merge_costs = on, so mu's review, of a story whose costs: names
+# money, no longer waits; and a review and finish of omega, a story no file or commit has, which still
+# waits: 60 minutes, as merge_costs never lifts a story it cannot read.
+fx_flow_lead_queue_costs_on() {
+  local t=$'\t'
+  lead_queue_scene
+  printf '%s\n' 'merge_costs = on' >> "${ROOT}/proj/.claude/swarm/config"
+  printf '%s\n' "2026-11-12T16:00:00Z${t}review${t}omega${t}-${t}ok" \
+    "2026-11-12T17:00:00Z${t}finish${t}omega${t}-${t}ok" >> "${ROOT}/proj/.swarm/events.tsv"
+  FX_ENV=(SWARM_FLOW_SECTIONS=lead_queue "TZ=${LQ_TZ}")
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" flow --since "${LQ_SINCE}" --until "${LQ_UNTIL}")
+}

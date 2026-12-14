@@ -200,8 +200,9 @@ func boardCall(t *testing.T, b *Board, c boardCase, root string) (any, error) {
 		return text, err
 	case "is_epic":
 		return b.IsEpic(c.Slug)
-	case "costs_money":
-		return b.CostsMoney(c.Slug)
+	case "costs_money": // the Python's bool: an unknown story counted as money
+		costs, err := b.CostsMoney(c.Slug)
+		return costs != BoardCostsNone, err
 	case "agent_name":
 		return report.AgentNameCut(c.Slug, c.Limit), nil
 	}
@@ -273,5 +274,46 @@ func TestBoardAsPythonRecorded(t *testing.T) {
 				t.Errorf("Go gave %s, python3 %s", gotJSON, c.Want)
 			}
 		})
+	}
+}
+
+// boardCostsProject writes a project whose config is cfg and whose board has one story per slug in
+// stories, with that story's front matter, and gives its Board. The project has no git, so a story it
+// lacks is one neither the board nor git has.
+func boardCostsProject(t *testing.T, cfg string, stories map[string]string) *Board {
+	t.Helper()
+	root := t.TempDir()
+	boardWrite(t, filepath.Join(root, boardConfigFile), []byte(cfg))
+	for slug, front := range stories {
+		boardWrite(t, filepath.Join(root, boardDirDefault, boardStories, slug+boardSuffix), []byte("---\n"+front+"\n---\n"))
+	}
+	return NewBoard(store.Files{}, git.Repo{}, filepath.Join(root, ".swarm", "events.tsv"), func(string) string { return "" })
+}
+
+// If the Board stops reading merge_costs, reads it from the wrong key, or keeps a config's first line
+// for it in place of its last, a case here goes red.
+func TestBoardMergeCostsRead(t *testing.T) {
+	for _, c := range []struct{ name, cfg, want string }{
+		{"on", "merge = agent\nmerge_costs = on\n", "on"},
+		{"off", "merge = agent\nmerge_costs = off\n", "off"},
+		{"unset", "merge = agent\n", ""},
+		{"a later line wins", "merge_costs = on\nmerge = agent\nmerge_costs = off # back off\n", "off"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := boardCostsProject(t, c.cfg, nil).MergeCosts(); got != c.want {
+				t.Errorf("MergeCosts() is %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// If CostsMoney reads a story it cannot find as money it read, or as none, the waits can no longer
+// keep its review's wait under merge_costs = on, and this goes red.
+func TestBoardCostsThreeAnswers(t *testing.T) {
+	b := boardCostsProject(t, "merge = agent\n", map[string]string{"cheap": "costs: none", "dear": "costs: money"})
+	for slug, want := range map[string]BoardCosts{"cheap": BoardCostsNone, "dear": BoardCostsMoney, "gone": BoardCostsUnknown} {
+		if got, err := b.CostsMoney(slug); err != nil || got != want {
+			t.Errorf("CostsMoney(%s) is %v (%v), want %v", slug, got, err, want)
+		}
 	}
 }

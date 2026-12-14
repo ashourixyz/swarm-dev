@@ -85,6 +85,9 @@ type ReportIn struct {
 	// Loc is the local zone, where a build with no session log starts at 00:00 on its day.
 	Loc    *time.Location
 	Stderr io.Writer
+	// Merged, when set, is MetaIn's Merged: it gets each story's merged PRs' lines, and a cache line
+	// with no merged field is read from gh again.
+	Merged func(slug, lines string)
 }
 
 // Report is outcomes: the header and one line per build (rows), then the recurring block after a
@@ -198,7 +201,7 @@ func reportMetaIn(in ReportIn) MetaIn {
 			text, got := storytext.Text(in.Store, in.Repo, in.Board, slug)
 			return text, got == storytext.Found, got == storytext.Failed
 		},
-		Host: in.Host, Cache: in.GHCache != "", Fresh: in.Fresh, Stderr: in.Stderr,
+		Host: in.Host, Cache: in.GHCache != "", Fresh: in.Fresh, Stderr: in.Stderr, Merged: in.Merged,
 	}
 }
 

@@ -115,6 +115,21 @@ check "two review-agent:next lines leave flow's review_wait and review-agent sta
 printf '%s\n' "${before}" > "${P}/.swarm/events.tsv"
 check "a bad flag prints the usage" "$(run flow --until yesterday 2>&1 || true)" \
   "swarm: usage: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]"
+# The budget check, back on (test_helpers.sh turns it off): a gh whose rate_limit has GraphQL at 1000 of
+# 5000 makes flow refuse at once, so the stub logs that one call and flow reads nothing more.
+mkdir -p "${dir}/budget-bin"
+cat > "${dir}/budget-bin/gh" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "${BUDGET_CALLS}"
+[ "$*" = "api rate_limit" ] || exit 1
+echo '{"resources":{"core":{"limit":5000,"remaining":5000,"reset":1797163200},"graphql":{"limit":5000,"remaining":1000,"reset":1797163200}}}'
+STUB
+chmod +x "${dir}/budget-bin/gh"
+out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT -u SWARMDEV_REPORT_BUDGET BUDGET_CALLS="${dir}/budget-calls" \
+  CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/budget-bin:${PATH}" bash "${SWARM}" flow 2>&1)" && code=0 || code=$?
+check "with the budget check on, GraphQL at 1000 of 5000 stops flow with exit 1 and the refusal line, after api rate_limit alone" \
+  "${code}|${out}|$(cat "${dir}/budget-calls")" \
+  "1|swarm: flow: GitHub's GraphQL budget is under half, 1000 of 5000 left, and resets at 12:00 UTC (2026-12-13T12:00:00Z). flow did not run; run it again after 12:00 UTC.|api rate_limit"
 # A second project, in UTC-7: epic `all` (j) is an epic beside the project row; j's agents.tsv day is
 # --until's (local), but its session starts at 03:00Z the next UTC day, still inside the local cutoff;
 # k's agents.tsv date does not parse and it has no session log, so it is left out.
