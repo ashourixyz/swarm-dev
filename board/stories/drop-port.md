@@ -19,3 +19,4 @@ From the plan PR's codex pass: it waits on port-board-pr's Go board_pr in its ow
 
 **Done when:**
 - (1) bin/ has no drop_story or remove_item, and there is no `_remove-item` entry or marker. (2) tests/pr_removes_story_test.sh, escalate_ladder_test.sh, escalated_block_test.sh and writer_bounds_test.sh pass. (3) tests/diff_run.sh --base origin/main HEAD is clean for fx_drop, fx_drop_body and fx_state_drop. tests/nopy_list.txt has `drop_body python3 awk sed perl basename rm mktemp`, and tests/nopy_test.sh passes. (4) On a worktree copy without .git, fx_drop goes red with a plain story allowed; the PR quotes it. The speed job's drop row is within bounds; go test ./... and scripts/select-tests.sh --run pass.
+- It keeps red-main-story-repo's drop of an unstarted fix-main story (issue 2036): that story's tests/events_test.sh drop cases pass unchanged.

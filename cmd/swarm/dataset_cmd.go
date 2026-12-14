@@ -23,12 +23,12 @@ func init() {
 
 // datasetCmd is swarm.sh dataset (dataset.Report): outcomes over the frame, run in-process with no
 // arguments, gh from PATH in each story's repo, then the writer over the frame's paths, writing
-// <project>/.swarm/dataset.jsonl. outcomes hands on each story's merged PRs (outcomes.ReportIn's
-// Merged), so dataset makes no merged PR list of its own for a story outcomes answered for, settled
-// or not. It prints the writer's `wrote` line and exits 0. Every stop exits
+// <project>/.swarm/dataset.jsonl. It prints the writer's `wrote` line and exits 0. Every stop exits
 // datasetCmdFailed with its line, and every stop before the writer leaves the file as it was. It
 // reads GitHub's budget first (reportBudget), before dataset.Report parses the arguments, and the
 // outcomes run inside reads it no more: a budget under half, or one it cannot read, is such a stop.
+// outcomes hands on each story's merged PRs (outcomes.ReportIn's Merged), so dataset makes no merged
+// PR list of its own for a story outcomes answered for, settled or not.
 func datasetCmd(c *call) int {
 	if code, refused := reportBudget(c, gh.Host{}, "dataset", datasetCmdFailed); refused {
 		return code

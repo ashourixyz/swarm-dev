@@ -160,25 +160,24 @@ func ThreadCandidates(st iface.Store, project string, stories []PRStory, prs, ki
 }
 
 // PRThreadsDeps is what PRThreads works through: the store, the read, the PRs to read (ThreadCandidates
-// over the LEAD_PRS the pass has just written) and the file to write, .swarm/lead/pr-threads.
+// over the LEAD_PRS the pass has just written) and the file to write, .swarm/lead/pr-threads. The store
+// makes the temp file the write goes through (CreateTemp), one for each call.
 type PRThreadsDeps struct {
-	Store      iface.Store
+	Store      iface.StampStore
 	Read       ThreadsRead
 	Candidates []string
 	File       string
 }
 
 // PRThreads reads each candidate's review threads once and writes the file, one line a PR as Heads
-// writes the threads file, through a file beside it renamed over it. A read that fails gives the PR an
-// unread line, which PRLines reads as no read at its head; the write's error is returned, with the
-// file as the last pass left it.
+// writes the threads file, through a temp file of this call's own beside it renamed over it
+// (reviewReplace), so two calls at once each land whole. A read that fails gives the PR an unread
+// line, which PRLines reads as no read at its head; the write's error is returned, with the file as
+// the last pass left it.
 func PRThreads(d PRThreadsDeps) error {
 	p := &threadsPass{read: d.Read, got: map[string]threadsLine{}}
 	p.of(d.Candidates)
-	if err := d.Store.WriteFile(d.File+headsTmpSuffix, []byte(p.text())); err != nil {
-		return err
-	}
-	return d.Store.Rename(d.File+headsTmpSuffix, d.File)
+	return reviewReplace(d.Store, d.File, p.text())
 }
 
 // threadsStep is what an unmerged: line's exit asks before its merge, for PR url at head, by the
