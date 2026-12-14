@@ -11,6 +11,7 @@ import (
 // prints on stdout, misses the die file, or the no-agents stop names another path than the frame's
 // agents log, this goes red. The lines are written out here, not taken from internal/dataset.
 func TestDatasetCmdStops(t *testing.T) {
+	t.Setenv(reportBudgetEnv, reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
 	dir := t.TempDir()
 	agents := filepath.Join(dir, "agents.tsv")
 	frame := func(die string) []string { return append(handoff(die, ""), "SWARMDEV_AGENTS_LOG="+agents) }

@@ -52,7 +52,8 @@ func TestRetroCmdRunsTheSections(t *testing.T) {
 	}
 	env := []string{"SWARMDEV_HOME=" + markerTree(t, []string{"fixture", "recurring"}), "SWARMDEV_PROJECT=" + proj,
 		"SWARMDEV_BOARD=" + proj + "/docs", "SWARMDEV_FINDINGS_LOG=" + proj + "/.swarm/findings.tsv",
-		"SWARMDEV_FINDING_REVIEWERS=" + retroTestReviewers, "TMPDIR=" + root + "/tmp"}
+		"SWARMDEV_FINDING_REVIEWERS=" + retroTestReviewers, "TMPDIR=" + root + "/tmp",
+		reportBudgetEnv + "=" + reportBudgetOff} // the budget check has its own tests (report_budget_test.go)
 	args := []string{"retro", "--since", "v0.1.0", "--memory", root + "/memory"}
 	for _, exit := range []string{"", "3"} {
 		if exit != "" {
@@ -109,7 +110,8 @@ func TestRetroCmdClosedPipeLeavesNoTempFile(t *testing.T) {
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") })
 	cmd.Env = append(base, runMainEnv+"=1", "SWARMDEV_HOME="+markerTree(t, []string{"fixture", "memories"}),
 		"SWARMDEV_PROJECT="+proj, "SWARMDEV_BOARD="+proj+"/docs", "SWARMDEV_FINDINGS_LOG="+proj+"/.swarm/findings.tsv",
-		"SWARMDEV_FINDING_REVIEWERS="+retroTestReviewers, "TMPDIR="+root+"/tmp")
+		"SWARMDEV_FINDING_REVIEWERS="+retroTestReviewers, "TMPDIR="+root+"/tmp",
+		reportBudgetEnv+"="+reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

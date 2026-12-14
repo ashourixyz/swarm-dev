@@ -37,8 +37,13 @@ func init() {
 // outcomes.Report in this process for the rows, herdr's agent list for the lead's session, and the
 // sections through sections.RunFlow, each with gh, git and herdr from PATH and this call's store and
 // streams. It exits as the sections did, 1 when one failed, else 0. Every stop before them exits
-// flowFailed with its line. It sets the environment the sections read in this process.
+// flowFailed with its line. It sets the environment the sections read in this process. It reads
+// GitHub's budget first (reportBudget), before flow.Report parses the arguments, and the run inside
+// reads it no more: a budget under half, or one it cannot read, is such a stop.
 func flowCmd(c *call) int {
+	if code, refused := reportBudget(c, gh.Host{}, "flow", flowFailed); refused {
+		return code
+	}
 	f := c.frame
 	code, err := flow.Report(flow.ReportIn{
 		Args: c.args, Outcomes: outcomesIn(c, nil), Home: f.home,

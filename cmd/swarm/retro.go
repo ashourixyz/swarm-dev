@@ -30,8 +30,15 @@ func init() {
 // retroCmd is swarm.sh retro [--since <tag>] [--memory <dir>]: retro.Run over the frame's project,
 // board, plugin root and logs, with git from PATH, its temp file under TMPDIR, made by the store at
 // mode 0600, and its sections run in this process by retroCmdSections. A stop before the sections
-// dies with its line and exits retroCmdFailed; otherwise it exits with the sections' code.
+// dies with its line and exits retroCmdFailed; otherwise it exits with the sections' code. Once the
+// flags parse, it reads GitHub's budget (reportBudget) before anything else: a budget under half, or
+// one it cannot read, is such a stop. A bad flag stops in retro.Run, with no budget read.
 func retroCmd(c *call) int {
+	if _, err := retro.ParseFlags(c.args); err == nil {
+		if code, refused := reportBudget(c, gh.Host{}, "retro", retroCmdFailed); refused {
+			return code
+		}
+	}
 	tmp := os.Getenv(retroCmdTempEnv)
 	if tmp == "" {
 		tmp = retroCmdTempDefault
