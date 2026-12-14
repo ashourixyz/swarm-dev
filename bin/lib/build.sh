@@ -1842,7 +1842,8 @@ EOF
 }
 
 # review_brief <slug> <PR URL> <base> <findings file> <head> <round> — a review agent's brief: it never
-# edits the code, the story's touches and Done when, the green step first (wait-pr, then triage of the PR's check-run notes
+# edits the code, the story's touches and Done when, the undecided-input stop (an input the PR body or a file
+# it names leaves undecided, with no story it depends on to supply it, is no pass), the green step first (wait-pr, then triage of the PR's check-run notes
 # and code-scanning alerts, each real one, red check or conflict sent to the builder as a
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
@@ -1959,6 +1960,13 @@ Its **Done when:**
 $(story_items "${story}" 'Done when')
 
 Judge each finding against these touches and items. ${SCOPE_RULE}
+
+Check the inputs the PR leaves open before any round passes. Read the PR body (\`gh pr view $2
+--json body --jq .body\`) and each file its description names. This check reads that text, never
+the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
+by nothing yet, find the story under ${BOARD}/stories/ that supplies it, and check that the \`depends_on:\` of ${story} names that story. When no story supplies
+it, or $1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with
+\`stopped: <the input> is not supplied by any story $1 depends on\`, as below.
 $(review_stack_note "$1" "$3")
 To wait for the builder, run \`${sw} wait --stall $1\` in the background and wait for it to exit,
 never a loop of your own. It prints \`idle\`, or \`done\` for a builder with no Claude session, once
