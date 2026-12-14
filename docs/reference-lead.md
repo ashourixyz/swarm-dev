@@ -815,18 +815,17 @@ these lines on its first read, and every other line except `held:`, `escalated:`
 `idle:` lines, `tell undelivered:` and `tell goal failed:` lines (§ A tell to a busy agent is queued)
 included. Other commands already show those five, so the first read notes them without printing them.
 
-**A review agent's stop note that no conductor has wakes the lead too.** A review agent that stops
+**A review agent's stop note wakes the lead too.** A review agent that stops
 writes its note to `.swarm/reviews/<slug>.stop.md` and tells it to the story's conductor (§ Building).
 `wait --lead` prints
 `stopped: <slug> (<the note>), exit: act on its why as <conductor>'s review rule says, or start a conductor for the story and send it the note with swarm.sh tell <conductor> note <file>`
 for each such file whose story is on the board and not done, once the note is 120 seconds old
-(`SWARM_STOP_GRACE`), unless a conductor has the note. The agent writes the note, then tells it a
-model turn later, so a younger note may be on its way to its conductor. A
-conductor has it only when the note's `tell` reached it: `tell <conductor> note` then leaves
-`.swarm/reviews/<slug>.stop.told` naming the conductor. That conductor must still run in a pane of
-the poll's herdr list with no report written, and must not have been started again since, because a
-new start clears its inbox. So a note whose tell failed comes to the lead even after a conductor
-starts for the story, and so does one that reached a conductor that has since stopped. A story in
+(`SWARM_STOP_GRACE`). The agent writes the note, then tells it a
+model turn later, so a younger note may be on its way to its conductor.
+A tell that reached a conductor leaves `.swarm/reviews/<slug>.stop.told` naming it, and the line comes all the same, since a conductor that got the note can still sit on it.
+The tell does not change the line's text, so a tell after the line neither hides it nor wakes the lead with it again.
+When the marker names a conductor that still runs, the lead reads that conductor's pane once and leaves the note to it if it is acting on it; otherwise the lead acts on the note as for an untold one.
+A story in
 review whose PR waits on the user's merge gets no line: under `merge = human` with no `merge` grant,
 one that costs money (with `merge_costs` off), or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
 check by hand, goes to the lead, so its note does get a line. `review-agent` removes the note when it starts a new agent, so the line goes
@@ -1517,7 +1516,7 @@ Wait until the lead's queue gains one of these, and print each new one:
 - an agent stuck on a prompt, a dialog, an expired login, an API error or manual mode (`prompt: <agent> (<kind>), exit: <exit>`)
 - an agent still on the same prompt after each `question_minutes` (`prompt: <agent> (prompt) waiting <N> min, exit: <exit>`)
 - a failed step-up (`step-up failed: <slug>, exit: swarm.sh step-up --resume <slug>`)
-- a review agent's stop note no running conductor has (`stopped: <slug> (<the note>), exit: <exit>`)
+- a review agent's stop note past its grace, told to a conductor or not (`stopped: <slug> (<the note>), exit: <exit>`)
 - a review agent idle past `stall_minutes` with no review file and no stop note (`review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: swarm.sh close review-<slug>, then swarm.sh review-agent <slug> <PR URL>`), as `swarm.sh stalls` lists it
 - a story PR whose idle builder has sat 60 minutes on findings or a conflict (`stuck: <slug> <PR URL> (<findings|conflict> pending <N> min), exit: swarm.sh tell <slug> resume <file>`)
 - a builder with work not pushed `queue_minutes` after a clean codex round (`unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`)
