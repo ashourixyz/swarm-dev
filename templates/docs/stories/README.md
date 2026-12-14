@@ -24,6 +24,11 @@ Its PR ships in a patch when its `touches` list, under this repo, every `tests/`
 In any other repo it counts for nothing, and `fix: true` wins when a story has both.
 New behaviour never carries it.
 
+`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
+`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
+`merge --release` does not read it.
+Leave the field off every other story.
+
 `attempts: <n>` is how many builds of the story failed. Only `swarm.sh close` writes it, when it
 closes the builder of a code, docs or chore story that is still `ready` with no open PR, or when
 `swarm.sh close <slug> --drop` clears a build whose PR is open (a bare close keeps that PR and puts

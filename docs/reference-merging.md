@@ -1478,6 +1478,26 @@ board outside the project's repo, since git can't list its deleted epics.
 When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
 
+Where `next` would name a patch, the bare `release` or a held stage's `release v<x.y.z+1> (patch)`, the patch rule may hold it.
+`next` reads each change's kind from its story file, and the story's epic file, at the change's base, as the patch gate reads `fix:`.
+The rule goes in this order:
+
+- A change from a story with `loop: true` beside `fix: true`, a fix to the swarm's own loop, names the patch at once.
+- A change from a `port: true` story whose epic carried `group: <n>` is a port of group n. The patch waits while any epic on the board carries `group: <n>`, and the group's last epic leaving the board names it.
+- Every other fix counts towards `patch_batch` (1 by default), a port whose epic has no `group:` among them, and that many since the tag name the patch.
+
+A fix-main build has no story, so it counts as another fix: a flaky main makes many of them, and each would otherwise cut a patch.
+When a fix-main build fixes the loop, the lead cuts the patch through the release arm by hand.
+`merge --release` does not read the rule, so it still allows that patch.
+A held patch gives no release step, and `next` goes on to the steps after it.
+Its lines print after the stage's own `release-held:` line, one a line:
+
+- `release-held: port group <n> has open epics: <slugs>, so its patch waits`
+- `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
+
+When the kinds cannot be read, `next` names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
+With `patch_batch` at 1 and no epic carrying `group:`, `next` reads nothing more than the board, and names the patch as it did before the rule.
+
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
 minor before it (v0.30.0 gives v0.29.0). Once origin has a `v<x.y.z>` tag at or above `v<P>` whose
 commit is on `origin/<base>` (read from origin, as for `release`), `next` prints `stage v<T>`, with the why `set <slugs> active (board PR under the

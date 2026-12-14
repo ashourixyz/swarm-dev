@@ -133,6 +133,9 @@ Under a cap in `~/.swarm/test-cap`, a run of swarm-dev's own `make test` also wa
 Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit.
 [reference-models.md § Settings](reference-models.md#settings) gives the cost per poll.
 
+`patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
+A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
+
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.
 Under `live`, a codex whose provider is Bedrock starts with search off, and the start says so, since Bedrock cannot run it.

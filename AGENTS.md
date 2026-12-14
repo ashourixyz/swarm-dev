@@ -104,6 +104,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
   A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`tests/removed_test.sh` pins this).
 - A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a patch release soon after it merges. The lead cuts it through the release arm, never a builder's story PR.
+  Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
   Every other machine follows `stable`, which the lead moves when the stage ends.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
@@ -138,6 +139,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
 - `escalate_ladder`: steps a struggling build up to the next model. It costs more only on builds that struggle, and is off by default. [Setting](docs/method.md#configuring-a-project), [the ladder](docs/reference-models.md#the-escalation-ladder).
 - `wake_action_floor`: holds a conductor's `no-checks` watch line, when that reason rarely leads to action, until the repo's median CI time has passed since the PR last changed. Fewer wakes re-read the session. It is off by default, and a line that needs action is never held. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `patch_batch`: how many fixes since the tag name a patch on their own, 1 by default. A higher number cuts fewer patches, and a fix waits longer to reach `prerelease`; a `loop: true` fix still ships at once. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ### Control
 
