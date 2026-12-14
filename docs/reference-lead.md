@@ -1210,7 +1210,9 @@ The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
 Take a merged story or epic (or, with `drop`, an escalated story) off the board.
-On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
+`drop` also takes a fix-main story off the board when swarm.sh wrote it and nobody has started it, such as a second story for one red.
+It takes that one off in place, as a retired fix-main story goes: git ignores fix-main stories in the main checkout, so no board PR could delete one.
+On a board in the repo it deletes any other file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
@@ -1479,7 +1481,7 @@ It lists:
 
 The swarm cannot tell on its own that a story is no longer wanted, so it only lists them.
 The retro step in commands/swarm.md has the lead run it and go through each line with the user.
-A story the user drops leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated, as `drop` takes only those.
+A story the user drops leaves the board in a board PR, or through `swarm.sh drop <slug> <reason>` when it is escalated, as `drop` takes no other story the user planned.
 A keep needs nothing.
 On a board outside git it reads no dates or history: it says so, judges no story's age and reads every `depends_on` not on the board as gone.
 

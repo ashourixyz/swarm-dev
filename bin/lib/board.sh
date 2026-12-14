@@ -1522,15 +1522,22 @@ reset_story() {
 }
 
 # drop <slug> <reason> — the lead drops an escalated story (is_escalated): take it off the board as
-# finish does (in a board PR, on a board in the repo), so next stops naming it once that lands. Any
-# other story is refused. main logs the reason as the outcome.
+# finish does (in a board PR, on a board in the repo), so next stops naming it once that lands. It
+# drops a fix-main story swarm.sh wrote (fix_main_wrote) that no build has started (fix_unstarted) too,
+# such as a second one for the same red: as retire_fixes takes one off (delete_item), with no board PR,
+# since git ignores it in the repo. Any other story is refused. main logs the reason as the outcome.
 drop_story() {
   local f="${BOARD}/stories/$1.md"
   [[ -n "$1" ]] || die "drop: <slug> is missing: swarm.sh drop <slug> <reason>"
   [[ -n "${2//[[:space:]]/}" ]] || die "drop: <reason> is missing: swarm.sh drop $1 <reason>"
   [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "drop: bad slug '$1'"
   [[ -f "${f}" ]] || die "drop: no story ${f}"
-  is_escalated "${f}" || die "drop: $1 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped"
+  if [[ "$1" == fix-main-* ]] && fix_main_wrote "$1" && fix_unstarted "${1#fix-main-}"; then
+    delete_item "${f}"
+    echo "dropped: $1"
+    return 0
+  fi
+  is_escalated "${f}" || die "drop: $1 is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped"
   remove_item drop "$1" "${f}" "$2"
   echo "dropped: $1"
 }
