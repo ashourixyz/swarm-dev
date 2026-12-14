@@ -636,8 +636,9 @@ func (w *nextWire) flush() {
 }
 
 // nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then Report's
-// step and lines, under the report's deadline, and exits 0. A step that fails stops next with one line
-// and exit 1, as errexit stopped next_step. With an argument it exits exitUsage.
+// step and lines, under the report's deadline, then the no-wait: line when it holds (next_nowait.go),
+// and exits 0. A step that fails stops next with one line and exit 1, as errexit stopped next_step.
+// With an argument it exits exitUsage.
 func nextCmd(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, "next takes no argument, and was given "+strconv.Itoa(len(c.args))+": "+strconv.Quote(strings.Join(c.args, " ")))
@@ -655,6 +656,7 @@ func nextCmd(c *call) int {
 	if err != nil {
 		return c.die(1, "next: the step could not be worked out: "+err.Error())
 	}
+	w.nowait()
 	return 0
 }
 

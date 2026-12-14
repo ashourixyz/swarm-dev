@@ -590,6 +590,9 @@ internal/reportcache/*.go cmd/swarm/report_read.go cmd/swarm/report_read_test.go
 # the three commands. The Go row's tests are its floor, since a path takes this row and not that one.
 # run (procs.go) runs each list and reaps herdr at a cut, so the same tests cover it.
 internal/adapter/herdr/lists*.go internal/adapter/herdr/procs*.go	tests/where_test.sh tests/swarms_test.sh tests/status_states_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The herdr adapter's ps -p of one pid (pid_command.go), which next's no-wait: line reads: its Go tests drive it
+# through a stub ps and the real one, and next_test.sh's no-wait cases drive it through next.
+internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

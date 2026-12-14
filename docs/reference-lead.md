@@ -175,6 +175,20 @@ Handle each line by its exit, as the kinds under "An agent stuck where no agent 
 `swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
 On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
 
+**`next` says when no `wait --lead` runs and the lead has been quiet a while.**
+After its other lines, `swarm.sh next` prints `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` when no `wait --lead` runs and the lead has been quiet for 15 minutes or more.
+The lead clears it by starting `swarm.sh wait --lead` in the background.
+The quiet counts from the newer of two times: the mtime of `.swarm/lead/seen`, which each good `wait --lead` poll rewrites, and the newest `.swarm/events.tsv` line from the caller's pane (`HERDR_PANE_ID`).
+So a turn that ran a long `swarm.sh merge` gets no line on the tick after it, since the merge logs its last line from the lead's pane when it ends.
+N is the age of the seen file in whole minutes.
+With no `HERDR_PANE_ID`, the seen file alone counts.
+A `wait --lead` counts as running when `.swarm/lead/pid` names a live process whose command holds `swarm.sh wait --lead`.
+There is no line with no seen file, since that lead never ran `wait --lead` and `/swarm-dev:swarm` starts it anyway.
+There is none either when `ps` or the events read fails; `next` then says why once on stderr.
+`swarm.sh _step` never prints it.
+A lead turn of more than 15 minutes that logs no event still gets the line; its exit is what the next tick does anyway.
+On 2026-12-13 a restarted lead had no `wait --lead` running, and nothing said so.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
