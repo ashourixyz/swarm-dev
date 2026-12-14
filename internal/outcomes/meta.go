@@ -1,7 +1,7 @@
 // Package outcomes is swarm.sh outcomes moved to Go. meta.go is what was bash's outcomes_report's per-story loop
 // (bin/lib/reports.sh, before the port): one meta line per story the rows name, with its kind, risk, PRs, epic and
 // whether gh answered, and the .swarm/outcomes-prs.tsv cache of the PRs of a story whose PRs can no
-// longer change. Report
+// longer change, with its merged PRs' lines. Report
 // (report.go) runs it.
 package outcomes
 
@@ -50,30 +50,47 @@ const (
 )
 
 // The PR fields gh's filter gives on each line: the first metaPRFields go into the meta line, and the
-// metaPendingField'th counts the checks still running.
+// metaPendingField'th counts the checks still running. A merged line takes the URL, mergedAt, the
+// merge commit's oid and the commits' headlines.
 const (
-	metaPRFields     = 8
-	metaStateField   = 2
-	metaPendingField = 9
+	metaPRFields      = 8
+	metaURLField      = 1
+	metaStateField    = 2
+	metaMergedAtField = 3
+	metaPendingField  = 9
+	metaOIDField      = 10
+	metaHeadsField    = 11
+)
+
+// metaMergedState is the PR state whose line goes into a story's merged lines.
+const metaMergedState = "MERGED"
+
+// The cache line's fields: <slug> <key> <prs> <merged>. A line written before the merged field was
+// added has metaCachePRsField fields and no merged lines.
+const (
+	metaCachePRsField    = 3
+	metaCacheMergedField = 4
 )
 
 // metaWarn is the line stderr gets when the cache cannot be written: the file, then the story.
 const metaWarn = "swarm: outcomes: cannot write %s; %s's PRs are read from gh again next run\n"
 
 // metaGHFields is the --json list the gh pr list asks for.
-const metaGHFields = "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt"
+const metaGHFields = "url,state,mergedAt,createdAt,baseRefName,commits,statusCheckRollup,closedAt,mergeCommit"
 
-// metaFilter is outcomes_report's --jq filter byte for byte, so gh evaluates it as before and the gh
-// shim logs the same call. Per PR: url, state, mergedAt, createdAt, the commits that merge the base
-// in, the head's checks as startedAt/completedAt/conclusion, the other commits' dates, closedAt and
-// the checks still pending.
+// metaFilter is the --jq filter of a story's PR list. Per PR: url, state, mergedAt, createdAt, the
+// commits that merge the base in, the head's checks as startedAt/completedAt/conclusion, the other
+// commits' dates, closedAt and the checks still pending, as bash's outcomes_report gave them. Then the
+// merge commit's oid ("" for none) and the commit headlines, each tab, newline and return made a space,
+// joined by \001, as dataset's own merged PR list gives them.
 const metaFilter = `def base_merge($b): .messageHeadline | startswith("Merge ") and ((ltrimstr("Merge ")
           | ltrimstr("remote-tracking ") | ltrimstr("branch ") | split(" ")[0] | ltrimstr("\u0027") | rtrimstr("\u0027")
           | ltrimstr("origin/")) == $b);
         .[] | .baseRefName as $b | [.url, .state, .mergedAt // "", .createdAt, ([.commits[] | select(base_merge($b))] | length),
           ([.statusCheckRollup[]? | (.startedAt // "") + "/" + (.completedAt // "") + "/" + (.conclusion // .state // "")] | join(";")),
           ([.commits[] | select(base_merge($b) | not) | .committedDate] | join(";")), .closedAt // "",
-          ([.statusCheckRollup[]? | select((.status != null and .status != "COMPLETED") or .state == "PENDING" or .state == "EXPECTED")] | length)] | @tsv`
+          ([.statusCheckRollup[]? | select((.status != null and .status != "COMPLETED") or .state == "PENDING" or .state == "EXPECTED")] | length),
+          .mergeCommit.oid // "", ([.commits[].messageHeadline | gsub("[\t\n\r]"; " ")] | join("\u0001"))] | @tsv`
 
 // MetaIn is what Meta reads besides the rows. Board, ProjectDir and ReposDir are bash's BOARD,
 // PROJECT_DIR and REPOS_DIR, as bash holds them.
@@ -93,6 +110,10 @@ type MetaIn struct {
 	Fresh bool
 	// Stderr gets the line saying the cache could not be written.
 	Stderr io.Writer
+	// Merged, when set, gets each story whose PRs Meta read from gh or took from the cache, with its
+	// merged PRs' lines: `url<TAB>mergedAt<TAB>oid<TAB>headlines` each, in gh's order, joined by
+	// newlines, or "" for none. With it set, a cache line with no merged field is read from gh again.
+	Merged func(slug, lines string)
 }
 
 // Meta is outcomes_report's per-story loop over rows, the outcomes rows as text: one line per slug,
@@ -165,16 +186,18 @@ func metaKeepable(onBoard bool, status string) bool {
 }
 
 // metaPRs is a story's PRs field and asked: its cached line when it is keepable, the cache is on and
-// fresh is off and a line has its key; otherwise gh's answer, written to the cache once it can no
-// longer change (metaSettled), an empty answer included. A story with no repo, or a gh that fails,
-// cannot start or runs past metaGHSeconds, has no PRs and asked empty, and nothing is written. asked
-// is metaAsked for a story with text, whether its PRs came from gh or the cache.
+// fresh is off and a line has its key; otherwise gh's answer, written to the cache with its merged
+// lines once it can no longer change (metaSettled), an empty answer included. A story with no repo, or
+// a gh that fails, cannot start or runs past metaGHSeconds, has no PRs and asked empty, and nothing is
+// written. asked is metaAsked for a story with text, whether its PRs came from gh or the cache.
+// in.Merged gets the story's merged lines whenever its PRs came from gh or the cache.
 func metaPRs(in MetaIn, it metaItem) (prs, asked string) {
 	if it.txt != "" {
 		asked = metaAsked
 	}
 	if it.keep && in.Cache && !in.Fresh {
-		if prs, ok := metaCached(in, it); ok {
+		if prs, merged, ok := metaCached(in, it); ok {
+			metaTell(in, it.slug, merged)
 			return prs, asked
 		}
 	}
@@ -186,11 +209,60 @@ func metaPRs(in MetaIn, it metaItem) (prs, asked string) {
 	if !ok {
 		return "", ""
 	}
-	prs = metaJoin(got)
+	prs, merged := metaJoin(got), metaMerged(got)
 	if it.keep && in.Cache && metaSettled(got) {
-		metaWrite(in, it, prs)
+		metaWrite(in, it, prs, merged)
 	}
+	metaTell(in, it.slug, merged)
 	return prs, asked
+}
+
+// metaTell hands a story's merged lines to in.Merged, when it is set.
+func metaTell(in MetaIn, slug, merged string) {
+	if in.Merged != nil {
+		in.Merged(slug, merged)
+	}
+}
+
+// metaMerged is the merged lines of gh's answer: for each MERGED PR, in gh's order, its URL, mergedAt,
+// merge commit's oid and headlines, tab-separated, the lines joined by newlines. It is "" for none.
+func metaMerged(got string) string {
+	var lines []string
+	for _, l := range strings.Split(got, "\n") {
+		if metaAwkField(l, metaStateField) != metaMergedState {
+			continue
+		}
+		lines = append(lines, strings.Join([]string{metaAwkField(l, metaURLField), metaAwkField(l, metaMergedAtField),
+			metaAwkField(l, metaOIDField), metaAwkField(l, metaHeadsField)}, "\t"))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// metaEscaper makes the merged lines one cache field: a backslash as two, a tab as \t, a newline as \n.
+var metaEscaper = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`)
+
+// metaUnescape undoes metaEscaper. A backslash before any other byte, or at the end, is kept as it is.
+func metaUnescape(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' || i+1 == len(s) {
+			b.WriteByte(s[i])
+			continue
+		}
+		switch s[i+1] {
+		case '\\':
+			b.WriteByte('\\')
+		case 't':
+			b.WriteByte('\t')
+		case 'n':
+			b.WriteByte('\n')
+		default:
+			b.WriteByte(s[i])
+			continue
+		}
+		i++
+	}
+	return b.String()
 }
 
 // metaGH runs the story's gh pr list and gives its stdout as $( ) leaves it, and whether gh exited 0.
@@ -243,25 +315,30 @@ func metaAwkPositive(f string) bool {
 	return f > "0"
 }
 
-// metaCached is the cache's first line with the story's slug and key: its third field, and true. A
-// cache that cannot be read, or has no such line, gives false.
-func metaCached(in MetaIn, it metaItem) (string, bool) {
+// metaCached is the cache's first line with the story's slug and key: its PRs field, its merged lines
+// unescaped, and true. A cache that cannot be read, or has no such line, gives false. So does a line
+// with no merged field when in.Merged is set, since it holds no merged lines to hand on.
+func metaCached(in MetaIn, it metaItem) (prs, merged string, ok bool) {
 	data, err := in.Store.ReadFile(in.ProjectDir + metaCacheName)
 	if err != nil {
-		return "", false
+		return "", "", false
 	}
 	for _, l := range metaRecords(data) {
 		if metaAwkField(l, 1) == it.slug && metaAwkField(l, 2) == it.key {
-			return metaAwkField(l, 3), true
+			if in.Merged != nil && strings.Count(l, "\t") < metaCacheMergedField-1 {
+				return "", "", false
+			}
+			return metaAwkField(l, metaCachePRsField), metaUnescape(metaAwkField(l, metaCacheMergedField)), true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
-// metaWrite makes the cache hold every line of another slug and then the story's `<slug> <key> <prs>`,
-// renamed over it as bash's `.$$` file and mv were. When that fails, or the cache is a folder, stderr
-// gets metaWarn and the run goes on: a read-only report never fails on a write that only saves a gh call.
-func metaWrite(in MetaIn, it metaItem, prs string) {
+// metaWrite makes the cache hold every line of another slug and then the story's
+// `<slug> <key> <prs> <merged>`, the merged lines escaped by metaEscaper, renamed over it as bash's
+// `.$$` file and mv were. When that fails, or the cache is a folder, stderr gets metaWarn and the run
+// goes on: a read-only report never fails on a write that only saves a gh call.
+func metaWrite(in MetaIn, it metaItem, prs, merged string) {
 	cache, slug := in.ProjectDir+metaCacheName, it.slug
 	ok := in.Store.MkdirAll(cache[:strings.LastIndexByte(cache, '/')]) == nil
 	if ok {
@@ -278,7 +355,7 @@ func metaWrite(in MetaIn, it metaItem, prs string) {
 				}
 			}
 		}
-		kept.WriteString(slug + "\t" + it.key + "\t" + prs + "\n")
+		kept.WriteString(slug + "\t" + it.key + "\t" + prs + "\t" + metaEscaper.Replace(merged) + "\n")
 		ok = in.Store.WriteAtomic(cache, kept.Bytes()) == nil
 	}
 	if !ok {
