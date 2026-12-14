@@ -429,6 +429,7 @@ Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command aft
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
 It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
 It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `tests/env_allowlist_test.sh` holds it.
+It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
 into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the
