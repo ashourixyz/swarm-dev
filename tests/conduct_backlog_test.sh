@@ -97,8 +97,9 @@ check "the brief leaves the pass rule to the review agent, never waits on a PR o
 check "next in each project waits on its own backlog conductor" "wait ${A}|wait ${B}" \
   "$(run "${A_DIR}" next | head -1)|$(run "${B_DIR}" next | head -1)"
 echo reported > "${ROOT}/${A_DIR}/.swarm/conduct-backlog.report.md"
-# A's report is a front line first, under A's own name and with the report's time, then its collect step.
-A_IDLE="idle: conductor ${A} has reported ($(date -u -r "${ROOT}/${A_DIR}/.swarm/conduct-backlog.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: collect it"
+# A's report is a front line first, under A's own name, with the report's time and path, then its collect step.
+A_REPORT="$(cd "${ROOT}/${A_DIR}" && pwd -P)/.swarm/conduct-backlog.report.md"
+A_IDLE="idle: conductor ${A} has reported ($(date -u -r "${A_REPORT}" +%Y-%m-%dT%H:%M:%SZ)), exit: read ${A_REPORT} and relay it, then swarm.sh close ${A}"
 check "A's report is A's alone: A collects, B still waits" "${A_IDLE}|collect ${A}|wait ${B}" \
   "$(run "${A_DIR}" next | sed -n 1,2p | paste -sd'|' -)|$(run "${B_DIR}" next | head -1)"
 
