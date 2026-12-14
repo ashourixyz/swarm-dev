@@ -5140,7 +5140,9 @@ upgrade_status() {
 # skipped as closed (upgrade_closed), a busy or unknown one waits; last, each conductor whose builders
 # are all moved or left is moved (upgrade_conductor).
 # An idle review agent waits too while a swarm.sh merge of its story's PR still runs (upgrade_merging),
-# since its restart would end that merge; its mheld- file names the PR for upgrade_end.
+# since its restart would end that merge; its mheld- file names the PR for upgrade_end. So does an idle
+# agent of any role, a conductor included, while a swarm.sh merge started from its own pane runs
+# (upgrade_pane_merging), whether or not its story has a prs: line.
 # The next round after the merge exits restarts it.
 # Fails while any agent waits, and when herdr's list cannot be read, so that round counts as waiting
 # rather than as one with nothing left to move. A conductor paused here that a good list no longer
@@ -5184,7 +5186,7 @@ upgrade_round() {
       if [[ "${h}" == "review "* ]]; then echo "${h}" > "${UPGRADE_DIR}/rheld-${name}"; held+="${e} "; continue; fi
     fi
     if [[ "${st}" == idle ]]; then
-      h="$(upgrade_merging "${name}")"
+      h="$(upgrade_merging "${name}" "${pane}")"
       if [[ -n "${h}" ]]; then echo "${h}" > "${UPGRADE_DIR}/mheld-${name}"; held+="${e} "; continue; fi
     fi
     case "${st}" in
@@ -5197,6 +5199,9 @@ upgrade_round() {
   while IFS=$'\t' read -r name pane role cur; do
     [[ -n "${name}" && "${role}" == conduct && -e "${UPGRADE_DIR}/ready-${name}" && ! -e "${UPGRADE_DIR}/left-${name}" ]] || continue
     if [[ "${held}" == *" $(upgrade_epic "${name}" conduct) "* ]]; then waits=1; continue; fi   # loose-match: ok space-padded, so a whole word
+    rm -f "${UPGRADE_DIR}/mheld-${name}"
+    h="$(upgrade_pane_merging "${pane}")"
+    if [[ -n "${h}" ]]; then echo "${h}" > "${UPGRADE_DIR}/mheld-${name}"; waits=1; continue; fi
     upgrade_conductor "${name}" "${pane}" "${cur}" "$2" "$(upgrade_round_end "$3")" || waits=1
   done <<< "${list}"
   UPGRADE_HERDR=""
@@ -5375,7 +5380,8 @@ upgrade_held_why() {
 # again: one marked ready may have gone busy since, and one whose session is gone is done with
 # (upgrade_conductor_gone: skipped as closed once its handover is in, else left), so it holds no
 # builder and is told nothing. Each builder still waiting is left, then each conductor idle with its
-# handover in is moved (upgrade_conductor); one whose handover is not, or that
+# handover in is moved (upgrade_conductor), but one that a swarm.sh merge started from its pane still
+# runs in (upgrade_pane_merging) is told to carry on as before and left for that merge; one whose handover is not, or that
 # stayed busy after it, is told to carry on as before, by prompt once it is idle (UPGRADE_GRACE_MS
 # more), since one that ended its turn reads no inbox, else by a note, and left. When herdr's list
 # cannot be read then, the last round's (list) stands in, so no agent still waiting is missed.
@@ -5402,7 +5408,7 @@ upgrade_end() {
     h="$(upgrade_hold "${e}" "${list}" "$(upgrade_reviewer "${name}" "${role}")")"
     [[ -n "${h}" ]] || h="$(cat "${UPGRADE_DIR}/rheld-${name}" 2>/dev/null)" || h=""   # held by it in the last round
     if [[ -z "${h}" && -s "${UPGRADE_DIR}/mheld-${name}" ]]; then
-      upgrade_left "${name}" "its swarm.sh merge of $(cat "${UPGRADE_DIR}/mheld-${name}") still ran at the end of the wait"
+      upgrade_left "${name}" "$(upgrade_merge_why "$(cat "${UPGRADE_DIR}/mheld-${name}")")"
     elif [[ -z "${h}" ]]; then upgrade_left "${name}" "still busy at the end of the wait"
     else upgrade_left "${name}" "$(upgrade_held_why "${e}" "${h}")"; fi
   done <<< "${list}"
@@ -5410,6 +5416,14 @@ upgrade_end() {
     [[ -n "${name}" && "${role}" == conduct ]] || continue
     if [[ ! -e "${UPGRADE_DIR}/hand-${name}" ]]; then   # never asked: first seen now, or no round read herdr
       [[ "${cur}" != old ]] || upgrade_left "${name}" "not reached before the end of the wait, never asked for a handover"
+      continue
+    fi
+    h=""; [[ ! -e "${UPGRADE_DIR}/ready-${name}" ]] || h="$(upgrade_pane_merging "${pane}")"
+    if [[ -n "${h}" ]]; then   # a restart would end the merge running in its pane: told to carry on, and left for it
+      upgrade_say "${name}" "${pane}" "swarm.sh upgrade did not move you, as a swarm.sh merge you started still runs: ignore its request, and carry on as before, on the version you run." </dev/null \
+        || echo "${name}: could not be told to carry on; tell it by hand" >> "${UPGRADE_DIR}/summary"
+      rm -f "$(upgrade_paused "${name}")"
+      upgrade_left "${name}" "$(upgrade_merge_why "${h}")"
       continue
     fi
     if [[ -e "${UPGRADE_DIR}/ready-${name}" ]]; then upgrade_conductor "${name}" "${pane}" "${cur}" "$2" 0 && continue; fi
@@ -5622,8 +5636,8 @@ upgrade_review_busy() {
   return 1
 }
 
-# upgrade_merging <name> — the URL of the first PR of review agent <name>'s story (its prs:) that a
-# swarm.sh merge still holds, or nothing. A merge claims its PR for its pid as it starts and lets go as
+# upgrade_merging <name> <pane> — the URL of the first PR of review agent <name>'s story (its prs:) that a
+# swarm.sh merge still holds, else upgrade_pane_merging's for <pane>, or nothing. A merge claims its PR for its pid as it starts and lets go as
 # it ends (merge_claim): the claim is .swarm/merge-waiters/<owner>/<repo>/<n>, the repo in lower case,
 # "<pid> <start> <command>", as the binary's _merge-waiter writes it. A claim holds while its pid runs.
 # A pid reused after its merge died can hold the agent too, but no longer than the run's time limit.
@@ -5633,16 +5647,69 @@ upgrade_merging() {
   local slug f u pid
   slug="$(awk -F'\t' -v n="$1" '$3 == n { print $1; exit }' "${UPGRADE_DIR}/stories" 2>/dev/null)" || slug=""
   f="${BOARD}/stories/${slug}.md"
-  [[ -n "${slug}" && -f "${f}" ]] || return 0
-  for u in $(story_prs "${f}"); do
-    [[ "${u}" =~ ^https://github[.]com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || continue
-    f="$(printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')/${BASH_REMATCH[3]}"
-    read -r pid _ 2>/dev/null < "${PROJECT_DIR}/.swarm/merge-waiters/${f}" || continue
+  if [[ -n "${slug}" && -f "${f}" ]]; then
+    for u in $(story_prs "${f}"); do
+      [[ "${u}" =~ ^https://github[.]com/([^/]+)/([^/]+)/pull/([0-9]+)$ ]] || continue
+      f="$(printf '%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" | tr '[:upper:]' '[:lower:]')/${BASH_REMATCH[3]}"
+      read -r pid _ 2>/dev/null < "${PROJECT_DIR}/.swarm/merge-waiters/${f}" || continue
+      [[ "${pid}" =~ ^[1-9][0-9]*$ ]] || continue
+      kill -0 "${pid}" 2>/dev/null || continue
+      echo "${u}"
+      return 0
+    done
+  fi
+  upgrade_pane_merging "$2"
+}
+
+# UPGRADE_WALK_MAX: how many parents upgrade_pane_merging walks up from a claim's pid before it stops,
+# so a parent cycle in one ps read (pids reused while ps ran) cannot loop.
+UPGRADE_WALK_MAX=64
+
+# upgrade_pane_merging <pane> — the URL of the PR a live swarm.sh merge claim (upgrade_merging's)
+# names when that merge runs in <pane>, whatever the agent's role or its story's prs: line, so a
+# restart would end it: the claim's pid, or a parent of it up ps's chain, is the pane's shell, the
+# shell_pid herdr pane process-info gives for <pane> (the read test_running makes). Pids only, never an
+# agent's name. herdr and ps are read only while a claim's pid runs, so a round with no merge running
+# reads nothing more. When the pane's info or ps cannot be read, the info names no shell or the walk fails, while a
+# claim's pid runs, it prints that claim's URL then ` unread` (fail closed: the merge may be this
+# pane's). Nothing when no live claim is the pane's. upgrade_merge_why says either for upgrade_end.
+upgrade_pane_merging() {
+  local f pid urls="" pids="" info shell="" ps rc=0 hit re='"shell_pid"[[:space:]]*:[[:space:]]*([1-9][0-9]*)'
+  for f in "${PROJECT_DIR}"/.swarm/merge-waiters/*/*/*; do
+    [[ -f "${f}" ]] || continue
+    read -r pid _ 2>/dev/null < "${f}" || continue
     [[ "${pid}" =~ ^[1-9][0-9]*$ ]] || continue
     kill -0 "${pid}" 2>/dev/null || continue
-    echo "${u}"
-    return 0
+    f="${f#"${PROJECT_DIR}/.swarm/merge-waiters/"}"
+    [[ "${f}" =~ ^([^/]+)/([^/]+)/([0-9]+)$ ]] || continue
+    urls+="https://github.com/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}/pull/${BASH_REMATCH[3]} "; pids+="${pid} "
   done
+  [[ -n "${pids}" ]] || return 0
+  if declare -F herdr >/dev/null; then info="$(herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || rc=$?
+  else info="$(within "$(upgrade_read_s)" herdr pane process-info --pane "$1" </dev/null 2>/dev/null)" || rc=$?; fi
+  [[ ${rc} -ne 0 || ! "${info}" =~ ${re} ]] || shell="${BASH_REMATCH[1]}"
+  if [[ -z "${shell}" ]] || ! ps="$(ps -A -o pid=,ppid= 2>/dev/null)" || [[ -z "${ps}" ]]; then
+    echo "${urls%% *} unread"; return 0
+  fi
+  hit="$(awk -v s="${shell}" -v c="${pids}" -v max="${UPGRADE_WALK_MAX}" '
+    { up[$1 + 0] = $2 + 0 }
+    END {
+      n = split(c, a, " ")
+      for (i = 1; i <= n; i++) {
+        x = a[i] + 0
+        for (k = 0; k <= max && x > 0; k++) { if (x == s + 0) { print i; exit }; x = (x in up) ? up[x] : 0 }
+      }
+    }' <<< "${ps}")" || { echo "${urls%% *} unread"; return 0; }
+  [[ -n "${hit}" ]] || return 0
+  awk -v i="${hit}" '{ print $i }' <<< "${urls}"
+}
+
+# upgrade_merge_why <hold> — why an agent upgrade_merging held is left at the end of the wait, from its
+# hold: `<URL>`, or `<URL> unread` when its pane's processes could not be read.
+upgrade_merge_why() {
+  if [[ "$1" == *" unread" ]]; then
+    echo "a swarm.sh merge of ${1% unread} still ran at the end of the wait, and its pane's processes could not be read to tell whether that merge ran there"
+  else echo "its swarm.sh merge of $1 still ran at the end of the wait"; fi
 }
 
 # upgrade_ask <conductor> <pane> <epic> <version> — where the conductor is with its handover. The
