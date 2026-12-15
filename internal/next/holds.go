@@ -181,8 +181,9 @@ func (d HoldsDeps) ReopenedReady(file string) (bool, error) {
 // one already walked (no merge can break it), or an agent's story that is itself LeadHeld, so a chain
 // of agent stories under a lead story waits too. A blocked story under the lead's hold (swarm.sh hold
 // --lead, until hold --release) is held, and so is one whose open depends_on is a ready story under it.
-// An open dependency with no story file (an open epic)
-// is an agent's work. A story whose deps cannot be read is not held: it stays an agent's work, so no
+// An open dependency that is an epic is the lead's when every open story of it is, by the same test,
+// so a story under an epic with only lead work left waits too; an epic with no open story, or a slug
+// with neither a story nor an epic file, is an agent's work. A story whose deps cannot be read is not held: it stays an agent's work, so no
 // epic ends on a read that failed.
 func (d HoldsDeps) LeadHeld(file string) (bool, error) {
 	r := d.holdRun()
@@ -408,17 +409,54 @@ func (r *holdRun) leadHeld(file, seen string) bool {
 			continue
 		}
 		f := r.storyFile(p)
-		if !r.d.Graph.Reader.Store.IsFile(f) {
-			return false
-		}
-		if !r.agentKind(r.fm(f, readyKeyKind)) || r.reopened(f) || r.heldReady(f) {
-			continue
-		}
-		if !r.leadHeld(f, seen) {
+		switch {
+		case r.d.Graph.Reader.Store.IsFile(f):
+			if !r.depLeads(f, seen) {
+				return false
+			}
+		case !r.epicLeads(p, seen):
 			return false
 		}
 	}
 	return true
+}
+
+// depLeads is leadHeld's test of one open story f on the walk: the lead's when no agent builds it,
+// reconcile reopened it, the lead holds it, or it is itself leadHeld.
+func (r *holdRun) depLeads(f, seen string) bool {
+	if !r.agentKind(r.fm(f, readyKeyKind)) || r.reopened(f) || r.heldReady(f) {
+		return true
+	}
+	return r.leadHeld(f, seen)
+}
+
+// epicLeads is leadHeld's test of an open depends_on with no story file: the lead's only when it is an
+// epic with an open story on the board and every open story of it not already walked passes depLeads.
+// An epic with no open story (one not yet planned, or split into child epics), a slug with no epic
+// file, or stories that cannot be listed stay an agent's work.
+func (r *holdRun) epicLeads(epic, seen string) bool {
+	if !r.d.Graph.Reader.Store.IsFile(r.ready.item(readyEpics, epic)) {
+		return false
+	}
+	stories, err := r.d.Graph.EpicStories(epic)
+	r.note(err)
+	if err != nil {
+		return false
+	}
+	seen += " " + epic
+	found := false
+	for _, f := range stories {
+		open, err := r.d.Graph.OpenItem(f)
+		r.note(err)
+		if !open {
+			continue
+		}
+		found = true
+		if !holdHas(seen, readySlug(f)) && !r.depLeads(f, seen) {
+			return false
+		}
+	}
+	return found
 }
 
 // workLeft is agent_work_left's count for epic; without count it stops at the first story it counts.

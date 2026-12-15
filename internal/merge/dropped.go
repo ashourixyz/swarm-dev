@@ -180,7 +180,8 @@ type droppedRange struct {
 	later     []string // base, then mergeBase where there is one: where the base must still have a line (gone)
 	own       []byte   // --own's path; nil without --own
 	ownGone   bool     // the head has no file at own, so no line of it prints
-	// merged is --merged: each second parent on a merged PR's branch to that PR's squashes.
+	// merged is --merged: each second parent on a merged PR's branch to that PR's squashes, and each
+	// that droppedStack found for a merge no merged PR lists, so a later merge's twins (twinsOf) count it.
 	merged map[string][]string
 }
 
@@ -197,7 +198,7 @@ func droppedCheck(d DroppedDeps, args []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &droppedRange{git: droppedGit{repo: d.Repo, dir: a.dir}, head: a.head, base: a.base, own: a.own, merged: a.merged}
+	r := &droppedRange{git: droppedGit{repo: d.Repo, dir: a.dir}, head: a.head, base: a.base, own: a.own, merged: maps.Clone(a.merged)}
 	list := r.git.run("rev-list", "--first-parent", "--merges", "--reverse", "--end-of-options", a.base+".."+a.head, "--")
 	if list.code != 0 {
 		return nil, droppedStopf("cannot list the merges in %s..%s: %s",
@@ -218,7 +219,7 @@ func droppedCheck(d DroppedDeps, args []string) ([]string, error) {
 		r.ownGone = len(ls.stdout) == 0
 	}
 	sides := make([]droppedSides, len(merges))
-	stack := &droppedStack{deps: d, git: r.git, base: a.base, pr: a.pr}
+	stack := &droppedStack{deps: d, git: r.git, base: a.base, pr: a.pr, found: r.merged}
 	for i, m := range merges {
 		sides[i], err = r.git.sides(m, a.base, a.merged)
 		var orphan *droppedOrphan
