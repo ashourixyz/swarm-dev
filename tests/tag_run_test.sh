@@ -21,6 +21,12 @@
 # with --list the line goes to stderr and stdout is empty. A fixture file that fails to source exits 2
 # naming its tree, on the head and on the since tree, and so does one that exits at its top level, which
 # ends the sourcing early with exit 0; none of them records a call.
+# (4) The PR wrapper, scripts/tag-run-pr.sh, on a stand-in repo with tags, a base commit and a head
+# commit on it that adds a fixture. It reads the base's tag when the head changes
+# scripts/stage-from.txt, runs the base's picker when the head changes scripts/tag-run.sh to pick
+# nothing, and takes the head's copies when the base has none; the picked fixture runs with --moved.
+# A bad stage-from line, a tag the checkout cannot read and a base tree that is not there each exit 2
+# naming it, and run nothing.
 # shellcheck disable=SC2016 # the trees' scripts, expanded when a run runs them
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -180,9 +186,9 @@ if [[ "${RC}" == 0 && "$(cat "${ROOT}/out")" == "$(printf '%s\n' "${PICKED[@]}")
 else bad "--list prints the picked fixtures alone, and runs nothing" "exit ${RC}, want ${PICKED[*]}"; fi
 : > "${ROOT}/calls"
 tag_run --stage 3 "${PT}" "${PH}" "${PS}"
-if [[ "${RC}" == 0 && "$(cat "${ROOT}/calls")" == "--stage 3 ${PT} ${PH} ${PICKED[*]}" ]]; then
-  ok "the run passes diff_run.sh the stage, the trees and the picked fixtures alone"
-else bad "the run passes diff_run.sh the stage, the trees and the picked fixtures alone" "calls: $(cat "${ROOT}/calls")"; fi
+if [[ "${RC}" == 0 && "$(cat "${ROOT}/calls")" == "--stage 3 --moved ${PT} ${PH} ${PICKED[*]}" ]]; then
+  ok "the run passes diff_run.sh the stage, --moved, the trees and the picked fixtures alone"
+else bad "the run passes diff_run.sh the stage, --moved, the trees and the picked fixtures alone" "calls: $(cat "${ROOT}/calls")"; fi
 
 # (3) Nothing changed: no call. A file that does not source, on either tree: exit 2 naming it.
 NH="${P}/same"
@@ -210,6 +216,83 @@ tag_run --stage 3 "${PT}" "${QH}" "${PS}"
 expect "a head fixture file that exits as it is sourced exits 2, naming the head tree" 2 "tag-run: the head tree ${QH}: its fixture files stop before the last one is sourced"
 if [[ ! -s "${ROOT}/calls" ]]; then ok "a tree that does not source runs nothing"
 else bad "a tree that does not source runs nothing" "calls: $(cat "${ROOT}/calls")"; fi
+
+# (4) The PR wrapper. The repo has tags v1.0.0 and v2.0.0, each with a TAG file naming it. Its
+# tests/diff_run.sh is a stub that records its call with the tag tree, its fourth argument, by that
+# file. base_commit <stage-from line> — a commit on v2.0.0 with the real stage-from.sh and tag-run.sh,
+# the line in scripts/stage-from.txt, and fx_old. head_commit — a commit on the checkout that adds
+# fx_new. Each prints its sha.
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+TAG_RUN_PR="${REPO}/scripts/tag-run-pr.sh"
+GR="${ROOT}/wrap/repo" WB="${ROOT}/wrap/base"
+g() { git -C "${GR}" "$@"; }
+commit() { g add -A && g commit -q -m "$1" && g rev-parse HEAD; }
+mkdir -p "${GR}"; g init -q -b main
+mkdir -p "${GR}/tests"
+{ printf 'calls=%q\n' "${ROOT}/calls"
+  cat <<'STUB'
+printf '%s %s %s tag:%s %s\n' "$1" "$2" "$3" "$(cat "$4/TAG")" "${*:5}" >> "${calls}"
+STUB
+} > "${GR}/tests/diff_run.sh"
+printf 'fx_old() { FX_CMD=(true); }\n' > "${GR}/tests/diff_fixtures_old.sh"
+echo v1.0.0 > "${GR}/TAG"; commit v1 > /dev/null; g tag v1.0.0
+echo v2.0.0 > "${GR}/TAG"; B0="$(commit v2)"; g tag v2.0.0
+base_commit() {
+  g checkout -q --detach v2.0.0
+  mkdir -p "${GR}/scripts"
+  cp "${REPO}/scripts/stage-from.sh" "${TAG_RUN}" "${GR}/scripts/"
+  printf '%s\n' "$1" > "${GR}/scripts/stage-from.txt"
+  commit "base: $1"
+}
+head_commit() { printf 'fx_new() { FX_CMD=(true); }\n' > "${GR}/tests/diff_fixtures_new.sh"; commit head; }
+# pr_run <base> — the wrapper with <base> checked out at ${WB} and the repo's checkout as the head,
+# its output in ${ROOT}/out and ${ROOT}/err, its exit in RC and the stub's calls in ${ROOT}/calls.
+pr_run() {
+  rm -rf "${WB}"; g worktree prune
+  g worktree add -q --detach "${WB}" "$1"
+  : > "${ROOT}/calls"; RC=0
+  bash "${TAG_RUN_PR}" "${WB}" "${GR}" > "${ROOT}/out" 2> "${ROOT}/err" || RC=$?
+}
+# expect_call <what> <tag> — the last run exited 0, and the stub's one call ran fx_new against <tag>.
+expect_call() {
+  local want="--stage 3 --moved tag:$2 ${GR} new"
+  if [[ "${RC}" == 0 && "$(cat "${ROOT}/calls")" == "${want}" ]]; then ok "$1"
+  else bad "$1" "exit ${RC}, calls: $(cat "${ROOT}/calls"), want: ${want}"; fi
+}
+# expect_none <what> <line> — the last run exited 2, printed <line> and ran nothing.
+expect_none() {
+  if [[ "${RC}" == 2 && ! -s "${ROOT}/calls" ]] && grep -q -F -e "$2" "${ROOT}/err"; then ok "$1"
+  else bad "$1" "exit ${RC}, calls: $(cat "${ROOT}/calls"), want exit 2 and: $2"; fi
+}
+
+B1="$(base_commit '3 v1.0.0')"
+printf '3 v2.0.0\n' > "${GR}/scripts/stage-from.txt"; head_commit > /dev/null
+pr_run "${B1}"
+expect_call "a head that changes scripts/stage-from.txt is run against the base's tag" v1.0.0
+expect "the wrapper says it read the base's scripts/stage-from.txt" 0 "tag-run-pr: the base's scripts/stage-from.txt" "tag-run-pr: stage 3 from v1.0.0, read from ${WB}/scripts/stage-from.txt"
+
+g checkout -q --detach "${B1}"
+printf 'echo "tag run: no fixture added or edited since ${5-}"\n' > "${GR}/scripts/tag-run.sh"; head_commit > /dev/null
+pr_run "${B1}"
+expect_call "a head that changes scripts/tag-run.sh to pick nothing still runs the base's pick" v1.0.0
+
+g checkout -q --detach "${B0}"
+mkdir -p "${GR}/scripts"
+cp "${REPO}/scripts/stage-from.sh" "${TAG_RUN}" "${GR}/scripts/"
+printf '3 v2.0.0\n' > "${GR}/scripts/stage-from.txt"; head_commit > /dev/null
+pr_run "${B0}"
+expect_call "a base with none of the three files runs the head's, against the head's tag" v2.0.0
+expect "the wrapper names each head copy it took" 0 "tag-run-pr: the head's scripts/stage-from.txt, as the base has none" "tag-run-pr: the head's scripts/stage-from.sh, as the base has none" "tag-run-pr: the head's scripts/tag-run.sh, as the base has none"
+
+BB="$(base_commit '3 v1.0')"; head_commit > /dev/null
+pr_run "${BB}"
+expect_none "a bad stage-from line exits 2 naming the file, and runs nothing" "tag-run-pr: no stage and from tag in ${WB}/scripts/stage-from.txt"
+BT="$(base_commit '3 v7.7.7')"; head_commit > /dev/null
+pr_run "${BT}"
+expect_none "a tag the checkout cannot read exits 2 naming it, and runs nothing" "tag-run-pr: the workspace ${GR} cannot check out the tag v7.7.7 (refs/tags/v7.7.7)"
+: > "${ROOT}/calls"; RC=0
+bash "${TAG_RUN_PR}" "${ROOT}/wrap/nobase" "${GR}" > "${ROOT}/out" 2> "${ROOT}/err" || RC=$?
+expect_none "a base tree that is not there exits 2 naming it, and runs nothing" "tag-run-pr: no base tree ${ROOT}/wrap/nobase"
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

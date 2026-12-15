@@ -346,6 +346,10 @@ A stage's exit runs the workflow by hand; with `stage` and `from` left empty it 
 Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
 It skips each entry whose file the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
 Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
+On a PR, the ten-run job also runs the fixtures the PR added or edited against the tag `scripts/stage-from.txt` names, through `scripts/tag-run-pr.sh` and `scripts/tag-run.sh`.
+It reads that file, `stage-from.sh` and `tag-run.sh` from the PR's base when the base has them, so a PR is never judged by a tag or a pick it changed.
+A difference there that a merged story's change made is covered by hunks in that story's entry, never the PR's own (`scripts/allow/README.md` § On each PR).
+A dispatch with `since` set to a tag runs the fixtures added or edited since that tag against the `from` tag, in place of the stage run.
 
 Development rules for anyone, agent or person, working in this repository:
 

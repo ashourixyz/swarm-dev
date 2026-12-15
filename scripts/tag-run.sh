@@ -8,9 +8,10 @@
 #
 # <since-tree> is what the change starts from, such as a PR's base, and <head-tree> is the change.
 # The picked fixtures run as
-#   bash <head-tree>/tests/diff_run.sh --stage <n> <tag-tree> <head-tree> <name>...
-# so the head's fixtures and allow entries apply, and each entry the tag tree holds too is skipped
-# (tests/diff_run.sh's --stage). A difference from the tag that a merged story's change made is
+#   bash <head-tree>/tests/diff_run.sh --stage <n> --moved <tag-tree> <head-tree> <name>...
+# so the head's fixtures and allow entries apply, each entry the tag tree holds too is skipped
+# (tests/diff_run.sh's --stage), and a read call moved onto the foreground since the tag passes, as
+# in the stage run (--moved). A difference from the tag that a merged story's change made is
 # covered by hunks in that story's entry. The change's own entry cannot hold it: its --base run
 # applies that entry to a base that already has the change, and the hunk fails there.
 #
@@ -253,4 +254,4 @@ fi
 if [[ ${#names[@]} -eq 0 ]]; then echo "tag run: no fixture added or edited since ${SINCE_TREE}"; exit 0; fi
 echo "tag run: ${#names[@]} fixtures, picked by what changed under tests/ since ${SINCE_TREE}, against ${TAG_TREE}: ${names[*]}"
 rm -rf "${WORK}"; trap - EXIT
-exec bash "${HEAD_P}/tests/diff_run.sh" --stage "${STAGE}" "${TAG_TREE}" "${HEAD_TREE}" "${names[@]}"
+exec bash "${HEAD_P}/tests/diff_run.sh" --stage "${STAGE}" --moved "${TAG_TREE}" "${HEAD_TREE}" "${names[@]}"
