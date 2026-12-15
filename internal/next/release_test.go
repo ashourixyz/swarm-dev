@@ -415,7 +415,7 @@ func TestRelease(t *testing.T) {
 				t.Fatalf("the fixture's origin/main is %s, recorded as %s: it no longer builds what the want was recorded on", head, want.head)
 			}
 			var calls [][]string
-			got := Release(f.deps(&calls))
+			got := Release(f.deps(&calls), 1)
 			for i, l := range got.Lines {
 				got.Lines[i] = strings.ReplaceAll(l, f.root, releaseTestRoot)
 			}
@@ -456,7 +456,7 @@ func releaseTestLocalTag(t *testing.T, cases []releaseTestCase) {
 			f.git(tc.edit...)
 		}
 		var calls [][]string
-		got := Release(f.deps(&calls))
+		got := Release(f.deps(&calls), 1)
 		if len(got.Lines) != 2 || got.Lines[0] != "retro v1.3.0" || strings.HasSuffix(got.Lines[1], fetch) != tc.warn {
 			t.Errorf("%s: got lines %q; want the retro v1.3.0 step, its why ending %q: %v", tc.name, got.Lines, fetch, tc.warn)
 		}
@@ -476,7 +476,7 @@ func releaseTestUnread(t *testing.T, cases []releaseTestCase) {
 	var calls [][]string
 	d := f.deps(&calls)
 	d.Reads = releaseTestReads{fm: frontmatter.Reader{Store: store.Files{}, Board: f.board, ProjectDir: f.dir}, filesFail: "epics"}
-	got := Release(d)
+	got := Release(d, 1)
 	if got.Lines != nil || !strings.HasPrefix(got.Held, releaseStageUnread) || !strings.Contains(got.Held, "the board cannot be listed") {
 		t.Errorf("got lines %q, held %q; want no lines, and held starting %q and naming the error", got.Lines, got.Held, releaseStageUnread)
 	}

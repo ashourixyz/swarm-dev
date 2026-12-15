@@ -1,0 +1,3 @@
+default: 1
+check: positive
+row: | `patch_batch` | `1` | a whole number from 1: how many fixes since the tag, none of them `loop: true`, name a patch on their own. With 1, each fix names a patch at once. A `loop: true` fix names it at once whatever the number, and a port of a `group:` waits for that group's last epic (reference-merging.md § Releases) |

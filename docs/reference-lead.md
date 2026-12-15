@@ -1151,6 +1151,18 @@ When origin cannot be read, `next` prints neither step and adds a `release-held:
 A failed read is not kept, so the next run reads origin again.
 The rules for each step are in [reference-merging.md § Releases](reference-merging.md#releases).
 
+**`next` can hold a patch.**
+Where `next` would name a patch, it names none while a port group with a merged port still has an epic on the board.
+It names none either while fewer than `patch_batch` fixes have merged since the tag and none is `loop: true`.
+It then prints a line for each reason, after the stage's own `release-held:` line:
+
+- `release-held: port group <n> has open epics: <slugs>, so its patch waits`
+- `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
+
+When the changes' kinds cannot be read, it names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
+`status` shows the same lines under Next, and the Stop hook allows the lead's stop on them.
+The rule is in [reference-merging.md § Releases](reference-merging.md#releases).
+
 **`status` names each agent still on an older plugin.**
 herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
 Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.

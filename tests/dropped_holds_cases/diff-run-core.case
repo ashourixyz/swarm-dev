@@ -1,0 +1,87 @@
+# diff-run-core: a merge of main that kept both sides' entries in one list line
+pr: https://github.com/redscaresu/swarm-dev/pull/1042
+story: diff-run-core
+held: 2026-11-20T18:26:30Z v0.31.3 1 tests/select_tests_test.sh: for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_t
+expect: pass
+dropped: nothing: the merge's for-loop line in tests/select_tests_test.sh holds main's tests/build_test.sh beside the PR's tests/diff_run_test.sh
+events: none
+tip: m3
+head: p2
+commit: m1
+file: b1 tests/select_tests_test.sh
+commit: m2 m1
+file: b2 tests/select_tests_test.sh
+commit: m3 m2
+file: b2 tests/select_tests_test.sh
+commit: p1 m1
+file: b3 tests/select_tests_test.sh
+commit: p2 p1 m2
+file: b4 tests/select_tests_test.sh
+blob: b1 15
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+blob: b2 15
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+blob: b3 17
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/diff_run_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, and removed_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+blob: b4 17
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh tests/diff_run_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, and removed_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
