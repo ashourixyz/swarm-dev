@@ -432,7 +432,7 @@ EOF
 # stack_on_clash = on, also that the one story such a line names may be one it only clashes with
 # (clash_parent), which then holds it back no more.
 stacked_start_rule() {
-  printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead."
+  printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead. A \`started elsewhere: origin/story/<slug> has no worktree here\` line names a story another machine built: never start it, and list it in your report for the lead."
   # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
   [[ "${CFG_stack_on_clash}" != on ]] \
     || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
@@ -839,7 +839,7 @@ clear_old_build() {
     err="$(git -C "$2" branch -q -D "${branch}" 2>&1 </dev/null)" || die "$1: could not delete its old branch ${branch}: ${err%%$'\n'*}; nothing was started"
     gone="${gone:+${gone} and }its branch ${branch}"
   fi
-  echo "${1}: cleared its old build (${gone}): nothing uncommitted, every commit on origin, no open PR; starting it afresh"
+  echo "${1}: cleared its old build (${gone:-none here, only origin/${branch}}): nothing uncommitted, every commit on origin, no open PR; starting it afresh"
 }
 
 build_story() {
@@ -875,6 +875,10 @@ build_story() {
   story_unpushed "${slug}" "${src}" "${base}"   # needs base_for's fetch; still before the worktree
   branch="story/${slug}"; wt="$(worktree_for "${src}" "${slug}")"
   if build_exists "${src}" "${slug}"; then
+    # Only origin's branch: another machine's build, which a conductor's fresh start would replace.
+    # A small fix in place of build_exists' port (the port-story epic's build-exists-go story).
+    [[ -z "${strict}" || -e "${wt}" ]] || git -C "${src}" show-ref -q --verify "refs/heads/${branch}" \
+      || die "${slug}: started elsewhere: origin/${branch} has no worktree here, so nothing was started: the lead re-adopts that build, or, once no open PR is on ${branch}, runs swarm.sh story ${slug} to build it afresh"
     [[ -z "$(get_fm "${story}" held_by)" ]] \
       || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
     why="$(old_build_hold "${slug}" "${src}" "${base}")"

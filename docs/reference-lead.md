@@ -1587,6 +1587,7 @@ To overrule a call, the user changes it in its epic in a board PR.
 **`swarm.sh unblock`, `swarm.sh unblock --startable <epic>|--backlog`**
 Ready each blocked story whose `depends_on` has finished, with a `ready: <slug>` line for each ([reference-merging.md § Merging](reference-merging.md#merging)).
 `--startable` then prints a `startable: <slug>` line for each ready story in that scope whose build has not started.
+A story whose only build is `origin/story/<slug>`, built on another machine, gets `started elsewhere: origin/story/<slug> has no worktree here` in place of its line, unless reconcile reopened it.
 That line ends `(stacked on <parents>)` while the story's `depends_on` names open stories.
 An open epic or a hand step in `depends_on` adds nothing to the line, since no build starts on one.
 Either form stops after 3 minutes, so a read that hangs, such as a gh call, cannot keep it running for hours.

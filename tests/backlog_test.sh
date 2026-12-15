@@ -349,6 +349,13 @@ check "a reused slug whose old worktree has a pane open under it is refused nami
 old_build ra; g -C "${ROOT}/svc-wt/ra" commit -q --allow-empty -m "not pushed"; rc=0; out="$(run story ra)" || rc=$?
 check "a reused slug whose old worktree has a commit origin lacks is refused naming it, and keeps that commit" "fail|yes|not pushed|0" \
   "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "its worktree has commits not on origin" "${out}")|$(git -C "${ROOT}/svc-wt/ra" log -1 --format=%s 2>/dev/null)|$(started_n ra)"
+# rf was built on another machine: only origin/story/rf is here, with no worktree or local branch.
+g -C "${ROOT}/svc" branch -q story/rf origin/main; g -C "${ROOT}/svc" push -q origin story/rf; g -C "${ROOT}/svc" fetch -q origin
+g -C "${ROOT}/svc" branch -q -D story/rf; item "${b}" stories/rf.md "status: ready" "kind: code" "repo: svc"
+st="$(run unblock --startable --backlog)"; rc=0; out="$(run story --strict rf)" || rc=$?
+check "a story whose only build is origin/story/rf is listed started elsewhere, not startable, and story --strict refuses it naming that branch and makes nothing" \
+  "yes|no|fail|yes|no|0" \
+  "$(has "started elsewhere: origin/story/rf has no worktree here" "${st}")|$(hasnt "startable: rf" "${st}")|$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "rf: started elsewhere: origin/story/rf has no worktree here, so nothing was started" "${out}")|$([[ -e "${ROOT}/svc-wt/rf" ]] && echo made || echo no)|$(started_n rf)"
 
 # --- max_load: the uptime stub on run's PATH gives ${ROOT}/load as the 1-minute load, and the getconf
 # stub gives 4 cores. Over max_load per core, story --strict refuses naming the load and makes nothing,

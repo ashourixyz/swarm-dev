@@ -324,8 +324,9 @@ rc=0; out="$(run story --strict kid)" || rc=$?
 check "story --strict succeeds when only its no-epic parent, in review, touches the same function" "0|yes" \
   "${rc}|$(exists "${ROOT}/svc-wt/kid")"
 # pa's build failed and was cleared, so it is ready again: its running stacked child does not hold it back.
+# swarm.sh close clears story/pa here and on origin, as an origin branch alone is another machine's build.
 item "${b}" stories/pa.md "status: ready" "kind: code" "repo: svc" "touches: [bin/x.sh:f]"
-git -C "${ROOT}/svc" branch -q -D story/pa
+git -C "${ROOT}/svc" branch -q -D story/pa; git -C "${ROOT}/svc" push -q origin --delete story/pa
 rc=0; out="$(run story --strict pa)" || rc=$?
 check "a parent ready again starts with --strict while its stacked child, touching the same function, runs" "0|yes" \
   "${rc}|$(exists "${ROOT}/svc-wt/pa")"
