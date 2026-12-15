@@ -984,7 +984,7 @@ last.
 
 **A builder that has not pushed after a clean codex round wakes the lead too.** `wait --lead` prints:
 `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>, in the background`.
-The builder's brief says to push once its change's tests pass, and a builder can still sit on a slow local test run.
+The builder's brief says to commit and push after a clean codex round without waiting for its tests, and a builder can still sit on a slow local test run.
 A builder is on it when five things hold.
 The story's last `codex-review` line in `events.tsv` says codex or the fallback reviewed with `findings=0`, `queue_minutes` or more ago.
 The story is ready or in review, and an agent builds it.

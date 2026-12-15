@@ -544,7 +544,7 @@ Repeat until a step below says stop:
      `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: ...`
      line names a builder whose last codex round was clean `queue_minutes` or more ago and that has pushed nothing since.
      Read its pane (`herdr agent read <slug>`).
-     Then write a file telling it to push once its change's own test files have passed, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
+     Then write a file telling it to commit and push now, as its codex round was clean, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
      It should open its PR and leave the rest of the run going, as its brief says.
      The line goes once it pushes. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
