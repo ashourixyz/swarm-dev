@@ -238,13 +238,14 @@ func TestLeadCmdRefusals(t *testing.T) {
 		stdout string
 		stderr string
 	}{
-		"an agent":            {env: map[string]string{"SWARM_AGENT": "builder", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
-		"a gh caller":         {env: map[string]string{"SWARM_GH_CALLER": "x", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
-		"an argument":         {env: leadCmdTestEnv("sess-a", "101"), args: []string{"--take"}, code: exitUsage, stderr: leadCmdUsage},
-		"no board":            {env: leadCmdTestEnv("sess-a", "101"), noBoard: true, stdout: "lead: no board yet, so no lead is recorded\n"},
-		"no session id":       {env: leadCmdTestEnv("", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so no lead is recorded\n"},
-		"a bad session id":    {env: leadCmdTestEnv("sess a", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not a session id), so no lead is recorded\n"},
-		"a bad lead file row": {env: leadCmdTestEnv("sess-a", "101"), badRow: true, stdout: leadCmdLineBadFile + "\n", stderr: "leads.tsv: line 1: "},
+		"an agent":             {env: map[string]string{"SWARM_AGENT": "builder", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
+		"a gh caller":          {env: map[string]string{"SWARM_GH_CALLER": "x", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
+		"an argument":          {env: leadCmdTestEnv("sess-a", "101"), args: []string{"--take"}, code: exitUsage, stderr: leadCmdUsage},
+		"--take-back and more": {env: leadCmdTestEnv("sess-a", "101"), args: []string{leadCmdFlagTakeBack, "x"}, code: exitUsage, stderr: leadCmdUsage},
+		"no board":             {env: leadCmdTestEnv("sess-a", "101"), noBoard: true, stdout: "lead: no board yet, so no lead is recorded\n"},
+		"no session id":        {env: leadCmdTestEnv("", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so no lead is recorded\n"},
+		"a bad session id":     {env: leadCmdTestEnv("sess a", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not a session id), so no lead is recorded\n"},
+		"a bad lead file row":  {env: leadCmdTestEnv("sess-a", "101"), badRow: true, stdout: leadCmdLineBadFile + "\n", stderr: "leads.tsv: line 1: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fx := newLeadCmdTestFx(t)
@@ -357,4 +358,87 @@ func TestLeadCmdSupersededAfterRekey(t *testing.T) {
 	bAt := fx.now.Add(-time.Minute)
 	got := fx.run(leadCmdTestEnv("sess-a3", "101"))
 	leadCmdTestEq(t, got.stdout, leadfile.SupersededLine(bAt)+"\n")
+}
+
+// sess-b took over from sess-a; sess-a's typed --take-back takes it back, and sess-b's later claims
+// (its /loop ticks) are superseded at the take-back's time.
+func TestLeadCmdTakeBack(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-b", "202")).code, 0)
+
+	got := fx.run(leadCmdTestEnv("sess-a", "101"), leadCmdFlagTakeBack)
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead back from session sess-b (pid 202)\n"})
+	backAt := fx.now.Add(-time.Minute)
+	rows := strings.Split(strings.TrimSpace(fx.file(t)), "\n")
+	leadCmdTestEq(t, rows[len(rows)-1], leadfile.Row{Kind: leadfile.KindTakeBack, Session: "sess-a", Pid: 101,
+		Start: leadCmdTestStart, At: backAt}.Line(), "the take-back row")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-b took-over sess-a", "lead sess-a took-back sess-b"})
+
+	before := fx.file(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).stdout, leadCmdLineAlready+"\n", "sess-a's claim")
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101"), leadCmdFlagTakeBack).stdout, leadCmdLineAlready+"\n", "sess-a's second take-back")
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-b", "202")).stdout, leadfile.SupersededLine(backAt)+"\n", "sess-b's /loop tick")
+	leadCmdTestEq(t, fx.file(t), before, "none of the three writes")
+	leadCmdTestEq(t, len(fx.events(t)), 3, "none of the three logs")
+}
+
+func TestLeadCmdTakeBackEmpty(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	got := fx.run(leadCmdTestEnv("sess-a", "101"), leadCmdFlagTakeBack)
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: leadCmdLineTook + "\n"})
+	leadCmdTestHas(t, fx.file(t), leadfile.KindTakeBack+"\tsess-a\t101\t", "the take-back row")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"})
+}
+
+// A claim row that lands after the take-back's supersedes it, as one that lands after a claim does.
+func TestLeadCmdTakeBackRace(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-b", "202")).code, 0)
+	fx.store.reads = 0
+	xAt := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	fx.store.raceRow = leadCmdTestRow("sess-x", 0, leadfile.NoStart, xAt)
+
+	got := fx.run(leadCmdTestEnv("sess-a", "101"), leadCmdFlagTakeBack)
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: leadfile.SupersededLine(xAt) + "\n"})
+	leadCmdTestEq(t, len(fx.events(t)), 2, "the superseded take-back logs nothing")
+}
+
+func TestLeadCmdTakeBackRefusals(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env     map[string]string
+		badRow  bool
+		noBoard bool
+		append  bool // the append fails
+		code    int
+		stderr  string
+	}{
+		"an agent":            {env: map[string]string{"SWARM_AGENT": "builder", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
+		"no board":            {env: leadCmdTestEnv("sess-a", "101"), noBoard: true, code: leadCmdTakeBackExit, stderr: "lead: no board yet, so the lead is not taken back"},
+		"no session id":       {env: leadCmdTestEnv("", "101"), code: leadCmdTakeBackExit, stderr: "lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so the lead is not taken back"},
+		"a bad session id":    {env: leadCmdTestEnv("sess a", "101"), code: leadCmdTakeBackExit, stderr: "is not a session id), so the lead is not taken back"},
+		"a bad lead file row": {env: leadCmdTestEnv("sess-a", "101"), badRow: true, code: leadCmdTakeBackExit, stderr: "leads.tsv: line 1: "},
+		"a failed append":     {env: leadCmdTestEnv("sess-a", "101"), append: true, code: leadCmdTakeBackExit, stderr: "disk full, so the lead is not taken back"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			if tc.noBoard {
+				leadCmdTestOK(t, os.Remove(fx.project+"/board/stories/README.md"))
+			}
+			if tc.badRow {
+				leadCmdTestOK(t, os.MkdirAll(fx.project+"/.swarm/lead", 0o755))
+				leadCmdTestOK(t, os.WriteFile(leadfile.Path(fx.project), []byte("claim\tsess-z\n"), 0o644))
+			}
+			fx.store.appendFail = tc.append
+			before := fx.file(t)
+			got := fx.run(tc.env, leadCmdFlagTakeBack)
+			leadCmdTestEq(t, got.code, tc.code)
+			leadCmdTestEq(t, got.stdout, "", "stdout")
+			leadCmdTestHas(t, got.stderr, tc.stderr)
+			leadCmdTestEq(t, strings.Count(got.stderr, "\n"), 1, "one line on stderr")
+			leadCmdTestEq(t, fx.file(t), before, "the lead file is as it was")
+			leadCmdTestEq(t, len(fx.events(t)), 0, "nothing is logged")
+		})
+	}
 }

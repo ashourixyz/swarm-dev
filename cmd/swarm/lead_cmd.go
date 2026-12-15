@@ -14,11 +14,18 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/leadfile"
 )
 
-// leadCmdUsage is the lead entry's usage line: it takes no argument yet.
-const leadCmdUsage = "usage: swarm.sh lead"
+// leadCmdUsage is the lead entry's usage line.
+const leadCmdUsage = "usage: swarm.sh lead [" + leadCmdFlagTakeBack + "]"
+
+// leadCmdFlagTakeBack is the one argument the entry takes: the user's typed take-back.
+const leadCmdFlagTakeBack = "--take-back"
 
 // leadCmdAgentExit is the exit code of a call from an agent's session, which is never the lead.
 const leadCmdAgentExit = 1
+
+// leadCmdTakeBackExit is the exit code of a take-back that cannot run: the user asked for an act, so
+// it fails where a claim records no lead and exits 0.
+const leadCmdTakeBackExit = 1
 
 // The variables that mark an agent's session, as hooks/lead-session.sh's lead_project reads them.
 const (
@@ -40,6 +47,7 @@ const (
 	leadCmdTook     = "took"
 	leadCmdTookOver = "took-over"
 	leadCmdRekeyed  = "rekeyed"
+	leadCmdTookBack = "took-back"
 )
 
 // The lines the entry prints on stdout.
@@ -48,6 +56,8 @@ const (
 	leadCmdLineAlready  = "lead: this session is the lead already"
 	leadCmdLineFrom     = "lead: this session took the lead from session %s (%s)"
 	leadCmdLineRekeyed  = "lead: this session is the lead already (its id changed from %s)"
+	leadCmdLineBack     = "lead: this session took the lead back from session %s (%s)"
+	leadCmdLineNoBack   = "lead: %s, so the lead is not taken back"
 	leadCmdLineNoLead   = "lead: %s, so no lead is recorded"
 	leadCmdLineBadFile  = "lead: the lead file cannot be read, so no lead is recorded, exit: move .swarm/lead/leads.tsv aside, and the next swarm.sh lead starts it again"
 	leadCmdWhyNoBoard   = "no board yet"
@@ -71,12 +81,12 @@ func init() {
 	}})
 }
 
-// leadCmd is the lead entry, swarm.sh lead: the session it runs in takes this board's lead file
-// (leadfile), or learns it leads already or was superseded. Its session is the pair of
+// leadCmd is the lead entry, swarm.sh lead [--take-back]: the session it runs in takes this board's
+// lead file (leadfile), or learns it leads already or was superseded. Its session is the pair of
 // CLAUDE_CODE_SESSION_ID and CLAUDE_PID with that pid's start: a caller is the session of a row when
 // either its id is the row's, or its pid and start are the row's (a pid of 0, or a start of -, never
 // matches). In order, each step writing nothing:
-//   - an argument exits exitUsage, and an agent's session (SWARM_AGENT or SWARM_GH_CALLER set) exits
+//   - an argument but --take-back exits exitUsage, and an agent's session (SWARM_AGENT or SWARM_GH_CALLER set) exits
 //     leadCmdAgentExit, each with one line;
 //   - no board, no session id or one ValidID refuses, and a lead file Read refuses each print why no
 //     lead is recorded and exit 0, a bad file with one warning on stderr naming its line;
@@ -89,27 +99,51 @@ func init() {
 // After an append it reads the file again and prints what the replay says: took, took-from, rekeyed,
 // or superseded when another claim landed after its own. Only took, took-over and rekeyed log a lead
 // line. A failed append warns and prints the no-lead line. Every path past the agent check exits 0.
+//
+// --take-back is the user's typed command, which takes the lead back even for a superseded session
+// (TakeBack): it reads ps for its start, appends a take-back row unless it leads already, reads the
+// file again and prints what the replay says, the took-back line among them, logging took-back <old
+// id>. No board, no session id or a bad one, a lead file it cannot read and a failed append each exit
+// leadCmdTakeBackExit with one line on stderr, writing nothing.
 func leadCmd(c *call, d leadCmdDeps) int {
-	if len(c.args) != 0 {
+	back := len(c.args) == 1 && c.args[0] == leadCmdFlagTakeBack
+	if len(c.args) != 0 && !back {
 		return c.die(exitUsage, leadCmdUsage)
 	}
 	if d.getenv(leadCmdEnvAgent) != "" || d.getenv(leadCmdEnvGhCaller) != "" {
 		return c.die(leadCmdAgentExit, "lead: an agent's session takes no lead ("+leadCmdEnvAgent+" or "+leadCmdEnvGhCaller+" is set)")
 	}
-	if _, err := d.store.Stat(c.frame.board + leadCmdBoardMark); err != nil {
-		return leadCmdSay(c, fmt.Sprintf(leadCmdLineNoLead, leadCmdWhyNoBoard))
-	}
 	id := d.getenv(leadfile.EnvSession)
-	if id == "" {
-		return leadCmdSay(c, fmt.Sprintf(leadCmdLineNoLead, leadCmdWhyNoID))
-	}
-	if !leadfile.ValidID(id) {
-		return leadCmdSay(c, fmt.Sprintf(leadCmdLineNoLead, leadCmdWhyBadID))
-	}
 	log := events.New(d.store, c.frame.project, c.frame.home, c.stderr)
-	r := &leadCmdRun{c: c, d: d, id: id, log: log,
+	r := &leadCmdRun{c: c, d: d, id: id, log: log, back: back,
 		file: leadfile.File{Store: d.store, Path: leadfile.Path(c.frame.project), Forbidden: log.Forbidden()}}
+	if why := leadCmdWhyNot(c, d, id); why != "" {
+		return r.refuse(why)
+	}
+	if back {
+		return r.takeBack()
+	}
 	return r.claim()
+}
+
+// leadCmdWhyNot gives why no lead can be recorded before the file is read, "" when one can: no board,
+// no session id, or one that is not a session id.
+func leadCmdWhyNot(c *call, d leadCmdDeps, id string) string {
+	switch {
+	case !leadCmdHasBoard(c, d):
+		return leadCmdWhyNoBoard
+	case id == "":
+		return leadCmdWhyNoID
+	case !leadfile.ValidID(id):
+		return leadCmdWhyBadID
+	}
+	return ""
+}
+
+// leadCmdHasBoard reports whether the board's mark file is there.
+func leadCmdHasBoard(c *call, d leadCmdDeps) bool {
+	_, err := d.store.Stat(c.frame.board + leadCmdBoardMark)
+	return err == nil
 }
 
 // leadCmdRun is one run of the entry past its checks.
@@ -117,15 +151,25 @@ type leadCmdRun struct {
 	c    *call
 	d    leadCmdDeps
 	id   string
+	back bool // the run is a --take-back
 	file leadfile.File
 	log  *events.Appender
 }
 
+// refuse says why the run records no lead: a claim prints the no-lead line and exits 0, and a
+// take-back exits leadCmdTakeBackExit with its own line.
+func (r *leadCmdRun) refuse(why string) int {
+	if r.back {
+		return r.c.die(leadCmdTakeBackExit, fmt.Sprintf(leadCmdLineNoBack, why))
+	}
+	return leadCmdSay(r.c, fmt.Sprintf(leadCmdLineNoLead, why))
+}
+
 // claim reads the file, makes the claim and says what it did.
 func (r *leadCmdRun) claim() int {
-	rows, ok := r.read()
+	rows, code, ok := r.read()
 	if !ok {
-		return 0
+		return code
 	}
 	state := leadfile.Replay(rows)
 	pid := leadCmdPid(r.d.getenv(leadfile.EnvPid))
@@ -152,22 +196,43 @@ func (r *leadCmdRun) claim() int {
 	return r.settle(pid, start)
 }
 
-// read gives the file's rows, or prints why it cannot and gives false.
-func (r *leadCmdRun) read() ([]leadfile.Row, bool) {
-	rows, err := r.file.Read()
-	if err != nil {
-		_, _ = fmt.Fprintln(r.c.stderr, "lead: "+err.Error())
-		leadCmdSay(r.c, leadCmdLineBadFile)
-		return nil, false
+// takeBack is the --take-back run: a take-back row, unless the session leads already, then settle.
+func (r *leadCmdRun) takeBack() int {
+	rows, code, ok := r.read()
+	if !ok {
+		return code
 	}
-	return rows, true
+	pid := leadCmdPid(r.d.getenv(leadfile.EnvPid))
+	start := r.start(pid)
+	out := leadfile.Replay(rows).TakeBack(r.id, pid, start, r.d.now())
+	if out.Result == leadfile.Already {
+		return leadCmdSay(r.c, leadCmdLineAlready)
+	}
+	if err := r.file.Append(*out.Row); err != nil {
+		return r.c.die(leadCmdTakeBackExit, fmt.Sprintf(leadCmdLineNoBack, err.Error()))
+	}
+	return r.settle(pid, start)
+}
+
+// read gives the file's rows, or says why it cannot and gives false with the code to exit with: a
+// claim warns and prints the bad-file line, exit 0; a take-back exits leadCmdTakeBackExit with one line.
+func (r *leadCmdRun) read() ([]leadfile.Row, int, bool) {
+	rows, err := r.file.Read()
+	if err == nil {
+		return rows, 0, true
+	}
+	if r.back {
+		return nil, r.c.die(leadCmdTakeBackExit, fmt.Sprintf(leadCmdLineNoBack, err.Error())), false
+	}
+	_, _ = fmt.Fprintln(r.c.stderr, "lead: "+err.Error())
+	return nil, leadCmdSay(r.c, leadCmdLineBadFile), false
 }
 
 // settle reads the file again after the append and prints, and logs, what its replay now says.
 func (r *leadCmdRun) settle(pid int, start string) int {
-	rows, ok := r.read()
+	rows, code, ok := r.read()
 	if !ok {
-		return 0
+		return code
 	}
 	state := leadfile.Replay(rows)
 	if state.Lead != r.id {
@@ -179,6 +244,8 @@ func (r *leadCmdRun) settle(pid int, start string) int {
 	from, _, took := state.TookFrom(r.id)
 	line, outcome := leadCmdLineTook, leadCmdTook
 	switch {
+	case took && r.back:
+		line, outcome = fmt.Sprintf(leadCmdLineBack, from.Session, leadCmdPidText(from.Pid)), leadCmdTookBack+" "+from.Session
 	case took && leadCmdSameProcess(from, pid, start):
 		line, outcome = fmt.Sprintf(leadCmdLineRekeyed, from.Session), leadCmdRekeyed+" "+from.Session
 	case took:
