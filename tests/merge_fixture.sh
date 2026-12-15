@@ -80,8 +80,9 @@ case "$1 $2" in
     case " $* " in *" --disable-auto "*) exit 0 ;; esac
     want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
     get h "${FX}/head"; [ "${want}" = "${h}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
-    # With ${FX}/merge-refuse, GitHub refuses the merge with that text (a required review's --admin hint).
-    [ ! -e "${FX}/merge-refuse" ] || { put "${FX}/merge-refuse" >&2; exit 1; }
+    # With ${FX}/merge-refuse, GitHub refuses the merge with that text (a required review's --admin hint),
+    # unless --admin bypasses the rule, as it does for an admin.
+    case " $* " in *" --admin "*) ;; *) [ ! -e "${FX}/merge-refuse" ] || { put "${FX}/merge-refuse" >&2; exit 1; } ;; esac
     # --auto enqueues (with ${FX}/auto-fails, then fails with a 5xx): the queue fixture
     # (serve queue) says what happens next.
     # With ${FX}/auto-sleeps the enqueue lasts until term_merge has sent its TERM (${FX}/termed), 5 s at most.

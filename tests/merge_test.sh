@@ -95,8 +95,8 @@ check "review required: says it is held for the user" said "merge: held: ${URL} 
 check "review required: no gh pr merge failed line" bash -c "! grep -qF 'gh pr merge failed' '${ROOT}/out'"
 check "review required: the one merge line carries hold=review" grep -qF "held: ${URL} (the repo requires an approving review); the user merges it ~~ hold=review" "${P}/.swarm/events.tsv"
 is "review required: one merge line" 1 "$(merge_lines)"
-check "review required: merged nothing, so no main-ci and s still in review" \
-  bash -c "! grep -q main-ci '${P}/.swarm/events.tsv' && grep -qx 'status: review' '${S}'"
+check "review required: merged nothing: the PR reads open, with no main-ci line and s still in review" \
+  bash -c "grep -qx OPEN '${FX}/state' && ! grep -q main-ci '${P}/.swarm/events.tsv' && grep -qx 'status: review' '${S}'"
 check "review required: no call passed --admin" bash -c "! grep -qF -- '--admin' '${ROOT}/gh.log'"
 fresh; echo "${ADMIN_HINT}" > "${FX}/merge-refuse"; merge "${URL}"
 check "the --admin hint with no review required: the old failure line" said "merge: gh pr merge failed: To use administrator privileges to immediately merge the pull request, add the \`--admin\` flag."
