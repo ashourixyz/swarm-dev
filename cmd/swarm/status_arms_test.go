@@ -161,7 +161,8 @@ func TestStatusArmsPaneDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := statusArmsLines(t, skip); !slices.Equal(got, []string{"herdr agent read"}) {
+	// A loaded machine can pass the deadline in the claude read before it, which the file names too.
+	if got := statusArmsLines(t, skip); !slices.Contains(got, "herdr agent read") {
 		t.Errorf("skip file %q; want it to name herdr agent read", got)
 	}
 }

@@ -959,9 +959,12 @@ func TestDriveLeavesAConductorHoldingWorkOpen(t *testing.T) {
 const driveHolderGh = "#!/bin/sh\necho '[]'\n"
 
 // driveHolderGit is the holder's git, which the adapter runs as git -C <dir> <args>: the fixture
-// project's origin is on GitHub, and every other call is the real git's.
+// project's origin is on GitHub, it has no story branch, and every other call is the real git's.
+// The branch list is answered here, as the real git through macOS's /usr/bin shim can pass stalls'
+// 5s bound on a loaded runner, and the holder then lists no ready story and wakes no conductor.
 const driveHolderGit = `#!/bin/sh
 if [ "$3 $4 $5" = "remote get-url origin" ]; then echo https://github.com/o/r.git; exit 0; fi
+if [ "$3" = for-each-ref ]; then exit 0; fi
 PATH=/usr/bin:/bin exec git "$@"
 `
 
