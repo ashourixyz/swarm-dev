@@ -127,7 +127,9 @@ When `merge` refuses after it marked a draft itself, the agent runs the `wait-pr
 Then, under `merge = agent` or when `swarm.sh grants <PR URL>` lists
 `merge`, it runs `swarm.sh merge --head <SHA> <PR URL>` on that head. Otherwise the review is the
 handoff, and the PR waits on your merge; `swarm.sh review` then retires the agent, and its pane closes
-once its turn ends (§ Merging). A `grants` that fails is run once more, and a second failure
+once its turn ends (§ Merging).
+When `grants` prints a `held:` line, the agent puts it in its reply: it is the reason the PR waits on your merge.
+A `grants` that fails is run once more, and a second failure
 hands the PR over too. `review --head` and `merge --head` refuse a head pushed since the review,
 unless the push added only git's own clean merges of the base, or merges of the base that leave the PR's own diff as it was. `review --head` also needs that head's
 own CI green, since the agent waited for green on the head it reviewed. It then puts the story in

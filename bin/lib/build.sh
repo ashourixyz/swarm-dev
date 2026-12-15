@@ -1772,7 +1772,7 @@ review_handoff() {
   if [[ "${CFG_merge}" == agent ]]; then
     next="Then merge the PR: ${merge}"
   else
-    next="Then run \`$5 grants $2\`. When a line it prints is \`merge\`, the agreed HLD over the PR grants merge: ${merge} When it exits 0 with no \`merge\` line, the review is the handoff: the PR waits on the user's merge, so merge nothing. When it fails, run it once more; a second failure hands the PR to the user too, and your reply says grants failed."
+    next="Then run \`$5 grants $2\`. When a line it prints is \`merge\`, the agreed HLD over the PR grants merge: ${merge} When it exits 0 with no \`merge\` line, the review is the handoff: the PR waits on the user's merge, so merge nothing. When it prints a \`held:\` line, put that line in your reply: it is the reason the PR waits on the user's merge. When it fails, run it once more; a second failure hands the PR to the user too, and your reply says grants failed."
   fi
   cat <<EOF
 A round with nothing to fix is a pass, of $4, the head on ${3}'s \`head:\` line. Write the review to
