@@ -2251,8 +2251,9 @@ live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
 # hold nothing to read any more: no agent in them
 # (a start that failed) or a retired agent (<name>-done, left open by retire_agent).
 # It also lists a builder, review agent or epic conductor that herdr has done or idle once its story or
-# epic has left origin's board, with nothing uncommitted or unpushed in its worktree, and names one it
-# keeps for such work (internal/drive's DoneOffBoard). Lists them; with
+# epic has left origin's board, with nothing uncommitted or unpushed in its worktree and its session log
+# showing its turn ended with only swarm.sh waits live, and names one it keeps for such work or for a
+# live merge or other task (internal/drive's DoneOffBoard). Lists them; with
 # --yes, closes them, drops them from the tab records and logs a pane-closed line for each it closed
 # (pane_closed). Working and waiting agents are never
 # touched, nor the pane this runs in. Run it when nothing is starting: a pane whose agent is still
