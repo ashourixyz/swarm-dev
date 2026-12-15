@@ -46,3 +46,9 @@ HLD goals 25 to 29, the v0.48.0 part. `upgrade` waits for a running merge. The `
 - You: your go of 2026-12-13 covers the stories that change the dropped-lines check. The plan's board PR lists them.
 - You: read the measure's result and agree the review-wait fix's epic through /epic. The `epics` grant does not cover it.
 - Lead: run the measure once on the real repo and bring you the result as a lead story.
+
+## Review wait, measured
+
+Measured 2026-12-15 (review-wait-measure, PR #2166): one `swarm.sh flow --since 2026-11-13`, run once from main's own `bin/swarm.sh` at ddd2777f (main checkout, the installed v0.47.3 lacks the section), 08:43:02Z to 08:46:40Z, exit 0. Rate limit read just before: GraphQL 4724/5000 (reset 08:52:23Z), core 4893/5000 (reset 09:20:08Z). outcomes-pr-cache-widen (gh-budget, #2062) had merged.
+
+**Declined (user, 2026-12-15):** no fix epic for the largest cause (merges, 388 min, 26%) yet. The run saw only about 9 hours of events (36 PRs), since this machine's events.tsv starts at the move, so it is no 30-day measure. Measure again once the 30 days are on one machine.
