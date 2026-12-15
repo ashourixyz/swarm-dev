@@ -50,7 +50,7 @@ bad() { echo "FAIL $1: $2"; fails=$((fails + 1)); }
 # Two copies of the harness. The fixtures' commands are scripts in each copy, so a change to one
 # copy's script is a change to that tree.
 A="${ROOT}/a" B="${ROOT}/copies/b"
-for t in "${A}" "${B}"; do mkdir -p "${t}/tests" "${t}/bin"; cp "${REPO}/tests/diff_run.sh" "${t}/tests/"; done
+for t in "${A}" "${B}"; do mkdir -p "${t}/tests" "${t}/bin"; cp "${REPO}/tests/diff_run.sh" "${REPO}/tests/swarm_commands.sh" "${t}/tests/"; done
 cat > "${A}/tests/diff_fixtures_order.sh" <<'FX'
 # shellcheck shell=bash disable=SC2034
 fx_order_sub() { FX_CMD=(bash "${TREE}/sub.sh"); }

@@ -270,11 +270,14 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Plain `swarm.sh story`, which the lead runs by hand, does not check the load.
   When the load or the core count cannot be read, the start goes ahead, with a warning on stderr that says so.
   Any other value stops `swarm.sh` with the file and line.
+  Under a cap in `~/.swarm/test-cap`, a run of swarm-dev's own `make test` (`scripts/test.sh`) also waits before each try for a slot while the 1-minute load average over the online cores is over it.
+  That wait counts no recent starts, and reads the value from the checkout's `.claude/swarm/config` itself.
+  A value there that is not a positive number holds nothing, and the run says so in one line.
 - `stack_on_clash` (default `off`): `on`: a ready story whose only reason to wait is a clash with one open PR starts stacked on that PR's branch, and its PR says `Merge after` that PR ([reference-building.md § Building](reference-building.md#building), **Stacking on a clash.**).
   A clash with two or more running builds, or with one that has no open PR yet, still waits.
   The trade is a later merge of the base for less waiting: try it on one epic, then compare its clash holds and merge-ins per PR (`swarm.sh flow`) with the epic before it.
   Any other value stops `swarm.sh` with the file and line.
-- `tidy_minutes` (default `60`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
+- `tidy_minutes` (default `30`): a whole number of minutes from 1: how often the lead's drive is to run the safe part of `swarm.sh tidy` (empty and retired panes, and worktrees whose story left the board with nothing to lose), and the interval `swarm.sh optimise` is to check the last tidy against.
   `swarm.sh optimise` reads it, and so does the drive on each tick ([reference-lead.md § The lead](reference-lead.md#the-lead)).
   `swarm.sh config tidy_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
@@ -304,6 +307,12 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Concurrent watches share a REST read up to `watch_poll` minus 1 seconds old.
   A longer poll means a change (a PR opened, a check finished, a conflict) reaches a conductor that much later.
   `swarm.sh config watch_poll` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
+- `patch_batch` (default `1`): a whole number from 1: how many fixes since the tag name a patch on their own.
+  With fewer, `next` names no patch and prints `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`.
+  A `loop: true` fix names the patch at once whatever the number, and a fix-main build counts as one fix ([reference-merging.md § Releases](reference-merging.md#releases)).
+  At 1, with no epic carrying `group:`, `next` reads no more than it did before the setting.
+  `swarm.sh config patch_batch` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).

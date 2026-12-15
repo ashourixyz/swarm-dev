@@ -2,7 +2,8 @@
 # diff_fixtures_dataset.sh — tests/diff_run.sh's fixtures for swarm.sh dataset, and for the writer
 # behind it: the binary's _dataset entry against bin/lib/dataset.py, the helper it replaces. Each runs
 # over dataset_scene: outcomes_scene's project (tests/diff_fixtures_outcomes.sh) with each story's
-# merge on its default branch and origin, and gh answering dataset's list of each story's merged PRs.
+# merge on its default branch and origin, and gh answering outcomes' list of each story's PRs with
+# each merged PR's merge commit and headlines, and dataset's own list of its merged PRs alike.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -39,8 +40,11 @@ dataset_commit() {
 #   delta    a rebase of two commits, which gh's headlines match, the second cut short
 #   OUTCOMES_LONG  a squash that also changes its epic's file, which is not counted
 # The branch is then cloned to a bare origin, so dataset's fetch finds it. FX_GH answers dataset's
-# merged lists from ${ROOT}/merged-<slug>.tsv, as its --jq writes them, and every other call through
-# outcomes_scene's stub.
+# merged lists from ${ROOT}/merged-<slug>.tsv, as its --jq writes them, and outcomes' list of each
+# story's PRs from ${ROOT}/all-<slug>.tsv: outcomes_scene's answer with each PR's merge commit and
+# headlines from merged-<slug>.tsv after it, and a line for each merged PR it lacks (beta's #7). So
+# a tree whose dataset reads its own merged lists and one that takes them from outcomes write the
+# same dataset.jsonl. Every other call goes through outcomes_scene's stub.
 dataset_scene() {
   local P="${ROOT}/proj" alpha delta long side merge branch slug
   outcomes_scene
@@ -76,14 +80,29 @@ dataset_scene() {
   printf '%s\t%s\t%s\t%s\n' "${OUTCOMES_PR}/4" 2026-11-08T15:00:00Z "${delta}" $'Delta: part one\001'"${DATASET_DELTA_CUT}" > "${ROOT}/merged-delta.tsv"
   printf '%s\t%s\t%s\t%s\n' "${OUTCOMES_PR}/5" 2026-11-17T10:00:00Z "${long}" 'Long story' > "${ROOT}/merged-${OUTCOMES_LONG}.tsv"
   mv "${ROOT}/bin/gh" "${ROOT}/bin/gh-outcomes"
+  for slug in $(dataset_slugs); do
+    "${ROOT}/bin/gh-outcomes" pr list --head "story/${slug}" | dataset_all "${ROOT}/merged-${slug}.tsv" > "${ROOT}/all-${slug}.tsv"
+  done
   # shellcheck disable=SC2016 # the stub's own shell expands its arguments
   printf '%s\n' '#!/bin/sh' \
     'if [ "$1 $2 $3 $5 $6" = "pr list --head --state merged" ]; then' \
     "  cat \"${ROOT}/merged-\${4#story/}.tsv\" 2>/dev/null; exit 0" \
     'fi' \
+    "if [ \"\$1 \$2 \$3 \$5 \$6\" = \"pr list --head --state all\" ] && [ -f \"${ROOT}/all-\${4#story/}.tsv\" ]; then" \
+    "  cat \"${ROOT}/all-\${4#story/}.tsv\"; exit 0" \
+    'fi' \
     "exec \"${ROOT}/bin/gh-outcomes\" \"\$@\"" > "${ROOT}/bin/gh"
   chmod +x "${ROOT}/bin/gh"
-  for slug in $(dataset_slugs); do FX_CALLS+=("gh pr list --head story/${slug} --state merged"); done
+}
+
+# dataset_all <merged file> — outcomes' answer for a story on stdin, each PR's line with the merge
+# commit and headlines its line in <merged file> gives after it, then a MERGED line for each PR of
+# <merged file> the answer lacks, created and closed when it merged, with no check.
+dataset_all() {
+  awk -F'\t' -v OFS='\t' -v merged="$1" '
+    BEGIN { while ((getline l < merged) > 0) { split(l, f, "\t"); n++; url[n] = f[1]; at[f[1]] = f[2]; oid[f[1]] = f[3]; heads[f[1]] = f[4] } }
+    { seen[$1] = 1; print $0, oid[$1], heads[$1] }
+    END { for (i = 1; i <= n; i++) if (!(url[i] in seen)) print url[i], "MERGED", at[url[i]], at[url[i]], 0, "", "", at[url[i]], 0, oid[url[i]], heads[url[i]] }'
 }
 
 # Every story's line, cost_usd a fraction (alpha's build and its subagent, beta's two builds), and
@@ -104,12 +123,14 @@ fx_dataset_kept() {
 
 # dataset_build_env — the environment the build's swarm.sh outcomes runs with, as diff_run.sh gives
 # a command: no SWARM_ setting of the caller's, the scene's gh first on PATH, today pinned, and make
-# test's binary only for a tree with no .git, which its swarm.sh would otherwise build.
+# test's binary only for a tree with no .git, which its swarm.sh would otherwise build. The reports'
+# budget check is off, as diff_run.sh turns it off for a command.
 dataset_build_env() {
   local bin=()
   [[ -e "${TREE}/.git" || -z "${SWARMDEV_BIN:-}" ]] || bin=("SWARMDEV_BIN=${SWARMDEV_BIN}")
   env -i PATH="${ROOT}/bin:${PATH}" HOME="${HOME}" TMPDIR="${ROOT}" TZ=UTC SWARM_DASH_NOW="${OUTCOMES_NOW}" \
-    CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} "$@"
+    CLAUDE_CONFIG_DIR="${ROOT}/claude-config" ${bin[@]+"${bin[@]}"} \
+    SWARMDEV_REPORT_BUDGET=off "$@"
 }
 
 # fx_dataset_body — the writer alone over dataset_scene, with the arguments and environment bash's

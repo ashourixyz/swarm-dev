@@ -271,14 +271,23 @@ func (r *loopsRun) start(l Line, inwin bool) {
 // close, a tell or a partway step-up.
 func (r *loopsRun) closes(l Line, s Step, isStep bool) bool {
 	lp := r.lp
-	switch {
-	case l.Cmd == linesFindings && l.Out == linesOK:
-		return true
-	case isStep && strings.HasPrefix(s.Trigger, linesFindingsWhy) && (r.cur != nil || lp.Last != loopsPartway):
-		return true
+	if FindingsEnd(l.Cmd, l.Out) {
+		return !(isStep && r.cur == nil && lp.Last == loopsPartway)
 	}
 	return (l.Cmd == linesReview || l.Cmd == loopsMerge) && strings.HasPrefix(l.Out, linesOK) &&
 		(r.cur != nil || slices.Contains([]string{"", loopsTell, loopsPartway}, lp.Last))
+}
+
+// FindingsEnd is whether an events.tsv line (its command and its outcome without the ~~ tail) hands a
+// review round's findings to the builder, which ends the round: an ok tell:findings, or a findings
+// step-up, as escalate's `ok (findings-<n>: <from> -> <to>)` or a tell:findings whose step-up failed
+// partway. internal/reviewwait ends its rounds on the same lines.
+func FindingsEnd(cmd, out string) bool {
+	if cmd == linesFindings && out == linesOK {
+		return true
+	}
+	s, isStep := linesStepUp(cmd, out)
+	return isStep && strings.HasPrefix(s.Trigger, linesFindingsWhy)
 }
 
 // line is one line of a loop that is not a start.

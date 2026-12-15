@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 port: true
-depends_on: [codex-run-go, readers-exit, port-story]
+depends_on: [codex-run-go, readers-exit, port-story, port-merge]
 needs: codex-run-go: iface.Codex, its Start, and internal/adapter/herdr/codex.go.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/layers/codexreview_test.go, internal/layers/testdata/codexreview/]
 estimate_lines: 150

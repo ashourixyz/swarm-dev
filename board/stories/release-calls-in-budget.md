@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 fix: true
-depends_on: [patch-rules-go, patch-walk-go, release-fixes-go, release-stage-go, release-stage-switch, readers-exit, port-story]
+depends_on: [patch-rules-go, patch-walk-go, release-fixes-go, release-stage-go, release-stage-switch, readers-exit, port-story, port-merge]
 needs: patch-rules-go: Deps, with SWARM_NON_FIX_WAIT's raw value and the report's deadline. patch-walk-go: the non-fix walk and its gh deadline. release-fixes-go: the origin read under the same rule. release-stage-go: Stage, which runs both. release-stage-switch: the wiring through which `_step` runs Stage.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/release/stage.go:gh deadline, internal/release/stage_test.go:shared deadline cases, internal/release/nonfix.go:gh deadline, internal/release/fixes.go:origin deadline, tests/next_release_test.sh:lead-stop budget case, docs/port/swarm-names.tsv:SWARM_NON_FIX_WAIT row, scripts/allow/stage-3/release-calls-in-budget.md]
 estimate_lines: 180

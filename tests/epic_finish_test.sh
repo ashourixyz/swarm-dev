@@ -226,7 +226,7 @@ out="$(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:lead PATH="
 # The report is a front line first, which no close collected, then the collect step. l's own front
 # line, which names e, comes between them and is left out here.
 is "the last merge of e, with the report written: next names its report, then collects conduct-e" \
-  "idle: conductor conduct-e has reported ($(date -u -r "${P}/.swarm/conduct-e.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: collect it|collect conduct-e" "${out}"
+  "idle: conductor conduct-e has reported ($(date -u -r "${P}/.swarm/conduct-e.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: read $(cd "${P}" && pwd -P)/.swarm/conduct-e.report.md and relay it, then swarm.sh close conduct-e|collect conduct-e" "${out}"
 
 # --- fix-main-abc1234, which conduct-e started, merges: conduct-e hears that it merged, with no ready
 # list (the stories it made ready are the backlog's), and the finish: line, e having no work left.

@@ -14,7 +14,10 @@
 # loses the take twice runs all the same, saying nothing; one that loses it once and then finds the
 # slot held names the real holder; one whose take keeps failing with a slot free says once which
 # slot and why, and keeps trying. A live run whose path holds " --one " still holds its slot. A gone
-# run's .new.<pid> is removed, and an interrupted run frees its slot. And every tests/*_test.sh that
+# run's .new.<pid> is removed, and an interrupted run frees its slot. Under a cap, a run whose
+# checkout sets max_load also waits, taking no slot, while the stub load per core is over it, checks it
+# on every pass, and logs only its wait for a slot; max_load off or unset, no cap, a nested run, a run
+# in make test-docker and a max_load that is no positive number (named once) hold nothing. And every tests/*_test.sh that
 # starts a top-level run (TEST_RUNS_LOG unset or set to a file, or TEST_SH_RUN unset) exports HOME
 # under its own mktemp root, so a cap in the real HOME never gates it.
 set -euo pipefail
@@ -325,6 +328,131 @@ until_there '^start$' "${ROOT}/order"
 held="$(cd "${slots}/1" && echo *)"
 kill -TERM "${r5}"; finish "${r5}"
 check "an interrupted run frees the slot it held" "${held}|${fin}|$(left)" "${r5}|143|empty"
+
+# The load gate. uptime and getconf first on a run's PATH: uptime gives the load in LOAD as the
+# 1-minute average, and getconf gives 2 CPUs, so no case makes real load.
+mkdir -p "${ROOT}/loadbin"
+LOAD="${ROOT}/load"
+REAL_GETCONF="$(command -v getconf)"; export REAL_GETCONF
+# shellcheck disable=SC2016 # the stub's own shell expands it
+printf '#!/usr/bin/env bash\necho "10:00  up 1 day, 2 users, load averages: $(cat "%s") 0.00 0.00"\n' "${LOAD}" > "${ROOT}/loadbin/uptime"
+# shellcheck disable=SC2016 # the stub's own shell expands it
+printf '#!/usr/bin/env bash\n[ "$1" != _NPROCESSORS_ONLN ] || { echo 2; exit 0; }\nexec "${REAL_GETCONF}" "$@"\n' > "${ROOT}/loadbin/getconf"
+chmod +x "${ROOT}/loadbin/uptime" "${ROOT}/loadbin/getconf"
+LPATH="${ROOT}/loadbin:${PATH}"
+# gitproj <name> [max_load] — a git checkout under ROOT whose .claude/swarm/config sets max_load, or
+# has no max_load line with none; cfg <name> — that config's path, as the run's git names it.
+gitproj() {
+  local p="${ROOT}/$1"
+  mkdir -p "${p}/.claude/swarm"
+  [[ -d "${p}/.git" ]] || git -C "${p}" -c init.defaultBranch=main init -q
+  if [[ $# -gt 1 ]]; then printf '# the board\nmax_load = 9\nmax_load = %s   # the last line wins\n' "$2" > "${p}/.claude/swarm/config"; else : > "${p}/.claude/swarm/config"; fi
+}
+cfg() { echo "$(cd "${ROOT}/$1" && pwd -P)/.claude/swarm/config"; }
+# loadline <per core> <load> <cfg> — the line a run prints while the load holds it, max_load being 1.
+loadline() { echo "test.sh: waiting for the load to drop before taking a slot: the load per core is $1 ($2 over 2 CPUs), over max_load 1 in $3. The wait has no time limit; to stop it, lower the load or set max_load = off there."; }
+
+# Cap 2, the load at 5.00 per core over max_load 1: the run takes no slot (only its .new.<pid> is
+# there), prints the load and max_load, again when the load changes, and runs its test only once the
+# load drops.
+echo 2 > "${HOME}/.swarm/test-cap"; echo 10.00 > "${LOAD}"; : > "${ROOT}/order"
+gitproj l1 1; mark L1
+PATH="${LPATH}" start l1 "${ROOT}/l1.out" "${ROOT}/L1_test.sh"; rl1=$!; pids+=("${rl1}")
+soon '^test.sh: waiting for the load' "${ROOT}/l1.out" || true
+sleep 2   # two polls, so a run the load did not hold would have taken a slot and run its test
+o="$(left)|$(tr '\n' ' ' < "${ROOT}/order")"
+echo 12.00 > "${LOAD}"
+soon 'per core is 6.00' "${ROOT}/l1.out" || true
+echo 1.00 > "${LOAD}"
+finish "${rl1}"
+check "cap 2, load over max_load: the run takes no slot, names the load and max_load each time they change, and runs only once the load drops" \
+  "${o}|$(grep '^test.sh:' "${ROOT}/l1.out" || true)|${fin}|$(tr '\n' ' ' < "${ROOT}/order")|$(left)" \
+  ".new.${rl1} ||$(loadline 5.00 10.00 "$(cfg l1)")
+$(loadline 6.00 12.00 "$(cfg l1)")|0|L1 |empty"
+
+# Cap 1, a live run H4 holding the slot, the load low: W4 waits for the slot. Then the load rises
+# over max_load and H4 ends: W4 takes no slot and runs no test until the load drops again, as it
+# checks the load on every pass, not once before its wait.
+echo 1 > "${HOME}/.swarm/test-cap"; echo 1.00 > "${LOAD}"; : > "${ROOT}/order"
+hold H4 "${ROOT}/goH4"; gitproj w4 1; mark W4
+start h4 "${ROOT}/h4.out" "${ROOT}/H4_test.sh"; rh4=$!; pids+=("${rh4}")
+until_there '^start H4$' "${ROOT}/order"
+PATH="${LPATH}" start w4 "${ROOT}/w4.out" "${ROOT}/W4_test.sh"; rw4=$!; pids+=("${rw4}")
+soon '^test.sh: waiting for a slot' "${ROOT}/w4.out" || true
+o="$(grep -c '^test.sh: waiting for the load' "${ROOT}/w4.out" || true)"
+echo 10.00 > "${LOAD}"
+soon '^test.sh: waiting for the load' "${ROOT}/w4.out" || true
+touch "${ROOT}/goH4"; finish "${rh4}"
+sleep 2   # two polls with the slot free
+o+="|$(left)|$(tr '\n' ' ' < "${ROOT}/order")"
+echo 1.00 > "${LOAD}"
+finish "${rw4}"
+check "a run that waits for a slot at low load takes none when it frees while the load is high, and runs once the load drops" \
+  "${o}|$(grep -c '^test.sh: waiting for the load' "${ROOT}/w4.out" || true)|${fin}|$(tr '\n' ' ' < "${ROOT}/order")|$(left)" \
+  "0|.new.${rw4} |start H4 end H4 |1|0|start H4 end H4 W4 |empty"
+
+# With the load low and a cap of 1, two runs of checkouts that set max_load still never overlap.
+: > "${ROOT}/order"; rm -f "${ROOT}/p1.out" "${ROOT}/p2.out"; gitproj c1 1; gitproj c2 1
+PATH="${LPATH}" start c1 "${ROOT}/p1.out" "${ROOT}/turn_test.sh"; r1=$!; pids+=("${r1}")
+PATH="${LPATH}" start c2 "${ROOT}/p2.out" "${ROOT}/turn_test.sh"; r2=$!; pids+=("${r2}")
+finish "${r1}"; f1="${fin}"; finish "${r2}"; f2="${fin}"
+check "with the load low and a cap of 1, two runs that set max_load never overlap, one waiting for the slot" \
+  "$(tr '\n' ' ' < "${ROOT}/order")|${f1} ${f2}|$(cat "${ROOT}/p1.out" "${ROOT}/p2.out" | grep -c '^test.sh: waiting for a slot')|$(left)" \
+  "start end start end |0 0|1|empty"
+
+# A high load holds nothing with max_load = off, with no max_load line, with no cap file, for a nested
+# run (TEST_SH_RUN names this test, a run going) and inside make test-docker's container.
+# unheld <name> — 0, no line, and an empty slots dir when that run passed with no load line.
+unheld() { echo "${fin}|$(grep -c '^test.sh: waiting for the load' "${ROOT}/$1.out" || true)|$(left)"; }
+echo 10.00 > "${LOAD}"
+gitproj off off; PATH="${LPATH}" start off "${ROOT}/off.out" "${ROOT}/pass_test.sh"; finish $!; o="$(unheld off)"
+gitproj none; PATH="${LPATH}" start none "${ROOT}/none.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld none)"
+gitproj dock 1; PATH="${LPATH}" SWARM_IN_DOCKER=1 start dock "${ROOT}/dock.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld dock)"
+gitproj nest 1; PATH="${LPATH}" RUNMARK="$$ $(lstart $$)" start nest "${ROOT}/nest.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld nest)"
+rm -f "${HOME}/.swarm/test-cap"
+gitproj nocap 1; PATH="${LPATH}" start nocap "${ROOT}/nocap.out" "${ROOT}/pass_test.sh"; finish $!; o+=" $(unheld nocap)"
+echo 1 > "${HOME}/.swarm/test-cap"
+check "a high load holds no run with max_load off or unset, in make test-docker, for a nested run, or with no cap file" \
+  "${o}" "0|0|empty 0|0|empty 0|0|empty 0|0|empty 0|0|empty"
+# A max_load that is no positive number holds nothing, and the run names it once, though it polls
+# many times while a live sleep holds the slot.
+sleep 120 & lh=$!; pids+=("${lh}")
+plant; lstart "${lh}" > "${slots}/1/${lh}"
+gitproj bad 0; PATH="${LPATH}" start bad "${ROOT}/bad.out" "${ROOT}/pass_test.sh"; rb=$!; pids+=("${rb}")
+soon '^test.sh: waiting for a slot' "${ROOT}/bad.out" || true
+sleep 2   # two more polls
+kill "${lh}" 2>/dev/null || true; finish "${rb}"
+named() { echo "test.sh: max_load in $(cfg "$1") is '$2', not off or a positive number, so the load holds no run"; }
+o="${fin}|$(grep -cxF "$(named bad 0)" "${ROOT}/bad.out" || true)|$(grep -c '^test.sh: waiting for the load' "${ROOT}/bad.out" || true)"
+for v in x -1 0.0 ''; do
+  gitproj bad "${v}"; PATH="${LPATH}" start bad "${ROOT}/bad.out" "${ROOT}/pass_test.sh"; finish $!
+  o+=" ${fin}|$(grep -cxF "$(named bad "${v}")" "${ROOT}/bad.out" || true)|$(grep -c '^test.sh: waiting for the load' "${ROOT}/bad.out" || true)"
+done
+check "a max_load of 0, x, -1, 0.0 or empty holds no run, and the run names it once" "${o}|$(left)" "0|1|0 0|1|0 0|1|0 0|1|0 0|1|0|empty"
+
+# A run the load held for 4 s or more, then a slot for 3 s: its test-waits.tsv line gives the slot's
+# seconds alone, at least 2 and at most the seconds from the load's drop to the run's end (1 more for
+# the clock's steps), never the 7 or more of the two waits together.
+sleep 120 & lh=$!; pids+=("${lh}")
+plant; lstart "${lh}" > "${slots}/1/${lh}"; echo 10.00 > "${LOAD}"
+gitproj tw 1; PATH="${LPATH}" start tw "${ROOT}/tw.out" "${ROOT}/pass_test.sh"; rtw=$!; pids+=("${rtw}")
+soon '^test.sh: waiting for the load' "${ROOT}/tw.out" || true
+sleep 4
+echo 1.00 > "${LOAD}"; t_drop=${SECONDS}
+soon '^test.sh: waiting for a slot' "${ROOT}/tw.out" || true
+sleep 3
+kill "${lh}" 2>/dev/null || true; finish "${rtw}"; t_end=${SECONDS}
+check "a run held by the load and then by a slot logs only the slot's seconds in test-waits.tsv" \
+  "${fin}|$(awk -F'\t' -v pid="${rtw}" -v most=$((t_end - t_drop + 1)) 'NF == 5 && $5 == pid { print ($2 >= 2 && $2 <= most) ? "slot only" : $2 " s, not 2 to " most }' "${ROOT}/tw/.swarm/test-waits.tsv" 2>/dev/null)|$(left)" \
+  "0|slot only|empty"
+
+# A run interrupted while the load holds it leaves no .new.<pid> and no slot.
+echo 10.00 > "${LOAD}"
+gitproj int 1; PATH="${LPATH}" start int "${ROOT}/int.out" "${ROOT}/pass_test.sh"; ri=$!; pids+=("${ri}")
+soon '^test.sh: waiting for the load' "${ROOT}/int.out" || true
+o="$(left)"
+kill -TERM "${ri}" 2>/dev/null || true; finish "${ri}"
+check "a run interrupted while the load holds it leaves no .new.<pid> and no slot" "${o}|${fin}|$(left)" ".new.${ri} |143|empty"
 
 # rooted <file> <var> — 0 when <file> sets <var> from mktemp, or from a variable it sets so (as
 # sleep_scale_test.sh's).
