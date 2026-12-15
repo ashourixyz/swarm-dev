@@ -141,7 +141,7 @@ It does so after the story lookup and the head's CI check, reading the PR's file
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
-`swarm.sh grants` then puts the PR under no HLD, so a merge grant does not cover it either.
+`swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
 Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
@@ -152,7 +152,7 @@ A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.cl
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 `merge_costs = on` lifts the `costs: money` hold as well (above).
 It ships `off`.
-Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` puts the PR under no HLD, and `swarm.sh merge` says it waits on your merge.
+Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` prints `held: the PR changes <path>, which only the user merges`, and `swarm.sh merge` says it waits on your merge.
 With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).

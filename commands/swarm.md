@@ -985,7 +985,9 @@ and lists them.
 Never skip an approval to keep the loop going, never merge red, never merge at all when `merge`
 is `human` unless `swarm.sh grants <PR URL>` lists `merge` for the PR, and then only with
 `swarm.sh merge <PR URL>` (not `gh pr merge`, not `gh api`, not the web page). Without that grant
-the user merges it, even when they ask you to, since `swarm.sh merge` refuses it. A release PR is the user's too, unless `swarm.sh merge --release`'s release check finds that an
+the user merges it, even when they ask you to, since `swarm.sh merge` refuses it.
+When `swarm.sh grants <PR URL>` prints `held: <why>`, pass that line on to the user with the PR.
+A release PR is the user's too, unless `swarm.sh merge --release`'s release check finds that an
 HLD granting `release` covers every story merged since the last tag. A `costs: money` PR, or one stacked on one,
 is the user's to merge whatever the grant says, unless `merge = agent` and `merge_costs = on`, when `swarm.sh merge` merges it. Never give a `lead` story to an agent.
 

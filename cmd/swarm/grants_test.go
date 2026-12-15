@@ -248,7 +248,8 @@ func TestReaderPRHLDPinned(t *testing.T) {
 // whose head moves epic e to HLD n is under a. If it walks a head story's epic: in the board's epics
 // in place of the view's, story s9, added at the head with its epic e-new, is under none. If gh's nameWithOwner is not lowered, the board repo
 // O/R is not o/r, the head is never read and that PR is under a too. If the board repo is read for a
-// URL Find refuses, git and gh run for nothing.
+// URL Find refuses, git and gh run for nothing. A PR under no HLD prints held: and Find's reason, the
+// one line, in place of none.
 func TestGrantsBoardPR(t *testing.T) {
 	root := grantsTestProject(t)
 	b := root + "/docs"
@@ -258,7 +259,7 @@ func TestGrantsBoardPR(t *testing.T) {
 		want  string
 	}{
 		{"the story file, as the board has it", []string{"modified:bin/x.sh", "modified:docs/stories/s1.md"}, b + "/hld/a.md\nmerge\n"},
-		{"epic e, moved to n at the head", []string{"modified:bin/x.sh", "modified:docs/epics/e.md"}, "none\n"},
+		{"epic e, moved to n at the head", []string{"modified:bin/x.sh", "modified:docs/epics/e.md"}, "held: the PR is under two HLDs: docs/hld/a.md over docs/stories/s1.md, and docs/hld/n.md over docs/epics/e.md at the PR's head\n"},
 		{"an epic the head adds under a", []string{"modified:bin/x.sh", "added:docs/epics/e-same.md"}, b + "/hld/a.md\nmerge\n"},
 		{"a story and its epic, both added at the head", []string{"added:docs/stories/s9.md", "added:docs/epics/e-new.md"}, b + "/hld/a.md\nmerge\n"},
 	} {
@@ -269,8 +270,8 @@ func TestGrantsBoardPR(t *testing.T) {
 		}
 	}
 	code, out, _, calls := grantsTestRun(root, true, grantsTestHost{name: "o/r"}, grantsRun, "https://example.com/o/r/pull/7")
-	if code != 0 || out != "none\n" || len(calls) != 0 {
-		t.Errorf("grants on a URL that is no GitHub PR: exit %d, stdout %q, calls %q; want none and no call", code, out, calls)
+	if code != 0 || out != "held: the URL is not a GitHub PR URL, https://github.com/<owner>/<repo>/pull/<number>\n" || len(calls) != 0 {
+		t.Errorf("grants on a URL that is no GitHub PR: exit %d, stdout %q, calls %q; want its held line and no call", code, out, calls)
 	}
 }
 
