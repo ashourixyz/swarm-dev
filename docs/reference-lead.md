@@ -244,6 +244,7 @@ A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_login
 A read of the threads that fails makes the item unread, as a failed read of its CI does ([reference-building.md](reference-building.md#building), § Review bots' threads).
 A green item's `merge:` line that the seen file does not hold yet has its PRs' threads read again just before it prints, one GraphQL read a PR, as a bot can post after the heads pass read them.
 That read holds the line for an open thread as above, and for a read that fails: `merge: <slug> <PR URL>... (held: review-bot threads not read for <PR URL>: <why>; exit: read its review-bot threads with swarm.sh _review-threads <PR URL> and have each open one fixed or answered, then resolved)`.
+While that read holds the line, each poll reads the threads again, until they read clear and the plain line prints, or a heads pass's own read holds the item.
 It also prints `next`'s `idle:` lines: for blocked stories (`idle: <story> waits on <dep> but shares
 no touches part with it and needs nothing from it`) and for ready stories with no build (`idle: <story>
 is ready with no build, exit: <exit>`), and the epic lines (`idle: epic <epic> can start, ...` and

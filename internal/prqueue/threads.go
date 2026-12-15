@@ -161,7 +161,7 @@ func threadsHeld(lines map[string]threadsLine, slug, prs string) string {
 }
 
 // threadsLive is a green merge: line, shown, read again just before it first prints, by p: the
-// verdict it rests on is the last heads pass's, up to SWARM_LEAD_HEADS_EVERY seconds old, and a bot
+// verdict it rests on is the last heads pass's, up to one heads pass's interval old, and a bot
 // that reviews a PR once _pr-ready marks it ready posts after every read before that (#2140). It is
 // held for an open thread, and for a read that failed, which is no answer (threadsHeld); shown as it
 // is when every PR reads clear.
