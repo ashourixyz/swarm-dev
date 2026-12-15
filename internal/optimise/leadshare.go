@@ -145,6 +145,6 @@ func leadShareFindings(lead, agents Work) []Finding {
 	}
 	return []Finding{{Kind: KindLeadShare, Cost: lead.Minutes - LeadShareMax*total,
 		What:  what + ", above the " + level,
-		Fix:   "hand the lead's work that is no story to a task agent, and plan stories through /plan-epic rather than by hand",
+		Fix:   "hand the lead's work off by Where each job goes in /swarm-dev:swarm: a change bigger than one PR through /epic and /plan-epic, a one-off change as a story with fix: true or its issue, an investigation to a survey agent through swarm.sh agent",
 		Title: "Cut the lead's share of the work"}}
 }

@@ -202,10 +202,10 @@ Repeat until a step below says stop:
      When that read fails, `next` offers none and prints two lines on stderr: the binary's own line, which says why, then `warning: the out-of-scope findings could not be read (exit <n>), so no idle finding is offered`.
      Fix what the binary's line names, then run `swarm.sh next` again.
      With no swarm binary, `next` offers none and prints no warning.
-   - `lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent`:
-     you have worked more than 20 minutes with no builder, review agent, conductor or task agent started (a restart or a step-up counts), while agents sit idle and nothing is startable.
+   - `lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work off by Where each job goes in /swarm-dev:swarm: a one-off story with fix: true or its issue, or a survey agent through swarm.sh agent`:
+     you have worked more than 20 minutes with no builder, review agent, conductor or agent of yours started with `swarm.sh agent` (a restart or a step-up counts), while agents sit idle and nothing is startable.
      Stop doing the work yourself.
-     Write the work up as a story and plan it through `/swarm-dev:plan-epic`, or start a task agent for it.
+     Send it down its path in **Where each job goes** below: a one-off change as a one-off story with `fix: true` or its issue linked, an investigation or a light measurement to a `survey` agent started with `swarm.sh agent`.
      The line goes once anything starts.
 2. Do the step:
    - `fix-main <slug>`: `swarm.sh merge` found CI on the base red on a commit it merged, printed
@@ -937,6 +937,25 @@ Repeat until a step below says stop:
      `/epic <title>`. Otherwise suggest `/epic <title>` for the next piece of work.
 3. Go back to 1. Every step changes the board (a merge, a new file, a status), so `next` moves on;
    if it prints the same step twice in a row with nothing changed, stop and report why.
+
+**Where each job goes.**
+You supervise, so each job the user or the board brings goes to one path, and only a machine setting stays yours:
+- A design goes to `/hld <title>`, and findings on a design go to that HLD's co-author: write them to a file and run `swarm.sh tell hld-<slug> nudge <file>`.
+- A change bigger than one PR goes to `/epic <title>`, then `/plan-epic <epic-slug>`.
+- A one-off change to the repo is a one-off story, written with `swarm.sh board-pr`, that carries `fix: true` or links its GitHub issue in its body: `board-pr open` takes those two forms with no warning, and no `/plan-epic` run is needed.
+- An investigation goes to an agent started with `swarm.sh agent`, as below.
+- A light measurement goes the same way. One that puts load on the machine, such as timing whole test suites, runs on another machine, as `rules.md` says.
+- A machine setting outside any repo, such as `~/.swarm/test-cap`, stays with you. The user's own settings files stay the user's.
+- Several requests from the user at once each go through this rule on their own, so none waits for you to finish another.
+
+For an investigation or a light measurement, write the brief to `.swarm/briefs/<tab>/<name>.md` and run:
+
+    swarm.sh agent <tab> <name> "$PWD" survey .swarm/briefs/<tab>/<name>.md
+    swarm.sh wait <name>        # run in the background
+
+`<tab>` is a name of your own, such as `ask`, that starts with neither `scope-` nor `plan-`: those tabs are a plan's.
+The brief says what to find out, and tells the agent to change nothing (no edit, commit or push, never real cloud or credentials) and to write its report to `.swarm/<tab>/<name>.md`, the only file it may write.
+Once you have read the report, run `swarm.sh close <name>`: an open idle pane counts toward the `lead-bottleneck:` line's idle agents.
 
 **Taking the lead back.**
 /swarm-dev:swarm and a `/loop` tick never run `swarm.sh lead --take-back`, so you never run it: only the user types it, as `! swarm.sh lead --take-back`, in the session they want to lead.

@@ -292,9 +292,9 @@ board, `.swarm/state`, the board PR worktrees and, for an active epic with no op
 history.
 
 **The lead-bottleneck line.** `next` and `status` print one more line after their `idle:` lines when the lead does the work itself:
-`lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent`.
+`lead-bottleneck: the lead has worked <N> min since the last start or hand-off; <M> agents idle; nothing startable, exit: hand the work off by Where each job goes in /swarm-dev:swarm: a one-off story with fix: true or its issue, or a survey agent through swarm.sh agent`.
 It shows when all of these hold:
-- The lead's session has worked more than 20 minutes since the newest ok `story`, `restart`, `escalate`, `review-agent`, `conduct` or `agent` line in `events.tsv`, from any pane. That is a builder (a new one, a restart or a step-up onto the next model), a review agent, a conductor, or a planning pass or task agent the lead handed work to.
+- The lead's session has worked more than 20 minutes since the newest ok `story`, `restart`, `escalate`, `review-agent`, `conduct` or `agent` line in `events.tsv`, from any pane. That is a builder (a new one, a restart or a step-up onto the next model), a review agent, a conductor, or a planning pass or a `survey` agent the lead handed work to (`commands/swarm.md`, **Where each job goes**).
 - No story is startable: the step `next` takes starts nothing (it is not `fix-main`, `no-agent`, `conduct`, `resume`, `story`, `plan-epic` or `plan-hld`), and no `idle:` line names a story or epic to start. The findings offer (`idle: "<project>"`) does not count.
 - At least one agent in the project's panes, a conductor or any other, is idle or done as herdr reads it.
 

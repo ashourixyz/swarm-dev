@@ -67,7 +67,7 @@ func optWorkRun(t *testing.T, lead, agent int) string {
 // 100 minutes no fix, or gives a lead with a small share one, this goes red.
 func TestOptimiseLeadShare(t *testing.T) {
 	big := "1. lead share: the lead worked 60 min in 1 turn in 30 days, against 40 min for the agents: 60% of the 100 working min, " +
-		"above the 25% level. Fix: hand the lead's work that is no story to a task agent, and plan stories through /plan-epic rather than by hand.\n"
+		"above the 25% level. Fix: hand the lead's work off by Where each job goes in /swarm-dev:swarm: a change bigger than one PR through /epic and /plan-epic, a one-off change as a story with fix: true or its issue, an investigation to a survey agent through swarm.sh agent.\n"
 	if out := optWorkRun(t, 60, 40); !strings.HasPrefix(out, big) {
 		t.Errorf("a lead with 60 of 100 working minutes: stdout %q, want it to start %q", out, big)
 	}

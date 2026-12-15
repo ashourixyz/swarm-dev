@@ -54,7 +54,7 @@ printf '#!/bin/sh\necho "[]"\n' > "${ROOT}/bin/gh"
 printf '#!/bin/sh\necho "[]"\n' > "${ROOT}/bin/claude"
 chmod +x "${ROOT}/bin/herdr" "${ROOT}/bin/gh" "${ROOT}/bin/claude"
 
-LINE="lead-bottleneck: the lead has worked 30 min since the last start or hand-off; 1 agent idle; nothing startable, exit: hand the work to an agent: a story through /plan-epic, or a task agent"
+LINE="lead-bottleneck: the lead has worked 30 min since the last start or hand-off; 1 agent idle; nothing startable, exit: hand the work off by Where each job goes in /swarm-dev:swarm: a one-off story with fix: true or its issue, or a survey agent through swarm.sh agent"
 
 # run <command> — swarm.sh <command> from the project in the lead's pane; its lead-bottleneck: lines,
 # leading spaces dropped.
