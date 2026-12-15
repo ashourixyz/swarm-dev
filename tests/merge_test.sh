@@ -83,6 +83,28 @@ is "changed head: one merge line" 1 "$(merge_lines)"
 fresh; merge --head "${H2}" "${URL}"; refused "--head naming another SHA" "is 1111111, not 2222222"
 fresh; merge --head abc "${URL}"; refused "--head that is not a full SHA" "full 40-character SHA"
 
+# --- GitHub refuses the merge for a required review: held for the user, never retried with --admin. If
+# merge stops matching gh's hint or the PR's reviewDecision, the old `gh pr merge failed` line comes back.
+# shellcheck disable=SC2016 # gh's own backticks
+ADMIN_HINT='X Pull request o/r#7 is not mergeable: the base branch policy prohibits the merge.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+To use administrator privileges to immediately merge the pull request, add the `--admin` flag.'
+fresh; echo "${ADMIN_HINT}" > "${FX}/merge-refuse"; echo REVIEW_REQUIRED > "${FX}/review-decision"; merge "${URL}"
+is "review required: exits non-zero" 1 "${rc}"
+check "review required: says it is held for the user" said "merge: held: ${URL} (the repo requires an approving review); the user merges it"
+check "review required: no gh pr merge failed line" bash -c "! grep -qF 'gh pr merge failed' '${ROOT}/out'"
+check "review required: the one merge line carries hold=review" grep -qF "held: ${URL} (the repo requires an approving review); the user merges it ~~ hold=review" "${P}/.swarm/events.tsv"
+is "review required: one merge line" 1 "$(merge_lines)"
+check "review required: merged nothing, so no main-ci and s still in review" \
+  bash -c "! grep -q main-ci '${P}/.swarm/events.tsv' && grep -qx 'status: review' '${S}'"
+check "review required: no call passed --admin" bash -c "! grep -qF -- '--admin' '${ROOT}/gh.log'"
+fresh; echo "${ADMIN_HINT}" > "${FX}/merge-refuse"; merge "${URL}"
+check "the --admin hint with no review required: the old failure line" said "merge: gh pr merge failed: To use administrator privileges to immediately merge the pull request, add the \`--admin\` flag."
+fresh; echo "GraphQL: Pull request is in unstable status (mergePullRequest)" > "${FX}/merge-refuse"; echo REVIEW_REQUIRED > "${FX}/review-decision"; merge "${URL}"
+is "another gh pr merge failure: exits non-zero" 1 "${rc}"
+check "another gh pr merge failure: the old failure line, held for nobody" \
+  bash -c "grep -qF 'merge: gh pr merge failed: GraphQL: Pull request is in unstable status (mergePullRequest)' '${ROOT}/out' && ! grep -qF 'held:' '${ROOT}/out'"
+
 # --- Main's CI after the merge.
 fresh; checks "${FX}/${M}.checks" "$(run test completed success)" "$(run e2e completed failure)"; merge "${URL}"
 is "red main: exits non-zero" 1 "${rc}"

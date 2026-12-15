@@ -28,7 +28,7 @@ git -C "${P}" init -q
 # The board's repo has an origin, a local bare repo the gh stub names o/r (${FX}/origin).
 git init -q --bare "${ROOT}/origin.git"; git -C "${P}" remote add origin "${ROOT}/origin.git"
 
-# gh: pr view (a draft while ${FX}/draft says true), pr ready, pr merge (fails unless --match-head-commit is ${FX}/head; marks the PR merged with
+# gh: pr view (a draft while ${FX}/draft says true), pr ready, pr merge (fails unless --match-head-commit is ${FX}/head, or with ${FX}/merge-refuse; marks the PR merged with
 # merge commit ${FX}/oid, else ${M}, and then fails the next ${FX}/readback-fails pr views) and repo view (the merge
 # methods, or with nameWithOwner ${FX}/origin) from ${FX}; each api path from serve's fixture.
 # STUB_FX, when set, is a run's own fixtures (two merges at once).
@@ -68,10 +68,11 @@ case "$1 $2" in
     get mg "${FX}/mergeable" MERGEABLE; get hr "${FX}/headref" story/s   # the PR's branch: ${FX}/headref, else story/s
     get xr "${FX}/cross" false   # isCrossRepository: ${FX}/cross (true for a fork's PR), else false
     get dr "${FX}/draft" false   # isDraft: ${FX}/draft (true for a draft, until pr ready), else false
+    get rd "${FX}/review-decision"   # reviewDecision: ${FX}/review-decision (REVIEW_REQUIRED), else empty
     # With -q (wait-pr's read), jq gives what gh would.
     q=""; prev=""; for a in "$@"; do [ "${prev}" != -q ] || q="${a}"; prev="${a}"; done
-    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"%s","mergeCommit":%s,"changedFiles":%s,"body":%s,"commits":%s,"mergeable":"%s","headRefName":"%s","isCrossRepository":%s,"isDraft":%s}\n' \
-      "${st}" "${h}" "${b}" "${mc}" "${nf}" "${bd}" "${cm}" "${mg}" "${hr}" "${xr}" "${dr}")"
+    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"%s","mergeCommit":%s,"changedFiles":%s,"body":%s,"commits":%s,"mergeable":"%s","headRefName":"%s","isCrossRepository":%s,"isDraft":%s,"reviewDecision":"%s"}\n' \
+      "${st}" "${h}" "${b}" "${mc}" "${nf}" "${bd}" "${cm}" "${mg}" "${hr}" "${xr}" "${dr}" "${rd}")"
     if [ -n "${q}" ]; then printf '%s\n' "${out}" | jq -r "${q}"; else printf '%s\n' "${out}"; fi ;;
   # pr ready marks the draft ready, or fails while ${FX}/ready.fail exists.
   "pr ready") [ ! -e "${FX}/ready.fail" ] || { echo "gh: HTTP 403" >&2; exit 1; }; echo false > "${FX}/draft" ;;
@@ -79,6 +80,8 @@ case "$1 $2" in
     case " $* " in *" --disable-auto "*) exit 0 ;; esac
     want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
     get h "${FX}/head"; [ "${want}" = "${h}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
+    # With ${FX}/merge-refuse, GitHub refuses the merge with that text (a required review's --admin hint).
+    [ ! -e "${FX}/merge-refuse" ] || { put "${FX}/merge-refuse" >&2; exit 1; }
     # --auto enqueues (with ${FX}/auto-fails, then fails with a 5xx): the queue fixture
     # (serve queue) says what happens next.
     # With ${FX}/auto-sleeps the enqueue lasts until term_merge has sent its TERM (${FX}/termed), 5 s at most.
