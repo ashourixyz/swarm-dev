@@ -308,6 +308,12 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A longer poll means a change (a PR opened, a check finished, a conflict) reaches a conductor that much later.
   `swarm.sh config watch_poll` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
+- `patch_batch` (default `1`): a whole number from 1: how many fixes since the tag name a patch on their own.
+  With fewer, `next` names no patch and prints `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`.
+  A `loop: true` fix names the patch at once whatever the number, and a fix-main build counts as one fix ([reference-merging.md § Releases](reference-merging.md#releases)).
+  At 1, with no epic carrying `group:`, `next` reads no more than it did before the setting.
+  `swarm.sh config patch_batch` prints the value in force.
+  Any other value stops `swarm.sh` with the file and line.
 - `TEST_FILE_TIMEOUT` (default `600`; not a `swarm.sh config` key, an environment variable of `scripts/test.sh`, which `make test` runs): a whole number of seconds a test file may run.
   Past it, `test.sh` stops the file's process group (TERM, KILL after 2 s) and fails it as `TIMEOUT <file> after <n>s`, printing its last 20 lines and appending a `reap` line to `.swarm/events.tsv` (see the audit log).
   A file in the Makefile's `SLOW` gets three times the limit.
