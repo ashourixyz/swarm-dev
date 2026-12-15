@@ -1,7 +1,8 @@
 ---
 status: active
+group: 1
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit]
+depends_on: [readers-exit, reread-port-wait-agent]
 ---
 
 # `wait <agent>` is Go: the wait a conductor runs on a builder or a review agent, with the stall rule it reads

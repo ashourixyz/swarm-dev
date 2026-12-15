@@ -42,7 +42,7 @@ COPY=(bin hooks templates .claude-plugin)
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - "${COPY[@]}" tests/diff_run.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - "${COPY[@]}" tests/diff_run.sh tests/swarm_commands.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
 
 # run <rc> [diff_run args...] — run a's diff_run.sh, its output in ${ROOT}/out, and check its exit.

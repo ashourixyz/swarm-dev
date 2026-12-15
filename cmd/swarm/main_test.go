@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -15,11 +16,23 @@ import (
 // run this test binary as the command itself.
 const runMainEnv = "SWARM_TEST_RUN_MAIN"
 
+// mainWorkflowCacheVar names the CI gate's workflow-file cache folder (internal/merge/wfcache.go).
+const mainWorkflowCacheVar = "SWARM_WORKFLOW_CACHE"
+
+// TestMain sets mainWorkflowCacheVar empty, so every child a test starts with this process's
+// environment keeps no workflow-file cache. A builder's pane carries the lead's value, and bin/swarm.sh
+// fills an unset one with the project's folder: either way a test's _ci-gate would write its fixture
+// workflows into a real project's cache. A test of the cache passes the variable in its child's env.
+// It runs after the runMainEnv branch, so a child run as the command keeps the value its test gave.
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) == "1" {
 		main()
 		// main() must exit; reaching here means it returned.
 		os.Exit(99)
+	}
+	if err := os.Setenv(mainWorkflowCacheVar, ""); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
 	}
 	os.Exit(m.Run())
 }

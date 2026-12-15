@@ -17,6 +17,8 @@
 #     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
 # 12. the pass step closes the story's red runs (the binary's _red-runs), then marks the draft PR ready
 #     (the binary's _pr-ready) before review hands it on, its checks in section 1.
+# 13. undecided input: a PR that says an input it needs is undecided, with no story it depends on to
+#     supply it, does not pass, and the agent stops with a stopped: line naming the input.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -546,6 +548,15 @@ check "12 finding_rule names deferred for both the round cap and demote_kinds" y
 check "12 the conductor names both deferral causes" yes \
   "$(has 'declined as `deferred` (held back by the round cap, from review round 2, or by demote_kinds before it) that a later fix proves real' "$(flat "$(lib 'conduct_brief e 2>/dev/null || true')")")"
 rm -f "${F}" "${F}.prev" "${F%.md}.head"
+
+# --- 13. Undecided input: a PR whose body, or a file it names, says an input it needs is undecided
+# passes only when a story s1 depends on supplies it. If the brief drops the rule, stops reading the
+# body and the files it names, stops checking depends_on, or loses its stopped: line, this goes red.
+b="$(flat "$(lib 'review_brief s1 '"${URL}"' main '"${F}"' '"${HB}"' 1')")"
+check "13 the brief names the undecided-input rule: the body and the files it names, a supplying story s1 depends on" yes \
+  "$(has 'Read the PR body (`gh pr view '"${URL}"' --json body --jq .body`) and each file its description names. This check reads that text, never the diff. When it says a value or resource the change needs is undecided, left for the lead, or made by nothing yet, find the story under '"${B}"'/stories/ that supplies it, and check that the `depends_on:` of '"${B}"'/stories/s1.md names that story.' "${b}")"
+check "13 the brief stops a PR with an unsupplied input on its stopped: line" yes \
+  "$(has 'When no story supplies it, or s1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with `stopped: <the input> is not supplied by any story s1 depends on`, as below.' "${b}")"
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

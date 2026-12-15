@@ -2,6 +2,7 @@ package bgtasks
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -120,5 +121,50 @@ func TestStopped(t *testing.T) {
 				t.Fatalf("Stopped = %v, %v; want %v, nil", got, err, tc.want)
 			}
 		})
+	}
+}
+
+// BetweenWhy names which of Between's rules fails, so tidy can say why it keeps a pane. If it named a
+// merge as another task, or the other way round, or put herdr's status or the turn's end after the
+// tasks, a row goes red; if it stopped matching Between, the last check does. If it asked about an
+// output file past the first task that keeps the agent busy, the asked check goes red.
+func TestBetweenWhy(t *testing.T) {
+	held := map[string]bool{"/tmp/x/tasks/bw.output": true, "/tmp/x/tasks/bg.output": true, "/tmp/x/tasks/bm.output": true}
+	merge := []string{bashCall("g", 5, "swarm.sh merge https://github.com/o/r/pull/1"), launch("g", "bg", 5, "/tmp/x/tasks/bg.output")}
+	test := []string{bashCall("m", 5, "make test"), launch("m", "bm", 5, "/tmp/x/tasks/bm.output")}
+	ended := map[string]bool{"/tmp/x/tasks/bg.output": false}
+	tests := []struct {
+		name, status string
+		held         map[string]bool
+		lines        []string
+		want         string
+		asked        []string
+	}{
+		{"only a watch live", "done", held, betweenLog(betweenWatch...), "", nil},
+		{"no task live", "idle", held, betweenLog(), "", nil},
+		{"herdr working", "working", held, betweenLog(merge...), BetweenWhyHerdr, nil},
+		{"a turn under way", "done", held, append(append([]string{}, merge...), betweenCheckIn), BetweenWhyTurn, nil},
+		{"a live merge", "done", held, betweenLog(merge...), BetweenWhyMerge, []string{"/tmp/x/tasks/bg.output"}},
+		{"a live make test", "done", held, betweenLog(test...), BetweenWhyTask, []string{"/tmp/x/tasks/bm.output"}},
+		{"a watch, then a merge, then a test: the merge is named", "done", held,
+			betweenLog(append(append(append([]string{}, betweenWatch...), merge...), test...)...), BetweenWhyMerge, []string{"/tmp/x/tasks/bg.output"}},
+		{"a test before a merge: the test is named", "done", held,
+			betweenLog(append(append([]string{}, test...), merge...)...), BetweenWhyTask, []string{"/tmp/x/tasks/bm.output"}},
+		{"a merge whose output file no process holds has ended", "done", ended, betweenLog(merge...), "", []string{"/tmp/x/tasks/bg.output"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &heldRunner{held: tc.held}
+			got, err := BetweenWhy(tc.lines, tc.status, r)
+			if err != nil || got != tc.want || strings.Join(r.asked, " ") != strings.Join(tc.asked, " ") {
+				t.Fatalf("BetweenWhy = %q, %v, asked %q; want %q, nil, asked %q", got, err, r.asked, tc.want, tc.asked)
+			}
+			if yes, _ := Between(tc.lines, tc.status, &heldRunner{held: tc.held}); yes != (tc.want == "") {
+				t.Fatalf("Between = %v where BetweenWhy = %q", yes, got)
+			}
+		})
+	}
+	if _, err := BetweenWhy(betweenLog(`{"type":"user","message":"taskId"}`), "done", &heldRunner{}); !errors.Is(err, ErrNoGet) {
+		t.Fatalf("BetweenWhy on a log Scan errors on: %v; want ErrNoGet", err)
 	}
 }

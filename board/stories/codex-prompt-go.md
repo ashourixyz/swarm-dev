@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [story-readers-go, review-shared-rules-go, frame-report-fields, readers-exit, port-story]
+depends_on: [story-readers-go, review-shared-rules-go, frame-report-fields, readers-exit, port-story, port-merge]
 needs: story-readers-go: brief.Items and brief.SecurityStory. review-shared-rules-go: Scope (SCOPE_RULE). frame-report-fields: the findings log's path.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/codexreview/prompt.go, internal/codexreview/prompt_test.go, internal/codexreview/testdata/prompt/, scripts/test-map.tsv:internal/codexreview row]
 estimate_lines: 170

@@ -1,7 +1,8 @@
 ---
 status: active
+group: 2
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-wait-pr]
+depends_on: [readers-exit, port-wait-pr, reread-port-merge-base]
 ---
 
 # The two checks merge runs on a PR's merges of its base are Go: the base update and dropped lines

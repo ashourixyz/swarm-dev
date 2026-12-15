@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-wait-agent, port-reconcile]
+depends_on: [readers-exit, port-wait-agent, port-reconcile, port-merge, reread-port-lead-wait]
 ---
 
 # `wait --lead` is Go: its loop, its locks, and what it starts itself

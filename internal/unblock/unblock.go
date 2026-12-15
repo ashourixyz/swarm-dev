@@ -2,7 +2,9 @@
 // readers they call: stacked_on (bin/lib/merge.sh), open_pr, build_exists, story_base and
 // clash_parent. The binary's unblock entry (cmd/swarm/unblock.go) runs Unblock and Startable, and
 // its _reader forms open-pr, build-exists and clash-parent (cmd/swarm/reader_unblock.go) run OpenPR,
-// BuildExists and ClashParent for bash's callers.
+// BuildExists and ClashParent for bash's callers. Its _reader form parent-branch
+// (cmd/swarm/reader_open_pr.go) runs ParentBranch for stack_start (bin/lib/build.sh): the PR and
+// branch a stacked story starts on for each parent.
 //
 // The board is read through internal/frontmatter's Reader, its graph through internal/graph, and the
 // stories unblock visits come from internal/unblockscan's Scan, as bash's loop takes them from the
@@ -432,19 +434,28 @@ func (b Board) ClashParent(story string) (string, error) {
 // OpenPR is open_pr <repo-dir> <slug>: the URL of the open PR on story/<slug> in the repo's origin,
 // and true; false when there is none, or git or gh fails or runs past Wait, or gh past Ctx's deadline.
 func (b Board) OpenPR(dir, slug string) (string, bool) {
+	pr, err := b.openPR(dir, slug)
+	return pr, err == nil && pr != ""
+}
+
+// errOpenPR is openPR's error: the git or gh call failed, or ran past its bound.
+var errOpenPR = errors.New("unblock: cannot list the open PR on the story's branch")
+
+// openPR is OpenPR's read: the URL, "" when there is none, or errOpenPR when git or gh fails or runs
+// past Wait, or gh past Ctx's deadline.
+func (b Board) openPR(dir, slug string) (string, error) {
 	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"remote", "get-url", originName}})
 	if err != nil || r.TimedOut || r.Code != 0 {
-		return "", false
+		return "", errOpenPR
 	}
 	url := strings.TrimRight(r.Stdout, "\n")
 	ctx, cancel := context.WithTimeout(b.ctx(), b.Wait)
 	defer cancel()
 	res := b.Host.Run(ctx, "pr", "list", "-R", url, "--head", storyBranch+slug, "--state", "open", "--json", "url", "--jq", prURLFilter)
 	if res.NoStart != nil || res.CutShort || res.Exit != 0 {
-		return "", false
+		return "", errOpenPR
 	}
-	pr := strings.TrimRight(string(res.Stdout), "\n")
-	return pr, pr != ""
+	return strings.TrimRight(string(res.Stdout), "\n"), nil
 }
 
 // BuildExists is build_exists <repo-dir> <slug>: true while a story's build is there, its worktree

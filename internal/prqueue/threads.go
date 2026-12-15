@@ -3,11 +3,13 @@ package prqueue
 // threads.go is the heads pass's read of the PRs' open review-bot threads (internal/review's
 // ThreadsReader): those of each review item whose heads read green (Heads, into .swarm/lead/threads),
 // and those of each open story PR an unmerged: line may name (PRThreads, into
-// .swarm/lead/pr-threads, once the pass has listed the open PRs). The queue's lines read those files
-// with no gh call: a merge: line whose PR has an open thread is held (ReviewLines), and so is an
-// unmerged: line's merge (PRLines).
+// .swarm/lead/pr-threads, once the pass has listed the open PRs). The queue's lines read those files:
+// a merge: line whose PR has an open thread is held (ReviewLines), and so is an unmerged: line's merge
+// (PRLines). A green merge: line about to print reads its PRs' threads again too (threadsLive).
 
 import (
+	"errors"
+	"slices"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -39,7 +41,12 @@ const (
 	threadsNoneOpen   = "no review-bot thread is open"
 	// threadsHeldWhy is a held merge: line's why when the threads file has no why for its PRs.
 	threadsHeldWhy = "an open review-bot thread"
+	// threadsUnreadWhy starts a held merge: line's why for a PR whose threads read failed.
+	threadsUnreadWhy = "review-bot threads not read for "
 )
+
+// errThreadsNoRead is the read's error when there is no read of threads to make.
+var errThreadsNoRead = errors.New("there is no read of review threads")
 
 // ThreadsRead is one PR's read: its head as the read saw it, its open review-bot threads, and the
 // read's error.
@@ -126,21 +133,52 @@ func threadsFile(st iface.Store, path string) map[string]threadsLine {
 	return out
 }
 
-// threadsHeld is a merge: line held for its PRs' open review-bot threads: `merge: <slug> <PR URL>...
-// (held: <why>; exit: <exit>)`, <why> each open PR's from the threads file, joined by "; ".
-func threadsHeld(st iface.Store, path, slug, prs string) string {
-	lines := threadsFile(st, path)
-	var whys []string
+// threadsHeld is a merge: line held for its PRs' review-bot threads, by lines (a pass's reads or the
+// threads file's): `merge: <slug> <PR URL>... (held: <why>; exit: <exit>)`, <why> each open PR's why
+// and each unread one's failed read, joined by "; ", and <exit> the steps for each.
+func threadsHeld(lines map[string]threadsLine, slug, prs string) string {
+	var whys, exits []string
 	for _, u := range reviewWords(prs) {
-		if l := lines[u]; l.state == threadsOpen && l.why != "" {
+		switch l := lines[u]; {
+		case l.state == threadsOpen && l.why != "":
 			whys = append(whys, l.why)
+			if !slices.Contains(exits, threadsExitMerge) {
+				exits = append(exits, threadsExitMerge)
+			}
+		case l.state == threadsUnread:
+			whys = append(whys, threadsUnreadWhy+u+": "+l.why)
+			exits = append(exits, threadsExitUnread+u+threadsExitAfter)
 		}
 	}
-	why := strings.Join(whys, reviewWhySep)
+	why, exit := strings.Join(whys, reviewWhySep), strings.Join(exits, reviewWhySep)
 	if why == "" {
 		why = threadsHeldWhy
 	}
-	return reviewMerge + slug + prs + " (held: " + why + reviewWhySep + "exit: " + threadsExitMerge + ")"
+	if exit == "" {
+		exit = threadsExitMerge
+	}
+	return reviewMerge + slug + prs + " (held: " + why + reviewWhySep + "exit: " + exit + ")"
+}
+
+// threadsLive is a green merge: line, shown, read again just before it first prints, by p: the
+// verdict it rests on is the last heads pass's, up to one heads pass's interval old, and a bot
+// that reviews a PR once _pr-ready marks it ready posts after every read before that (#2140). It is
+// held for an open thread, and for a read that failed, which is no answer (threadsHeld); shown as it
+// is when every PR reads clear.
+func threadsLive(p *threadsPass, slug, prs, shown string) string {
+	if p.of(reviewWords(prs)) == "" {
+		return shown
+	}
+	return threadsHeld(p.got, slug, prs)
+}
+
+// threadsNewPass is a pass of reads through read; with no read, each read fails, so nothing reads
+// as clear.
+func threadsNewPass(read ThreadsRead) *threadsPass {
+	if read == nil {
+		read = func(string) (review.Threads, error) { return review.Threads{}, errThreadsNoRead }
+	}
+	return &threadsPass{read: read, got: map[string]threadsLine{}}
 }
 
 // ThreadCandidates is the URLs of the rows StoryPRRows gives for prs, the heads pass's LEAD_PRS, that

@@ -1,0 +1,655 @@
+# review-pane-closes-after-merge: the PR's own edits of lines main also changed
+pr: https://github.com/redscaresu/swarm-dev/pull/819
+story: review-pane-closes-after-merge
+held: 2026-11-15T16:33:44Z v0.30.1 8 bin/lib/lifecycle.sh: # end it, pinned to this project, and given $$, the swarm.sh process running now. Its output goes to
+expect: pass
+dropped: nothing: the PR's own commits removed or edited these lines, and the merge kept what they did
+events: none
+tip: m7
+head: p9
+commit: m1
+file: b1 bin/lib/lifecycle.sh
+commit: m2 m1
+file: b1 bin/lib/lifecycle.sh
+commit: m3 m2
+file: b1 bin/lib/lifecycle.sh
+commit: m4 m3
+file: b1 bin/lib/lifecycle.sh
+commit: m5 m4
+file: b2 bin/lib/lifecycle.sh
+commit: m6 m5
+file: b2 bin/lib/lifecycle.sh
+commit: m7 m6
+file: b2 bin/lib/lifecycle.sh
+commit: p1 m1
+file: b3 bin/lib/lifecycle.sh
+commit: p2 p1
+file: b4 bin/lib/lifecycle.sh
+commit: p3 p2
+file: b5 bin/lib/lifecycle.sh
+commit: p4 p3 m2
+file: b5 bin/lib/lifecycle.sh
+commit: p5 p4
+file: b6 bin/lib/lifecycle.sh
+commit: p6 p5 m3
+file: b6 bin/lib/lifecycle.sh
+commit: p7 p6 m4
+file: b6 bin/lib/lifecycle.sh
+commit: p8 p7 m5
+file: b7 bin/lib/lifecycle.sh
+commit: p9 p8 m6
+file: b7 bin/lib/lifecycle.sh
+blob: b1 14
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b2 99
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    rec="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2; exit }' "${STATE_DIR}/${file}")"
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    pane_closed "${pane}" "${name}" "${rec}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review or handed_review just retired <name>
+# (herdr's name for review-<slug>) because the command running now (a swarm.sh merge in that pane, or
+# its reconcile; or the swarm.sh review that hands the PR to the user) runs there, once that command
+# has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for this
+# project's agent under the -done name (list_field over one herdr agent list; a list herdr fails
+# to give reads as unknown, never as no agent). Idle, done, or no agent under that name any more: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(list_field "${who}" agent_status <<< "${agents}")"
+        else state="herdr:unknown"; fi
+      fi
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b3 95
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review just retired <name> (herdr's name
+# for review-<slug>) because the command running now (a swarm.sh merge in that pane, or its reconcile)
+# runs there, once that command has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for the agent
+# that <pane> holds under the -done name. Idle, done, or no agent left in the pane: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(SWARM_PANE="${pane}" SWARM_NAME="${who}" json "next(((a.get('agent_status') or 'unknown') for a in d['result']['agents'] if a.get('pane_id') == e['SWARM_PANE'] and a.get('name') == e['SWARM_NAME']), '')" <<< "${agents}" 2>/dev/null || echo unknown)"
+        else state="herdr:unknown"; fi
+      fi
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b4 96
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review just retired <name> (herdr's name
+# for review-<slug>) because the command running now (a swarm.sh merge in that pane, or its reconcile)
+# runs there, once that command has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for this
+# project's agent under the -done name (list_field over one herdr agent list; a list herdr fails
+# to give reads as unknown, never as no agent). Idle, done, or no agent under that name any more: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(list_field "${who}" agent_status <<< "${agents}")"
+        else state="herdr:unknown"; fi
+      fi
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b5 98
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review just retired <name> (herdr's name
+# for review-<slug>) because the command running now (a swarm.sh merge in that pane, or its reconcile)
+# runs there, once that command has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for this
+# project's agent under the -done name (list_field over one herdr agent list; a list herdr fails
+# to give reads as unknown, never as no agent), and prints `read <state>` to its log. Idle, done, or no
+# agent under that name any more: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(list_field "${who}" agent_status <<< "${agents}")"
+        else state="herdr:unknown"; fi
+      fi
+      echo "read ${state}"
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b6 101
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review just retired <name> (herdr's name
+# for review-<slug>) because the command running now (a swarm.sh merge in that pane, or its reconcile)
+# runs there, once that command has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. It runs from
+# PROJECT_DIR, not this command's cwd: a merge run in the story's worktree removes that worktree
+# (clear_build) right after, and from a deleted directory `claude agents` fails, so every poll would
+# read unknown and the pane would never close. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for this
+# project's agent under the -done name (list_field over one herdr agent list; a list herdr fails
+# to give reads as unknown, never as no agent), and prints `read <state>` to its log. Idle, done, or no
+# agent under that name any more: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(list_field "${who}" agent_status <<< "${agents}")"
+        else state="herdr:unknown"; fi
+      fi
+      echo "read ${state}"
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {
+blob: b7 104
+  if [[ "${yes}" != --yes ]]; then echo "(swarm.sh tidy --yes closes them)"; return 0; fi
+  while IFS=$'\t' read -r pane name reason file; do
+    herdr pane close "${pane}" >/dev/null 2>&1 || { echo "could not close ${pane} (${name})"; continue; }
+    rec="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2; exit }' "${STATE_DIR}/${file}")"
+    { awk -v p="${pane}" '$1 != p' "${STATE_DIR}/${file}" > "${STATE_DIR}/${file}.tmp" && mv "${STATE_DIR}/${file}.tmp" "${STATE_DIR}/${file}"; } \
+      || die "tidy: closed ${pane} but could not update ${STATE_DIR}/${file}"
+    [[ -s "${STATE_DIR}/${file}" ]] || rm -f "${STATE_DIR}/${file}"
+    pane_closed "${pane}" "${name}" "${rec}"
+    n=$((n + 1))
+  done <<< "${closable}"
+  echo "closed ${n}"
+}
+
+# CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
+# once the command that retired it has exited, before it leaves the pane open (under 30 minutes, so a
+# stuck agent is not waited on for long). CLOSE_CMD_SECONDS: how long it waits for that command to exit
+# first; a merge's own waits end well inside it. CLOSE_IDLE_POLL: how often it looks, in seconds.
+# CLOSING_DIR holds each waiter's <name>.pid while it runs, and its output, <name>.log.
+CLOSE_IDLE_SECONDS="${SWARM_CLOSE_IDLE_SECONDS:-1200}"
+CLOSE_CMD_SECONDS=1200
+CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
+CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
+
+# close_when_idle <name> <pane> — close <pane>, where merged_review or handed_review just retired <name>
+# (herdr's name for review-<slug>) because the command running now (a swarm.sh merge in that pane, or
+# its reconcile; or the swarm.sh review that hands the PR to the user) runs there, once that command
+# has exited and the agent's turn has ended. Closing the pane now would
+# kill the command. So it starts the waiter, swarm.sh _close-when-idle (close_idle_wait), detached as
+# review_restart starts its run: nohup, in a session of its own (setsid), so closing the pane does not
+# end it, pinned to this project, and given $$, the swarm.sh process running now. It runs from
+# PROJECT_DIR, not this command's cwd: a merge run in the story's worktree removes that worktree
+# (clear_build) right after, and from a deleted directory `claude agents` fails, so every poll would
+# read unknown and the pane would never close. Its output goes to
+# CLOSING_DIR/<name>.log, never to this command's, so the agent's Bash call does not wait on it; its
+# pid goes to CLOSING_DIR/<name>.pid. What it will do is said; a CLOSING_DIR it cannot make is said,
+# and the pane stays open.
+close_when_idle() {
+  mkdir -p "${CLOSING_DIR}" 2>/dev/null \
+    || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; close it with swarm.sh tidy --yes once it is done"; return 0; }
+  SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+  echo "$!" > "${CLOSING_DIR}/$1.pid"
+  echo "$1 closes once this command has exited and its turn has ended; if its turn has not ended ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
+}
+
+# close_idle_wait <name> <pane> <pid> — swarm.sh _close-when-idle, close_when_idle's waiter. Every
+# CLOSE_IDLE_POLL seconds, once <pid> has exited, it reads the tab record's name for <pane>: the -done
+# name retire_agent gave <name>, or it stops with nothing closed (a tidy, a close or a deleted project
+# took the pane first). Then it reads the agent's state: session_state's word for <name>'s session, or, where
+# herdr answers for it (no session, or one Claude Code no longer lists), herdr's status for this
+# project's agent under the -done name (list_field over one herdr agent list; a list herdr fails
+# to give reads as unknown, never as no agent), and prints `read <state>` to its log. Idle, done, or no
+# agent under that name any more: it closes the pane
+# (close_pane, which closes its tab too when the pane was the record's last) and logs
+# `close-when-idle <name> closed (pane <pane>)`. A pane herdr could not close is logged as
+# `close-when-idle <name> left open: ...`. So is one whose agent is still not idle CLOSE_IDLE_SECONDS
+# after <pid> exited, naming its state, or whose <pid> still runs CLOSE_CMD_SECONDS after the waiter
+# started: that pane stays open for tidy --yes. On its way out it removes CLOSING_DIR/<name>.pid while
+# that holds its own pid.
+close_idle_wait() {
+  local name="$1" pane="$2" pid="$3" who state agents end="" cap
+  [[ -n "${name}" && -n "${pane}" && "${pid}" =~ ^[0-9]+$ ]] || die "usage: swarm.sh _close-when-idle <name> <pane> <pid>"
+  cap=$((SECONDS + CLOSE_CMD_SECONDS))
+  while :; do
+    # Nothing is read while <pid> runs: close_when_idle writes the pid file before <pid> can exit.
+    if kill -0 "${pid}" 2>/dev/null; then
+      if (( SECONDS >= cap )); then
+        record_event close-when-idle "${name}" "left open: the command that retired it (pid ${pid}) was still running ${CLOSE_CMD_SECONDS}s later; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    else
+      [[ -n "${end}" ]] || end=$((SECONDS + CLOSE_IDLE_SECONDS))
+      who="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2 }' "${STATE_DIR}"/* 2>/dev/null | sort -u)" || who=""
+      if [[ "${who}" != "${name:0:27}-done" && "${who}" != "${name:0:26}-done"[2-9] ]]; then
+        echo "pane ${pane} is no longer recorded as retired ${name} (its record says '${who}'), so nothing was closed"; break
+      fi
+      state="$(session_state "${name}")"
+      if [[ "${state}" == herdr || "${state}" == gone ]]; then
+        if agents="$(herdr agent list 2>/dev/null)"; then
+          state="herdr:$(list_field "${who}" agent_status <<< "${agents}")"
+        else state="herdr:unknown"; fi
+      fi
+      echo "read ${state}"
+      case "${state}" in
+        idle|herdr:idle|herdr:done|herdr:)
+          CLOSE_PANE_KEPT=""
+          close_pane "${pane}" "${who}" || { echo "pane ${pane} left its tab record while it was closed, so nothing was closed"; break; }
+          if [[ -z "${CLOSE_PANE_KEPT}" ]]; then record_event close-when-idle "${name}" "closed (pane ${pane})"
+          else record_event close-when-idle "${name}" "left open: herdr could not close its pane ${pane}; close it with swarm.sh tidy --yes"; fi
+          break ;;
+      esac
+      if (( SECONDS >= end )); then
+        record_event close-when-idle "${name}" "left open: it was still ${state#herdr:} ${CLOSE_IDLE_SECONDS}s after the command that retired it exited; close its pane ${pane} with swarm.sh tidy --yes once it is done"
+        break
+      fi
+    fi
+    sleep "${CLOSE_IDLE_POLL}"
+  done
+  [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
+}
+
+# init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
+# project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
+init_check() {

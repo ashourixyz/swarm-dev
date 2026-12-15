@@ -49,6 +49,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 - Never merge a PR whose checks are not all green on its head commit: a red head ships a broken main.
 - Merge only with `swarm.sh merge <PR URL>`, run alone: the guard refuses any other merge, and `swarm.sh merge` pins the head and waits for CI on main ([merging](docs/reference-merging.md#merging)).
+- While a base is red or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
   Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
@@ -104,6 +105,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   swarm-dev has no list of those boards: the planner asks the user to name them, and the removal PR quotes the check on each.
   A removed key in `REMOVED_KEYS` still loads for at least one release: it is ignored, with a warning on stderr naming it and its line (`tests/removed_test.sh` pins this).
 - A fix to the swarm's own loop (the conductor, review agent, guard or `wait` commands) ships as a patch release soon after it merges. The lead cuts it through the release arm, never a builder's story PR.
+  Its story carries `loop: true` beside `fix: true`, so `swarm.sh next` names the patch at once, where other fixes wait for `patch_batch` of them; `TestPatchHoldBatch` in `internal/next/patch_hold_test.go` holds it.
   The release moves `prerelease`, so the machine on `swarm-dev@swarm-dev-pre` gets the fix at once.
   Every other machine follows `stable`, which the lead moves when the stage ends.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
@@ -123,7 +125,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. `swarm.sh optimise` suggests a value. [Working on this repository](#working-on-this-repository).
-- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. Under a cap in `~/.swarm/test-cap`, a run of this repo's `make test` waits for the load too. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 - `watch_poll`: how many seconds `swarm.sh watch` waits between polls. A longer wait costs GitHub fewer points an hour, which a board with many conductors needs to stay inside its limit, and a change reaches a conductor later. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
@@ -138,6 +140,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - The model policy: each role has a model and effort. `swarm.sh policy <role>` prints it. Changing it is a code change. [Model and effort](docs/reference-models.md#model-and-effort).
 - `escalate_ladder`: steps a struggling build up to the next model. It costs more only on builds that struggle, and is off by default. [Setting](docs/method.md#configuring-a-project), [the ladder](docs/reference-models.md#the-escalation-ladder).
 - `wake_action_floor`: holds a conductor's `no-checks` watch line, when that reason rarely leads to action, until the repo's median CI time has passed since the PR last changed. Fewer wakes re-read the session. It is off by default, and a line that needs action is never held. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `patch_batch`: how many fixes since the tag name a patch on their own, 1 by default. A higher number cuts fewer patches, and a fix waits longer to reach `prerelease`; a `loop: true` fix still ships at once. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 
 ### Control
 
@@ -184,6 +187,7 @@ Moving work:
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
 - `swarm.sh hold --lead <slug> <why>`: keep a story out of every conductor's start and every step-up until `swarm.sh hold --release <slug>`; a close of its builder then counts no attempt.
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
+- `swarm.sh stable [--after] <tag>`: check a release tag and print the three commands that move `stable` to it, running none; `--after` checks the move ([reference-merging.md](docs/reference-merging.md#commands)).
 
 Records:
 
@@ -236,6 +240,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also lists a folder, and copies a file's mode and times to another
                       the store also removes a tree as rm -rf does, and makes a folder at 0700 and a file at 0600 whatever the umask
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
+                      stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
@@ -339,9 +344,10 @@ So a port PR passes only with no difference, and a PR that changes output on pur
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
 The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
 The job has no push trigger, so main's CI after a merge does not wait for it.
-A stage's exit runs the workflow by hand with `stage=<n>` and `from=<tag>`, the tag stable is on; `from` defaults to `v0.31.2`.
+A stage's exit runs the workflow by hand; with `stage` and `from` left empty it reads both from `scripts/stage-from.txt` (`<n> <tag>`, the tag stable is on), and a typed value wins.
 Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
 It skips each entry whose file the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
+Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
 
 Development rules for anyone, agent or person, working in this repository:
 
@@ -424,11 +430,13 @@ A whole number N lets at most N runs go at once on the machine, whatever their p
 for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
 nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
 skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file in `bin/settings/`.
+Under a cap, a run of this repo's `make test` also waits while the load per core is over `max_load` in the checkout's `.claude/swarm/config`: it checks the load before each try for a slot, prints the load and `max_load` each time either changes, and leaves the seconds the load held it out of `test-waits.tsv`.
 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
 It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
 It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `tests/env_allowlist_test.sh` holds it.
+It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
 into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the

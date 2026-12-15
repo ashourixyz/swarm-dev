@@ -5,7 +5,7 @@ name: Differential run
 # times, head against head (--times 10).
 # No push trigger, so it is no part of main's CI check (bin/lib/merge.sh's ci_gate main reads the
 # workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from the tag its
-# from input names, for the stage's exit.
+# from input names, for the stage's exit; an input left empty is read from scripts/stage-from.txt.
 on:
   pull_request:
     # Not ready_for_review: a draft already ran every job on its head, so marking it ready would run them again.
@@ -15,13 +15,12 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "The stage number <n>, such as 1: the allow lists scripts/allow/stage-1/ through stage-<n>/ apply, from the from tag"
-        required: true
+        description: "The stage number <n>, such as 1: the allow lists scripts/allow/stage-1/ through stage-<n>/ apply, from the from tag. Left empty, scripts/stage-from.txt names it"
+        required: false
         type: string
       from:
-        description: "The tag tree a starts from, such as v0.45.0 (the tag stable is on): an entry that tag already holds is skipped"
+        description: "The tag tree a starts from, such as v0.45.0 (the tag stable is on): an entry that tag already holds is skipped. Left empty, scripts/stage-from.txt names it"
         required: false
-        default: v0.31.2
         type: string
 
 # Least-privilege default: every job only reads the repo.
@@ -143,10 +142,14 @@ jobs:
         env:
           STAGE: ${{ inputs.stage }}
           FROM: ${{ inputs.from }}
+        # scripts/stage-from.sh gives each typed value, else scripts/stage-from.txt's, and fails naming a value that is no stage or tag.
+        # --moved passes a step's read calls that moved onto the foreground since the tag (scripts/allow/README.md).
         run: |
-          [[ "${FROM}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "diff-run: from '${FROM}' is not a tag name such as v0.45.0"; exit 1; }
-          git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${FROM}"
-          bash tests/diff_run.sh --stage "${STAGE}" "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
+          pair="$(bash scripts/stage-from.sh "${STAGE}" "${FROM}")"
+          read -r stage from <<< "${pair}"
+          echo "diff-run: stage ${stage} from ${from}"
+          git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${from}"
+          bash tests/diff_run.sh --stage "${stage}" --moved "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
 
   # The one result: green only when every job above passed (or skipped its steps). Named diff-run, as
   # the single job was, so a required check of that name still reads it.

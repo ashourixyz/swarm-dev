@@ -1,0 +1,176 @@
+package next
+
+// nowait.go is next's no-wait: line: a lead whose wait --lead is gone (a restarted session, a loop
+// that lost it) and that has been quiet a while hears so from next, its one command that still runs.
+// wait --lead rewrites .swarm/lead/seen on each good poll, so seen's mtime is its last poll. A lead
+// turn that runs a long command (a merge waiting on main's CI) has no wait --lead running either, so
+// the quiet counts from the newer of seen's mtime and the newest events.tsv line from the caller's
+// pane: the long command writes its last line when it ends.
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// NoWaitMinutes is how long the lead must be quiet before the line prints: no wait --lead poll and
+// no event from the caller's pane for this many minutes. A running wait --lead polls every 30 s, and
+// a lead turn's long commands (merge, board-pr, conduct) log from its pane, so a gap this long with
+// neither is a lost loop or one long turn of hand work, where the line's exit is the next tick's own.
+const NoWaitMinutes = 15
+
+// NoWaitCommand is what a running wait --lead's ps command line holds, as lead_holder greps for it.
+const NoWaitCommand = "swarm.sh wait --lead"
+
+// The line's words around its age in whole minutes.
+const (
+	noWaitHead = "no-wait: no swarm.sh wait --lead has run for "
+	noWaitTail = " min, exit: swarm.sh wait --lead, in the background"
+)
+
+// events.tsv's columns the rule reads: the time and the pane (append_event's 1st and 4th).
+const (
+	noWaitTimeCol = 0
+	noWaitPaneCol = 3
+	noWaitMinCols = 4
+)
+
+// The tail of events.tsv read first, and how much more each further read takes, while every line
+// read is still inside the quiet window.
+const (
+	noWaitTailFirst  = 64 << 10
+	noWaitTailGrowth = 4
+)
+
+// NoWaitStore is the store NoWait reads: seen's stat, the pid file, events.tsv's tail and the pid's
+// check. iface.Store has each.
+type NoWaitStore interface {
+	Stat(path string) (fs.FileInfo, error)
+	ReadFile(path string) ([]byte, error)
+	ReadTail(path string, n int64) (tail []byte, size int64, err error)
+	Alive(pid int) bool
+}
+
+// NoWaitDeps is what NoWait reads.
+type NoWaitDeps struct {
+	Store NoWaitStore
+	// SeenFile, PidFile and EventsFile are .swarm/lead/seen, .swarm/lead/pid and .swarm/events.tsv.
+	SeenFile, PidFile, EventsFile string
+	// Pane is the caller's HERDR_PANE_ID; "" reads no events, so seen alone counts.
+	Pane string
+	// Now is the time, from internal/clock.
+	Now time.Time
+	// Command is the ps command line of the live process pid (ps -p <pid> -o command=), read under a
+	// bound. NoWait calls it only for a pid the store finds alive.
+	Command func(pid int) (string, error)
+}
+
+// NoWait is the no-wait: line, or "" for none. It prints when no wait --lead runs and both seen's
+// mtime and the caller pane's newest event are NoWaitMinutes or more old; its age is seen's, in whole
+// minutes. With no seen file there is none: that lead never ran wait --lead, and /swarm-dev:swarm starts it. A
+// read that fails (seen's stat, events.tsv, the pid file, ps) gives none and the error, which the
+// caller says once on stderr. events.tsv is read from its end back only as far as the window.
+func NoWait(d NoWaitDeps) (string, error) {
+	info, err := d.Store.Stat(d.SeenFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("no-wait: reading %s: %w", d.SeenFile, err)
+	}
+	window := time.Duration(NoWaitMinutes) * time.Minute
+	cutoff := d.Now.Add(-window)
+	quiet := info.ModTime()
+	if d.Pane != "" {
+		event, err := noWaitPaneEvent(d.Store, d.EventsFile, d.Pane, cutoff)
+		if err != nil {
+			return "", fmt.Errorf("no-wait: reading %s: %w", d.EventsFile, err)
+		}
+		if event.After(quiet) {
+			quiet = event
+		}
+	}
+	if d.Now.Sub(quiet) < window {
+		return "", nil
+	}
+	running, err := noWaitRunning(d)
+	if err != nil || running {
+		return "", err
+	}
+	age := int(d.Now.Sub(info.ModTime()) / time.Minute)
+	return noWaitHead + strconv.Itoa(age) + noWaitTail, nil
+}
+
+// noWaitRunning reports whether the pid file names a live wait --lead: a whole number the store finds
+// alive, whose ps command line holds NoWaitCommand. A missing file or one that holds no pid is none.
+func noWaitRunning(d NoWaitDeps) (bool, error) {
+	b, err := d.Store.ReadFile(d.PidFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("no-wait: reading %s: %w", d.PidFile, err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || pid <= 0 || !d.Store.Alive(pid) {
+		return false, nil
+	}
+	cmd, err := d.Command(pid)
+	if err != nil {
+		return false, fmt.Errorf("no-wait: ps -p %d: %w", pid, err)
+	}
+	return strings.Contains(cmd, NoWaitCommand), nil
+}
+
+// noWaitPaneEvent is the time of the newest events.tsv line from pane at or after cutoff, the zero
+// time for none. It reads the file's tail, newest line first, and stops at the first line older than
+// cutoff; while every line it read is newer and the file holds more, it reads a longer tail. A missing
+// file has none.
+func noWaitPaneEvent(st NoWaitStore, file, pane string, cutoff time.Time) (time.Time, error) {
+	for n := int64(noWaitTailFirst); ; n *= noWaitTailGrowth {
+		tail, size, err := st.ReadTail(file, n)
+		if errors.Is(err, fs.ErrNotExist) {
+			return time.Time{}, nil
+		}
+		if err != nil {
+			return time.Time{}, err
+		}
+		whole := size <= int64(len(tail))
+		if !whole {
+			// The first line may be cut: only lines after its newline are whole.
+			_, tail, _ = bytes.Cut(tail, []byte("\n"))
+		}
+		found, passed := noWaitScan(tail, pane, cutoff)
+		if !found.IsZero() || passed || whole {
+			return found, nil
+		}
+	}
+}
+
+// noWaitScan walks lines from the last: found is the time of the first line from pane at or after
+// cutoff, zero for none, and passed is a line before cutoff reached first. A line with no time it can
+// read is skipped.
+func noWaitScan(tail []byte, pane string, cutoff time.Time) (found time.Time, passed bool) {
+	lines := strings.Split(strings.TrimRight(string(tail), "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		cols := strings.Split(lines[i], "\t")
+		if len(cols) < noWaitMinCols {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, cols[noWaitTimeCol])
+		if err != nil {
+			continue
+		}
+		if t.Before(cutoff) {
+			return time.Time{}, true
+		}
+		if cols[noWaitPaneCol] == pane {
+			return t, false
+		}
+	}
+	return time.Time{}, false
+}

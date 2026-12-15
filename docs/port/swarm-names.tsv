@@ -134,4 +134,4 @@ SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
 SWARM_WAIT_STARTED	seam	bin/lib/agents.sh
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go
-SWARM_WORKFLOW_CACHE	seam	internal/merge/wfcache.go
+SWARM_WORKFLOW_CACHE	setting	bin/swarm.sh internal/merge/wfcache.go

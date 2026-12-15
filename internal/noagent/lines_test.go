@@ -266,6 +266,124 @@ func (f *linesFake) deps(t *testing.T, starts, kinds []string) Deps {
 	}
 }
 
+// linesWorkingPR is the PR every working-agent case's story names.
+const linesWorkingPR = "https://github.com/o/r/pull/7"
+
+// linesWorkingCase is one story in review whose review agent may be at work: its events.tsv rows (each
+// with its fields joined by tabs), the head its review record (.swarm/reviews/<slug>.head) names,
+// herdr's agent list, the panes this project opened, and the lines Lines must print.
+type linesWorkingCase struct {
+	name, slug, head, agents string
+	events, panes            []string
+	want                     string
+}
+
+// linesWorkingFake is a linesFake over a project made from c: the story in review on repo app with
+// linesWorkingPR, its build on record, merge = agent, so the review stories count, and no_review_pr
+// finding linesWorkingPR for an ok start, which names no URL.
+func linesWorkingFake(t *testing.T, c linesWorkingCase) *linesFake {
+	t.Helper()
+	root := t.TempDir()
+	files := map[string]string{
+		"board/stories/" + c.slug + ".md": "---\nstatus: review\nrepo: app\nprs: [" + linesWorkingPR + "]\n---\n\n# " + c.slug + "\n",
+		".swarm/events.tsv":               strings.Join(c.events, "\n") + "\n",
+		"agents.json":                     c.agents,
+	}
+	if c.head != "" {
+		files[".swarm/reviews/"+c.slug+".head"] = c.head + "\n"
+	}
+	for p, body := range files {
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub := []string{"merge agent", "built " + c.slug + " 1", "reviewpr " + c.slug + " " + linesWorkingPR}
+	for _, p := range c.panes {
+		stub = append(stub, "pane "+p)
+	}
+	return &linesFake{root: root, stub: stub}
+}
+
+// linesWorkingRow is an events.tsv row at second s of 2026-12-01T10:00.
+func linesWorkingRow(s int, cmd, slug, outcome string) string {
+	return strings.Join([]string{"2026-12-01T10:00:" + strconv.Itoa(10+s) + "Z", cmd, slug, "-", outcome}, "\t")
+}
+
+// linesWorkingList is herdr's agent list with one agent, name in pane, at work.
+func linesWorkingList(name, pane string) string {
+	return `{"result": {"agents": [{"name": "` + name + `", "pane_id": "` + pane + `", "agent_status": "working"}]}}`
+}
+
+// linesWorkingLine is the no-review: line for slug on linesWorkingPR.
+func linesWorkingLine(slug string) string {
+	return "no-review: " + slug + " " + linesWorkingPR + ", exit: swarm.sh review-agent " + slug + " " + linesWorkingPR +
+		linesFallback + "\n"
+}
+
+// TestLinesWorkingReviewAgent tries the ways a no-review: line could be false while a review agent
+// works on the story. Each case where herdr lists the agent in one of this project's panes wants no
+// line; its control, the same events with the pane gone, wants the line, so the case shows the rule
+// reaches the live check and stops there. If the live check is dropped, or matched on the uncut name,
+// a listed case goes red; if a pane of another project counted as this project's, the other-project
+// case goes red.
+func TestLinesWorkingReviewAgent(t *testing.T) {
+	const s, long = "w1", "status-agents-speed-and-the-long-tail"
+	// The review agent's start was ok and its record names head old1. The PR has moved on since, and
+	// no findings file passes old1.
+	older := []string{
+		linesWorkingRow(1, "story", s, "ok"), linesWorkingRow(2, "close", s, "ok"),
+		linesWorkingRow(3, "review-agent", s, "ok"),
+	}
+	// The conductor closed the review agent and started it again on the same head.
+	restarted := append(slices.Clone(older), linesWorkingRow(4, "close", "review-"+s, "ok"),
+		linesWorkingRow(5, "review-agent", s, "ok"))
+	longRows := []string{
+		linesWorkingRow(1, "story", long, "ok"), linesWorkingRow(2, "close", long, "ok"),
+		linesWorkingRow(3, "review-agent", long, "ok"),
+	}
+	// herdr lists review-<slug> cut at 32 characters, as agent_name named its pane.
+	cut := "review-status-agents-speed-and-t"
+	none := `{"result": {"agents": []}}`
+	cases := []linesWorkingCase{
+		{name: "older-head-listed", slug: s, head: "old1", events: older, agents: linesWorkingList("review-"+s, "p1"),
+			panes: []string{"p1"}, want: ""},
+		{name: "older-head-gone", slug: s, head: "old1", events: older, agents: none, panes: []string{"p1"},
+			want: linesWorkingLine(s)},
+		{name: "restarted-same-head-listed", slug: s, head: "h1", events: restarted,
+			agents: linesWorkingList("review-"+s, "p2"), panes: []string{"p1", "p2"}, want: ""},
+		// herdr's list was read after the close and before the new pane opened. Lines prints the line
+		// from that list; wait --lead's second read of the list (line_holds in bin/lib/lifecycle.sh)
+		// finds the new pane and holds the line back.
+		{name: "restarted-same-head-list-before-start", slug: s, head: "h1", events: restarted, agents: none,
+			panes: []string{"p1"}, want: linesWorkingLine(s)},
+		{name: "cut-name-listed", slug: long, head: "h1", events: longRows, agents: linesWorkingList(cut, "p1"),
+			panes: []string{"p1"}, want: ""},
+		{name: "cut-name-gone", slug: long, head: "h1", events: longRows, agents: none, panes: []string{"p1"},
+			want: linesWorkingLine(long)},
+		// review-w1 works in p9, a pane another project's lead opened, on that project's PR. This
+		// project's own review agent went, so the line is true here.
+		{name: "other-project-listed", slug: s, head: "old1", events: older, agents: linesWorkingList("review-"+s, "p9"),
+			panes: []string{"p1"}, want: linesWorkingLine(s)},
+	}
+	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := linesWorkingFake(t, c)
+			res, err := Lines(f.deps(t, starts, kinds), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := eventsLines(res.Lines); got != c.want {
+				t.Errorf("lines:\n got %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
 // TestLinesMatchBash checks Lines against the bash's recorded run, case by case: its status, its
 // stdout and stderr, and every read it makes, in order. If a rule of no_agent_lines, no_review_line or
 // stories_fm is ported wrong (record ignored, a handed-over story keeping its no-agent: line, a

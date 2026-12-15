@@ -1,7 +1,8 @@
 // Package oldversion finds the agents still running an older plugin than the one installed, for
 // swarm.sh status. herdr's agent list carries no version, but every events.tsv line ends with its
 // writer's version=<v>, and its fourth column is the writer's herdr pane. So an agent's version is the
-// version= of the last line written from its pane.
+// version= of the last line swarm.sh wrote from its pane. A line a hook wrote is left out of it: with two
+// swarm-dev installs enabled, the other install's hooks write from the same pane with their own version.
 //
 // It reads through the store and starts nothing. The binary's _old-version entry
 // (cmd/swarm/old_version.go) is its caller.
@@ -30,6 +31,23 @@ const manifest = "/.claude-plugin/plugin.json"
 // versionField is the key of an events.tsv line's tail field that names its writer's version.
 const versionField = "version"
 
+// The columns of an events.tsv line a hook is told apart by: its command and its target.
+const (
+	commandColumn = 1
+	targetColumn  = 2
+)
+
+// The lines a hook writes, as docs/reference-logs.md gives them: the merge guard's incident, target -
+// and outcome one of guardKinds then its form, and the lead's Stop hook's lead-stop line.
+const (
+	guardCommand    = "incident"
+	guardTarget     = "-"
+	leadStopCommand = "lead-stop"
+)
+
+// guardKinds are the outcome prefixes of the merge guard's incident (hooks/merge-guard.sh's Blocked kinds).
+var guardKinds = []string{"merge-blocked: ", "guard-blocked: "}
+
 // paneColumn is the column of an events.tsv line that holds its writer's herdr pane, after the time,
 // command and target, and before the outcome and its tail.
 const paneColumn = 3
@@ -54,6 +72,9 @@ const digits = "0123456789"
 // exit is the command each line names to move the agent.
 const exit = "swarm.sh upgrade"
 
+// twoInstalls is what a hooks-differ line says after the two versions.
+const twoInstalls = ": more than one swarm-dev install may be enabled (claude plugin list)"
+
 // Input is what Lines reads.
 type Input struct {
 	State  string // STATE_DIR, the tab records of the panes this project opened
@@ -65,14 +86,17 @@ type Input struct {
 }
 
 // Lines is one line per agent on an older version than the installed one, sorted by agent name:
-// `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
+// `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`. After them comes one
+// line for each pair of versions where a counted agent's last hook line is on another version than its
+// last swarm.sh line, sorted: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be
+// enabled (claude plugin list)`. It names no upgrade, which cannot fix it.
 //
 // An agent counts when herdr lists it in a pane this project opened (panes.PaneRecords over State).
 // Its name is herdr's, or the tab record's when herdr gives none. A retired agent (retire_agent's
 // <name>-done) is left out, as swarm.sh upgrade does not move it. So is one whose Claude session has
 // ended (sessions.StateGone, the session agents.tsv records for it, which the Claude list no longer
 // holds): status shows it gone, and upgrade skips it as closed. So is an agent with no events.tsv line from its
-// pane, one whose last line has no version=, and one whose version or the installed one is not a
+// pane but hooks', one whose last swarm.sh line has no version=, and one whose version or the installed one is not a
 // dotted run of numbers: its age is not known, so it is not guessed. A missing events.tsv is no line
 // for any agent.
 //
@@ -103,12 +127,13 @@ func Lines(st iface.Store, in Input) ([]string, error) {
 	if len(records) == 0 {
 		return nil, nil
 	}
-	last, err := lastVersions(st, in.Events, keep)
+	own, hooks, err := lastVersions(st, in.Events, keep)
 	if err != nil {
 		return nil, err
 	}
 	type old struct{ name, version string }
 	var olds []old
+	differ := map[string]bool{}
 	for _, r := range records {
 		a := agents[r.Pane]
 		name := agentName(a, r.Name)
@@ -118,18 +143,26 @@ func Lines(st iface.Store, in Input) ([]string, error) {
 		if retired(name) || gone(st, in, name) {
 			continue
 		}
-		v, found := last[r.Pane]
+		v, found := own[r.Pane]
+		if h := hooks[r.Pane]; found && v != "" && h != "" && h != v {
+			differ["hooks on "+h+", swarm.sh on "+v+twoInstalls] = true
+		}
 		if !found || !older(v, installed) {
 			continue
 		}
 		olds = append(olds, old{name, v})
 	}
 	sort.SliceStable(olds, func(i, j int) bool { return olds[i].name < olds[j].name })
-	out := make([]string, 0, len(olds))
+	out := make([]string, 0, len(olds)+len(differ))
 	for _, o := range olds {
 		out = append(out, "old version: "+o.name+" on "+o.version+" (installed "+installed+"), exit: "+exit)
 	}
-	return out, nil
+	pairs := make([]string, 0, len(differ))
+	for l := range differ {
+		pairs = append(pairs, l)
+	}
+	sort.Strings(pairs)
+	return append(out, pairs...), nil
 }
 
 // listed is herdr's agents keyed by their pane, from the text of its agent list. An entry that is no
@@ -189,24 +222,48 @@ func gone(st iface.Store, in Input, name string) bool {
 }
 
 // lastVersions is the version= of the last events.tsv line written from each pane in keep, "" for a
-// last line with none. A pane with no line has no entry. A missing file is no line.
-func lastVersions(st iface.Store, path string, keep map[string]bool) (map[string]string, error) {
+// last line with none: own over the lines swarm.sh wrote, hooks over the lines a hook wrote (hookLine).
+// A pane with no such line has no entry in that map. A missing file is no line.
+func lastVersions(st iface.Store, path string, keep map[string]bool) (own, hooks map[string]string, err error) {
+	own, hooks = map[string]string{}, map[string]string{}
 	data, err := st.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]string{}, nil
+		return own, hooks, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be read: %w", path, err)
+		return nil, nil, fmt.Errorf("%s could not be read: %w", path, err)
 	}
-	last := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		cols := strings.Split(line, "\t")
 		if len(cols) <= paneColumn || !keep[cols[paneColumn]] {
 			continue
 		}
+		last := own
+		if hookLine(cols) {
+			last = hooks
+		}
 		last[cols[paneColumn]] = eventsoutcome.Fields(cols)[versionField]
 	}
-	return last, nil
+	return own, hooks, nil
+}
+
+// hookLine reports whether the events.tsv line cols, of more than paneColumn columns, is one a hook
+// wrote: a lead-stop line, or an incident on target - whose outcome starts with one of guardKinds.
+// swarm.sh writes incident lines too (record_incident, intervene, codex-review), never in those forms.
+func hookLine(cols []string) bool {
+	if cols[commandColumn] == leadStopCommand {
+		return true
+	}
+	if cols[commandColumn] != guardCommand || cols[targetColumn] != guardTarget {
+		return false
+	}
+	outcome := eventsoutcome.Outcome(cols)
+	for _, k := range guardKinds {
+		if strings.HasPrefix(outcome, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // older reports whether v is a lower version than installed, both dotted runs of numbers compared

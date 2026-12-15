@@ -184,3 +184,136 @@ func TestTidyPanesRefusals(t *testing.T) {
 		}
 	}
 }
+
+// tidyWorld is a project at <root>/proj whose origin board, as the clone last fetched it, holds story
+// on-board alone; agents.tsv and the session logs under <root>/claude/projects; and the frame
+// bin/swarm.sh hands _tidy-panes for it. git reads no config of the user's.
+type tidyWorld struct {
+	root, proj, projects, agentsLog string
+	frame                           []string
+}
+
+func tidyBoardWorld(t *testing.T) tidyWorld {
+	t.Helper()
+	for k, v := range map[string]string{
+		"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+		"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+	} {
+		t.Setenv(k, v)
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := tidyWorld{root: root, proj: filepath.Join(root, "proj"), projects: filepath.Join(root, "claude", "projects")}
+	w.agentsLog = filepath.Join(w.proj, ".swarm", "agents.tsv")
+	for _, d := range []string{filepath.Join(w.proj, "docs", "stories"), filepath.Join(w.projects, "p"), filepath.Dir(w.agentsLog)} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(w.proj, "docs", "stories", "on-board.md"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	baseGit(t, w.proj, "init", "-q", "-b", "main")
+	baseGit(t, w.proj, "add", "docs")
+	baseGit(t, w.proj, "commit", "-q", "-m", "board")
+	baseGit(t, w.proj, "update-ref", "refs/remotes/origin/main", "HEAD")
+	baseGit(t, w.proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	for _, kv := range handoff("", "") {
+		switch k, _, _ := strings.Cut(kv, "="); k {
+		case "SWARMDEV_PROJECT":
+			kv = k + "=" + w.proj
+		case "SWARMDEV_BOARD", "SWARMDEV_CFG_board_dir":
+			kv = k + "=" + filepath.Join(w.proj, "docs")
+		case "SWARMDEV_CLAUDE_PROJECTS":
+			kv = k + "=" + w.projects
+		case "SWARMDEV_AGENTS_LOG":
+			kv = k + "=" + w.agentsLog
+		}
+		w.frame = append(w.frame, kv)
+	}
+	return w
+}
+
+// tidySessionLog writes session sid's log: a background Bash task running command, its launch naming
+// out as its output file ("" for none), then the turn's end.
+func (w tidyWorld) tidySessionLog(t *testing.T, sid, command, out string) {
+	t.Helper()
+	text := "Command running in background with ID: b-" + sid
+	if out != "" {
+		text += ". Output is being written to: " + out + ". You will be notified when it completes"
+	}
+	lines := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u-` + sid + `","name":"Bash","input":{"command":"` +
+		command + `","run_in_background":true}}]}}` + "\n" +
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u-` + sid + `","content":"` + text +
+		`"}]},"toolUseResult":{"backgroundTaskId":"b-` + sid + `"}}` + "\n" +
+		`{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}` + "\n"
+	if err := os.WriteFile(filepath.Join(w.projects, "p", sid+".jsonl"), []byte(lines), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A done or idle agent whose story left the board closes only while its session log shows its turn
+// ended with only swarm.sh waits live. w:2 has only a watch live, and closes. w:3's live merge, w:4's
+// live make test and w:5's missing log each keep the pane, named. w:6's story is on the board, so it
+// is not listed. w:7's agents.tsv session runs a merge, but herdr names another session for its pane,
+// which has only a watch: it closes. w:8's merge writes to a file no process holds, which the real
+// runner reads as ended: it closes. If the guard went, w:3, w:4 and w:5 would close; if a missing log
+// read as between turns, w:5 would; if herdr's session stopped winning over agents.tsv's, w:7 would be
+// kept; if the entry passed no working runner, w:8 would be kept. Each turns the output red.
+func TestTidyPanesLiveTasks(t *testing.T) {
+	w := tidyBoardWorld(t)
+	ended := filepath.Join(w.root, "tasks", "b-s8.output")
+	if err := os.MkdirAll(filepath.Dir(ended), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ended, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	merge := "swarm.sh merge https://github.com/o/r/pull/1"
+	w.tidySessionLog(t, "s2", "swarm.sh watch --epic e", "")
+	w.tidySessionLog(t, "s3", merge, "")
+	w.tidySessionLog(t, "s4", "make test", "")
+	w.tidySessionLog(t, "s6", merge, "")
+	w.tidySessionLog(t, "s7", merge, "")
+	w.tidySessionLog(t, "s7h", "swarm.sh wait-pr --head abc https://github.com/o/r/pull/1", "")
+	w.tidySessionLog(t, "s8", merge, ended)
+	var tsv strings.Builder
+	for _, a := range [][2]string{{"watcher", "s2"}, {"review-merger", "s3"}, {"tester", "s4"}, {"nolog", "s5"},
+		{"on-board", "s6"}, {"review-switched", "s7"}, {"review-ended", "s8"}} {
+		tsv.WriteString("2026-12-14\tcode\t" + a[0] + "\tclaude\topus\thigh\t" + a[1] + "\n")
+	}
+	if err := os.WriteFile(w.agentsLog, []byte(tsv.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	state := tidyState(t, map[string]string{"epic-a": "w:2 watcher\nw:3 review-merger\nw:4 tester\nw:5 nolog\n" +
+		"w:6 on-board\nw:7 review-switched\nw:8 review-ended\n"})
+	wt := filepath.Join(w.root, "proj-wt") + "/"
+	agent := func(pane, name, status, slug, session string) string {
+		s := `{"pane_id":"` + pane + `","name":"` + name + `","agent_status":"` + status + `","cwd":"` + wt + slug + `"`
+		if session != "" {
+			s += `,"agent_session":{"value":"` + session + `"}`
+		}
+		return s + "}"
+	}
+	agents, panes := tidyLists(strings.Join([]string{
+		agent("w:2", "watcher", "done", "watcher", ""), agent("w:3", "review-merger", "idle", "merger", ""),
+		agent("w:4", "tester", "done", "tester", ""), agent("w:5", "nolog", "done", "nolog", ""),
+		agent("w:6", "on-board", "done", "on-board", ""), agent("w:7", "review-switched", "idle", "switched", "s7h"),
+		agent("w:8", "review-ended", "done", "ended", ""),
+	}, ","), "w:2", "w:3", "w:4", "w:5", "w:6", "w:7", "w:8")
+	t.Setenv(envOwn, "w:2 w:3 w:4 w:5 w:6 w:7 w:8")
+	got := runFixture(t, w.frame, agents+stdinListsSep+panes, "_tidy-panes", state, "w:1")
+	left := "done; its story left the board"
+	want := "w:2\twatcher\t" + left + "\tepic-a\n" +
+		"w:3\treview-merger\t" + left + ", but a background swarm.sh merge of its still runs\tepic-a\tkeep\n" +
+		"w:4\ttester\t" + left + ", but a background task of its that is no swarm.sh wait still runs\tepic-a\tkeep\n" +
+		"w:5\tnolog\t" + left + ", but no session log of its could be read, so whether a background task of its still runs is unknown\tepic-a\tkeep\n" +
+		"w:7\treview-switched\t" + left + "\tepic-a\n" +
+		"w:8\treview-ended\t" + left + "\tepic-a\n"
+	if got.code != 0 || got.stdout != want || got.stderr != "" || len(got.writes) != 0 {
+		t.Errorf("_tidy-panes: code %d, stdout\n%s\nstderr %q, writes %v; want 0, stdout\n%s\nno stderr, no writes",
+			got.code, got.stdout, got.stderr, got.writes, want)
+	}
+}

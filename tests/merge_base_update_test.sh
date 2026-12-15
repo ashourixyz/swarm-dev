@@ -78,6 +78,14 @@ merged_in() {
 moved; merge "${URL}"
 merged_in "the base merged in"
 check "the base merged in: update-branch pinned to the head merge read" updated
+# main goes red (its head TIP's lint) while merge waits on the new head's CI: merge reads the base after
+# that wait, under its lock, so the PR is refused. If it read the base only before it merged main in,
+# it would merge over the red.
+moved; checks "${FX}/tip-red" "$(run lint completed failure)"; echo "cp '${FX}/tip-red' '${FX}/${TIP}.checks'" > "${FX}/on-checks.${H3}"
+merge "${URL}"
+is "a base gone red during the wait on the new head: exits 1" 1 "${rc}"
+check "a base gone red during the wait on the new head: names it" said "main is red at ${TIP:0:7}: lint (failure)"
+check "a base gone red during the wait on the new head: no pr merge" not_merged
 # GitHub moves the head a moment after it answers: merge reads it until it does.
 moved; echo 3 > "${FX}/update-lag"; merge "${URL}"
 merged_in "a head that moves on the fourth read"

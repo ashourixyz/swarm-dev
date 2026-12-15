@@ -16,7 +16,17 @@
 # a gh call, and status's own run with an extra gh call that swarm.sh's gh-shim logs. (7) A --stage
 # run skips an entry whose file tree a holds too: of two entries, tree a holding one, the other
 # applies, the held one is neither applied nor red, and the summary's skipped (in tree a): line names
-# it; with tree a holding neither, both apply.
+# it; with tree a holding neither, both apply. (8) compare --stage --moved, on out/ dirs it writes: a
+# step's three read calls moved unbroken onto b's calls:fg pass with a moved: line, and two steps of
+# one label (#2) pass with two; without --moved the same move is red. Each of these is red: the run
+# split, reordered, or moved with a foreground call reordered, an extra or a dropped call, or a changed
+# stdout, stderr, exit or file; a call moved from a's foreground into a step on b; a step's gh pr
+# merge, or a gh api -iXPOST, moved (a not moved: line names it); b keeping a step of the label with
+# one call left; and checks moved behind a's foreground merge, which are not called moved. --moved
+# with --base, with --only or with no --stage exits 2 naming the flag. (9) The same through
+# diff_run.sh on a and b: a read a backgrounded subshell makes on a and the foreground makes on b
+# passes --stage 1 --moved with its moved: line, is red under --base, and --moved with --base, with
+# --only or with no --stage exits 2 naming the flag.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -41,7 +51,7 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 A="${ROOT}/a" B="${ROOT}/b" H="${ROOT}/h"
 for t in "${A}" "${B}" "${H}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/swarm_commands.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
 cat > "${H}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash disable=SC2034
@@ -210,6 +220,119 @@ if grep -qF "allow e2 (#2, stage, stage-1): 1 of 1 hunks applied" "${ROOT}/out" 
   ok "e2 applies too, and the summary says tree a held none"
 else bad "e2 applies too, and the summary says tree a held none" "no e2 allow line, or no 'skipped (in tree a): none' line"; fi
 clear_allow
+
+# (8) compare --stage --moved, on out/ dirs written here for one fixture, mv: W/mv.a/out and W/mv.b/out.
+W="${ROOT}/mv"
+# side <a|b> <fg> [<label> <calls>]... — write that side's out/: stdout out, no stderr, exit 0, one
+# written file holding a, calls:fg the calls <fg> lists, and each step's label on steps and its calls
+# on step.<k>. A list of calls is its lines joined by ';'.
+calls() { [[ -z "$1" ]] || printf '%s\n' "$1" | tr ';' '\n'; }
+side() {
+  local d="${W}/mv.$1/out" k=0
+  rm -rf "${d}"; mkdir -p "${d}"
+  printf 'out\n' > "${d}/stdout"; : > "${d}/stderr"; printf '0\n' > "${d}/exit"
+  printf 'written <root>/f\n==> <root>/f (2 bytes) <==\na\n\n' > "${d}/files"
+  calls "$2" > "${d}/calls:fg"; : > "${d}/steps"; shift 2
+  while [[ $# -gt 0 ]]; do k=$((k + 1)); printf '%s\n' "$1" >> "${d}/steps"; calls "$2" > "${d}/step.${k}"; shift 2; done
+}
+# mv_case <name> <rc> <line> [compare args...] — compare (--stage 1 --moved with no args) exits <rc>
+# and prints a line holding <line>.
+mv_case() {
+  local name="$1" want="$2" line="$3" rc=0; shift 3
+  [[ $# -gt 0 ]] || set -- --stage 1 --moved
+  python3 "${H}/tests/diff_allow.py" compare "${W}/allow" "${W}" "$@" -- mv > "${ROOT}/out" 2>&1 || rc=$?
+  if [[ ${rc} != "${want}" ]]; then bad "${name}" "exit ${rc}, not ${want}"
+  elif ! grep -qF -- "${line}" "${ROOT}/out"; then bad "${name}" "no line '${line}'"
+  else ok "${name}"; fi
+}
+L='[bash <tree>/bin/swarm.sh wait --lead 0] gh pr list -R o/r'
+R1='gh pr list -R o/r' R2='herdr agent list' R3='gh api -X GET repos/o/r/commits/abc/check-runs'
+X='gh repo view o/r' Y='gh api repos/o/r/pulls/7'
+RUN="${R1};${R2};${R3}"
+DIFF_L="DIFF mv calls:${L}"
+side a "${X};${Y}" "${L}" "${RUN}"
+side b "${X};${RUN};${Y}"
+mv_case "a step's three read calls moved unbroken onto b's calls:fg pass" 0 "moved: mv calls:${L} -> calls:fg (3 calls)"
+mv_case "the same move without --moved is red, as on main" 1 "${DIFF_L}" --stage 1
+side a "${X};${Y}" "${L}" "${R1};${R2}" "${L} #2" "${R1};${R3}"
+side b "${X};${R1};${R2};${Y};${R1};${R3}"
+mv_case "two steps of one label, each moved, pass" 0 "moved: mv calls:${L} -> calls:fg (2 calls)"
+if grep -qxF "moved: mv calls:${L} #2 -> calls:fg (2 calls)" "${ROOT}/out"; then ok "the #2 step has its own moved: line"
+else bad "the #2 step has its own moved: line" "no moved: line for ${L} #2"; fi
+side a "${X};${Y}" "${L}" "${RUN}"
+side b "${X};${R1};${Y};${R2};${R3}"
+mv_case "a run split by another foreground call is red" 1 "${DIFF_L}"
+side b "${X};${R2};${R1};${R3};${Y}"
+mv_case "the moved calls reordered are red" 1 "${DIFF_L}"
+side b "${RUN};${Y};${X}"
+mv_case "the move plus another foreground call reordered is red" 1 "DIFF mv calls:fg"
+side b "${X};${RUN};${Y};gh pr view 8"
+mv_case "the move plus an extra call is red" 1 "DIFF mv calls:fg"
+side b "${X};${RUN}"
+mv_case "the move plus a dropped call is red" 1 "DIFF mv calls:fg"
+for s in stdout stderr exit file; do
+  side b "${X};${RUN};${Y}"
+  case "${s}" in
+    stdout) printf 'OUT\n' > "${W}/mv.b/out/stdout" ;;
+    stderr) printf 'warn\n' > "${W}/mv.b/out/stderr" ;;
+    exit) printf '1\n' > "${W}/mv.b/out/exit" ;;
+    file) printf 'written <root>/f\n==> <root>/f (2 bytes) <==\nb\n\n' > "${W}/mv.b/out/files" ;;
+  esac
+  mv_case "the move plus a changed ${s} is red" 1 "DIFF mv ${s}"
+done
+side a "${X};${RUN};${Y}"
+side b "${X};${Y}" "${L}" "${RUN}"
+mv_case "a call moved from a's foreground into a step on b is red" 1 "DIFF mv calls:${L}"
+LM='[bash <tree>/bin/swarm.sh merge 7] gh pr merge 7'
+side a 'gh pr checks 7' "${LM}" 'gh pr merge 7'
+side b 'gh pr merge 7;gh pr checks 7'
+mv_case "a step's gh pr merge moved ahead of a's foreground gh pr checks is red" 1 "DIFF mv calls:${LM}"
+if grep -qxF "not moved: mv calls:${LM}: gh pr merge 7 is not on the read list" "${ROOT}/out"; then ok "a line names the call off the read list"
+else bad "a line names the call off the read list" "no not moved: line naming gh pr merge 7"; fi
+LP='[bash <tree>/bin/swarm.sh merge 7] gh api -iXPOST repos/o/r/merges'
+side a "${X};${Y}" "${LP}" 'gh api -iXPOST repos/o/r/merges'
+side b "${X};gh api -iXPOST repos/o/r/merges;${Y}"
+mv_case "a gh api with -X POST inside a flag cluster is no read" 1 "not moved: mv calls:${LP}: gh api -iXPOST repos/o/r/merges is not on the read list"
+side a "${X};${Y}" "${L}" "${RUN}"
+side b "${X};${RUN};${Y}" "${L}" "${R1}"
+mv_case "b keeping a step of the same label with one call left in it is red" 1 "${DIFF_L}"
+# The write-crossing case: a's checks ran in a child step, its merge on the foreground; b merges first.
+LC='[bash <tree>/bin/swarm.sh wait-pr 7] gh pr checks 7'
+side a 'gh pr merge 7' "${LC}" 'gh pr checks 7'
+side b 'gh pr merge 7;gh pr checks 7'
+mv_case "checks moved behind a foreground merge are not called moved" 1 "DIFF mv calls:${LC}"
+if grep -q '^moved:' "${ROOT}/out"; then bad "the checks step has no moved: line" "a moved: line printed"
+elif grep -qxF "not moved: mv calls:${LC}: on b's calls:fg its run comes after gh pr merge 7, which is not on the read list and may write" "${ROOT}/out"; then
+  ok "the checks step has no moved: line"
+else bad "the checks step has no moved: line" "no not moved: line naming gh pr merge 7"; fi
+# 15 steps of 1 to 15 copies of one read, and b's calls in the wrong order: every subset of them is a
+# place to try (2^15, past FIT_STATES), so the search stops and the fixture stays red with a line saying so.
+# b's calls:fg is the 120 reads of the runs, a's own read, then a's X: the same calls as a's and the
+# runs', so only the search can tell that X comes last.
+mv_args=() mv_run="${R1}" mv_all="${R1}"
+for k in $(seq 1 15); do
+  mv_label="${L}"; [[ ${k} == 1 ]] || mv_label="${L} #${k}"
+  mv_args+=("${mv_label}" "${mv_run}"); mv_all="${mv_all};${mv_run}"; mv_run="${mv_run};${R1}"
+done
+side a "${X};${R1}" "${mv_args[@]}"
+side b "${mv_all};${X}"
+mv_case "a search past its bound passes no move" 1 "not moved: mv calls:${L}: no place for the passed runs on b's calls:fg was found in 20000 tries"
+MV_BAD="diff_allow: --moved goes with --stage alone, never --base or --only"
+mv_case "--moved with --base exits 2 naming the flag" 2 "${MV_BAD}" --base --moved
+mv_case "--moved with --only exits 2 naming the flag" 2 "${MV_BAD}" --stage 1 --only e --moved
+mv_case "--moved with no --stage exits 2 naming the flag" 2 "${MV_BAD}" --moved
+
+# (9) diff_run.sh --moved on a and b: a's backgrounded subshell makes the gh pr list, unwaited, that
+# b's foreground makes, each before the same foreground gh repo view.
+probe '( gh pr list -R o/r 2>/dev/null ) & gh repo view o/r 2>/dev/null; exit 0' 'gh pr list -R o/r 2>/dev/null; gh repo view o/r 2>/dev/null; exit 0'
+expect "diff_run.sh --stage 1 --moved passes the read the foreground now makes" 0 "moved: probe calls:" --stage 1 --moved "${A}" "${B}" probe
+if grep -qE '^moved: probe calls:\[.*\] gh pr list -R o/r -> calls:fg \(1 call\)$' "${ROOT}/out"; then ok "its moved: line names the step and its one call"
+else bad "its moved: line names the step and its one call" "no moved: line for the gh pr list step"; fi
+expect "the same trees under --base with no entry are red" 1 "DIFF probe calls:" --base "${A}" "${B}" probe
+DR_MV_BAD="diff_run: --moved goes with --stage alone, never --base or --only"
+expect "diff_run.sh --base --moved exits 2 naming the flag" 2 "${DR_MV_BAD}" --base --moved "${A}" "${B}" probe
+expect "diff_run.sh --only <slug> --moved exits 2 naming the flag" 2 "${DR_MV_BAD}" --only e --moved "${A}" "${B}" probe
+expect "diff_run.sh --moved with no --stage exits 2 naming the flag" 2 "${DR_MV_BAD}" --moved "${A}" "${B}" probe
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
