@@ -5,7 +5,8 @@
 # merged story, greet-change, whose change (bin/greet says hi, not hello) the tag lacks: a fixture the
 # head adds is green when that entry has a hunk for it, and red (DIFF) with no entry; a fixture the
 # head edits, whose hunk in that entry no longer applies, is red (ALLOW-FAIL), and green once the hunk
-# is edited to match.
+# is edited to match. A fixture the head adds whose swarm.sh command the tag's swarm.sh lacks is on the
+# run's skipped (no such command in tree a) line, and the run is green.
 # (2) The pick, through a stub diff_run.sh that records its calls. A fixture whose file did not change
 # and names no changed helper is neither run nor listed, nor is one whose file names the changed
 # helper only in a comment. These are run and listed: one in an unchanged file that sources a changed
@@ -61,6 +62,16 @@ expect() {
 # default). entry <tree> [<fixture> <from> <to>]... — greet-change's stage-3 entry in <tree>, one
 # stdout hunk per fixture turning <from> into <to>.
 greet() { mkdir -p "$1/bin"; printf 'echo "%s ${1-you}"\n' "$2" > "$1/bin/greet"; }
+# swarm <tree> <command>... — the tree's bin/swarm.sh, a stand-in that tests/swarm_commands.sh reads:
+# an early case with version, and a dispatch arm for each <command>, which says its name.
+swarm() {
+  local t="$1" c; shift
+  mkdir -p "${t}/bin"
+  { printf 'case "${1:-}" in\n  version) echo 1 ;;\nesac\ndispatch() {\n  case "${1:-}" in\n'
+    for c in "$@"; do printf '    %s) echo %s ;;\n' "${c}" "${c}"; done
+    printf '    *) echo "unknown command: ${1:-}" >&2; exit 1 ;;\n  esac\n}\ndispatch "$@"\n'
+  } > "${t}/bin/swarm.sh"
+}
 entry() {
   local t="$1"; shift
   mkdir -p "${t}/scripts/allow/stage-3"
@@ -72,10 +83,12 @@ R="${ROOT}/run"
 T="${R}/tag" S="${R}/since"
 for t in "${T}" "${S}"; do
   mkdir -p "${t}/tests"
-  cp "${REPO}/tests/diff_run.sh" "${REPO}/tests/diff_allow.py" "${t}/tests/"
+  cp "${REPO}/tests/diff_run.sh" "${REPO}/tests/swarm_commands.sh" "${REPO}/tests/diff_allow.py" "${t}/tests/"
 done
 greet "${T}" hello
 greet "${S}" hi
+swarm "${T}" greet
+swarm "${S}" greet wave
 printf 'fx_old_greet() { FX_CMD=(bash "${TREE}/bin/greet"); }\n' > "${S}/tests/diff_fixtures_old.sh"
 entry "${S}" old_greet 'hello you' 'hi you'
 
@@ -89,6 +102,14 @@ expect "an added fixture whose difference a merged entry covers is green" 0 "aga
 rm "${H}/scripts/allow/stage-3/greet-change.md"
 tag_run --stage 3 "${T}" "${H}" "${S}"
 expect "an added fixture with no entry is red" 1 "against ${T}: new_greet" "DIFF new_greet stdout"
+
+# A fixture the head adds whose command the tag lacks: skipped, not compared, and the run green.
+H="${R}/new-command"
+cp -R "${S}" "${H}"
+printf 'fx_wave() { FX_CMD=(bash "${TREE}/bin/swarm.sh" wave); }\n' > "${H}/tests/diff_fixtures_wave.sh"
+tag_run --stage 3 "${T}" "${H}" "${S}"
+expect "an added fixture whose command the tag lacks is skipped, and the run is green" 0 "against ${T}: wave" "skipped (no such command in tree a): wave"
+if grep -q -F "DIFF wave" "${ROOT}/out"; then bad "the skipped fixture is not compared" "a DIFF wave line"; else ok "the skipped fixture is not compared"; fi
 
 # A fixture the head edits, whose older hunk no longer applies: red, then green with the hunk edited.
 H="${R}/edited"

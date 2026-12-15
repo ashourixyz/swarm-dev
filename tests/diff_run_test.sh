@@ -51,7 +51,7 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 A="${ROOT}/a" B="${ROOT}/copies/b"
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/swarm_commands.sh tests/diff_fixtures_*.sh tests/claude_stub.sh tests/fixtures/panes) | tar -C "${t}" -xf -
   cp "${REPO}/tests/merge_fixture.sh" "${t}/tests/"
   # The next-step fixtures build on tests/next_fixture.sh, and their auth fixture reads the login transcript.
   cp "${REPO}/tests/next_fixture.sh" "${t}/tests/"
