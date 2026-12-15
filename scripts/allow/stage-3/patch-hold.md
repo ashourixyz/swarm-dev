@@ -208,6 +208,7 @@ init copies those READMEs into each new project's board, so the three init fixtu
 ## merge_rule_init_rule file:<root>/proj/docs/stories/README.md
 
 ```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
  New behaviour never carries it.
 +
 +`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
@@ -226,6 +227,7 @@ init copies those READMEs into each new project's board, so the three init fixtu
 ## merge_rule_init_origin file:<root>/proj/docs/stories/README.md
 
 ```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
  New behaviour never carries it.
 +
 +`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
@@ -244,6 +246,7 @@ init copies those READMEs into each new project's board, so the three init fixtu
 ## merge_rule_init_none file:<root>/proj/docs/stories/README.md
 
 ```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
  New behaviour never carries it.
 +
 +`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
