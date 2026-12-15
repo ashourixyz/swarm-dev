@@ -160,6 +160,7 @@ The chain:
 
 - `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
+- `swarm.sh lead`: this Claude session takes the board's lead file, or learns it leads already or was superseded.
 - `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
 - `/hld <title>`, `/plan-hld <hld>`, `/epic <title>`, `/plan-epic <epic-slug>`: HLD, epics, one epic, stories.
 - `swarm.sh conduct <epic-slug>|--backlog`: a conductor that starts builds and review agents and ends with the epic's report; it never reviews or merges a PR.

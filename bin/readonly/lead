@@ -1,0 +1,1 @@
+Its own lines only: it appends a row to .swarm/lead/leads.tsv and logs its own events.tsv lead line when the lead moves, so main logs no second line, and none for a call that changes nothing.
