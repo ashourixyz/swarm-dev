@@ -1382,9 +1382,9 @@ A new id in the process of a superseded session is superseded too, at the time t
 Only a claim that moves the lead logs a `lead` line in `events.tsv` (the audit log, [reference-logs.md](reference-logs.md#logs-and-outcomes)).
 
 **`swarm.sh lead --take-back`**
-Take the lead back for this session, even from a session that superseded it: the one command that does.
+Take the lead back for this session, even from a session that superseded it; no other command can.
 Only the user types it, as `! swarm.sh lead --take-back` in the session they want to lead; `/swarm-dev:swarm` and a `/loop` tick never run it.
-The code cannot tell a typed command from one the model runs, so that rule lives in `commands/swarm.md`, not in the code.
+The code cannot tell a typed command from one the model runs, so that rule lives in `commands/swarm.md`.
 It reads the session's start from one `ps` read, appends a `take-back` row unless the session leads already, reads the file again and prints what the replay now says.
 That is `lead: this session took the lead back from session <id> (pid <pid>)`, `lead: this session took the lead` on an empty file, `lead: this session is the lead already`, or the superseded line when another claim landed after its own.
 A take-back that moves the lead logs one `lead` line with outcome `took-back <old id>`, and the session it took the lead from is superseded at the take-back's time, so that session's `/loop` ticks take nothing back.

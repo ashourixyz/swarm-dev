@@ -85,6 +85,7 @@ check "another flag exits with usage" "$(tail -n 1 <<< "${out}") $(grep -c 'usag
 # commands/swarm.md's take-back rule: only the user types it; /swarm-dev:swarm and a /loop tick never run it.
 rule="$(grep -F 'swarm.sh lead --take-back' "${REPO}/commands/swarm.md" || true)"
 check "commands/swarm.md names swarm.sh lead --take-back" "$(grep -c . <<< "${rule}")" "1"
+# shellcheck disable=SC2016  # the backticks are the doc's literal text
 for words in '/swarm-dev:swarm and a `/loop` tick never run' 'only the user types it' '`! swarm.sh lead --take-back`'; do
   check "commands/swarm.md's take-back rule says: ${words}" "$(grep -cF -- "${words}" <<< "${rule}")" "1"
 done
