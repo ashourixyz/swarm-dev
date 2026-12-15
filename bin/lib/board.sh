@@ -663,7 +663,7 @@ plan_pr_open() { binary_run _next-form plan-pr-open "$1"; }
 # the binary's _next-form idle-warned (internal/next's IdleWarned); next reads it in-process.
 idle_warned() { binary_run _next-form idle-warned "$@"; }
 
-# lead_bottleneck <step line> <idle lines> <herdr agent list> — the binary's lead-bottleneck: line
+# lead_bottleneck <step lines> <idle lines> <herdr agent list> — the binary's lead-bottleneck: line
 # (cmd/swarm/lead_bottleneck.go, its rules in internal/leadqueue/bottleneck.go), or nothing: the lead
 # has worked past a limit since the last start or hand-off, nothing is startable and an agent is idle.
 # next and status print it after their idle: lines. Advisory: with no binary it prints nothing, and a

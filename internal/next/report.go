@@ -122,7 +122,7 @@ type ReportDeps struct {
 	Skipped func() string
 	// Idle is idle_lines, given the step's first line.
 	Idle func(step string) []string
-	// Bottleneck is lead_bottleneck, given the step's first line and the idle lines.
+	// Bottleneck is lead_bottleneck, given the step's lines (st.Lines, so its also: lines) and the idle lines.
 	Bottleneck func(step string, idle []string) []string
 	// Store and SeenFile are where Seen keeps the no-agent: lines next named (.swarm/lead/next-seen).
 	Store    iface.StampStore
@@ -193,7 +193,7 @@ func Report(d ReportDeps) error {
 	}
 	first, _, _ := strings.Cut(step, "\n")
 	idle := reportText(d.Idle(first))
-	bottleneck := reportText(d.Bottleneck(first, reportLines(idle)))
+	bottleneck := reportText(d.Bottleneck(reportText(st.Lines), reportLines(idle)))
 	idle = reportJoin(idle, bottleneck)
 	out := step + "\n"
 	if idle != "" {

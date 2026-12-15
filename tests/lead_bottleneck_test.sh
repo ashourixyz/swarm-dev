@@ -4,7 +4,8 @@
 # 1. with the lead busy past the limit since the last start, an idle conductor and nothing startable,
 #    swarm.sh next and swarm.sh status each print the line once;
 # 2. with a builder started in the window, neither prints it;
-# 3. with no lead-stop line (lead_stop = off), the pane that runs next is the lead's, and next prints it.
+# 3. with no lead-stop line (lead_stop = off), the pane that runs next is the lead's, and next prints it;
+# 4. with a release due while the conductor works (the wait's also: release line), neither prints it.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -77,6 +78,27 @@ check "2 with a builder started in the window, status prints nothing" "" "$(run 
 # --- 3: no lead-stop line, as with lead_stop = off: the session's entries alone, 28 minutes of them.
 printf '%s\tstory\ts1\tw:c\tok ~~ version=0.42.0\n' "$(ago 60)" > "${P}/.swarm/events.tsv"
 check "3 with no lead-stop line, next reads the lead from its own pane" "${LINE/worked 30 min/worked 28 min}" "$(run next)"
+
+# --- 4: case 1's files, with a release due: origin/main has a change since the tag v1.2.0-beta, which
+# names no patch or minor, so next asks gh nothing and says a bare release on the wait's also: line.
+printf '%s\tstory\ts1\tw:c\tok ~~ version=0.42.0\n%s\tlead-stop\t-\tw:lead\tallowed ~~ role=lead version=0.42.0\n' \
+  "$(ago 60)" "$(ago 30)" > "${P}/.swarm/events.tsv"
+(
+  cd "${P}" || exit 1
+  git init -q --bare "${ROOT}/origin.git" && git remote set-url origin "${ROOT}/origin.git"
+  g=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false)
+  printf '.swarm/\n.claude/\n' > .git/info/exclude
+  mkdir -p .claude-plugin bin && echo '{"name":"x","version":"1.2.0-beta"}' > .claude-plugin/plugin.json
+  echo "# Stories" > docs/stories/README.md
+  "${g[@]}" add -A && "${g[@]}" commit -q -m init && "${g[@]}" tag v1.2.0-beta
+  echo x > bin/x && "${g[@]}" add -A && "${g[@]}" commit -q -m change
+  git push -q --tags origin HEAD:main && git fetch -q origin && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+)
+nx="$( (cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead bash "${SWARM}" next 2>/dev/null) || true)"
+if grep -q '^also: release' <<< "${nx}"; then echo "ok   4 next's wait step carries an also: release line"
+else echo "FAIL 4 next's wait step carries no also: release line: ${nx}"; fails=$((fails + 1)); fi
+check "4 with a release due on the wait's also: line, next prints nothing" "" "$(run next)"
+check "4 with a release due on the wait's also: line, status prints nothing" "" "$(run status)"
 
 if (( fails > 0 )); then echo "${fails} check(s) failed"; exit 1; fi
 echo "all lead-bottleneck checks passed"

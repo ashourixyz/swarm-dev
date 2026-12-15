@@ -117,7 +117,7 @@ type Deps struct {
 	Next func(noAgent string) string
 	// Idle is idle_warned's idle: lines, given the step (Next's first line). An error prints none.
 	Idle func(step string) (string, error)
-	// Bottleneck is lead_bottleneck's line, given the step, the idle lines and the agent list.
+	// Bottleneck is lead_bottleneck's line, given next's lines, the idle lines and the agent list.
 	Bottleneck func(step, idle, agents string) string
 
 	Out io.Writer // status's stdout
@@ -281,8 +281,8 @@ func (r *reportRun) waiting(agents string) string {
 	return waiting
 }
 
-// nextSection prints the Next section: next's lines, then the idle: lines and the bottleneck line
-// given the step, next's first line.
+// nextSection prints the Next section: next's lines, then the idle: lines given the step, next's first
+// line, and the bottleneck line given next's lines, so it reads the step's also: lines too.
 func (r *reportRun) nextSection(agents, noAgent string) {
 	nx := reportTrim(r.d.Next(noAgent))
 	r.print(reportNext + "\n")
@@ -299,7 +299,7 @@ func (r *reportRun) nextSection(agents, noAgent string) {
 	if idle != "" {
 		r.print(reportIndentLines(idle))
 	}
-	r.print(reportIndentLines(r.d.Bottleneck(step, idle, agents)))
+	r.print(reportIndentLines(r.d.Bottleneck(nx, idle, agents)))
 }
 
 // due is report_due: true while the deadline is ahead. A section due at or past it is named in the

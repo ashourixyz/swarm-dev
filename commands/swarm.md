@@ -207,6 +207,7 @@ Repeat until a step below says stop:
      Stop doing the work yourself.
      Send it down its path in **Where each job goes** below: a one-off change as a one-off story with `fix: true` or its issue linked, an investigation or a light measurement to a `survey` agent started with `swarm.sh agent`.
      The line goes once anything starts.
+     It stays quiet while the step is your own work (`retro`, `release`, `stage`, `hld`, `collect`, `escalated`), or a `wait` carries an `also: retro` or `also: release` line.
 2. Do the step:
    - `fix-main <slug>`: `swarm.sh merge` found CI on the base red on a commit it merged, printed
      `fix-main:` with the failed jobs' FAIL lines, and wrote the one-off story `<slug>` with them. Or
