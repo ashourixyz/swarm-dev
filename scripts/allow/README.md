@@ -212,3 +212,33 @@ It takes a story's PR as merged when the base has the story's entry at the same 
 It also takes it as merged when the story has left the board: the base has no `board/stories/<slug>.md`, though the base's history once had one.
 A story the board never held, such as a fix-main build's, has not left it, so its entry still applies.
 Each skip prints one line on stderr naming the entry and the reason.
+
+### The tag run
+
+The same job also runs the fixtures the PR added or edited against the stage's `from` tag, the one `scripts/stage-from.txt` names:
+
+```bash
+bash scripts/tag-run-pr.sh <base-tree> <head-tree>
+```
+
+It takes `scripts/stage-from.txt`, `scripts/stage-from.sh` and `scripts/tag-run.sh` from the base when the base has them, else from the head, and prints a line naming each copy it took.
+So a PR is never judged by a tag or a pick it changed.
+The job takes `scripts/tag-run-pr.sh` from the base the same way.
+The wrapper checks the tag out by its exact `refs/tags/<tag>` name and runs `scripts/tag-run.sh --stage <n> <tag-tree> <head-tree> <base-tree>`.
+A stage-from line that is not `<n> v<x>.<y>.<z>`, a tag the checkout cannot read and a base tree that is not there each fail the step, naming it.
+
+`scripts/tag-run.sh` picks by file, under `tests/`.
+A fixture is picked when its file changed since the base, or when its file names a changed file by path or uses a function or variable that a changed file defines.
+A file picked that way counts as changed for the next pass, until a pass adds none.
+The script's header gives the whole rule.
+The picked fixtures run as a stage run runs them, with `tests/diff_run.sh --stage <n> --moved <tag-tree> <head-tree> <fixture>...`.
+Every entry the tag lacks applies, the PR's own among them, and each entry the tag holds is skipped.
+A read call moved onto the foreground passes.
+With nothing picked, it prints `tag run: no fixture added or edited since <base-tree>` and passes.
+
+A difference the PR's own change makes is in its own entry already, as its `--base` run needs.
+When a merged story's change made the difference, the PR that the tag run turns red adds hunks for it to that story's entry under `scripts/allow/stage-<n>/`.
+The PR's own entry cannot hold those: its `--base` run applies that entry to a base that already has the change, and the hunk fails there.
+
+A dispatch with the `since` input, a tag such as `v0.47.2`, runs the fixtures added or edited since that tag against the `from` tag, in place of the stage run.
+A `since` that is not a tag name fails the job with a line naming it.

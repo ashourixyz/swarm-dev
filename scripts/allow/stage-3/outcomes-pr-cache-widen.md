@@ -9,11 +9,13 @@ outcomes now keeps a story's PRs in .swarm/outcomes-prs.tsv when the story is of
 So each fixture that runs outcomes, flow or dataset over such a story writes more lines to the cache.
 In outcomes_cache and outcomes_cache_open, the second run takes those stories from the cache and makes fewer `pr list --head` calls.
 In outcomes_cache_bad, the cache cannot be written, so stderr says so for each newly kept story.
+The dataset fixtures' hunks name beta's line as it is since #2122 gave beta a second PR, pull/7, and dataset_gh_down's cache hunk is gone, as neither tree writes the cache there now.
+flow_review_wait, which #2136 added later, keeps gamma and the long-named story too, so it has a hunk here as well; the tag run from v0.47.2 found both (fixture-tag-run).
 
 ## dataset file:<root>/proj/.swarm/outcomes-prs.tsv
 
 ```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
+ beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>,https://github.com/o/r/pull/7 MERGED <time> <time> 0   <time>
 +gamma	2026-11-07/1	https://github.com/o/r/pull/3 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```
@@ -21,7 +23,7 @@ In outcomes_cache_bad, the cache cannot be written, so stderr says so for each n
 ## dataset_cmd_body file:<root>/proj/.swarm/outcomes-prs.tsv
 
 ```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
+ beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>,https://github.com/o/r/pull/7 MERGED <time> <time> 0   <time>
 +gamma	2026-11-07/1	https://github.com/o/r/pull/3 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```
@@ -29,23 +31,15 @@ In outcomes_cache_bad, the cache cannot be written, so stderr says so for each n
 ## dataset_empty_text file:<root>/proj/.swarm/outcomes-prs.tsv
 
 ```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
+ beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>,https://github.com/o/r/pull/7 MERGED <time> <time> 0   <time>
 +delta	2026-11-16/1	https://github.com/o/r/pull/4 MERGED <time> <time> 0 <time>/<time>/FAILURE <time> <time>
-+outcomes-story-with-a-name-past-	2026-11-16/1	
-```
-
-## dataset_gh_down file:<root>/proj/.swarm/outcomes-prs.tsv
-
-```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
-+gamma	2026-11-07/1	https://github.com/o/r/pull/3 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```
 
 ## dataset_kept file:<root>/proj/.swarm/outcomes-prs.tsv
 
 ```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
+ beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>,https://github.com/o/r/pull/7 MERGED <time> <time> 0   <time>
 +gamma	2026-11-07/1	https://github.com/o/r/pull/3 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```
@@ -53,7 +47,7 @@ In outcomes_cache_bad, the cache cannot be written, so stderr says so for each n
 ## dataset_skips file:<root>/proj/.swarm/outcomes-prs.tsv
 
 ```diff
- beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
+ beta	2026-11-04/2	https://github.com/o/r/pull/2 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>,https://github.com/o/r/pull/7 MERGED <time> <time> 0   <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```
 
@@ -341,5 +335,13 @@ In outcomes_cache_bad, the cache cannot be written, so stderr says so for each n
 
 ```diff
 ^
++outcomes-story-with-a-name-past-	2026-11-16/1	
+```
+
+## flow_review_wait file:<root>/proj/.swarm/outcomes-prs.tsv
+
+```diff
+ alpha	2026-11-02/1	https://github.com/o/r/pull/1 MERGED <time> <time> 1 <time>/<time>/SUCCESS;<time>//SUCCESS <time>;<time> <time>
++gamma	2026-11-07/1	https://github.com/o/r/pull/3 MERGED <time> <time> 0 <time>/<time>/SUCCESS <time> <time>
 +outcomes-story-with-a-name-past-	2026-11-16/1	
 ```

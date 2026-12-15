@@ -6,6 +6,8 @@ name: Differential run
 # No push trigger, so it is no part of main's CI check (bin/lib/merge.sh's ci_gate main reads the
 # workflows whose `on: push` covers main). A dispatch runs one stage's allow lists from the tag its
 # from input names, for the stage's exit; an input left empty is read from scripts/stage-from.txt.
+# On a PR, the fixtures it added or edited also run against that tag (scripts/tag-run-pr.sh), and a
+# dispatch with since set runs those added or edited since the since tag in place of the stage run.
 on:
   pull_request:
     # Not ready_for_review: a draft already ran every job on its head, so marking it ready would run them again.
@@ -20,6 +22,10 @@ on:
         type: string
       from:
         description: "The tag tree a starts from, such as v0.45.0 (the tag stable is on): an entry that tag already holds is skipped. Left empty, scripts/stage-from.txt names it"
+        required: false
+        type: string
+      since:
+        description: "A tag such as v0.47.2: run only the fixtures added or edited since it, against the from tag (scripts/tag-run.sh), in place of the stage run. Left empty, the stage run runs"
         required: false
         type: string
 
@@ -99,7 +105,8 @@ jobs:
           while IFS= read -r b; do [[ -z "${b}" ]] || args+=(--branch "${b}"); done <<< "${branches}"
           bash tests/diff_run.sh --base "${args[@]}" "${RUNNER_TEMP}/base" "${GITHUB_WORKSPACE}"
 
-  # The merge fixtures ten times, head against head, and a dispatch's one stage: not sharded.
+  # The merge fixtures ten times, head against head, a PR's tag run, and a dispatch's one stage or
+  # tag run: not sharded.
   diff-run-repeat:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -137,8 +144,28 @@ jobs:
           [[ ${#names[@]} -gt 0 ]] || { echo "tests/diff_fixtures_merge.sh defines no fx_ fixture" >&2; exit 1; }
           git worktree add --detach "${RUNNER_TEMP}/head" HEAD
           bash tests/diff_run.sh --times 10 "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}/head" "${names[@]}"
+      - name: Check the base out beside the checkout
+        if: steps.gate.outputs.board_only != 'true' && github.event_name == 'pull_request'
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_REF: ${{ github.base_ref }}
+        # diff-run-shard's base step for a PR: the base is where the checkout meets the base branch.
+        run: |
+          [[ "${PR_BASE_REF}" =~ ^[A-Za-z0-9._/-]+$ && "${PR_BASE_REF}" != -* ]] || { echo "diff-run: the base branch '${PR_BASE_REF}' is not a ref name"; exit 1; }
+          base="$(git merge-base HEAD "refs/remotes/origin/${PR_BASE_REF}")" \
+            || { echo "diff-run: the checkout has no merge-base with origin/${PR_BASE_REF}, so there is no base to compare with"; exit 1; }
+          git worktree add --detach "${RUNNER_TEMP}/base" "${base}"
+          echo "base: $(git -C "${RUNNER_TEMP}/base" log -1 --format='%h %s') (the event's base: ${EVENT_BASE:0:7})"
+      - name: Run the fixtures the PR added or edited against the from tag
+        if: steps.gate.outputs.board_only != 'true' && github.event_name == 'pull_request'
+        # The base's copy when it has one, as the gate takes board-only.sh: a PR is never judged by a tag run it changed.
+        run: |
+          pr="${RUNNER_TEMP}/base/scripts/tag-run-pr.sh"
+          if [[ -f "${pr}" ]]; then echo "diff-run: the base's scripts/tag-run-pr.sh"
+          else pr=scripts/tag-run-pr.sh; echo "diff-run: the head's scripts/tag-run-pr.sh, as the base has none"; fi
+          bash "${pr}" "${RUNNER_TEMP}/base" "${GITHUB_WORKSPACE}"
       - name: Run one stage's allow lists from the from tag
-        if: steps.gate.outputs.board_only != 'true' && github.event_name == 'workflow_dispatch'
+        if: steps.gate.outputs.board_only != 'true' && github.event_name == 'workflow_dispatch' && inputs.since == ''
         env:
           STAGE: ${{ inputs.stage }}
           FROM: ${{ inputs.from }}
@@ -150,6 +177,20 @@ jobs:
           echo "diff-run: stage ${stage} from ${from}"
           git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${from}"
           bash tests/diff_run.sh --stage "${stage}" --moved "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
+      - name: Run the fixtures added or edited since the since tag against the from tag
+        if: steps.gate.outputs.board_only != 'true' && github.event_name == 'workflow_dispatch' && inputs.since != ''
+        env:
+          STAGE: ${{ inputs.stage }}
+          FROM: ${{ inputs.from }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          [[ "${SINCE}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "diff-run: since '${SINCE}' is not a tag name such as v0.47.2"; exit 1; }
+          pair="$(bash scripts/stage-from.sh "${STAGE}" "${FROM}")"
+          read -r stage from <<< "${pair}"
+          echo "diff-run: the tag run, stage ${stage} from ${from}, of the fixtures added or edited since ${SINCE}"
+          git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${from}"
+          git worktree add --detach "${RUNNER_TEMP}/since" "refs/tags/${SINCE}"
+          bash scripts/tag-run.sh --stage "${stage}" "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}/since"
 
   # The one result: green only when every job above passed (or skipped its steps). Named diff-run, as
   # the single job was, so a required check of that name still reads it.
