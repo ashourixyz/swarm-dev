@@ -2,7 +2,7 @@
 # diff-run-branches.sh — the head branches whose allow-list entries the diff-run workflow's
 # `tests/diff_run.sh --base` applies, one a line, each passed to it as --branch.
 # A pull_request run has the PR's own head branch (HEAD_REF). For a story/<slug> branch it also has
-# the branch of each parent up its depends_on chain whose changes the head holds, so a PR stacked
+# the branch of each parent up its depends_on and stacked_on chain whose changes the head holds, so a PR stacked
 # on an unmerged parent passes on the parent's allowed differences: see stacked_parents.
 # A merge_group run has one per PR in the group, since the group's head holds them all: the entries
 # of BASE_REF's merge queue, by position, up to and including the one whose head commit is HEAD_SHA,
@@ -99,7 +99,8 @@ merged_why() {
   [[ -z "${gone}" ]] || echo "story $1 has left the board: the base ${BASE_SHA} has no ${STORIES}/$1.md, which ${gone} removed"
 }
 
-# parents_of <slug> — the slugs story <slug>'s depends_on names, one a line. It reads the base's
+# parents_of <slug> — the slugs story <slug>'s depends_on and stacked_on name, one a line: stack_on_clash
+# stacks a story through stacked_on with no depends_on line. It reads the base's
 # board/stories/<slug>.md, or this checkout's when the base has none (a story PR deletes its own file).
 parents_of() {
   local text="" line p
@@ -109,9 +110,9 @@ parents_of() {
   elif [[ -f "${ROOT}/${STORIES}/$1.md" ]]; then
     text="$(cat "${ROOT}/${STORIES}/$1.md")"
   fi
-  # The depends_on line of the front matter, the lines between the first two "---".
-  line="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^depends_on:/ { sub(/^depends_on:/, ""); print; exit }' <<< "${text}")"
-  line="${line%%#*}"
+  # The depends_on and stacked_on lines of the front matter, the lines between the first two "---",
+  # each without its comment.
+  line="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 && /^(depends_on|stacked_on):/ { sub(/^[a-z_]+:/, ""); sub(/#.*/, ""); print }' <<< "${text}")"
   line="${line//[][,\"\']/ }"
   for p in ${line}; do
     [[ "${p}" =~ ^[a-z0-9][a-z0-9-]*$ && "${p}" != "$1" ]] && printf '%s\n' "${p}"
@@ -126,7 +127,7 @@ with_child() {
 }
 
 # stacked_parents <slug> — the branch of each parent of story <slug> whose changes the head holds, one
-# a line. A parent is a story its depends_on names, or one a parent's depends_on names, and so on up
+# a line. A parent is a story its depends_on or stacked_on names, or one a parent's names, and so on up
 # the chain, each read once: a child stacked on p, itself stacked on g, holds g's changes too. A parent
 # is printed when this checkout has its allow entry and HEAD contains its branch's head on origin. A
 # parent's PR that has merged is left out by the loop below, as any story's is. Each parent gets one
