@@ -71,6 +71,7 @@ The stall rule skips those lines, because none is a sign of life.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
 - `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board` or `--lead`, or before it knows the item):
   a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a field);
+  a hold for a review the repo requires ends in `hold=review` (§ Merging);
   each merge of the base into the PR's branch is one `merge base-merged <new head> from <old head>` line, before the `merge ok` or the refusal that follows it, or `merge merged elsewhere` when the PR merged during the wait, by another `swarm.sh merge` or by hand (§ Merging);
   a merge of the base that `merge` made itself, keeping both sides of a list-file conflict, has a `merge base-resolved <new head>` line just before its `base-merged` line;
   a `--lead` PR gets one `merge lead PR: no story or epic lists <PR URL>, so it merges as the lead's own` line, with no field, before its holds' lines and `merge ok`;
@@ -574,10 +575,10 @@ names); or `none conflicted`, or `none read` when it read no merge-in.
 
 The `merges` section reads `events.tsv` alone. Its first table, `day finished`, gives the stories
 finished per local day: a `finish` line with outcome `ok`, or a `reconcile` line whose outcome starts
-`ok (finished`. Each slug counts once, on the day of its newest such line. After a blank line comes `day dropped_lines protected money unmarked`: the `merge` lines
+`ok (finished`. Each slug counts once, on the day of its newest such line. After a blank line comes `day dropped_lines protected money review unmarked`: the `merge` lines
 whose outcome starts `held:`, per local day, counted by their `hold=` field (§ Logs and outcomes). A
 held line with no field, written before `merge` passed one, counts under `unmarked`, as does one with a
-kind the section does not know. So a 0 in the other three means none of that kind was held. A day with
+kind the section does not know. So a 0 in the other four means none of that kind was held. A day with
 no held line has no row. `--epic` does not narrow either table.
 
 The `gh_calls` section shows how the swarm spends GitHub's two hourly budgets (5000 GraphQL points

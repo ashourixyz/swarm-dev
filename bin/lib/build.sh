@@ -83,7 +83,8 @@ base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-mai
 # still reviews or once the head has passed; it is never in the loop otherwise: two in it would send
 # findings and count rounds twice. A review agent's stop note hands the story back: on head moved: it
 # starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on its
-# own wait on the builder. A second worktree refusal on one head with no base-merged line has the
+# own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on as a
+# stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
 # builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes.
 # A PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report
 # as not reviewed.
@@ -129,6 +130,8 @@ agent (but the one wait the stop note below names), read a review file, triage, 
 merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
 count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
 \`finish:\` line.
+A note that says \`review-<slug> passed on <sha>: held: ...\` is a pass \`swarm.sh merge\` held
+for the user: act on that \`held:\` line as on a stop note's (below).
 A note in your inbox that says \`review-<slug> stopped on <sha>: <why>\` is a review agent that
 stopped before a pass, and the story is yours again. A why that starts \`head moved:\` names a head
 that review agent never reviewed: start the review agent again on the PR at once, as above (on
@@ -1730,10 +1733,13 @@ follow_moved() {
 # red: or conflict:), or a moved base merge refuses on, has the agent nudge the builder (pull the branch
 # first; a base to merge in comes with the binary's push line) and stop; its push is a new head, which the conductor gives a new agent the same way. Any other
 # refusal or failure (a dequeue, an unconfirmed merge, a red or timed-out base after it) sends the
-# conductor the same stop note a stop before a pass sends, so the PR keeps an owner.
+# conductor the same stop note a stop before a pass sends, so the PR keeps an owner. A held: refusal of
+# merge's (the user merges the PR) writes no stop note, as the round passed: the agent tells the
+# conductor review-<slug> passed on <head>: <that line>, from <findings file> with .held.md for .md, so
+# it closes the builder, and wait --lead prints no stopped: line for it.
 # <swarm.sh> is the brief's swarm.sh with SWARM_PROJECT, as every call in it.
 review_handoff() {
-  local merge next nudge="${3%.md}.nudge.md" stop="${3%.md}.stop.md" cond aside
+  local merge next nudge="${3%.md}.nudge.md" stop="${3%.md}.stop.md" held="${3%.md}.held.md" cond aside
   cond="$(story_conductor "$1")"
   # The move of a refused pass, each path quoted for the shell as the brief's swarm.sh is: bare, a
   # project path with a space would split it, and the pass would stay to be read as a finished review.
@@ -1802,8 +1808,10 @@ refuses with \`marked ready for review:\` (the PR was still a draft, and merge m
 wait-pr command that line names, on the head it names (a head merge took as adding only merges of
 the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
 of the other refusals below.
-When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the
-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
+When merge refuses with \`held:\`, the user merges the PR: the review is the handoff, and your round
+ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
+conductor, so it closes the builder: write ${held} with the Write tool holding one line,
+\`review-$1 passed on $4: <that held: line>\`, and run \`$5 tell ${cond} note ${held}\`.
 Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
 reply with ${3}, what the last command printed, and the PR body's \`codex skipped: <why>\` line when
 it has one, then stop. On any other refusal or failure (a merge \`dequeued\` or \`unconfirmed\`, CI on the base red

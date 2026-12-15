@@ -325,8 +325,10 @@ check "the brief has no sentence that has the review agent read the diff itself,
 # A dequeue, an unconfirmed merge or a red base after the merge used to reach the conductor's wait on
 # the review; with no such wait, the stop note is their only way to an owner. If the handoff drops it,
 # the PR sits with nobody on it, and this goes red.
-check "the handoff sends the conductor the stop note after a base-merged nudge and on a merge hold" "yes|yes" \
-  "$(has "Then send the conductor the stop note, as for any other refusal below, naming that line, and stop:" "${flat}")|$(has "When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the conductor the stop note, as for any other refusal below, naming that line, so it closes the builder." "${flat}")"
+# A merge hold comes after a pass, so it sends no stop note, but a passed on note: the conductor still
+# closes the builder. If the handoff sends the stop note on it again, this goes red.
+check "the handoff sends the conductor the stop note after a base-merged nudge, and a passed on note on a merge hold" "yes|yes" \
+  "$(has "Then send the conductor the stop note, as for any other refusal below, naming that line, and stop:" "${flat}")|$(has "When merge refuses with \`held:\`, the user merges the PR: the review is the handoff, and your round ends as passed, so write no stop note" "${flat}")"
 # GitHub's request to merge the base in failed with no conflict known: merge brings the base in on its
 # next run, so the agent runs it once more and nudges nobody. If the handoff sent the builder to merge
 # the base in instead, each such blip would cost a merge-in and a CI run, and this goes red.
