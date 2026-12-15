@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # swarm_commands.sh — the one reader of the command names bin/swarm.sh runs, for the tests that check a
-# name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh. Only they
+# name against them: doc_check_test.sh, skill_test.sh, port_names_test.sh and events_test.sh; and for
+# tests/diff_run.sh, whose stage run skips the compare of a fixture whose command tree a lacks. Only they
 # source it. A test takes the reach of each helper it names (tests/port_tests_list_test.sh), so this
 # reader in tests/test_helpers.sh, which every test sources, would give every test text reach.
 

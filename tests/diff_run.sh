@@ -21,7 +21,8 @@
 #                      (<a|b>.<n> for run <n> past the first)
 #   --stage <n>        apply the allow lists scripts/allow/stage-1/ through stage-<n>/ to a's streams
 #                      first, so only a difference no entry's hunk covers is red; without --only, an
-#                      entry whose file <tree-a> holds too is a change a has already, so it is skipped
+#                      entry whose file <tree-a> holds too is a change a has already, so it is skipped,
+#                      and so is the compare of a fixture whose command <tree-a> lacks (below)
 #   --only <slug>      apply that one story's entry alone (from any stage, or up to --stage's), to
 #                      check it against the story's own merge commit
 #   --base             tree-a is a PR's base and tree-b its head: apply only the entries of the stories
@@ -161,12 +162,23 @@
 # list of written and deleted paths, and file:<path> one written file's content. scripts/allow/README.md
 # gives the entry format; a malformed entry stops the run before any fixture, with exit 2.
 # --base has it compare them too, with the entries of the stories --branch names.
+#
+# The missing-command skip: a stage run (--stage without --only) starts from a tag, which may lack a
+# command a fixture runs. Both trees build and run each fixture as ever; then tree b's FX_CMD, as its
+# build left it, decides. Its compare is skipped only when a word is <tree>/bin/swarm.sh and the word
+# right after it is a command tree b's swarm.sh has and tree a's lacks, or a word is <tree>/<path> and
+# that path exists in tree b and not in tree a. Every other shape is compared: a number, a path or
+# nothing after swarm.sh, a command inside a bash -c string, a path neither tree has or both have.
+# The two command lists come from tests/swarm_commands.sh, read once for each tree before any fixture
+# runs; a failed read on either exits 2. A BUILD-FAIL is never skipped. A skipped fixture prints none
+# of its runs' lines and is never red. The run names the skipped fixtures on one line,
+# `skipped (no such command in tree a): <fixture> ...`, or `skipped (no such command in tree a): none`.
 # It compares each tree's first run; with --times, each repeat is still compared with its tree's
 # first run by diff_run.sh itself. Each background step goes to it as two streams, steps (the
 # labels, sorted) and step.<k> (the calls of the k-th), which it reads as the stream calls:<label>,
 # the step's name here, so an entry's ## heading can name one.
 #
-# Exit 0 when every fixture's streams are the same, 1 when any differ (DIFF <fixture> <stream> and a
+# Exit 0 when every fixture's streams are the same or skipped, 1 when any differ (DIFF <fixture> <stream> and a
 # diff for each), a process outlived the bound (STUCK <fixture> ...), or a group passed --max-procs
 # (RUNAWAY <fixture> ...) or --timeout (TIMEOUT <fixture> ...), and 2 on a bad argument or a
 # fixture that fails to build on either tree (BUILD-FAIL <fixture> ... and its output).
@@ -190,8 +202,10 @@ PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJ
 # A git checkout's tree, as the diff-run job runs, builds its own from its tree, so it gets none.
 PASS_BIN=SWARMDEV_BIN
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=tests/swarm_commands.sh
+source "${HERE}/swarm_commands.sh"
 
-usage() { sed -n '6,35p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "diff_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -265,6 +279,13 @@ elif [[ ${#BRANCHES[@]} -gt 0 ]]; then bad "--branch goes with --base"; fi
 [[ -z "${DRAFT}" ]] || allow+=(--draft)
 # A stage run starts from a tag that may hold some of the entries: their changes are in a already.
 [[ -z "${STAGE}" || -n "${ONLY}" ]] || allow+=(--tree-a "${TREE_A}")
+# A stage run's tag may lack a command a fixture runs, too (the missing-command skip, above).
+SKIP_MISSING="" CMDS_A="" CMDS_B=""
+if [[ -n "${STAGE}" && -z "${ONLY}" ]]; then
+  SKIP_MISSING=1
+  CMDS_A="$(swarm_commands "${TREE_A}")" || { echo "diff_run: the commands of tree a, ${TREE_A}, cannot be read, so the stage run cannot tell which it lacks" >&2; exit 2; }
+  CMDS_B="$(swarm_commands "${TREE_B}")" || { echo "diff_run: the commands of tree b, ${TREE_B}, cannot be read, so the stage run cannot tell which tree a lacks" >&2; exit 2; }
+fi
 
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # marked <mark> — the pid of each process whose environment holds DIFF_RUN_MARK=<mark>, a run's
@@ -938,10 +959,27 @@ compare() {
   return "${red}"
 }
 
+# listed <list> <name> — whether <name> is a line of <list>.
+listed() { [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]; }
+
+# only_in_b <fixture> — whether tree b's FX_CMD for <fixture> runs a command or a path that tree b has
+# and tree a lacks, by the two shapes of the missing-command skip (the header).
+only_in_b() {
+  local w prev="" FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS
+  # shellcheck source=/dev/null # build's declare -p
+  source "${WORK}/$1.b.1/meta/vars"
+  for w in "${FX_CMD[@]}"; do
+    if [[ "${prev}" == "${TREE_B}/bin/swarm.sh" ]] && listed "${CMDS_B}" "${w}" && ! listed "${CMDS_A}" "${w}"; then return 0; fi
+    if [[ "${w}" == "${TREE_B}/"?* && -e "${w}" && ! -e "${TREE_A}/${w#"${TREE_B}/"}" ]]; then return 0; fi
+    prev="${w}"
+  done
+  return 1
+}
+
 echo "a: ${TREE_A}"
 echo "b: ${TREE_B}"
 status=0
-ran=() reds=()
+ran=() reds=() skipped=()
 for fx in "${names[@]}"; do
   red="" broken=""
   # The two runs go side by side, each with its own root; their lines come out a's first.
@@ -951,10 +989,12 @@ for fx in "${names[@]}"; do
     for side in a b; do
       rc=0; wait "$(cat "${WORK}/${fx}.${side}.${n}.pid")" || rc=$?
       rm -f "${WORK}/${fx}.${side}.${n}.pid"
-      cat "${WORK}/${fx}.${side}.${n}.log"
       case "${rc}" in 0) ;; 2) broken=1 ;; *) red=1 ;; esac
     done
   done
+  # A skipped fixture prints none of its runs' lines, as tree a's run of a command it lacks is red.
+  if [[ -z "${broken}" && -n "${SKIP_MISSING}" ]] && only_in_b "${fx}"; then skipped+=("${fx}"); continue; fi
+  for ((n = 1; n <= TIMES; n++)); do for side in a b; do cat "${WORK}/${fx}.${side}.${n}.log"; done; done
   if [[ -n "${broken}" ]]; then status=2; continue; fi
   if [[ ${#allow[@]} -gt 0 ]]; then
     # diff_allow.py compares <fixture>.a/out/ with <fixture>.b/out/: each tree's first run.
@@ -975,6 +1015,7 @@ for fx in "${names[@]}"; do
   fi
   if [[ -n "${red}" ]]; then [[ ${status} -eq 2 ]] || status=1; else echo "same ${fx}"; fi
 done
+[[ -z "${SKIP_MISSING}" ]] || echo "skipped (no such command in tree a): ${skipped[*]:-none}"
 if [[ ${#ran[@]} -gt 0 ]]; then
   rc=0
   python3 "${HERE}/diff_allow.py" compare "${ALLOW_DIR}" "${WORK}" "${allow[@]}" ${reds[@]+"${reds[@]}"} -- "${ran[@]}" || rc=$?
