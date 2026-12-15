@@ -522,6 +522,7 @@ Repeat until a step below says stop:
      epic's conductor wrote its report and stopped, but `<n>` of its stories are still an agent's:
      ready, blocked on an agent's story, or in review with a review agent still to act.
      A story under `swarm.sh hold --lead` is not counted, so an epic whose only stories are held gets no line.
+     Nor is a story blocked on an epic whose open stories are all the lead's.
      For the backlog the line is `reported: backlog (...)` and the exit is `swarm.sh conduct --backlog`.
      When `next` offers its collect step for that conductor, do that step first: the exit retires
      the conductor and deletes its report, so the collect would never run. Then read the report.
