@@ -51,10 +51,15 @@ func init() {
 // says of the repo's CI and, when a tidy is overdue, what swarm.sh tidy lists, and prints each finding optimise.Findings gives, numbered, worst first,
 // then a skipped: line for each read that failed. It writes nothing. With --file <n>[,<n>...] it also writes the findings of those numbers as later
 // stories in one board PR, through swarm.sh board-pr; a finding with no fix cannot be filed.
+// Once the arguments parse, it reads GitHub's budget through host (reportBudget) before any other
+// read, and exits optFailed when a budget is under half or cannot be read.
 func optimiseCmd(c *call, host iface.CodeHost, repo iface.Repo) int {
 	picks, err := optPicks(c.args)
 	if err != nil {
 		return c.die(exitUsage, err.Error()+"\n"+optUsage)
+	}
+	if code, refused := reportBudget(c, host, "optimise", optFailed); refused {
+		return code
 	}
 	now := clock.Real()
 	var skipped []string

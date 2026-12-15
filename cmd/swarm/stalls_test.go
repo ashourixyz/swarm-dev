@@ -145,3 +145,38 @@ func TestStallsSlowCheckoutHidesOnlyItsOwn(t *testing.T) {
 		t.Errorf("stdout %q, stderr %q: want fast's line, no slow line, and a warning naming slow", out.String(), errs.String())
 	}
 }
+
+// If stalls stops reading the conductors' inboxes, or reads a read in progress (<name>.reading.md)
+// as unread, or ages a note by the file's mtime, which each later note moves, this goes red.
+func TestStallsUnreadNote(t *testing.T) {
+	f := stallsProject(t, "")
+	past := time.Now().Add(-2 * time.Hour)
+	stamp := past.UTC().Format("2006-01-02T15:04:05Z")
+	files := map[string]string{
+		"docs/epics/e.md":   "---\nstatus: active\n---\n",
+		"docs/epics/f.md":   "---\nstatus: active\n---\n",
+		".swarm/events.tsv": stamp + "\tconduct\te\tlead\tok\n" + stamp + "\tconduct\tf\tlead\tok\n",
+		// A later note moved the mtime to now; its first header is two hours old.
+		".swarm/inbox/conduct-e.md": "From the lead (" + stamp + "):\n\nstart r\n\nFrom the lead (" +
+			time.Now().UTC().Format("2006-01-02T15:04:05Z") + "):\n\nstart r, please\n\n",
+		".swarm/inbox/conduct-f.reading.md": "From the lead (" + stamp + "):\n\nread already\n\n",
+	}
+	for name, text := range files {
+		path := filepath.Join(f.project, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errs bytes.Buffer
+	c := &call{stdout: &out, stderr: &errs, frame: f, store: store.Files{}}
+	if code := stallsCmd(c, &stallsHost{}, stallsRepo{}, stallsRunner{t: t}); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errs.String())
+	}
+	want := "unread-note: conduct-e (note 2h00m old, not read), exit: swarm.sh close conduct-e, then swarm.sh conduct e\n"
+	if !strings.Contains(out.String(), want) || strings.Contains(out.String(), "conduct-f") {
+		t.Errorf("stdout %q, stderr %q: want %q and no conduct-f line", out.String(), errs.String(), want)
+	}
+}

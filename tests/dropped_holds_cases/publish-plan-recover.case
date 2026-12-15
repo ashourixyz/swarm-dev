@@ -1,0 +1,138 @@
+# publish-plan-recover: the PR's own removal of lines main also changed
+pr: https://github.com/redscaresu/swarm-dev/pull/1083
+story: publish-plan-recover
+held: 2026-11-21T05:14:55Z v0.31.3 28 scripts/publish-release.sh: # - The tag v<version>: no tag is the only state plan publishes from. An annotated tag refuses, and so
+expect: pass
+dropped: nothing: the PR's own commits removed these lines of scripts/publish-release.sh, and the merge kept the removal
+events: none
+tip: m2
+head: p3
+commit: m1
+commit: m2 m1
+file: b1 scripts/publish-release.sh
+commit: p1 m1
+file: b2 scripts/publish-release.sh
+commit: p2 p1
+file: b3 scripts/publish-release.sh
+commit: p3 p2 m2
+file: b4 scripts/publish-release.sh
+blob: b1 26
+#   so both reads see the same commit): REF behind SHA keeps move; REF at SHA or past it drops move; a
+#   REF that has diverged refuses. It is read before the tag and the releases, so a release that cannot
+#   move is never drafted.
+# - The tag v<version>: no tag is the only state plan publishes from. An annotated tag refuses, and so
+#   does a tag on another commit (that version was released elsewhere) and a tag at SHA (the release
+#   exists).
+# - The releases, every page, matched by exact tag_name: none for v<version> gives draft attach publish,
+#   and move when ref_move keeps it. Any release for v<version> exists already and refuses, naming it.
+# A draft has no tag yet, and only a token with write access sees drafts in the releases list. So a
+# plan run with a read-only token cannot see one: the publish job's plan, run with its write token, is
+# the one the workflow acts on.
+# Every gh read goes through gh_read. A 404 is an answer only on the tag and REF reads; any other
+# failure refuses, and a re-run of the job, once the failure has passed, plans again. plan sets no
+# timeout on a gh call, so the calling job's timeout bounds it. plan only reads, so two runs at once do
+# not disturb each other, but both can plan draft for the same version: the workflow that calls plan
+# must run one publish at a time.
+set -euo pipefail
+
+PLUGIN=.claude-plugin/plugin.json
+SEMVER='^"[0-9]+\.[0-9]+\.[0-9]+"$'   # a version as version_at prints it
+SHA_RE='^[0-9a-f]{40}$'
+NEW_RELEASE="draft attach publish"
+MOVE_STEP=move
+
+usage() { echo "usage: scripts/publish-release.sh plan" >&2; exit 2; }
+
+blob: b2 23
+#   so both reads see the same commit): REF behind SHA keeps move; REF at SHA or past it drops move; a
+#   REF that has diverged refuses. It is read before the tag and the releases, so a release that cannot
+#   move is never drafted.
+# - The tag v<version>: no tag is the only state plan publishes from. An annotated tag refuses, and so
+#   does a tag on another commit (that version was released elsewhere) and a tag at SHA (the release
+#   exists).
+# - The releases, every page, matched by exact tag_name: none for v<version> gives draft attach publish,
+#   and move when ref_move keeps it. Any release for v<version> exists already and refuses, naming it.
+# A draft has no tag yet, and only a token with write access sees drafts in the releases list. So a
+# plan run with a read-only token cannot see one: the publish job's plan, run with its write token, is
+# the one the workflow acts on.
+# Every gh read goes through gh_read. A 404 is an answer only on the tag and REF reads; any other
+# failure refuses.
+set -euo pipefail
+
+PLUGIN=.claude-plugin/plugin.json
+SEMVER='^"[0-9]+\.[0-9]+\.[0-9]+"$'   # a version as version_at prints it
+SHA_RE='^[0-9a-f]{40}$'
+NEW_RELEASE="draft attach publish"
+MOVE_STEP=move
+
+usage() { echo "usage: scripts/publish-release.sh plan" >&2; exit 2; }
+
+blob: b3 32
+#   so both reads see the same commit): REF behind SHA keeps move; REF at SHA or past it drops move; a
+#   REF that has diverged refuses. It is read before the tag and the releases, so a release that cannot
+#   move is never drafted.
+# - The tag v<version>: an annotated tag refuses, and so does a tag on another commit (that version was
+#   released elsewhere). No tag, or a tag at SHA, goes on to the releases.
+# - The releases, every page, matched by exact tag_name, and the tag decide the state, and each state
+#   adds move when ref_move keeps it:
+#   - No tag and no release: draft attach publish.
+#   - No tag and one draft whose target_commitish is SHA (a run that stopped before publish): attach
+#     publish, whatever files the draft holds, as attach replaces them (--clobber, on a draft only).
+#   - The tag at SHA and one published release holding every file scripts/build.sh --list names (each
+#     asset and the checksums file), uploaded (a run that stopped before move): move, or none.
+#   - Refused, naming the state: a published release missing a file (plan never writes to a published
+#     release), a draft at another commit, a published release with no tag, the tag at SHA with no
+#     published release, and two or more releases.
+# A draft has no tag yet, and only a token with write access sees drafts in the releases list. So a
+# plan run with a read-only token cannot see one: the publish job's plan, run with its write token, is
+# the one the workflow acts on.
+# Every gh read goes through gh_read. A 404 is an answer only on the tag and REF reads; any other
+# failure refuses.
+set -euo pipefail
+
+PLUGIN=.claude-plugin/plugin.json
+SEMVER='^"[0-9]+\.[0-9]+\.[0-9]+"$'   # a version as version_at prints it
+SHA_RE='^[0-9a-f]{40}$'
+NEW_RELEASE="draft attach publish"
+FINISH_DRAFT="attach publish"
+MOVE_STEP=move
+BUILD="$(dirname "${BASH_SOURCE[0]}")/build.sh"   # the release contract: the files a release holds
+
+usage() { echo "usage: scripts/publish-release.sh plan" >&2; exit 2; }
+
+blob: b4 35
+#   so both reads see the same commit): REF behind SHA keeps move; REF at SHA or past it drops move; a
+#   REF that has diverged refuses. It is read before the tag and the releases, so a release that cannot
+#   move is never drafted.
+# - The tag v<version>: an annotated tag refuses, and so does a tag on another commit (that version was
+#   released elsewhere). No tag, or a tag at SHA, goes on to the releases.
+# - The releases, every page, matched by exact tag_name, and the tag decide the state, and each state
+#   adds move when ref_move keeps it:
+#   - No tag and no release: draft attach publish.
+#   - No tag and one draft whose target_commitish is SHA (a run that stopped before publish): attach
+#     publish, whatever files the draft holds, as attach replaces them (--clobber, on a draft only).
+#   - The tag at SHA and one published release holding every file scripts/build.sh --list names (each
+#     asset and the checksums file), uploaded (a run that stopped before move): move, or none.
+#   - Refused, naming the state: a published release missing a file (plan never writes to a published
+#     release), a draft at another commit, a published release with no tag, the tag at SHA with no
+#     published release, and two or more releases.
+# A draft has no tag yet, and only a token with write access sees drafts in the releases list. So a
+# plan run with a read-only token cannot see one: the publish job's plan, run with its write token, is
+# the one the workflow acts on.
+# Every gh read goes through gh_read. A 404 is an answer only on the tag and REF reads; any other
+# failure refuses, and a re-run of the job, once the failure has passed, plans again. plan sets no
+# timeout on a gh call, so the calling job's timeout bounds it. plan only reads, so two runs at once do
+# not disturb each other, but both can plan draft for the same version: the workflow that calls plan
+# must run one publish at a time.
+set -euo pipefail
+
+PLUGIN=.claude-plugin/plugin.json
+SEMVER='^"[0-9]+\.[0-9]+\.[0-9]+"$'   # a version as version_at prints it
+SHA_RE='^[0-9a-f]{40}$'
+NEW_RELEASE="draft attach publish"
+FINISH_DRAFT="attach publish"
+MOVE_STEP=move
+BUILD="$(dirname "${BASH_SOURCE[0]}")/build.sh"   # the release contract: the files a release holds
+
+usage() { echo "usage: scripts/publish-release.sh plan" >&2; exit 2; }
+

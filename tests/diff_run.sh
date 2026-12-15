@@ -79,6 +79,12 @@
 # reads one after another, as a base from before the cache did: a kept answer's read time is in its
 # file, which no mask covers. tests/next_reads_parallel_test.sh checks the cache; a fixture of it sets
 # its own.
+# SWARMDEV_REPORT_BUDGET=off goes in there too, so flow, outcomes, dataset, optimise and retro make no
+# rate_limit call against a fixture's gh stub, which a base from before the budget check never made.
+# build exports it as well, for a fixture whose build runs one of those reports itself.
+# SWARM_WORKFLOW_CACHE= goes in there too, and build exports it empty as well, so a fixture's ci_gate
+# keeps no workflow-file cache: the cache's folder would join the files stream of every fixture that
+# runs ci_gate, which a base from before the cache never wrote.
 #
 # Each call is placed on the foreground path or in one background step, by where it starts, never by
 # when: bash and sh start each `&` job with SIGINT and SIGQUIT ignored, and the shim reads that from
@@ -537,6 +543,8 @@ build() {
   while read -r build_v; do [[ " ${PASS_ENV} " == *" ${build_v} "* ]] || unset "${build_v}"; done < <(compgen -e SWARM_)
   unset CLAUDE_PROJECTS_DIR
   export CLAUDE_CONFIG_DIR="$2/claude-config"
+  export SWARMDEV_REPORT_BUDGET=off   # for a report the build runs (the header says why)
+  export SWARM_WORKFLOW_CACHE=   # for a ci_gate the build runs (the header says why)
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""
@@ -855,6 +863,8 @@ run_one() {
   for v in ${PASS_ENV}; do [[ -z "${!v+x}" ]] || envs+=("${v}=${!v}"); done
   [[ -e "${tree}/.git" || -z "${!PASS_BIN+x}" ]] || envs+=("${PASS_BIN}=${!PASS_BIN}")
   envs+=(SWARM_LEAD_DRIVE=off SWARM_REPORT_CACHE_SECONDS=0)   # before FX_ENV, which may set them (the header says why)
+  envs+=(SWARMDEV_REPORT_BUDGET=off)   # before FX_ENV too (the header says why)
+  envs+=(SWARM_WORKFLOW_CACHE=)   # before FX_ENV too (the header says why)
   envs+=("TMPDIR=${root}/tmp" "CLAUDE_CONFIG_DIR=${root}/claude-config" "CLAUDE_PLUGIN_ROOT=${tree}" ${FX_ENV[@]+"${FX_ENV[@]}"}
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")

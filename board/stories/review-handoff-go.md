@@ -18,3 +18,4 @@ Re-read note (hold-reasons): review-brief-held-reason adds a sentence to review_
 
 **Done when:**
 - (1) Go tests pass against the bash's recorded text: merge = agent and human, MERGE_CI_SECONDS 1800 and 600, a project path with a space and an apostrophe, and a story stacked on two parents and an unstacked one. (2) On a worktree copy without .git they go red with the grants line dropped, the findings path left unquoted and the stack note printed with no parents; the PR quotes the FAIL lines. (3) go test ./..., the layer checks and scripts/select-tests.sh --run pass.
+- It keeps review-base-merge-pull's brief line for `base merge unchecked:` (issue 2037): that story's tests/review_handoff_gaps_test.sh case passes unchanged.

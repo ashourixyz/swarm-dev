@@ -94,6 +94,9 @@ has done-on-close 'Once it has merged, or been closed unmerged, run `swarm\.sh b
 has close 'swarm\.sh close plan-\$1'
 has whole-plan-in-wt 'The whole plan runs on origin.s copy of the board in the plan worktree'
 has write-early 'Every brief begins: \*You are decomposing[^*]*Write your findings early to `<output>\.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished'
+# The guard refuses `cd <dir>; <command>`, the form most of its blocks were, so the ground rules every
+# planning brief begins with show the form it passes. If that sentence leaves them, this goes red.
+has cd-form 'Every brief begins: \*You are decomposing[^*]*Write `cd <dir> \|\| exit 1 && <command>`, never `cd <dir>; <command>`\.'
 has resume-partial 'A `\.partial` file is an unfinished run, not a result: start the agent, which carries on from it\.'
 has stale-partial 'Delete a `\.partial` that is not newer than that same reference first: it belongs to a previous plan'
 has start-from-partial 'If `<output>\.partial` exists, a run was cut off: start from it and carry on, do not redo it\. Write your findings early'

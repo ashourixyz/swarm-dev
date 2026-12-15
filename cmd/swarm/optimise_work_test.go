@@ -36,6 +36,7 @@ func optWorkRun(t *testing.T, lead, agent int) string {
 	home, project, projects := t.TempDir(), t.TempDir(), t.TempDir()
 	t.Setenv(envUserHome, home)
 	t.Setenv(envClaudeConfig, "")
+	t.Setenv(reportBudgetEnv, reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
 	t.Setenv(envProjectsDir, projects)
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(project)) // no repo above it, so no gh read
 	own := optOwnDir(projects, project)

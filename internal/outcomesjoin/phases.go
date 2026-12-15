@@ -1,8 +1,8 @@
 // Package outcomesjoin is the Go copy of bin/lib/outcomes_join.py, the join behind swarm.sh outcomes:
 // one row per build, its PR's times beside its tokens and findings. internal/outcomes' Report
 // runs it, and so does the binary's _outcomes-join entry. phases.go holds the per-PR time rules: which PR a build is on, the minutes
-// between two times, the minutes of each phase from a build's start to its merge, and when its PR's
-// head went green.
+// between two times, the minutes of each phase from a build's start to its merge, the pieces its review wait is made of,
+// and when its PR's head went green.
 //
 // outcomes_join.py runs its whole report at import, so its functions cannot be called alone. The
 // tests pin each rule to the value the Python body gave over the same inputs, so they start no
@@ -181,8 +181,15 @@ func FixedAt(t float64, commits, ends []float64) float64 {
 	return first
 }
 
-// span is one stretch of a phase, from a up to b.
-type span struct{ a, b float64 }
+// Span is one stretch of a phase, from A up to B, in epoch seconds (Secs).
+type Span struct{ A, B float64 }
+
+// Piece is one piece of a split by Pieces: the phase that took it, "" where no phase of the order
+// covers it, and the whole minutes after the split's start where it starts and ends.
+type Piece struct {
+	Phase    string
+	From, To int64
+}
 
 // event is one review or tell time, as TimeInState sorts them: by time, then kind.
 type event struct {
@@ -197,16 +204,59 @@ type event struct {
 // time and is no CI); review wait from the PR's creation to its first review event at or after it
 // (handed to the merger), or the merge; merge wait from that to the merge; fixing from each
 // tell:findings at or after the PR's creation and before the merge (FixedAt), so a tell on an earlier
-// PR of the slug is not this one's. Each piece between two cuts goes to the phase that covers its
-// middle, by Precedence, and rounding where each piece starts and ends (from start) keeps the sum the
-// rounded whole.
+// PR of the slug is not this one's. Pieces gives each stretch between two cuts to a phase, by
+// Precedence, and a stretch no phase covers is building.
 func TimeInState(start, merged string, pr PR, times []string) []string {
 	phases := report.Phases()
+	pieces, ok := phasePieces(start, merged, pr, times)
+	if !ok {
+		return make([]string, len(phases))
+	}
+	got := map[string]int64{}
+	for _, p := range pieces {
+		phase := p.Phase
+		if phase == "" {
+			phase = building
+		}
+		got[phase] += p.To - p.From
+	}
+	out := make([]string, len(phases))
+	for i, p := range phases {
+		out[i] = strconv.FormatInt(got[p], 10)
+	}
+	return out
+}
+
+// The separators of ReviewWaitSpans: between a piece's two ends, and between two pieces.
+const (
+	spanEnds = "-"
+	spanSep  = ";"
+)
+
+// ReviewWaitSpans is outcomes' review_wait_spans column: each piece of the same cut TimeInState
+// makes that went to review wait, as <from>-<to> in whole minutes after start, joined by ";". The
+// pieces sum to TimeInState's review wait minutes. It is empty where those are empty (TimeInState
+// could not split the build) and where they are 0.
+func ReviewWaitSpans(start, merged string, pr PR, times []string) string {
+	pieces, _ := phasePieces(start, merged, pr, times)
+	var out []string
+	for _, p := range pieces {
+		if p.Phase == reviewWait {
+			out = append(out, strconv.FormatInt(p.From, 10)+spanEnds+strconv.FormatInt(p.To, 10))
+		}
+	}
+	return strings.Join(out, spanSep)
+}
+
+// phasePieces is the cut TimeInState and ReviewWaitSpans both read: Pieces of start to merged over
+// each phase's spans, by Precedence. False, with no pieces, when start, merged or the PR's creation
+// does not parse, or merged comes before start.
+func phasePieces(start, merged string, pr PR, times []string) ([]Piece, bool) {
 	s, okS := Secs(start)
 	c, okC := Secs(pr.CreatedAt)
 	m, okM := Secs(merged)
 	if !okS || !okC || !okM || m < s {
-		return make([]string, len(phases))
+		return nil, false
 	}
 	runs := ciRuns(pr.Checks)
 	events := sortedEvents(times)
@@ -218,26 +268,26 @@ func TimeInState(start, merged string, pr PR, times []string) []string {
 	}
 	var ends []float64
 	for _, r := range runs {
-		ends = append(ends, r.a)
+		ends = append(ends, r.A)
 	}
 	for _, e := range events {
 		ends = append(ends, e.at)
 	}
 	ends = append(ends, m)
-	spans := map[string][]span{ci: runs, reviewWait: {{c, handed}}, mergeWait: {{handed, m}}}
+	spans := map[string][]Span{ci: runs, reviewWait: {{c, handed}}, mergeWait: {{handed, m}}}
 	commits := commitTimes(pr.Commits)
 	for _, e := range events {
 		if e.kind == findingsKind && c <= e.at && e.at < m {
-			spans[fixing] = append(spans[fixing], span{e.at, FixedAt(e.at, commits, ends)})
+			spans[fixing] = append(spans[fixing], Span{e.at, FixedAt(e.at, commits, ends)})
 		}
 	}
-	return split(s, m, spans, phases)
+	return Pieces(s, m, spans, Precedence()), true
 }
 
 // ciRuns is each check's start to end that both parse, with a start after the epoch and an end not
 // before it: a run cancelled while queued starts at gh's year-1 zero time, and is no CI.
-func ciRuns(checks string) []span {
-	var runs []span
+func ciRuns(checks string) []Span {
+	var runs []Span
 	for _, r := range strings.Split(checks, listSep) {
 		if n := strings.Count(r, runSep); n != 1 && n != 2 {
 			continue
@@ -246,7 +296,7 @@ func ciRuns(checks string) []span {
 		a, okA := Secs(f[0])
 		b, okB := Secs(f[1])
 		if okA && okB && 0 < a && a <= b {
-			runs = append(runs, span{a, b})
+			runs = append(runs, Span{a, b})
 		}
 	}
 	return runs
@@ -285,43 +335,49 @@ func sortedEvents(times []string) []event {
 	return events
 }
 
-// split cuts s to m at every span's ends, held inside s to m, and gives each piece to the phase that
-// covers its middle, by Precedence, else building. A piece's minutes are its end's rounded minutes
-// from s less its start's, so the pieces sum to the rounded whole.
-func split(s, m float64, spans map[string][]span, phases []string) []string {
+// Pieces is the allocator TimeInState splits a build with. It cuts s to m (epoch seconds) at every
+// span's ends, held inside s to m, and gives each stretch between two cuts to the first phase in
+// order whose spans cover its middle, or to "" where none does. Each cut is rounded to whole minutes
+// from s, halves to even as Python's round does, so a piece's minutes are To less From and all the
+// pieces sum to the rounded whole. A stretch that rounds to no minutes is left out, and two touching
+// pieces of one phase join, so the pieces come in time order and never touch one of their own phase.
+func Pieces(s, m float64, spans map[string][]Span, order []string) []Piece {
 	cuts := []float64{s, m}
 	for _, v := range spans {
 		for _, sp := range v {
-			cuts = append(cuts, math.Min(math.Max(sp.a, s), m), math.Min(math.Max(sp.b, s), m))
+			cuts = append(cuts, math.Min(math.Max(sp.A, s), m), math.Min(math.Max(sp.B, s), m))
 		}
 	}
 	slices.Sort(cuts)
 	cuts = slices.Compact(cuts)
-	got := map[string]int64{}
-	order := Precedence()
+	var out []Piece
 	for i := 1; i < len(cuts); i++ {
 		a, b := cuts[i-1], cuts[i]
+		from, to := pyRound((a-s)/60), pyRound((b-s)/60)
+		if from == to {
+			continue
+		}
 		mid := (a + b) / 2
-		phase := building
+		phase := ""
 		for _, p := range order {
 			if covers(spans[p], mid) {
 				phase = p
 				break
 			}
 		}
-		got[phase] += pyRound((b-s)/60) - pyRound((a-s)/60)
-	}
-	out := make([]string, len(phases))
-	for i, p := range phases {
-		out[i] = strconv.FormatInt(got[p], 10)
+		if n := len(out); n > 0 && out[n-1].Phase == phase {
+			out[n-1].To = to
+			continue
+		}
+		out = append(out, Piece{Phase: phase, From: from, To: to})
 	}
 	return out
 }
 
 // covers reports whether any span holds x, from its start up to but not including its end.
-func covers(spans []span, x float64) bool {
+func covers(spans []Span, x float64) bool {
 	for _, sp := range spans {
-		if sp.a <= x && x < sp.b {
+		if sp.A <= x && x < sp.B {
 			return true
 		}
 	}

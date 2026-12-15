@@ -10,6 +10,8 @@ package prqueue
 import (
 	"errors"
 	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The tags ReviewItems puts before an item's merge: line, as lead_review_items does.
@@ -313,18 +315,29 @@ func reviewVerdict(code int) string {
 // of a PR this pass did not reach that is still in review. A green item's PRs then have their review
 // threads read (Threads): one with an unresolved thread a bot opened makes its verdict ReviewThreads,
 // and a read that fails makes it ReviewUnread. Every PR's read goes to the threads file, one line
-// each. The verdicts, green and threads files are written through a file beside each, renamed over it.
+// each. The pass's green heads go to a temp file of its own beside the green file (green.new, a dot
+// and a random part), which it removes at its end, whether it wrote its files or not; _heads-green's
+// green.new is not read. The verdicts, green and threads files are each written through a temp file of
+// the pass's own beside it, renamed over it (reviewReplace). So two passes at once, as a wait --lead
+// that a newer one stopped can leave running, never remove or rename each other's files.
 // HeldHeads' error is dropped, as bash drops it; an error from Holds, ReviewItems or MergeShown, or no
-// Threads, is returned with no file written, so the last good pass's stand, and a write's error is
-// returned.
-func Heads(d ReviewDeps, holdURLs []string) error {
+// Threads, is returned with no file written, so the last good pass's stand, and a write's error, or the
+// removal's, is returned.
+func Heads(d ReviewDeps, holdURLs []string) (err error) {
 	if d.Threads == nil || d.ThreadsFile == "" {
 		return errors.New("the heads pass has no read of review threads, or no file to write them to")
 	}
-	st, green := d.Heads.Store, d.Heads.Green
-	if err := st.WriteFile(green+headsNewSuffix, nil); err != nil {
+	st := d.Heads.Store
+	acc, err := st.CreateTemp(d.Heads.Green+headsNewSuffix, nil)
+	if err != nil {
 		return err
 	}
+	defer func() {
+		if rmErr := st.Remove(acc); err == nil {
+			err = rmErr
+		}
+	}()
+	d.Heads.New = acc
 	known, _ := HeldHeads(d.Heads, holdURLs)
 	holds, err := d.Holds()
 	if err != nil {
@@ -373,22 +386,22 @@ func Heads(d ReviewDeps, holdURLs []string) error {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
 	}
-	if err := reviewReplace(d, d.Verdicts, headsNewSuffix, verdicts.String()); err != nil {
+	if err := reviewReplace(st, d.Verdicts, verdicts.String()); err != nil {
 		return err
 	}
-	if err := reviewReplace(d, d.ThreadsFile, headsTmpSuffix, threads.text()); err != nil {
+	if err := reviewReplace(st, d.ThreadsFile, threads.text()); err != nil {
 		return err
 	}
 	return reviewGreenFold(d, urls.String()+" ", red)
 }
 
-// reviewGreenFold writes the green file as lead_heads' awk does: each line of its .new that red does
-// not name, the first for each PR, then each of the green file's own lines red does not name whose PR
-// the .new did not have and keep, a space-separated list with a space at each end, holds. The .new is
-// removed after.
+// reviewGreenFold writes the green file as lead_heads' awk does: each line of the pass's green heads
+// (d.Heads.New) that red does not name, the first for each PR, then each of the green file's own lines
+// red does not name whose PR the pass's heads did not have and keep, a space-separated list with a
+// space at each end, holds. Heads removes its file of green heads.
 func reviewGreenFold(d ReviewDeps, keep, red string) error {
 	st, green := d.Heads.Store, d.Heads.Green
-	newer, _ := st.ReadFile(green + headsNewSuffix)
+	newer, _ := st.ReadFile(d.Heads.New)
 	older, _ := st.ReadFile(green)
 	got := map[string]bool{}
 	var b strings.Builder
@@ -408,10 +421,7 @@ func reviewGreenFold(d ReviewDeps, keep, red string) error {
 			b.WriteString(l + "\n")
 		}
 	}
-	if err := reviewReplace(d, green, headsTmpSuffix, b.String()); err != nil {
-		return err
-	}
-	return st.Remove(green + headsNewSuffix)
+	return reviewReplace(st, green, b.String())
 }
 
 // reviewLines is b's lines as awk reads its records: split at each newline, a last line with no
@@ -424,12 +434,19 @@ func reviewLines(b []byte) []string {
 	return strings.Split(strings.TrimSuffix(s, "\n"), "\n")
 }
 
-// reviewReplace makes file hold data through the file beside it named with suffix, renamed over it.
-func reviewReplace(d ReviewDeps, file, suffix, data string) error {
-	if err := d.Heads.Store.WriteFile(file+suffix, []byte(data)); err != nil {
+// reviewReplace makes file hold data through a temp file of this call's own beside it, file's name,
+// .tmp, a dot and a random part (the store's CreateTemp), renamed over it. Two calls at once never
+// write or rename each other's temp file, so each lands whole. A rename that fails removes the temp
+// file; a KILL between the write and the rename leaves it, and file as it was.
+func reviewReplace(st iface.StampStore, file, data string) error {
+	tmp, err := st.CreateTemp(file+headsTmpSuffix, []byte(data))
+	if err != nil {
 		return err
 	}
-	return d.Heads.Store.Rename(file+suffix, file)
+	if err := st.Rename(tmp, file); err != nil {
+		return errors.Join(err, st.Remove(tmp))
+	}
+	return nil
 }
 
 // ReviewLines is lead_queue's review loop: one line for each review item waiting on the lead, holds
@@ -486,7 +503,7 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 		}
 	}
 	if st.IsFile(d.Verdicts) {
-		if err := reviewReplace(d, d.Verdicts, headsTmpSuffix, keep.String()); err != nil {
+		if err := reviewReplace(st, d.Verdicts, keep.String()); err != nil {
 			return out, err
 		}
 	}
