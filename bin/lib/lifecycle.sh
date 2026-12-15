@@ -3506,7 +3506,7 @@ main_red_fix() {
 #   builder-model <slug>...   `builder-model <slug> <model>` for each slug: builder_model's model, empty
 #                             with no builder on record.
 #   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
-#                             while the story's worktree or branch is there.
+#                             while the story's worktree, branch or origin's branch is there.
 #   upgrade                   `upgrade <line>`: upgrade_holder's line, and no record when no upgrade runs.
 #   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
 #                             for none, and is_builder's exit, 0 for a builder.
@@ -4070,7 +4070,7 @@ granted_merge() {
 # no agent works on and that is not the user's to move: status ready, or review under merge = agent;
 # of a kind an agent builds, so never kind: lead, held or escalated; not kept: or costs: money
 # (waiting_on_user hands those to the user); with a build record (an ok builder start no close ended,
-# or, for a slug with a start line, its worktree or story/<slug> branch, build_exists); not in the
+# or, for a slug with a start line, its worktree, story/<slug> or origin/story/<slug>, build_exists); not in the
 # scope of an upgrade running here (upgrade_holder), which stops and restarts agents; no pane this
 # project opened (own_panes) listed under its builder's or review-<slug>'s name; no tell pending and no
 # wait-pr or merge on its PR in ps; and, for a ready story, no .swarm/briefs/<slug>.step-up

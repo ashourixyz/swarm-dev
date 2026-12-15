@@ -1298,8 +1298,8 @@ open_deps() { (binary_run _reader open-deps "$@") || graph_failed deps "$@"; }
 # for each story that why it waits could not be read.
 blocked_why() { binary_run _reader blocked-why "$@"; }
 
-# build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, or story/<slug>
-# (the binary's _reader build-exists). A show-ref past the binary's unblock bound counts as no branch, as one
+# build_exists <repo-dir> <slug> — true while a story's build is there: its worktree, story/<slug>, or
+# origin/story/<slug> as the last fetch left it (the binary's _reader build-exists). A show-ref past the binary's unblock bound counts as no branch, as one
 # that fails does.
 build_exists() { binary_run _reader build-exists "$1" "$2"; }
 

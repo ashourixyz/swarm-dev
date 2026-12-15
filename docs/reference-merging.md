@@ -182,7 +182,9 @@ scope with no worktree yet, whether or not this unblock readied it. A story that
 already `ready` starts the same way. It reads the board as reconcile last left it and never pulls:
 pulling is reconcile's job, which `swarm.sh merge` runs. A line ends `(stacked on <parents>)` while
 the story's `depends_on` has open stories, and `(its PR <url> was closed unmerged)` when reconcile
-last sent it back to ready; the conductor leaves that one for the lead. A build cleared on error or given up on stops that: it starts nothing more in
+last sent it back to ready; the conductor leaves that one for the lead.
+A story whose only build is `origin/story/<slug>`, from another machine, is printed `started elsewhere: origin/story/<slug> has no worktree here` in place of `startable:`, and the conductor leaves it for the lead too.
+A build cleared on error or given up on stops that: it starts nothing more in
 the wave. Once the epic's file is gone (its last story's PR deletes it), `--startable` still runs unblock
 but lists nothing. The
 conductor skips a story it closed in this wave (it may start it again in a later one), one its give-up rule says not to start again, and one

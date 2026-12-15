@@ -333,7 +333,7 @@ func leadReadsBuilderModel(run leadReadsRunner, slugs []string) ([]string, error
 }
 
 // leadReadsBuildExists is the build-exists kind: for each slug, whether its build is in repoDir, its
-// worktree or story/<slug> branch (build_exists), in their order. No slugs start no bash.
+// worktree, story/<slug> or origin/story/<slug> (build_exists), in their order. No slugs start no bash.
 func leadReadsBuildExists(run leadReadsRunner, repoDir string, slugs []string) ([]bool, error) {
 	vals, err := leadReadsNamed(run, leadReadsBuildKind, []string{repoDir}, slugs)
 	if err != nil {

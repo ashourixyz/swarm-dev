@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/unblock"
@@ -265,4 +267,69 @@ func TestHoldStops(t *testing.T) {
 	if want := "held terminated, then <nil>"; err != nil || !strings.Contains(string(out), want) {
 		t.Errorf("the child ended %v with %q; want exit 0 and %q", err, out, want)
 	}
+}
+
+// unblockTestGit makes dir a git repo with one commit and gives a runner for git in it, under a git
+// config of its own so no commit signs with the user's key.
+func unblockTestGit(t *testing.T, dir string) func(args ...string) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "unblock test")
+		t.Setenv("GIT_"+who+"_EMAIL", "unblock@test.invalid")
+	}
+	run := func(args ...string) {
+		t.Helper()
+		got, err := git.Repo{}.Run(iface.GitCall{Dir: dir, Bound: time.Minute, Args: args})
+		if err != nil || got.TimedOut || got.Code != 0 {
+			t.Fatalf("git %q: %v %+v", args, err, got)
+		}
+	}
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	run("init", "-q", "-b", "main")
+	run("commit", "-q", "--allow-empty", "-m", "one")
+	return run
+}
+
+// TestUnblockStartedElsewhere: a ready story whose only build is origin/story/<slug> (another
+// machine's) counts as built and is listed started elsewhere, never startable; a story with no branch
+// anywhere, and one with its local branch too, stay startable, and so does a reopened one, whose PR
+// closed unmerged. If BuildExists stops reading origin's ref, far is startable and this goes red.
+func TestUnblockStartedElsewhere(t *testing.T) {
+	p, board := unblockTestProject(t)
+	g := unblockTestGit(t, p)
+	for _, s := range []string{"far", "mine", "re"} {
+		g("update-ref", "refs/remotes/origin/story/"+s, "HEAD")
+	}
+	g("branch", "story/mine")
+	s := filepath.Join(board, "stories")
+	for _, slug := range []string{"far", "near", "mine", "re"} {
+		unblockTestItem(t, s, slug, "status: ready")
+	}
+	log := "t\treconcile\tre\t-\tok (reopened)\n"
+	if err := os.WriteFile(filepath.Join(p, events.LogFile), []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for slug, want := range map[string]int{"far": 0, "mine": 0, "near": readerUnblockNone} {
+		if code, _, errs := unblockTestRun(p, board, "_reader", readerBuildExists, p, slug); code != want {
+			t.Errorf("build-exists %s: exit %d (stderr %q), want %d", slug, code, errs, want)
+		}
+	}
+	code, out, errs := unblockTestRun(p, board, "unblock", "--startable", unblock.Backlog)
+	want := "started elsewhere: origin/story/far has no worktree here\nstartable: near\nstartable: mine\nstartable: re (its PR was closed unmerged)\n"
+	if code != 0 || !unblockTestSameLines(out, want) {
+		t.Errorf("unblock --startable: exit %d, stdout %q (stderr %q); want 0 and the lines of %q", code, out, errs, want)
+	}
+}
+
+// unblockTestSameLines is true when a and b hold the same lines in any order, as the board's order is
+// its folder's.
+func unblockTestSameLines(a, b string) bool {
+	x, y := strings.Split(a, "\n"), strings.Split(b, "\n")
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
 }

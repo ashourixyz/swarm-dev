@@ -82,6 +82,7 @@ const (
 	storyBranch = "story/"
 	headsRef    = "refs/heads/"
 	originName  = "origin"
+	originRef   = "refs/remotes/origin/" // where the last fetch left origin's branches
 	prURLFilter = ".[0].url // empty"
 )
 
@@ -106,7 +107,7 @@ type Stack int
 const (
 	Stacked    Stack = iota // the story can start on its open deps
 	NotStacked              // it cannot: it waits
-	BuildThere              // only a build already there (its worktree or story/<slug>) is in the way
+	BuildThere              // only a build already there (its worktree, story/<slug> or origin's) is in the way
 )
 
 // Ready is one board_ready line: a story next would build now whose build has not started, and its
@@ -234,8 +235,9 @@ func (b Board) visit(row unblockscan.Row) error {
 // epic with no file has finished, so after Unblock nothing is. A story under the lead's hold is never
 // printed. A line ends (stacked on <parents>) while depends_on has open stories, or, with none, for
 // the one story ClashParent names; and (its PR <url> was closed unmerged) when the story's last event
-// is reconcile's reopen. An events.tsv that is there but cannot be read stops it before any line.
-// Once Ctx is done it stops with ErrStopped, as Unblock does, before its next story.
+// is reconcile's reopen. A story not reopened whose build another machine started (StartedElsewhere)
+// gets ElsewhereLine in place of its startable line, so no conductor builds it afresh over that build.
+// An events.tsv that is there but cannot be read stops it before any line. Once Ctx is done it stops with ErrStopped, as Unblock does, before its next story.
 func (b Board) Startable(want string) error {
 	if err := b.Unblock(); err != nil {
 		return err
@@ -269,21 +271,43 @@ func (b Board) Startable(want string) error {
 			return err
 		}
 		b.at(b.storyFile(r.Slug))
-		why, err := b.startWhy(r.Slug)
+		line, err := b.startLine(r.Slug)
 		if err != nil {
 			return err
 		}
 		if err := b.stopped(); err != nil {
 			return err // a read it cut gives no bracket to trust
 		}
-		b.say(startPrefix + r.Slug + why)
+		b.say(line)
 	}
 	return nil
 }
 
-// startWhy is a startable line's bracket for one story, with its leading space, or "" for none.
-func (b Board) startWhy(slug string) (string, error) {
+// startLine is Startable's line for one story: startable, with its bracket, or, when the story was not
+// reopened and StartedElsewhere holds in its repo, the started elsewhere line in its place.
+func (b Board) startLine(slug string) (string, error) {
 	f := b.storyFile(slug)
+	last, err := b.LastEvent(slug)
+	if err != nil {
+		return "", err
+	}
+	if last != reopenedEvent {
+		if src, err := b.repoDir(f); err == nil && b.StartedElsewhere(src, slug) {
+			return ElsewhereLine(slug), nil
+		}
+	}
+	why, err := b.startWhy(f, last)
+	return startPrefix + slug + why, err
+}
+
+// ElsewhereLine is what a caller says for a story StartedElsewhere holds for, starting nothing.
+func ElsewhereLine(slug string) string {
+	return "started elsewhere: " + originName + "/" + storyBranch + slug + " has no worktree here"
+}
+
+// startWhy is a startable line's bracket for story file f, whose last event is last, with its leading
+// space, or "" for none.
+func (b Board) startWhy(f, last string) (string, error) {
 	open, err := graph.Graph{Reader: b.Reader, Repo: b.Repo}.OpenParents(f)
 	if err != nil {
 		return "", err
@@ -296,10 +320,6 @@ func (b Board) startWhy(slug string) (string, error) {
 	why := ""
 	if open != "" {
 		why = stackedPrefix + open
-	}
-	last, err := b.LastEvent(slug)
-	if err != nil {
-		return "", err
 	}
 	if last == reopenedEvent {
 		raw, _, err := b.Reader.FM(f, "prs")
@@ -459,12 +479,30 @@ func (b Board) openPR(dir, slug string) (string, error) {
 }
 
 // BuildExists is build_exists <repo-dir> <slug>: true while a story's build is there, its worktree
-// (WorktreeFor) or a branch story/<slug>. A show-ref past Wait counts as no branch, as one that fails.
+// (WorktreeFor) or a branch story/<slug>, or has started on another machine: origin/story/<slug> as
+// the last fetch left it (a local ref read, no gh call). A show-ref past Wait counts as no branch, as
+// one that fails.
 func (b Board) BuildExists(dir, slug string) bool {
+	return b.buildHere(dir, slug) || b.hasRef(dir, originRef+storyBranch+slug)
+}
+
+// StartedElsewhere is true when origin has story/<slug> and dir has neither the story's worktree nor
+// its local branch: a build another machine started, which a fresh build here would replace.
+func (b Board) StartedElsewhere(dir, slug string) bool {
+	return !b.buildHere(dir, slug) && b.hasRef(dir, originRef+storyBranch+slug)
+}
+
+// buildHere is the story's worktree or its local story/<slug> branch in dir.
+func (b Board) buildHere(dir, slug string) bool {
 	if _, err := b.Reader.Store.Stat(b.WorktreeFor(dir, slug)); err == nil {
 		return true
 	}
-	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"show-ref", "-q", "--verify", headsRef + storyBranch + slug}})
+	return b.hasRef(dir, headsRef+storyBranch+slug)
+}
+
+// hasRef is `git show-ref -q --verify <ref>` in dir exiting 0 within Wait.
+func (b Board) hasRef(dir, ref string) bool {
+	r, err := b.Repo.Run(iface.GitCall{Dir: dir, Bound: b.Wait, Args: []string{"show-ref", "-q", "--verify", ref}})
 	return err == nil && !r.TimedOut && r.Code == 0
 }
 

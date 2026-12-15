@@ -510,7 +510,7 @@ instead, so `Makefile` or `Makefile:lint` after another entry still matches. A `
 story's `repo:` does; the same file in another repo does not match. Parentheticals are dropped.
 
 **Stacked builds.** A story need not wait for its parents to merge. `swarm.sh unblock` also readies
-a blocked story that has no build yet (no worktree and no `story/<slug>`) when each `depends_on` slug
+a blocked story that has no build yet (no worktree, no `story/<slug>` and no `origin/story/<slug>`) when each `depends_on` slug
 is finished or is an open story in the same repo with an open PR (in `review` with a `prs:` line, or
 one that `gh pr list --head story/<p>` finds), and prints `ready: <slug> (stacked on <parents>)`. A
 parent that is blocked, has no open PR or lives in another repo keeps the story blocked, and so does
@@ -1352,6 +1352,9 @@ Running `swarm.sh story` again on a story that has started is refused while its 
 Something holds it when herdr lists a builder or review agent of the slug, a pane is open in the worktree, or herdr cannot say.
 It also does when the worktree has uncommitted work, a commit is on neither `origin/story/<slug>` nor `origin/<base>`, or `story/<slug>` has an open PR.
 Once nothing holds it, as for a slug reused after its old build finished, `story` removes the old worktree and the local `story/<slug>`, says so, and starts afresh.
+A story whose only build is `origin/story/<slug>`, with no worktree or local branch here, has started on another machine.
+`story --strict` refuses it with `started elsewhere: origin/story/<slug> has no worktree here`, and starts nothing.
+Plain `story` still refuses it while that branch has an open PR, and otherwise starts it afresh.
 The new builder's brief says that origin may still have the old `story/<slug>`, which its first push replaces with `--force-with-lease`.
 
 **`swarm.sh wait --until-report conduct-<epic>`**

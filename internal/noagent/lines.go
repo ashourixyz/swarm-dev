@@ -127,7 +127,7 @@ type Deps struct {
 	Theirs func(slug, status string, prs []string) bool
 	// RepoDir is repo_dir: the checkout of a story's repo:, false when it cannot be found.
 	RepoDir func(repo string) (string, bool)
-	// BuildExists is build_exists: the story's worktree or story/<slug> branch is in src.
+	// BuildExists is build_exists: the story's worktree, story/<slug> or origin/story/<slug> is in src.
 	BuildExists func(src, slug string) bool
 	// Processes is `ps -A -ww -o pid=,command=`, the list the busy and step-up readers match.
 	Processes func() ([]byte, error)
