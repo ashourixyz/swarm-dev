@@ -69,3 +69,23 @@ Auto-compact was not checked: it cannot be started on demand, so `/compact` stoo
 **Failed:** a `/loop` job outlives `/clear` and ticks under the new id. So a lead whose loop survives `/clear` claims as a new session, and the old claim's stop guard no longer fits it. By session-id-proof's Done when, the story stays open, and lead-claim-cmd, next-superseded-line, next-took-over-line and lead-stop-superseded are re-scoped before any of them builds. Neither id alone is stable across both events: `CLAUDE_CODE_SESSION_ID` changes on `/clear` and is kept on `--resume`; `CLAUDE_PID` is kept on `/clear` and changes on `--resume`.
 
 Rerun on the pair (2026-12-15): the /loop job's ticks after /clear ran in the same process, whose CLAUDE_PID was kept across /clear, so under the pair rule the loop stays the same lead. The check holds. The four stories that read the id now take identity as the pair (session id, CLAUDE_PID with its start), either half matching, on the user's go.
+
+## Two-session proof
+
+Run by the user with the lead on 2026-12-15, on main at 4f24c7b (#2198). Sessions A (`94c3f88b…`, pid 89545) and B (`f7757036…`, pid 89813) were started as `SWARM_PROOF=1 claude --plugin-dir ~/Work/swarm-dev-wt/_proof-main`, with swarm-dev@swarm-dev turned off in the project's `.claude/settings.local.json` and the `swarm.sh()` shell function skipped, both for the proof only and reverted after. Side session C was started the same way.
+
+| Step | Seen | Result |
+|---|---|---|
+| (0) | `command -v swarm.sh` named `_proof-main/bin/swarm.sh` in A and B (version prints 0.47.3, since main has not bumped plugin.json) | pass |
+| (1) | A: `lead: this session took the lead`; events.tsv `lead … took` 12:58:29 | pass |
+| (2) | B: `took the lead from session 94c3f88b… (pid 89545)`; events.tsv `took-over 94c3f88b…` 12:58:40 | pass |
+| (3) | A's next `swarm.sh lead` printed `superseded: another lead took over at 12:58:40Z`, and A ended its loop; no event from A's pane after it but its own allowed stops; no pane started from A | pass |
+| (4) | `lead-stop superseded allowed` from A's pane, 12:58:49 | pass |
+| (5) | B's `next` printed `took-over:` naming pid 89545. `stop-step` mtime before and after A's allowed stop at 13:02:52 was 13:01:44 both times, with no B or C stop between | pass (first try was inconclusive: B and C stopped between the stats; redone clean) |
+| (6) | A's `/swarm-dev:swarm` again printed `superseded:`; leads.tsv unchanged | pass |
+| (7) | C ran only `swarm.sh next` and `swarm.sh status`; leads.tsv unchanged | pass |
+| (8) | A `! swarm.sh lead --take-back`: events.tsv `took-back f7757036…` 13:03:34; A's `swarm.sh lead` then `this session is the lead already`; B's next run printed `superseded:` and its stop was allowed, 13:04:10 | pass |
+
+Observed, outside the checks: C, which never claimed the lead, wrote `.swarm/lead/stop-step` on its own allowed stop (13:01:44).
+
+**Decision 1 (contradiction 9), the user, 2026-12-15: keep the plan.** `merge`'s and `board-pr`'s refusals wait for their ports, and `wait --lead`'s `superseded:` exit is not built in v0.48.0 (after-ports).
