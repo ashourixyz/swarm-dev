@@ -46,6 +46,7 @@ refuses, and `swarm.sh board-pr done <name>` removes the worktree and the branch
 run `start` again for the next edit. `done` also clears a start you abandoned with nothing committed.
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
+When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.

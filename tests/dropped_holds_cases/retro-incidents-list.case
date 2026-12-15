@@ -1,0 +1,79 @@
+# retro-incidents-list: a merge took the PR's side of a conflict in tests/retro_test.sh and lost the check line main's #901 had added
+pr: https://github.com/redscaresu/swarm-dev/pull/903
+story: retro-incidents-list
+held: 2026-11-14T02:25:35Z v0.30.0 3 scripts/test-map.tsv: bin/lib/retro_*.pytests/retro_test.sh tests/retro_findings_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh 
+expect: hold
+first: tests/retro_test.sh: check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## findings ## memories ## zz_lib "
+dropped: tests/retro_test.sh: check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## findings ## memories ## zz_lib "
+events: none
+tip: m2
+head: p2
+commit: m1
+file: b1 scripts/test-map.tsv
+file: b2 tests/retro_test.sh
+commit: m2 m1
+file: b3 scripts/test-map.tsv
+file: b4 tests/retro_test.sh
+commit: p1 m1
+file: b5 scripts/test-map.tsv
+file: b6 tests/retro_test.sh
+commit: p2 p1 m2
+file: b7 scripts/test-map.tsv
+file: b6 tests/retro_test.sh
+blob: b1 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b2 7
+  "written by swarm.sh at version ${version}, not a git checkout"
+check "reading that version imports no json.py from the project" "$([[ -e "${ROOT}/json-imported" ]] && echo imported || echo none)" none
+check "a section that raises prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: aa_boom: broken on purpose rc=1"
+check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## memories ## zz_lib "
+check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<< "${out}")" "${C}/bin/lib/report.py"
+
+[[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
+blob: b3 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b4 7
+  "written by swarm.sh at version ${version}, not a git checkout"
+check "reading that version imports no json.py from the project" "$([[ -e "${ROOT}/json-imported" ]] && echo imported || echo none)" none
+check "a section that raises prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: aa_boom: broken on purpose rc=1"
+check "the sections still run, in name order" "$(grep '^## ' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## findings ## memories ## zz_lib "
+check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<< "${out}")" "${C}/bin/lib/report.py"
+
+[[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
+blob: b5 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_incidents_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b6 8
+  "written by swarm.sh at version ${version}, not a git checkout"
+check "reading that version imports no json.py from the project" "$([[ -e "${ROOT}/json-imported" ]] && echo imported || echo none)" none
+check "a section that raises prints its error and fails the run" "$(grep '^error:' <<< "${out}") rc=${rc}" "error: aa_boom: broken on purpose rc=1"
+# Only the three sections this case is about, so a new bin/lib/retro_<name>.py changes nothing here.
+check "the sections still run, in name order" "$(grep -E '^## (aa_boom|memories|zz_lib)$' <<< "${out}" | tr '\n' ' ')" "## aa_boom ## memories ## zz_lib "
+check "a section imports bin/lib's report.py" "$(sed -n '/^## zz_lib$/{n;p;}' <<< "${out}")" "${C}/bin/lib/report.py"
+
+[[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
+blob: b7 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of

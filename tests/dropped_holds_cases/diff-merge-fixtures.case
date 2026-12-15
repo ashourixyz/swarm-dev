@@ -1,0 +1,51 @@
+# diff-merge-fixtures: a stacked build's merge of its parent's squash, keeping its own edits of the parent's lines
+pr: https://github.com/redscaresu/swarm-dev/pull/1048
+story: diff-merge-fixtures
+held: 2026-11-20T22:41:40Z v0.31.3 3 tests/diff_run_test.sh: # plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
+expect: pass
+dropped: nothing: the PR's own commits added tests/merge_fixture.sh to the tar line in tests/diff_run_test.sh and rewrapped its comment, keeping every word of main's copy
+events: none
+tip: m4
+head: p5
+commit: m1
+commit: m2 m1
+commit: m3 m2
+file: b1 tests/diff_run_test.sh
+commit: m4 m3
+file: b1 tests/diff_run_test.sh
+commit: p1 m1
+file: b1 tests/diff_run_test.sh
+commit: p2 p1 m2
+file: b1 tests/diff_run_test.sh
+commit: p3 p2
+file: b2 tests/diff_run_test.sh
+commit: p4 p3
+file: b2 tests/diff_run_test.sh
+commit: p5 p4 m3
+file: b2 tests/diff_run_test.sh
+blob: b1 12
+bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1)); }
+
+# Two copies at paths of different lengths, of what the fixtures run: bin/, hooks/, templates/, the
+# plugin manifest and the harness with its fixtures. A copy of the whole tree takes a minute on a Mac
+# that scans each new file.
+A="${ROOT}/a" B="${ROOT}/copies/b"
+for t in "${A}" "${B}"; do
+  mkdir -p "${t}/tests"
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+done
+
+# run <rc> [diff_run args...] — run a's diff_run.sh, its output in ${ROOT}/out, and check its exit.
+blob: b2 12
+bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1)); }
+
+# Two copies at paths of different lengths, of what the fixtures run: bin/, hooks/, templates/, the
+# plugin manifest, and the harness with its fixtures and merge_fixture.sh, whose project and stubs the
+# merge fixtures build on. A copy of the whole tree takes a minute on a Mac that scans each new file.
+A="${ROOT}/a" B="${ROOT}/copies/b"
+for t in "${A}" "${B}"; do
+  mkdir -p "${t}/tests"
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_fixtures_*.sh tests/merge_fixture.sh) | tar -C "${t}" -xf -
+done
+
+# run <rc> [diff_run args...] — run a's diff_run.sh, its output in ${ROOT}/out, and check its exit.

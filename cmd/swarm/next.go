@@ -1059,14 +1059,24 @@ func (w *nextWire) hldsDue() ([]next.StepHLD, error) {
 	return out, nil
 }
 
+// nextPatchBatchKey is the setting the release arm's patch rule reads: how many other fixes name a
+// patch on their own.
+const nextPatchBatchKey = "patch_batch"
+
 // release is next_step's release arm (next.Release) over the release reads, with board_excludes'
 // lines from the step kind and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
+// The patch rule's batch is the patch_batch setting, which swarm.sh's load_config has checked is a
+// whole number from 1; a value the binary cannot read is the default, 1.
 func (w *nextWire) release() ([]string, string, error) {
 	s, err := w.redReads()
 	if err != nil {
 		return nil, "", err
 	}
-	st := next.Release(w.releaseDeps(s.Excludes))
+	batch, err := strconv.Atoi(w.c.frame.setting(nextPatchBatchKey))
+	if err != nil {
+		batch = 1
+	}
+	st := next.Release(w.releaseDeps(s.Excludes), batch)
 	return st.Lines, st.Held, nil
 }
 

@@ -383,6 +383,52 @@ out="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" bash "${SWARM}"
 has_line "status prints the release-held: line under Next" "  ${HELD}"
 rm -rf "${rdir}"
 
+# The patch hold: a patch waits while a port group it carries has an epic on the board, and while
+# fewer than patch_batch other fixes merged since the tag. Either way next's first line is no release
+# step, and the lead's Stop hook allows the stop. CONFIG writes the project's config (and its line
+# when given); the hook needs one to find the project.
+CONFIG() { echo "mkdir -p .claude/swarm && echo '${1:-}' > .claude/swarm/config && echo .claude/ >> .git/info/exclude"; }
+GROUP=("$(CONFIG)" "item epics/g1.md 'status: active' 'group: 1'" "item stories/s1.md 'status: review' 'kind: code' 'epic: g1'" "${COMMIT}"
+  "${OWN}" "planned p1 'port: true' 'epic: g1' 'touches: [bin/x]'" "${BIN}" "rm docs/stories/p1.md" "story_pr p1")
+TWO_FIXES=("$(CONFIG 'patch_batch = 3')" "${BIN}" "${FIX}" "echo y > bin/y" "merged_as fy 'fix: true'")
+# hook_allows <name> — hooks/lead-stop.sh on release_repo's fixture in rdir, as Claude Code runs it on
+# the lead's Stop in herdr, with the hook's own 45 s deadline (SWARM_SLEEP_SCALE=1), so it reads the
+# step: it prints no block decision, and its events.tsv line names the step it read as allowed.
+HOOK="${SWARM%/bin/swarm.sh}/hooks/lead-stop.sh"
+hook_allows() {
+  local got logged
+  got="$(cd "${rdir}" && printf '{"hook_event_name": "Stop", "session_id": "s", "cwd": "%s", "stop_hook_active": false}\n' "${rdir}" \
+    | HERDR_ENV=1 SWARM_SLEEP_SCALE=1 CLAUDE_PROJECT_DIR="${rdir}" PATH="${rdir}/bin:${REL_GH}:${PATH}" "${HOOK}")"
+  logged="$(grep -c $'\tlead-stop\t.*\tallowed' "${rdir}/.swarm/events.tsv" 2>/dev/null || true)"
+  if [[ -z "${got}" && "${logged}" == 1 ]]; then echo "ok   $1: the lead-stop hook allows the stop"
+  else echo "FAIL $1: the lead-stop hook printed '${got}' and logged ${logged} allowed line(s), not 1"; fails=$((fails + 1)); fi
+}
+for c in group batch; do
+  if [[ "${c}" == group ]]; then name="only a group-1 port merged, its epic g1 open"; release_repo "${GROUP[@]}"
+    held="release-held: port group 1 has open epics: g1, so its patch waits"
+  else name="two fixes with patch_batch 3"; release_repo "${TWO_FIXES[@]}"
+    held="release-held: 2 of 3 fixes since v1.2.0, none loop: true: the patch waits (patch_batch)"; fi
+  release_next
+  if [[ "${out%%$'\n'*}" != release* && "${out%%$'\n'*}" != retro* ]]; then echo "ok   ${name}: next's first line is no release step"
+  else echo "FAIL ${name}: next's first line is a release step: ${out}"; fails=$((fails + 1)); fi
+  has_line "${name}: the release-held: line says why the patch waits" "${held}"
+  hook_allows "${name}"
+  rm -rf "${rdir}"
+done
+# The same boards with the hold lifted name the patch, so the cases above prove the hold: g1 gone,
+# and patch_batch at its default.
+expect_release "a group-1 port merged, g1 gone from the board: the patch" release 0 "${GROUP[@]}" "rm docs/epics/g1.md docs/stories/s1.md"
+expect_release "two fixes with patch_batch at its default: the patch" release 0 "${TWO_FIXES[@]}" "$(CONFIG)"
+# patch_batch is a whole number from 1: 0 and x stop swarm.sh, naming the file and line.
+for v in 0 x; do
+  release_repo "$(CONFIG "patch_batch = ${v}")"
+  if err="$(cd "${rdir}" && env -u HERDR_ENV PATH="${REL_GH}:${PATH}" bash "${SWARM}" next 2>&1)"; then
+    echo "FAIL patch_batch = ${v}: next ran: ${err}"; fails=$((fails + 1))
+  elif [[ "${err}" == *"${rdir}/.claude/swarm/config:1: patch_batch must be a positive whole number"* ]]; then echo "ok   patch_batch = ${v} stops swarm.sh, naming the file and line"
+  else echo "FAIL patch_batch = ${v}: the error names no file and line: ${err}"; fails=$((fails + 1)); fi
+  rm -rf "${rdir}"
+done
+
 # An open PR of the gh user's that no story or epic lists (#692): next names it on an unlisted: line
 # after the step's lines, and only next does. UNL's gh notes each call in ${UNL_CALLS}, answers
 # `pr list` with ${UNL_PRS} (failing while ${UNL_FAIL} exists) and fails any other call. Four PRs of
