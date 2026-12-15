@@ -23,14 +23,16 @@ var ErrUnkeyable = errors.New("ghcache: an updated_at that is a list or an objec
 
 // The members of a PR that pull keeps and commits reads.
 const (
-	stateKey    = "state"
-	closedState = "closed"
-	mergedAtKey = "merged_at"
-	updatedKey  = "updated_at"
-	refKey      = "ref"
-	shaKey      = "sha"
-	commitKey   = "commit"
-	messageKey  = "message"
+	stateKey     = "state"
+	closedState  = "closed"
+	mergedAtKey  = "merged_at"
+	updatedKey   = "updated_at"
+	refKey       = "ref"
+	shaKey       = "sha"
+	commitKey    = "commit"
+	messageKey   = "message"
+	committerKey = "committer"
+	dateKey      = "date"
 )
 
 // refSides are the PR's two branches pull keeps, in the order it keeps them.
@@ -130,8 +132,9 @@ func (c Cache) Forget(repo, kind, n string, pr any) {
 	}
 }
 
-// Commits is PR n's commits, their pages slurped, cached while pr (Pull's) is closed, each its sha
-// and message alone. It then forgets the commits kept under pr's older keys.
+// Commits is PR n's commits, their pages slurped, cached while pr (Pull's) is closed, each its sha,
+// message and committer date alone. A record cached before the date was kept has none, so a caller
+// reads a missing date as unknown. It then forgets the commits kept under pr's older keys.
 func (c Cache) Commits(repo, n string, pr any, gh GH) (any, error) {
 	at, err := AsOf(n, pr)
 	if err != nil {
@@ -153,7 +156,8 @@ func (c Cache) Commits(repo, n string, pr any, gh GH) (any, error) {
 }
 
 // keepCommits keeps each page that is a list, and of it each commit that is an object, as
-// {"sha": ..., "commit": {"message": ...}}.
+// {"sha": ..., "commit": {"message": ..., "committer": {"date": ...}}}. flow's review_wait section
+// reads the date: when a merge of main into the branch was made.
 func keepCommits(v any) (any, error) {
 	kept := []any{}
 	for _, page := range v.([]any) { // done said it is a list
@@ -171,9 +175,20 @@ func keepCommits(v any) (any, error) {
 			if err != nil {
 				return nil, err
 			}
+			committer, err := getOr(member(commit, commitKey), committerKey)
+			if err != nil {
+				return nil, err
+			}
+			date, err := getOr(committer, dateKey)
+			if err != nil {
+				return nil, err
+			}
 			out = append(out, pyjson.Object{
 				{Key: shaKey, Value: member(commit, shaKey)},
-				{Key: commitKey, Value: pyjson.Object{{Key: messageKey, Value: msg}}},
+				{Key: commitKey, Value: pyjson.Object{
+					{Key: messageKey, Value: msg},
+					{Key: committerKey, Value: pyjson.Object{{Key: dateKey, Value: date}}},
+				}},
 			})
 		}
 		kept = append(kept, out)
