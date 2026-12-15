@@ -108,6 +108,17 @@ the name and `ok` or the refusal. The name may be a story's slug, so these lines
 of life for that story's builder.
 
 
+**The lead file.**
+`swarm.sh lead` records which Claude session leads the board in `.swarm/lead/leads.tsv`.
+Each row has five tab-separated fields: the kind (`claim`), the session id, the session's pid (0 when not recorded), that pid's start as `ps -o lstart=` prints it (`-` when not recorded), and the time in UTC.
+Rows are only ever appended, and the state is their replay in file order: a claim by any session but the lead, unless that session was superseded, makes it the lead and supersedes the one before.
+So a superseded session's later claims, such as its `/loop` ticks, take nothing back.
+The file covers one machine and one project, since `.swarm/` is untracked.
+A session is the pair of its id (`CLAUDE_CODE_SESSION_ID`) and its process (`CLAUDE_PID` with that pid's start), and it is the session of a row when either half matches.
+So a `/loop` tick after `/clear`, which has a new id in the same process, is still the same session, and so is the session after `claude --resume`, which has the same id in a new process.
+A pid of 0 or a start of `-` never matches.
+A file with a row it cannot read records no lead: `swarm.sh lead` warns on stderr naming the line, prints `lead: the lead file cannot be read, so no lead is recorded, exit: move .swarm/lead/leads.tsv aside, and the next swarm.sh lead starts it again` and exits 0, so it never blocks a restart.
+
 **`next` prints its front lines first.**
 Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
 
@@ -1370,6 +1381,20 @@ With a PR open, the story goes to review, as with any close.
 It is refused for a story under no lead hold.
 Both refuse, writing nothing, when `events.tsv` cannot be read or written.
 A start, close or step-up that cannot read the holds stops, doing nothing.
+
+**`swarm.sh lead`**
+Take the board's lead file for this Claude session, or learn that it leads already or was superseded (the lead file, § The lead).
+It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Claude Code sets in the session's shell, and reads no session log.
+An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
+With no board yet, no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
+A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
+Neither writes anything, and neither reads `ps`, so a `/loop` tick costs one file read.
+The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
+Otherwise it reads the session's start from one `ps` read and appends its claim.
+It then reads the file again and prints what the replay now says: `lead: this session took the lead`, `lead: this session took the lead from session <id> (pid <pid>)` (`pid not recorded` for a pid of 0), or the superseded line when another claim landed after its own.
+A session whose id changed in the lead's own process (a `/loop` tick after `/clear`) appends a row with its new id and prints `lead: this session is the lead already (its id changed from <old id>)`.
+A new id in the process of a superseded session is superseded too, at the time that process lost the lead, and writes nothing.
+Only a claim that moves the lead logs a `lead` line in `events.tsv` (the audit log, [reference-logs.md](reference-logs.md#logs-and-outcomes)).
 
 **`swarm.sh optimise [--file <n>[,<n>...]]`**
 Find what in the repo slows the swarm down, and the fix for each.

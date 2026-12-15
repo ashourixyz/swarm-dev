@@ -594,6 +594,9 @@ cmd/swarm/stable_reads*.go internal/iface/stable_store.go internal/adapter/store
 # The stable entry (stable.go): its Go tests, which go-checks runs, drive it through a fake gh, git and contract,
 # and events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor.
 cmd/swarm/stable.go cmd/swarm/stable_test.go	tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh lead (lead_cmd.go): its Go tests, which go-checks runs, drive it through a fake store, a stub ps and
+# a fixed clock; lead_cmd_test.sh drives it through bin/swarm.sh, and events_test.sh checks its bin/readonly/ file.
+cmd/swarm/lead_cmd.go cmd/swarm/lead_cmd_test.go	tests/lead_cmd_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.

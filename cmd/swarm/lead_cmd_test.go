@@ -1,0 +1,360 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/leadfile"
+)
+
+// leadCmdTestEq fails t, going on, when got is not want.
+func leadCmdTestEq(t *testing.T, got, want any, what ...string) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%s:\n got %#v\nwant %#v", strings.Join(what, " "), got, want)
+	}
+}
+
+// leadCmdTestHas fails t, going on, when got does not hold want.
+func leadCmdTestHas(t *testing.T, got, want string, what ...string) {
+	t.Helper()
+	if !strings.Contains(got, want) {
+		t.Errorf("%s: %q does not hold %q", strings.Join(what, " "), got, want)
+	}
+}
+
+// leadCmdTestOK stops t when err is not nil.
+func leadCmdTestOK(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// leadCmdTestStart is the start the stub ps gives each pid it lists.
+const leadCmdTestStart = "Sat Dec 13 10:00:00 2026"
+
+// leadCmdTestStore is the real store over a temp project, with two faults a test can turn on: a
+// claim row it appends to the lead file just before the second read, and an AppendLine that fails.
+type leadCmdTestStore struct {
+	iface.Store
+	reads      int
+	raceRow    string // appended to the lead file on its second read, when set
+	appendFail bool
+}
+
+func (s *leadCmdTestStore) ReadFile(path string) ([]byte, error) {
+	if strings.HasSuffix(path, "/leads.tsv") {
+		s.reads++
+		if s.reads == 2 && s.raceRow != "" {
+			if err := s.Store.AppendLine(path, s.raceRow); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return s.Store.ReadFile(path)
+}
+
+func (s *leadCmdTestStore) AppendLine(path, line string) error {
+	if s.appendFail && strings.HasSuffix(path, "/leads.tsv") {
+		return errors.New("disk full")
+	}
+	return s.Store.AppendLine(path, line)
+}
+
+// leadCmdTestPs is a stub runner whose Processes gives out, or err, and counts its calls.
+type leadCmdTestPs struct {
+	iface.AgentRunner
+	out   string
+	err   error
+	calls int
+}
+
+func (r *leadCmdTestPs) Processes(string, time.Duration) (string, error) {
+	r.calls++
+	return r.out, r.err
+}
+
+// leadCmdTestFx is one project with a board, its store, its ps and a clock that moves a minute a read.
+type leadCmdTestFx struct {
+	project string
+	store   *leadCmdTestStore
+	ps      *leadCmdTestPs
+	now     time.Time
+}
+
+func newLeadCmdTestFx(t *testing.T) *leadCmdTestFx {
+	t.Helper()
+	t.Setenv("SWARM_FORBID_PROJECT", "")
+	t.Setenv("HERDR_PANE_ID", "")
+	project := t.TempDir()
+	leadCmdTestOK(t, os.MkdirAll(project+"/board/stories", 0o755))
+	leadCmdTestOK(t, os.WriteFile(project+"/board/stories/README.md", nil, 0o644))
+	return &leadCmdTestFx{
+		project: project, store: &leadCmdTestStore{Store: store.Files{}},
+		ps:  &leadCmdTestPs{out: "  101 " + leadCmdTestStart + "\n  202 " + leadCmdTestStart + "\n 4242 " + leadCmdTestStart + "\n"},
+		now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+	}
+}
+
+// leadCmdTestResult is what one run gave.
+type leadCmdTestResult struct {
+	code           int
+	stdout, stderr string
+}
+
+// run runs the entry with env as the whole environment and args as its arguments.
+func (fx *leadCmdTestFx) run(env map[string]string, args ...string) leadCmdTestResult {
+	var stdout, stderr bytes.Buffer
+	c := &call{args: args, stdout: &stdout, stderr: &stderr, store: fx.store,
+		frame: frame{project: fx.project, board: fx.project + "/board", home: fx.project + "/no-plugin"}}
+	d := leadCmdDeps{store: fx.store, agents: fx.ps, getenv: func(k string) string { return env[k] },
+		now: func() time.Time { fx.now = fx.now.Add(time.Minute); return fx.now }}
+	code := leadCmd(c, d)
+	return leadCmdTestResult{code: code, stdout: stdout.String(), stderr: stderr.String()}
+}
+
+// session is the environment of a session with id and pid, "" leaving that variable unset.
+func leadCmdTestEnv(id, pid string) map[string]string {
+	env := map[string]string{}
+	if id != "" {
+		env[leadfile.EnvSession] = id
+	}
+	if pid != "" {
+		env[leadfile.EnvPid] = pid
+	}
+	return env
+}
+
+// file is the lead file's text, "" when there is none.
+func (fx *leadCmdTestFx) file(t *testing.T) string {
+	t.Helper()
+	return leadCmdTestRead(t, leadfile.Path(fx.project))
+}
+
+// events is events.tsv's lines as command, target and outcome, one a line.
+func (fx *leadCmdTestFx) events(t *testing.T) []string {
+	t.Helper()
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(leadCmdTestRead(t, fx.project+"/.swarm/events.tsv")), "\n") {
+		if f := strings.Split(line, "\t"); len(f) >= 5 {
+			got = append(got, f[1]+" "+f[2]+" "+f[4])
+		}
+	}
+	return got
+}
+
+func leadCmdTestRead(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	leadCmdTestOK(t, err)
+	return string(data)
+}
+
+// leadCmdTestRow is the line a row with these fields is written as.
+func leadCmdTestRow(id string, pid int, start string, at time.Time) string {
+	return leadfile.Row{Kind: leadfile.KindClaim, Session: id, Pid: pid, Start: start, At: at}.Line()
+}
+
+func TestLeadCmdTakeOver(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+
+	got := fx.run(leadCmdTestEnv("sess-a", "101"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead\n"})
+	aAt := fx.now.Add(-time.Minute) // the row's time: the clock moved again for the events line
+	leadCmdTestEq(t, fx.file(t), leadCmdTestRow("sess-a", 101, leadCmdTestStart, aAt)+"\n")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"})
+
+	got = fx.run(leadCmdTestEnv("sess-b", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session took the lead from session sess-a (pid 101)\n"})
+	bAt := fx.now.Add(-time.Minute)
+	leadCmdTestEq(t, fx.file(t), leadCmdTestRow("sess-a", 101, leadCmdTestStart, aAt)+"\n"+
+		leadCmdTestRow("sess-b", 202, leadCmdTestStart, bAt)+"\n")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-b took-over sess-a"})
+
+	before, calls := fx.file(t), fx.ps.calls
+	got = fx.run(leadCmdTestEnv("sess-a", "101"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: leadfile.SupersededLine(bAt) + "\n"}, "sess-a's rerun is superseded at sess-b's time")
+	leadCmdTestEq(t, fx.file(t), before, "sess-a's rerun leaves the lead file byte for byte")
+	leadCmdTestEq(t, len(fx.events(t)), 2, "sess-a's rerun logs nothing")
+	leadCmdTestEq(t, fx.ps.calls, calls, "sess-a's rerun runs no ps")
+
+	got = fx.run(leadCmdTestEnv("sess-b", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: "lead: this session is the lead already\n"})
+	leadCmdTestEq(t, fx.file(t), before, "sess-b's rerun writes nothing")
+	leadCmdTestEq(t, len(fx.events(t)), 2, "sess-b's rerun logs nothing")
+	leadCmdTestEq(t, fx.ps.calls, calls, "sess-b's rerun runs no ps")
+}
+
+func TestLeadCmdRace(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	fx.store.reads = 0
+	xAt := time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC)
+	fx.store.raceRow = leadCmdTestRow("sess-x", 0, leadfile.NoStart, xAt)
+
+	got := fx.run(leadCmdTestEnv("sess-b", "202"))
+	leadCmdTestEq(t, got, leadCmdTestResult{stdout: leadfile.SupersededLine(xAt) + "\n"},
+		"a claim that lands after sess-b's own supersedes it")
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took"}, "the superseded claim logs nothing")
+}
+
+func TestLeadCmdStart(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.ps.out = "   42 " + leadCmdTestStart + "\n"
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4")).code, 0)
+	leadCmdTestHas(t, fx.file(t), "\tsess-a\t4\t-\t", "ps's row for pid 42 is not pid 4's")
+
+	fx = newLeadCmdTestFx(t)
+	fx.ps.err = errors.New("ps: cut short")
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	leadCmdTestHas(t, fx.file(t), "\tsess-a\t101\t-\t", "a failed ps read records -")
+
+	fx = newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "")).code, 0)
+	leadCmdTestHas(t, fx.file(t), "\tsess-a\t0\t-\t", "no CLAUDE_PID records 0")
+	leadCmdTestEq(t, fx.ps.calls, 0, "no CLAUDE_PID runs no ps")
+	got := fx.run(leadCmdTestEnv("sess-b", "202"))
+	leadCmdTestEq(t, got.stdout, "lead: this session took the lead from session sess-a (pid not recorded)\n")
+}
+
+func TestLeadCmdRefusals(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env  map[string]string
+		args []string
+		noBoard,
+		badRow bool
+		code   int
+		stdout string
+		stderr string
+	}{
+		"an agent":            {env: map[string]string{"SWARM_AGENT": "builder", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
+		"a gh caller":         {env: map[string]string{"SWARM_GH_CALLER": "x", leadfile.EnvSession: "sess-a"}, code: leadCmdAgentExit, stderr: "agent's session"},
+		"an argument":         {env: leadCmdTestEnv("sess-a", "101"), args: []string{"--take"}, code: exitUsage, stderr: leadCmdUsage},
+		"no board":            {env: leadCmdTestEnv("sess-a", "101"), noBoard: true, stdout: "lead: no board yet, so no lead is recorded\n"},
+		"no session id":       {env: leadCmdTestEnv("", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so no lead is recorded\n"},
+		"a bad session id":    {env: leadCmdTestEnv("sess a", "101"), stdout: "lead: no session id (CLAUDE_CODE_SESSION_ID is not a session id), so no lead is recorded\n"},
+		"a bad lead file row": {env: leadCmdTestEnv("sess-a", "101"), badRow: true, stdout: leadCmdLineBadFile + "\n", stderr: "leads.tsv: line 1: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fx := newLeadCmdTestFx(t)
+			if tc.noBoard {
+				leadCmdTestOK(t, os.Remove(fx.project+"/board/stories/README.md"))
+			}
+			if tc.badRow {
+				leadCmdTestOK(t, os.MkdirAll(fx.project+"/.swarm/lead", 0o755))
+				leadCmdTestOK(t, os.WriteFile(leadfile.Path(fx.project), []byte("claim\tsess-z\n"), 0o644))
+			}
+			before := fx.file(t)
+			got := fx.run(tc.env, tc.args...)
+			leadCmdTestEq(t, got.code, tc.code)
+			leadCmdTestEq(t, got.stdout, tc.stdout)
+			if tc.stderr == "" {
+				leadCmdTestEq(t, got.stderr, "", "stderr")
+			} else {
+				leadCmdTestHas(t, got.stderr, tc.stderr)
+				leadCmdTestEq(t, strings.Count(got.stderr, "\n"), 1, "one line on stderr")
+			}
+			leadCmdTestEq(t, fx.file(t), before, "the lead file is as it was")
+			leadCmdTestEq(t, len(fx.events(t)), 0, "nothing is logged")
+			leadCmdTestEq(t, fx.ps.calls, 0, "no ps runs")
+		})
+	}
+}
+
+func TestLeadCmdAppendFails(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	fx.store.appendFail = true
+	got := fx.run(leadCmdTestEnv("sess-a", "101"))
+	leadCmdTestEq(t, got.code, 0)
+	leadCmdTestEq(t, got.stdout, "lead: the lead file could not be written, so no lead is recorded\n")
+	leadCmdTestHas(t, got.stderr, "disk full")
+	leadCmdTestEq(t, strings.Count(got.stderr, "\n"), 1, "one warning")
+	leadCmdTestEq(t, fx.file(t), "", "the lead file")
+	leadCmdTestEq(t, len(fx.events(t)), 0, "events")
+}
+
+func TestLeadCmdPair(t *testing.T) {
+	// (a) a /loop tick after /clear: a new id, the lead's pid and start.
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0)
+	got := fx.run(leadCmdTestEnv("sess-a2", "4242"))
+	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already (its id changed from sess-a)\n")
+	rows := strings.Split(strings.TrimSpace(fx.file(t)), "\n")
+	if len(rows) != 2 {
+		t.Fatalf("rows = %q, want 2", rows)
+	}
+	leadCmdTestEq(t, rows[1], leadCmdTestRow("sess-a2", 4242, leadCmdTestStart, fx.now.Add(-time.Minute)))
+	leadCmdTestEq(t, fx.events(t), []string{"lead sess-a took", "lead sess-a2 rekeyed sess-a"})
+	// A second /clear rekeys again, from the rekeyed row, and is not refused as sess-a's process.
+	got = fx.run(leadCmdTestEnv("sess-a3", "4242"))
+	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already (its id changed from sess-a2)\n")
+
+	// The old id, from the same process, is the lead already and writes nothing.
+	before := fx.file(t)
+	got = fx.run(leadCmdTestEnv("sess-a", "4242"))
+	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already\n", "an old id of the lead's process")
+	leadCmdTestEq(t, fx.file(t), before, "an old id of the lead's process writes nothing")
+	leadCmdTestEq(t, len(fx.events(t)), 3, "an old id of the lead's process logs nothing")
+
+	// (b) claude --resume: the lead's id, another pid.
+	fx = newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0)
+	before, calls := fx.file(t), fx.ps.calls
+	got = fx.run(leadCmdTestEnv("sess-a", "5151"))
+	leadCmdTestEq(t, got.stdout, "lead: this session is the lead already\n")
+	leadCmdTestEq(t, fx.file(t), before)
+	leadCmdTestEq(t, fx.ps.calls, calls)
+
+	// (c) neither half: another pid, or the lead's pid with another start.
+	for name, ps := range map[string]string{
+		"another pid":   " 4242 " + leadCmdTestStart + "\n 6161 " + leadCmdTestStart + "\n",
+		"another start": " 4242 Sun Dec 14 10:00:00 2026\n",
+	} {
+		fx = newLeadCmdTestFx(t)
+		leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "4242")).code, 0, name)
+		fx.ps.out = ps
+		pid := "6161"
+		if name == "another start" {
+			pid = "4242"
+		}
+		got = fx.run(leadCmdTestEnv("sess-c", pid))
+		leadCmdTestEq(t, got.stdout, "lead: this session took the lead from session sess-a (pid 4242)\n", name)
+		leadCmdTestEq(t, len(strings.Split(strings.TrimSpace(fx.file(t)), "\n")), 2, name)
+	}
+}
+
+// A superseded session's /loop tick after /clear has a new id but its process's pid and start: it is
+// still superseded, so its claim takes nothing back.
+func TestLeadCmdSupersededProcess(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-b", "202")).code, 0)
+	bAt := fx.now.Add(-time.Minute)
+	before := fx.file(t)
+	got := fx.run(leadCmdTestEnv("sess-a2", "101"))
+	leadCmdTestEq(t, got.stdout, leadfile.SupersededLine(bAt)+"\n")
+	leadCmdTestEq(t, fx.file(t), before)
+	leadCmdTestEq(t, len(fx.events(t)), 2)
+}
+
+// A process that rekeyed and then lost the lead is superseded at the take-over's time, not the rekey's.
+func TestLeadCmdSupersededAfterRekey(t *testing.T) {
+	fx := newLeadCmdTestFx(t)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a", "101")).code, 0)
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-a2", "101")).stdout, "lead: this session is the lead already (its id changed from sess-a)\n")
+	leadCmdTestEq(t, fx.run(leadCmdTestEnv("sess-b", "202")).code, 0)
+	bAt := fx.now.Add(-time.Minute)
+	got := fx.run(leadCmdTestEnv("sess-a3", "101"))
+	leadCmdTestEq(t, got.stdout, leadfile.SupersededLine(bAt)+"\n")
+}
