@@ -91,6 +91,7 @@ Repeat until a step below says stop:
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
    After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
+   After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm` line: tell the user the old session is still open and that ending it is theirs, and run nothing for it.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
    worked out without them, so it may have missed a working conductor, or one stopped on an expired
