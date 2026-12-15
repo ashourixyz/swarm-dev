@@ -531,6 +531,7 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 - The lead runs the v0.48.0 retro alone: it writes and lands `board/retros/v0.48.0.md`, decides each recurring finding (file it, or log why not), and says in the file that the user was not there.
 - The lead cuts v0.48.0 with `swarm.sh merge --release --upgrade`, moving this machine's running agents onto it.
 - Stable does not move at v0.48.0. It stays where it is until stage 3's exit, as § Rollout says, and the user turns the `locked` ruleset off and on then.
+- Later on 2026-12-15 the user changed this: "move stable to 48". The lead ran `swarm.sh stable v0.48.0` (its checks passed), turned the `locked` ruleset off, pushed stable from v0.47.3 (c23820c) to v0.48.0 (b96c164) as a fast-forward, and turned `locked` back on. Stable and prerelease are both on v0.48.0, so other machines on stable get it.
 - order-board: patch 1 waits as the plan has it (its step 3); both readings in its step 6 are agreed; the 18-deep chain in its step 8 is accepted. The lead merges its PR with `swarm.sh merge --board` once its cycle and order proofs pass, its codex review is clean and CI is green.
 
 ## Open questions
