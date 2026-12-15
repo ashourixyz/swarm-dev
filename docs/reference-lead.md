@@ -1238,6 +1238,15 @@ The hook makes that decision in the swarm binary (`_lead-stop`), so a plugin cop
 With `lead_stop = off`, the hook lets every turn end at once, reads no step and logs no `lead-stop` line.
 That suits a lead that waits on `wait --lead` between turns: each poll's tick of the drive (above) does the steps a `/loop` did.
 
+**The lead's Stop hook lets a superseded session's turn end.**
+When the lead file (`.swarm/lead/leads.tsv`) marks the session superseded, the hook allows its stop and logs `lead-stop superseded allowed`.
+That stop reads no kept step, runs no `swarm.sh _step` and writes no `.swarm/lead/stop-step`, so the kept step never passes from one session to another.
+The hook learns the session from the `session_id` in its input, and reads no session log.
+A session whose `CLAUDE_PID` and that process's start match the current lead row is the lead whatever its id, and its stop goes on as above.
+With `CLAUDE_PID` unset, the check is by id alone.
+The lead's own stop goes on as above too, and so does a stop with no session id or with a lead file that is missing or cannot be read.
+The check comes after `stop_hook_active` and `lead_stop = off`, so a superseded session's stop logs no line under either, as any stop's does.
+
 **The lead's Stop hook reads the project the session started in.**
 The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
 So a lead whose shell is in the plugin's copy, reading docs, still gets its own project's `next`.

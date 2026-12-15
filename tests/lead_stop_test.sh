@@ -51,7 +51,7 @@ chmod +x "${root}/plugin/bin/swarm.sh" "${root}/herdr-bin/herdr"
 # A total deadline of 45 x 0.05 = 2.25 seconds.
 export STUB_RAN="${root}/ran" STUB_BOARD="${project}/docs" SWARM_SLEEP_SCALE=0.05 HERDR_ENV=1 HERDR_BIN_PATH="${root}/herdr-bin/herdr"
 export PATH="${root}/herdr-bin:${PATH}" SWARMDEV_BIN="${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}"
-unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR   # a hook's, or a builder's for make test
+unset SWARM_AGENT SWARM_GH_CALLER SWARM_PROJECT CLAUDE_PROJECT_DIR CLAUDE_PID   # a hook's, or a builder's for make test
 fails=0 cases=0
 
 check() { # <name> <test...>
@@ -83,16 +83,16 @@ for l in open(sys.argv[2]).read().splitlines() if os.path.exists(sys.argv[2]) el
 }
 
 # run <events line, or nothing> [<stop_hook_active>] — the hook on a Stop input from $CWD (the
-# project by default); stdout in out, the stubs' commands in ran, the line's fields() in fields. It
-# checks the one events.tsv line the run left in the project, read through outcome(), or that it left
-# none, then clears the agents. It first removes the step the last run kept (.swarm/lead/stop-step),
-# unless KEEP_STEP is set.
+# project by default), its session_id $SESSION, empty when unset; stdout in out, the stubs' commands in
+# ran, the line's fields() in fields. It checks the one events.tsv line the run left in the project,
+# read through outcome(), or that it left none, then clears the agents. It first removes the step the
+# last run kept (.swarm/lead/stop-step), unless KEEP_STEP is set.
 run() {
   local events="${project}/.swarm/events.tsv" ev
   rm -f "${events}" "${STUB_RAN}"
   [[ -n "${KEEP_STEP:-}" ]] || rm -f "${project}/.swarm/lead/stop-step"
-  out="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":%s}' "${CWD:-${project}}" "${2:-false}" \
-    | "${root}/plugin/hooks/lead-stop.sh")"
+  out="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":%s,"session_id":"%s"}' "${CWD:-${project}}" \
+    "${2:-false}" "${SESSION:-}" | "${root}/plugin/hooks/lead-stop.sh")"
   ev="$(read_events "${events}" outcome)"; fields="$(read_events "${events}" fields)"
   ran="$(cat "${STUB_RAN}" 2>/dev/null | tr '\n' ' ')" || ran=""
   cases=$((cases + 1))
@@ -498,5 +498,17 @@ check "a kept collect is read again: the lead may have collected it" [ "$(steps)
 
 STUB_NEXT="plan-epic X" SWARM_FORBID_PROJECT="${project}" run ""
 check "the checkout the tests run from keeps no step" [ ! -e "${kept}" ]
+
+# A lead file, in internal/leadfile's row format, in which sess-b took the lead over from sess-a: the
+# hook allows sess-a's stop with the superseded line and reads no step, and blocks sess-b's as the
+# lead's. If the check goes, or reads the session from anywhere but the hook's input, a case goes red.
+mkdir -p "${project}/.swarm/lead"
+printf 'claim\tsess-a\t0\t-\t2026-12-15T09:00:00Z\nclaim\tsess-b\t0\t-\t2026-12-15T10:00:00Z\n' > "${project}/.swarm/lead/leads.tsv"
+SESSION=sess-a STUB_NEXT="plan-epic X" run "lead-stop superseded allowed"
+check "a superseded session's stop is allowed" [ -z "${out}" ]
+check "and runs no _step, only the config read" [ "${ran}" = "config lead_stop " ]
+SESSION=sess-b STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
+check "the lead's stop on a step that has not started still blocks" blocked "plan-epic X"
+rm -f "${project}/.swarm/lead/leads.tsv"
 
 [ "${fails}" -eq 0 ] || { echo "${fails} failed"; exit 1; }

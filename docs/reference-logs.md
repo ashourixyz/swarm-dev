@@ -71,6 +71,7 @@ The stall rule skips those lines, because none is a sign of life.
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
   A call that changes nothing (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
+  In a session the lead file marks superseded, the target is `superseded` and the outcome `allowed` ([the lead](reference-lead.md#the-lead)).
 - `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board` or `--lead`, or before it knows the item):
   a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a field);
   a hold for a review the repo requires ends in `hold=review` (§ Merging);
