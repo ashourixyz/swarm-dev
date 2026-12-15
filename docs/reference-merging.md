@@ -1632,6 +1632,7 @@ A move-only run downloads, checks and attests nothing.
 A step that fails stops the job and no later step runs, so `prerelease` stays where it was.
 The move comes last, so `prerelease` moves only once the release is published with every file.
 The workflow never moves `stable`.
+`swarm.sh stable <tag>` checks a published release before the lead moves `stable` to it, and prints the three commands that move it ([§ Commands](#commands)).
 `prerelease` must exist: plan refuses a bump when it is missing, since a release never creates it.
 Runs go one at a time, in the `release` concurrency group.
 GitHub cancels a run still waiting its turn when a newer push's run queues behind it.
@@ -1724,6 +1725,25 @@ A review that succeeds is logged in events.tsv as `review <slug> ok (<PR URLs>)`
 With `--head`, when round N sent the builder findings and the head is still the one that round started on (not one a wording recheck passed), a `decline-only <slug> ok (round N)` line goes just before it: the builder declined every finding and pushed nothing.
 A `--head` review that succeeds also writes `review-finished <slug> ok` just before its own line.
 Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on a refusal `held:`), as [§ Logs and outcomes](reference-logs.md#logs-and-outcomes) says.
+
+**`swarm.sh stable [--after] <tag>`**
+Check the release `<tag>` before `stable` moves to it, and print the commands that move it.
+It never runs them, never changes a ruleset and never pushes.
+It writes nothing but a temp folder of the release files it downloads, which it removes before it exits.
+It reads the plugin's repo from `.claude-plugin/plugin.json`, and the release contract from `scripts/build.sh --list`.
+Its gh calls are `gh api --method GET` reads, `gh release download` and `gh attestation verify`, each under a deadline; its one git call is `git ls-remote`.
+It checks that the release is no draft and holds every file the contract names, uploaded.
+It checks that each download's SHA-256 is its digest in the release, and that each binary's matches its line in the checksum file.
+It checks that each binary has an attestation signed by the contract's workflow on `refs/heads/main`, built at the tag's commit.
+It checks that `prerelease` is on the tag's commit, that `stable` is behind it so it moves as a fast-forward, and that one ruleset of the repo's own is named `locked`.
+It prints each miss as `<kind>: <text>` and exits 1.
+A binary whose `gh attestation verify` fails prints a `verify-failed:` line with gh's exit and first stderr line, then misses as `unattested`.
+With no miss it prints the three commands, one per line, and exits 0: turn the `locked` ruleset off, push the tag's commit to `stable`, and turn the ruleset on again.
+The push has no `--force`, so git refuses a move that is not a fast-forward.
+With `--after`, it reads only the refs and the rulesets, and exits 0 only when `stable` and `prerelease` are on the tag's commit and the `locked` ruleset is `active`; else it prints each miss and exits 1.
+A tag that is not `v<major>.<minor>.<patch>` exits 2 before any call.
+A read that fails or is cut, or an answer it cannot read, exits 2 with a line naming it.
+[What the lead still does by hand](lead-by-hand.md#moving-stable) gives the steps.
 
 **`swarm.sh upgrade [<epic>|backlog] [--foreground]`**
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.
