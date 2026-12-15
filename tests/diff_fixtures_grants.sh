@@ -7,7 +7,8 @@
 # per protected entry, one in another letter case, and paths that only look like one. In a foreign repo
 # (o/r): an own-repo directory and .github/. With a plugin.json that names no repository, so
 # plugin_repo cannot answer: an own-repo directory in o/r, held as protected_paths fails closed.
-# Then the board PRs that plan an HLD (internal/merge's PlanHLD and PlanRides) and the PRs no story lists.
+# Then the board PRs that plan an HLD (internal/merge's PlanHLD and PlanRides), the money holds (a
+# costs: money story, and a board PR whose diff changes a costs: line) and the PRs no story lists.
 # fx_grants_body, last, runs the grants entry and the _reader pr-hld form on the tree's binary alone,
 # for tests/nopy_list.txt.
 # diff_fixtures_go_paths.sh keeps its own grants fixture (fx_go_paths_grants) on merge_fixture.sh's
@@ -28,7 +29,7 @@ grants_item() {
 
 # grants_project <repo> — the project under ${ROOT}/proj, its board in docs/ and its origin <repo>,
 # with HLD a (agreed, grants merge) over epic e, and the gh stub as FX_GH. The stub answers repo view
-# with <repo>, pr view <n> from ${FX}/pr.<n>, and an api call from ${FX}/<its repos/ path, / and ? as
+# with <repo>, pr view <n> from ${FX}/pr.<n>, pr diff <n> from ${FX}/diff.<n> or with nothing, and an api call from ${FX}/<its repos/ path, / and ? as
 # _>, else a 404, so a call is answered by what it asks for, never by its order.
 grants_project() {
   P="${ROOT}/proj"; FX="${ROOT}/fx"
@@ -40,6 +41,7 @@ grants_project() {
 case "$1 $2" in
   "repo view") cat "${FX}/origin" ;;
   "pr view") cat "${FX}/pr.$3" ;;
+  "pr diff") [ ! -e "${FX}/diff.$3" ] || cat "${FX}/diff.$3" ;;
   *) p=""; for a in "$@"; do case "${a}" in repos/*|/repos/*) p="${a#/}" ;; esac; done
      p="${p//\//_}"; p="${p//\?/_}"
      if [ -n "${p}" ] && [ -e "${FX}/${p}" ]; then cat "${FX}/${p}"; else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
@@ -195,6 +197,21 @@ fx_grants_unlisted() {
   grants_item "${P}/docs/stories/s.md" "status: ready" "epic: e"
   grants_pr o/r 9 modified:docs/stories/s.md modified:bin/x.sh
   grants_item "$(grants_at o/r docs/stories/s.md)" "status: ready" "epic: e"
+}
+# Story s, under HLD a, has costs: money and lists PR #7: held by the money hold, as merge holds it.
+fx_grants_money() {
+  grants_listed o/r bin/x.sh
+  grants_item "${P}/docs/stories/s.md" "status: review" "epic: e" "costs: money" "prs: https://github.com/o/r/pull/7"
+}
+# No story lists board PR #9, which changes story s's file (under a) at the head, and its diff
+# changes s's costs: line: held by merge's --board hold.
+fx_grants_costs_line() {
+  grants_project o/r
+  grants_item "${P}/docs/stories/s.md" "status: ready" "epic: e" "costs: none"
+  grants_pr o/r 9 modified:docs/stories/s.md
+  grants_item "$(grants_at o/r docs/stories/s.md)" "status: ready" "epic: e" "costs: money"
+  printf '%s\n' "diff --git a/docs/stories/s.md b/docs/stories/s.md" "--- a/docs/stories/s.md" "+++ b/docs/stories/s.md" \
+    "@@ -1,4 +1,4 @@" " ---" " status: ready" " epic: e" "-costs: none" "+costs: money" > "${FX}/diff.9"
 }
 # A PR in x/y, outside the board's repo, that no story lists: held, its files unread.
 fx_grants_other_repo() {

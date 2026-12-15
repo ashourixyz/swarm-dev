@@ -4,7 +4,8 @@
 # missing HLD, a story with no epic and a parent: cycle print none; a bad grant dies with the file and
 # line. A name that is no story or epic but an HLD in hld/ is that HLD (an agreed one prints itself and
 # its grants, any other none); a story or epic of the same name wins; a path as the name dies with bad
-# slug. A PR under no HLD prints held: and why, the one line. gh is a stub on PATH answering a
+# slug. A PR under no HLD prints held: and why, the one line, and so does a PR under one that merge's
+# money holds hold: a costs: money story, or a board PR whose diff changes a costs: line. gh is a stub on PATH answering a
 # PR's files and head contents from ${FX}.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -22,7 +23,8 @@ git -C "${P}" remote add origin https://github.com/o/r.git
 fails=0
 
 # gh: repo view names O/R, or ${FX}/repo-name's repo when there is one (fails with ${FX}/repo-view.fail);
-# pr view <n> answers ${FX}/pr.<n>; api
+# pr view <n> answers ${FX}/pr.<n>; pr diff <n> answers ${FX}/diff.<n>, or nothing (fails with
+# ${FX}/diff.<n>.fail); api
 # <path> answers ${FX}/<path with / and ? as _>, else a 404. Each call is a line in ${FX}/gh.log.
 printf '#!/usr/bin/env bash\nFX="%s"\n' "${FX}" > "${ROOT}/bin/gh"
 cat >> "${ROOT}/bin/gh" <<'STUB'
@@ -31,6 +33,8 @@ case "$1 $2" in
   "repo view") [ ! -e "${FX}/repo-view.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
                r=O/R; [ ! -e "${FX}/repo-name" ] || r="$(cat "${FX}/repo-name")"; echo "{\"nameWithOwner\":\"${r}\"}" ;;
   "pr view") cat "${FX}/pr.$3" ;;
+  "pr diff") [ ! -e "${FX}/diff.$3.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+             [ ! -e "${FX}/diff.$3" ] || cat "${FX}/diff.$3" ;;
   *) for a in "$@"; do p="${a}"; done; p="${p//\//_}"; p="${p//\?/_}"
      if [ -e "${FX}/${p}" ]; then cat "${FX}/${p}"; else echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi ;;
 esac
@@ -536,6 +540,72 @@ PROJ="${R}" expect root-board-board-pr https://github.com/o/r/pull/22 "$(printf 
 cp "${B}/hld/plan.md" "${R}/hld/"; pr 47 epics/p-one.md hld/plan.md
 item "$(at 47 epics/p-one.md)" "status: draft" "hld: plan"; sed '/p-two/d' "$(at 30 docs/hld/plan.md)" > "$(at 47 hld/plan.md)"
 PROJ="${R}" expect root-board-plan-pr https://github.com/o/r/pull/47 "$(printf '%s\nmerge' "${R}/hld/plan.md")"
+
+# The money holds, under HLD A, which grants merge. Story s-money (costs: money) lists PR #30: held
+# under merge = human, merge_costs on or off, and under merge = agent with it off; merge = agent with
+# merge_costs = on lifts it, and its stories make no pr diff call. s-kid (#31) depends on s-money,
+# which is open: held, naming s-money. s-split (status: split) has its open child epics read, and
+# epic locked cannot be read, so s-walk's walk (#32) fails: held as unknown, the error on stderr.
+CFG="${P}/.claude/swarm/config"
+item "${B}/stories/s-money.md" "status: review" "epic: child" "costs: money" "prs: https://github.com/o/r/pull/30"
+item "${B}/stories/s-kid.md" "status: review" "epic: child" "depends_on: [s-money]" "prs: https://github.com/o/r/pull/31"
+item "${B}/stories/s-split.md" "status: split" "epic: child"
+item "${B}/stories/s-walk.md" "status: review" "epic: child" "depends_on: [s-split]" "prs: https://github.com/o/r/pull/32"
+for n in 30 31 32; do
+  echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.${n}"
+  echo '[{"filename":"bin/x.sh"}]' > "${FX}/repos_o_r_pulls_${n}_files_per_page=100"
+done
+for m in human:off human:on agent:off; do
+  printf 'merge = %s\nmerge_costs = %s\n' "${m%%:*}" "${m#*:}" > "${CFG}"
+  expect "costs-money-story-held-${m/:/-}" https://github.com/o/r/pull/30 "held: s-money costs money"
+done
+printf 'merge = agent\nmerge_costs = on\n' > "${CFG}"
+: > "${FX}/gh.log"
+expect costs-money-story-lifted-agent-on https://github.com/o/r/pull/30 "$(printf '%s\nmerge\nstories' "${A}")"
+if ! grep -q '^pr diff' "${FX}/gh.log"; then echo "ok   story-pr-reads-no-diff"
+else echo "FAIL story-pr-reads-no-diff:"; sed 's/^/     /' "${FX}/gh.log"; fails=$((fails + 1)); fi
+printf 'merge = human\n' > "${CFG}"
+expect costs-money-parent-held https://github.com/o/r/pull/31 "held: s-money costs money"
+item "${B}/epics/locked.md" "status: active" "parent: top"
+chmod 000 "${B}/epics/locked.md"
+# expect_split <name> <arg> <stdout> <stderr pattern> — exit 0, that stdout exactly, and a stderr line
+# that holds the pattern.
+expect_split() {
+  rc=0
+  (cd "${P}" && env -u SWARM_PROJECT -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
+    bash "${SWARM}" grants "$2" > "${ROOT}/out" 2> "${ROOT}/err") || rc=$?
+  if [[ ${rc} -eq 0 && "$(cat "${ROOT}/out")" == "$3" ]] && grep -qF "$4" "${ROOT}/err"; then echo "ok   $1"
+  else echo "FAIL $1 (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out" "${ROOT}/err"; fails=$((fails + 1)); fi
+}
+expect_split costs-walk-error-held-unknown https://github.com/o/r/pull/32 \
+  "held: https://github.com/o/r/pull/32 (a story on the board cannot be read, so whether it costs money is unknown)" "locked.md"
+chmod 644 "${B}/epics/locked.md"; rm -f "${B}/epics/locked.md"
+chmod 000 "${B}/stories/s-split.md"
+grants https://github.com/o/r/pull/30
+if [[ ${rc} -eq 1 ]] && ! grep -qE '/hld/|^merge$' "${ROOT}/out"; then echo "ok   story-lookup-fails-dies"
+else echo "FAIL story-lookup-fails-dies (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
+chmod 644 "${B}/stories/s-split.md"
+# Board PR #8, which no story lists, under A: a diff that changes a costs: line in docs/stories/new.md
+# is held under merge = human and under merge = agent with merge_costs off, and lifted with it on. A
+# diff with no costs: line is A's; a diff gh cannot read dies with merge's words.
+printf '%s\n' "diff --git a/docs/stories/new.md b/docs/stories/new.md" "--- a/docs/stories/new.md" "+++ b/docs/stories/new.md" \
+  "@@ -1,3 +1,3 @@" " ---" "-costs: none" "+costs: money" > "${FX}/diff.8"
+for m in human:off agent:off; do
+  printf 'merge = %s\nmerge_costs = %s\n' "${m%%:*}" "${m#*:}" > "${CFG}"
+  expect "costs-line-board-pr-held-${m/:/-}" https://github.com/o/r/pull/8 "held: https://github.com/o/r/pull/8 changes a costs: line in docs/stories/new.md"
+done
+printf 'merge = agent\nmerge_costs = on\n' > "${CFG}"
+expect costs-line-board-pr-lifted-agent-on https://github.com/o/r/pull/8 "$(printf '%s\nmerge\nstories' "${A}")"
+printf 'merge = human\n' > "${CFG}"
+printf '%s\n' "diff --git a/docs/stories/new.md b/docs/stories/new.md" "--- a/docs/stories/new.md" "+++ b/docs/stories/new.md" \
+  "@@ -1,3 +1,3 @@" " ---" "-status: draft" "+status: ready" > "${FX}/diff.8"
+expect no-costs-line-board-pr https://github.com/o/r/pull/8 "$(printf '%s\nmerge\nstories' "${A}")"
+touch "${FX}/diff.8.fail"
+grants https://github.com/o/r/pull/8
+if [[ ${rc} -eq 1 ]] && grep -qF "gh cannot read the diff of https://github.com/o/r/pull/8, so whether it changes a costs: line is unknown" "${ROOT}/out" \
+  && ! grep -qE '/hld/|^merge$' "${ROOT}/out"; then echo "ok   board-pr-diff-unread-dies"
+else echo "FAIL board-pr-diff-unread-dies (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
+rm -f "${FX}/diff.8" "${FX}/diff.8.fail" "${CFG}"
 
 # A board outside the repo: story PR #18 changes .claude/swarm/brief.md, so held; #19 changes code only.
 O="${ROOT}/outproj"; OB="${ROOT}/outboard"; mkdir -p "${O}/.claude/swarm" "${OB}/hld" "${OB}/epics" "${OB}/stories"
