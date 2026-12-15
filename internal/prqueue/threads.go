@@ -45,8 +45,8 @@ const (
 	threadsUnreadWhy = "review-bot threads not read for "
 )
 
-// threadsErrNoRead is the read's error when there is no read of threads to make.
-var threadsErrNoRead = errors.New("there is no read of review threads")
+// errThreadsNoRead is the read's error when there is no read of threads to make.
+var errThreadsNoRead = errors.New("there is no read of review threads")
 
 // ThreadsRead is one PR's read: its head as the read saw it, its open review-bot threads, and the
 // read's error.
@@ -176,7 +176,7 @@ func threadsLive(p *threadsPass, slug, prs, shown string) string {
 // as clear.
 func threadsNewPass(read ThreadsRead) *threadsPass {
 	if read == nil {
-		read = func(string) (review.Threads, error) { return review.Threads{}, threadsErrNoRead }
+		read = func(string) (review.Threads, error) { return review.Threads{}, errThreadsNoRead }
 	}
 	return &threadsPass{read: read, got: map[string]threadsLine{}}
 }
