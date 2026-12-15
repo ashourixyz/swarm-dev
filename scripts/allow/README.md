@@ -157,6 +157,19 @@ A skipped entry is neither applied nor counted.
 The run's summary names the skipped entries on one line, `skipped (in tree a): <slug> <slug> ...`, or says none were.
 `--only` applies its one entry whatever tree a holds.
 
+The tag may also lack a command that a fixture runs, so the run skips that fixture's compare.
+Both trees still build and run it.
+The compare is skipped only when tree b's `FX_CMD` has one of two shapes:
+
+- a word `<tree>/bin/swarm.sh` whose next word is a command tree b's `swarm.sh` has and tree a's lacks, as `tests/swarm_commands.sh` reads each list;
+- a word `<tree>/<path>` whose path exists in tree b and not in tree a.
+
+Any other shape is compared as before: a number, a path or nothing after `swarm.sh`, a command inside a `bash -c` string, or a path that both trees have or neither has.
+A skipped fixture prints none of its runs' lines and is never red, while a fixture that fails to build on either tree is still a BUILD-FAIL.
+The run names the skipped fixtures on one line, `skipped (no such command in tree a): <fixture> <fixture> ...`, or `skipped (no such command in tree a): none`.
+When either tree's command list cannot be read, the run stops with exit 2 before any fixture runs.
+`--only` and `--base` skip nothing.
+
 ## On each PR
 
 The `diff-run` CI job runs the PR's base against its head:

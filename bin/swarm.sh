@@ -1431,8 +1431,8 @@ fallback_close() {
 
 # fallback_brief <base> <prompt> <findings file> — the fallback reviewer's brief: codex's prompt (the
 # branch's diff against origin/<base> when codex had none), read-only, and its findings written to
-# <findings file> in the form codex prints them; review_checklist, with SWARM_STORY's story when set,
-# then project_rules, as the review agent's brief carries them.
+# <findings file> in the form codex prints them, and guard_rule's cd sentence, which the guard holds it to;
+# review_checklist, with SWARM_STORY's story when set, then project_rules, as the review agent's brief carries them.
 fallback_brief() {
   # shellcheck disable=SC2016 # the $(...) is for the agent to run
   local diff='Review the changes on this branch against origin/'"$1"', committed or not: git diff $(git merge-base origin/'"$1"' HEAD) for tracked files, and each untracked file git status --porcelain lists.' cause
@@ -1444,6 +1444,7 @@ fallback_brief() {
   cat <<EOF
 ${cause}, so you review in its place. You are read-only: never edit, commit or push
 here, and never merge, by any route. The one file you write is $3.
+Write \`cd <dir> || exit 1 && <command>\`, never \`cd <dir>; <command>\`.
 
 ${2:-${diff}}
 

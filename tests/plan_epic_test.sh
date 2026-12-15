@@ -96,6 +96,9 @@ has detect-split-step-2 'adds detection logic \(a new alert, check or classifier
 has detect-split-skeptic 'a story that adds detection logic \(a new alert, check or classifier\) and runs over about 200 lines by its `estimate_lines`, an unstated dependency' "$(printf '%s' "$step3" | tr '\n' ' ' | tr -s ' ')"
 has depends-on-need-only 'give a story `depends_on` only when it uses something the other adds \(named in `needs`\) or shares a `touches` part, never for ordering alone \(waiting on a `lead` story.s \*\*You:\*\* step is a real need\): maximise concurrency by default' "$step2"
 has write-early 'Every brief begins with the ground rules: \*You are scoping[^*]*Write your findings early to `<output>\.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished' "$flat"
+# The guard refuses `cd <dir>; <command>`, the form most of its blocks were, so the ground rules every
+# planning brief begins with show the form it passes. If that sentence leaves them, this goes red.
+has cd-form 'Every brief begins with the ground rules: \*You are scoping[^*]*Write `cd <dir> \|\| exit 1 && <command>`, never `cd <dir>; <command>`\.' "$flat"
 has resume-partial 'A `\.partial` file is an unfinished run, not a result: start the agent, which carries on from it\.' "$flat"
 has stale-partial 'Delete a `\.partial` that is not newer than `docs/epics/\$1\.md` \(for the split critic.s, than the board PR.s worktree\) first: it belongs to a previous plan' "$flat"
 has start-from-partial 'If `<output>\.partial` exists, a run was cut off: start from it and carry on, do not redo it\. Write your findings early' "$flat"

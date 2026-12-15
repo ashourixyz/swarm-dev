@@ -34,7 +34,10 @@ bin/settings/*	tests/config_test.sh tests/doc_check_test.sh tests/command_names_
 # _dropped-lines, merge_rules_gates_test.sh merge's hold, merge_rules_test.sh a release that skips it, and
 # nopy_test.sh runs fx_dropped_entry_scan with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
-internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# dropped_holds_test.sh runs the holds a person merged past by hand, pinned as cases, through bash dropped-lines.
+internal/merge/dropped*.go cmd/swarm/dropped.go	tests/dropped_lines_test.sh tests/dropped_holds_test.sh tests/merge_rules_test.sh tests/merge_rules_gates_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The hand-merged holds' case files and inventory: dropped_holds_test.sh reads every case file there.
+tests/dropped_holds_cases/**	tests/dropped_holds_test.sh
 # The review carry and its entry (base_merges_only's Go): review_head_test.sh drives merge --head across a
 # merge of the base, merge_base_accept_test.sh its refusals, and review_agent_test.sh review --head. The Go
 # row's tests are its floor, since a path takes this row and not that one.
@@ -127,6 +130,9 @@ internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protecte
 # The costs: line rule in a diff (internal/costsdiff), costs_diff's awk in Go: grants_test.sh drives it
 # through swarm.sh grants once grants reads it. It comes before the Go module row, which would take it.
 internal/costsdiff/**	tests/grants_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
+# runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
+internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
 # and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -571,6 +577,11 @@ cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/
 # The _lead-starts bridge's funcs (lead_starts.go), which nothing runs yet: their Go tests run the arm, and
 # lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh stable's reads (stable_reads.go) and the store's two methods for them (stable_store.go), which
+# nothing runs yet: their Go tests, which go-checks runs, drive each read through a fake gh, git and store, and
+# the contract through a stub script and the tree's scripts/build.sh. A story that wires a caller adds that
+# caller's tests here. The Go row's tests are its floor.
+cmd/swarm/stable_reads*.go internal/iface/stable_store.go internal/adapter/store/stable_store*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # binary_dispatch_test.sh runs the binary built from cmd/swarm, its wrapper-fixture entry and the frame it reads.
 # The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
 # `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.

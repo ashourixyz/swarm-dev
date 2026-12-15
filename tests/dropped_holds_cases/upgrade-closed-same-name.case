@@ -1,0 +1,2878 @@
+# upgrade-closed-same-name: the PR's change carried into lines main moved
+pr: https://github.com/redscaresu/swarm-dev/pull/890
+story: upgrade-closed-same-name
+held: 2026-11-14T20:38:30Z v0.30.0 32 bin/lib/lifecycle.sh: # upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+expect: hold
+first: bin/lib/lifecycle.sh: # ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+dropped: nothing: the merge carried the PR's new pane argument into upgrade_conductor_gone, which main had moved those lines into, and rewrapped a comment main added
+events: none
+tip: m7
+head: p14
+commit: m1
+file: b1 bin/lib/lifecycle.sh
+commit: m2 m1
+file: b1 bin/lib/lifecycle.sh
+commit: m3 m2
+file: b2 bin/lib/lifecycle.sh
+commit: m4 m3
+file: b2 bin/lib/lifecycle.sh
+commit: m5 m4
+file: b2 bin/lib/lifecycle.sh
+commit: m6 m5
+file: b3 bin/lib/lifecycle.sh
+commit: m7 m6
+file: b3 bin/lib/lifecycle.sh
+commit: p1 m1
+file: b4 bin/lib/lifecycle.sh
+commit: p2 p1 m2
+file: b4 bin/lib/lifecycle.sh
+commit: p3 p2
+file: b5 bin/lib/lifecycle.sh
+commit: p4 p3
+file: b6 bin/lib/lifecycle.sh
+commit: p5 p4
+file: b7 bin/lib/lifecycle.sh
+commit: p6 p5 m3
+file: b8 bin/lib/lifecycle.sh
+commit: p7 p6
+file: b9 bin/lib/lifecycle.sh
+commit: p8 p7
+file: b10 bin/lib/lifecycle.sh
+commit: p9 p8 m4
+file: b10 bin/lib/lifecycle.sh
+commit: p10 p9
+file: b11 bin/lib/lifecycle.sh
+commit: p11 p10
+file: b12 bin/lib/lifecycle.sh
+commit: p12 p11 m5
+file: b12 bin/lib/lifecycle.sh
+commit: p13 p12 m6
+file: b13 bin/lib/lifecycle.sh
+commit: p14 p13
+file: b14 bin/lib/lifecycle.sh
+blob: b1 102
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way); summary, the lines it prints at the end; and why, a failed
+# restart's. UPGRADE_SAID: how upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's
+# agent list, read once per round (upgrade_herdr). UPGRADE_WANT and UPGRADE_NEW: the run's agents
+# (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved or left.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane,
+# with the flags its claude ran with (herdr pane process-info). Any failure once claude has exited
+# keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  [[ ${rc} -ne 2 ]] || die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"
+  [[ -n "${session}" ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${session}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else read_state's, over
+# agents.tsv's session (herdr 0.9.5 lists none); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then s="$(read_state "$1" </dev/null)"
+  else
+    s="$(claude_agents </dev/null | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "${sid}")" || s=unknown
+  fi
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b2 122
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way); summary, the lines it prints at the end; and why, a failed
+# restart's. UPGRADE_SAID: how upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's
+# agent list, read once per round (upgrade_herdr). UPGRADE_WANT and UPGRADE_NEW: the run's agents
+# (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved or left.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  [[ ${rc} -ne 2 ]] || die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  if [[ -z "${sid}" ]]; then s="$(read_state "$1" </dev/null)"
+  else
+    s="$(claude_agents </dev/null | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "${sid}")" || s=unknown
+  fi
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b3 237
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) upgrade_conductor_gone "$1"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_conductor_gone <conductor> — the asked conductor's Claude session is gone: its pause and
+# ready markers go, and it is skipped as closed (upgrade_closed) once its handover is written, else
+# left, as one that wrote none.
+upgrade_conductor_gone() {
+  rm -f "$(upgrade_paused "$1")" "${UPGRADE_DIR}/ready-$1"
+  if [[ -s "$(cat "${UPGRADE_DIR}/hand-$1")" ]]; then upgrade_closed "$1"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
+# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
+# herdr's status.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b4 111
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way); summary, the lines it prints at the end; and why, a failed
+# restart's. UPGRADE_SAID: how upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's
+# agent list, read once per round (upgrade_herdr). UPGRADE_WANT and UPGRADE_NEW: the run's agents
+# (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved or left.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded (recorded_session; it says so; a list herdr cannot answer resumes
+# nothing), with the flags its claude ran with (herdr pane process-info). Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  [[ ${rc} -ne 2 ]] || die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing,
+    # and agents.tsv's id may be one from before a /clear.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    session="$(recorded_session "${name}")"
+    [[ -n "${session}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${session}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else read_state's, over
+# agents.tsv's session (herdr 0.9.5 lists none); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then s="$(read_state "$1" </dev/null)"
+  else
+    s="$(claude_agents </dev/null | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "${sid}")" || s=unknown
+  fi
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b5 184
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed).
+# A Claude Code list that cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so no agent was skipped for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS= read -r name; do [[ -z "${name}" ]] || upgrade_closed "${name}"; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane, but the run's list (upgrade_list, over a herdr list read
+# successfully) does not hold: their pane was closed outside swarm.sh, which drops a pane's record
+# when it closes one. The lead's own pane is never one; in record order, each name once.
+upgrade_missing() {
+  local f pane name
+  for f in "${STATE_DIR}"/*; do
+    if [[ -f "${f}" ]]; then cat "${f}" 2>/dev/null || true; fi
+  done | awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ && !seen[$2]++ { print $1, $2 }' |
+  while read -r pane name; do
+    [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+    [[ "$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" == claude ]] || continue
+    awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || echo "${name}"
+  done
+}
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded (recorded_session; it says so; a list herdr cannot answer resumes
+# nothing), with the flags its claude ran with (herdr pane process-info). Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing,
+    # and agents.tsv's id may be one from before a /clear.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    session="$(recorded_session "${name}")"
+    [[ -n "${session}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${session}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now
+# (upgrade_sid; the one upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else
+# for agents.tsv's session (herdr 0.9.5 lists none), else herdr's status (agent_status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="herdr:$(agent_status "$1" </dev/null)"
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <pane> — the session herdr has in <pane> now (upgrade_herdr), or nothing.
+upgrade_sid() {
+  upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b6 184
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed).
+# A Claude Code list that cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so no agent was skipped for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS= read -r name; do [[ -z "${name}" ]] || upgrade_closed "${name}"; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane, but the run's list (upgrade_list, over a herdr list read
+# successfully) does not hold: their pane was closed outside swarm.sh, which drops a pane's record
+# when it closes one. The lead's own pane is never one; in record order, each name once.
+upgrade_missing() {
+  local f pane name
+  for f in "${STATE_DIR}"/*; do
+    if [[ -f "${f}" ]]; then cat "${f}" 2>/dev/null || true; fi
+  done | awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ && !seen[$2]++ { print $1, $2 }' |
+  while read -r pane name; do
+    [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+    [[ "$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" == claude ]] || continue
+    awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || echo "${name}"
+  done
+}
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded (recorded_session; it says so; a list herdr cannot answer resumes
+# nothing), with the flags its claude ran with (herdr pane process-info). Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing,
+    # and agents.tsv's id may be one from before a /clear.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    session="$(recorded_session "${name}")"
+    [[ -n "${session}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${session}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now
+# (upgrade_sid; the one upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else
+# for agents.tsv's session (herdr 0.9.5 lists none), else read_state's (herdr's status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <pane> — the session herdr has in <pane> now (upgrade_herdr), or nothing.
+upgrade_sid() {
+  upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b7 187
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane, but the run's list (upgrade_list, over a herdr list read
+# successfully) does not hold: their pane was closed outside swarm.sh, which drops a pane's record
+# when it closes one. The lead's own pane is never one; in record order, each name once, with its
+# role, tab-separated.
+upgrade_missing() {
+  local f pane name rec
+  for f in "${STATE_DIR}"/*; do
+    if [[ -f "${f}" ]]; then cat "${f}" 2>/dev/null || true; fi
+  done | awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ && !seen[$2]++ { print $1, $2 }' |
+  while read -r pane name; do
+    [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+    rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+    [[ "${rec%%$'\t'*}" == claude ]] || continue
+    awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+  done
+}
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded (recorded_session; it says so; a list herdr cannot answer resumes
+# nothing), with the flags its claude ran with (herdr pane process-info). Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing,
+    # and agents.tsv's id may be one from before a /clear.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    session="$(recorded_session "${name}")"
+    [[ -n "${session}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${session}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now
+# (upgrade_sid; the one upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else
+# for agents.tsv's session (herdr 0.9.5 lists none), else read_state's (herdr's status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <pane> — the session herdr has in <pane> now (upgrade_herdr), or nothing.
+upgrade_sid() {
+  upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$1'),'')" 2>/dev/null || true
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b8 201
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane, but the run's list (upgrade_list, over a herdr list read
+# successfully) does not hold: their pane was closed outside swarm.sh, which drops a pane's record
+# when it closes one. The lead's own pane is never one; in record order, each name once, with its
+# role, tab-separated.
+upgrade_missing() {
+  local f pane name rec
+  for f in "${STATE_DIR}"/*; do
+    if [[ -f "${f}" ]]; then cat "${f}" 2>/dev/null || true; fi
+  done | awk 'NF == 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ && !seen[$2]++ { print $1, $2 }' |
+  while read -r pane name; do
+    [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+    rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+    [[ "${rec%%$'\t'*}" == claude ]] || continue
+    awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+  done
+}
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")"; upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now, or
+# the one a /clear moved agents.tsv's session to when herdr lists none (upgrade_sid; the one
+# upgrade_one resumes), else for agents.tsv's session, else read_state's (herdr's status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b9 226
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" " re='^[A-Za-z0-9]+:[A-Za-z0-9]+$'
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ${re} ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")" "${d}/ready-$1"
+          if [[ -s "$(cat "${d}/hand-$1")" ]]; then upgrade_closed "$1"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+          return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now, or
+# the one a /clear moved agents.tsv's session to when herdr lists none (upgrade_sid; the one
+# upgrade_one resumes), else for agents.tsv's session, else read_state's (herdr's status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b10 226
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")" "${d}/ready-$1"
+          if [[ -s "$(cat "${d}/hand-$1")" ]]; then upgrade_closed "$1"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+          return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state (upgrade_session) for the session herdr has in <pane> now, or
+# the one a /clear moved agents.tsv's session to when herdr lists none (upgrade_sid; the one
+# upgrade_one resumes), else for agents.tsv's session, else read_state's (herdr's status); a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b11 231
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed), closing- (its
+# session gone by upgrade_one's idle check, for upgrade_restart to skip it); summary, the
+# lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\n' "${name}" "${rec#*$'\t'}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> — this run skips <name> as closed: its pane or its Claude session is gone, so
+# it is never waited on, sent a key or restarted, and counts as neither moved nor left; upgrade_tally
+# names it, once, on its `skipped (closed):` line.
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  : > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")" "${d}/ready-$1"
+          if [[ -s "$(cat "${d}/hand-$1")" ]]; then upgrade_closed "$1"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+          return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
+# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
+# herdr's status.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b12 261
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
+# session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
+# skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked, made once the closed check
+# ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how upgrade_say sent its last text,
+# prompt or note. UPGRADE_HERDR: herdr's agent list, read once per round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role pane; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role and the record's pane, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\t%s\n' "${name}" "${rec#*$'\t'}" "${pane}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> <pane> — this run skips <name> as closed: its pane or its Claude session is
+# gone, so it is never waited on, sent a key or restarted, and counts as neither moved nor left;
+# upgrade_tally names it, once, on its `skipped (closed):` line. Its marker holds the agent it saw,
+# <pane> and its session (upgrade_ident), so a new agent under the name is not skipped with it
+# (upgrade_reopen).
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  upgrade_ident "$1" "$2" > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_ident <name> <pane> — the agent <name> in <pane>: the pane and its session, the one herdr
+# has there now (upgrade_sid) or else agents.tsv's (recorded_session), space-separated.
+upgrade_ident() {
+  local sid
+  sid="$(upgrade_sid "$1" "$2" </dev/null)"
+  printf '%s %s\n' "$2" "${sid:-$(recorded_session "$1")}"
+}
+
+# upgrade_reopen — for each agent in the run's list (list) skipped as closed whose pane or session is
+# not the one its marker saw (upgrade_ident), as when its conductor started a new agent under its
+# name: drop the marker, a conductor's handover records with it, and the name from the `skipped
+# (closed):` line, so this run moves the new one (a conductor asked for its own handover first), and
+# say so in the summary.
+upgrade_reopen() {
+  local name pane role cur n names was
+  while IFS=$'\t' read -r name pane role cur; do
+    [[ -n "${name}" && -e "${UPGRADE_DIR}/closed-${name}" ]] || continue
+    [[ "$(cat "${UPGRADE_DIR}/closed-${name}")" != "$(upgrade_ident "${name}" "${pane}")" ]] || continue
+    # A conductor's handover state was the closed one's: the new one is asked for its own (upgrade_ask).
+    rm -f "${UPGRADE_DIR}/closed-${name}" "${UPGRADE_DIR}/hand-${name}" "${UPGRADE_DIR}/asked-${name}" "${UPGRADE_DIR}/ready-${name}"
+    was=(); read -r -a was < "${UPGRADE_DIR}/closed" || true
+    names=""
+    for n in "${was[@]}"; do [[ "${n}" == "${name}" ]] || names+=" ${n}"; done
+    printf '%s' "${names}" > "${UPGRADE_DIR}/closed"
+    echo "${name}: a new agent in pane ${pane} took its name after it was skipped as closed, so it is moved" >> "${UPGRADE_DIR}/summary"
+  done < "${UPGRADE_DIR}/list"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) rm -f "$(upgrade_paused "$1")" "${d}/ready-$1"
+          if [[ -s "$(cat "${d}/hand-$1")" ]]; then upgrade_closed "$1" "$2"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+          return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
+# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
+# herdr's status.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b13 268
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
+# session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
+# skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked,
+# made once the closed check ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how
+# upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
+# round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role pane; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role and the record's pane, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\t%s\n' "${name}" "${rec#*$'\t'}" "${pane}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> <pane> — this run skips <name> as closed: its pane or its Claude session is
+# gone, so it is never waited on, sent a key or restarted, and counts as neither moved nor left;
+# upgrade_tally names it, once, on its `skipped (closed):` line. Its marker holds the agent it saw,
+# <pane> and its session (upgrade_ident), so a new agent under the name is not skipped with it
+# (upgrade_reopen).
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  upgrade_ident "$1" "$2" > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_ident <name> <pane> — the agent <name> in <pane>: the pane and its session, the one herdr
+# has there now (upgrade_sid) or else agents.tsv's (recorded_session), space-separated.
+upgrade_ident() {
+  local sid
+  sid="$(upgrade_sid "$1" "$2" </dev/null)"
+  printf '%s %s\n' "$2" "${sid:-$(recorded_session "$1")}"
+}
+
+# upgrade_reopen — for each agent in the run's list (list) skipped as closed whose pane or session is
+# not the one its marker saw (upgrade_ident), as when its conductor started a new agent under its
+# name: drop the marker, a conductor's handover records with it, and the name from the `skipped
+# (closed):` line, so this run moves the new one (a conductor asked for its own handover first), and
+# say so in the summary.
+upgrade_reopen() {
+  local name pane role cur n names was
+  while IFS=$'\t' read -r name pane role cur; do
+    [[ -n "${name}" && -e "${UPGRADE_DIR}/closed-${name}" ]] || continue
+    [[ "$(cat "${UPGRADE_DIR}/closed-${name}")" != "$(upgrade_ident "${name}" "${pane}")" ]] || continue
+    # A conductor's handover state was the closed one's: the new one is asked for its own (upgrade_ask).
+    rm -f "${UPGRADE_DIR}/closed-${name}" "${UPGRADE_DIR}/hand-${name}" "${UPGRADE_DIR}/asked-${name}" "${UPGRADE_DIR}/ready-${name}"
+    was=(); read -r -a was < "${UPGRADE_DIR}/closed" || true
+    names=""
+    for n in "${was[@]}"; do [[ "${n}" == "${name}" ]] || names+=" ${n}"; done
+    printf '%s' "${names}" > "${UPGRADE_DIR}/closed"
+    echo "${name}: a new agent in pane ${pane} took its name after it was skipped as closed, so it is moved" >> "${UPGRADE_DIR}/summary"
+  done < "${UPGRADE_DIR}/list"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) upgrade_conductor_gone "$1" "$2"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_conductor_gone <conductor> <pane> — the asked conductor's Claude session is gone: its pause
+# and ready markers go, and it is skipped as closed (upgrade_closed, for the agent in <pane>) once its
+# handover is written, else left, as one that wrote none.
+upgrade_conductor_gone() {
+  rm -f "$(upgrade_paused "$1")" "${UPGRADE_DIR}/ready-$1"
+  if [[ -s "$(cat "${UPGRADE_DIR}/hand-$1")" ]]; then upgrade_closed "$1" "$2"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
+# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
+# herdr's status.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn
+blob: b14 272
+# (moved, or a conductor already on the version told to carry on), left- (left on its old version),
+# kept- (already on the version, with a problem), busy- (busy when its restart came), rheld- (the
+# review-agent hold that kept a builder back in its last round, upgrade_hold's), hint- (how to
+# resume it, while a restart is under way), closed- (skipped as closed, upgrade_closed: the pane and
+# session it saw), closing- (its session gone by upgrade_one's idle check, for upgrade_restart to
+# skip it); summary, the lines it prints at the end; closed, the names skipped as closed; checked,
+# made once the closed check ran (upgrade_reread); and why, a failed restart's. UPGRADE_SAID: how
+# upgrade_say sent its last text, prompt or note. UPGRADE_HERDR: herdr's agent list, read once per
+# round (upgrade_herdr).
+# UPGRADE_CLAUDE: Claude Code's list of its sessions, read once for the closed check (upgrade_claude).
+# UPGRADE_REOPENED: the conductors the last reread reopened (upgrade_reopen), space-separated.
+# UPGRADE_WANT and UPGRADE_NEW: the run's agents (upgrade_want) and version.
+UPGRADE_PID="${PROJECT_DIR}/.swarm/upgrade.pid"
+UPGRADE_DIR=""
+UPGRADE_SAID=""
+UPGRADE_HERDR=""
+UPGRADE_CLAUDE=""
+UPGRADE_REOPENED=""
+UPGRADE_WANT=""
+UPGRADE_NEW=""
+UPGRADE_SHELL=""   # the pid of the shell the run's traps belong to (upgrade_mine)
+  done <<< "${list}"
+}
+
+# upgrade_open — upgrade_list's lines on stdin, but those of the agents this run already moved, left
+# or skipped as closed.
+upgrade_open() {
+  local l
+  while IFS= read -r l; do
+    [[ -n "${l}" && ! -e "${UPGRADE_DIR}/done-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/left-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/kept-${l%%$'\t'*}" && ! -e "${UPGRADE_DIR}/closed-${l%%$'\t'*}" ]] || continue
+    printf '%s\n' "${l}"
+  done
+}
+
+# upgrade_skip_closed <want> — the closed check, run once over the first round's reads of herdr's
+# list (UPGRADE_HERDR, the run's list) and of Claude Code's (one claude_agents call, UPGRADE_CLAUDE,
+# no read per agent): each agent in the list whose Claude session reads gone (upgrade_session), and
+# each Claude agent in <want> (empty: any) that a tab record in .swarm/state puts in a pane while
+# herdr lists it in none of this project's (upgrade_missing), is skipped as closed (upgrade_closed),
+# its epic kept (upgrade_epic) so its conductor hears of it (upgrade_about). A Claude Code list that
+# cannot be read skips no session as gone, and says so.
+upgrade_skip_closed() {
+  local name pane role cur
+  if [[ -s "${UPGRADE_DIR}/list" ]]; then
+    if UPGRADE_CLAUDE="$(claude_agents </dev/null)" && [[ "$(json 'isinstance(d, list)' <<< "${UPGRADE_CLAUDE}" 2>/dev/null)" == True ]]; then
+      while IFS=$'\t' read -r name pane role cur; do
+        [[ -n "${name}" && "$(upgrade_session "${name}" "$(upgrade_sid "${name}" "${pane}")" </dev/null)" == gone ]] || continue
+        upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"
+      done < "${UPGRADE_DIR}/list"
+    else echo "Claude Code's list of its sessions could not be read before the first round, so the closed check skipped no agent for a gone session" >> "${UPGRADE_DIR}/summary"; fi
+    UPGRADE_CLAUDE=""
+  fi
+  while IFS=$'\t' read -r name role pane; do [[ -z "${name}" ]] || { upgrade_epic "${name}" "${role}" >/dev/null; upgrade_closed "${name}" "${pane}"; }; done <<< "$(upgrade_missing "$1")"
+}
+
+# upgrade_missing <want> — the Claude agents (newest agents.tsv line) in <want> (empty: any) that a
+# tab record in .swarm/state puts in a pane (its name mapped to agents.tsv's, upgrade_record_name),
+# but the run's list (upgrade_list, over a herdr list read successfully) does not hold: their pane
+# was closed outside swarm.sh, which drops a pane's record when it closes one. The lead's own pane is
+# never one; in record order, each name once, with its role and the record's pane, tab-separated.
+upgrade_missing() {
+  local f pane name extra rec seen=" "
+  for f in "${STATE_DIR}"/*; do
+    [[ -f "${f}" ]] || continue
+    while read -r pane name extra; do
+      [[ -n "${name}" && -z "${extra}" && "${pane}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue   # a tab record: "<pane> <name>"
+      name="$(upgrade_record_name "${f##*/}" "${name}")"
+      [[ "${seen}" != *" ${name} "* ]] || continue
+      seen+="${name} "
+      [[ ( -z "$1" || "$1" == *" ${name} "* ) && "${pane}" != "${HERDR_PANE_ID:-}" ]] || continue
+      rec="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { k = $4 "\t" $2 } END { print k }' "${AGENTS_LOG}" 2>/dev/null)" || rec=""
+      [[ "${rec%%$'\t'*}" == claude ]] || continue
+      awk -F'\t' -v n="${name}" '$1 == n { f = 1 } END { exit !f }' "${UPGRADE_DIR}/list" || printf '%s\t%s\t%s\n' "${name}" "${rec#*$'\t'}" "${pane}"
+    done < <(cat "${f}" 2>/dev/null || true)
+  done
+}
+
+# upgrade_record_name <label> <name> — the agents.tsv name of a tab record's <name>, in the tab file
+# <label>. A conductor's record reads `conductor` (start_conductor's pane name): it is the conductor
+# of the epic the label names, the backlog conductor when the label is its own name (its tab is), and
+# when a full tab's next, <label>-<n>, holds it, the label without that -<n>, whichever agents.tsv
+# records. Any other record holds the full name, which agents.tsv cuts (agent_name).
+upgrade_record_name() {
+  local n
+  if [[ "$2" != conductor ]]; then agent_name "$2"; return; fi
+  n="$(upgrade_label_conductor "$1")"
+  if [[ "$1" =~ -[0-9]+$ ]] && ! awk -F'\t' -v n="${n}" 'NF == 7 && $3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
+    n="$(upgrade_label_conductor "${1%-*}")"
+  fi
+  printf '%s' "${n}"
+}
+
+# upgrade_label_conductor <label> — the conductor whose tab <label> is: the backlog conductor's tab
+# takes its name (start_conductor), any other the epic's.
+upgrade_label_conductor() { if [[ "$1" == "$(conductor_name backlog)" ]]; then printf '%s' "$1"; else conductor_name "$1"; fi; }
+
+# upgrade_closed <name> <pane> — this run skips <name> as closed: its pane or its Claude session is
+# gone, so it is never waited on, sent a key or restarted, and counts as neither moved nor left;
+# upgrade_tally names it, once, on its `skipped (closed):` line. Its marker holds the agent it saw,
+# <pane> and its session (upgrade_ident), so a new agent under the name is not skipped with it
+# (upgrade_reopen).
+upgrade_closed() {
+  [[ ! -e "${UPGRADE_DIR}/closed-$1" ]] || return 0
+  upgrade_ident "$1" "$2" > "${UPGRADE_DIR}/closed-$1"; printf ' %s' "$1" >> "${UPGRADE_DIR}/closed"
+}
+
+# upgrade_ident <name> <pane> — the agent <name> in <pane>: the pane and its session, the one herdr
+# has there now (upgrade_sid) or else agents.tsv's (recorded_session), space-separated.
+upgrade_ident() {
+  local sid
+  sid="$(upgrade_sid "$1" "$2" </dev/null)"
+  printf '%s %s\n' "$2" "${sid:-$(recorded_session "$1")}"
+}
+
+# upgrade_reopen — for each agent in the run's list (list) skipped as closed whose pane or session is
+# not the one its marker saw (upgrade_ident), as when its conductor started a new agent under its
+# name: drop the marker, a conductor's handover records with it, and the name from the `skipped
+# (closed):` line, so this run moves the new one (a conductor asked for its own handover first), and
+# say so in the summary. The conductors it reopens go in UPGRADE_REOPENED.
+upgrade_reopen() {
+  local name pane role cur n names was
+  UPGRADE_REOPENED=""
+  while IFS=$'\t' read -r name pane role cur; do
+    [[ -n "${name}" && -e "${UPGRADE_DIR}/closed-${name}" ]] || continue
+    [[ "$(cat "${UPGRADE_DIR}/closed-${name}")" != "$(upgrade_ident "${name}" "${pane}")" ]] || continue
+    # A conductor's handover state was the closed one's: the new one is asked for its own (upgrade_ask).
+    rm -f "${UPGRADE_DIR}/closed-${name}" "${UPGRADE_DIR}/hand-${name}" "${UPGRADE_DIR}/asked-${name}" "${UPGRADE_DIR}/ready-${name}"
+    was=(); read -r -a was < "${UPGRADE_DIR}/closed" || true
+    names=""
+    for n in "${was[@]}"; do [[ "${n}" == "${name}" ]] || names+=" ${n}"; done
+    printf '%s' "${names}" > "${UPGRADE_DIR}/closed"
+    echo "${name}: a new agent in pane ${pane} took its name after it was skipped as closed, so it is moved" >> "${UPGRADE_DIR}/summary"
+    [[ "${role}" != conduct ]] || UPGRADE_REOPENED+=" ${name}"
+  done < "${UPGRADE_DIR}/list"
+}
+
+# upgrade_moved <name> <line> / upgrade_left <name> <why> — this run is done with <name>: moved, or
+  : > "$(upgrade_paused "$1")" || true
+  st="$(upgrade_state "$1" "$2")"
+  case "${st}" in
+    gone) upgrade_conductor_gone "$1" "$2"; return 0 ;;
+    idle) if [[ -s "$(cat "${d}/hand-$1")" ]]; then : > "${d}/ready-$1"; return 0; fi
+          [[ "$(cat "${d}/asked-$1")" != note ]] || upgrade_request "$1" "$2" "$4" || true ;;
+  esac
+  rm -f "${d}/ready-$1"
+  return 1
+}
+
+# upgrade_conductor_gone <conductor> <pane> — the asked conductor's Claude session is gone: its pause
+# and ready markers go, and it is skipped as closed (upgrade_closed, for the agent in <pane>) once its
+# handover is written, else left, as one that wrote none.
+upgrade_conductor_gone() {
+  rm -f "$(upgrade_paused "$1")" "${UPGRADE_DIR}/ready-$1"
+  if [[ -s "$(cat "${UPGRADE_DIR}/hand-$1")" ]]; then upgrade_closed "$1" "$2"; else upgrade_left "$1" "its Claude session is gone, so it wrote no handover"; fi
+}
+
+# upgrade_request <conductor> <pane> <version> — mark it paused (upgrade_paused), then ask it
+# <end-ms>), write this version's resume command (resume_file), send ctrl+c twice at once (claude
+# exits only on a second within a moment) until claude has left its pane, then start it there again,
+# through clean_env with this version's bin first on PATH and <env-names> and agent_env's names
+# (agent_env_names): --resume of herdr's session for the pane, or when herdr lists the pane with none
+# the one agents.tsv recorded, followed through its resume command to where a /clear moved it
+# (recorded_current; it says so; a list herdr cannot answer resumes nothing), with the flags its
+# claude ran with (herdr pane process-info). The resume files stay named for agents.tsv's id, which
+# a later /clear and swarm.sh restart read. Any failure once claude
+# has exited keeps the pane and says how to resume the session by hand, in its folder. Run in a subshell: a die
+# stops only this agent.
+upgrade_one() {
+  local name="$1" pane="$2" old session key a out cwd why rc flags=() resume=() try names
+  old="$(agent_version "${name}")"
+  names="$(agent_env_names)"; names="${names}${names:+ }$3"   # as start_agent gives every agent
+  upgrade_idle "${name}" "${pane}" "$5" && rc=0 || rc=$?
+  if [[ ${rc} -eq 2 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/closing-${name}"
+    die "${name}: its Claude session is gone, so it is not restarted; left on ${old}"
+  fi
+  if [[ ${rc} -ne 0 ]]; then
+    [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/busy-${name}"
+    die "${name}: still busy at the end of the wait, left on ${old}"
+  fi
+  session="$(session_for_pane "${pane}")"; key="${session}"   # key: the name of the session's resume files
+  if [[ -z "${session}" ]]; then
+    # Only when herdr answers and lists the pane with no session: a list that cannot be read says nothing.
+    out="$(herdr agent list 2>/dev/null </dev/null | json "sum(1 for a in d['result']['agents'] if a.get('pane_id')=='${pane}')" 2>/dev/null)" || out=""
+    [[ "${out}" == 1 ]] || die "${name}: herdr gives no session for it, so it cannot be resumed; left on ${old}"
+    key="$(recorded_session "${name}")"
+    [[ -n "${key}" ]] || die "${name}: neither herdr nor agents.tsv gives a session for it, so it cannot be resumed; left on ${old}"
+    # agents.tsv holds the agent's first session. A /clear moves it in <key>.argv (hooks/agent-state.sh), so
+    # resume the session the agent is in now, as swarm.sh restart does (the raw id when that file is not
+    # resume_file's); the files stay keyed by agents.tsv's id, which the next /clear and restart read.
+    session="$(recorded_current "${name}")"
+    if [[ "${session}" == "${key}" ]]; then echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, the one agents.tsv recorded" >&2
+    else echo "swarm: ${name}: herdr lists no session for it; resuming ${session}, which a /clear moved agents.tsv's ${key} to" >&2; fi
+  fi
+  out="$(upgrade_flags "${pane}")" && rc=0 || rc=$?
+  [[ ${rc} -ne 3 ]] || die "${name}: a flag of its claude holds a control character, which herdr refuses in a resume command; left on ${old}"
+  [[ ${rc} -ne 4 ]] || die "${name}: herdr pane process-info could not be read, so it is left as it is, on ${old}"
+  [[ ${rc} -eq 0 ]] || die "${name}: no claude in pane ${pane} (herdr pane process-info), left on ${old}"
+  cwd="${out%%$'\n'*}"; out="${out#"${cwd}"}"; out="${out#$'\n'}"
+  if [[ -n "${out}" ]]; then while IFS= read -r a; do flags+=("${a}"); done <<< "${out}"; fi
+  resume=(python3 -I "${RESUME_DIR}/${key}.py" claude --resume "${session}" ${flags[@]+"${flags[@]}"})
+  why="$(resume_refusal "${resume[@]}")" && die "${name}: herdr would refuse its resume command (${why}), left on ${old}"
+  resume_file "${name}" "${key}" "${names}" "${resume[@]}"
+  a="$(upgrade_path)"
+  # Before the first ctrl+c, so a claude that exits late, or a read that fails, still says how to resume it.
+  UPGRADE_HINT="${name}: not started again; if pane ${pane} shows a shell, claude --resume ${session}, run in ${cwd}, brings the session back"
+}
+
+# upgrade_state <name> <pane> — idle, busy, or gone or unknown for a session that will not come back
+# on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
+# upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
+# none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
+# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
+# turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
+# one waiting on a prompt, or on a tool call's result, is busy.
+# upgrade_sid finds that session and upgrade_session reads its state, both shared with the closed check
+# (upgrade_skip_closed): for agents.tsv's session it is session_state's word, the one read_state gives,
+# over upgrade_claude's list, and read_state itself is called only when no session is recorded, for
+# herdr's status.
+upgrade_state() {
+  local s sid
+  sid="$(upgrade_sid "$1" "$2")"
+  s="$(upgrade_session "$1" "${sid}" </dev/null)"
+  [[ "${s}" != herdr ]] || s="$(read_state "$1" </dev/null)"   # no session anywhere: herdr's status
+  case "${s}" in
+    idle|herdr:idle|herdr:done) echo idle ;;
+    gone|unknown|herdr:unknown) echo "${s#herdr:}" ;;
+    busy|herdr:working) if api_stopped "$1" "$2" </dev/null || turn_over "${sid:-$(recorded_session "$1")}"; then echo idle; else echo busy; fi ;;
+    *) echo busy ;;
+  esac
+}
+
+# upgrade_sid <name> <pane> — the session herdr has in <pane> now (upgrade_herdr); with none listed
+# (herdr 0.9.5), the one a /clear moved agents.tsv's session to (recorded_current), as upgrade_one
+# resumes it; nothing when neither, so agents.tsv's session stands (session_state).
+upgrade_sid() {
+  local sid cur
+  sid="$(upgrade_herdr </dev/null | json "next(((a.get('agent_session') or {}).get('value','') for a in d['result']['agents'] if a.get('pane_id')=='$2'),'')" 2>/dev/null)" || sid=""
+  if [[ -z "${sid}" ]]; then   # herdr lists none (0.9.5): agents.tsv's, followed to where a /clear moved it, as upgrade_one resumes
+    cur="$(recorded_current "$1")"
+    [[ "${cur}" == "$(recorded_session "$1")" ]] || sid="${cur}"
+  fi
+  printf '%s\n' "${sid}"
+}
+
+# upgrade_claude — Claude Code's list of its sessions: the closed check's copy (UPGRADE_CLAUDE) while
+# it runs, else read now (claude_agents).
+upgrade_claude() { if [[ -n "${UPGRADE_CLAUDE}" ]]; then printf '%s\n' "${UPGRADE_CLAUDE}"; else claude_agents </dev/null; fi; }
+
+# upgrade_session <name> <sid> — Claude Code's own state for session <sid> (upgrade_claude), unknown
+# when its list cannot be read (the read fails, or gives no list) and gone when the list has no such
+# session; with no <sid>, the state session_state gives for agents.tsv's session over that same list,
+# herdr when none is recorded.
+upgrade_session() {
+  local s
+  if [[ -z "$2" ]]; then
+    s="$(upgrade_claude)" || s=""   # a failed read is no list, whatever it printed: unknown, never gone
+    session_state "$1" "${s}"; return
+  fi
+  s="$(upgrade_claude | python3 -I -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except ValueError:
+    print("unknown"); sys.exit()
+e = next((x for x in d if isinstance(x, dict) and x.get("sessionId") == sys.argv[1]), None) if isinstance(d, list) else None
+print("unknown" if not isinstance(d, list) else "gone" if e is None else e.get("status") or "unknown")' "$2")" || s=unknown
+  echo "${s}"
+}
+
+# turn_over <session> — succeed when <session>'s log ends on an assistant message that ended its turn

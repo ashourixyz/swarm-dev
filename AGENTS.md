@@ -236,6 +236,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also lists a folder, and copies a file's mode and times to another
                       the store also removes a tree as rm -rf does, and makes a folder at 0700 and a file at 0600 whatever the umask
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
+                      stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file

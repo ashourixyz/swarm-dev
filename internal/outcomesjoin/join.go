@@ -75,7 +75,7 @@ const (
 		"\tescalate_at\tdialog_at\tdialog\tescalated_at\treset_at\tdrop_at" +
 		"\tepic\tmerged_at\tstory_merged\tfindings_declined\tfindings_fixed_by\tfindings_declined_by" +
 		"\tpr_created_at\tstart_to_pr_min\tpr_to_merge_min\tmain_merges\tsubagent_cost_usd\tsubagent_cost_by_model\tsubagent_tokens"
-	headTail  = "\trework\theld_min\tready_wait_min\tgreen_to_review_min"
+	headTail  = "\trework\theld_min\tready_wait_min\tgreen_to_review_min\treview_wait_spans"
 	minSuffix = "_min"
 )
 
@@ -347,7 +347,7 @@ func (b build) line(c counts, rework string, named map[string][]string, w *Waits
 	} else {
 		out = append(out, "", "")
 	}
-	return append(out, w.GreenToReview(slug, pr))
+	return append(out, w.GreenToReview(slug, pr), ReviewWaitSpans(f[asIs], merged, pr, times))
 }
 
 // recurringBlock prints, after a blank line, recurring's block: the kinds fixed (or escaped) on

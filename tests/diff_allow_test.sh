@@ -48,7 +48,7 @@ bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1));
 A="${ROOT}/a" B="${ROOT}/b" H="${ROOT}/h"
 for t in "${A}" "${B}" "${H}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/swarm_commands.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
 cat > "${H}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash disable=SC2034
