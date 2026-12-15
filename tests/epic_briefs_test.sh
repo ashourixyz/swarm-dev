@@ -339,11 +339,14 @@ check "with merge = human, the conductor starts every ready story of the epic wi
 # after a review (of the review agent, of the builder after swarm.sh review, or after reconcile's).
 # Each count is 0 on a brief that leaves it out; one that carries the conductor's old review and merge
 # steps again drives a PR beside its review agent, and this goes red. The one close of a review agent
-# left is the stop rule's, on a finish: line, once no agent work is left (FINISH_CLOSE): it is cut out first.
+# left is the stop rule's, on a finish: line, once no agent work is left (FINISH_CLOSE): it is cut out first,
+# by awk's index(): macOS's bash 3.2 takes time cubic in the text before a match for ${b//"${FINISH_CLOSE}"/},
+# about ten minutes on a 32 KB conductor brief, and that one cut once took this file past its 1800 s cap.
 # shellcheck disable=SC2016 # the backticks are the brief's
 FINISH_CLOSE='that `herdr agent list` still lists as idle, with `swarm.sh close review-<slug>` (leave a working one: it is still handing its PR on, and reconcile or tidy closes it), then write your report.'
 hands_off() {
-  local b; b="$(tr -s '[:space:]' ' ' <<< "$1")"; b="${b//"${FINISH_CLOSE}"/}"
+  local b; b="$(tr -s '[:space:]' ' ' <<< "$1" | F="${FINISH_CLOSE}" awk '
+    { while ((i = index($0, ENVIRON["F"])) > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(ENVIRON["F"])); print }')"
   printf '%s|' "$(grep -c 'swarm.sh wait-pr' <<< "${b}" || true)" "$(grep -c 'A PR is green only when' <<< "${b}" || true)" \
     "$(grep -c 'swarm.sh merge --head' <<< "${b}" || true)" "$(grep -c 'swarm.sh close review-' <<< "${b}" || true)" \
     "$(grep -c 'Reconcile has closed the builder' <<< "${b}" || true)"
