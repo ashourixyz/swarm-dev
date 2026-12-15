@@ -414,11 +414,12 @@ func TestFrontReportOutstanding(t *testing.T) {
 }
 
 // TestFrontUncollected is the idle line for a conductor's report the lead has not collected. If someone
-// drops the line, prints it for a collected report, or loses the report's time, a case goes red.
+// drops the line, prints it for a collected report, loses the report's time, or names no report path or
+// close in its exit, a case goes red.
 func TestFrontUncollected(t *testing.T) {
 	at := time.Date(2026, 12, 7, 17, 34, 5, 0, time.FixedZone("x", 3600))
 	reports := []collected.Report{{Conductor: "conduct-e", File: "/p/.swarm/conduct-e.report.md", Time: at}}
-	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: collect it"
+	idle := "idle: conductor conduct-e has reported (2026-12-07T16:34:05Z), exit: read /p/.swarm/conduct-e.report.md and relay it, then swarm.sh close conduct-e"
 	held := "held h (paused), exit: swarm.sh reset h <reason>"
 	cases := []struct {
 		name     string

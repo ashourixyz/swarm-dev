@@ -397,8 +397,8 @@ fx_lead_prs_main_red() {
 
 # --- stopped: lines (_stop-lines), and the plan lines (_plan-lines).
 
-# Three review agents' stop notes: one past the grace with no conductor told (its stopped: line), one whose
-# tell reached conduct-e, which still runs, and one inside the grace: no line for either.
+# Three review agents' stop notes: one past the grace with no conductor told and one whose tell reached
+# conduct-e, which still runs (a stopped: line each), and one inside the grace (no line).
 fx_lead_prs_stopped() {
   lp_project
   lp_epic e active

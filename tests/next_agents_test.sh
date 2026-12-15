@@ -628,9 +628,9 @@ echo report > "${dir}/.swarm/conduct-e2.report.md"
 rm "${dir}"/.swarm/state/conduct-backlog-*; printf 'conduct-e1 w:7\nconduct-e2 w:10 working\nconduct-e5 w:99\n' > "${dir}/agents"
 echo "w:10 conduct-e2" >> "${dir}/.swarm/state/tab"; touch "${dir}/docs/stories/s2.md"; rm -f "${dir}/.swarm/events.tsv"
 out="$(nextb)"
-if [[ "${out}" == *"no conductor started: conduct-e2 has reported; collect it first"* ]] && ! grep -q '^agent start conduct-e2 ' "${dir}/agents.log" \
+if [[ "${out}" == *"no conductor started: conduct-e2 has reported; read "*"/.swarm/conduct-e2.report.md and relay it, then swarm.sh close conduct-e2"* ]] && ! grep -q '^agent start conduct-e2 ' "${dir}/agents.log" \
     && [[ -f "${dir}/.swarm/conduct-e2.report.md" ]]; then
-  echo "ok   next with a reported conductor in its pane starts none over its report, and says to collect it"; else
+  echo "ok   next with a reported conductor in its pane starts none over its report, and names its report and close"; else
   echo "FAIL next with a reported conductor in its pane: '${out}', herdr: $(grep '^agent start' "${dir}/agents.log")"; fails=$((fails + 1)); fi
 if [[ "${out}" == *"no conductor started: another project's agent holds the name conduct-e5"* ]] && ! grep -q '^agent start conduct-e5 ' "${dir}/agents.log"; then
   echo "ok   next with a conductor's name held by another project's agent starts none, and says so"; else

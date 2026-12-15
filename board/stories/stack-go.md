@@ -17,3 +17,4 @@ No deps in this epic. Uses internal/events, iface.Repo and iface.CodeHost, all o
 
 **Done when:**
 - (1) Go tests from the bash's recorded outputs on a fixture repo: two parents merged, one left out on a conflict, a merge failing with no conflict (no worktree or branch left), a parent with no open PR, and sign_commits on. On a worktree copy without .git they go red with --no-track dropped and with a conflicted merge not aborted; quoted. (2) open_pr is one binary_run line. tests/stacked_status_test.sh, stacked_restack_test.sh, close_test.sh, close_exact_tab_test.sh and restart_test.sh pass, and tests/diff_run.sh --base <base> <head> is clean. (3) go test ./..., the layer checks and scripts/select-tests.sh --run pass.
+- It keeps stack-parent-open-pr's start on the parent's open PR branch (issue 2068): that story's tests/stack_on_clash_test.sh case passes unchanged.

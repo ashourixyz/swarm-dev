@@ -31,8 +31,8 @@ func (r Runner) Tabs(bound time.Duration) ([]byte, error) {
 	return listsRun(r.parent(), r.Group, bound, "tab", "list")
 }
 
-// listsRun runs herdr with args under parent and gives its stdout. It returns once bound passes even
-// when a child of herdr holds its output open. With group, herdr runs in a process group of its own and
+// listsRun runs herdr with args under parent and gives its stdout. It returns once bound passes and
+// herdr is reaped, even when a child of herdr holds its output open. With group, herdr runs in a process group of its own and
 // the cut kills that whole group, as bash's within does, so no child of herdr runs on past it. When
 // bound cut herdr short, no output is given and the error wraps context.DeadlineExceeded, so a caller
 // can tell a cut from a failure; a parent that ended first gives its own error.

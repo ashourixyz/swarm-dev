@@ -13,8 +13,10 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -92,7 +94,29 @@ var (
 	prHLDItemPath = regexp.MustCompile(`^(epics|stories)/[^/]+\.md$`)
 )
 
+// The reasons Find gives for a PR under no HLD (Held), each read after `held: `. A %s is a file or a
+// repo, named as the PR's paths name it (prHLDRepoPath).
+const (
+	prHLDHeldURL        = "the URL is not a GitHub PR URL, https://github.com/<owner>/<repo>/pull/<number>"
+	prHLDHeldBoardRepo  = "git or gh could not name the board's repo, so the PR's files could not be checked"
+	prHLDHeldNoRepo     = "no story's prs: lists the PR, and the board is in no git repo, so nothing else can place the PR under an HLD"
+	prHLDHeldOtherRepo  = "no story's prs: lists the PR, and it is in %s, not in the board's repo %s"
+	prHLDHeldProtected  = "the PR changes %s, which only the user merges"
+	prHLDHeldOwnUnknown = " (plugin_repo could not answer whether %s is this plugin's own repo, so its own paths are held in every repo)"
+	prHLDHeldNoPlan     = "the PR changes %s, and is not a board PR that only plans one agreed HLD into epics"
+	prHLDHeldNoHead     = "gh gave no head SHA for the PR, so whether it only plans %s cannot be checked"
+	prHLDHeldNoHLD      = "%s is under no agreed HLD"
+	prHLDHeldNoHLDHead  = "%s at the PR's head is under no agreed HLD"
+	prHLDHeldNeither    = "the PR changes %s, which neither the board nor the PR's head has, so no HLD is over it"
+	prHLDHeldNotItem    = "no story's prs: lists the PR, and it changes %s, which is no story or epic file"
+	prHLDHeldTwo        = "the PR is under two HLDs: %s over %s, and %s over %s"
+	prHLDHeldNoAnswer   = "no story's prs: lists the PR, and gh gave no head SHA for it, so none of its board files was read"
+)
+
 // Find is `pr_hld <url> [<pin> <base>]`: the one agreed HLD file over the PR at url, or "" for none.
+// With "" and no error, the Held says why the PR is under none; with an HLD or an error it is the
+// zero Held. A name in a reason that holds a control character is escaped (prHLDOneLine), so no line
+// of a reason reads as a grant.
 //
 // The answers come from each story in Stories and, for a PR in the board's repo, each epics/*.md and
 // stories/*.md under the board's prefix that it changes, both as the board has it and as the PR's
@@ -107,72 +131,117 @@ var (
 // With pin, the head must be pin and the base branch base: else the error is a *PRHLDMoved. The files
 // are then base...pin's, at most 300. Any other error is a die message: gh cannot read the PR or a
 // head file other than one the head lacks, cannot list every file, or a board read failed.
-func (p PRHLD) Find(ctx context.Context, url, pin, base string) (string, error) {
+func (p PRHLD) Find(ctx context.Context, url, pin, base string) (string, Held, error) {
+	h, held, err := p.prHLDFind(ctx, url, pin, base)
+	return h, prHLDOneLine(held), err
+}
+
+// prHLDFind is Find, its Held as each rule words it.
+func (p PRHLD) prHLDFind(ctx context.Context, url, pin, base string) (string, Held, error) {
 	// $(tr ...) lowers it and drops its trailing newlines.
 	url = strings.TrimRight(prHLDLower(url), "\n")
 	m := prHLDURL.FindStringSubmatch(url)
 	if m == nil {
-		return "", nil
+		return "", heldFor(prHLDHeldURL), nil
 	}
 	repo, n := m[1], m[2]
 	boardRepo := ""
 	if p.InRepo {
 		if p.BoardRepo == "" {
-			return "", nil
+			return "", heldFor(prHLDHeldBoardRepo), nil
 		}
 		boardRepo = p.BoardRepo
 	}
 	if len(p.Stories) == 0 && repo != boardRepo {
-		return "", nil
+		if boardRepo == "" {
+			return "", heldFor(prHLDHeldNoRepo), nil
+		}
+		return "", heldFor(prHLDHeldOtherRepo, repo, boardRepo), nil
 	}
 	count, now, head, err := p.prHLDInfo(ctx, repo, n, url, pin)
 	if err != nil {
-		return "", err
+		return "", Held{}, err
 	}
 	if pin != "" {
 		if now == prHLDNoBase {
-			return "", fmt.Errorf("grants: gh gave no base branch for %s", url)
+			return "", Held{}, fmt.Errorf("grants: gh gave no base branch for %s", url)
 		}
 		if head+" "+now != pin+" "+base {
-			return "", &PRHLDMoved{Head: head, Base: now}
+			return "", Held{}, &PRHLDMoved{Head: head, Base: now}
 		}
 	}
 	status, err := p.prHLDFiles(repo, n, count, now, pin, url)
 	if err != nil {
-		return "", err
+		return "", Held{}, err
 	}
 	paths := prHLDPaths(status)
-	if len(Unlifted(Protected(paths, OwnRepo(repo, p.PluginRepo, p.PluginRepo != ""), false), p.MergeProtected)) > 0 {
-		return "", nil
+	own := OwnRepo(repo, p.PluginRepo, p.PluginRepo != "")
+	if held := Unlifted(Protected(paths, own, false), p.MergeProtected); len(held) > 0 {
+		return "", prHLDProtectedHeld(repo, held[0], own), nil
 	}
 	plan := ""
+	hldPath, touchesHLD := prHLDTouches(paths, p.Board.Prefix+planHLDDir)
 	switch {
 	case repo != boardRepo:
 		head = "" // none of the PR's files is a board file
-	case prHLDTouches(paths, p.Board.Prefix+planHLDDir):
+	case touchesHLD:
 		if plan, err = p.Board.PlanHLD(status); err != nil {
-			return "", fmt.Errorf("grants: cannot tell whether %s plans an HLD: %w", url, err)
+			return "", Held{}, fmt.Errorf("grants: cannot tell whether %s plans an HLD: %w", url, err)
 		}
-		if plan == "" || head == "" {
-			return "", nil
+		if plan == "" {
+			return "", heldFor(prHLDHeldNoPlan, hldPath), nil
+		}
+		if head == "" {
+			return "", heldFor(prHLDHeldNoHead, p.Board.Prefix+planHLDRel(plan)), nil
 		}
 	}
 	view := prHLDHeadView{files: p.Board.Files, board: p.Board.Board, head: map[string][]byte{}, gone: map[string]bool{}}
 	if head != "" {
 		if err := p.prHLDReadHead(ctx, &view, prHLDHeadRead{repo: repo, head: head, url: url, plan: plan}, paths); err != nil {
-			return "", err
+			return "", Held{}, err
 		}
 	}
 	if plan != "" {
-		if ok, err := p.Board.PlanRides(plan, paths, view); err != nil || !ok {
-			return "", err
+		if ok, held, err := p.Board.PlanRides(plan, paths, view); err != nil || !ok {
+			return "", held, err
 		}
 	}
 	answers, err := p.prHLDAnswers(view, head != "", plan, paths)
 	if err != nil {
-		return "", err
+		return "", Held{}, err
 	}
-	return prHLDOne(answers), nil
+	h, held := p.prHLDOne(answers)
+	return h, held, nil
+}
+
+// prHLDProtectedHeld is the reason for a PR that changes path, the first protected path merge_protected
+// does not lift, in merge's words (protected_hold). When only own, OwnUnknown, makes path protected (it
+// is under an own-repo directory, which no every-repo one overlaps), own_unknown's note follows, naming
+// repo: plugin_repo could not answer, so the check failed closed.
+func prHLDProtectedHeld(repo, path string, own OwnState) Held {
+	if own == OwnUnknown && OwnDir(path, false) {
+		return heldFor(prHLDHeldProtected+prHLDHeldOwnUnknown, path, repo)
+	}
+	return heldFor(prHLDHeldProtected, path)
+}
+
+// prHLDOneLine is h with each control character in its text, a newline among them, written as Go
+// escapes it (\n), so a name a reason quotes cannot start a line of its own, such as one that reads
+// merge or none.
+func prHLDOneLine(h Held) Held {
+	if !strings.ContainsFunc(h.why, unicode.IsControl) {
+		return h
+	}
+	var b strings.Builder
+	for _, r := range h.why {
+		if !unicode.IsControl(r) {
+			b.WriteRune(r)
+			continue
+		}
+		q := strconv.QuoteRune(r)
+		b.WriteString(q[1 : len(q)-1])
+	}
+	return Held{why: b.String()}
 }
 
 // prHLDInfo is pr_hld's read of the PR through gh pr view, bounded by prHLDReadSeconds: its changed
@@ -275,14 +344,14 @@ func prHLDPaths(status []string) []string {
 	return paths
 }
 
-// prHLDTouches reports whether a path starts with dir.
-func prHLDTouches(paths []string, dir string) bool {
+// prHLDTouches is the first path that starts with dir, and whether there is one.
+func prHLDTouches(paths []string, dir string) (string, bool) {
 	for _, path := range paths {
 		if strings.HasPrefix(path, dir) {
-			return true
+			return path, true
 		}
 	}
-	return false
+	return "", false
 }
 
 // prHLDHeadRead is what a read of the PR's head names: its repo and head SHA, the PR's URL for a die
@@ -328,32 +397,41 @@ func prHLDContents(ctx context.Context, host iface.CodeHost, repo, path, ref str
 	return Contents(ctx, host, repo, path, ref)
 }
 
+// prHLDAnswer is one item_hld answer: hld, the HLD file it gave, or "" for none; item, what it is the
+// answer for, as a reason names it; and none, the reason when hld is "".
+type prHLDAnswer struct {
+	hld, item string
+	none      Held
+}
+
 // prHLDAnswers is item_hld's answer for each item the PR is under. First each story in Stories, on the
 // board. Then, when read is true (the head was read), each of paths: plan for one under the board's
 // hld/; for an epic or story under the prefix, its board copy's answer and its head copy's, each that
-// is there, and "" when neither is; for any other path, "" when no story lists the PR.
-func (p PRHLD) prHLDAnswers(view prHLDHeadView, read bool, plan string, paths []string) ([]string, error) {
-	var answers []string
+// is there, and "" when neither is; for any other path, "" when no story lists the PR. Each names its
+// item as the PR's paths name it, a head copy's with "at the PR's head" after it.
+func (p PRHLD) prHLDAnswers(view prHLDHeadView, read bool, plan string, paths []string) ([]prHLDAnswer, error) {
+	var answers []prHLDAnswer
 	for _, s := range p.Stories {
-		item := p.Board.Board + "/stories/" + s + planMD
+		rel := "stories/" + s + planMD
+		item := p.Board.Board + "/" + rel
 		a, err := p.Items.ItemHLD(item)
 		if err != nil {
 			return nil, fmt.Errorf("grants: cannot tell which HLD is over %s: %w", item, err)
 		}
-		answers = append(answers, a)
+		answers = append(answers, prHLDItemAnswer(a, p.Board.Prefix+rel, prHLDHeldNoHLD))
 	}
 	if !read {
 		return answers, nil
 	}
 	for _, path := range paths {
 		if strings.HasPrefix(path, p.Board.Prefix+planHLDDir) {
-			answers = append(answers, plan)
+			answers = append(answers, prHLDItemAnswer(plan, path, prHLDHeldNoHLD))
 			continue
 		}
 		rel, ok := strings.CutPrefix(path, p.Board.Prefix)
 		if !ok || !prHLDItemPath.MatchString(rel) {
 			if len(p.Stories) == 0 {
-				answers = append(answers, "")
+				answers = append(answers, prHLDItemAnswer("", path, prHLDHeldNotItem))
 			}
 			continue
 		}
@@ -365,35 +443,55 @@ func (p PRHLD) prHLDAnswers(view prHLDHeadView, read bool, plan string, paths []
 			if err != nil {
 				return nil, fmt.Errorf("grants: cannot tell which HLD is over %s: %w", item, err)
 			}
-			answers = append(answers, a)
+			answers = append(answers, prHLDItemAnswer(a, path, prHLDHeldNoHLD))
 		}
 		if atHead {
 			a, err := p.Items.ViewHLD(view, rel)
 			if err != nil {
 				return nil, fmt.Errorf("grants: cannot tell which HLD is over %s at the PR's head: %w", path, err)
 			}
-			answers = append(answers, a)
+			answers = append(answers, prHLDAnswer{hld: a, item: path + " at the PR's head", none: heldFor(prHLDHeldNoHLDHead, path)})
 		}
 		if !onBoard && !atHead {
-			answers = append(answers, "")
+			answers = append(answers, prHLDItemAnswer("", path, prHLDHeldNeither))
 		}
 	}
 	return answers, nil
 }
 
+// prHLDItemAnswer is the answer hld for item, whose reason when hld is "" is none with item for its %s.
+func prHLDItemAnswer(hld, item, none string) prHLDAnswer {
+	return prHLDAnswer{hld: hld, item: item, none: heldFor(none, item)}
+}
+
 // prHLDOne is one_hld: the HLD every answer names, or "" when there is no answer, one is "" (an item
 // under none), or two differ. It is the grant decision's last step, so it sits here beside the rest
-// of it.
-func prHLDOne(answers []string) string {
+// of it. Its Held, with "", is the reason of the first answer that fails, in one_hld's order: that
+// answer's none, or the two HLDs, each named with its item. No answer is reached only for a PR no
+// story lists whose head gh gave empty, as the files mode dies on a PR with no file.
+func (p PRHLD) prHLDOne(answers []prHLDAnswer) (string, Held) {
 	if len(answers) == 0 {
-		return ""
+		return "", heldFor(prHLDHeldNoAnswer)
 	}
+	first := answers[0]
 	for _, a := range answers {
-		if a == "" || a != answers[0] {
-			return ""
+		switch {
+		case a.hld == "":
+			return "", a.none
+		case a.hld != first.hld:
+			return "", heldFor(prHLDHeldTwo, p.prHLDRepoPath(first.hld), first.item, p.prHLDRepoPath(a.hld), a.item)
 		}
 	}
-	return answers[0]
+	return first.hld, Held{}
+}
+
+// prHLDRepoPath is file, a path item_hld gives under the board, as the PR's paths name it: under the
+// board's prefix in place of the board's folder. Any other path is as it is.
+func (p PRHLD) prHLDRepoPath(file string) string {
+	if rel, ok := strings.CutPrefix(file, p.Board.Board+"/"); ok {
+		return p.Board.Prefix + rel
+	}
+	return file
 }
 
 // prHLDLower is `tr '[:upper:]' '[:lower:]'` on ASCII letters alone. A letter past ASCII stays as it

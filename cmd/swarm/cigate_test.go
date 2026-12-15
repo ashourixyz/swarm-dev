@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -136,9 +137,9 @@ type qmGHRun struct {
 	polls          int
 }
 
-// runQueueMain runs `swarm _ci-gate queue-main o/r <qmSHA> main <seconds> <poll>` with qmStub as
-// gh, the release.yml answers named in release, and the rest from qmFiles.
-func runQueueMain(t *testing.T, seconds, poll string, release map[string]string) qmGHRun {
+// qmStubDir writes qmStub as gh, the release.yml answers named in release and the rest from qmFiles
+// to a new folder, and returns it and the env a queue-main run on the stub takes.
+func qmStubDir(t *testing.T, release map[string]string) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{"gh": qmStub}
@@ -147,8 +148,15 @@ func runQueueMain(t *testing.T, seconds, poll string, release map[string]string)
 	for name, text := range files {
 		writeExecutable(t, filepath.Join(dir, name), text)
 	}
-	code, stdout, stderr := runMain(t, []string{"PATH=" + dir + ":/usr/bin:/bin", "QM_DIR=" + dir},
-		"", "_ci-gate", "queue-main", "o/r", qmSHA, "main", seconds, poll)
+	return dir, []string{"PATH=" + dir + ":/usr/bin:/bin", "QM_DIR=" + dir}
+}
+
+// runQueueMain runs `swarm _ci-gate queue-main o/r <qmSHA> main <seconds> <poll>` with qmStub as
+// gh, the release.yml answers named in release, and the rest from qmFiles.
+func runQueueMain(t *testing.T, seconds, poll string, release map[string]string) qmGHRun {
+	t.Helper()
+	dir, env := qmStubDir(t, release)
+	code, stdout, stderr := runMain(t, env, "", "_ci-gate", "queue-main", "o/r", qmSHA, "main", seconds, poll)
 	r := qmGHRun{code: code, stdout: stdout, stderr: stderr}
 	if b, err := os.ReadFile(filepath.Join(dir, "gh.log")); err == nil {
 		r.calls = strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
@@ -200,6 +208,68 @@ func TestCIGateQueueMain(t *testing.T) {
 			}
 		})
 	}
+}
+
+// qmCacheCase is the TestCIGateQueueMain case qmCacheRun re-runs, as -test.run names it, and the line
+// the child prints once it passed. qmCacheTimeout bounds that child, and qmCacheKept is how many
+// entries a queue-main run on qmStub keeps: the listing at qmSHA, ci.yml and release.yml.
+const (
+	qmCacheCase    = "^TestCIGateQueueMain$/^pending_then_green$"
+	qmCachePassed  = "--- PASS: TestCIGateQueueMain/pending_then_green"
+	qmCacheTimeout = "-test.timeout=2m"
+	qmCacheKept    = 3
+)
+
+// If TestMain stopped setting SWARM_WORKFLOW_CACHE empty, a builder's go test ./cmd/swarm, whose pane
+// carries the lead's value, would write the queue-main fixture's workflows into the real project's
+// cache folder: this goes red. It re-runs this test binary for one queue-main case, whose reads are at
+// qmSHA, a full 40-hex commit as the cache keeps, with the variable naming a 0700 folder in that
+// child's environment, and finds the folder empty after. First, as a positive control, a queue-main
+// run that gets the variable in its own env keeps its reads, so an empty folder means the variable
+// never reached the _ci-gate child, not that the cache keeps none of qmStub's reads.
+func TestCIGateTestsKeepNoWorkflowCache(t *testing.T) {
+	t.Parallel()
+	_, env := qmStubDir(t, map[string]string{"release.json": qmRelease("completed", `"success"`)})
+	kept := qmCacheDir(t)
+	if code, stdout, stderr := runMain(t, append(env, mainWorkflowCacheVar+"="+kept), "",
+		"_ci-gate", "queue-main", "o/r", qmSHA, "main", "60", "0.2"); code != 0 {
+		t.Fatalf("queue-main with the cache on: exit %d, stdout %q, stderr %q; want 0", code, stdout, stderr)
+	}
+	if n := qmCacheEntries(t, kept); n != qmCacheKept {
+		t.Fatalf("queue-main with %s in its env kept %d entries; want %d", mainWorkflowCacheVar, n, qmCacheKept)
+	}
+
+	dir := qmCacheDir(t)
+	child := exec.Command(os.Args[0], "-test.run="+qmCacheCase, "-test.v", qmCacheTimeout)
+	child.Env = append(os.Environ(), mainWorkflowCacheVar+"="+dir)
+	out, err := child.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), qmCachePassed) {
+		t.Fatalf("re-running %s: %v; want it to pass, printing %q:\n%s", qmCacheCase, err, qmCachePassed, out)
+	}
+	if n := qmCacheEntries(t, dir); n != 0 {
+		t.Errorf("go test with %s=%s in its env left %d entries there; want none", mainWorkflowCacheVar, dir, n)
+	}
+}
+
+// qmCacheDir is a new folder at the one mode the workflow-file cache uses (0700), as t.TempDir's own
+// folders are made at 0777 less the umask.
+func qmCacheDir(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "workflow-cache")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// qmCacheEntries is how many files dir holds.
+func qmCacheEntries(t *testing.T, dir string) int {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
 }
 
 // qmWantPolls is what TestCIGateQueueMain's failure says it wanted for a case's polls: that number,
