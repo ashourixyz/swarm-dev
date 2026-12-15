@@ -7,6 +7,9 @@
 # gh is a stub answering a green head, whose pr list prints ${ROOT}/prs.json (no PR when it is missing) and
 # repo view the origin's owner/name;
 # herdr a stub listing ${ROOT}/agents (no agent when it is missing), whose agent read prints ${ROOT}/pane.txt.
+# The story, epic and PR (lh-s, pull/4113) are named by no other test: the no-agent and prompt readers match the
+# whole machine's process list, so another test's swarm.sh process naming them (no_agent_test.sh's wait-pr on
+# pull/41, a tell to s) silences a case while the two files run at once.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -21,7 +24,7 @@ ROOT="$(cd "${tmp}" && pwd -P)"
 trap 'rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 P="${ROOT}/proj"; B="${P}/docs/stories"
-H=1111111111111111111111111111111111111111; URL=https://github.com/na-owner/na-repo/pull/41
+H=1111111111111111111111111111111111111111; URL=https://github.com/na-owner/na-repo/pull/4113
 mkdir -p "${P}/.claude/swarm" "${B}" "${P}/.swarm/state" "${ROOT}/bin"
 git -C "${P}" init -q
 git -C "${P}" remote add origin https://github.com/na-owner/na-repo.git
@@ -59,9 +62,9 @@ check() { local name="$1"; shift; if "$@"; then echo "ok   ${name}"; else echo "
 story() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "${B}/$1.md"; }
 ev() { printf '%s\t%s\t%s\t-\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-ok}" >> "${P}/.swarm/events.tsv"; }
 
-# pr_json <mergeable> — gh pr list's one PR: story s's, opened two hours ago, its one check passed.
+# pr_json <mergeable> — gh pr list's one PR: story lh-s's, opened two hours ago, its one check passed.
 pr_json() {
-  printf '[{"url":"%s","headRefName":"story/s","headRefOid":"%s","mergeable":"%s","createdAt":"%s","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]\n' \
+  printf '[{"url":"%s","headRefName":"story/lh-s","headRefOid":"%s","mergeable":"%s","createdAt":"%s","statusCheckRollup":[{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}]}]\n' \
     "${URL}" "${H}" "$1" "$(perl -MPOSIX -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - 7200))')" > "${ROOT}/prs.json"
 }
 
@@ -69,57 +72,57 @@ pr_json() {
 board() {
   rm -rf "${B:?}"/*.md "${P}/.swarm/events.tsv" "${P}/.swarm/lead" "${P}/.swarm/briefs" "${ROOT}/proj-wt" \
     "${ROOT}/agents" "${ROOT}/pane.txt" "${P}/.swarm/state/tab" "${ROOT}/prs.json" "${P}/.swarm/reviews" \
-    "${P}/.swarm/state/scope-s" "${P}/.swarm/s" "${P}/docs/epics"
+    "${P}/.swarm/state/scope-lh-s" "${P}/.swarm/lh-s" "${P}/docs/epics"
   mkdir -p "${P}/.swarm/lead"; : > "${P}/.swarm/lead/seen"
   echo "merge = human" > "${P}/.claude/swarm/config"
   case "$1" in
-    held) story s "kind: lead" "status: ready" "escalated_from: code" "held_for: paused" ;;
-    escalated) story s "kind: lead" "status: ready" "escalated_from: code" ;;
-    merge) story s "kind: code" "status: review" "prs: ${URL}" ;;
-    kept) story s "kind: code" "status: review" "prs: ${URL}" "kept: 2026-10-25 close stalled (not reviewed)" ;;
-    no-agent) story s "kind: code" "status: ready"; ev story s; mkdir -p "${ROOT}/proj-wt/s"; ev close s ;;
+    held) story lh-s "kind: lead" "status: ready" "escalated_from: code" "held_for: paused" ;;
+    escalated) story lh-s "kind: lead" "status: ready" "escalated_from: code" ;;
+    merge) story lh-s "kind: code" "status: review" "prs: ${URL}" ;;
+    kept) story lh-s "kind: code" "status: review" "prs: ${URL}" "kept: 2026-10-25 close stalled (not reviewed)" ;;
+    no-agent) story lh-s "kind: code" "status: ready"; ev story lh-s; mkdir -p "${ROOT}/proj-wt/lh-s"; ev close lh-s ;;
     # A review agent whose start failed after its brief, its builder at work in pane w:p1.
-    no-review) story s "kind: code" "status: ready"; ev story s; mkdir -p "${P}/.swarm/briefs"
-               echo "Review ${URL}, the PR of story s, at its head ${H}, in this worktree." > "${P}/.swarm/briefs/review-s.md"
-               ev review-agent s "review-agent: review-s did not start"; echo "w:p1 s" > "${P}/.swarm/state/tab"
-               echo '{"name":"s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
+    no-review) story lh-s "kind: code" "status: ready"; ev story lh-s; mkdir -p "${P}/.swarm/briefs"
+               echo "Review ${URL}, the PR of story lh-s, at its head ${H}, in this worktree." > "${P}/.swarm/briefs/review-lh-s.md"
+               ev review-agent lh-s "review-agent: review-lh-s did not start"; echo "w:p1 lh-s" > "${P}/.swarm/state/tab"
+               echo '{"name":"lh-s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
     # A failed step-up's marker, its pid (above every system's limit) gone.
-    "step-up failed") story s "kind: code" "status: ready"; ev story s; mkdir -p "${ROOT}/proj-wt/s" "${P}/.swarm/briefs"
-                      printf 'stalled opus fable code\npid 999999999\n' > "${P}/.swarm/briefs/s.step-up"; ev step-up:failed s "ok (start failed)" ;;
+    "step-up failed") story lh-s "kind: code" "status: ready"; ev story lh-s; mkdir -p "${ROOT}/proj-wt/lh-s" "${P}/.swarm/briefs"
+                      printf 'stalled opus fable code\npid 999999999\n' > "${P}/.swarm/briefs/lh-s.step-up"; ev step-up:failed lh-s "ok (start failed)" ;;
     # A brief the resend did not send: its marker, and its builder idle in pane w:p1 with the paste in its box.
-    "unsent brief") story s "kind: code" "status: ready"; mkdir -p "${P}/.swarm/briefs"
-                    printf 's w:p1 builder\npid 999999999\n' > "${P}/.swarm/briefs/s.unsent"; echo "w:p1 s" > "${P}/.swarm/state/tab"
-                    echo '{"name":"s","agent_status":"idle","pane_id":"w:p1"}' > "${ROOT}/agents"
+    "unsent brief") story lh-s "kind: code" "status: ready"; mkdir -p "${P}/.swarm/briefs"
+                    printf 'lh-s w:p1 builder\npid 999999999\n' > "${P}/.swarm/briefs/lh-s.unsent"; echo "w:p1 lh-s" > "${P}/.swarm/state/tab"
+                    echo '{"name":"lh-s","agent_status":"idle","pane_id":"w:p1"}' > "${ROOT}/agents"
                     printf '────────────────\n❯ [Pasted text #1 +40 lines]\n────────────────\n' > "${ROOT}/pane.txt" ;;
     # A blocked story whose dependency, still to build, shares no file in touches with it.
-    idle) story s "kind: code" "status: blocked" "depends_on: [d]" "touches: [a.sh]"
+    idle) story lh-s "kind: code" "status: blocked" "depends_on: [d]" "touches: [a.sh]"
           story d "kind: code" "status: ready" "touches: [b.sh]" ;;
     # An agent blocked on a permission prompt in pane w:p1.
-    prompt) story s "kind: code" "status: ready"; echo "w:p1 s" > "${P}/.swarm/state/tab"
-            echo '{"name":"s","agent_status":"blocked","pane_id":"w:p1"}' > "${ROOT}/agents"
+    prompt) story lh-s "kind: code" "status: ready"; echo "w:p1 lh-s" > "${P}/.swarm/state/tab"
+            echo '{"name":"lh-s","agent_status":"blocked","pane_id":"w:p1"}' > "${ROOT}/agents"
             cp "${HOME_DIR}/tests/fixtures/panes/prompt.txt" "${ROOT}/pane.txt" ;;
     # A ready story's PR, reviewed on its green head two hours ago and still open.
-    unmerged) story s "kind: code" "status: ready"; mkdir -p "${P}/.swarm/reviews"
-              printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/s.md"
-              perl -e 'my $t = time - 7200; utime $t, $t, shift' "${P}/.swarm/reviews/s.md"
+    unmerged) story lh-s "kind: code" "status: ready"; mkdir -p "${P}/.swarm/reviews"
+              printf 'head: %s\n\n## Findings\n\nnone\n' "${H}" > "${P}/.swarm/reviews/lh-s.md"
+              perl -e 'my $t = time - 7200; utime $t, $t, shift' "${P}/.swarm/reviews/lh-s.md"
               pr_json MERGEABLE ;;
-    conflict) story s "kind: code" "status: ready"; pr_json CONFLICTING ;;
-    # A plan swarm for epic s whose one agent, survey, wrote its output after the epic file.
-    planned) mkdir -p "${P}/docs/epics" "${P}/.swarm/s"; printf -- '---\nstatus: active\n---\n\n# s\n' > "${P}/docs/epics/s.md"
-             perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/s.md"
-             echo "w:p1 survey-s" > "${P}/.swarm/state/scope-s"; echo '{"summary":"s","facts":[]}' > "${P}/.swarm/s/survey.json" ;;
+    conflict) story lh-s "kind: code" "status: ready"; pr_json CONFLICTING ;;
+    # A plan swarm for epic lh-s whose one agent, survey, wrote its output after the epic file.
+    planned) mkdir -p "${P}/docs/epics" "${P}/.swarm/lh-s"; printf -- '---\nstatus: active\n---\n\n# lh-s\n' > "${P}/docs/epics/lh-s.md"
+             perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/lh-s.md"
+             echo "w:p1 survey-lh-s" > "${P}/.swarm/state/scope-lh-s"; echo '{"summary":"s","facts":[]}' > "${P}/.swarm/lh-s/survey.json" ;;
     # The same plan swarm, its critic started half an hour ago (its mark), not running and with no output.
-    plan-missing) mkdir -p "${P}/docs/epics" "${P}/.swarm/s/started"; printf -- '---\nstatus: active\n---\n\n# s\n' > "${P}/docs/epics/s.md"
-                  perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/s.md"
-                  echo "w:p1 survey-s" > "${P}/.swarm/state/scope-s"; echo '{"summary":"s","facts":[]}' > "${P}/.swarm/s/survey.json"
-                  touch "${P}/.swarm/s/started/critic"; perl -e 'my $t = time - 1800; utime $t, $t, shift' "${P}/.swarm/s/started/critic" ;;
+    plan-missing) mkdir -p "${P}/docs/epics" "${P}/.swarm/lh-s/started"; printf -- '---\nstatus: active\n---\n\n# lh-s\n' > "${P}/docs/epics/lh-s.md"
+                  perl -e 'my $t = time - 3600; utime $t, $t, shift' "${P}/docs/epics/lh-s.md"
+                  echo "w:p1 survey-lh-s" > "${P}/.swarm/state/scope-lh-s"; echo '{"summary":"s","facts":[]}' > "${P}/.swarm/lh-s/survey.json"
+                  touch "${P}/.swarm/lh-s/started/critic"; perl -e 'my $t = time - 1800; utime $t, $t, shift' "${P}/.swarm/lh-s/started/critic" ;;
     # The same plan swarm, its survey working in pane w:p1 with a .partial unchanged for 61 minutes.
-    plan-stalled) mkdir -p "${P}/docs/epics" "${P}/.swarm/s/started"; printf -- '---\nstatus: active\n---\n\n# s\n' > "${P}/docs/epics/s.md"
-                  perl -e 'my $t = time - 10800; utime $t, $t, shift' "${P}/docs/epics/s.md"
-                  echo "w:p1 survey-s" > "${P}/.swarm/state/scope-s"; touch "${P}/.swarm/s/started/survey-s"
-                  echo '{"summary":"s"}' > "${P}/.swarm/s/survey.json.partial"
-                  perl -e 'my $t = time - 3660; utime $t, $t, @ARGV' "${P}/.swarm/s/started/survey-s" "${P}/.swarm/s/survey.json.partial"
-                  echo '{"name":"survey-s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
+    plan-stalled) mkdir -p "${P}/docs/epics" "${P}/.swarm/lh-s/started"; printf -- '---\nstatus: active\n---\n\n# lh-s\n' > "${P}/docs/epics/lh-s.md"
+                  perl -e 'my $t = time - 10800; utime $t, $t, shift' "${P}/docs/epics/lh-s.md"
+                  echo "w:p1 survey-lh-s" > "${P}/.swarm/state/scope-lh-s"; touch "${P}/.swarm/lh-s/started/survey-lh-s"
+                  echo '{"summary":"s"}' > "${P}/.swarm/lh-s/survey.json.partial"
+                  perl -e 'my $t = time - 3660; utime $t, $t, @ARGV' "${P}/.swarm/lh-s/started/survey-lh-s" "${P}/.swarm/lh-s/survey.json.partial"
+                  echo '{"name":"survey-lh-s","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents" ;;
     *) echo "FAIL no board for kind ${1}: add one"; fails=$((fails + 1)) ;;
   esac
 }
@@ -131,7 +134,7 @@ check "the wait --lead handler is found in commands/swarm.md" test -n "${handler
 while IFS= read -r kind; do
   board "${kind}"
   out="$(cd "${P}" && env -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" HERDR_ENV=1 bash "${SWARM}" wait --lead 0 2>&1)" || true
-  check "wait --lead prints a ${kind}: line" grep -q "^${kind}: s" <<< "${out}"
+  check "wait --lead prints a ${kind}: line" grep -q "^${kind}: lh-s" <<< "${out}"
   while IFS= read -r line; do
     [[ -n "${line}" && "|${KINDS}|" != *"|${line%%: *}|"* ]] || continue
     echo "FAIL wait --lead printed '${line%%: *}', a kind not on KINDS: add it, and an arm for it"; fails=$((fails + 1))
@@ -155,8 +158,8 @@ check "the plan-hld arm reads grants from origin's copy, after /plan-hld makes i
 # epic guard refuses a later epic set active with no ticket (epic_unticketed).
 gate="$(awk '/^   - `gate`: / { s = 1 } s && /^   - `done`: / { exit } s' "${HOME_DIR}/commands/swarm.md" | tr '\n' ' ' | tr -s ' ')"
 check "the gate handler is found in commands/swarm.md" test -n "${gate}"
-# Less the planned board's epic s and its plan, which next would name before the gate.
-rm -rf "${B:?}"/*.md "${P}/.swarm/events.tsv" "${P}/docs/epics" "${P}/.swarm/state/scope-s" "${P}/.swarm/s"; mkdir -p "${P}/docs/epics"
+# Less the planned board's epic lh-s and its plan, which next would name before the gate.
+rm -rf "${B:?}"/*.md "${P}/.swarm/events.tsv" "${P}/docs/epics" "${P}/.swarm/state/scope-lh-s" "${P}/.swarm/lh-s"; mkdir -p "${P}/docs/epics"
 printf -- '---\nstatus: later\n---\n\n# e\n' > "${P}/docs/epics/e.md"
 # Agreed and parked today: its agreed: date is at the base already, so it is no ticket.
 printf -- '---\nstatus: later\nagreed: %s\n---\n\n# p\n' "$(date +%F)" > "${P}/docs/epics/p.md"

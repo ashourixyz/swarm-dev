@@ -13,9 +13,10 @@
 # out, with one line naming its entry and why: one whose entry the base holds with the same bytes, so a
 # group whose base merged a PR the queue still lists passes, and one that has left the board. A story
 # whose entry the head changed from the base's, one still on the board and one the board never held
-# are kept. A pull_request run names its own head branch; a group whose head is in no entry, no
-# BASE_SHA and a base git cannot read are errors. (4) In .github/workflows/diff-run.yml the gate
-# step runs the base's copy of scripts/board-only.sh, and every step after it runs only when the gate
+# are kept. A pull_request run names its own head branch, and a push none. A group whose head the whole
+# queue holds in no entry has left it and names none; one past a read's entries, a queue read that fails
+# three times (two are tried again), no BASE_SHA and a base git cannot read are errors.
+# (4) In .github/workflows/diff-run.yml the gate step runs the base's copy of scripts/board-only.sh, and every step after it runs only when the gate
 # says the PR is not board-only, so a board-only PR skips them. (5) A background step's calls are a
 # stream of their own under --base, as without it: a call changed within a step is red by the step's
 # label, passes once the head story's entry names that stream's lines, and a step only one tree has
@@ -125,7 +126,12 @@ G1="$(printf '1%.0s' {1..40})" G2="$(printf '2%.0s' {1..40})" G3="$(printf '3%.0
 cat > "${BIN}/gh" <<GH
 #!/usr/bin/env bash
 [[ "\$1 \$2" == "api graphql" ]] || { echo "gh stub: \$*" >&2; exit 1; }
-cat <<'JSON'
+# GH_FAILS names a file holding how many reads fail before one answers; GH_NEXT_PAGE sets hasNextPage.
+if [[ -n "\${GH_FAILS:-}" ]]; then
+  n="\$(cat "\${GH_FAILS}")"; echo \$((n - 1)) > "\${GH_FAILS}"
+  (( n <= 0 )) || { echo "unexpected end of JSON input" >&2; exit 1; }
+fi
+sed "s/\"hasNextPage\":false/\"hasNextPage\":\${GH_NEXT_PAGE:-false}/" <<'JSON'
 {"data":{"repository":{"mergeQueue":{"entries":{"pageInfo":{"hasNextPage":false},"nodes":[
  {"position":3,"headCommit":{"oid":"${G3}"},"pullRequest":{"number":13,"headRefName":"story/c"}},
  {"position":1,"headCommit":{"oid":"${G1}"},"pullRequest":{"number":11,"headRefName":"story/a"}},
@@ -137,7 +143,7 @@ chmod +x "${BIN}/gh"
 # ${ROOT}/out and its stderr in ${ROOT}/err, and check its exit. BASE_SHA is only what the call names.
 branches() {
   local want="$1" event="$2" rc=0; shift 2
-  env -u BASE_SHA PATH="${BIN}:${PATH}" GITHUB_EVENT_NAME="${event}" GITHUB_REPOSITORY=o/r "$@" \
+  env -u BASE_SHA PATH="${BIN}:${PATH}" GITHUB_EVENT_NAME="${event}" GITHUB_REPOSITORY=o/r DIFF_RUN_BRANCHES_QUEUE_WAIT=0 "$@" \
     bash "${HEAD}/scripts/diff-run-branches.sh" > "${ROOT}/out" 2> "${ROOT}/err" || rc=$?
   [[ ${rc} == "${want}" ]] || { echo "exit ${rc}, not ${want}: $(cat "${ROOT}/err")"; return 1; }
 }
@@ -205,9 +211,30 @@ else ok "a base git cannot read is an error, never an empty list"; fi
 if ! branches 0 pull_request HEAD_REF=story/a BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a pull_request names its head branch" "$(cat "${ROOT}/why")"
 elif [[ "$(cat "${ROOT}/out")" != "story/a" ]]; then bad "a pull_request names its head branch" "not story/a"
 else ok "a pull_request names its head branch"; fi
-if ! branches 1 merge_group HEAD_SHA="$(printf '9%.0s' {1..40})" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a group whose head is in no entry is an error" "$(cat "${ROOT}/why")"
-elif ! grep -qF "no entry in main's merge queue has head commit" "${ROOT}/err"; then bad "a group whose head is in no entry is an error" "no line naming the head"
-else ok "a group whose head is in no entry is an error"; fi
+# A group whose head no entry of the whole queue holds has left the queue (merged, or dropped): a rerun
+# could never find it, so it names no branch and says why. With more entries than one read gives, the
+# head may be past them: an error.
+G9="$(printf '9%.0s' {1..40})"
+if ! branches 0 merge_group HEAD_SHA="${G9}" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" > "${ROOT}/why"; then bad "a group that has left the queue names no branch" "$(cat "${ROOT}/why")"
+elif [[ -s "${ROOT}/out" ]]; then bad "a group that has left the queue names no branch" "printed: $(tr '\n' ' ' < "${ROOT}/out")"
+elif ! grep -qxF "diff-run-branches: no entry in main's merge queue has head commit ${G9}: the group has left the queue, so no branch is named" "${ROOT}/err"; then bad "a group that has left the queue names no branch" "no line saying so"
+else ok "a group that has left the queue names no branch, and says so"; fi
+if ! branches 1 merge_group HEAD_SHA="${G9}" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" GH_NEXT_PAGE=true > "${ROOT}/why"; then bad "a head past one read's entries is an error" "$(cat "${ROOT}/why")"
+elif ! grep -qF "has head commit ${G9}, and the queue has more entries than one read gives" "${ROOT}/err" || [[ -s "${ROOT}/out" ]]; then bad "a head past one read's entries is an error" "no line naming it, or a branch printed"
+else ok "a head past one read's entries is an error"; fi
+# The queue read gets three tries: two failed reads and an answer name the group's PRs; three failed are an error.
+echo 2 > "${ROOT}/gh-fails"
+if ! branches 0 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" GH_FAILS="${ROOT}/gh-fails" > "${ROOT}/why"; then bad "a queue read that fails twice is tried again" "$(cat "${ROOT}/why")"
+elif [[ "$(cat "${ROOT}/out")" != "story/a"$'\n'"story/b" ]] || ! grep -qxF "diff-run-branches: gh cannot read the merge queue (try 2 of 3); trying again in 0s" "${ROOT}/err"; then bad "a queue read that fails twice is tried again" "not story/a then story/b, or no try 2 line"
+else ok "a queue read that fails twice is tried again, and names the group's PRs"; fi
+echo 3 > "${ROOT}/gh-fails"
+if ! branches 1 merge_group HEAD_SHA="${G2}" BASE_REF=refs/heads/main BASE_SHA="${FIRST}" GH_FAILS="${ROOT}/gh-fails" > "${ROOT}/why"; then bad "a queue read that fails three times is an error" "$(cat "${ROOT}/why")"
+elif ! grep -qxF "diff-run-branches: gh cannot read o/r's merge queue on main (3 tries)" "${ROOT}/err" || [[ -s "${ROOT}/out" ]]; then bad "a queue read that fails three times is an error" "no line naming the tries, or a branch printed"
+else ok "a queue read that fails three times is an error, never an empty list"; fi
+# A push has no PR: it names no branch, and needs no base.
+if ! branches 0 push > "${ROOT}/why"; then bad "a push names no branch" "$(cat "${ROOT}/why")"
+elif [[ -s "${ROOT}/out" ]]; then bad "a push names no branch" "printed: $(tr '\n' ' ' < "${ROOT}/out")"
+else ok "a push names no branch"; fi
 
 # (4) diff-run.yml: the gate step runs the base's copy of scripts/board-only.sh, as ci.yml's do, and
 # every step after it runs only when it says the PR is not board-only, so a board-only PR skips them.
