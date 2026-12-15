@@ -614,3 +614,54 @@ func TestDroppedNamedStops(t *testing.T) {
 		t.Errorf("renamed of an R entry with no new name = %q, %v; want none", got, err)
 	}
 }
+
+// droppedFailOne is an iface.Repo that fails, as git does with a fatal: line, the one call whose
+// arguments after the -c prefix, joined by spaces, are key, and hands every other call to the adapter.
+type droppedFailOne struct{ key string }
+
+func (d droppedFailOne) Run(call iface.GitCall) (iface.GitResult, error) {
+	if len(call.Args) >= len(droppedPrefix) && strings.Join(call.Args[len(droppedPrefix):], " ") == d.key {
+		return droppedFatal("fatal: x"), nil
+	}
+	return git.Repo{}.Run(call)
+}
+
+func (droppedFailOne) RunSigner(iface.SignerCall) (iface.SignerResult, error) { panic(doubleRanSigner) }
+func (droppedFailOne) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
+func (droppedFailOne) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
+
+// If a read of the twin count failed and the check went on, taking it for no copies or for a file the
+// commit lacks, the twin's shape would pass or print kid's fi where each of these stops. Only the twin
+// count makes each failing call: main's commits on either side of the squash keep the squash, its
+// parent and p1 from every other read. The fork of p1 and the squash is the merge base of m's sides,
+// which the scan reads first, so only its diff to p1 is the twin count's own.
+func TestDroppedTwinReadStops(t *testing.T) {
+	sh := droppedTwinBuild(t, droppedTwinPlan{})
+	pr, base := sh.r.git("rev-parse", sh.m+"^1"), sh.r.git("rev-parse", sh.m+"^2")
+	mb := sh.r.git("merge-base", pr, base)
+	p7, sq7, m7 := droppedSeven(sh.p1), droppedSeven(sh.sq), droppedSeven(sh.m)
+	fork, b7 := sh.r.git("merge-base", sh.p1, sh.sq), droppedSeven(sh.before)
+	diff, diff0 := "diff --no-color --no-ext-diff --no-textconv -U3 --end-of-options ", "diff --no-color --no-ext-diff --no-textconv -U0 --end-of-options "
+	for _, tc := range []struct{ key, want string }{
+		{"merge-base --is-ancestor " + sh.p1 + " " + pr, "cannot tell whether " + p7 + " is on " + pr},
+		{"merge-base --is-ancestor " + sh.sq + " " + base, "cannot tell whether " + sq7 + " is on " + base},
+		{"merge-base --is-ancestor " + sh.sq + " " + mb, "cannot tell whether " + sq7 + " is on " + mb},
+		{"rev-list --parents -n 1 --end-of-options " + sh.sq, "cannot read the parents of squash " + sq7},
+		{"merge-base --end-of-options " + sh.p1 + " " + sh.sq, "cannot find the merge base of " + p7 + " and squash " + sq7},
+		{"cat-file blob " + sh.sq + ":f.txt", "cannot read f.txt at " + sq7 + " for merge " + m7},
+		{"cat-file blob " + sh.before + ":f.txt", "cannot read f.txt at " + b7 + " for merge " + m7},
+		{"cat-file blob " + sh.p1 + ":f.txt", "cannot read f.txt at " + p7 + " for merge " + m7},
+		{diff + fork + ":f.txt " + sh.p1 + ":f.txt",
+			"cannot diff f.txt at " + droppedSeven(fork) + " against f.txt at " + p7 + " for merge " + m7},
+		{diff + sh.before + ":f.txt " + sh.sq + ":f.txt",
+			"cannot diff f.txt at " + b7 + " against f.txt at " + sq7 + " for merge " + m7},
+		{diff0 + sh.p1 + ":f.txt " + pr + ":f.txt",
+			"cannot diff f.txt at " + p7 + " against f.txt at " + droppedSeven(pr) + " for merge " + m7},
+		{diff0 + sh.sq + ":f.txt " + base + ":f.txt",
+			"cannot diff f.txt at " + sq7 + " against f.txt at " + droppedSeven(base) + " for merge " + m7},
+	} {
+		if got, want := droppedOutput(t, droppedFailOne{key: tc.key}, sh.args()...), tc.want+": fatal: x\nexit 2"; got != want {
+			t.Errorf("git %s fails: got\n%s\nwant\n%s", tc.key, got, want)
+		}
+	}
+}

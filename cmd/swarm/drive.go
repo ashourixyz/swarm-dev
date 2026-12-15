@@ -448,7 +448,7 @@ func (d driveTick) reports(rows [][]string, holds *driveHolds) ([]drive.Report, 
 			needs = append(needs, "report: "+full[r.File]+" reported in "+r.File+", but it could not be kept, so it was not collected: "+why)
 			continue
 		}
-		out = append(out, drive.Report{Conductor: full[r.File], Kept: kept})
+		out = append(out, drive.Report{Conductor: full[r.File], Kept: kept, Epic: epic[r.File]})
 	}
 	return out, needs, nil
 }
@@ -887,7 +887,7 @@ func (d driveTick) front() ([]drive.Conduct, []drive.Finish) {
 		d.warn("the conductors' reports could not be read, so no conductor is started and no epic finished: " + err.Error())
 		return nil, nil
 	}
-	b := next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported, Reports: reports, Events: c.nextFrontEvents()}
+	b := next.FrontBoard{Opener: o, Records: records, Reported: c.nextFrontReported, Reports: reports, Events: c.nextFrontEvents(), Held: c.nextFrontHeld()}
 	epics, err := next.FrontConducts(b)
 	if err != nil {
 		d.warn("the board could not be read, so no conductor is started and no epic finished: " + err.Error())
@@ -901,7 +901,7 @@ func (d driveTick) front() ([]drive.Conduct, []drive.Finish) {
 	var conducts []drive.Conduct
 	for _, e := range epics {
 		report := c.frame.project + nextFrontReportPrefix + e + nextFrontReportSuffix
-		conducts = append(conducts, drive.Conduct{Epic: e, Report: report, Stale: d.stale(o, e, report)})
+		conducts = append(conducts, drive.Conduct{Epic: e, Report: report, Stale: d.stale(o, e, report), Reported: c.nextFrontReported(e)})
 	}
 	var finishes []drive.Finish
 	for _, e := range ends {

@@ -3150,7 +3150,8 @@ lead_merged() { binary_run _lead-merged; }
 # waiting_on_user lists, and writes each item's verdict to .swarm/lead/heads, `<verdict> merge: <slug>
 # <PR URL>...`: green when every head is, unread when none is red but one could not be read, red
 # otherwise. wait_lead runs it on a run's first read and then at most once every LEAD_HEADS_EVERY seconds,
-# as does open_story_prs beside it, so the polls between make no gh call. A pass that fails says why on
+# as does open_story_prs beside it, so the polls between make no gh call but _review-lines' threads read
+# of a green merge: line about to print. A pass that fails says why on
 # stderr and leaves .swarm/lead/heads and .swarm/lead/green as the last good pass left them, and the poll
 # goes on.
 lead_heads() { binary_run _lead-heads --wait "${LEAD_PRS_WAIT}" < <(protected_holds urls) || true; }
@@ -3390,11 +3391,12 @@ restack_children() {
 # events.tsv line and starts again a review agent whose start was cut short), the stopped:, review-idle:,
 # planned:, plan-missing: and plan-stalled: lines, the stuck: lines, the conflict: and unmerged: lines of
 # the open story PRs the last heads pass read (open_story_prs), the queue-dropped:, restack: and main-red:
-# lines, then the reported:, sign-blocked: and unpushed: lines. wait --lead adds the unsent brief: and
+# lines, then the reported:, sign-blocked:, unpushed: and note: lines. wait --lead adds the unsent brief: and
 # prompt: lines after it. The order, and which failed read fails the queue, are
 # internal/leadagents/queue.go's Queue: the holds read twice, the second time saying why; a held_for:
 # read; and each entry that fails, except the idle check, which warns and keeps the idle: lines LEAD_SEEN
-# has, and the no-agent check, which wakes no one when it could not check. It calls no gh. It hands the
+# has, and the no-agent check, which wakes no one when it could not check. It calls no gh, but for the
+# threads read of each green merge: line about to print (_review-lines). It hands the
 # entry the poll's herdr list (lead_agents), which lead_wake has read just before, and reads main_red's
 # pick and red_mains' rows first, for the main-red: lines: nothing before them in the queue writes a
 # main-red or main-green line or a board file. It fails with the entry's status, so lead_wake keeps

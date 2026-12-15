@@ -105,7 +105,10 @@ Every agent's model and effort come from its role, set in one place: the role ta
   Then the lead runs `reset` and pulls the board in one go: `reset` puts the file back to its
   committed text, so the pull brings in the re-scope, and `story` reads its kind, repo, epic and
   risk from that. `swarm.sh drop <slug> <reason>` takes a dropped story off the board as `finish`
-  does, and it refuses any story that is not escalated. On a board in the repo, `finish` and `drop`
+  does.
+  It also takes off, in place, a fix-main story nobody has started, as a retired one goes.
+  It refuses any other story that is not escalated.
+  On a board in the repo, `finish` and `drop` of any other item
   never touch the main checkout: each deletes the file in the board PR `finish-<slug>` or
   `drop-<slug>` (titled `Drop <slug>: <reason>`) and prints the `swarm.sh merge --board <url>` that
   lands it; a second run pushes to the same PR. A file that is not on origin's base yet (an unmerged

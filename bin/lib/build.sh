@@ -83,7 +83,8 @@ base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-mai
 # still reviews or once the head has passed; it is never in the loop otherwise: two in it would send
 # findings and count rounds twice. A review agent's stop note hands the story back: on head moved: it
 # starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on its
-# own wait on the builder. A second worktree refusal on one head with no base-merged line has the
+# own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on as a
+# stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
 # builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes.
 # A PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report
 # as not reviewed.
@@ -129,6 +130,8 @@ agent (but the one wait the stop note below names), read a review file, triage, 
 merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
 count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
 \`finish:\` line.
+A note that says \`review-<slug> passed on <sha>: held: ...\` is a pass \`swarm.sh merge\` held
+for the user: act on that \`held:\` line as on a stop note's (below).
 A note in your inbox that says \`review-<slug> stopped on <sha>: <why>\` is a review agent that
 stopped before a pass, and the story is yours again. A why that starts \`head moved:\` names a head
 that review agent never reviewed: start the review agent again on the PR at once, as above (on
@@ -198,8 +201,10 @@ CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
 # commits, converge on one clean pass (CLEAN_ROUND) and record the loop in the PR body. Then how to run codex-review, and what a
 # usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
-# which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
-# Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
+# which its review agent passes on to whoever merges. Each skip's line stands in for the clean round, and a
+# fallback's clean round counts as codex's, so the builder then commits and pushes (review_tests_rule's order).
+# In the background, because a foreground Bash call ends sooner (Claude Code stops one at 2 minutes by default,
+# 10 at most) and the tool's kill would preempt the timeout.
 # For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
 # under the kinds their titles start with (SECURITY_KINDS).
 # With codex = off or builder_codex = off (builder_codex_off), none of that: the builder runs no codex, and its PR
@@ -215,9 +220,9 @@ codex_rule() {
   printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
-  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
-  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>".'
-  printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
+  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider. That skip line stands in for the clean round: commit, then push and open the PR.'
+  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>". That line stands in for the clean round too: commit, then push and open the PR.'
+  printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped. A fallback'"'"'s review is codex'"'"'s: once one of its rounds is clean, commit, then push and open the PR.'
   [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
     || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
 }
@@ -461,31 +466,37 @@ load_rule() {
   printf '%s' "If you load the machine on purpose (stress loops, parallel test repeats, containers), use at most 4 CPUs in all, across everything you run at once (\`docker run --cpus 4\`, or that many loops). Cap your test runner's parallelism at 4 (its jobs or workers setting) too; it counts toward the same 4. Start each load process itself, with no wrapper that forks, record each \`\$!\`, and give it a marker in its command line (an argument \`${slug}-load\`), or wrap each in \`timeout <seconds>\`. Never start load with run_in_background, which outlives the step so its trap never fires, unless it is wrapped in \`timeout <seconds>\` no longer than the check and you kill it when the check ends. Remove leftovers from an earlier step first (\`docker rm -f \$(docker ps -aq --filter label=swarm=${slug})\`). Name and label every container (\`--name ${slug}-load-<n> --label swarm=${slug}\`), and remove them by that label in the trap, or use \`--rm\` and still remove them by name: killing the \`docker run\` client leaves the container running. Stop and remove what you started as soon as the check ends, with a trap that kills each recorded PID on EXIT, INT and TERM, and never leave it running between steps. Before you end any turn, check that none of it is still running, orphaned children too, which a load script that forks and exits leaves behind (\`ps -p <pids>\`, \`pgrep -f '[${slug:0:1}]${slug:1}-load'\`, killing what it finds by PID, \`docker ps --filter label=swarm=${slug}\`). Say in the PR how you loaded the machine. Never poll with a \`pgrep -f\` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with \`ps -p <pids>\` (a later step's shell cannot \`wait\` on them), and find load by its \`${slug}-load\` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
 }
 
-# review_tests_rule <dir> — what a builder runs before its first push and after review fixes: only
-# the tests for the change, then a push once they pass, as a full local run is slow and CI shards the
-# full suite. It names scripts/select-tests.sh only when <dir>, the tree the builder works in, has it.
-# Either way the builder pushes once the test files for what it changed pass, or once the run has gone
-# on for stall_minutes, and leaves the rest of the run going: a mapped run on a slow machine can take
-# hours, and CI's sharded run is the gate.
+# review_tests_rule <dir> — when a builder tests, commits and pushes, in one order: start the change's
+# tests in the background (scripts/select-tests.sh only when <dir>, the tree the builder works in, has
+# it), reach a clean codex round, commit, then push and open the PR, leaving that run going. With codex
+# off for builders (builder_codex_off) no round comes, so the change's own test files passing, or the run
+# reaching stall_minutes, stands in for it. A mapped run on a slow machine can take hours, and CI's
+# sharded run is the gate, so no first push waits for the whole run. After review fixes the builder
+# pushes once the change's test files pass, or at stall_minutes, as no codex round follows a fix.
 review_tests_rule() {
-  if [[ -f "$1/scripts/select-tests.sh" ]]; then
-    printf '%s' "Before your first push, and after review fixes, run only the tests mapped to the change (\`scripts/select-tests.sh --run\`), push once they pass, and let CI run the full suite."
-  else
-    printf '%s' "Before your first push, and after review fixes, run only the project's own tests for the change, push once they pass, and let CI run the full suite."
-  fi
+  local tests="the project's own tests for the change" files
+  [[ ! -f "$1/scripts/select-tests.sh" ]] || tests="the tests mapped to the change (\`scripts/select-tests.sh --run\`)"
   # shellcheck disable=SC2154 # assigned in another file
-  printf ' %s' "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."
+  files="the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes)"
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    printf '%s' "Start ${tests} in the background, and let CI run the full suite. With \`${CODEX_OFF}\` no codex round comes, so the change's own tests stand in for it. Go in this order: wait until ${files}, commit, then push and open the PR without waiting for the rest of the run."
+  else
+    printf '%s' "Start ${tests} in the background before you run codex-review, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
+  fi
+  printf ' %s' "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start ${tests} again in the background, and commit and push once ${files}, leaving the rest of the run going."
 }
 
-# stop_run_rule <worktree> — the brief's sentence on stopping a test run of the builder's own before a
-# push. With scripts/select-tests.sh (swarm-dev's own runner: it execs make test, whose scripts/test.sh
-# stops every job and test of the run on a TERM, tests/test_runner_test.sh) it names that kill;
+# stop_run_rule <worktree> — the brief's sentence on stopping the builder's other test runs before a
+# push: every one but the run review_tests_rule leaves going. With scripts/select-tests.sh (swarm-dev's own
+# runner: it execs make test, whose scripts/test.sh stops every job and test of the run on a TERM,
+# tests/test_runner_test.sh) it names that kill;
 # elsewhere the project's runner is unknown, so it names only the PID and the background task.
 stop_run_rule() {
   if [[ -f "$1/scripts/select-tests.sh" ]]; then
-    printf '%s' "Before you push, stop any test run of yours still going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
+    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
   else
-    printf '%s' "Before you push, stop any test run of yours still going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
+    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
   fi
 }
 
@@ -1745,10 +1756,13 @@ follow_moved() {
 # red: or conflict:), or a moved base merge refuses on, has the agent nudge the builder (pull the branch
 # first; a base to merge in comes with the binary's push line) and stop; its push is a new head, which the conductor gives a new agent the same way. Any other
 # refusal or failure (a dequeue, an unconfirmed merge, a red or timed-out base after it) sends the
-# conductor the same stop note a stop before a pass sends, so the PR keeps an owner.
+# conductor the same stop note a stop before a pass sends, so the PR keeps an owner. A held: refusal of
+# merge's (the user merges the PR) writes no stop note, as the round passed: the agent tells the
+# conductor review-<slug> passed on <head>: <that line>, from <findings file> with .held.md for .md, so
+# it closes the builder, and wait --lead prints no stopped: line for it.
 # <swarm.sh> is the brief's swarm.sh with SWARM_PROJECT, as every call in it.
 review_handoff() {
-  local merge next nudge="${3%.md}.nudge.md" stop="${3%.md}.stop.md" cond aside
+  local merge next nudge="${3%.md}.nudge.md" stop="${3%.md}.stop.md" held="${3%.md}.held.md" cond aside
   cond="$(story_conductor "$1")"
   # The move of a refused pass, each path quoted for the shell as the brief's swarm.sh is: bare, a
   # project path with a space would split it, and the pass would stay to be read as a finished review.
@@ -1822,8 +1836,10 @@ refuses with \`marked ready for review:\` (the PR was still a draft, and merge m
 wait-pr command that line names, on the head it names (a head merge took as adding only merges of
 the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
 of the other refusals below.
-When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the
-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
+When merge refuses with \`held:\`, the user merges the PR: the review is the handoff, and your round
+ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
+conductor, so it closes the builder: write ${held} with the Write tool holding one line,
+\`review-$1 passed on $4: <that held: line>\`, and run \`$5 tell ${cond} note ${held}\`.
 Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
 reply with ${3}, what the last command printed, and the PR body's \`codex skipped: <why>\` line when
 it has one, then stop. On any other refusal or failure (a merge \`dequeued\` or \`unconfirmed\`, CI on the base red
@@ -1870,7 +1886,8 @@ EOF
 }
 
 # review_brief <slug> <PR URL> <base> <findings file> <head> <round> — a review agent's brief: it never
-# edits the code, the story's touches and Done when, the green step first (wait-pr, then triage of the PR's check-run notes
+# edits the code, the story's touches and Done when, the undecided-input stop (an input the PR body or a file
+# it names leaves undecided, with no story it depends on to supply it, is no pass), the green step first (wait-pr, then triage of the PR's check-run notes
 # and code-scanning alerts, each real one, red check or conflict sent to the builder as a
 # nudge, GitHub's runner-migration notice none of them, and wait-pr again on the head it pushes; bounded at two nudges and two red heads, past which,
 # or when the builder stops pushing, it writes a findings file with the red check as its one finding,
@@ -1987,6 +2004,13 @@ Its **Done when:**
 $(story_items "${story}" 'Done when')
 
 Judge each finding against these touches and items. ${SCOPE_RULE}
+
+Check the inputs the PR leaves open before any round passes. Read the PR body (\`gh pr view $2
+--json body --jq .body\`) and each file its description names. This check reads that text, never
+the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
+by nothing yet, find the story under ${BOARD}/stories/ that supplies it, and check that the \`depends_on:\` of ${story} names that story. When no story supplies
+it, or $1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with
+\`stopped: <the input> is not supplied by any story $1 depends on\`, as below.
 $(review_stack_note "$1" "$3")
 To wait for the builder, run \`${sw} wait --stall $1\` in the background and wait for it to exit,
 never a loop of your own. It prints \`idle\`, or \`done\` for a builder with no Claude session, once
@@ -2402,6 +2426,10 @@ read the moved copy, act on it, and delete it. Do this before that wait's \`swar
 run (above), so one run starts what the notes made ready too. Do all this once more just before you
 write your report, so a note left after your last wait is not lost. If that last pass read a note,
 then $(startable_rule "${epic}") If that starts a builder, do not write the report: go back to waiting.
+
+To reach the lead between reports, write ${PROJECT_DIR}/.swarm/inbox/to-lead-${epic}-<topic>.md with
+what you need in its first line: the lead's \`swarm.sh wait --lead\` prints that line, and the lead
+reads the file and deletes it.
 EOF
   # shellcheck disable=SC2154 # assigned in another file
   [[ -z "${CFG_escalate_ladder:-}" ]] || cat <<EOF

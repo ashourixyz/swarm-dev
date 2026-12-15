@@ -150,12 +150,15 @@ func (c *droppedCounts) extending(text []byte) ([]byte, bool) {
 // (base), the PR side's (side) and their merge base's (root) (py:214-219). It is the
 // sum less the merge base's. For a line new to the file that both sides added, such as a squash and
 // its own commit, it is the larger side's instead. With the line in the merge base, a new copy on
-// each side can be two additions, so the sum stands.
-func droppedOwed(base, side, root int) int {
+// each side can be two additions, so the sum stands, less twice: the copies both sides added through
+// one change, a merged parent's commit on the PR side and its squash on the base side, which are one
+// addition each. twice counts for no more than either side added since the merge base, so the merge
+// still owes at least each side's copies.
+func droppedOwed(base, side, root, twice int) int {
 	if root == 0 && base > 0 && side > 0 {
 		return max(base, side)
 	}
-	return base + side - root
+	return base + side - root - max(0, min(twice, base-root, side-root))
 }
 
 // droppedHeadFile is the file part of an entry's head key (py:306): the head's own name

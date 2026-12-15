@@ -17,6 +17,7 @@ REPO="$(dirname "${SWARM}")/.."
 P="${ROOT}/proj"; FX="${ROOT}/fx"; S="${P}/docs/stories/s.md"
 H1=1111111111111111111111111111111111111111; H2=2222222222222222222222222222222222222222
 M=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; URL=https://github.com/o/r/pull/7
+TIP=7777777777777777777777777777777777777777   # the base's head before the merge, whose CI red_base reads
 mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/bin"
 # The user's settings allow swarm.sh merge, so a conductor may start under merge = agent (merge_rule_stop).
 mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
@@ -28,7 +29,7 @@ git -C "${P}" init -q
 # The board's repo has an origin, a local bare repo the gh stub names o/r (${FX}/origin).
 git init -q --bare "${ROOT}/origin.git"; git -C "${P}" remote add origin "${ROOT}/origin.git"
 
-# gh: pr view (a draft while ${FX}/draft says true), pr ready, pr merge (fails unless --match-head-commit is ${FX}/head; marks the PR merged with
+# gh: pr view (a draft while ${FX}/draft says true), pr ready, pr merge (fails unless --match-head-commit is ${FX}/head, or with ${FX}/merge-refuse; marks the PR merged with
 # merge commit ${FX}/oid, else ${M}, and then fails the next ${FX}/readback-fails pr views) and repo view (the merge
 # methods, or with nameWithOwner ${FX}/origin) from ${FX}; each api path from serve's fixture.
 # STUB_FX, when set, is a run's own fixtures (two merges at once).
@@ -68,10 +69,11 @@ case "$1 $2" in
     get mg "${FX}/mergeable" MERGEABLE; get hr "${FX}/headref" story/s   # the PR's branch: ${FX}/headref, else story/s
     get xr "${FX}/cross" false   # isCrossRepository: ${FX}/cross (true for a fork's PR), else false
     get dr "${FX}/draft" false   # isDraft: ${FX}/draft (true for a draft, until pr ready), else false
+    get rd "${FX}/review-decision"   # reviewDecision: ${FX}/review-decision (REVIEW_REQUIRED), else empty
     # With -q (wait-pr's read), jq gives what gh would.
     q=""; prev=""; for a in "$@"; do [ "${prev}" != -q ] || q="${a}"; prev="${a}"; done
-    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"%s","mergeCommit":%s,"changedFiles":%s,"body":%s,"commits":%s,"mergeable":"%s","headRefName":"%s","isCrossRepository":%s,"isDraft":%s}\n' \
-      "${st}" "${h}" "${b}" "${mc}" "${nf}" "${bd}" "${cm}" "${mg}" "${hr}" "${xr}" "${dr}")"
+    out="$(printf '{"state":"%s","headRefOid":"%s","baseRefName":"%s","mergeCommit":%s,"changedFiles":%s,"body":%s,"commits":%s,"mergeable":"%s","headRefName":"%s","isCrossRepository":%s,"isDraft":%s,"reviewDecision":"%s"}\n' \
+      "${st}" "${h}" "${b}" "${mc}" "${nf}" "${bd}" "${cm}" "${mg}" "${hr}" "${xr}" "${dr}" "${rd}")"
     if [ -n "${q}" ]; then printf '%s\n' "${out}" | jq -r "${q}"; else printf '%s\n' "${out}"; fi ;;
   # pr ready marks the draft ready, or fails while ${FX}/ready.fail exists.
   "pr ready") [ ! -e "${FX}/ready.fail" ] || { echo "gh: HTTP 403" >&2; exit 1; }; echo false > "${FX}/draft" ;;
@@ -79,6 +81,9 @@ case "$1 $2" in
     case " $* " in *" --disable-auto "*) exit 0 ;; esac
     want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
     get h "${FX}/head"; [ "${want}" = "${h}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
+    # With ${FX}/merge-refuse, GitHub refuses the merge with that text (a required review's --admin hint),
+    # unless --admin bypasses the rule, as it does for an admin.
+    case " $* " in *" --admin "*) ;; *) [ ! -e "${FX}/merge-refuse" ] || { put "${FX}/merge-refuse" >&2; exit 1; } ;; esac
     # --auto enqueues (with ${FX}/auto-fails, then fails with a 5xx): the queue fixture
     # (serve queue) says what happens next.
     # With ${FX}/auto-sleeps the enqueue lasts until term_merge has sent its TERM (${FX}/termed), 5 s at most.
@@ -256,9 +261,13 @@ case "$1 $2" in
       # before GitHub makes one, so they are read at the head. Actions' workflows: none disabled.
       */commits/refs/pull/*) echo "gh: No commit found for SHA: refs/pull/7/merge (HTTP 422)" >&2; exit 1 ;;
       */actions/workflows\?*) echo '{"total_count":0,"workflows":[]}' ;;
-      # A branch's head commit (gh api repos/o/r/commits/<branch> --jq .sha): commit.<branch>. A
-      # commit's files: commit.<sha>, else one file outside the board.
-      */commits/*) [ -e "${FX}/commit.${sha}" ] || { echo '{"files":[{"filename":"bin/x"}]}'; exit 0; }; serve "commit.${sha}" ;;
+      # A branch's head commit (gh api repos/o/r/commits/<branch> --jq .sha, a / in it as %2F):
+      # commit.<branch>; one with no fixture of its own, such as release%2Fx, is at main's head
+      # (commit.main, fresh's ${TIP}). A commit's files: commit.<sha>, else one file outside the board.
+      */commits/*) if [ ! -e "${FX}/commit.${sha}" ] && [ "${#sha}" != 40 ] && [ -e "${FX}/commit.main" ]; then
+                     case " $* " in *" --jq .sha "*) serve commit.main; exit ;; esac
+                   fi
+                   [ -e "${FX}/commit.${sha}" ] || { echo '{"files":[{"filename":"bin/x"}]}'; exit 0; }; serve "commit.${sha}" ;;
       *) echo "stub: no fixture for ${path}" >&2; exit 1 ;;
     esac ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
@@ -319,7 +328,8 @@ item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "$
 # fresh [config line]... — merge = agent (a later line overrides it), since with merge = human the
 # lead merges only under an HLD that grants merge (the grant cases below); story s in review with
 # prs: ${URL}; head ${H1} with one green check run and no status; squash allowed; on the merge commit
-# a green check run and a green run of the one workflow that runs on push to main. At ${H1} itself
+# a green check run and a green run of the one workflow that runs on push to main; the base's head
+# ${TIP} with no check run or status yet, which reads pending, so a story PR's merge goes on. At ${H1} itself
 # .github/workflows lists nothing (workflows.${H1}), so merge's read of the head waits on no pull_request
 # workflow and leaves the other reads' counts as they were; a case that tests that wait lists its own.
 fresh() {
@@ -334,6 +344,7 @@ fresh() {
   checks "${FX}/${H1}.checks" "$(run test completed success)"; statuses "${FX}/${H1}.status"
   checks "${FX}/${M}.checks" "$(run test completed success)"; statuses "${FX}/${M}.status"
   workflows ci; wfruns "${FX}/${M}.runs" "$(run ci completed success "${M}")"; echo '[]' > "${FX}/workflows.${H1}"
+  echo "${TIP}" > "${FX}/commit.main"; checks "${FX}/${TIP}.checks"; statuses "${FX}/${TIP}.status"
   item s "status: review" "prs: ${URL}"
 }
 # merge [VAR=value]... <args> — swarm.sh merge outside herdr unless VARs say otherwise; sets rc,
@@ -394,6 +405,17 @@ parent() { printf '{"files":[{"filename":".claude-plugin/plugin.json"}],"parents
 # The helpers the files split from merge_test.sh and from merge_rules_test.sh share.
 # FM — the fix-main story a red main at M writes.
 FM="${P}/docs/stories/fix-main-${M:0:7}.md"
+# fix_pr [url] [key] — the PR (${URL} unless given) is fix-main-4444444's own, the fix of a red of <key>
+# (o/r main unless given) logged before every other events.tsv line, so it is never the newest red: no
+# other story PR merges while a red's fix-main story is open (red_base), so a case that checks how a
+# merge clears a red main, or writes one, merges this fix.
+FIXSHA=4444444444444444444444444444444444444444
+fix_pr() {
+  local e="${P}/.swarm/events.tsv" l
+  l="$(printf '2026-10-18T09:00:00Z\tmain-red\t%s\t-\t%s test (failure)' "${FIXSHA}" "${2:-o/r main}")"
+  grep -qxF -- "${l}" "${e}" 2>/dev/null || { { printf '%s\n' "${l}"; cat "${e}" 2>/dev/null || true; } > "${e}.new" && mv "${e}.new" "${e}"; }
+  rm -f "${S}"; item "fix-main-${FIXSHA:0:7}" "status: review" "prs: ${1:-${URL}}" "kind: code"
+}
 # required_test — fresh, with a ruleset on main that requires the check test.
 required_test() { fresh; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]' > "${FX}/rules"; }
 # job <name> <status> <conclusion> <run>/job/<n> — one Actions job, as gh lists it.

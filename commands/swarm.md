@@ -147,6 +147,7 @@ Repeat until a step below says stop:
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
      Collect it as the `collect <agent>` arm below says, then handle the step.
+     When a `conduct <epic>` line follows it, a story of that epic turned ready after the report: collect the report first, then start the conductor as the `conduct` arm says.
      When no conductor of that name runs any more, read the report, relay it, then delete the file, as `next`'s `no conductor started: <conductor> is gone` line says.
    - `idle: epic <epic> can start, exit: <exit>`: a draft or later epic in the current stage (its
      `stage:` is the lowest an epic on the board has, or it has none) has nothing left to wait on.
@@ -208,6 +209,8 @@ Repeat until a step below says stop:
      handle the step as `wait <conductor>`. Otherwise handle it as `story <slug>`. Once its build
      has started, `next` names the usual steps for it: `resume`, `wait`, or the gate with its PR
      waiting on a merge.
+     A second fix-main story for the same red that nobody has started goes with
+     `swarm.sh drop <slug> <reason>`, which takes it off in place, with no board PR.
    - `no-agent <slug>`: the story's build started, but no agent works on it and no tell, wait-pr
      or merge is running for it. It is the line `wait --lead` prints as
      `no-agent: <slug>, exit: <exit>`, and `next` names it ahead of a conductor's wait so the wait
@@ -544,9 +547,12 @@ Repeat until a step below says stop:
      `unpushed: <slug> (codex clean <N> min ago, nothing pushed), exit: ...`
      line names a builder whose last codex round was clean `queue_minutes` or more ago and that has pushed nothing since.
      Read its pane (`herdr agent read <slug>`).
-     Then write a file telling it to push once its change's own test files have passed, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
+     Then write a file telling it to commit and push now, as its codex round was clean, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
      It should open its PR and leave the rest of the run going, as its brief says.
-     The line goes once it pushes. A
+     The line goes once it pushes.
+     A `note: <file>: <its first non-empty line>, exit: read it, then delete it` line is a conductor's note to you, which it wrote because `swarm.sh tell` sends no note to the lead.
+     Read the whole file, act on it as on the same news in the conductor's report, then delete the file.
+     The line comes again only when the note's first line changes or the conductor writes the note again after you deleted it. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
      set, once a usage week) says the estimate has reached the key. Tell the user, and ask them to check
      `/usage`, the only truth: the estimate counts Fable low until they give it a reading. Change nothing

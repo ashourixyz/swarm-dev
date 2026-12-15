@@ -225,6 +225,36 @@ func TestPlanConductsOnePerTick(t *testing.T) {
 	}
 }
 
+// TestPlanConductAfterReport is the start for an epic whose story turned ready after its conductor
+// reported (Conduct.Reported). If someone drops the guard, a tick that cannot collect the report starts
+// a conductor anyway, and swarm.sh conduct deletes the report before the lead reads it. If someone
+// guards it always, the epic waits a tick more after its collect, or for ever when the report is kept.
+func TestPlanConductAfterReport(t *testing.T) {
+	reported := []Conduct{{Epic: "a", Report: ".swarm/conduct-a.report.md", Reported: true}, {Epic: "b"}}
+	notCollected := "conduct: no conductor started for epic a: its conductor's report .swarm/conduct-a.report.md is not collected yet, " +
+		"and a new conductor would delete it; a later tick collects it, then starts one"
+	for _, c := range []struct {
+		name    string
+		reports []Report
+		acts    []string
+		needs   []string
+	}{
+		{"collected this tick: the close comes first, then the start", []Report{{Conductor: "conduct-a", Kept: "k.md", Epic: "a"}},
+			[]string{"swarm.sh close conduct-a", "swarm.sh conduct a"},
+			[]string{"report: conduct-a reported, kept in k.md"}},
+		{"not collected this tick: a need line, and the next epic starts", nil,
+			[]string{"swarm.sh conduct b"}, []string{notCollected}},
+		{"another epic's report collected: still a need line", []Report{{Conductor: "conduct-aa", Kept: "k.md", Epic: "aa"}},
+			[]string{"swarm.sh close conduct-aa", "swarm.sh conduct b"},
+			[]string{"report: conduct-aa reported, kept in k.md", notCollected}},
+	} {
+		in := Inputs{Now: t0, Last: Times{Tidy: t0}, TidyMinutes: 30, Conducts: reported, Reports: c.reports}
+		acts, needs := Plan(in)
+		sameLines(t, c.name+": actions", commands(acts), c.acts)
+		sameLines(t, c.name+": needs", needs, c.needs)
+	}
+}
+
 // If Plan acted on a kind: lead story or epic, the drive would take an owner's decision for them.
 func TestLeadLeftAlone(t *testing.T) {
 	in := Inputs{

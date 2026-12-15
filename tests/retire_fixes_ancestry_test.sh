@@ -2,8 +2,9 @@
 # shellcheck disable=SC2016,SC2034 # run evals its script in a subshell: the variables expand there
 # retire_fixes_ancestry_test.sh — fix_main's retire_fixes judges which fix-main story a red main no
 # longer needs by commit ancestry, read in the project's clone, not by the order events.tsv logged the
-# reds in: CI on an older commit can finish after CI on a newer one. A red in another repo, or one
-# whose commit the clone lacks, retires nothing; a green main (retire_fixes <key> -) retires them all.
+# reds in: CI on an older commit can finish after CI on a newer one. A red whose commit the clone lacks
+# retires nothing. Where no ancestry can be read (another repo's red, a clone with no origin), a second
+# red takes the open story into its own (fix_open). A green main (retire_fixes <key> -) retires them all.
 # merge.sh's functions run alone, on a git fixture: A then B on origin's main, B descending from A, and
 # X and Y, two commits neither of which descends from the other. C, B's child, reaches origin later
 # from another clone, so only a fetch brings it to the project's clone.
@@ -45,7 +46,8 @@ fails=0
 is() { if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi; }
 
 # run <script> — the script in a subshell with merge.sh sourced on a fresh board and events.tsv in
-# ${P}, its board helpers stubbed: a story is started when a file started-<slug> is there. red <repo>
+# ${P}, its board helpers stubbed: a story is started when a file started-<slug> is there, and buildable
+# while ready and not kind: lead; a lead hold is read from events.tsv by the binary's _hold. red <repo>
 # <sha> is fix_main's red main on <repo>'s main, its output in ${ROOT}/out-<short sha>. on_board
 # prints the fix-main stories left, retired the retired: lines logged. state_lock waits up to 2 s for
 # the lock, then fails, as board.sh's does after STATE_LOCK_WAIT, and state_unlock removes it.
@@ -64,7 +66,8 @@ run() {
     # shellcheck source=bin/lib/binary.sh
     . "${REPO}/bin/lib/binary.sh"
     die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }
-    fm() { sed -n "s/^$2: *//p" "$1" | head -1; }
+    fm() { sed -n "s/^$2: *//p" "$1" | head -1; }; get_fm() { fm "$@"; }
+    buildable_story() { [[ "$(fm "$1" status)" == ready && "$(fm "$1" kind)" != lead ]]; }; LEAD_HOLD_NONE=4
     one_off_started() { [[ -e "${ROOT}/started-$1" ]]; }
     delete_item() { rm "$1"; }
     record_event() { printf 'T\t%s\t%s\t-\t%s\n' "$1" "$2" "${3:-ok}" >> "${EVENTS_LOG}"; }
@@ -112,14 +115,36 @@ is "a red whose commit the clone lacks, logged after A's: both stay" "$(sorted '
   "$(run 'red me/proj "${A}"; red me/proj "${F}"; echo "$(on_board)|$(retired)"')"
 is "a red whose commit the clone lacks, logged before A's: both stay" "$(sorted ' ' "fix-main-${a}" fix-main-fffffff)|" \
   "$(run 'red me/proj "${F}"; red me/proj "${A}"; echo "$(on_board)|$(retired)"')"
-# Another repo's commits are not in this clone: logged out of order, both stay; a green retires both.
-is "another repo's reds, logged out of order: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
-  "$(run 'red other/repo "${B}"; red other/repo "${A}"; echo "$(on_board)|$(retired)"')"
-is "another repo's reds: a green on that key retires both" \
-  "|$(sorted '|' "fix-main-${a} retired: CI on main is green" "fix-main-${b} retired: CI on main is green")" \
+# Another repo's commits are not in this clone, so no ancestry is read: the second red, whichever commit
+# is newer, takes the open story into its own, and red_mains gives that red; a green retires the one left.
+is "another repo's reds, logged out of order: fix-main-B moves into fix-main-A, and red_mains gives A" \
+  "fix-main-${a}|fix-main-${b} retired: moved into fix-main-${a}|${A}" \
+  "$(run 'red other/repo "${B}"; red other/repo "${A}"; echo "$(on_board)|$(retired)|$(red_mains | cut -d" " -f1)"')"
+is "another repo's reds: a green on that key retires the one story left" \
+  "|fix-main-${b} retired: moved into fix-main-${a}|fix-main-${a} retired: CI on main is green" \
   "$(run 'red other/repo "${B}"; red other/repo "${A}"; retire_fixes "other/repo main" - "CI on main is green" > /dev/null; echo "$(on_board)|$(retired)"')"
-# A clone with no origin cannot tell which repo it is: nothing retires.
-is "a project clone with no origin: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
+# A's main-red that never reaches events.tsv leaves red_mains on B's red, so fix-main-B stays, and A's run says so.
+is "another repo's reds, A's main-red not logged: fix-main-B stays beside fix-main-A, with a warning" \
+  "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")||yes" \
+  "$(run 'red other/repo "${B}"; record_event() { [[ "$1 $2" == "main-red ${A}" ]] || printf "T\t%s\t%s\t-\t%s\n" "$1" "$2" "${3:-ok}" >> "${EVENTS_LOG}"; }
+    red other/repo "${A}"; echo "$(on_board)|$(retired)|$(grep -q "^warning: main-red ${a} is not in" "${ROOT}/out-${a}" && echo yes)"')"
+# A fix the lead holds (hold --lead, held_for:, or escalated: kind: lead) stays where the hold is: A's
+# red writes its own story beside it, as with no move.
+is "another repo's reds, fix-main-B under the lead's hold: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
+  "$(run 'red other/repo "${B}"; record_event hold "fix-main-${b}" "lead (reading its logs)"; red other/repo "${A}"; echo "$(on_board)|$(retired)"')"
+is "another repo's reds, fix-main-B held_for: the lead: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
+  "$(run 'red other/repo "${B}"; echo "held_for: paused" >> "${BOARD}/stories/fix-main-${b}.md"; red other/repo "${A}"; echo "$(on_board)|$(retired)"')"
+is "another repo's reds, fix-main-B escalated to the lead: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
+  "$(run 'red other/repo "${B}"; perl -pi -e "s/^kind: code\$/kind: lead/" "${BOARD}/stories/fix-main-${b}.md"; red other/repo "${A}"; echo "$(on_board)|$(retired)"')"
+# A build of fix-main-B that starts while A's story is written (here, as A's main-red is logged) is seen
+# by the read just before the delete: fix-main-B stays, and A's run says so.
+is "another repo's reds, fix-main-B started while A's story is written: both stay, with a warning" \
+  "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")||yes" \
+  "$(run 'red other/repo "${B}"; record_event() { printf "T\t%s\t%s\t-\t%s\n" "$1" "$2" "${3:-ok}" >> "${EVENTS_LOG}"; [[ "$1" != main-red ]] || touch "${ROOT}/started-fix-main-${b}"; }
+    red other/repo "${A}"; echo "$(on_board)|$(retired)|$(grep -q "^warning: fix-main-${b} was started or held" "${ROOT}/out-${a}" && echo yes)"'; rm -f "${ROOT}/started-fix-main-${b}")"
+# A clone with no origin cannot tell which repo it is: nothing retires by ancestry, and the second red
+# takes the open story into its own.
+is "a project clone with no origin: fix-main-B moves into fix-main-A" "fix-main-${a}|fix-main-${b} retired: moved into fix-main-${a}" \
   "$(run 'git -C "${P}" remote remove origin; red me/proj "${B}"; red me/proj "${A}"; git -C "${P}" remote add origin "${ROOT}/origin.git"; echo "$(on_board)|$(retired)"')"
 # A red that a main-green cleared covers nothing, even with its fix started and still on the board:
 # A's late red keeps its own fix, and red_mains gives A.

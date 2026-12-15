@@ -2,8 +2,8 @@
 # merge_main_ci_test.sh — merge_test.sh's cases on the wait for main's CI after the merge: a red required
 # check's failed jobs rerun once, each run's own rerun, workflows that have no run yet or that path filters
 # keep off the merge commit, and reads of main's CI that fail or come back cut short; through a merge
-# queue, the queue's run on the pushed commit standing for CI on main. On merge_fixture.sh, as
-# merge_test.sh is.
+# queue, the queue's run on the pushed commit standing for CI on main; on a board outside a git repo,
+# the fix-main story's repo: line, and one story for two reds. On merge_fixture.sh, as merge_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -64,6 +64,46 @@ check "a rerun still running when the wait runs out: red, naming the rerun under
 red_test success; : > "${FX}/rerun-502.keep"; merge SWARM_MERGE_CI_SECONDS=0.5 SWARM_MERGE_POLL=1 "${URL}"
 check "a rerun that only meets 5xx until the wait runs out: red, fix-main" \
   and_logged '^main-ci s red test (failure)' bash -c "[ ${rc} = 1 ] && [ -e '${FM}' ]"
+# --- A board outside a git repo. Story s names no repo:, so the fix-main story names the red repo's folder,
+# or swarm.sh story finds no repo for it. With no ancestry to judge two reds by, a second red takes the
+# open story into its own, so one story holds both.
+M2=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee   # a second red merge commit
+red_at() { # <sha> <run> — the merge commit is <sha>, test red in run <run> there, and red again on its rerun
+  echo "$1" > "${FX}/oid"
+  checks "${FX}/$1.checks" "$(job test completed failure "$2/job/5")"; statuses "${FX}/$1.status"
+  wfruns "${FX}/$1.runs" "{\"id\":$2,\"run_attempt\":1,\"name\":\"ci\",\"status\":\"completed\",\"conclusion\":\"failure\",\"path\":\".github/workflows/ci.yml\",\"head_sha\":\"$1\",\"html_url\":\"https://github.com/o/r/actions/runs/$2\"}"
+  echo completed > "${FX}/run.$2.status"
+  printf 'test\tRun tests\t2026-10-18T10:00:01.1Z FAIL tests/run%s_test.sh\n' "$2" > "${FX}/run.$2.log"
+  cat > "${FX}/rerun.$2" <<EOF
+printf '{"total_count":1,"check_runs":[%s]}' '$(job test completed failure "$2/job/6")' > "${FX}/$1.checks"
+printf '{"total_count":1,"workflow_runs":[{"id":$2,"run_attempt":2,"name":"ci","status":"completed","conclusion":"failure","path":".github/workflows/ci.yml","head_sha":"$1","html_url":"https://github.com/o/r/actions/runs/$2"}]}' > "${FX}/$1.runs"   # vacuous-test: ok, the heredoc fills in the run id
+EOF
+}
+# The project is no clone while its .git waits beside it; the red repo o/r is r, beside the project.
+required_test; red_at "${M}" 99; mv "${P}/.git" "${ROOT}/proj.git"; merge "${URL}"
+check "a board outside a git repo: the fix-main story's repo: line names the red repo, r" grep -qx 'repo: r' "${FM}"
+echo OPEN > "${FX}/state"; echo null > "${FX}/mergecommit"; item s "status: review" "prs: ${URL}"; red_at "${M2}" 98
+# The two merges race: the second passes red_base before the first's story is written, which lands while
+# the second waits on CI (on-merge). With the first story on the board, red_base refuses the second merge.
+mv "${FM}" "${ROOT}/fm-first.md"; echo "mv '${ROOT}/fm-first.md' '${FM}'" > "${FX}/on-merge"; merge "${URL}"
+F2="${P}/docs/stories/fix-main-${M2:0:7}.md"
+(cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next > "${ROOT}/next.out" 2>&1) || true
+mv "${ROOT}/proj.git" "${P}/.git"
+is "a second red on the same repo and base: one fix-main story, the newer red's" "fix-main-${M2:0:7}.md" \
+  "$(cd "${P}/docs/stories" && echo fix-main-*.md)"
+check "a second red: its story holds both reds and both FAIL lines, the newer first" \
+  bash -c "grep -qF 'CI on main at ${M2} is red' '${F2}' && grep -qxF '## Also red at ${M:0:7}' '${F2}' && grep -qF 'CI on main at ${M} is red' '${F2}' \
+    && [ \"\$(grep -x 'FAIL tests/run9[89]_test.sh' '${F2}' | paste -sd' ' -)\" = 'FAIL tests/run98_test.sh FAIL tests/run99_test.sh' ]"
+check "a second red: the first story retires as moved, saying so" \
+  and_logged "^fix-main fix-main-${M:0:7} retired: moved into fix-main-${M2:0:7}\$" said "retired: fix-main-${M:0:7} (moved into fix-main-${M2:0:7}"
+check "a second red: next names the newer red's story first" grep -qx "fix-main fix-main-${M2:0:7}" "${ROOT}/next.out"
+rm -rf "${P}/docs/stories/done"   # what the board outside a repo kept of s and the first story
+# A board outside the project's repo, the project the red repo's clone: its own folder, proj, not r.
+required_test; red_at "${M}" 99; mkdir -p "${ROOT}/board/stories"; mv "${S}" "${ROOT}/board/stories/s.md"
+printf '%s\n' "merge = agent" "board_dir = ${ROOT}/board" > "${P}/.claude/swarm/config"; merge "${URL}"
+check "a board outside the project's repo, the project the red repo: the fix-main story's repo: line names the project's folder" \
+  grep -qx 'repo: proj' "${ROOT}/board/stories/fix-main-${M:0:7}.md"
+rm -rf "${ROOT}/board"
 # Each run gets its own rerun: lint (run 98) goes red only after test's run 99 was rerun.
 required_test; echo '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"},{"context":"lint"}]}}]' > "${FX}/rules"
 checks "${FX}/${M}.checks" "$(job test completed failure 99/job/5)" "$(job lint in_progress '' 98/job/1)"
@@ -203,7 +243,8 @@ check "queue run covers main: polls the push-only release.yml until green, and n
 qcover; rm "${S}"; merge --board "${URL}"
 check "a covered --board merge: ${QOK}, then its ready_tell step" \
   bash -c "[ ${rc} = 0 ] && grep -qxF '${QOK}' '${ROOT}/out' && grep -qF 'no conductor started for ${URL}: the board' '${ROOT}/out'"
-qcover; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
+# The fix's own PR (fix_pr), as no other story PR merges while the red's fix is open.
+qcover; fix_pr; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
 item "fix-main-${H2:0:7}" "status: ready" "kind: code"; merge "${URL}"
 check "a covered merge after a red main: main-green, and its unstarted fix-main story retired" \
   and_logged "^main-green ${M} o/r main ${H2}\$" bash -c "grep -qxF '${QOK}' '${ROOT}/out' && [ ! -e '${P}/docs/stories/fix-main-${H2:0:7}.md' ]"

@@ -150,7 +150,9 @@ branch `story/<slug>`, so a story with two PRs never finishes with one of them s
 `merge` merges the base in, waits for the new head's CI and merges that head itself (§ Merging,
 Waiting for the new head), so after `base merged:` the agent leaves it running until it exits. A
 `base merged, <cause>:` refusal goes back to the conductor or the lead as any other refusal does. A
-`held:` refusal leaves the PR for you. A stacked story that `review` holds until its parents merge
+`held:` refusal leaves the PR for you.
+The round passed, so the agent writes no stop note: it sends its conductor `review-<slug> passed on <sha>: <the held: line>`, and the conductor closes the builder.
+A stacked story that `review` holds until its parents merge
 (`held: <slug> waits for <p> to merge`, printed after `swarm: `) sends that line as its stop note. The conductor then nudges
 no builder and starts no review agent. Once <p> merges, its Stacked rule has the builder merge it
 in, and the new head gets a review agent.

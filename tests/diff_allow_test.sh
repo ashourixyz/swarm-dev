@@ -23,7 +23,10 @@
 # stdout, stderr, exit or file; a call moved from a's foreground into a step on b; a step's gh pr
 # merge, or a gh api -iXPOST, moved (a not moved: line names it); b keeping a step of the label with
 # one call left; and checks moved behind a's foreground merge, which are not called moved. --moved
-# with --base, with --only or with no --stage exits 2 naming the flag.
+# with --base, with --only or with no --stage exits 2 naming the flag. (9) The same through
+# diff_run.sh on a and b: a read a backgrounded subshell makes on a and the foreground makes on b
+# passes --stage 1 --moved with its moved: line, is red under --base, and --moved with --base, with
+# --only or with no --stage exits 2 naming the flag.
 # shellcheck disable=SC2016 # the mutations are swarm.sh code, expanded when that copy runs it
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -318,6 +321,18 @@ MV_BAD="diff_allow: --moved goes with --stage alone, never --base or --only"
 mv_case "--moved with --base exits 2 naming the flag" 2 "${MV_BAD}" --base --moved
 mv_case "--moved with --only exits 2 naming the flag" 2 "${MV_BAD}" --stage 1 --only e --moved
 mv_case "--moved with no --stage exits 2 naming the flag" 2 "${MV_BAD}" --moved
+
+# (9) diff_run.sh --moved on a and b: a's backgrounded subshell makes the gh pr list, unwaited, that
+# b's foreground makes, each before the same foreground gh repo view.
+probe '( gh pr list -R o/r 2>/dev/null ) & gh repo view o/r 2>/dev/null; exit 0' 'gh pr list -R o/r 2>/dev/null; gh repo view o/r 2>/dev/null; exit 0'
+expect "diff_run.sh --stage 1 --moved passes the read the foreground now makes" 0 "moved: probe calls:" --stage 1 --moved "${A}" "${B}" probe
+if grep -qE '^moved: probe calls:\[.*\] gh pr list -R o/r -> calls:fg \(1 call\)$' "${ROOT}/out"; then ok "its moved: line names the step and its one call"
+else bad "its moved: line names the step and its one call" "no moved: line for the gh pr list step"; fi
+expect "the same trees under --base with no entry are red" 1 "DIFF probe calls:" --base "${A}" "${B}" probe
+DR_MV_BAD="diff_run: --moved goes with --stage alone, never --base or --only"
+expect "diff_run.sh --base --moved exits 2 naming the flag" 2 "${DR_MV_BAD}" --base --moved "${A}" "${B}" probe
+expect "diff_run.sh --only <slug> --moved exits 2 naming the flag" 2 "${DR_MV_BAD}" --only e --moved "${A}" "${B}" probe
+expect "diff_run.sh --moved with no --stage exits 2 naming the flag" 2 "${DR_MV_BAD}" --moved "${A}" "${B}" probe
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

@@ -259,15 +259,16 @@ check "a PR body whose last codex round raised only declined repeats and a P3 pa
 # gate's nudge stops asking for a fix and another run, a PR passes with a real finding open: this goes red.
 check "a PR body whose last codex round raised a new P2 does not pass the gate: it records no clean run, and the nudge asks for a fix or a decline and another codex run" "yes|yes|yes|yes" \
   "$(has "A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body" "${flat}")|$(has "One whose last round raised a new P1 or P2 records none." "${flat}")|$(has "When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline it with a reason, run codex again, and record the round that comes back clean." "${flat}")|$(has "Fix a new P1 or P2, or decline it with a reason, and run codex-review again." "${bbrief}")"
-# A builder pushes once the test files for its change pass, or once its run reaches stall_minutes
-# (the config's value, 30 by default), and leaves the rest of the run going. If review_tests_rule drops
-# the sentence, or stops reading stall_minutes from the config, builders wait hours on a mapped run
-# again: this goes red.
-pushsoon() { echo "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` ($1 minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."; }
+# A builder starts its tests in the background, pushes after a clean codex round without waiting for
+# them, and after review fixes pushes once the test files for its change pass, or once its run reaches
+# stall_minutes (the config's value, 30 by default), leaving the rest of the run going. If
+# review_tests_rule drops the sentence, or stops reading stall_minutes from the config, builders wait
+# hours on a mapped run again: this goes red.
+pushsoon() { echo "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start the project's own tests for the change again in the background, and commit and push once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` ($1 minutes), leaving the rest of the run going."; }
 echo "stall_minutes = 45" > "${p}/.claude/swarm/config"
 bbrief45="$(run _brief s1 | tr -s '[:space:]' ' ')"
 : > "${p}/.claude/swarm/config"
-check "the builder's brief pushes once the change's test files pass or the run reaches stall_minutes, naming the config's value, and leaves the rest of the run going" "yes|yes" \
+check "the builder's brief leaves its test run going after the push, and after review fixes pushes once the change's test files pass or the run reaches stall_minutes, naming the config's value" "yes|yes" \
   "$(has "$(pushsoon 30)" "${bbrief}")|$(has "$(pushsoon 45)" "${bbrief45}")"
 # The sentence finding_rule gives every review agent: which --reviewer value names which reviewer.
 MAPPING="<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from \`swarm.sh codex-review\` (fallback when it printed \"reviewed by fallback\"), ci for the PR review bot's or a \`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review agent's check keeps the conductor's old value), and lead only for one from the lead's own reading."
@@ -324,8 +325,10 @@ check "the brief has no sentence that has the review agent read the diff itself,
 # A dequeue, an unconfirmed merge or a red base after the merge used to reach the conductor's wait on
 # the review; with no such wait, the stop note is their only way to an owner. If the handoff drops it,
 # the PR sits with nobody on it, and this goes red.
-check "the handoff sends the conductor the stop note after a base-merged nudge and on a merge hold" "yes|yes" \
-  "$(has "Then send the conductor the stop note, as for any other refusal below, naming that line, and stop:" "${flat}")|$(has "When merge refuses with \`held:\`, the user merges the PR: the review is the handoff. Send the conductor the stop note, as for any other refusal below, naming that line, so it closes the builder." "${flat}")"
+# A merge hold comes after a pass, so it sends no stop note, but a passed on note: the conductor still
+# closes the builder. If the handoff sends the stop note on it again, this goes red.
+check "the handoff sends the conductor the stop note after a base-merged nudge, and a passed on note on a merge hold" "yes|yes" \
+  "$(has "Then send the conductor the stop note, as for any other refusal below, naming that line, and stop:" "${flat}")|$(has "When merge refuses with \`held:\`, the user merges the PR: the review is the handoff, and your round ends as passed, so write no stop note" "${flat}")"
 # GitHub's request to merge the base in failed with no conflict known: merge brings the base in on its
 # next run, so the agent runs it once more and nudges nobody. If the handoff sent the builder to merge
 # the base in instead, each such blip would cost a merge-in and a CI run, and this goes red.

@@ -137,7 +137,7 @@ What you give up is your look at each `costs: money` PR before it merges and sta
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
-It does so after the story lookup and the head's CI check, reading the PR's files at the head it pinned, from GitHub's compare of the base with that head, so a later push cannot hide one (the review agent sends its conductor a stop note on either hold, and the conductor closes the builder); a transient gh error is read again, three reads in all, and the read stops after 60 seconds (`BASE_MOVED_WAIT`).
+It does so after the story lookup and the head's CI check, reading the PR's files at the head it pinned, from GitHub's compare of the base with that head, so a later push cannot hide one (the review agent sends its conductor a `passed on` note on either hold, and the conductor closes the builder); a transient gh error is read again, three reads in all, and the read stops after 60 seconds (`BASE_MOVED_WAIT`).
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
@@ -336,6 +336,24 @@ The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
+When GitHub refuses the merge for a required review (gh's output says `REVIEW_REQUIRED` or gives its `--admin` hint, and the PR's `reviewDecision` reads `REVIEW_REQUIRED`), `merge` holds the PR for you with `held: <PR URL> (the repo requires an approving review); the user merges it` and `hold=review`, and never tries again with `--admin`.
+
+**A red base.** A story PR does not merge while its base is red, unless it is the fix.
+Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
+It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.
+Every check run and commit status on the head counts.
+A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
+A red head refuses with `<base> is red at <sha7>: <red checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
+An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
+Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
+A head that is pending, or has no check run or status yet, merges as before.
+A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
+When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
+A read that fails on the network is tried again first, as the PR's head is.
+An `events.tsv` that is there but cannot be read refuses with `cannot tell whether a fix-main story is open for <base>: <path> cannot be read; run swarm.sh merge again once it can`.
+A fix-main story's own PR merges over the red, since it is the fix: its slug is `fix-main-<sha7>`, and `events.tsv` has a `main-red` for the same repo and base at a commit that starts with `<sha7>`.
+`--board`, `--lead` and `--release` are not refused.
+A board PR changes only the board, a lead PR may be the fix itself, and a release changes only `.claude-plugin/plugin.json` under its own checks (§ Releases).
 
 **A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
 Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
@@ -362,7 +380,13 @@ once when the merge base's file has no copy of it, as when one change reaches th
 merge and the branch by its own commit. The merge then owes as many copies as the side with more of
 them, so a resolution that keeps one copy has dropped nothing. If the merge base's file already has
 the line, each side's new copy is still owed, since two new copies of a `}` or a `fi` can be two
-separate additions. A line the base itself no longer has does not count: when the base's file has
+separate additions.
+A stacked build's merge of the base can hold one addition on both sides: the build's side has the parent's commit that added the copy, and the base side has the parent's squash, which the merge base of the two sides lacks.
+Such a copy is owed once, however many of the parent's commits the build merged, when the squash made the same change to the file as one of those commits, with the same 3 lines of context.
+A copy the parent's branch moved before its squash, or that either side moved since, is still owed by each side, and so is one whose 3 lines of context the file holds twice.
+The merge still owes at least as many copies as either side holds.
+Counting these copies twice held [#1276](https://github.com/ashourixyz/swarm-dev/pull/1276) on 2026-12-06 on `else`, `fi`, `done` and `}` in `bin/lib/reports.sh`, though its head had as many copies of each as the base.
+A line the base itself no longer has does not count: when the base's file has
 no copy of it at the base's tip, or at the PR's merge base with the base, the line is not printed.
 A file the base has deleted since the merge counts no line either: when the base's tip has no such file under any name git finds, no line of it is printed.
 On 2026-12-06 counting such lines held [#1272](https://github.com/ashourixyz/swarm-dev/pull/1272) and [#1274](https://github.com/ashourixyz/swarm-dev/pull/1274) on a story file main had deleted.
@@ -1036,6 +1060,16 @@ name. Merge then prints
 red. When its own story retired at once, that is the newer red's story, and `next` and a clearing
 green treat the newer red as the base's red. When another merge's run retired it since, the line is
 `story: none` and says so.
+On a board outside the project's repo, a fix-main story whose merged story names no `repo:` gets a `repo:` line naming the red repo's folder, so `swarm.sh story` can find the repo.
+That folder is the project's own when the project's clone is the red repo, and otherwise `<repos_dir>/<name>`, where `<name>` is the repo's name on GitHub.
+When merge cannot read which red is newer (a red in another repo, a project that is no clone, or a clone gh cannot name), it writes no second story beside an open one of the same repo and base.
+The fix-main story `next` names for that repo and base, when nobody has started it, moves into the new red's story instead.
+One the lead holds (`held_for:`, escalated, or under `hold --lead`) stays where its hold is, and the new red gets a story of its own.
+The new story holds its own red, then `## Also red at <short sha>` with the older story's red, runs and CI output.
+The older story then retires, and its `fix-main` line says `retired: moved into fix-main-<sha>`, so `next`, the lead's `main-red:` line and a clearing green treat the new red as the base's red.
+When the new red's `main-red` line did not reach `events.tsv`, the older story stays beside the new one, and merge prints a warning saying so.
+So does an older story whose build starts, or that the lead holds, while the new story is written, since merge reads it again just before it takes it off.
+`swarm.sh drop <slug> <reason>` takes a fix-main story off the board in place when nobody has started it, such as a second story for one red ([reference-lead.md](reference-lead.md#commands)).
 When it cannot write the story it says so in a line that does not start `fix-main:`, and leaves the
 red main and fix before it as they were. A red main clears, logging `main-green` and retiring its
 fix-main story if nobody has started it, only on a commit that shows it fixed and has the red

@@ -3,6 +3,7 @@
 # left unreviewed (bin/lib/build.sh's review_rule, review_handoff, review_brief, review_agent,
 # review_at_head and story_conductor; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
+#    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
 # 2. review-agent's worktree refusal names a base-merged head, and the conductor has the builder pull
 #    the PR's head on a second refusal with no such line;
 # 3. review-agent refuses a head its findings file passes;
@@ -17,6 +18,8 @@
 #     false lines and defer the rest, and finding_rule logs a deferred finding proved real as escaped.
 # 12. the pass step closes the story's red runs (the binary's _red-runs), then marks the draft PR ready
 #     (the binary's _pr-ready) before review hands it on, its checks in section 1.
+# 13. undecided input: a PR that says an input it needs is undecided, with no story it depends on to
+#     supply it, does not pass, and the agent stops with a stopped: line naming the input.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -130,6 +133,16 @@ check "1 merge's base merge unchecked: refusal has the builder pull its branch, 
   "$(has 'When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR'"'"'s branch, but merge could not check that new head, so it merged nothing. Move your pass of '"${HB}"' aside with `mv '"${ROOT}"'/a\ b/s1.md '"${ROOT}"'/a\ b/s1.md.prev`, and nudge the builder ('"${ROOT}"'/a b/s1.nudge.md, then `swarm.sh tell s1 nudge '"${ROOT}"'/a b/s1.nudge.md`) to pull its branch (`git pull --ff-only origin story/s1`) and change nothing else. Then review the new head in this session: run the green step above on the new head, waiting with `swarm.sh wait-pr --head <that head, from git rev-parse HEAD> '"${URL}"'`, then run `swarm.sh review-agent --next s1 '"${URL}"'` and do the round it prints in this session' "${sbrief}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
 rule="$(flat "$(lib review_rule)")"
+# merge's held: refusal (a required review among them) comes after a pass: a stop note there reads as a
+# review that stopped before one, so the agent writes none and sends the conductor a passed on note,
+# which it acts on as a held: stop note's line, closing the builder. If the brief sends the stop note
+# again, or the conductor's rule loses the passed on note, this goes red.
+check "1 merge's held: refusal writes no stop note, and tells the conductor of the pass merge held" yes \
+  "$(has 'When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the conductor, so it closes the builder: write '"${ROOT}"'/a b/s1.held.md with the Write tool holding one line, `review-s1 passed on '"${HB}"': <that held: line>`, and run `swarm.sh tell conduct-e note '"${ROOT}"'/a b/s1.held.md`.' "${sbrief}")"
+check "1 merge's held: refusal names no stop note" no \
+  "$(has 'When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the conductor the stop note' "${sbrief}")"
+check "1 the conductor acts on a passed on note's held: line as on a stop note's" yes \
+  "$(has 'A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held for the user: act on that `held:` line as on a stop note'"'"'s (below).' "${rule}")"
 check "1 the conductor starts a new review on a head moved: note" yes \
   "$(has 'A why that starts `head moved:` names a head that review agent never reviewed: start the review agent again on the PR at once' "${rule}")"
 check "1 a story in review with several PRs is the lead's, kept or not" yes \
@@ -551,6 +564,15 @@ check "12 finding_rule names deferred for both the round cap and demote_kinds" y
 check "12 the conductor names both deferral causes" yes \
   "$(has 'declined as `deferred` (held back by the round cap, from review round 2, or by demote_kinds before it) that a later fix proves real' "$(flat "$(lib 'conduct_brief e 2>/dev/null || true')")")"
 rm -f "${F}" "${F}.prev" "${F%.md}.head"
+
+# --- 13. Undecided input: a PR whose body, or a file it names, says an input it needs is undecided
+# passes only when a story s1 depends on supplies it. If the brief drops the rule, stops reading the
+# body and the files it names, stops checking depends_on, or loses its stopped: line, this goes red.
+b="$(flat "$(lib 'review_brief s1 '"${URL}"' main '"${F}"' '"${HB}"' 1')")"
+check "13 the brief names the undecided-input rule: the body and the files it names, a supplying story s1 depends on" yes \
+  "$(has 'Read the PR body (`gh pr view '"${URL}"' --json body --jq .body`) and each file its description names. This check reads that text, never the diff. When it says a value or resource the change needs is undecided, left for the lead, or made by nothing yet, find the story under '"${B}"'/stories/ that supplies it, and check that the `depends_on:` of '"${B}"'/stories/s1.md names that story.' "${b}")"
+check "13 the brief stops a PR with an unsupplied input on its stopped: line" yes \
+  "$(has 'When no story supplies it, or s1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with `stopped: <the input> is not supplied by any story s1 depends on`, as below.' "${b}")"
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"
