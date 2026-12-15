@@ -797,7 +797,7 @@ Each PR reads only its own build's lines, from that build's `stacked` or `story`
 `rounds` runs from a review agent's start to its `review-finished` line or the tell that hands its findings to the builder.
 Then the minutes no part explains: `quiet` is a review agent that started and ended no round before the next start or the hand-off.
 `not_logged` is the quiet minutes of a PR whose lines are from before v0.30.1, which logged no pane close, so a stopped agent there looks quiet.
-`merge_ins_unread` is the quiet minutes, and the minutes no cause covers, of a PR whose merges of main could not be read.
+`merge_ins_unread` is the quiet minutes, and the minutes no cause covers, of a PR whose merges of main could not be read, even one from before v0.30.1.
 `other` is the minutes no cause covers, mostly the wait for a review agent to start.
 The parts and the remainders of a row add up to its `review_wait_min`.
 Each cell is `<minutes>/<share>%`, the share of the row's `review_wait_min`, and `<1%` for minutes that round to 0%.

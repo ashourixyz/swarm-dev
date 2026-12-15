@@ -301,6 +301,21 @@ func TestFlowReviewWaitZerosSayWhatTheyMean(t *testing.T) {
 	}
 }
 
+// If a PR from before v0.30.1 whose merge-ins gh cannot give put its quiet minutes in not_logged, the
+// failed read would not show in its row, and this goes red: all its minutes are merge-ins unread.
+func TestFlowReviewWaitUnreadOutranksNotLogged(t *testing.T) {
+	rows := flowReviewWaitTestRows([]string{"theta", "e1", "8", "0", "20", "0-20", "1"})
+	events := strings.Join([]string{
+		flowReviewWaitTestLine(10, "review-agent", "theta", "ok", flowReviewWaitTestOld),
+		flowReviewWaitTestLine(20, "review", "theta", "ok", flowReviewWaitTestOld),
+	}, "\n") + "\n"
+	out, _ := flowReviewWaitTestRun(t, &flowReviewWaitTestHost{}, t.TempDir(), rows, events, "")
+	want := "all\t1\t20\tnone logged\tnone logged\tnot measured\tnone logged\tnone\tnone\t20/100%\tnone"
+	if got := strings.Split(out, "\n")[2]; got != want {
+		t.Errorf("all row %q, want %q", got, want)
+	}
+}
+
 // If the section read a PR's merge-ins from gh while ghcache holds them, the warm run's gh log would
 // not be empty, and this goes red. If a PR whose commits gh cannot give showed its minutes as quiet or
 // other, the cold run's row goes red: they are merge-ins unread.

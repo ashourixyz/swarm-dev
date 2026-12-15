@@ -293,16 +293,17 @@ func (r flowReviewWaitRun) one(pr flowTimeInStateRow) (flowReviewWaitTally, erro
 	return t, nil
 }
 
-// flowReviewWaitColumn is the column a piece of cause goes to. A PR whose stops were not logged
-// shows its quiet minutes as not_logged, since a stopped agent then looks quiet. A PR whose merge-ins
-// were not read shows as merge_ins_unread the minutes a merge-in could have taken: its quiet ones and
-// those no cause covers.
+// flowReviewWaitColumn is the column a piece of cause goes to. A PR whose merge-ins were not read
+// shows as merge_ins_unread the minutes a merge-in could have taken: its quiet ones and those no cause
+// covers, whether or not its stops were logged, so a read that failed is never hidden. Otherwise a PR
+// whose stops were not logged shows its quiet minutes as not_logged, since a stopped agent then looks
+// quiet.
 func flowReviewWaitColumn(cause string, logged, unread bool) string {
 	switch {
-	case cause == flowReviewWaitQuiet && !logged:
-		return flowReviewWaitNotLog
 	case (cause == flowReviewWaitQuiet || cause == "") && unread:
 		return flowReviewWaitUnread
+	case cause == flowReviewWaitQuiet && !logged:
+		return flowReviewWaitNotLog
 	case cause == "":
 		return flowReviewWaitOther
 	}
