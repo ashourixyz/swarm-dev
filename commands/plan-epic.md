@@ -47,7 +47,7 @@ start that agent again; an older one belongs to a previous plan, so start the ag
 
 Every brief begins with the ground rules: *You are scoping docs/epics/$1.md; read it first, then read `${CLAUDE_PLUGIN_ROOT}/rules.md` (its full path written out).
 Read-only — write nothing except your output file and its `.partial`, never commit, never touch real cloud or
-credentials. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.*
+credentials. Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.*
 
 **0. Size** — judge the epic from its **Done when**. An epic of at most 3 stories with no `risk: high` is
 planned by the lead alone: you write the stories in a board-PR worktree (`swarm.sh board-pr start scope-$1`),
