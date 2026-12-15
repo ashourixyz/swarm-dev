@@ -684,6 +684,39 @@ func TestDroppedCheckTwinPasses(t *testing.T) {
 	sh.r.expect("the same, kid merging two commits of par's branch: nothing", nil, 0, sh.args()[1:]...)
 }
 
+// If the twin count read only the --merged pairs, and not the pair droppedStack found for kid's merge
+// of p1 through the PR's Merge after line, kid's merge of main would print par's fi. This is #2156's
+// shape (grants-money-hold, held on 2026-12-15 on a } of cmd/swarm/grants.go): a base with par's
+// squash, and a branch that merged par's branch and later the base, here with gh listing no merged PR
+// for p1. Where main adds a fi of its own, the merge still drops it, and prints it.
+func TestDroppedCheckTwinStacked(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		plan droppedTwinPlan
+		want int // the fi lines it prints
+	}{
+		{"par's fi on both sides, the squash found through Merge after: nothing", droppedTwinPlan{}, 0},
+		{"the same, kid merging two commits of par's branch: nothing", droppedTwinPlan{again: true}, 0},
+		{"main adds its own: it prints", droppedTwinPlan{mainFi: true}, 1},
+	} {
+		sh := droppedTwinBuild(t, tc.plan)
+		host := &droppedStackGh{answers: map[string]iface.GhResult{
+			"pr view " + droppedStackPR + " --json body": droppedStackOut(`{"body":` + droppedStackQuote(droppedStackBody) + `}`),
+			"pr view " + droppedStackParentURL + " --json state,mergeCommit": droppedStackOut(
+				`{"state":"MERGED","mergeCommit":{"oid":"` + sh.sq + `"}}`),
+		}}
+		got, err := Dropped(DroppedDeps{Repo: git.Repo{}, Host: host, Parents: droppedStackParents},
+			[]string{sh.r.dir, "main", "kid", "--pr", droppedStackPR})
+		if err != nil {
+			t.Fatalf("%s: Dropped: %v", tc.name, err)
+		}
+		want := slices.Repeat([]string{droppedSeven(sh.m) + " f.txt: fi"}, tc.want)
+		if !slices.Equal(got.Lines, want) || got.Code != min(tc.want, 1) {
+			t.Errorf("%s: got %q, exit %d; want %q, exit %d", tc.name, got.Lines, got.Code, want, min(tc.want, 1))
+		}
+	}
+}
+
 // The real drops nearest the twin: kid's merge of main keeps kid's f.txt, and so drops a fi of main's
 // own each time, and prints a line for each fi of main's that it took out. Each passes where the twin
 // count is widened one way. "main adds its own" passes where a merge with a twin owes only the PR side's

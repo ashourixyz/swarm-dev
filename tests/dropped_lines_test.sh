@@ -1160,7 +1160,8 @@ check "an --own with no path after it: the usage line, exit 2" \
 # acme/widget.git, where W, a work repo, pushes main and refs/pull/7/head. gh is a stub that serves PR 7's
 # commits (${tmp}/commits.json), the PRs that hold a commit (${tmp}/pulls.json), repo view's name for P's
 # origin (${tmp}/origin.json) and pr view of PR <n> (${tmp}/view-<n>.json), each a 404 while its file is
-# absent, honouring --jq, and logs each call.
+# absent, honouring --jq, and logs each call. Its repos/old/widget answers acme/widget, as GitHub's
+# redirect of a moved repo's old name does, and repos/other/widget names that other repo.
 ROOT="$(cd "${tmp}" && pwd -P)"; O="${ROOT}/acme/widget.git"; P="${ROOT}/widget"; URL7=https://github.com/acme/widget/pull/7
 mkdir -p "${ROOT}/acme" "${ROOT}/bin" "${ROOT}/oldgit"; git init -q --bare "${O}"
 # shellcheck disable=SC2016 # the stub's own variables
@@ -1169,6 +1170,8 @@ cat >> "${ROOT}/bin/gh" <<'STUB'
 q="."; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
 case "$*" in
   *"/pulls/7/commits"*) jq -r "${q}" "${FX}/commits.json" ;;
+  "api repos/old/widget "*) echo '{"full_name":"acme/widget"}' | jq -r "${q}" ;;
+  "api repos/other/widget "*) echo '{"full_name":"other/widget"}' | jq -r "${q}" ;;
   "repo view"*) [ -f "${FX}/origin.json" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; cat "${FX}/origin.json" ;;
   "pr view "*) f="${FX}/view-${3##*/}.json"; [ -f "${f}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; jq -r "${q}" "${f}" ;;
   *"/commits/"*"/pulls"*) [ -f "${FX}/pulls.json" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
@@ -1222,6 +1225,10 @@ check "dropped-lines: git 2.35 on a PR with a builder merge: exit 2 naming 2.36"
 pull "${PLAIN}"
 check "dropped-lines: no merge commit, refs/pull/7/head fetched and equal to the head: exit 0 (owner/repo compared lower case)" \
   "exit 0" "$(dl "${PLAIN}" ACME/widget)"
+check "dropped-lines: a PR URL under the repo's old name, which GitHub redirects to origin's: exit 0" \
+  "exit 0" "$(dl "${PLAIN}" old/widget)"
+check "dropped-lines: a PR URL of another repo, which GitHub names as itself: exit 2 naming both" \
+  "swarm: dropped-lines: ${P}'s origin is ${O} (acme/widget), not other/widget"$'\n'"exit 2" "$(dl "${PLAIN}" other/widget)"
 pull "${DROP}" "${PLAIN}"
 check "dropped-lines: no merge commit, refs/pull/7/head another commit (a stale fetch): exit 2 naming both" \
   "swarm: dropped-lines: ${URL7}'s head on ${O} (refs/pull/7/head) is ${DROP}, not ${PLAIN}: the PR moved, or GitHub has not updated the ref yet; run it on the head the PR has"$'\n'"exit 2" \

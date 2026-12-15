@@ -342,7 +342,7 @@ A fixture is an `fx_<name>` function in a `tests/diff_fixtures_<area>.sh` file, 
 The `diff-run` job (`.github/workflows/diff-run.yml`) runs `tests/diff_run.sh --base <base> <head>` on each PR, and runs the merge fixtures ten times, head against head.
 On a PR, `<base>` is where GitHub's merge commit meets the base branch, as for `speed`, so a change main gained after the PR opened does not count as the PR's.
 `--base` applies only the allow-list entry of the head's own story, `scripts/allow/stage-<n>/<slug>.md` for branch `story/<slug>`.
-A stacked PR's run also applies the entry of each parent up its `depends_on` chain whose PR has not merged and whose branch head the PR's checkout contains.
+A stacked PR's run also applies the entry of each parent up its `depends_on` and `stacked_on` chain whose PR has not merged and whose branch head the PR's checkout contains.
 So a port PR passes only with no difference, and a PR that changes output on purpose adds its story's entry in the same PR, naming each difference by its exact lines.
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
 The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.

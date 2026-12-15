@@ -12,8 +12,8 @@ human	agent_work_left	w-cycle	false
 human	agent_work_left_count	w-cycle	0
 human	agent_work_left	w-done	true
 human	agent_work_left_count	w-done	1
-human	agent_work_left	w-epicdep	true
-human	agent_work_left_count	w-epicdep	1
+human	agent_work_left	w-epicdep	false
+human	agent_work_left_count	w-epicdep	0
 human	agent_work_left	w-fix	true
 human	agent_work_left_count	w-fix	2
 human	agent_work_left	w-gone	true
@@ -317,7 +317,7 @@ human	epic_held	wd-1	false
 human	merge_refused	wd-1	false
 human	note_group	wd-1 w-done	w-done
 human	by_hand_blocked	we-1	false
-human	lead_held	we-1	false
+human	lead_held	we-1	true
 human	reopened_ready	we-1	false
 human	epic_held	we-1	false
 human	merge_refused	we-1	false
@@ -391,8 +391,8 @@ agent	agent_work_left	w-cycle	false
 agent	agent_work_left_count	w-cycle	0
 agent	agent_work_left	w-done	true
 agent	agent_work_left_count	w-done	1
-agent	agent_work_left	w-epicdep	true
-agent	agent_work_left_count	w-epicdep	1
+agent	agent_work_left	w-epicdep	false
+agent	agent_work_left_count	w-epicdep	0
 agent	agent_work_left	w-fix	true
 agent	agent_work_left_count	w-fix	2
 agent	agent_work_left	w-gone	true
