@@ -65,7 +65,7 @@ Conductors also start on their own, the backlog's and an epic's alike: after `sw
 builds (`kind` code, docs or chore) and no conductor running, it runs `swarm.sh conduct <epic>`; for
 such stories with no epic, `swarm.sh conduct --backlog`. A conductor still in its pane counts as
 running. When it has written its report, it prints `no conductor started: <conductor> has reported;
-collect it first`: a new start would delete that report before the lead reads it. A conductor whose
+read <report> and relay it, then swarm.sh close <conductor>`: a new start would delete that report before the lead reads it. A conductor whose
 pane is gone (closed by hand, a herdr restart, a crash) and whose report nobody collected (no `close`
 of it in `events.tsv` since the report, as collect's `swarm.sh close` logs, and no `close-when-idle`
 line saying a merge closed it) gets `no conductor started:
@@ -254,6 +254,8 @@ restarted, it crashed, or its pane was closed by hand) still counts as running. 
 naming its note, which nobody reads. When a note gets no answer, check the conductor with
 `swarm.sh status`: `swarm.sh next` starts a conductor for ready work that has none, or you can run
 `swarm.sh story --strict <slug>` yourself.
+While a note has sat unread in that conductor's inbox, `.swarm/inbox/<conductor>.md`, for over an hour, the exit is the conductor's restart in place of another note: `swarm.sh close <conductor>, then swarm.sh conduct <epic>`, or `--backlog` for the backlog's.
+To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From the lead (<time>):` line.
 
 **`next`'s idle epic lines.** `next` prints `idle: epic <epic> can start, exit: <exit>` for a draft
 or later epic in the current stage that has nothing left to wait on. The current stage is the lowest `stage:` an epic on the board carries, whatever its status. An
@@ -511,9 +513,12 @@ is finished or is an open story in the same repo with an open PR (in `review` wi
 one that `gh pr list --head story/<p>` finds), and prints `ready: <slug> (stacked on <parents>)`. A
 parent that is blocked, has no open PR or lives in another repo keeps the story blocked, and so does
 a gh failure. A story that only an old build keeps from starting stays blocked too, printed as
-`not stacked: <slug>` for the lead. `story` fetches each parent's branch and checks that its PR is still open. If one is not,
-the story goes back to `blocked` and nothing is made. Otherwise the worktree starts at
-`origin/story/<first parent>` with each other parent's branch merged in, events.tsv gets a
+`not stacked: <slug>` for the lead.
+`story` takes each parent's branch from its open PR: the one on `story/<p>`, or one its `prs:` line names, and the newest when more than one is open.
+When the parent's PRs cannot be told apart (two opened in the same second, or a PR that cannot be read), `story` names every PR it found.
+If a parent has no open PR, its PRs cannot be told apart or its branch cannot be fetched, the story goes back to `blocked` and nothing is made.
+Otherwise the worktree starts at
+the first parent's branch with each other parent's branch merged in, events.tsv gets a
 `stacked <slug>` line (`ok (on <parents merged in>)`), and the brief says to open the PR against
 the base with `Merge after <parent PR URLs>` in its body. A parent whose branch conflicts with one
 already merged in is left out: `story` aborts that merge and goes on, so the worktree stays on the
@@ -1036,6 +1041,7 @@ The agent resolves each thread once it logs it, with `swarm.sh _review-threads -
 It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
+A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
 
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
@@ -1241,6 +1247,8 @@ It keeps each answer in `.swarm/report-cache/` for 90 seconds, and the list of y
 A read of these that the deadline cuts goes on in the background until it ends or 90 seconds pass, and its answer is kept too, so the next `next` finds it.
 A cut read of these also shows in the section it feeds, in place of its lines: `not checked: <repo>'s open PRs waiting for a review (gh pr list cut at 30 s) (<conductor>)`, or `(gh repo view cut at 30 s)` for its origin.
 A cut `ci_gate age` read of one PR shows as `not checked: whether <repo> #<n> <branch> waits for a review (ci_gate age cut at 30 s) (<conductor>)`.
+A cut of the whole `queued:` read is named `_next-reads queued` on the skipped line.
+After the `queued:` lines, `next` prints each green `no-review:` line `wait --lead` would print, which reads the heads pass's PR list and no gh, unless a `queued:` line names the same story and head ([§ The lead](reference-lead.md#the-lead)).
 A cut read can change the step.
 Without herdr's agent list it can miss a working conductor.
 Without `claude agents` or `herdr agent read` it can show a conductor stopped on an expired login, an API error or a model error as still working. For a conductor stopped on a model error, the step is `wait <conductor>` with a `stuck:` line: a resume in the same session cannot clear it, so the restart rule starts the conductor in a fresh session.
@@ -1268,6 +1276,7 @@ Each failure it retries logs a `review-agent <slug>` line ending `(try N of 3)`,
 An unclear start whose agent runs or cannot be listed is never tried again.
 When the command is cut off with tries left, `wait --lead` runs it again from the next try ([§ The lead](reference-lead.md#the-lead)).
 The agent never edits the PR's code.
+When the PR body, or a file it names, says an input the change needs is undecided, left for the lead or made by nothing yet, the agent passes the PR only if a story the PR's story depends on supplies it, and otherwise stops with `stopped: <the input> is not supplied by any story <slug> depends on`.
 It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 

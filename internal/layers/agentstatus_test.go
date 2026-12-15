@@ -45,7 +45,8 @@ var statusAllowed = []statusPlace{
 // The one place that may call panes.AgentState with a nil session: tidyPanes closes empty panes and
 // retired ones, and retired is retire_agent's rename in herdr, which no session reports. herdr's done
 // or idle there closes a pane only once its story or epic has left the board and its worktree holds
-// nothing to lose.
+// nothing to lose, and the session log decides: its turn has ended with only swarm.sh waits live
+// (bgtasks.Between).
 const (
 	panesDir        = "internal/panes"
 	agentStateFunc  = "AgentState"

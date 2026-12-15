@@ -20,8 +20,10 @@
 #              Its merge commit is the root, whose diff git cannot make (as in a shallow clone), so its
 #              diff and was_easy are null; its build started after the merge, so its minutes are null.
 #   gone       its repo: cannot be found, so it is skipped and counted on stderr.
-#   moved      gh cannot list its PRs (its GitHub repo moved), and archived gh cannot list its merged
-#              PRs, while gh auth status answers: both are skipped and counted; moved keeps its line.
+#   moved      gh cannot list its PRs (its GitHub repo moved), while gh auth status answers: it is
+#              skipped and counted, and keeps its line.
+#   archived   gh cannot list its merged PRs alone, but outcomes' list of all its PRs holds its merged
+#              one, which dataset takes from there, so it is written.
 #   phantom    a build whose story is neither on the board nor in its history: counted too.
 # A line from the last run (ancient) stays. An impossible escaped-finding day is skipped. An env value
 # and a transcript line planted in the session logs, and the env value exported to the run, appear
@@ -155,8 +157,9 @@ ANCIENT='{"results": {"merged_at": "2026-08-01T00:00:00Z"}, "slug": "ancient"}'
 MOVED='{"results": {"merged_at": "2026-08-02T00:00:00Z"}, "slug": "moved"}'
 printf '%s\n' "${ANCIENT}" "${MOVED}" > "${P}/.swarm/dataset.jsonl"
 
-# gh: outcomes' PR list per story; dataset's merged PRs per story (as gh's @tsv writes them: a
-# backslash doubled); model_fit's merged PRs of the repo.
+# gh: outcomes' PR list per story, which also holds each merged PR's merge commit and headlines (as
+# gh's @tsv writes them: a backslash doubled); dataset's merged PRs per story, which only a story
+# outcomes gave no merged lines for would read; model_fit's merged PRs of the repo.
 pr() { printf '{"url":"%s/%s","mergedAt":"%s","title":"%s","body":"%s","files":[{"path":"src/x"}]}' "${U}" "$1" "$2" "$3" "${4:-}"; }
 printf '[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]\n' "$(pr 2 2026-09-02T12:00:00Z "easy one")" "$(pr 3 2026-09-03T12:00:00Z "hard one")" \
   "$(pr 8 2026-09-03T00:00:00Z "stacked child" 'Merge after https://github.com/o/r/pull/2\nDepends on the fix in #2\nStacked on #2')" \
@@ -170,18 +173,19 @@ printf '%s\t%s\t%s\t%s\n' "${U}/7" 2026-09-11T10:00:00Z "${REBASED}" $'rebased: 
 printf '%s\t%s\t%s\t%s\n' "${U}/10" 2026-09-12T12:00:00Z "${RETRIED}" retried "${U}/9" 2026-09-11T12:00:00Z 0123456789012345678901234567890123456789 first \
   > "${dir}/merged-retried.tsv"
 printf '%s\t%s\t%s\t%s\n' "${U}/11" 2026-09-13T00:00:00Z "${INIT}" init > "${dir}/merged-early.tsv"
+all() { # <slug> <createdAt>... — outcomes' list of the slug's PRs: each merged-<slug>.tsv line a MERGED PR created at the next <createdAt>
+  awk -F'\t' -v OFS='\t' -v created="${*:2}" 'BEGIN { split(created, c, " ") } { print $1, "MERGED", $2, c[NR], 0, "", "", "", 0, $3, $4 }' \
+    "${dir}/merged-$1.tsv" > "${dir}/all-$1.tsv"
+}
+all easy-easy 2026-09-02T11:30:00Z; all easy-hard 2026-09-02T12:00:00Z; all escalated 2026-09-03T12:00:00Z
+all rebased 2026-09-11T09:30:00Z; all retried 2026-09-12T10:00:00Z 2026-09-11T10:00:00Z; all early 2026-09-12T23:00:00Z
+printf '%s\tMERGED\t%s\t%s\t0\t\t\t\t0\t\t%s\n' "${U}/13" 2026-09-13T12:00:00Z 2026-09-13T10:00:00Z archived > "${dir}/all-archived.tsv"
 cat > "${dir}/bin/gh" <<EOF
 #!/bin/sh
 case "\$1 \$2 \$3 \$4 \$5 \$6" in
-  "pr list --head story/easy-easy --state all") printf '${U}/2\tMERGED\t2026-09-02T12:00:00Z\t2026-09-02T11:30:00Z\t0\n' ;;
-  "pr list --head story/easy-hard --state all") printf '${U}/3\tMERGED\t2026-09-03T12:00:00Z\t2026-09-02T12:00:00Z\t0\n' ;;
-  "pr list --head story/escalated --state all") printf '${U}/4\tMERGED\t2026-09-05T12:00:00Z\t2026-09-03T12:00:00Z\t0\n' ;;
-  "pr list --head story/rebased --state all") printf '${U}/7\tMERGED\t2026-09-11T10:00:00Z\t2026-09-11T09:30:00Z\t0\n' ;;
-  "pr list --head story/retried --state all") printf '${U}/10\tMERGED\t2026-09-12T12:00:00Z\t2026-09-12T10:00:00Z\t0\n${U}/9\tMERGED\t2026-09-11T12:00:00Z\t2026-09-11T10:00:00Z\t0\n' ;;
-  "pr list --head story/archived --state all") printf '${U}/13\tMERGED\t2026-09-13T12:00:00Z\t2026-09-13T10:00:00Z\t0\n' ;;
+  "pr list --head story/"*" --state all") exec cat "${dir}/all-\${4#story/}.tsv" 2>/dev/null ;;
   "pr list --head story/archived --state merged") exit 1 ;;
   "auth status"*) echo asked >> "${dir}/auth-asked"; exit 0 ;;
-  "pr list --head story/early --state all") printf '${U}/11\tMERGED\t2026-09-13T00:00:00Z\t2026-09-12T23:00:00Z\t0\n' ;;
   "pr list --head story/"*" --state merged") cat "${dir}/merged-\${4#story/}.tsv" 2>/dev/null; exit 0 ;;
   "pr list -R o/r --state merged") [ ! -e "${dir}/rework-down" ] || exit 1; cat "${dir}/merged.json" ;;
   *) exit 1 ;;
@@ -203,11 +207,11 @@ run() { # <PATH prefix> — the dataset run, its stdout and stderr, then its exi
 events_before="$(cat "${P}/.swarm/events.tsv")"
 OUT="${P}/.swarm/dataset.jsonl"
 check "it says where it wrote the file under .swarm/, keeps last run's lines, and counts the stories with no story, no repo or PRs gh cannot read on stderr" "$(run "${dir}/bin")" \
-  "dataset: skipped 4 stories whose story, repo or PRs could not be read; their lines from the last run stay
-wrote 8 stories to $(cd "${P}" && pwd -P)/.swarm/dataset.jsonl (2 kept from the last run)
+  "dataset: skipped 3 stories whose story, repo or PRs could not be read; their lines from the last run stay
+wrote 9 stories to $(cd "${P}" && pwd -P)/.swarm/dataset.jsonl (2 kept from the last run)
 exit 0"
-# moved and archived each need gh auth status, which a run asks once.
-check "gh auth status is asked once for the two stories gh cannot list" "$(cat "${dir}/auth-asked")" "asked"
+# moved needs gh auth status; archived, read from outcomes' list, does not.
+check "gh auth status is asked once, for the story gh cannot list" "$(cat "${dir}/auth-asked")" "asked"
 # One line per story, its inputs and results as `key=value` (JSON values), in merge order.
 show() { python3 -c '
 import json, sys
@@ -237,6 +241,9 @@ E5='retried kind="code" risk=null touches=["src/f.txt"] depends_on=[] estimate_l
 E6='early kind="code" risk=null touches=["src/g.txt"] depends_on=[] estimate_lines=5 easy=true planner_model="opus"
   attempts=1 cost_usd=2.0 diff_files=null diff_lines=null findings_rounds=0 merged_at="2026-09-13T00:00:00Z" minutes=null models=["sonnet"] pr="https://github.com/o/r/pull/11" rework=false substantive_findings=0
   was_easy=null rule=1'
+E7='archived kind="code" risk=null touches=[] depends_on=[] estimate_lines=null easy=true planner_model="opus"
+  attempts=1 cost_usd=0.0 diff_files=null diff_lines=null findings_rounds=0 merged_at="2026-09-13T12:00:00Z" minutes=720 models=["opus"] pr="https://github.com/o/r/pull/13" rework=false substantive_findings=0
+  was_easy=null rule=1'
 shown="$(show "${OUT}")"
 check "easy-and-was-easy: inputs as planned (first key wins), one round, a 10-line diff, a stacked child and a fix 8 days later are no rework" "$(sed -n 1,3p <<< "${shown}")" "${E1}"
 check "easy-but-was-hard: inputs as the board PR merged them, touches and depends_on as touches_rows reads them, a fix 3 days later is rework" "$(sed -n 4,6p <<< "${shown}")" "${E2}"
@@ -244,9 +251,10 @@ check "escalated: CRLF read, every model in build order, each escalation with it
 check "rebase-merged: gh's merge commit and commit headlines (a two-line subject's first line, a backslash, one cut short) give the diff of both its commits" "$(sed -n 10,12p <<< "${shown}")" "${E4}"
 check "a retried story whose PR outcomes gives no build: gh's newest merged PR read directly, its merge fetched, rework unknown, minutes from its first build's day" "$(sed -n 13,15p <<< "${shown}")" "${E5}"
 check "a board PR merged since the last fetch read as merged; a merge git cannot diff: diff and was_easy null; a start after the merge: minutes null" "$(sed -n 16,18p <<< "${shown}")" "${E6}"
+check "a story whose own merged list fails: its PR taken from outcomes' list of all its PRs" "$(sed -n 19,21p <<< "${shown}")" "${E7}"
 check "each line holds the story text the board PR merged, and last run's lines stay as they were" \
   "$(python3 -c 'import json, sys; [print(json.loads(l).get("inputs", {}).get("text", l).splitlines()[-1]) for l in open(sys.argv[1])]' "${OUT}")" \
-  "$(printf '%s\n' "${ANCIENT}" "${MOVED}" '# easy-easy' '# easy-hard' '# escalated' '# rebased' '# retried' '# early')"
+  "$(printf '%s\n' "${ANCIENT}" "${MOVED}" '# easy-easy' '# easy-hard' '# escalated' '# rebased' '# retried' '# early' '# archived')"
 check "the planted env value and transcript line appear nowhere in the output" \
   "$(grep -c -e "${ENV_SECRET}" -e "${TRANSCRIPT}" "${OUT}" || true)" 0
 check "git status stays clean and no events.tsv line is written" \
@@ -286,10 +294,57 @@ easy-hard null false
 escalated null false
 rebased null null
 retried null false
-early null null"
+early null null
+archived null null"
 rm "${dir}/rework-down"
 git -C "${P}" remote set-url origin "${dir}/no-such-origin.git"
 check "a fetch that fails says so on stderr" "$(run "${dir}/bin" | grep -c "^dataset: git fetch origin failed in $(cd "${P}" && pwd -P), so its origin/HEAD may be stale$")" 1
 git -C "${P}" remote set-url origin "${dir}/origin.git"
+
+# dataset takes each merged story's PRs from outcomes' one PR list, so in either order, from empty
+# caches, the second of two runs of outcomes, flow or dataset reads a settled story from
+# .swarm/outcomes-prs.tsv and asks gh for no list of its PRs. The project has a merged story and a
+# closed one, both off the board with their PRs settled, and a ready story, read every run. If dataset
+# lists a story's merged PRs itself again, or reads a settled story from gh after outcomes or flow
+# kept it, this goes red. outcomes' own merged search of the repo for rework (pr list -R) is not a
+# list of one story's PRs, and is left out of the count.
+K="${dir}/kept"; mkdir -p "${K}/.swarm" "${K}/docs/stories" "${dir}/keptbin"; git -C "${K}" init -q
+kgit() { git -C "${K}" -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@"; }
+for s in kept-merged kept-closed; do printf -- '---\nkind: code\nstatus: ready\n---\n\n# %s\n' "${s}" > "${K}/docs/stories/${s}.md"; done
+kgit add -A && kgit commit -qm stories
+kgit rm -q docs/stories/kept-merged.md docs/stories/kept-closed.md && kgit commit -qm "kept merged (#41)"
+mkdir -p "${K}/docs/stories"; printf -- '---\nkind: code\nstatus: ready\n---\n' > "${K}/docs/stories/kept-ready.md"
+for s in kept-merged kept-closed kept-ready; do printf '2026-09-20\tcode\t%s\tclaude\topus\thigh\t-\n' "${s}"; done > "${K}/.swarm/agents.tsv"
+# Each settled story's answer to outcomes' list, merge commit and headlines included.
+kpr() { printf 'https://github.com/o/r/pull/%s\t%s\t2026-09-21T10:00:00Z\t2026-09-20T10:00:00Z\t0\t\t\t2026-09-21T10:00:00Z\t0\t%s\tkept merged\n' "$@"; }
+kpr 41 MERGED "$(git -C "${K}" rev-parse HEAD)" > "${dir}/kept-merged.tsv"
+kpr 42 CLOSED "" > "${dir}/kept-closed.tsv"
+# The stub logs every call to the file $LOG names, and answers each story's list from its file.
+cat > "${dir}/keptbin/gh" <<EOF
+#!/bin/sh
+echo "\$*" >> "\${LOG}"
+case "\$1 \$2 \$3" in
+  "auth status "*) exit 0 ;;
+  "pr list --head") cat "${dir}/\${4#story/}.tsv" 2>/dev/null; exit 0 ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "${dir}/keptbin/gh"
+krun() { # <log> <command> — the command in the project, its gh calls logged to <log>
+  (cd "${K}" && env -u HERDR_ENV -u SWARM_PROJECT LOG="$1" CLAUDE_PROJECTS_DIR="${dir}/projects" PATH="${dir}/keptbin:${PATH}" \
+    bash "${SWARM}" "$2" > /dev/null 2>&1) || true
+}
+for pair in "outcomes dataset" "flow dataset" "dataset outcomes" "dataset flow" "dataset dataset"; do
+  read -r first second <<< "${pair}"
+  rm -rf "${K}/.swarm/outcomes-prs.tsv" "${K}/.swarm/gh-cache" "${K}/.swarm/dataset.jsonl"
+  : > "${dir}/kept-1.log"; : > "${dir}/kept-2.log"
+  krun "${dir}/kept-1.log" "${first}"; krun "${dir}/kept-2.log" "${second}"
+  check "${first} then ${second}, from empty caches: the second run lists the PRs of the ready story alone, and neither run lists a story's merged PRs" \
+    "$(grep -o '^pr list --head story/[a-z-]*' "${dir}/kept-2.log" | sort; grep -c -e '^pr list --head [^ ]* --state merged' "${dir}/kept-1.log" "${dir}/kept-2.log" || true)" \
+    "$(printf '%s\n' 'pr list --head story/kept-ready' "${dir}/kept-1.log:0" "${dir}/kept-2.log:0")"
+done
+check "and the dataset run writes the merged story's line, its PR taken from outcomes' list" \
+  "$(python3 -c 'import json, sys; [print(d["slug"], d["results"]["pr"]) for d in map(json.loads, open(sys.argv[1]))]' "${K}/.swarm/dataset.jsonl")" \
+  "kept-merged https://github.com/o/r/pull/41"
 
 if [[ ${fails} -eq 0 ]]; then echo "all dataset checks passed"; else echo "${fails} dataset check(s) failed"; exit 1; fi

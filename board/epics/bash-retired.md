@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [loop-exit, port-frame]
+depends_on: [loop-exit, port-frame, reread-bash-retired]
 ---
 
 # Goal 1

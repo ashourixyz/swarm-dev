@@ -111,7 +111,7 @@ agent again; an older one belongs to a previous plan, so start the agent. A `.pa
 Every brief begins: *You are decomposing the agreed HLD `<wt>/docs/hld/$1.md`; read it first. `<wt>`
 is origin's copy of the project: read the code, epics and stories there, not in `<project>`, where
 you run and which can be behind. Read `${CLAUDE_PLUGIN_ROOT}/rules.md` (its full path written out) next. Read-only — write nothing but your output file and its `.partial`, never commit, never
-touch real cloud or credentials. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.* (with `<wt>`,
+touch real cloud or credentials. Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.* (with `<wt>`,
 `<project>` and the output path written out in full)
 
 1. **Survey** — role `survey`, three in parallel, output `{summary, facts:[{fact, evidence}]}`:
@@ -179,7 +179,8 @@ adopted the finding, and `swarm.sh log-finding --declined <reason> --reviewer sk
 mistake, and `<reason>` is `out-of-scope`, `nit` or `wrong`.
 
 The board PR lands as any board PR does: `swarm.sh merge --board <url>`, or with `merge = human` the
-user merges it, unless `swarm.sh grants <url>` lists `merge`. Once it has merged, or been closed
+user merges it, unless `swarm.sh grants <url>` lists `merge`. When it prints `held: <why>` instead,
+pass that line on to the user with the PR. Once it has merged, or been closed
 unmerged, run `swarm.sh board-pr done plan-$1` and `swarm.sh close plan-$1`: while its worktree
 exists, `swarm.sh next` never offers `plan-hld $1`, so a closed PR's leftover worktree would hide the
 HLD for good. After a merge, `swarm.sh next` offers `plan-epic <slug>` for each active epic in turn.

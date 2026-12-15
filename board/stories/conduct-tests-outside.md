@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 port: true
-depends_on: [start-fixtures, rule-tests-outside, rule-fixtures, readers-exit, port-story]
+depends_on: [start-fixtures, rule-tests-outside, rule-fixtures, readers-exit, port-story, port-merge]
 needs: start-fixtures: FX_HERDR and the claude stub a conductor's start runs under. rule-tests-outside: its conductor-brief setup in tests/pr_removes_story_test.sh, which the board-pr checks reuse. rule-fixtures: tests/diff_fixtures_rules.sh and its conduct fixtures' setup, which the ladder fixture extends.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/pr_removes_story_test.sh:board-pr checks, tests/board_pr_kinds_test.sh:board_pr_merge_rule checks, tests/review_handoff_gaps_test.sh:conductor deferral check, tests/diff_fixtures_rules.sh:escalate_ladder conduct fixture]
 estimate_lines: 180

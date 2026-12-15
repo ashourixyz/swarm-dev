@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-story, port-close]
+depends_on: [readers-exit, port-story, port-close, port-merge, reread-port-step-up]
 ---
 
 # Handing a build on is Go: step-up, restart and the ladder with its holds

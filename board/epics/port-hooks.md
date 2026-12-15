@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers]
+depends_on: [readers-exit, port-guard, lead-wait-fixes, port-board-pr, port-board-writers, reread-port-hooks]
 ---
 
 # The other four hooks and the gh shim are thin wrappers that run the binary: the lead's stop rule, the agent-state reports, the user-caught reminder and the gh call log

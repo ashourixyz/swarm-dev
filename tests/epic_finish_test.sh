@@ -73,6 +73,8 @@ case "$1 $2" in
       *statusCheckRollup*) serve poll ;;   # none: the caller reads by REST
       *"mergeQueue(branch"*) serve mq ;;
       *"mutation("*) echo '{"data":{}}' ;;
+      # The base's head (merge's red-base read, --jq .sha): commit.main, fresh's 7777777.
+      */commits/main) serve commit.main ;;
       */check-runs*) serve "${sha}.checks" ;;
       */commits/*/status*) serve "${sha}.status" ;;
       */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
@@ -123,6 +125,9 @@ fresh() {
   echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"
   echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' > "${FX}/repo"
   page "${FX}/${H1}.checks" check_runs "$(run test completed success)"; page "${FX}/${H1}.status" statuses
+  # The base's head before the merge, with no check run or status yet: it reads pending, so merge's
+  # red-base read lets the merge go on.
+  echo 7777777777777777777777777777777777777777 > "${FX}/commit.main"; page "${FX}/7777777777777777777777777777777777777777.checks" check_runs; page "${FX}/7777777777777777777777777777777777777777.status" statuses
   page "${FX}/${M}.checks" check_runs "$(run test completed success)"; page "${FX}/${M}.status" statuses
   echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' > "${FX}/workflows"; echo '[]' > "${FX}/workflows.${H1}"
   printf 'name: ci\non:\n  pull_request:\n    types: [closed]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
@@ -221,7 +226,7 @@ out="$(cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:lead PATH="
 # The report is a front line first, which no close collected, then the collect step. l's own front
 # line, which names e, comes between them and is left out here.
 is "the last merge of e, with the report written: next names its report, then collects conduct-e" \
-  "idle: conductor conduct-e has reported ($(date -u -r "${P}/.swarm/conduct-e.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: collect it|collect conduct-e" "${out}"
+  "idle: conductor conduct-e has reported ($(date -u -r "${P}/.swarm/conduct-e.report.md" +%Y-%m-%dT%H:%M:%SZ)), exit: read $(cd "${P}" && pwd -P)/.swarm/conduct-e.report.md and relay it, then swarm.sh close conduct-e|collect conduct-e" "${out}"
 
 # --- fix-main-abc1234, which conduct-e started, merges: conduct-e hears that it merged, with no ready
 # list (the stories it made ready are the backlog's), and the finish: line, e having no work left.

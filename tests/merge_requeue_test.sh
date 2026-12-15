@@ -77,6 +77,17 @@ is "a flake: the same head enqueued twice" 2 "$(grep -cxF "pr merge 7 --repo o/r
 check "a flake: says it requeued and why" said "requeued: #7 at 1111111, once: the merge queue's run failed only on ${FLAKY}"
 check "a flake: the merge lock is freed again after the second enqueue" bash -c "! ls -d '${P}'/.swarm/merge-*.lock 2>/dev/null"
 
+# main goes red (its head TIP's lint) while the PR is queued: the flake's second enqueue reads the base
+# again under the lock, so the PR is refused and enqueued once. If the requeue skipped that read, it
+# would enqueue again and merge.
+rfresh; qread "${FX}/queue.1" OPEN true null "${G}" -; qread "${FX}/queue.2" OPEN false null - - "${REASON}"
+qread "${FX}/queue.3" OPEN true null "${G}" -; qread "${FX}/queue.4" MERGED false null - "${M}"
+checks "${FX}/tip-red" "$(run lint completed failure)"; echo "cp '${FX}/tip-red' '${FX}/${TIP}.checks'" > "${FX}/on-checks.${G}"
+merge "${URL}"
+is "a base gone red while queued: exits non-zero" 1 "${rc}"
+check "a base gone red while queued: the requeue names the red base" said "main is red at ${TIP:0:7}: lint (failure)"
+is "a base gone red while queued: enqueued once" 1 "$(grep -cxF "pr merge 7 --repo o/r --auto --match-head-commit ${H1}" "${ROOT}/gh.log")"
+
 # A second failure on the same file: the second dequeue stops as a dequeue always has. The log reads
 # stop after the first judgement's, so a second requeue's read would fail rather than loop.
 rfresh; echo 1 > "${FX}/log.11.max"

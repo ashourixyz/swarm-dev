@@ -1,7 +1,8 @@
 ---
 status: active
+group: 1
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit]
+depends_on: [readers-exit, reread-port-release]
 ---
 
 # The release checks and the two commands that need no project are Go: the check of a version bump with the docs gate, the wait for a release's files, the plugin update, version and update

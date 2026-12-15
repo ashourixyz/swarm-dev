@@ -132,6 +132,8 @@ The setting lifts only that hold. A board story it cannot read still holds the P
 With it on, the rest of the swarm stops counting such a PR as yours: `status` gives it no `(costs money)` tag, `wait --lead` does not list it as a merge that waits on you, and the epic's conductor does not finish while its review agent still has the merge to make.
 `flow`'s `lead_queue` no longer counts such a PR's wait on you, but still counts one whose story it cannot read.
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still leaves a `costs: money` PR, and a board PR that changes a `costs:` line, for you.
+To turn it on, set `merge = agent` and add the line `merge_costs = on` to `.claude/swarm/config`.
+What you give up is your look at each `costs: money` PR before it merges and starts to spend money.
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
@@ -139,7 +141,7 @@ It does so after the story lookup and the head's CI check, reading the PR's file
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
-`swarm.sh grants` then puts the PR under no HLD, so a merge grant does not cover it either.
+`swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
 Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
@@ -150,7 +152,7 @@ A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.cl
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 `merge_costs = on` lifts the `costs: money` hold as well (above).
 It ships `off`.
-Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` puts the PR under no HLD, and `swarm.sh merge` says it waits on your merge.
+Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` prints `held: the PR changes <path>, which only the user merges`, and `swarm.sh merge` says it waits on your merge.
 With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
@@ -311,6 +313,12 @@ An expected workflow with no run on the head yet counts as pending, so a head wi
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
 A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
 When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
+The CI gate keeps each workflow listing and workflow file it reads at a full 40-hex commit on disk, since a commit's files never change, and later reads of them in the project make no GitHub call.
+So those reads drop out of `.swarm/gh-calls.tsv`, and the cache adds no read of its own.
+Its folder is `.swarm/workflow-cache`, or the one `SWARM_WORKFLOW_CACHE` names; set empty, the cache is off, as every test sets it.
+A symlink, or a folder at any mode but 0700, turns it off too.
+A listing keeps only each entry's type, name and path.
+An entry goes once it is 7 days old, and the folder keeps at most 2,000.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -328,6 +336,23 @@ The swarm's procedure (`commands/swarm.md`) still runs wait-pr before each merge
 and any gh error or answer it cannot read is a refusal. It merges with the repo's method (squash
 when allowed, else a merge commit, else rebase) and `--match-head-commit`, so a head that moved
 after the check stops the merge. It never passes `--auto`, except to join a merge queue (below). It passes `--admin` only with `merge_admin = on`, and only after `ci_gate admin` passes (§ Settings).
+
+**A red base.** A story PR does not merge while its base is red, unless it is the fix.
+Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
+It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.
+Every check run and commit status on the head counts.
+A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
+A red head refuses with `<base> is red at <sha7>: <red checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
+An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
+Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
+A head that is pending, or has no check run or status yet, merges as before.
+A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
+When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
+A read that fails on the network is tried again first, as the PR's head is.
+An `events.tsv` that is there but cannot be read refuses with `cannot tell whether a fix-main story is open for <base>: <path> cannot be read; run swarm.sh merge again once it can`.
+A fix-main story's own PR merges over the red, since it is the fix: its slug is `fix-main-<sha7>`, and `events.tsv` has a `main-red` for the same repo and base at a commit that starts with `<sha7>`.
+`--board`, `--lead` and `--release` are not refused.
+A board PR changes only the board, a lead PR may be the fix itself, and a release changes only `.claude-plugin/plugin.json` under its own checks (§ Releases).
 
 **A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
 Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
@@ -1163,6 +1188,7 @@ The brief also shows a delete that auto mode ran for a builder with no permissio
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
 stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
 guard.
+The fallback reviewer's brief and the ground rules every `/plan-epic` and `/plan-hld` brief begins with carry the cd form too, as one sentence: `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.
 
 An agent's guards come from the flags it starts with: `--disallowedTools` (no `gh pr merge`, and for
 the fallback reviewer no file tools, commit or push) and `--settings`, which sets `SWARM_AGENT`.
@@ -1338,8 +1364,14 @@ A review agent left that way holds its builder no longer.
 A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
 An idle review agent also waits while a `swarm.sh merge` of its story's PR still runs, since its restart would end that merge.
 upgrade reads this from the merge's claim on the PR and the pid in it.
+An idle agent of any role, a conductor included, also waits while a `swarm.sh merge` started from its own pane runs, such as a conductor's background `swarm.sh merge --board` of its Finish PR, whether or not its story has a `prs:` line yet.
+A merge runs in a pane when the pid in its claim, or a parent of that pid, is the pane's shell: the `shell_pid` that `herdr pane process-info` gives for the pane.
+upgrade reads a pane only while some merge's claim holds.
+A pane it cannot read then holds its agent too.
 The round after the merge exits restarts the agent.
 One whose merge still runs at the time limit is left, on `<name>: left on <old>: its swarm.sh merge of <PR URL> still ran at the end of the wait`.
+A conductor left that way is told to carry on as before.
+One whose pane could not be read is left on `<name>: left on <old>: a swarm.sh merge of <PR URL> still ran at the end of the wait, and its pane's processes could not be read to tell whether that merge ran there`.
 A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
@@ -1481,6 +1513,26 @@ reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
 When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
+
+Where `next` would name a patch, the bare `release` or a held stage's `release v<x.y.z+1> (patch)`, the patch rule may hold it.
+`next` reads each change's kind from its story file, and the story's epic file, at the change's base, as the patch gate reads `fix:`.
+The rule goes in this order:
+
+- A change from a story with `loop: true` beside `fix: true`, a fix to the swarm's own loop, names the patch at once.
+- A change from a `port: true` story whose epic carried `group: <n>` is a port of group n. The patch waits while any epic on the board carries `group: <n>`, and the group's last epic leaving the board names it.
+- Every other fix counts towards `patch_batch` (1 by default), a port whose epic has no `group:` among them, and that many since the tag name the patch.
+
+A fix-main build has no story, so it counts as another fix: a flaky main makes many of them, and each would otherwise cut a patch.
+When a fix-main build fixes the loop, the lead cuts the patch through the release arm by hand.
+`merge --release` does not read the rule, so it still allows that patch.
+A held patch gives no release step, and `next` goes on to the steps after it.
+Its lines print after the stage's own `release-held:` line, one a line:
+
+- `release-held: port group <n> has open epics: <slugs>, so its patch waits`
+- `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
+
+When the kinds cannot be read, `next` names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
+With `patch_batch` at 1 and no epic carrying `group:`, `next` reads nothing more than the board, and names the patch as it did before the rule.
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
 minor before it (v0.30.0 gives v0.29.0). Once origin has a `v<x.y.z>` tag at or above `v<P>` whose
@@ -1627,6 +1679,7 @@ A move-only run downloads, checks and attests nothing.
 A step that fails stops the job and no later step runs, so `prerelease` stays where it was.
 The move comes last, so `prerelease` moves only once the release is published with every file.
 The workflow never moves `stable`.
+`swarm.sh stable <tag>` checks a published release before the lead moves `stable` to it, and prints the three commands that move it ([§ Commands](#commands)).
 `prerelease` must exist: plan refuses a bump when it is missing, since a release never creates it.
 Runs go one at a time, in the `release` concurrency group.
 GitHub cancels a run still waiting its turn when a newer push's run queues behind it.
@@ -1720,6 +1773,25 @@ With `--head`, when round N sent the builder findings and the head is still the 
 A `--head` review that succeeds also writes `review-finished <slug> ok` just before its own line.
 Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on a refusal `held:`), as [§ Logs and outcomes](reference-logs.md#logs-and-outcomes) says.
 
+**`swarm.sh stable [--after] <tag>`**
+Check the release `<tag>` before `stable` moves to it, and print the commands that move it.
+It never runs them, never changes a ruleset and never pushes.
+It writes nothing but a temp folder of the release files it downloads, which it removes before it exits.
+It reads the plugin's repo from `.claude-plugin/plugin.json`, and the release contract from `scripts/build.sh --list`.
+Its gh calls are `gh api --method GET` reads, `gh release download` and `gh attestation verify`, each under a deadline; its one git call is `git ls-remote`.
+It checks that the release is no draft and holds every file the contract names, uploaded.
+It checks that each download's SHA-256 is its digest in the release, and that each binary's matches its line in the checksum file.
+It checks that each binary has an attestation signed by the contract's workflow on `refs/heads/main`, built at the tag's commit.
+It checks that `prerelease` is on the tag's commit, that `stable` is behind it so it moves as a fast-forward, and that one ruleset of the repo's own is named `locked`.
+It prints each miss as `<kind>: <text>` and exits 1.
+A binary whose `gh attestation verify` fails prints a `verify-failed:` line with gh's exit and first stderr line, then misses as `unattested`.
+With no miss it prints the three commands, one per line, and exits 0: turn the `locked` ruleset off, push the tag's commit to `stable`, and turn the ruleset on again.
+The push has no `--force`, so git refuses a move that is not a fast-forward.
+With `--after`, it reads only the refs and the rulesets, and exits 0 only when `stable` and `prerelease` are on the tag's commit and the `locked` ruleset is `active`; else it prints each miss and exits 1.
+A tag that is not `v<major>.<minor>.<patch>` exits 2 before any call.
+A read that fails or is cut, or an answer it cannot read, exits 2 with a line naming it.
+[What the lead still does by hand](lead-by-hand.md#moving-stable) gives the steps.
+
 **`swarm.sh upgrade [<epic>|backlog] [--foreground]`**
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.
 It runs detached, in rounds, until every agent is moved or 2 hours pass, logging to `.swarm/upgrade-<version>.log`; one runs per project.
@@ -1779,6 +1851,7 @@ The head read goes through GraphQL, which has no conditional form, so it always 
 Each poll reads the PR and its head's checks in one GraphQL query instead, which spends 1 point of GitHub's GraphQL budget as a rule and makes no REST call.
 Its answer stands in for the head read and the check reads above, and wait-pr prints and exits as those reads would.
 The first poll that judges the head still reads the PR's workflow files once by REST, as above.
+A workflow file the workflow-file cache already keeps is read from there ([§ Merging](#merging)).
 A GraphQL poll is never shared with another wait, and never conditional.
 When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.

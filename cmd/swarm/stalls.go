@@ -50,7 +50,7 @@ func init() {
 }
 
 // stallsCmd is swarm.sh stalls: it reads the board, its state, events.tsv, the findings files, the
-// open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
+// conductors' inboxes, the open story PRs and herdr's conductors, and prints stalls.Lines, one stall a line. It writes no file
 // and takes no lock. gh is read only for a story with a findings file, and not at all while the saved
 // API budget is spent; herdr only when a ready story's conductor runs, a story's step-up failed
 // with its .step-up marker left (stepUps), or a review agent may sit idle with no review file
@@ -191,7 +191,10 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		}
 		b.Stories[slug] = s
 	}
-	if noEpic && !r.ready {
+	if !r.ready {
+		b.Inboxes = r.inboxes()
+	}
+	if !r.ready && (noEpic || backlogInbox(b.Inboxes)) {
 		b.Backlog = r.backlogName()
 	}
 	if r.ready {
@@ -203,6 +206,36 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		return b, r.hlds(&b)
 	}
 	return b, nil
+}
+
+// inboxes is when the oldest note in each conductor's inbox, .swarm/inbox/<name>.md, was written
+// (touchesrows.UnreadSince), by the file's name less .md. A read in progress, <name>.reading.md, is
+// keyed <name>.reading, which no conductor's name matches, as names hold no dot. A file that cannot be
+// read is left out.
+func (r stallsRead) inboxes() map[string]float64 {
+	out := map[string]float64{}
+	files, err := r.c.store.Glob(r.project(".swarm", "inbox"), "*"+boardFileExt)
+	if err != nil {
+		r.warn("the conductors' inboxes could not be listed, so no unread note is listed: " + err.Error())
+		return out
+	}
+	for _, p := range files {
+		if text, err := r.c.store.ReadFile(p); err == nil {
+			out[strings.TrimSuffix(filepath.Base(p), boardFileExt)] = touchesrows.UnreadSince(string(text), r.mtime(p))
+		}
+	}
+	return out
+}
+
+// backlogInbox reports whether one of inboxes is the backlog conductor's, whose name only
+// _conductor backlog gives.
+func backlogInbox(inboxes map[string]float64) bool {
+	for name := range inboxes {
+		if strings.HasPrefix(name, "conduct-backlog-") {
+			return true
+		}
+	}
+	return false
 }
 
 // hlds reads the front matter of each HLD in the board's hld folder into b.HLDs, by name less .md.

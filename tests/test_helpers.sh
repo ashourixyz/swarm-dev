@@ -38,6 +38,10 @@ export SWARM_REPORT_CACHE_SECONDS=0
 # refusal; tests/flow_test.sh turns it back on for its refusal case. No agent gets it, which
 # tests/env_allowlist_test.sh checks.
 export SWARMDEV_REPORT_BUDGET=off
+# The CI gate's workflow-file cache is off: set empty, which bin/swarm.sh keeps, where unset it would
+# fill in the project's folder. So each test's ci_gate reads its gh stub's workflows afresh; a test of
+# the cache unsets it (tests/wait_pr_expected_test.sh).
+export SWARM_WORKFLOW_CACHE=
 _th_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if _th_common="$(git -C "${_th_repo}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
   export SWARM_FORBID_PROJECT; SWARM_FORBID_PROJECT="$(dirname "${_th_common}")"

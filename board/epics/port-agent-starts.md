@@ -1,7 +1,8 @@
 ---
 status: active
+group: 1
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit]
+depends_on: [readers-exit, reread-port-agent-starts]
 ---
 
 # Starting an agent is Go: the agent command, panes and workspaces, the agents' environment and the rule that tells the lead's session

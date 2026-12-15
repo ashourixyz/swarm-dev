@@ -240,7 +240,8 @@ check "queue run covers main: polls the push-only release.yml until green, and n
 qcover; rm "${S}"; merge --board "${URL}"
 check "a covered --board merge: ${QOK}, then its ready_tell step" \
   bash -c "[ ${rc} = 0 ] && grep -qxF '${QOK}' '${ROOT}/out' && grep -qF 'no conductor started for ${URL}: the board' '${ROOT}/out'"
-qcover; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
+# The fix's own PR (fix_pr), as no other story PR merges while the red's fix is open.
+qcover; fix_pr; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
 item "fix-main-${H2:0:7}" "status: ready" "kind: code"; merge "${URL}"
 check "a covered merge after a red main: main-green, and its unstarted fix-main story retired" \
   and_logged "^main-green ${M} o/r main ${H2}\$" bash -c "grep -qxF '${QOK}' '${ROOT}/out' && [ ! -e '${P}/docs/stories/fix-main-${H2:0:7}.md' ]"

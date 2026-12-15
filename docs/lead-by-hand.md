@@ -69,6 +69,27 @@ claude plugin uninstall swarm-dev@swarm-dev-pre
 
 **Issue.** [#1153](https://github.com/ashourixyz/swarm-dev/issues/1153).
 
+## Moving stable
+
+**Symptom.** A stage has ended, the user has cleared its exit epic, and `stable` should move to the release `prerelease` is on.
+**Step.**
+1. Check the tag, which changes nothing:
+
+```bash
+swarm.sh stable v<version>
+```
+
+2. If it prints misses and exits 1, fix what each names first. Never move `stable` past a miss.
+3. If it exits 0, it printed three commands. Run them yourself, in order, one at a time: the first turns the `locked` ruleset off, the second pushes the tag's commit to `stable`, and the third turns the ruleset on again.
+   If the push fails, still run the third command, so `stable` is never left unlocked.
+4. Once the third command has run, check the move:
+
+```bash
+swarm.sh stable --after v<version>
+```
+
+   It exits 0 only when `stable` and `prerelease` are on the tag and the `locked` ruleset is active. On exit 1, fix what it names, then run it again.
+
 ## Rebasing open PRs when a check becomes required
 
 **Symptom.** A PR branched before a check became required on `main` never gets a run of that check, so it cannot pass. The v0.32.0 retro found #557, an old Dependabot PR, stuck this way behind the three checks added after it was branched.

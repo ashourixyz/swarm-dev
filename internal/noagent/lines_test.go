@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
@@ -265,6 +266,124 @@ func (f *linesFake) deps(t *testing.T, starts, kinds []string) Deps {
 	}
 }
 
+// linesWorkingPR is the PR every working-agent case's story names.
+const linesWorkingPR = "https://github.com/o/r/pull/7"
+
+// linesWorkingCase is one story in review whose review agent may be at work: its events.tsv rows (each
+// with its fields joined by tabs), the head its review record (.swarm/reviews/<slug>.head) names,
+// herdr's agent list, the panes this project opened, and the lines Lines must print.
+type linesWorkingCase struct {
+	name, slug, head, agents string
+	events, panes            []string
+	want                     string
+}
+
+// linesWorkingFake is a linesFake over a project made from c: the story in review on repo app with
+// linesWorkingPR, its build on record, merge = agent, so the review stories count, and no_review_pr
+// finding linesWorkingPR for an ok start, which names no URL.
+func linesWorkingFake(t *testing.T, c linesWorkingCase) *linesFake {
+	t.Helper()
+	root := t.TempDir()
+	files := map[string]string{
+		"board/stories/" + c.slug + ".md": "---\nstatus: review\nrepo: app\nprs: [" + linesWorkingPR + "]\n---\n\n# " + c.slug + "\n",
+		".swarm/events.tsv":               strings.Join(c.events, "\n") + "\n",
+		"agents.json":                     c.agents,
+	}
+	if c.head != "" {
+		files[".swarm/reviews/"+c.slug+".head"] = c.head + "\n"
+	}
+	for p, body := range files {
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub := []string{"merge agent", "built " + c.slug + " 1", "reviewpr " + c.slug + " " + linesWorkingPR}
+	for _, p := range c.panes {
+		stub = append(stub, "pane "+p)
+	}
+	return &linesFake{root: root, stub: stub}
+}
+
+// linesWorkingRow is an events.tsv row at second s of 2026-12-01T10:00.
+func linesWorkingRow(s int, cmd, slug, outcome string) string {
+	return strings.Join([]string{"2026-12-01T10:00:" + strconv.Itoa(10+s) + "Z", cmd, slug, "-", outcome}, "\t")
+}
+
+// linesWorkingList is herdr's agent list with one agent, name in pane, at work.
+func linesWorkingList(name, pane string) string {
+	return `{"result": {"agents": [{"name": "` + name + `", "pane_id": "` + pane + `", "agent_status": "working"}]}}`
+}
+
+// linesWorkingLine is the no-review: line for slug on linesWorkingPR.
+func linesWorkingLine(slug string) string {
+	return "no-review: " + slug + " " + linesWorkingPR + ", exit: swarm.sh review-agent " + slug + " " + linesWorkingPR +
+		linesFallback + "\n"
+}
+
+// TestLinesWorkingReviewAgent tries the ways a no-review: line could be false while a review agent
+// works on the story. Each case where herdr lists the agent in one of this project's panes wants no
+// line; its control, the same events with the pane gone, wants the line, so the case shows the rule
+// reaches the live check and stops there. If the live check is dropped, or matched on the uncut name,
+// a listed case goes red; if a pane of another project counted as this project's, the other-project
+// case goes red.
+func TestLinesWorkingReviewAgent(t *testing.T) {
+	const s, long = "w1", "status-agents-speed-and-the-long-tail"
+	// The review agent's start was ok and its record names head old1. The PR has moved on since, and
+	// no findings file passes old1.
+	older := []string{
+		linesWorkingRow(1, "story", s, "ok"), linesWorkingRow(2, "close", s, "ok"),
+		linesWorkingRow(3, "review-agent", s, "ok"),
+	}
+	// The conductor closed the review agent and started it again on the same head.
+	restarted := append(slices.Clone(older), linesWorkingRow(4, "close", "review-"+s, "ok"),
+		linesWorkingRow(5, "review-agent", s, "ok"))
+	longRows := []string{
+		linesWorkingRow(1, "story", long, "ok"), linesWorkingRow(2, "close", long, "ok"),
+		linesWorkingRow(3, "review-agent", long, "ok"),
+	}
+	// herdr lists review-<slug> cut at 32 characters, as agent_name named its pane.
+	cut := "review-status-agents-speed-and-t"
+	none := `{"result": {"agents": []}}`
+	cases := []linesWorkingCase{
+		{name: "older-head-listed", slug: s, head: "old1", events: older, agents: linesWorkingList("review-"+s, "p1"),
+			panes: []string{"p1"}, want: ""},
+		{name: "older-head-gone", slug: s, head: "old1", events: older, agents: none, panes: []string{"p1"},
+			want: linesWorkingLine(s)},
+		{name: "restarted-same-head-listed", slug: s, head: "h1", events: restarted,
+			agents: linesWorkingList("review-"+s, "p2"), panes: []string{"p1", "p2"}, want: ""},
+		// herdr's list was read after the close and before the new pane opened. Lines prints the line
+		// from that list; wait --lead's second read of the list (line_holds in bin/lib/lifecycle.sh)
+		// finds the new pane and holds the line back.
+		{name: "restarted-same-head-list-before-start", slug: s, head: "h1", events: restarted, agents: none,
+			panes: []string{"p1"}, want: linesWorkingLine(s)},
+		{name: "cut-name-listed", slug: long, head: "h1", events: longRows, agents: linesWorkingList(cut, "p1"),
+			panes: []string{"p1"}, want: ""},
+		{name: "cut-name-gone", slug: long, head: "h1", events: longRows, agents: none, panes: []string{"p1"},
+			want: linesWorkingLine(long)},
+		// review-w1 works in p9, a pane another project's lead opened, on that project's PR. This
+		// project's own review agent went, so the line is true here.
+		{name: "other-project-listed", slug: s, head: "old1", events: older, agents: linesWorkingList("review-"+s, "p9"),
+			panes: []string{"p1"}, want: linesWorkingLine(s)},
+	}
+	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := linesWorkingFake(t, c)
+			res, err := Lines(f.deps(t, starts, kinds), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := eventsLines(res.Lines); got != c.want {
+				t.Errorf("lines:\n got %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
 // TestLinesMatchBash checks Lines against the bash's recorded run, case by case: its status, its
 // stdout and stderr, and every read it makes, in order. If a rule of no_agent_lines, no_review_line or
 // stories_fm is ported wrong (record ignored, a handed-over story keeping its no-agent: line, a
@@ -302,5 +421,157 @@ func TestLinesMatchBash(t *testing.T) {
 		if !seen[c] {
 			t.Errorf("expected.tsv has no row for case %s", c)
 		}
+	}
+}
+
+// The green case's fixture: story g1's PR, its head before and after a push, the poll's time, and when
+// the PR opened and each head was first seen, in Unix seconds.
+const (
+	linesGreenURL  = "https://github.com/o/r/pull/1"
+	linesGreenOld  = "aaaaaaa1111111111111111111111111111111111"
+	linesGreenNew  = "bbbbbbb2222222222222222222222222222222222"
+	linesGreenNow  = int64(100000)
+	linesGreenOpen = linesGreenNow - 3*60*60
+	linesGreenWait = 30
+	linesGreenLine = "no-review: g1 " + linesGreenURL + " green with no review on bbbbbbb, exit: swarm.sh review-agent g1 " +
+		linesGreenURL + ", or tell its conductor to start it"
+)
+
+// linesGreenCase is one green case: the agents herdr lists besides the builder and its idle conductor,
+// events.tsv's rows after the builder's ok start, the findings file (none for ""), the head that passed
+// review ("" for none), and how many minutes ago a poll first saw the new head.
+type linesGreenCase struct {
+	name, agents, events, findings, pass string
+	status, round                        string   // the story's status (ready for ""), and the round file (none for "")
+	stub                                 []string // more stub lines, such as an upgrade\'s scope
+	seenAgo, listAgo                     int64    // minutes ago a poll first saw the new head, and the heads pass wrote LEAD_PRS
+	want                                 string
+}
+
+// linesGreenTell is events.tsv's row for a findings tell to g1's builder, ago minutes before the poll.
+func linesGreenTell(ago int64) string {
+	return time.Unix(linesGreenNow-ago*60, 0).UTC().Format("2006-01-02T15:04:05Z") + "\ttell:findings\tg1\tw:r\tok\n"
+}
+
+// linesGreenFake writes c's project: story g1 ready in epic e1, its builder started and listed idle
+// beside its idle conductor conduct-e1, and the heads pass's LEAD_PRS with g1's PR MERGEABLE and
+// green on the new head.
+func linesGreenFake(t *testing.T, c linesGreenCase) *linesFake {
+	t.Helper()
+	root := t.TempDir()
+	files := map[string]string{
+		"board/stories/g1.md": "---\nstatus: " + linesOr(c.status, linesReady) + "\nkind: code\nepic: e1\nrepo: app\nprs: [" + linesGreenURL + "]\n---\n",
+		".swarm/events.tsv":   "2026-12-13T10:00:00Z\tstory\tg1\t-\tok\n" + c.events,
+		".swarm/lead/prs": "= app o/r\n+ o/r g1 " + linesGreenURL + " " + linesGreenNew + " MERGEABLE green " +
+			strconv.FormatInt(linesGreenOpen, 10) + "\n",
+		".swarm/lead/pr-heads": "g1 " + linesGreenNew + " " + strconv.FormatInt(linesGreenNow-c.seenAgo*60, 10) + " -\n",
+		"agents.json": `{"result":{"agents":[{"name":"g1","pane_id":"p1","agent_status":"idle"},` +
+			`{"name":"conduct-e1","pane_id":"p1","agent_status":"idle"}` + c.agents + `]}}`,
+	}
+	if c.round != "" {
+		files[".swarm/reviews/g1.round.md"] = c.round
+	}
+	if c.findings != "" {
+		files[".swarm/reviews/g1.md"] = c.findings
+		files[".swarm/reviews/g1.head"] = linesGreenOld + "\n"
+	}
+	for p, body := range files {
+		full := filepath.Join(root, p)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := time.Unix(linesGreenNow-c.listAgo*60, 0)
+	if err := os.Chtimes(filepath.Join(root, ".swarm/lead/prs"), at, at); err != nil {
+		t.Fatal(err)
+	}
+	stub := append([]string{"pane p1"}, c.stub...)
+	if slices.ContainsFunc(c.stub, func(l string) bool { return strings.HasPrefix(l, "upgrade ") }) {
+		if err := os.WriteFile(filepath.Join(root, ".swarm/upgrade.pid"), []byte("1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if c.pass != "" {
+		stub = append(stub, "pass g1 "+c.pass)
+	}
+	return &linesFake{root: root, stub: stub}
+}
+
+// TestLinesGreenPRWithNoReview checks the green case. A green story PR whose head has waited
+// queue_minutes with no review gets a no-review: line naming the PR, its head and the exit, though no
+// review agent ever started and its conductor sits idle; if someone drops the case, or ties it to a
+// review start on record again (the review case's rule, which stayed quiet in issue 2072), the first
+// case goes red. A listed review agent, a head not yet queue_minutes old, a review on the head and a
+// PR list the heads pass wrote over 15 minutes ago (a wait --lead that stopped polling) each give none. A head pushed after a passed review, whose review agent then closed, gets the
+// line for the new head: if the old head's pass held it, or its review start's close dropped it, that
+// case goes red. So does a review that stopped before its findings, whose file names the head: if that
+// counted as a review, the head would wait unseen. A findings round in the round file is a review
+// on its head. A failed review start gives the review case a line with no head, and the green line
+// takes its place, so next can name the PR. A story handed to the user under merge = human, in review
+// after its pass, gets the line for a newer head: if the filters that leave it out of the review case
+// left it out here too, that case goes red. Such a story gets none while an upgrade covers it, as
+// the other filters' stories get none. A try cut off mid-start keeps the review case's line, whose
+// exit checks for a pane first, and no green line beside it. A findings tell to the builder since a
+// poll first saw the head is a round on that head, which the stuck: line watches: it gives none, and
+// one told before that head gives the line.
+func TestLinesGreenPRWithNoReview(t *testing.T) {
+	starts, kinds := linesWords(t, "starts"), linesWords(t, "kinds")
+	passed := "2026-12-13T10:10:00Z\treview-agent\tg1\t-\tok\n2026-12-13T10:20:00Z\tclose\treview-g1\t-\tok\n"
+	for _, c := range []linesGreenCase{
+		{name: "never-reviewed", seenAgo: 40, want: linesGreenLine},
+		{name: "review-agent-listed", seenAgo: 40, agents: `,{"name":"review-g1","pane_id":"p1","agent_status":"working"}`},
+		{name: "head-too-new", seenAgo: linesGreenWait - 1},
+		{name: "list-stale", seenAgo: 40, listAgo: 16},
+		{name: "head-has-findings", seenAgo: 40, events: passed,
+			findings: "head: " + linesGreenNew + "\n## Findings\n- a finding\n"},
+		{name: "review-stopped", seenAgo: 40, events: passed,
+			findings: "head: " + linesGreenNew + "\nstopped: the builder's worktree is not at the PR's head\n", want: linesGreenLine},
+		{name: "round-findings", seenAgo: 40, events: passed,
+			round: "head: " + linesGreenNew + "\n## Findings (round 1)\n- a finding\n"},
+		{name: "review-start-failed", seenAgo: 40,
+			events: "2026-12-13T10:10:00Z\treview-agent\tg1\t-\treview-agent: review-g1 did not start for " + linesGreenURL + "\n",
+			want:   linesGreenLine},
+		{name: "handed-to-the-user", seenAgo: 40, status: linesReview, events: passed, pass: linesGreenOld,
+			findings: "head: " + linesGreenOld + "\n## Findings\nnone\n", want: linesGreenLine},
+		{name: "upgrading-handed", seenAgo: 40, status: linesReview, events: passed, pass: linesGreenOld,
+			findings: "head: " + linesGreenOld + "\n## Findings\nnone\n", stub: []string{"upgrade -"}},
+		{name: "start-cut-off", seenAgo: 40, stub: []string{"brief g1 " + linesGreenURL},
+			events: "2026-12-13T10:10:00Z\treview-agent\tg1\t-\treview-agent: review-g1 did not start for " + linesGreenURL + " (try 1 of 3)\n" +
+				"2026-12-13T10:11:00Z\treview-agent:try\tg1\t-\t(try 2 of 3) started\n",
+			want: "no-review: g1 " + linesGreenURL + " (try 2 of 3 was cut off mid-start and may have sent the brief), exit: check that no pane holds " +
+				"review-g1 (swarm.sh status, then swarm.sh tidy for an empty one), then swarm.sh review-agent g1 " + linesGreenURL + ", or the fallback reviewer"},
+		{name: "findings-told-on-head", seenAgo: 40, events: linesGreenTell(30)},
+		{name: "findings-told-before-head", seenAgo: 40, events: linesGreenTell(50), want: linesGreenLine},
+		{name: "head-moved-after-pass", seenAgo: 40, events: passed, pass: linesGreenOld,
+			findings: "head: " + linesGreenOld + "\n## Findings\nnone\n", want: linesGreenLine},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := linesGreenFake(t, c)
+			d := f.deps(t, starts, kinds)
+			d.Now, d.QueueMinutes, d.EventsLog = linesGreenNow, linesGreenWait, filepath.Join(f.root, ".swarm", "events.tsv")
+			res, err := Lines(d, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(res.Lines, "\n"); got != c.want {
+				t.Errorf("lines:\n got %q\nwant %q", got, c.want)
+			}
+		})
+	}
+}
+
+// TestGreenLine checks that GreenLine reads the story and short head from a green case's line and
+// refuses the review case's: if next took a review case's line for a green one, or lost the head it
+// matches queued: lines by, this goes red.
+func TestGreenLine(t *testing.T) {
+	if slug, head, ok := GreenLine(linesGreenLine); !ok || slug != "g1" || head != "bbbbbbb" {
+		t.Errorf("GreenLine(green line) = %q, %q, %v; want g1, bbbbbbb, true", slug, head, ok)
+	}
+	other := "no-review: r1 https://github.com/o/r/pull/2, exit: swarm.sh review-agent r1 https://github.com/o/r/pull/2, or the fallback reviewer"
+	if _, _, ok := GreenLine(other); ok {
+		t.Errorf("GreenLine(%q) is true; want false for the review case's line", other)
 	}
 }
