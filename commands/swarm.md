@@ -147,6 +147,7 @@ Repeat until a step below says stop:
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
      Collect it as the `collect <agent>` arm below says, then handle the step.
+     When a `conduct <epic>` line follows it, a story of that epic turned ready after the report: collect the report first, then start the conductor as the `conduct` arm says.
      When no conductor of that name runs any more, read the report, relay it, then delete the file, as `next`'s `no conductor started: <conductor> is gone` line says.
    - `idle: epic <epic> can start, exit: <exit>`: a draft or later epic in the current stage (its
      `stage:` is the lowest an epic on the board has, or it has none) has nothing left to wait on.

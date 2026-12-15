@@ -115,6 +115,10 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   A story under the lead's hold (`swarm.sh hold --lead`) does not count as that ready story.
   It has no conductor's record: no `conductor` line in its tab (named for the epic, or `<epic>-<n>` when no epic has that name), and no line naming `conduct-<epic>`.
   Nor has its conductor left a report (`.swarm/conduct-<epic>.report.md`) that the lead has not collected yet: no ok `close` of the conductor in `events.tsv` since the report was written.
+  An epic whose conductor has reported still gets the line when a story of it that an agent builds turned ready after the report, and that line comes right after the report's `idle: conductor <name> has reported` line.
+  Such a story has an ok `unblock`, `reset` or `reset:held` line in `events.tsv` after the report's second, and no lead hold (`swarm.sh hold --lead`).
+  The conductor never saw it, as it was blocked when the conductor reported, so the lead collects the report and then starts a new conductor.
+  A story that was ready before the report gives no line: its conductor saw it and reported anyway.
   Every such epic gets its own line, not only the first, and the drive's tick starts their conductors (below).
 - `finish <epic>: no story left on the board`: an active epic with no story on the board whose `epic:` names it, in any status, and no child epic.
   It has an ok `conduct` line in `events.tsv`, which shows it was planned, since an epic nobody planned has no stories either.
@@ -326,6 +330,8 @@ It then does the steps a lead's `/loop` did by hand:
   It says `need: conduct: no conductor started: <conductor> stopped on an API error, which would stop a new one too` (or `on an expired login`) instead.
   It starts none for an epic whose conductor's last report is newer than every story and epic file, the board's two folders and the board state of the epic and its stories, as `next` starts none then.
   It says `need: conduct: no conductor started for epic <epic>: no story or epic changed after <report>, so a new one would stop as the last did; read it` instead.
+  For an epic whose conductor has reported, it starts one only in a tick that also collects that report, after the close, since `swarm.sh conduct` deletes an earlier run's report.
+  Otherwise it says `need: conduct: no conductor started for epic <epic>: its conductor's report <report> is not collected yet, and a new conductor would delete it; a later tick collects it, then starts one`.
   It starts conductors while a red main's fix-main waits too, as every conductor builds a fix-main first.
 - `swarm.sh tidy --yes` once `tidy_minutes` have passed since the last tidy, or after a collect.
 
