@@ -819,7 +819,10 @@ Repeat until a step below says stop:
      `release v<x.y.z+1> (patch)`, `<new>` is likewise the number alone, without the `v` and without
      ` (patch)` (0.28.1, never `v0.28.1 (patch)`). While `next` prints a
      `release-held:` line, cut no minor: cut only the patch `next` names, if it names one. `merge --release` does not read the hold, so only this step keeps
-     it. If a PR from a `release/v<new>` branch is open, use it. Otherwise, ship the docs
+     it.
+     Before the bump of each patch that ships ports, dispatch `diff-run.yml` with `from` set to the tag `prerelease` is on and `speed.yml` with `base` set to that tag, once each, and read both.
+     After the patch, watch the first merges on `prerelease` before you cut the next patch.
+     If a PR from a `release/v<new>` branch is open, use it. Otherwise, ship the docs
      first: list the behaviour changes since the tag (`git log v<version>..origin/<base>`), and unless docs
      merged since the tag cover them, land a docs PR that covers each one in README.md, AGENTS.md, docs/reference*.md, docs/method.md and
      commands/*.md as they apply, its prose run through the humanizer skill. It reaches the
