@@ -1337,8 +1337,14 @@ A review agent left that way holds its builder no longer.
 A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
 An idle review agent also waits while a `swarm.sh merge` of its story's PR still runs, since its restart would end that merge.
 upgrade reads this from the merge's claim on the PR and the pid in it.
+An idle agent of any role, a conductor included, also waits while a `swarm.sh merge` started from its own pane runs, such as a conductor's background `swarm.sh merge --board` of its Finish PR, whether or not its story has a `prs:` line yet.
+A merge runs in a pane when the pid in its claim, or a parent of that pid, is the pane's shell: the `shell_pid` that `herdr pane process-info` gives for the pane.
+upgrade reads a pane only while some merge's claim holds.
+A pane it cannot read then holds its agent too.
 The round after the merge exits restarts the agent.
 One whose merge still runs at the time limit is left, on `<name>: left on <old>: its swarm.sh merge of <PR URL> still ran at the end of the wait`.
+A conductor left that way is told to carry on as before.
+One whose pane could not be read is left on `<name>: left on <old>: a swarm.sh merge of <PR URL> still ran at the end of the wait, and its pane's processes could not be read to tell whether that merge ran there`.
 A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
