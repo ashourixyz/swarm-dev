@@ -117,7 +117,8 @@ const (
 	ReadyLeft
 	// ReadyNot: the review's step marked nothing, as the findings file is no pass, the PR is not open,
 	// or a review bot's thread on it is open or its threads cannot be read, so the review has nothing to
-	// hand on.
+	// hand on. At merge, a review bot's thread on the PR is open or its threads cannot be read, so the
+	// merge is held.
 	ReadyNot
 	// ReadyMoved: nothing was marked, as the PR's head is not the head the review passed (or, at merge,
 	// the head merge checked): a push nobody reviewed.
@@ -144,8 +145,12 @@ type ReadyReview struct {
 	Bots []string
 }
 
-// readyNotMarked starts each line of a review's step that marked nothing.
-const readyNotMarked = "not marked ready: "
+// readyNotMarked starts each line of a review's step that marked nothing, and readyHeld each line of
+// merge's step that holds the merge on the PR's review threads.
+const (
+	readyNotMarked = "not marked ready: "
+	readyHeld      = "held: "
+)
 
 // readyLinks is how many carried heads AfterPass follows back from the PR's head at most, as
 // review_pass follows them (build.sh's BASE_MERGED_LINKS).
@@ -224,27 +229,55 @@ func ReadyHead(sha string) bool { return heldHeadRE.MatchString(sha) }
 // AtMerge is swarm.sh merge's step, run once merge's own checks have passed on head: it marks url
 // ready for review when it is an open draft at head, since gh pr merge refuses a draft, and leaves
 // any other PR as it is, with no line. A draft whose head is no longer head (a push since merge's
-// checks, which nobody reviewed) is not marked: it says so, and the caller refuses the merge. A PR it
+// checks, which nobody reviewed) is not marked: it says so, and the caller refuses the merge. Before it
+// marks or leaves an open PR, it reads the PR's review threads again (ThreadsReader, bots being the
+// bot_logins setting's logins): a thread a bot opened after the review passed, or one the pass's read
+// raced, holds the merge as ReadyNot, with a held: line that names each thread (ThreadsWhy), and so
+// does a read of them that fails, even where the PR itself could not be read. Merge then names the thread, where GitHub's refusal of an unresolved
+// one names none. A thread a person opened holds nothing. A PR it
 // marks is no PR merge may merge in the same run either: a workflow that runs when a PR is marked
 // ready starts again on the head after merge's check of its CI, so its line says to wait for that CI
 // and run merge again, and the caller refuses the merge. No read gives a head and marks it in one
 // call, so a push in the moment between this read and gh pr ready is not seen.
-func AtMerge(host iface.CodeHost, url, head string) (ReadyDone, string) {
+func AtMerge(host iface.CodeHost, url, head string, bots []string) (ReadyDone, string) {
 	pr, why := readyRead(host, url)
 	switch {
 	case why != "":
-		return ReadyUnread, "whether " + url + " is a draft is unknown, as it cannot be read: " + why
-	case pr.State != readyOpen || !pr.Draft:
+		// The threads are read below all the same: this read's miss lets merge go on.
+	case pr.State != readyOpen:
 		return ReadyLeft, ""
-	case pr.Head != head:
+	case pr.Draft && pr.Head != head:
 		return ReadyMoved, readyNotMarked + url + " is left a draft, as its head is " + pr.Head[:7] + ", not " + head[:7] +
 			", the head merge checked: review the new head"
+	}
+	if held := readyThreadsHeld(host, url, bots); held != "" {
+		return ReadyNot, held
+	}
+	switch {
+	case why != "":
+		return ReadyUnread, "whether " + url + " is a draft is unknown, as it cannot be read: " + why
+	case !pr.Draft:
+		return ReadyLeft, ""
 	}
 	if why := readyGh(host, "pr", "ready", url); why != "" {
 		return ReadyFailed, url + " is a draft, which gh pr merge refuses, and gh pr ready failed: " + why
 	}
 	return ReadyMarked, "marked ready for review: " + url + " was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on " +
 		pr.Head[:7] + ": run swarm.sh merge again once swarm.sh wait-pr --head " + pr.Head + " " + url + " exits 0"
+}
+
+// readyThreadsHeld is AtMerge's held: line for url's review threads, bots counting as review bots: one
+// that names each open bot thread, or the read that failed, or "" when no bot thread is open.
+func readyThreadsHeld(host iface.CodeHost, url string, bots []string) string {
+	threads, err := ThreadsReader{Host: host, Bound: ReadyBound, Bots: bots}.Open(url)
+	switch {
+	case err != nil:
+		return readyHeld + "the review threads of " + url + " cannot be read, so whether a review bot's thread is open is unknown: " +
+			err.Error() + "; run swarm.sh merge again"
+	case len(threads.Open) > 0:
+		return readyHeld + ThreadsWhy(threads.Open) + "; the review agent sends it to the builder as a round, then merges the new head"
+	}
+	return ""
 }
 
 // readyRead reads url's state, draft flag and head, or says why it could not.

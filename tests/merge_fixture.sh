@@ -127,6 +127,14 @@ case "$1 $2" in
   # Coloured, as with CLICOLOR_FORCE or GH_FORCE_TTY, unless asked for --color never.
   "pr diff") case "$*" in *"--color never"*) cat "${FX}/diff" ;; *) sed "s/^/$(printf '\033')[1m/" "${FX}/diff" ;; esac ;;
   api*)
+    # A PR's review threads (_pr-ready --merge's read): the nodes in ${FX}/threads, else none, at
+    # ${FX}/head; with ${FX}/threads.fail, a 5xx.
+    case "$*" in *reviewThreads*)
+      [ ! -e "${FX}/threads.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+      get h "${FX}/head"; nodes=""; [ ! -e "${FX}/threads" ] || nodes="$(cat "${FX}/threads")"
+      printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[%s]}}}}}\n' "${h}" "${nodes}"
+      exit 0 ;;
+    esac
     # gh api rate_limit (wait-pr's read of a spent budget): ${FX}/rate_limit as the --jq filter gives it
     # ("<reset epoch> <reset time>"), else nothing (the budget is not spent).
     if [ "$2" = rate_limit ]; then [ ! -e "${FX}/rate_limit" ] || put "${FX}/rate_limit"; exit 0; fi

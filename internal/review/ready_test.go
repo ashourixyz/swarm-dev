@@ -298,20 +298,20 @@ func TestAtMergeMarksOnlyAnOpenDraft(t *testing.T) {
 	}{
 		{"draft", readyTestGh{view: readyTestPR(readyTestNew, true)}, ReadyMarked,
 			"marked ready for review: " + readyTestURL + " was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on 2222222: " +
-				"run swarm.sh merge again once swarm.sh wait-pr --head " + readyTestNew + " " + readyTestURL + " exits 0", readyTestView + "\n" + readyTestMark},
+				"run swarm.sh merge again once swarm.sh wait-pr --head " + readyTestNew + " " + readyTestURL + " exits 0", readyTestView + "\n" + readyTestThreads + "\n" + readyTestMark},
 		{"moved head", readyTestGh{view: readyTestPR(readyTestHead, true)}, ReadyMoved,
 			"not marked ready: " + readyTestURL + " is left a draft, as its head is 1111111, not 2222222, the head merge checked: review the new head", readyTestView},
-		{"ready", readyTestGh{view: readyTestPR(readyTestNew, false)}, ReadyLeft, "", readyTestView},
+		{"ready", readyTestGh{view: readyTestPR(readyTestNew, false)}, ReadyLeft, "", readyTestView + "\n" + readyTestThreads},
 		{"closed draft", readyTestGh{view: `{"state":"CLOSED","isDraft":true,"headRefOid":"` + readyTestNew + `"}`}, ReadyLeft, "", readyTestView},
 		{"view fails", readyTestGh{viewErr: "HTTP 502"}, ReadyUnread,
-			"whether " + readyTestURL + " is a draft is unknown, as it cannot be read: gh pr view failed (exit 1): HTTP 502", readyTestView},
+			"whether " + readyTestURL + " is a draft is unknown, as it cannot be read: gh pr view failed (exit 1): HTTP 502", readyTestView + "\n" + readyTestThreads},
 		{"ready fails", readyTestGh{view: readyTestPR(readyTestNew, true), readyErr: "HTTP 403"}, ReadyFailed,
-			readyTestURL + " is a draft, which gh pr merge refuses, and gh pr ready failed: gh pr ready failed (exit 1): HTTP 403", readyTestView + "\n" + readyTestMark},
+			readyTestURL + " is a draft, which gh pr merge refuses, and gh pr ready failed: gh pr ready failed (exit 1): HTTP 403", readyTestView + "\n" + readyTestThreads + "\n" + readyTestMark},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls []string
 			tc.gh.calls = &calls
-			done, line := AtMerge(tc.gh, readyTestURL, readyTestNew)
+			done, line := AtMerge(tc.gh, readyTestURL, readyTestNew, nil)
 			if done != tc.done || line != tc.line {
 				t.Errorf("AtMerge gave %d, %q; want %d, %q", done, line, tc.done, tc.line)
 			}
@@ -319,5 +319,71 @@ func TestAtMergeMarksOnlyAnOpenDraft(t *testing.T) {
 				t.Errorf("gh calls:\n%s\nwant:\n%s", got, tc.calls)
 			}
 		})
+	}
+}
+
+// A bot may post its thread after the review's pass read the threads, or the pass's read may race it
+// (GovAIUnit/cv-sift#107). If merge's step stops reading the threads again, the merge reaches GitHub,
+// whose refusal of an unresolved thread names none, and this goes red: AtMerge must hold, naming the
+// thread's path and line, on the PR the pass marked ready, on a draft it would mark, and on a PR whose read failed. A thread
+// a person opened, or one by a login bot_logins does not name, holds nothing; one bot_logins names does.
+func TestAtMergeHoldsOnABotThreadOpenedAfterThePass(t *testing.T) {
+	var calls []string
+	pass := readyTestGh{calls: &calls, view: readyTestPR(readyTestHead, true)}
+	if done, line := AfterPass(pass, ReadyReview{Slug: "s1", Rel: readyTestRel, Text: readyTestPass, Found: true}, readyTestURL); done != ReadyMarked {
+		t.Fatalf("the pass gave %d, %q; want it marked, its threads clean", done, line)
+	}
+	open := threadsTestPage(readyTestHead, false, threadsTestBot, threadsTestPerson)
+	held := "held: open review-bot thread: a.go:12: _Potential issue_; the review agent sends it to the builder as a round, then merges the new head"
+	named := threadsTestNode{id: "T4", path: "d.go", line: 4, login: "reviewer-x", kind: "User", body: "Missed case"}
+	for _, tc := range []struct {
+		name    string
+		draft   bool
+		viewErr string
+		threads string
+		bots    []string
+		done    ReadyDone
+		line    string
+	}{
+		{"marked ready at the pass", false, "", open, nil, ReadyNot, held},
+		{"still a draft", true, "", open, nil, ReadyNot, held},
+		{"a PR that cannot be read", false, "HTTP 502", open, nil, ReadyNot, held},
+		{"a person's thread", false, "", threadsTestPage(readyTestHead, false, threadsTestPerson, threadsTestDone), nil, ReadyLeft, ""},
+		{"a login bot_logins names", false, "", threadsTestPage(readyTestHead, false, named), []string{"reviewer-x"}, ReadyNot,
+			"held: open review-bot thread: d.go:4: Missed case; the review agent sends it to the builder as a round, then merges the new head"},
+		{"a login bot_logins does not name", false, "", threadsTestPage(readyTestHead, false, named), nil, ReadyLeft, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls []string
+			gh := readyTestGh{calls: &calls, view: readyTestPR(readyTestHead, tc.draft), viewErr: tc.viewErr, threads: tc.threads}
+			done, line := AtMerge(gh, readyTestURL, readyTestHead, tc.bots)
+			if done != tc.done || line != tc.line {
+				t.Errorf("AtMerge gave %d, %q; want %d, %q", done, line, tc.done, tc.line)
+			}
+			if slices.Contains(calls, readyTestMark) {
+				t.Errorf("AtMerge marked a PR it held or left: %q", calls)
+			}
+		})
+	}
+}
+
+// A read of the threads that fails is no answer: if merge's step reads it as no open thread, a bot's
+// thread no read ruled out reaches the merge, and this goes red. It holds, naming the failed read.
+func TestAtMergeHoldsWhenTheThreadsCannotBeRead(t *testing.T) {
+	for _, view := range []string{readyTestPR(readyTestHead, false), readyTestPR(readyTestHead, true), ""} {
+		var calls []string
+		gh := readyTestGh{calls: &calls, view: view, threadsErr: "HTTP 502"}
+		if view == "" {
+			gh.viewErr = "HTTP 502"
+		}
+		done, line := AtMerge(gh, readyTestURL, readyTestHead, nil)
+		want := "held: the review threads of " + readyTestURL + " cannot be read, so whether a review bot's thread is open is unknown: " +
+			"gh api graphql failed (exit 1): HTTP 502; run swarm.sh merge again"
+		if done != ReadyNot || line != want {
+			t.Errorf("view %q: AtMerge gave %d, %q; want %d, %q", view, done, line, ReadyNot, want)
+		}
+		if slices.Contains(calls, readyTestMark) {
+			t.Errorf("view %q: AtMerge marked a PR whose threads it could not read: %q", view, calls)
+		}
 	}
 }

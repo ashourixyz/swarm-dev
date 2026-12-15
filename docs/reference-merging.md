@@ -365,7 +365,11 @@ A draft it marks is never merged in the same run: a workflow that runs when a PR
 So merge then refuses with `marked ready for review: <PR URL> was a draft, which gh pr merge refuses, and a workflow that runs when a PR is marked ready may start again on <sha7>: run swarm.sh merge again once swarm.sh wait-pr --head <sha> <PR URL> exits 0`.
 The next run finds the PR ready and merges it as usual.
 When `gh pr ready` fails on a draft, merge refuses with `<PR URL> is a draft, which gh pr merge refuses, and gh pr ready failed: <gh's error>`.
-When the PR cannot be read, the step warns on stderr and merge goes on, since GitHub refuses to merge a draft whatever the step read.
+When the PR cannot be read, the step warns on stderr and merge goes on once the read of its review threads below finds none open, since GitHub refuses to merge a draft whatever the step read.
+Before it marks or leaves an open PR, the step reads its review threads again, so merge itself holds a PR on a bot's thread opened after the review passed, before GitHub refuses it with a message that names no thread.
+While a bot's thread is open, merge refuses with `held: open review-bot thread: <path>:<line>: <first line>; the review agent sends it to the builder as a round, then merges the new head`.
+When the threads cannot be read, it refuses with `held: the review threads of <PR URL> cannot be read, so whether a review bot's thread is open is unknown: <why>; run swarm.sh merge again`.
+A thread a person opened holds nothing.
 
 **Held for dropped base lines.** A builder that merges the base into its branch and resolves a
 conflict can drop a line the base had, and neither CI nor the review may notice
