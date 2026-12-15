@@ -28,14 +28,6 @@ const (
 // nextTookOverTestWant is the line for sess-b, which took the lead at 10:01 from the old lead's pid.
 const nextTookOverTestWant = "took-over: this session took the lead at 2026-12-15T10:01:00Z from the session with pid 4242, which is still open; it ends itself at its next /swarm-dev:swarm"
 
-// nextTookOverTestStore is the real store with Alive answered per pid.
-type nextTookOverTestStore struct {
-	store.Files
-	alive map[int]bool
-}
-
-func (s nextTookOverTestStore) Alive(pid int) bool { return s.alive[pid] }
-
 // nextTookOverTestPs is a ps stub: it gives out, or err, and counts its reads.
 type nextTookOverTestPs struct {
 	out   string
@@ -43,11 +35,8 @@ type nextTookOverTestPs struct {
 	reads int
 }
 
-func (p *nextTookOverTestPs) read(columns string, _ time.Duration) (string, error) {
+func (p *nextTookOverTestPs) read() (string, error) {
 	p.reads++
-	if columns != leadfile.PsColumns {
-		return "", errors.New("ps read with columns " + columns)
-	}
 	return p.out, p.err
 }
 
@@ -57,12 +46,16 @@ func nextTookOverTestRow(session string, pid int, start string, m int) string {
 	return leadfile.Row{Kind: leadfile.KindClaim, Session: session, Pid: pid, Start: start, At: at}.Line() + "\n"
 }
 
-// nextTookOverTestFile writes a project whose lead file holds rows, and gives the project.
-func nextTookOverTestFile(t *testing.T, rows ...string) string {
+// nextTookOverTestRows writes a lead file that holds lines, and gives the rows leadfile reads back.
+func nextTookOverTestRows(t *testing.T, lines ...string) []leadfile.Row {
 	t.Helper()
-	project := t.TempDir()
-	nextTestWrite(t, leadfile.Path(project), strings.Join(rows, ""))
-	return project
+	f := leadfile.File{Store: store.Files{}, Path: leadfile.Path(t.TempDir())}
+	nextTestWrite(t, f.Path, strings.Join(lines, ""))
+	rows, err := f.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
 }
 
 // nextTookOverTestCase is a lead file's rows, a caller's id and CLAUDE_PID, the pids alive, ps's
@@ -81,11 +74,10 @@ type nextTookOverTestCase struct {
 // run fails unless the line for the case's caller is want, with no error and wantPs ps reads.
 func (tc nextTookOverTestCase) run(t *testing.T) {
 	t.Helper()
-	project := nextTookOverTestFile(t, tc.rows...)
 	ps := &nextTookOverTestPs{out: tc.ps}
 	env := map[string]string{leadfile.EnvSession: tc.id, leadfile.EnvPid: tc.pid}
-	got, err := nextTookOverLine(nextTookOverDeps{store: nextTookOverTestStore{alive: tc.alive}, project: project,
-		getenv: func(k string) string { return env[k] }, ps: ps.read})
+	got, err := nextTookOverLine(nextTookOverDeps{rows: nextTookOverTestRows(t, tc.rows...),
+		alive: func(pid int) bool { return tc.alive[pid] }, getenv: func(k string) string { return env[k] }, ps: ps.read})
 	if err != nil {
 		t.Fatalf("error %v; want none", err)
 	}
@@ -133,9 +125,10 @@ func TestNextTookOverLine(t *testing.T) {
 		// The pair (b): claude --resume gave sess-b a new CLAUDE_PID; sess-a still runs.
 		{name: "pair (b): the lead's id with a new CLAUDE_PID", rows: both, id: "sess-b", pid: "7171", alive: alive,
 			ps: psOld, want: nextTookOverTestWant, wantPs: 1},
-		// The lead by its pid half: a new id after /clear in the lead row's process.
+		// The lead by its pid half: a new id after /clear in the lead row's process. It asks for ps twice,
+		// its own start and the old lead's; nextLeadPs runs ps once for both.
 		{name: "the lead by its pid and start under a new id", rows: both, id: "sess-b2", pid: own, alive: alive,
-			ps: psOld, want: nextTookOverTestWant, wantPs: 1},
+			ps: psOld, want: nextTookOverTestWant, wantPs: 2},
 		{name: "the lead row's pid with another start is not the lead", rows: both, id: "sess-b2", pid: own, alive: alive,
 			ps: old + " " + nextTookOverTestOldStart + "\n" + own + " " + nextTookOverTestReused + "\n", wantPs: 1},
 	}
@@ -144,35 +137,22 @@ func TestNextTookOverLine(t *testing.T) {
 	}
 }
 
-// If a lead file that cannot be read, or a ps read that failed, printed a line, printed nothing on
-// stderr, or printed more than one warning, this goes red.
+// If a ps read that failed printed a line, printed nothing on stderr, or printed more than one
+// warning, this goes red.
 func TestNextTookOverPrintWarnsOnce(t *testing.T) {
-	good := []string{nextTookOverTestRow("sess-a", nextTookOverTestOldPid, nextTookOverTestOldStart, 0),
-		nextTookOverTestRow("sess-b", nextTookOverTestOwnPid, nextTookOverTestOwnStart, 1)}
-	cases := []struct {
-		name string
-		rows []string
-		ps   *nextTookOverTestPs
-	}{
-		{"a bad row", []string{good[0], "claim\tsess-b\tnot-a-pid\t-\t2026-12-15T10:01:00Z\n"}, &nextTookOverTestPs{}},
-		{"a ps read that fails", good, &nextTookOverTestPs{err: errors.New("ps: exit status 1")}},
+	rows := nextTookOverTestRows(t, nextTookOverTestRow("sess-a", nextTookOverTestOldPid, nextTookOverTestOldStart, 0),
+		nextTookOverTestRow("sess-b", nextTookOverTestOwnPid, nextTookOverTestOwnStart, 1))
+	var out, errb bytes.Buffer
+	env := map[string]string{leadfile.EnvSession: "sess-b"}
+	ps := &nextTookOverTestPs{err: errors.New("ps: exit status 1")}
+	nextTookOverPrint(&out, &errb, nextTookOverDeps{rows: rows, alive: func(int) bool { return true },
+		getenv: func(k string) string { return env[k] }, ps: ps.read})
+	if out.Len() != 0 {
+		t.Errorf("stdout = %q; want nothing", out.String())
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			project := nextTookOverTestFile(t, tc.rows...)
-			var out, errb bytes.Buffer
-			env := map[string]string{leadfile.EnvSession: "sess-b"}
-			nextTookOverPrint(&out, &errb, nextTookOverDeps{
-				store:   nextTookOverTestStore{alive: map[int]bool{nextTookOverTestOldPid: true}},
-				project: project, getenv: func(k string) string { return env[k] }, ps: tc.ps.read})
-			if out.Len() != 0 {
-				t.Errorf("stdout = %q; want nothing", out.String())
-			}
-			lines := strings.Split(strings.TrimSuffix(errb.String(), "\n"), "\n")
-			if len(lines) != 1 || !strings.HasPrefix(lines[0], "warning: ") {
-				t.Errorf("stderr = %q; want one warning: line", errb.String())
-			}
-		})
+	lines := strings.Split(strings.TrimSuffix(errb.String(), "\n"), "\n")
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], nextTookOverWarn) {
+		t.Errorf("stderr = %q; want one warning: line", errb.String())
 	}
 }
 
@@ -192,7 +172,7 @@ func nextTookOverTestRun(t *testing.T, project string) (string, string) {
 func nextTookOverTestProcStart(t *testing.T) (int, string) {
 	t.Helper()
 	pid := os.Getpid()
-	out, err := herdr.Runner{}.Processes(leadfile.PsColumns, nextTookOverPsBound)
+	out, err := herdr.Runner{}.Processes(leadfile.PsColumns, nextLeadPsBound)
 	if err != nil {
 		t.Fatalf("ps: %v", err)
 	}
@@ -251,7 +231,7 @@ func nextTookOverTestSame(t *testing.T, name, project, base, baseErr string) {
 		t.Errorf("%s: next = %q; want it as with no lead file, %q", name, got, base)
 	}
 	extra := strings.Replace(gotErr, baseErr, "", 1)
-	if strings.Count(extra, "\n") != 1 || !strings.HasPrefix(extra, nextTookOverWarn) {
+	if strings.Count(extra, "\n") != 1 || !strings.HasPrefix(extra, "warning: ") {
 		t.Errorf("%s: stderr = %q; want %q and one warning: line", name, gotErr, baseErr)
 	}
 }

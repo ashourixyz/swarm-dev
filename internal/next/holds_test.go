@@ -392,3 +392,54 @@ func TestWorkLeftLeadHold(t *testing.T) {
 		}
 	}
 }
+
+// TestWorkLeftLeadOnly checks AgentWorkCount leaves out stories only the lead's work holds up, on
+// record.sh's board with five epics more. w-lo-alone has only a lead story, blocked in its file and
+// ready in .swarm/board-state as the swarm keeps it live; w-lo-story has a code story blocked on a lead
+// story; w-lo-epic has a code story blocked on the epic w-lo-dep, whose only open story is a lead story
+// beside one done; w-lo-code has a code story blocked on another code story, which stays an agent's;
+// w-lo-agent-epic has a code story blocked on the epic w-lo-busy, whose open story is a code one. If
+// workLeft counts a lead story, a story under one, or a story under an epic with only lead work left,
+// the first three go to 1 and wait --lead's reported: line tells the lead to restart a conductor that
+// would only report again. If it drops a story an agent's work still holds up, the last two go to 0
+// (or 1) and an epic ends with an agent's work left.
+func TestWorkLeftLeadOnly(t *testing.T) {
+	d := holdsTestProject(t)
+	board := d.Graph.Reader.Board
+	for name, fm := range map[string]string{
+		"stories/lo-lead":  "status: blocked\nkind: lead\nepic: w-lo-alone\ndepends_on: [lo-gone]",
+		"stories/los-lead": "status: ready\nkind: lead\nepic: w-lo-story",
+		"stories/los-code": "status: blocked\nkind: code\nepic: w-lo-story\ndepends_on: [los-lead]",
+		"epics/w-lo-dep":   "status: active",
+		"stories/lod-lead": "status: ready\nkind: lead\nepic: w-lo-dep",
+		"stories/lod-done": "status: done\nkind: code\nepic: w-lo-dep",
+		"stories/loe-code": "status: blocked\nkind: code\nepic: w-lo-epic\ndepends_on: [w-lo-dep]",
+		"stories/loc-1":    "status: ready\nkind: code\nepic: w-lo-code",
+		"stories/loc-2":    "status: blocked\nkind: code\nepic: w-lo-code\ndepends_on: [loc-1]",
+		"epics/w-lo-busy":  "status: active",
+		"stories/lob-code": "status: ready\nkind: code\nepic: w-lo-busy",
+		"stories/loa-code": "status: blocked\nkind: code\nepic: w-lo-agent-epic\ndepends_on: [w-lo-busy]",
+	} {
+		if err := os.WriteFile(board+"/"+name+".md", []byte("---\n"+fm+"\n---\n\n# "+name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := d.Graph.Reader.ProjectDir + "/.swarm/board-state/stories"
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state+"/lo-lead", []byte("status: ready\nstatus@base: blocked\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for epic, want := range map[string]int{
+		"w-lo-alone": 0, "w-lo-story": 0, "w-lo-epic": 0, "w-lo-code": 2, "w-lo-agent-epic": 1, "w-lo-busy": 1,
+	} {
+		n, err := d.AgentWorkCount(epic)
+		if err != nil {
+			t.Errorf("%s: %v", epic, err)
+		}
+		if n != want {
+			t.Errorf("%s: AgentWorkCount %d, want %d", epic, n, want)
+		}
+	}
+}

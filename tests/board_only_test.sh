@@ -11,9 +11,13 @@
 # by a glob, expanded from the repo root), and the test job passes only when every test-shard did. Last,
 # the gate step run as ci.yml has it: the base's copy of the gate judges the PR, or the PR's when the base has none,
 # and with this checkout's gate as the base's copy, a version-only release on a green main is fast-path. gh is
-# a stub on PATH answering main's latest commit from ${FX}/tip and each commit's check runs from
-# ${FX}/<sha>.checks. The version-only path reads main's CI with the swarm binary's `_ci-gate head`:
-# SWARMDEV_BIN, which make test builds, and with no SWARMDEV_BIN and no go on PATH it runs everything.
+# a stub on PATH that logs each call to ${FX}/gh.log and answers main's latest commit from ${FX}/tip, the
+# base's check runs from ${FX}/seq (one line a read, the last repeated) and its check-run count from
+# ${FX}/count; sleep is a stub that logs each wait. The version-only path reads main's CI with the swarm
+# binary's `_ci-gate head`: SWARMDEV_BIN, which make test builds, or a fake that exits 137, hangs, hangs
+# deaf to TERM or exits 2 with no line. While that CI runs, the gate waits a bounded time and takes the
+# fast path only on green with main's tip unmoved; each case checks its verdict, why, gh reads and
+# sleeps. With no SWARMDEV_BIN and no go on PATH, or no timeout, it runs everything.
 # Every other verdict starts neither: a SWARMDEV_BIN that logs each run stays unrun on them.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -33,20 +37,49 @@ check() { # <name> <cond...>
 }
 
 mkdir -p "${tmp}/bin" "${tmp}/runner" "${FX}"
+REAL_SLEEP="$(command -v sleep)"
 cat > "${tmp}/bin/gh" <<STUB
 #!/usr/bin/env bash
 FX="${FX}"
 STUB
 cat >> "${tmp}/bin/gh" <<'STUB'
+echo "$*" >> "${FX}/gh.log"
+# nth <file> <call> — the line of <file> for this read, the nth in the log that names <call>, else its
+# last line; a 502 line, or no line, fails the read.
+nth() {
+  local line
+  line="$(sed -n "$(grep -cF -- "$2" "${FX}/gh.log")p" "$1" 2>/dev/null)"
+  [[ -n "${line}" ]] || line="$(tail -n 1 "$1" 2>/dev/null)"
+  [[ -n "${line}" && "${line}" != 502 ]] || { echo "gh: HTTP 502" >&2; exit 1; }
+  echo "${line}"
+}
+run() { echo '{"total_count":1,"check_runs":[{"name":"test","status":"'"$1"'","conclusion":'"$2"'}]}'; }
 case "$*" in
-  "api repos/o/r/commits/main --jq .sha") cat "${FX}/tip" 2>/dev/null || { echo "gh: HTTP 502" >&2; exit 1; } ;;
+  "api repos/o/r/commits/main --jq .sha") nth "${FX}/tip" "/commits/main " ;;
+  "api repos/o/r/commits/"*"/check-runs?per_page=1 --jq .total_count") cat "${FX}/count" ;;
+  "api repos/o/r/commits/"*"/status?per_page=1 --jq .total_count") echo 0 ;;
   "api --paginate repos/o/r/commits/"*"/check-runs?per_page=100")
-    a="$*"; sha="${a#*/commits/}"; cat "${FX}/${sha%%/*}.checks" 2>/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
+    state="$(nth "${FX}/seq" "/check-runs?per_page=100")" || exit 1
+    case "${state}" in
+      pending) run in_progress null ;;
+      green) run completed '"success"' ;;
+      red) run completed '"failure"' ;;
+      *) echo "stub: no check runs state ${state}" >&2; exit 1 ;;
+    esac ;;
   "api --paginate repos/o/r/commits/"*"/status?per_page=100") echo '{"total_count":0,"statuses":[]}' ;;
   *) echo "stub: unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
-chmod +x "${tmp}/bin/gh"
+# sleep logs each wait and returns at once, or after SLEEP_FOR seconds of real sleep when that is set.
+cat > "${tmp}/bin/sleep" <<STUB
+#!/usr/bin/env bash
+FX="${FX}"; REAL_SLEEP="${REAL_SLEEP}"
+STUB
+cat >> "${tmp}/bin/sleep" <<'STUB'
+echo "$*" >> "${FX}/sleeps"
+[[ -z "${SLEEP_FOR:-}" ]] || exec "${REAL_SLEEP}" "${SLEEP_FOR}"
+STUB
+chmod +x "${tmp}/bin/gh" "${tmp}/bin/sleep"
 
 # main: base0 has a story, a board README, a script and plugin.json; base adds the gate.
 [[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
@@ -70,7 +103,7 @@ branch() {
 # gate [VAR=value]... — ${SH} (the gate) under bash -e on the checked-out branch, as a pull request on
 # base ${BASE}; prints what it wrote to GITHUB_OUTPUT.
 gate() {
-  : > "${tmp}/out"
+  : > "${tmp}/out"; : > "${FX}/gh.log"; : > "${FX}/sleeps"; : > "${FX}/runs"
   (cd "${G}" && env PATH="${tmp}/bin:${PATH}" GITHUB_EVENT_NAME=pull_request BASE_SHA="${BASE}" GITHUB_REPOSITORY=o/r \
     GITHUB_OUTPUT="${tmp}/out" RUNNER_TEMP="${tmp}/runner" "$@" bash -e "${SH}" > "${tmp}/log" 2>&1) || echo "exit $?" >> "${tmp}/out"
   cat "${tmp}/out"
@@ -79,7 +112,8 @@ gate() {
 says() { [ "$(gate "${@:2}")" = "board_only=$1" ]; }
 # shellcheck disable=SC2317,SC2329 # called through check
 differ() { ! cmp -s "$1" "$2"; }
-checks() { echo '{"total_count":1,"check_runs":[{"name":"test","status":"'"$2"'","conclusion":'"$3"'}]}' > "${FX}/$1.checks"; }
+# shellcheck disable=SC2317,SC2329 # called through check
+lines() { [ "$(wc -l < "$1" | tr -d ' ')" = "$2" ]; }
 
 branch board 'echo more >> board/stories/a.md; echo new > board/stories/b.md'
 check "a diff of board/ paths only is board-only" says true
@@ -137,20 +171,65 @@ branch stacked 'echo more >> board/stories/a.md' "${STACK}"
 check "a board-only PR on a base main does not hold is judged against that base" says true BASE_SHA="${STACK}"
 git -C "${G}" update-ref -d "refs/remotes/origin/main"
 
-# A release: main's tip is the base and its CI is green, unless a case says otherwise.
-echo "${BASE}" > "${FX}/tip"; checks "${BASE}" completed '"success"'
+# A release: main's tip is the base, its CI is green and it has one check run, unless a case says
+# otherwise. ${FX}/tip and ${FX}/seq hold one answer a line, for main's tip and for the base's check
+# runs, read by read; the last line answers every read after it, and a 502 line fails that read.
+echo "${BASE}" > "${FX}/tip"; echo green > "${FX}/seq"; echo 1 > "${FX}/count"
 bump='sed -i.bak "s/1.0.0/1.1.0/" .claude-plugin/plugin.json && rm .claude-plugin/plugin.json.bak && git rm -q board/stories/a.md'
 branch release "${bump}"
-check "a version-only plugin.json diff on a green, current base is fast-path" says true
+# shellcheck disable=SC2317,SC2329 # called through check
+reads() { [ "$1" -le 14 ] && lines "${FX}/gh.log" "$1"; }
+# wait_case <name> <want> <reads> <sleeps> <why> [VAR=value]... — the gate on the checked-out release
+# says board_only=<want> and names <why>, after <reads> gh calls, within the bound of 1 tip read,
+# 2 count reads, 2 x GATE_TRIES (5) head reads and 1 tip re-read, and <sleeps> waits. A verdict ends
+# the gate, so the exact count shows no read came after it.
+wait_case() {
+  local name="$1" want="$2" n="$3" s="$4" why="$5"; shift 5
+  check "${name}: board_only=${want}" says "${want}" "$@"
+  check "${name}: names why (${why})" grep -qF -- "${why}" "${tmp}/log"
+  check "${name}: ${n} gh reads, within 14" reads "${n}"
+  check "${name}: ${s} sleeps" lines "${FX}/sleeps" "${s}"
+}
+# fake <name> <body> — a SWARMDEV_BIN at ${tmp}/<name> that logs each run to ${FX}/runs, then runs <body>.
+fake() { printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n%s\n' "${FX}/runs" "$2" > "${tmp}/$1"; chmod +x "${tmp}/$1"; }
+wait_case "a version-only release on a green, current base" true 6 0 "green commit"
 echo 1111111111111111111111111111111111111111 > "${FX}/tip"
-check "a base behind main runs everything" says false
+wait_case "a base behind main" false 1 0 "is not main's latest commit"
 rm "${FX}/tip"
-check "gh failing to read main's tip runs everything" says false
-echo "${BASE}" > "${FX}/tip"; checks "${BASE}" completed '"failure"'
-check "a base whose CI was red runs everything" says false
-checks "${BASE}" in_progress null
-check "a base whose CI is still running runs everything" says false
-checks "${BASE}" completed '"success"'
+wait_case "gh failing to read main's tip" false 1 0 "gh cannot read main's latest commit"
+echo "${BASE}" > "${FX}/tip"; printf 'pending\ngreen\n' > "${FX}/seq"
+wait_case "pending, then green, with main's tip still the base" true 8 1 "read 1 of 5, the next in 240 s"
+printf '%s\n' "${BASE}" 1111111111111111111111111111111111111111 > "${FX}/tip"
+wait_case "pending, then green, with main's tip moved during the wait" false 8 1 "main moved from"
+printf '%s\n' "${BASE}" 502 > "${FX}/tip"
+wait_case "(b) green after a wait, then the tip re-read fails" false 8 1 "cannot read main's latest commit again"
+echo "${BASE}" > "${FX}/tip"; printf 'pending\nred\n' > "${FX}/seq"
+wait_case "pending, then red" false 7 1 "CI on ${BASE:0:7} is red"
+printf 'pending\n502\n' > "${FX}/seq"
+wait_case "(a) pending, then a gh 502 on the check-runs read" false 6 1 "_ci-gate head exited 3"
+echo pending > "${FX}/seq"
+wait_case "pending on every try" false 13 4 "after 5 reads 240 s apart, the cap"
+wait_case "pending past the wait's time cap" false 5 1 "after the 4 s cap on the wait" \
+  GATE_TRIES=2 GATE_POLL=1 GATE_READ_SECONDS=1 SLEEP_FOR=5
+echo green > "${FX}/seq"
+fake killed 'exit 137'
+wait_case "(c) a SWARMDEV_BIN that exits 137" false 3 0 "_ci-gate head exited 137" SWARMDEV_BIN="${tmp}/killed"
+check "(c) a SWARMDEV_BIN that exits 137: run once" lines "${FX}/runs" 1
+fake hangs "exec '${REAL_SLEEP}' 10"
+wait_case "(d) a read that hangs past GATE_READ_SECONDS" false 3 0 "_ci-gate head took over 1 s" \
+  SWARMDEV_BIN="${tmp}/hangs" GATE_READ_SECONDS=1
+fake deaf "trap '' TERM; exec '${REAL_SLEEP}' 10"
+wait_case "(d) a read that ignores the timeout's TERM" false 3 0 "_ci-gate head exited 137" \
+  SWARMDEV_BIN="${tmp}/deaf" GATE_READ_SECONDS=1
+fake crashes 'echo "panic: boom" >&2; exit 2'
+wait_case "(f) an exit 2 with no verdict line" false 3 0 "exited 2 with no verdict line" SWARMDEV_BIN="${tmp}/crashes"
+echo 81 > "${FX}/count"
+wait_case "(e) a check-run count past GATE_MAX_ITEMS" false 2 0 "has 81 check-runs items, over GATE_MAX_ITEMS (80)"
+echo null > "${FX}/count"
+wait_case "a check-run count that is not a whole number" false 2 0 "'null', is not a whole number"
+echo 1 > "${FX}/count"
+wait_case "(g) a GATE_POLL that is not a whole number" false 0 0 "GATE_POLL is 'abc'" GATE_POLL=abc
+wait_case "(g) a GATE_TRIES above its default" false 0 0 "GATE_TRIES is '6', not a whole number from 1 to 5" GATE_TRIES=6
 branch describe "${bump}"' && sed -i.bak "s/\"d\"/\"e\"/" .claude-plugin/plugin.json && rm .claude-plugin/plugin.json.bak'
 check "a plugin.json diff that also changes description runs everything" says false
 branch semver "echo '{\"name\": \"p\", \"version\": \"1.2\", \"description\": \"d\"}' > .claude-plugin/plugin.json"
@@ -310,30 +389,44 @@ branch board2 'echo more >> board/stories/a.md'
 check "the gate step says board-only for a board-only PR" says true
 # The first release after this gate lands: the base holds it (as ${BASE} holds this checkout's copy), its
 # CI is green, and the PR bumps the version alone.
-echo "${BASE}" > "${FX}/tip"; checks "${BASE}" completed '"success"'
+echo "${BASE}" > "${FX}/tip"; echo green > "${FX}/seq"
 branch release-step "${bump}"
 check "the gate step, this checkout's gate as the base's copy, says fast-path for a version-only release on a green main" says true
 SH="${GATE}"
 
+# without <program> — PATH with each folder that holds <program> replaced by one with links to
+# everything in it but <program>.
+without() {
+  local d s out="" i=0 dirs
+  IFS=: read -r -a dirs <<< "${PATH}"
+  for d in "${dirs[@]}"; do
+    if [[ -n "${d}" && -e "${d}/$1" ]]; then
+      i=$((i + 1)); s="${tmp}/no-$1-${i}"; mkdir -p "${s}"
+      ln -s "${d}"/* "${s}/" 2>/dev/null || true
+      rm -f "${s}/$1"
+      d="${s}"
+    fi
+    out="${out:+${out}:}${d}"
+  done
+  echo "${out}"
+}
 # No SWARMDEV_BIN and no go on PATH: the version-only path cannot read main's CI, so it runs everything,
-# and says why. Each PATH folder holding go is replaced by one with links to everything in it but go.
-NOGO=""; i=0
-IFS=: read -r -a dirs <<< "${PATH}"
-for d in "${dirs[@]}"; do
-  if [[ -n "${d}" && -e "${d}/go" ]]; then
-    i=$((i + 1)); s="${tmp}/nogo${i}"; mkdir -p "${s}"
-    ln -s "${d}"/* "${s}/" 2>/dev/null || true
-    rm -f "${s}/go"
-    d="${s}"
-  fi
-  NOGO="${NOGO:+${NOGO}:}${d}"
-done
+# and says why.
+NOGO="$(without go)"
 # shellcheck disable=SC2317,SC2329 # called through check
 nobin() ( unset SWARMDEV_BIN; PATH="${NOGO}"; says "$@" )
 check "the no-go PATH has no go" [ -z "$(PATH="${NOGO}" command -v go || true)" ]
 git -C "${G}" checkout -q release
 check "a version-only release with no SWARMDEV_BIN and no go runs everything" nobin false
 check "a version-only release with no SWARMDEV_BIN and no go says why" grep -qF 'SWARMDEV_BIN is unset and go is not on PATH' "${tmp}/log"
+# No timeout program on PATH: no read of main's CI could be bounded, so it runs everything, reading nothing.
+NOTIMEOUT="$(without timeout)"
+# shellcheck disable=SC2317,SC2329 # called through check
+untimed() ( PATH="${NOTIMEOUT}"; says "$@" )
+check "the no-timeout PATH has no timeout" [ -z "$(PATH="${NOTIMEOUT}" command -v timeout || true)" ]
+check "a version-only release with no timeout on PATH runs everything" untimed false
+check "a version-only release with no timeout on PATH says why" grep -qF 'no timeout program on PATH' "${tmp}/log"
+check "a version-only release with no timeout on PATH reads no gh" lines "${FX}/gh.log" 0
 
 # Every verdict before the version-only path's last check starts no binary: a SWARMDEV_BIN that logs each
 # run stays unrun on a board-only PR and on a release whose base is behind main.

@@ -1344,7 +1344,9 @@ merged_parent() {
 
 # pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
 # commits (dropped_lines, base_merges_only). In the clone repo_dir names for <owner/repo>'s name, whose
-# origin URL must end in <owner/repo> (compared lower case), it fetches refs/pull/<n>/head and <base>
+# origin URL must end in <owner/repo> (compared lower case), or name the repo GitHub's
+# repos/<owner/repo> answers with (its full_name, read once within BASE_MOVED_WAIT): a repo that moved
+# keeps its old name as a redirect, so a PR URL under the old name is origin's. It fetches refs/pull/<n>/head and <base>
 # into refs of this run's own, refs/swarm/dropped-lines/<n>-<pid>/head and /base. It writes no
 # FETCH_HEAD and, with an empty --refmap, no origin/<base>: two runs share neither, and another fetch
 # cannot move the base read against. The fetched head must be <head>, else it stops naming both. It
@@ -1352,13 +1354,16 @@ merged_parent() {
 # the fetched base commit. Every stop is a die whose line starts `<who>: `.
 pr_fetch() {
   local who="$1" repo="$2" n="$3" head="$4" base="$5" url="https://github.com/$2/pull/$3" src origin own name out got rc=0
-  local fetch="${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}"
+  local fetch="${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" moved
   src="$(repo_dir "${repo#*/}")" || die "${who}: ${src}"
   origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || die "${who}: ${src} has no origin, so it is not ${repo}'s clone"
   # owner/name from the URL's last two parts: https://host/o/r(.git), git@host:o/r(.git) or a path.
   own="${origin%/}"; own="${own%.git}"; name="${own##*/}"; own="${own%/*}"; own="${own##*[/:]}/${name}"
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "${own}")" == "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" ]] \
-    || die "${who}: ${src}'s origin is ${origin} (${own}), not ${repo}"
+  if [[ "$(tr '[:upper:]' '[:lower:]' <<< "${own}")" != "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" ]]; then
+    moved="$(gh_answer merge_gh "${limit}" api "repos/${repo}" --jq .full_name 2>/dev/null)" || moved=""
+    [[ -n "${moved}" && "$(tr '[:upper:]' '[:lower:]' <<< "${moved}")" == "$(tr '[:upper:]' '[:lower:]' <<< "${own}")" ]] \
+      || die "${who}: ${src}'s origin is ${origin} (${own}), not ${repo}"
+  fi
   # shellcheck disable=SC2034 # read by dropped_refs_drop, from an EXIT trap
   DROPPED_DIR="${src}"; DROPPED_REF="refs/swarm/dropped-lines/${n}-$$"
   out="$(within "${fetch}" git -C "${src}" fetch --quiet --no-tags --no-write-fetch-head --refmap= origin \

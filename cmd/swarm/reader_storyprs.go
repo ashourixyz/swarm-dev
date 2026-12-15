@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/storyprs"
 )
@@ -27,7 +29,8 @@ func init() {
 // runs: it prints storyprs.Stories' slugs, one a line, and exits 0, none when no story lists the PR.
 // When a story or its state file cannot be read, or a story is gone on the second list too, it prints
 // no slug and exits 1, so pr_stories' callers fail closed. A story it cannot read says why on stderr,
-// in one line; a gone one says nothing. Any other number of arguments, or a frame with no board,
+// in one line; a gone one says nothing. A URL under a moved repo's old name is origin's when GitHub
+// says so (storyprsRepo). Any other number of arguments, or a frame with no board,
 // exits exitUsage with one line.
 func readerStoryPRsStories(c *call) int {
 	if len(c.args) != 1 {
@@ -37,7 +40,7 @@ func readerStoryPRsStories(c *call) int {
 	if !ok {
 		return exitUsage
 	}
-	slugs, err := storyprs.Stories(r, c.args[0])
+	slugs, err := storyprs.Stories(r, c.args[0], storyprsRepo(c, gh.Host{}, git.Repo{}))
 	if err != nil {
 		readerStoryPRsSay(c, err)
 		return 1
