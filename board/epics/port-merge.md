@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr]
+depends_on: [readers-exit, port-merge-base, port-reconcile, port-release, port-wait-pr, reread-port-merge]
 ---
 
 # merge is Go, on all three routes: a story PR, --board and --release

@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 port: true
-depends_on: [readers-exit, port-story]
+depends_on: [readers-exit, port-story, port-merge]
 needs: the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/codexreview/output.go, internal/codexreview/output_test.go, internal/codexreview/testdata/output/]
 estimate_lines: 170

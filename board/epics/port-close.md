@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-agent-starts]
+depends_on: [readers-exit, port-agent-starts, reread-port-close]
 ---
 
 # Ending an agent is Go: close, tidy and the detached close of an idle pane

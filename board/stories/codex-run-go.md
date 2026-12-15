@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 port: true
-depends_on: [panes-runner-methods, readers-exit, port-story]
+depends_on: [panes-runner-methods, readers-exit, port-story, port-merge]
 needs: panes-runner-methods: the herdr adapter's package comment, which this extends.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/iface/codex.go, internal/adapter/herdr/codex.go, internal/adapter/herdr/codex_test.go, internal/adapter/herdr/herdr.go:package comment]
 estimate_lines: 200

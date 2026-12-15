@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-merge, port-upgrade]
+depends_on: [readers-exit, port-merge, port-upgrade, reread-port-guard]
 ---
 
 # The guard hook is Go behind hooks/merge-guard.sh: every rule it has today, with no bash fast path and no python3

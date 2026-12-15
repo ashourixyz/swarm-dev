@@ -66,6 +66,7 @@ and over), so they say nothing about bash against Go.
    The allow list names each change a stage makes on purpose (the wider holds, the patch gate's
    new cases, the wrapper's lines). Each entry cites its merged story and the exact lines, and the
    user agrees the list at the stage's exit.
+   Overridden for the fixes it names by board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md § 2: a port PR also changes what its allow entry names.
 3. Each rule has one implementation at any time, with three named exceptions (§ Exceptions to one
    implementation).
 4. The lead's machine runs each port from the prerelease ref. Every other machine gets the ports
@@ -260,6 +261,7 @@ The release-ref spike tested each step of this section (§ Before this is agreed
    fail when what it guards is broken.
 2. Then the port PR adds the Go, deletes the bash and Python it replaces, and marks the command
    ported. It changes no file under `tests/` but the ones its story lists.
+   Overridden for the fixes it names by board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md § 2: a port PR that carries a fix also brings the fix's test.
 3. The port PR repeats the command's mutation proofs against the Go, since the tests were only
    shown able to fail against the bash. The brief says where to break.
 4. The port PR corrects every doc line that names a file it deletes.
@@ -321,6 +323,8 @@ Each item is its own `fix: true` story on the Go code, right after its command's
 own test. For the 12 stories, the story's **Done when** is the requirement. The 12 story files
 still say "Python rewrite" and have no `fix:` or `epic:`; the plan rewrites each.
 
+Overridden for the fixes it names by board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md § 2: a fix to code still in bash goes into the PR that ports it, with its own test and an allow entry, not into its own story after the port.
+
 | Command | Folded stories | Deferred on 2026-11-18 |
 |---|---|---|
 | `merge` | [merge-refuse-red-base](../stories/merge-refuse-red-base.md), [protected-hold-grant](../stories/protected-hold-grant.md) | none: `dropped-lines` skipping a story PR's own story file (3 of the 8 v0.31.2 PRs were held by it) is fixed in bash before the freeze, as [dropped-lines-own-story-file](../stories/dropped-lines-own-story-file.md) |
@@ -352,6 +356,8 @@ bash is gone, `main` takes only port stories, their test rewrites, `fix: true` s
 fix-main builds. A fix to a command still in bash lands in bash with its test, and the port
 inherits the test. Nothing in the code enforces the freeze. The lead holds it when it plans, and
 the patch gate refuses a patch that carries anything else.
+
+Overridden by board/hld/2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges.md § 2: a fix to code still in bash lands inside the PR that ports it, and `main` also takes that HLD's new commands, flags and settings.
 
 ### Stages
 

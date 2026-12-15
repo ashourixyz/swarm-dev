@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-agent-starts]
+depends_on: [readers-exit, port-agent-starts, reread-port-tell]
 ---
 
 # Messaging an agent is Go: tell and its queue
