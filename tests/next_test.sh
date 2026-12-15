@@ -1154,6 +1154,35 @@ if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a running swar
 else echo "FAIL a running swarm.sh wait --lead: ${out}"; fails=$((fails + 1)); fi
 rm -rf "${nw_dir}"
 
+# A session the lead file marks superseded: next prints the superseded: line and nothing else, and the
+# lead's next is as it is with no lead file. The rows are in internal/leadfile's package doc's format.
+sp_dir="$(mktemp -d)"
+mkdir -p "${sp_dir}/docs/stories" "${sp_dir}/.swarm/lead"
+echo "# Stories" > "${sp_dir}/docs/stories/README.md"
+( cd "${sp_dir}" && git init -q )
+printf 'claim\tsess-a\t0\t-\t2026-12-13T10:00:00Z\nclaim\tsess-b\t0\t-\t2026-12-13T11:00:00Z\n' > "${sp_dir}/.swarm/lead/leads.tsv"
+SP_LINE="superseded: another lead took over at 2026-12-13T11:00:00Z, exit: end this session"
+sp_run() { out="$(cd "${sp_dir}" && env -u HERDR_ENV -u CLAUDE_PID CLAUDE_CODE_SESSION_ID="$1" bash "${SWARM}" next 2>/dev/null)" || true; }
+sp_run sess-a
+if [[ "${out}" == "${SP_LINE}" ]]; then echo "ok   a superseded session's next prints only the superseded: line"
+else echo "FAIL a superseded session's next: want '${SP_LINE}', got '${out}'"; fails=$((fails + 1)); fi
+sp_run sess-b
+if [[ "${out}" == "done"* ]]; then echo "ok   the lead's next prints its step, not the superseded: line"
+else echo "FAIL the lead's next: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${sp_dir}"
+# commands/swarm.md's step 1 says what the line means, quoting it as next prints it.
+sp_md="$(awk '/^1\. Run `swarm.sh reconcile`/ { on = 1 } /^2\. / { exit } on' "${SWARM%/bin/swarm.sh}/commands/swarm.md" | tr '\n' ' ' | tr -s ' ')"
+# shellcheck disable=SC2016 # the backticks are swarm.md's
+sp_say="$(awk '{ gsub(/\. /, ".\n"); print }' <<< "${sp_md}" | grep '^A `superseded: [^`]*` line in place of ' || true)"
+# shellcheck disable=SC2016 # the backticks are swarm.md's
+sp_quote="$(sed 's/^A `//; s/`.*//; s/<time>/2026-12-13T11:00:00Z/' <<< "${sp_say}")"
+sp_miss=""
+for want in "ScheduleWakeup with \`stop\`" "CronDelete" "start no agent" "no \`swarm.sh wait --lead\`" "run nothing else" "end the turn"; do
+  [[ "${sp_say}" == *"${want}"* ]] || sp_miss="${sp_miss} '${want}'"
+done
+if [[ "${sp_quote}" == "${SP_LINE}" && -z "${sp_miss}" ]]; then echo "ok   commands/swarm.md step 1 says a superseded: line ends the loop and the turn"
+else echo "FAIL commands/swarm.md step 1's superseded: sentence: quote '${sp_quote}', missing:${sp_miss}: '${sp_say}'"; fails=$((fails + 1)); fi
+
 # Every step recorded above has an arm in commands/swarm.md: an arm line that starts
 # '   - `<step>' followed by a space or a backtick. A step with none is one the lead's loop cannot act on.
 # The one-off cases that keep only next's why line, or its stdout with its exit status, record nothing.

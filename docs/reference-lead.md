@@ -153,6 +153,14 @@ After them, `next` prints what it printed before, in the same order.
 A front read that fails is a `warning:` line on stderr, and `next` goes on without its front lines.
 With no swarm binary to run, `next` prints no front lines and no warning, as `unblock` goes on without `_unblock-scan`.
 The front lines are worked out before `next` starts conductors for ready work, so a `conduct <epic>` line can name a conductor the same run's `started:` line then starts.
+
+In a session that the lead file (`.swarm/lead/leads.tsv`) marks superseded, `next` prints only `superseded: another lead took over at <time>, exit: end this session` and exits 0.
+`<time>` is when the row that superseded it was written, in UTC.
+It prints no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
+A session is its `CLAUDE_CODE_SESSION_ID` and its `CLAUDE_PID` with that process's start: an id the file marks superseded is still the lead when its `CLAUDE_PID` and start are the current lead row's, as after a `/clear`.
+`next` reads ps for that only when the id is marked, so with no id, no lead file or an id not marked it starts no process and prints what it printed before.
+A lead file that cannot be read gives one `warning:` line on stderr, and `next` goes on as before.
+`next` never writes the lead file, and `swarm.sh _step` never prints the line, since its kept step is the same for every session.
 Inside herdr, after any step, `next` also starts the conductor of an active epic, or of the backlog, that has a story in review a review agent has still to act on and no conductor running.
 Only a conductor starts that review agent, so without the start the PR would wait with nobody to review or merge it.
 A story in review counts when it has one PR and is `kept:` unreviewed, or when its review agent merges it next (`merge = agent` or an HLD `merge` grant) and it neither costs money nor waits on the user's merge.

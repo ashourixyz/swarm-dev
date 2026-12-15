@@ -63,6 +63,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | a staged epic (`staged epic: <slug>, stage v<T>, after v<P>`) | nothing: once the base has a tag at or above `v<P>`, the lead sets it active in a board PR, which you merge unless `merge = agent` or the HLD grants `merge`. Leave that PR unmerged to say not yet. To take an epic out of its stage, drop its `stage:` or `hld:` |
 | proposed stories | approve them, or say what to change |
 | a `lead` story | say go, and do its **You:** steps |
+| `superseded: another lead took over at <time>, exit: end this session` | end that session: another session leads the board, and this one started nothing |
 | a PR waiting for you | merge it, ask the lead to, or close it to send the story back; one under an HLD that grants `merge` the lead lands itself |
 | a PR waiting for its review agent in an epic with no conductor | nothing: `swarm.sh next` starts that epic's conductor after any step, and prints `started: <conductor> (swarm.sh conduct <epic>)`; the conductor then starts the review agent |
 | a retro before a minor release (`retro v<x.y.z>`) | do the `retro-v<x-y-z>` lead story's **You:** steps with the lead: pick the version, decide what becomes of each item `swarm.sh retro` lists, and land `retros/v<version>.md` by board PR. Then `next` offers `release v<version>` |
