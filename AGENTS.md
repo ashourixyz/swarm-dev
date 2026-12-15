@@ -346,6 +346,7 @@ The job has no push trigger, so main's CI after a merge does not wait for it.
 A stage's exit runs the workflow by hand; with `stage` and `from` left empty it reads both from `scripts/stage-from.txt` (`<n> <tag>`, the tag stable is on), and a typed value wins.
 Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
 It skips each entry whose file the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
+Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
 
 Development rules for anyone, agent or person, working in this repository:
 

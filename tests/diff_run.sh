@@ -7,6 +7,7 @@
 #   bash tests/diff_run.sh [those options] [--stage <n>] [--only <slug>] [--draft] <tree-a> <tree-b> [fixture...]
 #   bash tests/diff_run.sh [those options] [--times <n>] <tree-a> <tree-b> [fixture...]
 #   bash tests/diff_run.sh [those options] --base [--branch <ref>]... [--draft] <tree-a> <tree-b> [fixture...]
+#   bash tests/diff_run.sh [those options] --stage <n> --moved [--draft] <tree-a> <tree-b> [fixture...]
 #
 #   --bound <s>        how long a run waits, once its command has exited, for the processes it left in
 #                      its group (default 10); one still alive then is red, by its argv, and is killed
@@ -25,6 +26,8 @@
 #                      and so is the compare of a fixture whose command <tree-a> lacks (below)
 #   --only <slug>      apply that one story's entry alone (from any stage, or up to --stage's), to
 #                      check it against the story's own merge commit
+#   --moved            with --stage alone (--base and --only refuse it): pass a step's read calls that
+#                      moved onto b's foreground, with a moved: line (tests/diff_allow.py says when)
 #   --base             tree-a is a PR's base and tree-b its head: apply only the entries of the stories
 #                      --branch names (from any stage), so a PR passes with its own entry and no other's,
 #                      but a stacked PR's unmerged parents' (scripts/diff-run-branches.sh names them)
@@ -199,7 +202,7 @@ TIMEOUT=300
 MAX_PROCS=200
 TIMES=1
 KEEP=""
-STAGE="" ONLY="" DRAFT=""
+STAGE="" ONLY="" DRAFT="" MOVED=""
 BASE="" BRANCHES=()
 STREAMS="stdout stderr exit files calls:fg"
 PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_SLEEP_SCALE SWARM_FORBID_PROJECT"
@@ -211,7 +214,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=tests/swarm_commands.sh
 source "${HERE}/swarm_commands.sh"
 
-usage() { sed -n '6,36p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '6,39p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "diff_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -226,6 +229,7 @@ while [[ $# -gt 0 ]]; do
     --base) BASE=1; shift ;;
     --branch) [[ -n "${2-}" ]] || bad "--branch takes a branch name"; BRANCHES+=("$2"); shift 2 ;;
     --draft) DRAFT=1; shift ;;
+    --moved) MOVED=1; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
     -*) bad "unknown option $1" ;;
@@ -281,8 +285,11 @@ if [[ -n "${BASE}" ]]; then
     else echo "--base: ${b} is no story/<slug> branch, so it names no entry"; fi
   done
 elif [[ ${#BRANCHES[@]} -gt 0 ]]; then bad "--branch goes with --base"; fi
+# A moved call passes a stage run's compare alone: a PR's run (--base) and one entry's (--only) stay exact.
+[[ -z "${MOVED}" || ( -n "${STAGE}" && -z "${ONLY}${BASE}" ) ]] || bad "--moved goes with --stage alone, never --base or --only: a moved call passes a stage run, not a PR's"
 [[ ${#allow[@]} -eq 0 ]] || python3 "${HERE}/diff_allow.py" check "${ALLOW_DIR}" "${allow[@]}" > /dev/null || exit 2
 [[ -z "${DRAFT}" ]] || allow+=(--draft)
+[[ -z "${MOVED}" ]] || allow+=(--moved)
 # A stage run starts from a tag that may hold some of the entries: their changes are in a already.
 [[ -z "${STAGE}" || -n "${ONLY}" ]] || allow+=(--tree-a "${TREE_A}")
 # A stage run's tag may lack a command a fixture runs, too (the missing-command skip, above).

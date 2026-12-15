@@ -10,7 +10,8 @@
 # with no origin/<branch> fails the step with a line naming it, and checks nothing out. (4) speed's
 # run by hand still times the ref it names. (5) diff-run's stage run by hand: a from input that is no
 # tag name fails the step with a line naming it, and checks nothing out; a tag name checks that tag
-# out as tree a. Both inputs left empty read scripts/stage-from.txt.
+# out as tree a, and diff_run.sh gets --stage <n> --moved. Both inputs left empty read
+# scripts/stage-from.txt.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -153,8 +154,8 @@ elif [[ -e "${ROOT}/rt/tag" ]]; then bad "diff-run.yml: a from that is no tag na
 else ok "diff-run.yml: a from that is no tag name fails the step, naming it, and checks nothing out"; fi
 if ! dryrun diff-run.yml diff-run-repeat workflow_dispatch "$(stage_ctx v1.2.3)"; then bad "diff-run.yml: a stage run starts from the from tag" "the step failed"
 elif [[ "$(git -C "${ROOT}/rt/tag" rev-parse HEAD 2> /dev/null)" != "${A}" ]]; then bad "diff-run.yml: a stage run starts from the from tag" "tree a is not v1.2.3 at ${A}"
-elif ! grep -qF "diff_run --stage 2 ${ROOT}/rt/tag" "${ROOT}/out"; then bad "diff-run.yml: a stage run starts from the from tag" "diff_run.sh was not given --stage 2 and that tree"
-else ok "diff-run.yml: a stage run checks the from tag out as tree a"; fi
+elif ! grep -qF "diff_run --stage 2 --moved ${ROOT}/rt/tag" "${ROOT}/out"; then bad "diff-run.yml: a stage run starts from the from tag" "diff_run.sh was not given --stage 2 --moved and that tree"
+else ok "diff-run.yml: a stage run checks the from tag out as tree a and passes --moved"; fi
 # Both inputs left empty: scripts/stage-from.txt's stage and tag are used, and the log names them.
 git -C "${CO}" tag v0.47.2 "${A}"
 FILE_STAGE="$(cut -d' ' -f1 "${REPO}/scripts/stage-from.txt")"; FILE_FROM="$(cut -d' ' -f2 "${REPO}/scripts/stage-from.txt")"
@@ -162,7 +163,7 @@ git -C "${CO}" tag "${FILE_FROM}" "${A}" 2> /dev/null || true
 empty_ctx='{"inputs.stage": "", "inputs.from": ""}'
 if ! dryrun diff-run.yml diff-run-repeat workflow_dispatch "${empty_ctx}"; then bad "diff-run.yml: empty inputs read scripts/stage-from.txt" "the step failed"
 elif ! grep -qF "diff-run: stage ${FILE_STAGE} from ${FILE_FROM}" "${ROOT}/out"; then bad "diff-run.yml: empty inputs read scripts/stage-from.txt" "the log does not name the file's stage and tag"
-elif ! grep -qF "diff_run --stage ${FILE_STAGE} ${ROOT}/rt/tag" "${ROOT}/out"; then bad "diff-run.yml: empty inputs read scripts/stage-from.txt" "diff_run.sh was not given the file's stage"
+elif ! grep -qF "diff_run --stage ${FILE_STAGE} --moved ${ROOT}/rt/tag" "${ROOT}/out"; then bad "diff-run.yml: empty inputs read scripts/stage-from.txt" "diff_run.sh was not given the file's stage and --moved"
 else ok "diff-run.yml: a stage run with empty inputs reads scripts/stage-from.txt"; fi
 
 [[ "${fails}" -eq 0 ]] || { echo "${fails} failed"; exit 1; }
