@@ -1498,6 +1498,7 @@ List the panes that have nothing left to read and the worktrees that have nothin
 With `--yes`, close those panes and remove those worktrees.
 The panes are the empty ones, where a start failed, and those of retired agents.
 It also closes a builder's, review agent's or epic conductor's pane once herdr has the agent done or idle and its story or epic is off origin's board (as the clone last fetched it), listing it as `close <name> (done; its story left the board)`, but keeps and names one whose worktree holds uncommitted or unpushed work.
+It closes such a pane only when the agent's session log shows its turn ended with every live background task a `swarm.sh wait`, `watch` or `wait-pr`, and keeps and names one with a live background `swarm.sh merge`, any other live background task, a turn under way, or a session log it cannot read.
 The worktrees are the project repo's, under `<repo>-wt/`.
 A worktree is removed only when all of these hold:
 

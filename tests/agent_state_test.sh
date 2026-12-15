@@ -138,7 +138,9 @@ check "a pane herdr could not close (w:4) writes no pane-closed line, and stays 
 
 # --- tidy, then tidy --yes, over done agents whose story or epic left origin's board. origin is a bare
 # repo whose board holds story on-board and epic live-epic. Builder gone (w:21) and its review agent
-# (w:22) run in proj-wt/gone, pushed and clean; conductor w:23 is in tab old-epic. All three close.
+# (w:22) run in proj-wt/gone, pushed and clean; conductor w:23 is in tab old-epic. Each session log,
+# under CLAUDE_CONFIG_DIR in the test root, shows its turn ended with only a swarm.sh watch live: the
+# builders' sessions are agents.tsv's, the conductor's is the one herdr names. All three close.
 # Builder unpushed (w:24) has a commit origin lacks, so it is kept and named. on-board's builder (w:25),
 # live-epic's conductor (w:26) and the backlog conductor (w:27) are not listed at all. If tidy stopped
 # reading origin's board, w:25 and w:26 would be listed; if it stopped checking the worktree, w:24 would
@@ -162,11 +164,23 @@ echo "w:23 conductor" > "${p}/.swarm/state/old-epic"
 echo "w:26 conductor" > "${p}/.swarm/state/live-epic"
 backlog="$(cd "${p}" && env -u SWARM_PROJECT bash "${SWARM}" _conductor backlog)"
 echo "w:27 conductor" > "${p}/.swarm/state/${backlog}"
-done_agent() { printf '{"pane_id":"%s","agent_status":"done","cwd":"%s"}' "$1" "$2"; }
-echo "{\"result\":{\"agents\":[$(done_agent w:21 "${q}/proj-wt/gone"),$(done_agent w:22 "${q}/proj-wt/gone"),$(done_agent w:23 "${p}"),$(done_agent w:24 "${q}/proj-wt/unpushed"),$(done_agent w:25 "${q}/proj-wt/on-board"),$(done_agent w:26 "${p}"),$(done_agent w:27 "${p}")]}}" > "${iso}/agents.json"
+# done_agent <pane> <cwd> [session] — one done agent of herdr's list, naming the session when given.
+done_agent() {
+  local s=""
+  [[ -z "${3:-}" ]] || s=",\"agent_session\":{\"value\":\"$3\"}"
+  printf '{"pane_id":"%s","agent_status":"done","cwd":"%s"%s}' "$1" "$2" "${s}"
+}
+mkdir -p "${q}/claude/projects/p"
+for s in gone review-gone conductor; do
+  printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"swarm.sh watch","run_in_background":true}}]}}' \
+    '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"backgroundTaskId":"b1"}}' \
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}' > "${q}/claude/projects/p/sess-${s}.jsonl"
+done
+printf '2026-10-01\tcode\t%s\tclaude\topus\thigh\tsess-%s\n' gone gone review-gone review-gone > "${p}/.swarm/agents.tsv"
+echo "{\"result\":{\"agents\":[$(done_agent w:21 "${q}/proj-wt/gone"),$(done_agent w:22 "${q}/proj-wt/gone"),$(done_agent w:23 "${p}" sess-conductor),$(done_agent w:24 "${q}/proj-wt/unpushed"),$(done_agent w:25 "${q}/proj-wt/on-board"),$(done_agent w:26 "${p}"),$(done_agent w:27 "${p}")]}}" > "${iso}/agents.json"
 echo '{"result":{"panes":[{"pane_id":"w:21"},{"pane_id":"w:22"},{"pane_id":"w:23"},{"pane_id":"w:24"},{"pane_id":"w:25"},{"pane_id":"w:26"},{"pane_id":"w:27"}]}}' > "${iso}/panes.json"
 printf '#!/bin/sh\nexit 1\n' > "${iso}/bin/gh"; chmod +x "${iso}/bin/gh"
-run_tidy() { (cd "${p}" && env -u SWARM_PROJECT GIT_CONFIG_GLOBAL="${q}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:0 PATH="${iso}/bin:${PATH}" bash "${SWARM}" tidy "$@" 2>&1) || true; }
+run_tidy() { (cd "${p}" && env -u SWARM_PROJECT -u CLAUDE_PROJECTS_DIR CLAUDE_CONFIG_DIR="${q}/claude" GIT_CONFIG_GLOBAL="${q}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:0 PATH="${iso}/bin:${PATH}" bash "${SWARM}" tidy "$@" 2>&1) || true; }
 # A pane line ends with its [<tab> <pane>]; tidy_worktrees' own keep lines do not.
 listed="$(run_tidy | grep -E ' \[[^ ]+ w:[0-9]+\]$' || true)"
 want="  close gone (done; its story left the board)  [epic-a w:21]
