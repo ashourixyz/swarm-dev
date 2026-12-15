@@ -138,17 +138,20 @@ A symbolic link cannot be changed by a hunk.
 
 ## The stage run
 
-When a stage exits, the lead runs the `diff-run` workflow by hand with two inputs:
+When a stage exits, the lead runs the `diff-run` workflow by hand with two inputs, each optional:
 
 - `stage`: the stage number `<n>`, so `stage-1/` through `stage-<n>/` apply.
 - `from`: the tag tree a starts from, such as `v0.45.0`, the tag `stable` is on (`git ls-remote origin stable`).
-  It defaults to `v0.31.2`.
   A value that is not a tag name, `v<x>.<y>.<z>`, fails the job with a line naming it.
+
+An input left empty is read from `scripts/stage-from.txt`, one line `<n> <tag>` such as `3 v0.47.2`, through `scripts/stage-from.sh`.
+A typed input wins, so the lead can run from `prerelease`'s tag before the file is bumped.
+The lead bumps the file when `stable` moves.
 
 The job runs this, with the tag checked out as tree a:
 
 ```bash
-bash tests/diff_run.sh --stage <n> <tag-tree> <new-tree>
+bash tests/diff_run.sh --stage <n> --moved <tag-tree> <new-tree>
 ```
 
 An entry whose PR merged before the tag is a change the tag's output already has.
@@ -169,6 +172,24 @@ A skipped fixture prints none of its runs' lines and is never red, while a fixtu
 The run names the skipped fixtures on one line, `skipped (no such command in tree a): <fixture> <fixture> ...`, or `skipped (no such command in tree a): none`.
 When either tree's command list cannot be read, the run stops with exit 2 before any fixture runs.
 `--only` and `--base` skip nothing.
+
+### Moved calls
+
+`--moved` passes a read call that a background step made on the tag and the foreground makes on the new tree, as `gh pr list` moved in #1933.
+A step the tag has and the new tree lacks passes when every call in it is a read and its calls are one unbroken run, in order, on the new tree's `calls:fg`.
+Taking each passed run out of the new tree's `calls:fg` must then leave the tag's `calls:fg`.
+Each pass prints `moved: <fixture> calls:[<argv>] <first call> -> calls:fg (<n> calls)` in the summary.
+The read list is in `tests/diff_allow.py`'s header: `gh pr list`, `view` and `checks`, `gh repo view`, herdr's list and read calls, and a `gh api` call with no write flag.
+These stay red:
+
+- a call off the read list, such as `gh pr merge`, or a moved read with a call off the list before it on `calls:fg`;
+- a run split by another call, reordered, with an extra or a dropped call, or kept in a step of the same label on the new tree;
+- a call moved from the tag's foreground into a step;
+- a change in `stdout`, `stderr`, `exit` or a file.
+
+Each step the tag has and the new tree lacks that does not pass prints a `not moved:` line saying why.
+
+Only the stage run takes it: `--base` and `--only` refuse `--moved` with exit 2, so a PR's own run stays exact.
 
 ## On each PR
 

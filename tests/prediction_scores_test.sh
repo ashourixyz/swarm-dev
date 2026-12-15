@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # prediction_scores_test.sh — flow's predictions section over `swarm.sh dataset`'s output on
 # dataset_test.sh's fixture (its setup, every line before `fails=0`, sourced), plus one line kept from
-# a last run, planned by sonnet. The fixture's six stories, all planned by opus:
+# a last run, planned by sonnet. The fixture's seven stories, all planned by opus:
 #   easy-easy  easy, was easy         est 30,  diff 10   (off by 20)
 #   easy-hard  easy, was not          est 40,  diff 120  (80)
 #   escalated  not easy, was not      est 200, diff 30   (170)
 #   rebased    easy, was easy         est 20,  diff 10   (10)
 #   retried    easy, was not          est 10,  diff 7    (3)
 #   early      easy, was_easy null    est 5,   diff null (in neither score)
+#   archived   easy, was_easy null    no est,  diff null (in neither score), its PR from outcomes' list
 #   by-sonnet  not easy, was easy     est 50,  diff 80   (30), merged 2026-08-03, in epic e2 (the rest e1)
 # So opus: precision 2 of 4, recall 2 of 2, errors 3 10 20 80 170 (median 20, mean 56.6); with
 # --since 2026-09-03, easy-easy and by-sonnet drop out; --epic keeps its epic's stories alone; a window
@@ -37,18 +38,18 @@ swarm() { # <command> [args...] — swarm.sh in the fixture's project, with its 
   (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT CLAUDE_PROJECTS_DIR="${dir}/projects" SWARM_FLOW_SECTIONS=predictions \
     PATH="${dir}/bin:${PATH}" bash "${SWARM}" "$@" 2>/dev/null)
 }
-check "dataset writes the fixture's six stories and keeps the sonnet line" "$(swarm dataset | tail -1)" \
-  "wrote 9 stories to $(cd "${P}" && pwd -P)/.swarm/dataset.jsonl (3 kept from the last run)"
+check "dataset writes the fixture's seven stories and keeps the sonnet line" "$(swarm dataset | tail -1)" \
+  "wrote 10 stories to $(cd "${P}" && pwd -P)/.swarm/dataset.jsonl (3 kept from the last run)"
 echo 'not JSON' >> "${P}/.swarm/dataset.jsonl"
-SKIPPED=$'\n3 of 10 lines in .swarm/dataset.jsonl left out: not JSON, or no inputs and results'
-OPUS=$'\nopus\t6\t2/4 50%\t2/2 100%\t5\t20\t57'
+SKIPPED=$'\n3 of 11 lines in .swarm/dataset.jsonl left out: not JSON, or no inputs and results'
+OPUS=$'\nopus\t7\t2/4 50%\t2/2 100%\t5\t20\t57'
 H=$'## predictions\nplanner_model\tstories\teasy_precision\teasy_recall\testimated\test_err_median\test_err_mean'
 check "per planner model, then all: easy's precision and recall against was_easy, and the size-estimate error" "$(swarm flow)" \
-  "${H}${OPUS}"$'\nsonnet\t1\t-\t0/1 0%\t1\t30\t30\nall\t7\t2/4 50%\t2/3 67%\t6\t25\t52'"${SKIPPED}"
+  "${H}${OPUS}"$'\nsonnet\t1\t-\t0/1 0%\t1\t30\t30\nall\t8\t2/4 50%\t2/3 67%\t6\t25\t52'"${SKIPPED}"
 check "--since leaves out the stories merged before it" "$(swarm flow --since 2026-09-03)" \
-  "${H}"$'\nopus\t5\t1/3 33%\t1/1 100%\t4\t45\t66\nall\t5\t1/3 33%\t1/1 100%\t4\t45\t66'"${SKIPPED}"
-check "--epic e1 scores the six stories whose text says epic: e1" "$(swarm flow --epic e1)" \
-  "${H}${OPUS}"$'\nall\t6\t2/4 50%\t2/2 100%\t5\t20\t57'"${SKIPPED}"
+  "${H}"$'\nopus\t6\t1/3 33%\t1/1 100%\t4\t45\t66\nall\t6\t1/3 33%\t1/1 100%\t4\t45\t66'"${SKIPPED}"
+check "--epic e1 scores the seven stories whose text says epic: e1" "$(swarm flow --epic e1)" \
+  "${H}${OPUS}"$'\nall\t7\t2/4 50%\t2/2 100%\t5\t20\t57'"${SKIPPED}"
 check "--epic e2 scores by-sonnet alone" "$(swarm flow --epic e2)" \
   "${H}"$'\nsonnet\t1\t-\t0/1 0%\t1\t30\t30\nall\t1\t-\t0/1 0%\t1\t30\t30'"${SKIPPED}"
 check "a window with no story says so, with no table" "$(swarm flow --since 2030-01-01)" \

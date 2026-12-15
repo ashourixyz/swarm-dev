@@ -242,6 +242,9 @@ Each heads pass also reads the review threads of each item whose heads are green
 An item whose PR has a review bot's thread unresolved is held for it, whatever else holds it: `merge: <slug> <PR URL>... (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, naming each open thread.
 A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names, and a thread a person opened holds nothing.
 A read of the threads that fails makes the item unread, as a failed read of its CI does ([reference-building.md](reference-building.md#building), § Review bots' threads).
+A green item's `merge:` line that the seen file does not hold yet has its PRs' threads read again just before it prints, one GraphQL read a PR, as a bot can post after the heads pass read them.
+That read holds the line for an open thread as above, and for a read that fails: `merge: <slug> <PR URL>... (held: review-bot threads not read for <PR URL>: <why>; exit: read its review-bot threads with swarm.sh _review-threads <PR URL> and have each open one fixed or answered, then resolved)`.
+While that read holds the line, each poll reads the threads again, until they read clear and the plain line prints, or a heads pass's own read holds the item.
 It also prints `next`'s `idle:` lines: for blocked stories (`idle: <story> waits on <dep> but shares
 no touches part with it and needs nothing from it`) and for ready stories with no build (`idle: <story>
 is ready with no build, exit: <exit>`), and the epic lines (`idle: epic <epic> can start, ...` and
@@ -259,7 +262,7 @@ The `waits on` line comes only when dropping the dependencies it names would lea
 The lines include the order-only epic line, `idle: epic <epic> waits on epic <dep> for order only: <n> stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and those stories' depends_on in a board PR`, which goes once `<dep>` is done or no longer in the epic's `depends_on` ([reference-building.md](reference-building.md#building) gives its rule).
 The PR heads are read with gh only on a run's first read and then at most once every 5 minutes
 (`SWARM_LEAD_HEADS_EVERY`, 300 seconds). Each of those reads writes every review item's result to
-`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own; a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
+`.swarm/lead/heads`, the open story PRs to `.swarm/lead/prs` and each base's CI to `.swarm/lead/bases` (both below). The polls in between read only those files and make no gh call of their own but a new green `merge:` line's threads read (above); a due tick of the drive (below) reads gh in its reconcile and stalls. A PR in review
 therefore wakes the lead up to 5 minutes after its head turns green.
 Green there is what `swarm.sh wait-pr` waits for: every check is green, and so is each workflow that a `pull_request` into the base runs for the PR's files, so a head where such a workflow has no run yet is not green and wakes no one.
 Reading one head's CI there, with all its gh reads, is cut off after 30 seconds (`SWARM_LEAD_PRS_WAIT`), so a read that hangs cannot stall the poll; a head whose read was cut off or failed counts as unread, never red.
@@ -1166,12 +1169,16 @@ The rule is in [reference-merging.md § Releases](reference-merging.md#releases)
 **`status` names each agent still on an older plugin.**
 herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
 Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
-An agent's version is the one on the last line written from its pane.
+An agent's version is the one on the last line `swarm.sh` wrote from its pane.
 A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+A line a hook wrote from the pane does not count either: the merge guard's `incident` (target `-`, outcome `merge-blocked:` or `guard-blocked:`) and the Stop hook's `lead-stop`.
+With two swarm-dev installs enabled, the other install's hooks write those lines with their own version.
 For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
-An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+An agent with no `swarm.sh` line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
 A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
 So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When an agent's last hook line is on another version than its last `swarm.sh` line, `status` prints one line for each such pair of versions after the old version lines: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be enabled (claude plugin list)`.
+It suggests no upgrade, which cannot fix it.
 When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
 On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
 
@@ -1603,6 +1610,7 @@ A PR `swarm.sh merge` held for a protected path is `merge: <slug> <PR URL> (held
 One held because its merge of the base dropped base lines is `merge: <slug> <PR URL> (held: dropped base lines: <n>, first <file>: <text>; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)`.
 One whose check could not run is `merge: <slug> <PR URL> (held: dropped base lines unchecked: <why>; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)`.
 One with a review bot's thread still unresolved is `merge: <slug> <PR URL> (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, whatever else holds it.
+One whose threads could not be read just before it printed is `merge: <slug> <PR URL> (held: review-bot threads not read for <PR URL>: <why>; exit: read its review-bot threads with swarm.sh _review-threads <PR URL> and have each open one fixed or answered, then resolved)`.
 Every other exit but a KILL or a failure before the run starts prints one line too: `timeout:` at its timeout (exit 1), `replaced:` when a newer run stopped it (exit 143), and `wait-failed: exit <rc>` on an error, with that exit code ([§ The lead](reference-lead.md#the-lead)).
 `wait --lead 0` prints nothing when nothing is new.
 Each poll first runs a tick of the drive, unless `SWARM_LEAD_DRIVE` is `off` ([§ The lead](reference-lead.md#the-lead)).

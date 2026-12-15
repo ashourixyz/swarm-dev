@@ -186,6 +186,7 @@ Moving work:
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
 - `swarm.sh hold --lead <slug> <why>`: keep a story out of every conductor's start and every step-up until `swarm.sh hold --release <slug>`; a close of its builder then counts no attempt.
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
+- `swarm.sh stable [--after] <tag>`: check a release tag and print the three commands that move `stable` to it, running none; `--after` checks the move ([reference-merging.md](docs/reference-merging.md#commands)).
 
 Records:
 
@@ -342,9 +343,10 @@ So a port PR passes only with no difference, and a PR that changes output on pur
 `scripts/allow/README.md` gives the entry format, and `--draft` prints the hunks to start from.
 The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and the workflow runs the `--base` run as four shard jobs, the ten-run step in its own job, and a final job named `diff-run` that fails when any of them did.
 The job has no push trigger, so main's CI after a merge does not wait for it.
-A stage's exit runs the workflow by hand with `stage=<n>` and `from=<tag>`, the tag stable is on; `from` defaults to `v0.31.2`.
+A stage's exit runs the workflow by hand; with `stage` and `from` left empty it reads both from `scripts/stage-from.txt` (`<n> <tag>`, the tag stable is on), and a typed value wins.
 Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
 It skips each entry whose file the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
+Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
 
 Development rules for anyone, agent or person, working in this repository:
 

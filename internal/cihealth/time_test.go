@@ -17,6 +17,8 @@ import (
 // timeFile holds the cases, each with what flow_ci_health.py's own functions, and main's own lines
 // from the health row through the CI time table, gave on each pass, recorded once by python3 (the
 // version it names) under the TZ it names, over the same scripted gh and cache.
+// Since the recording, each commits record a run writes keeps its committer date too, and its
+// records were given it by hand: "committer": {"date": null}, as no scripted answer has one.
 const timeFile = "testdata/time.json"
 
 // timeZone is the TZ the recording was made under, which a naive time's seconds depend on.
