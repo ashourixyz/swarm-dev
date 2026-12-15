@@ -51,6 +51,7 @@ HLD goals 13 to 17. A PR that adds a fixture runs it against the stage's `from` 
 - v0.48.0 needs board/retros/v0.48.0.md; the last retro file is v0.47.0.md. The humanizer pass runs over the changed prose. No story PR bumps the version.
 - It carries `stage: v0.48.0`.
 - About 12 stories, so /plan-epic may split it into child epics (docs/reference-planning.md:181-183). The natural cut is the stage run (goals 13 and 14), which takes effect on merge, and the release work (goals 15 to 17).
+- Its plan put its from-tag story, fixture-tag-run, in place of `stages-and-releases` in the six group-1 gates' depends_on (reread-port-wait-pr, reread-port-agent-starts, reread-port-release, reread-port-wait-agent, reread-port-board-writers and reread-port-board-pr). No story of this epic waits on a port story, and a board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs).
 
 **Areas:** tests/diff_run.sh, tests/diff_allow.py, .github/workflows, scripts, cmd/swarm, bin/ported, internal/next, commands/swarm.md, templates/docs, board/stories, board/epics, AGENTS.md, README.md, docs
 

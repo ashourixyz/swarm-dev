@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit]
+depends_on: [readers-exit, reread-port-board-pr]
 ---
 
 # board-pr and init are Go

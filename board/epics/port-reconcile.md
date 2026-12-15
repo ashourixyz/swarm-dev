@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-tell]
+depends_on: [readers-exit, port-tell, reread-port-reconcile]
 ---
 
 # What follows a merge is Go: review, reconcile, the notes to conductors, and fix-main's writer
