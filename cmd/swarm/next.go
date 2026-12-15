@@ -751,6 +751,15 @@ func (w *nextWire) ready() next.ReadyDeps {
 	}
 }
 
+// nextReadyUnheld is board_ready --started less each story under the lead's hold (nextFrontHeld), the
+// lines conduct_ready starts conductors for: no conductor starts a held story, so an epic whose ready
+// stories are all held gets none.
+func (w *nextWire) nextReadyUnheld() ([]string, error) {
+	r := w.ready()
+	r.Held = w.c.nextFrontHeld()
+	return r.BoardReady(next.ReadyStarted)
+}
+
 // holds is the hold rules over the snapshot.
 func (w *nextWire) holds() next.HoldsDeps {
 	r := w.ready()
@@ -902,7 +911,7 @@ func (w *nextWire) conduct() next.ConductDeps {
 		StopKind:      w.stop,
 		ConductorName: w.conductorName,
 		ConductEpic:   w.conductEpic,
-		BoardReady:    func() ([]string, error) { return r.BoardReady(next.ReadyStarted) },
+		BoardReady:    w.nextReadyUnheld,
 		ReviewStories: w.reviewStories,
 		OneOffStarted: r.OneOffStarted,
 		MergeRuleStop: w.mergeRuleStop,

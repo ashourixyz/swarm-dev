@@ -245,7 +245,9 @@ branch. The exit is `swarm.sh tell <conductor> note <file>` while the story's co
 epic's, or the backlog's for a story with no epic). It runs from an ok `conduct` line until a close
 of its agent or a `report` line, and not while its report file is there (`conduct` removes the last
 one before it starts). With none running the exit is
-`swarm.sh story --strict <slug>`, which refuses a clash with a builder herdr lists. The check reads the board, its state, events.tsv and
+`swarm.sh story --strict <slug>`, which refuses a clash with a builder herdr lists.
+A story under the lead's hold (`swarm.sh hold --lead`) gets no line, since no conductor starts it.
+The check reads the board, its state, events.tsv and
 one git read of the `story/*` branches per checkout that has a story that would get the line, with no
 gh or herdr call. A git read that takes more than 5 seconds counts every branch as there and ends git
 reads for that run, so the check stays quiet and waits on git at most once.

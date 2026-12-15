@@ -94,7 +94,7 @@ var idleReadies = []string{"unblock", "reset", "reset:held", "reconcile", "close
 // depends_on for order only (epicOrder), `idle: epic <epic> waits on epic <dep> for order only: <n>
 // stories share no touches part with it and need nothing from it, exit: drop <dep> from the epic's and
 // those stories' depends_on in a board PR`. Then a line for each ready story that next would
-// build (an agent's kind, no held_by:, no epic: or an active one) with no build started, ready for
+// build (an agent's kind, no held_by:, no lead hold, no epic: or an active one) with no build started, ready for
 // QueueMinutes or more, that clashes by part with no running build (a story in review or one whose
 // build started, unless one of the two waits on the other) and has no story/<slug> branch. Its exit
 // is a note to its epic's conductor while one runs, or that conductor's restart while a note in its
@@ -475,7 +475,7 @@ func (r *idleRead) ready() ([]string, error) {
 	var out []string
 	for _, slug := range r.slugs {
 		fm := r.fms[slug]
-		if fm["status"] != idleReady || !r.kinds[fm["kind"]] || fm["held_by"] != "" || r.started(slug, fm) {
+		if fm["status"] != idleReady || !r.kinds[fm["kind"]] || fm["held_by"] != "" || r.held[slug] || r.started(slug, fm) {
 			continue
 		}
 		active, err := r.epicActive(fm["epic"])
