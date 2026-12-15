@@ -26,7 +26,7 @@ every agent run inside herdr (`HERDR_ENV=1`). `init`, `next`, `status`, `config`
 
 It stops only when the user must act: a draft HLD or epic, plans to approve, a `lead` story, a PR
 held for them (a protected path, money, or a merge of the base that dropped base lines), an expired
-login, an agent waiting on a prompt, a proposed rule, or a `blocked` or `later` item.
+login, an agent waiting on a prompt, a proposed rule, or a `blocked` or `later` item. An older session stops too once a newer one leads the board: `swarm.sh lead` prints `superseded:`, and the session ends its own loop.
 Only the user agrees a draft epic, through /epic, which writes `agreed:` as it sets `status: active`.
 The lead sets a new or draft epic `active` itself only when no agreement is needed: it has a
 `parent:`, an agreed HLD grants `epics`, or `lead_epics = on`. An `agreed:` already on a draft is

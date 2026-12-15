@@ -95,6 +95,7 @@ You can ask your agent "how do I use swarm-dev?" or "why did /swarm-dev:swarm st
 
 Your own Claude session is the **lead**.
 It runs `/swarm-dev:swarm`, watches the agents, and does the steps no agent may: anything with real cloud access, credentials, or that is hard to undo.
+One session leads a board at a time: the newest that ran `/swarm-dev:swarm`, and an older one stops itself.
 The swarm keeps its state on a **board**: plain Markdown files in your repo.
 A run can stop anywhere, and the next `/swarm-dev:swarm` picks up where it left off.
 [Each step of a run](docs/running.md#each-step-of-a-run) has the detail.
@@ -113,6 +114,7 @@ The common ones:
 | a retro before a minor release | go through its list with the lead and land the retro file; the release comes next |
 | an agent's login expired | on a Claude subscription, run `/login`, then tell `/swarm-dev:swarm` it is done; on Bedrock or Foundry, restart the agent in a fresh session |
 | an agent waiting on a prompt | answer it in the pane the lead names |
+| `superseded:`, another session leads this board | this session's loop has stopped; close it, and drive the board from the session that leads it |
 
 [Every stop, and what to do](docs/running.md#every-stop-and-what-to-do) has the full list.
 To see what needs a look, run `swarm.sh status`.

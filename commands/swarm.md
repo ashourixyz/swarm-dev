@@ -6,6 +6,14 @@ The board is the directory `swarm.sh config board_dir` prints (`docs/` unless th
 `.claude/swarm/config` says otherwise); every `docs/epics/` and `docs/stories/` below
 is inside it.
 
+Before any other step, run `swarm.sh lead`.
+If it prints a `superseded:` line, another session leads this board, so end this session's loop.
+For a dynamic `/loop`, call ScheduleWakeup with `stop: true`; for a cron `/loop`, run CronDelete on the job CronList shows.
+Start no agent and no `swarm.sh wait --lead`, and run nothing else.
+Tell the user in one line that another session leads this board and that ending this one is theirs, then end the turn.
+On any other line, go on.
+Each `/loop` tick runs it too, and in the lead's own session that changes nothing.
+
 Drive the chain end to end, picking up wherever the board says it stands. Requires herdr
 (`HERDR_ENV=1`); if not inside herdr, say so and stop. Read `${CLAUDE_PLUGIN_ROOT}/docs/method.md`,
 `${CLAUDE_PLUGIN_ROOT}/docs/lead-by-hand.md` (the steps a lead still takes by hand, and when) and,

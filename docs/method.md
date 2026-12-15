@@ -29,7 +29,7 @@ level runs in its own herdr pane so you can watch it. This is the short guide. T
 
 `/swarm-dev:swarm` runs the chain once an HLD or epic is agreed. `swarm.sh next` reads the board and names the next
 step (when it says to wait, it also starts a conductor for any ready work that has none), `/swarm-dev:swarm` does it and loops, and it stops only at an approval, a draft HLD or epic, a plan or finish PR
-awaiting merge, a `lead` story, or a `later` epic. On an empty board it explains the flow instead. After the step,
+awaiting merge, a `lead` story, or a `later` epic. An older session stops at its next `/swarm-dev:swarm` run or `/loop` tick once a newer one leads the board: `swarm.sh lead` prints `superseded:` there. On an empty board it explains the flow instead. After the step,
 `next` prints `idle:` lines for capacity nothing uses: a blocked story an agent builds whose
 `depends_on` story (one an agent builds, not in review) shares no part in `touches` with it and is not named in its `needs:` line
 (the lead drops the dependency or names it in the story's `needs:` line), and a ready story with no build, ready for `queue_minutes`, whose `touches` share no part with a running build
