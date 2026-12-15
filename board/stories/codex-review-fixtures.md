@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 port: true
-depends_on: [start-fixtures, readers-exit, port-story]
+depends_on: [start-fixtures, readers-exit, port-story, port-merge]
 needs: start-fixtures: FX_HERDR, the claude stub and tests/diff_run.sh's masks.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [tests/diff_fixtures_codex_review.sh]
 estimate_lines: 280

@@ -46,6 +46,7 @@ refuses, and `swarm.sh board-pr done <name>` removes the worktree and the branch
 run `start` again for the next edit. `done` also clears a start you abandoned with nothing committed.
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
+When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.
@@ -110,6 +111,9 @@ Repeat until a step below says stop:
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
    A `prompt: <agent> (<kind>), exit: <exit>` line after the step's why is a stop `wait --lead` found and queued, and the agent is still stopped there, so you see it even when no `wait --lead` runs.
    Handle it as the same line from `wait --lead`, under step 2's `wait <agent>` arm: for `(prompt)`, tell the user to answer it in the pane its exit names, with the wait when the line says `waiting <N> min`.
+   A `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` line comes last: no `wait --lead` runs, and there has been no `wait --lead` poll and no event from your pane for 15 minutes or more.
+   Do the step, and in the same response run `swarm.sh wait --lead` in the background, as step 2's `wait` arm does.
+   The line goes once it runs.
    Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each
    one too:

@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-story]
+depends_on: [readers-exit, port-story, reread-port-conduct]
 ---
 
 # conduct and codex-review are Go

@@ -423,6 +423,10 @@ GH_VIA="${1:-}"
 # Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
 NESTED_CALL="${SWARM_GH_VIA:+1}"
 export SWARM_GH_LOG="${PROJECT_DIR}/.swarm/gh-calls.tsv" SWARM_GH_VIA="${SWARM_GH_VIA:-swarm.sh ${GH_VIA//[^a-z-]/}}"
+# The CI gate's workflow-file cache (internal/merge/wfcache.go) keeps each workflow listing and file it
+# reads at a commit in this folder, for every later _ci-gate of this project. A value already set is
+# kept, and set empty the cache is off, as every test sets it (tests/test_helpers.sh).
+export SWARM_WORKFLOW_CACHE="${SWARM_WORKFLOW_CACHE-${PROJECT_DIR}/.swarm/workflow-cache}"
 # First, not just present: a folder with a gh before it would take swarm.sh's calls past the shim.
 GH_SHIM="${SWARM_HOME}/bin/gh-shim"
 if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then
@@ -1427,8 +1431,8 @@ fallback_close() {
 
 # fallback_brief <base> <prompt> <findings file> — the fallback reviewer's brief: codex's prompt (the
 # branch's diff against origin/<base> when codex had none), read-only, and its findings written to
-# <findings file> in the form codex prints them; review_checklist, with SWARM_STORY's story when set,
-# then project_rules, as the review agent's brief carries them.
+# <findings file> in the form codex prints them, and guard_rule's cd sentence, which the guard holds it to;
+# review_checklist, with SWARM_STORY's story when set, then project_rules, as the review agent's brief carries them.
 fallback_brief() {
   # shellcheck disable=SC2016 # the $(...) is for the agent to run
   local diff='Review the changes on this branch against origin/'"$1"', committed or not: git diff $(git merge-base origin/'"$1"' HEAD) for tracked files, and each untracked file git status --porcelain lists.' cause
@@ -1440,6 +1444,7 @@ fallback_brief() {
   cat <<EOF
 ${cause}, so you review in its place. You are read-only: never edit, commit or push
 here, and never merge, by any route. The one file you write is $3.
+Write \`cd <dir> || exit 1 && <command>\`, never \`cd <dir>; <command>\`.
 
 ${2:-${diff}}
 

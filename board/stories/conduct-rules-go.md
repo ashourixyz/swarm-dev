@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [conduct-merge-rules-go, readers-exit, port-story]
+depends_on: [conduct-merge-rules-go, readers-exit, port-story, port-merge]
 needs: conduct-merge-rules-go: StartableRule in internal/brief.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/brief/conduct_rules.go, internal/brief/conduct_rules_test.go, internal/brief/testdata/conduct_rules/]
 estimate_lines: 220

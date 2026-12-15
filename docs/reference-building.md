@@ -515,9 +515,12 @@ is finished or is an open story in the same repo with an open PR (in `review` wi
 one that `gh pr list --head story/<p>` finds), and prints `ready: <slug> (stacked on <parents>)`. A
 parent that is blocked, has no open PR or lives in another repo keeps the story blocked, and so does
 a gh failure. A story that only an old build keeps from starting stays blocked too, printed as
-`not stacked: <slug>` for the lead. `story` fetches each parent's branch and checks that its PR is still open. If one is not,
-the story goes back to `blocked` and nothing is made. Otherwise the worktree starts at
-`origin/story/<first parent>` with each other parent's branch merged in, events.tsv gets a
+`not stacked: <slug>` for the lead.
+`story` takes each parent's branch from its open PR: the one on `story/<p>`, or one its `prs:` line names, and the newest when more than one is open.
+When the parent's PRs cannot be told apart (two opened in the same second, or a PR that cannot be read), `story` names every PR it found.
+If a parent has no open PR, its PRs cannot be told apart or its branch cannot be fetched, the story goes back to `blocked` and nothing is made.
+Otherwise the worktree starts at
+the first parent's branch with each other parent's branch merged in, events.tsv gets a
 `stacked <slug>` line (`ok (on <parents merged in>)`), and the brief says to open the PR against
 the base with `Merge after <parent PR URLs>` in its body. A parent whose branch conflicts with one
 already merged in is left out: `story` aborts that merge and goes on, so the worktree stays on the

@@ -47,7 +47,7 @@ start that agent again; an older one belongs to a previous plan, so start the ag
 
 Every brief begins with the ground rules: *You are scoping docs/epics/$1.md; read it first, then read `${CLAUDE_PLUGIN_ROOT}/rules.md` (its full path written out).
 Read-only — write nothing except your output file and its `.partial`, never commit, never touch real cloud or
-credentials. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.*
+credentials. Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`. If `<output>.partial` exists, a run was cut off: start from it and carry on, do not redo it. Write your findings early to `<output>.partial` and update it as you go, so a timed-out turn loses one item, not all, then rename it to the output file as your last step: only the output file means you finished. Cite evidence as file:line. Keep free text short.*
 
 **0. Size** — judge the epic from its **Done when**. An epic of at most 3 stories with no `risk: high` is
 planned by the lead alone: you write the stories in a board-PR worktree (`swarm.sh board-pr start scope-$1`),
@@ -146,6 +146,7 @@ has merged, and has no agent to close.) On approval write one `docs/stories/<slu
 when set, `status: ready`, or `blocked` with `depends_on` and no other blocker line, `epic: $1`, `depends_on`, `needs` when a dependency shares no `touches` part, `touches`, `estimate_lines`, `easy`, `fix: true` only on a story that fixes shipped behaviour, `risk` when
 high, `costs: money` when set; body: scope and **Done when**, with review fixes folded into each story's scope and Done when, never in a block of their own; a `lead` story also says what it needs from the user, one **You:** line per step that is theirs), open the board PR `scope-$1` with one `swarm.sh codex-review` pass, and `swarm.sh close
 scope-$1`.
+Give a story `loop: true` beside `fix: true` only when it fixes the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands): `swarm.sh next` then names its patch at once.
 A story the base already has under another epic, or under no `epic:`, is not this plan's: give this plan's story another slug, unless the plan folds that story in on purpose (the same topic).
 To fold it in, name the fold under `contradictions` and put the line `Folds in: <slug>` in the board PR's body file, one slug to a line.
 Without that line, `board-pr open scope-$1` refuses the PR and names the slug and its epic.

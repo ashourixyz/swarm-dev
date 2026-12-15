@@ -1,0 +1,942 @@
+# port-map-floor: a merge of main whose list rows and checks the PR extended
+pr: https://github.com/redscaresu/swarm-dev/pull/1068
+story: port-map-floor
+held: 2026-11-21T00:27:54Z v0.31.3 39 board/epics/port-inventory.md: ---
+expect: hold
+first: scripts/test-map.tsv: # diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+dropped: nothing: each flagged row, comment and check in scripts/test-map.tsv and tests/select_tests_test.sh is main's copy, which the PR extended with the port list tests (four tests to five); the held line is in board/epics/port-inventory.md, the epic file the PR deletes as it finishes the epic
+events: none
+tip: m6
+head: p8
+merged: p2 m3
+commit: m1
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: m2 m1
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: m3 m2
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: m4 m3
+file: b4 board/epics/port-inventory.md
+file: b5 scripts/test-map.tsv
+file: b6 tests/select_tests_test.sh
+commit: m5 m4
+file: b4 board/epics/port-inventory.md
+file: b7 scripts/test-map.tsv
+file: b8 tests/select_tests_test.sh
+commit: m6 m5
+file: b4 board/epics/port-inventory.md
+file: b9 scripts/test-map.tsv
+file: b10 tests/select_tests_test.sh
+commit: p1 m1
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: p2 m1
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: p3 p1 p2
+file: b1 board/epics/port-inventory.md
+file: b2 scripts/test-map.tsv
+file: b3 tests/select_tests_test.sh
+commit: p4 p3
+file: b1 board/epics/port-inventory.md
+file: b11 scripts/test-map.tsv
+file: b12 tests/select_tests_test.sh
+commit: p5 p4 m4
+file: b4 board/epics/port-inventory.md
+file: b13 scripts/test-map.tsv
+file: b14 tests/select_tests_test.sh
+commit: p6 p5 m5
+file: b15 scripts/test-map.tsv
+file: b16 tests/select_tests_test.sh
+commit: p7 p6
+file: b15 scripts/test-map.tsv
+file: b17 tests/select_tests_test.sh
+commit: p8 p7 m6
+file: b18 scripts/test-map.tsv
+file: b19 tests/select_tests_test.sh
+blob: b1 35
+---
+status: active
+hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
+depends_on: [ship-gates]
+stage: v0.32.0
+---
+
+# Goal 8, and the two lists every port is checked against: the agreed list of tests and inline sites that reach inside the code, and the inventory a reviewer reads a port with
+
+Stage 1 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md).
+
+**Done when:** (1) The list names every tests/*_test.sh that sources bin/lib, runs or names a .py helper, reads source text or stubs python3, each marked rewrite-from-outside or becomes-a-Go-test, and the user has agreed it. (2) It names each inline `python3 -c` site that imports a helper, by file and function, with the one epic that rewrites it, and a test fails when such a site exists that the list lacks. (3) The inventory lists every SWARM_* name the code reads, every lock file with its protocol, each command's exit codes, and every command, setting, field and hook path of v0.31.2. A test fails when the code reads a SWARM_* name or takes a lock the inventory lacks, and when a v0.31.2 name is gone.
+
+**Out of scope:**
+- Rewriting any test: each port epic rewrites its own
+- Rewriting the tests in Go (HLD:97)
+- The differential run, the speed fixture and the python3 harness (port-checks)
+
+**Constraints:**
+- stage: v0.32.0.
+- The list replaces the HLD's 46 to 67 range. At 171c1dbf, 32 of 208 test files name a bin/lib/*.py and 25 source a bin/lib/*.sh.
+- The list also covers the tests that read bin/ and hooks/ as text (loose_match, timeouts, outcome_scan, lib_path, agent_state, removed, command_names, doc_check, skill, events_fixture) and names the Go check that keeps each one's rule.
+- There are 25 inline import sites at 4dab0503: 12 in agents.sh, 7 in lifecycle.sh, 3 in dash.sh, 1 in merge.sh (:3274), 1 in bin/swarm.sh (:859) and 1 in board.sh (:1703). The last sets its path from an argument, not SWARM_LIB, so the test finds a site by its import, however the path is set. A site that imports two families goes to the later epic of the two.
+- The inventory counts lock files, not functions: contradiction 9. Locks are mkdir(2) through perl because uutils mkdir lets two racers win (bin/lib/board.sh:3111). The code reads 126 SWARM_* names.
+- The inventory also lists the bash plumbing that is no rule and keeps its copy beside a Go counterpart until its last bash caller is ported: die, within (called at about 155 places), scaled, nap and json. The list is closed, so nothing else may claim that leave (contradiction 15).
+- Each new check is shown able to fail, on a copy of the worktree without .git (AGENTS.md; rules.md:25).
+- The list and the inventory are docs under docs/: they go through the humanizer.
+
+**Your part:**
+- You agree the list of inside-reaching tests and which few become Go tests (HLD:97-98,285-286): a kind: lead story with a You: step.
+- Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
+
+**Areas:**
+- docs/ (inventory, test list)
+- tests/ (the two tests)
+blob: b2 43
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b3 43
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b4 36
+---
+status: active
+hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
+depends_on: [ship-gates]
+stage: v0.32.0
+---
+
+# Goal 8, and the two lists every port is checked against: the agreed list of tests and inline sites that reach inside the code, and the inventory a reviewer reads a port with
+
+Stage 1 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewrite.md).
+
+**Done when:** (1) The list names every tests/*_test.sh that sources bin/lib, runs or names a .py helper, reads source text or stubs python3, each marked rewrite-from-outside or becomes-a-Go-test, and the user has agreed it. (2) It names each inline `python3 -c` site that imports a helper, by file and function, with the one epic that rewrites it, and a test fails when such a site exists that the list lacks. (3) The inventory lists every SWARM_* name the code reads, every lock file with its protocol, each command's exit codes, and every command, setting, field and hook path of v0.31.2. A test fails when the code reads a SWARM_* name or takes a lock the inventory lacks, and when a v0.31.2 name is gone.
+
+**Out of scope:**
+- Rewriting any test: each port epic rewrites its own
+- Rewriting the tests in Go (HLD:97)
+- The differential run, the speed fixture and the python3 harness (port-checks)
+
+**Constraints:**
+- Go checks to build, from docs/port/tests.tsv (agreed by the user on 2026-11-20): tests/port_fields_test.sh, tests/port_locks_test.sh, tests/port_swarm_names_test.sh. Each keeps the assertion its go_check column names.
+- stage: v0.32.0.
+- The list replaces the HLD's 46 to 67 range. At 171c1dbf, 32 of 208 test files name a bin/lib/*.py and 25 source a bin/lib/*.sh.
+- The list also covers the tests that read bin/ and hooks/ as text (loose_match, timeouts, outcome_scan, lib_path, agent_state, removed, command_names, doc_check, skill, events_fixture) and names the Go check that keeps each one's rule.
+- There are 25 inline import sites at 4dab0503: 12 in agents.sh, 7 in lifecycle.sh, 3 in dash.sh, 1 in merge.sh (:3274), 1 in bin/swarm.sh (:859) and 1 in board.sh (:1703). The last sets its path from an argument, not SWARM_LIB, so the test finds a site by its import, however the path is set. A site that imports two families goes to the later epic of the two.
+- The inventory counts lock files, not functions: contradiction 9. Locks are mkdir(2) through perl because uutils mkdir lets two racers win (bin/lib/board.sh:3111). The code reads 126 SWARM_* names.
+- The inventory also lists the bash plumbing that is no rule and keeps its copy beside a Go counterpart until its last bash caller is ported: die, within (called at about 155 places), scaled, nap and json. The list is closed, so nothing else may claim that leave (contradiction 15).
+- Each new check is shown able to fail, on a copy of the worktree without .git (AGENTS.md; rules.md:25).
+- The list and the inventory are docs under docs/: they go through the humanizer.
+
+**Your part:**
+- You agree the list of inside-reaching tests and which few become Go tests (HLD:97-98,285-286): a kind: lead story with a You: step.
+- Carve-out (HLD:480-485): none. No story here touches the guard, merge or the release gates, or names env:.
+
+**Areas:**
+- docs/ (inventory, test list)
+- tests/ (the two tests)
+blob: b5 45
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b6 43
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b7 48
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b8 46
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo floor' > "${G}/tests/diff_run_test.sh"
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, and removed_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b9 49
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+# diff_run_hooks_test.sh runs the hook ones by name (one row: a path takes the first row it matches).
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b10 47
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo floor' > "${G}/tests/diff_run_test.sh"
+echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, diff_run_hooks_test.sh, which runs the hook ones, and removed_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b11 43
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b12 43
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b13 45
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b14 43
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" tests/doc_check_test.sh
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b15 50
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+# port_swarm_names_test.sh, port_locks_test.sh and port_fields_test.sh scan the Go files by a glob.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh, and
+# port_tests_list_test.sh reads each helper under tests/.
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b16 47
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo floor' > "${G}/tests/diff_run_test.sh"
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${SHELL_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, removed_test.sh and port_tests_list_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and the port tests that scan Go, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" \
+  "$(lines tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh)"
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${SHELL_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b17 48
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+HOOK_FLOOR=("${SHELL_FLOOR[@]}" tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo floor' > "${G}/tests/diff_run_test.sh"
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${HOOK_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the four tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those four" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it and removed_test.sh, which greps every tests/*.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, removed_test.sh and port_tests_list_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and the port tests that scan Go, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" \
+  "$(lines tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh)"
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${HOOK_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"
+blob: b18 56
+# A test that runs swarm.sh sources every bin/lib/*.sh, so bin/ goes by function, not by file; select_tests.py
+# selects every test when it cannot follow the calls. The floor is the tests that read bin's code as text (a
+# scan of every file, the dispatch arms, the settings), which name no function a change reaches, and the
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# The port list tests (port_sites, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
+# hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# handover: handover_report runs bin/lib/handover.py by its path, which select_tests.py cannot follow, and
+# only the handover arm reaches handover_report; handover_test.sh runs both, beside the bin row's floor.
+bin/lib/handover.sh bin/lib/handover.py	tests/handover_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+# bin/ for a removed name. Every bin change runs the events_tail_* and events_fixture suites, a change to
+# bin/lib/events_outcome.py among them.
+# The gh shim runs the port list tests too, as they scan bin/ (above).
+bin/gh-shim/gh	named tests/loose_match_test.sh tests/timeouts_test.sh tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# test.sh sets every test's environment, and the Makefile runs it.
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+# A hook: the shell scans and the port list tests, which read hooks/ by a glob (above).
+hooks/*	named tests/loose_match_test.sh tests/timeouts_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh
+# The Go module: a renamed Go path can break a doc that names it, which doc_check_test.sh catches. Not
+# `named`, since no test names main.go and it would select every test; CI's go-checks job runs the Go tests.
+# port_swarm_names_test.sh, port_locks_test.sh and port_fields_test.sh scan the Go files by a glob.
+go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh
+# The docs: the tests that name the file, always the ones that check or read the real docs, and
+# command_names_test.sh, which greps README.md, three docs and all of docs/assets for a bare /swarm.
+# epic_briefs_test.sh, plan_epic_test.sh and upgrade_test.sh read docs/reference*.md through a glob.
+# swarm-dev's rules, which every builder, review and conductor brief carries.
+rules.md	named tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the five tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep, test_shard_test.sh's split and
+# port_tests_list_test.sh's check of each test against docs/port/tests.tsv.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh, and
+# port_tests_list_test.sh reads each helper under tests/.
+# diff_run_hooks_test.sh runs the hook ones by name (one row: a path takes the first row it matches).
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh, and port_tests_list_test.sh reads each one.
+tests/*.sh	named tests/removed_test.sh tests/port_tests_list_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+# not count it as board-only for that reason); every other board file is skipped by CI's board-only gate.
+blob: b19 49
+DOC_FLOOR=(); for t in doc_check features llms config epic_codex board_pr merge skill removed flow_sections command_names epic_briefs plan_epic upgrade; do DOC_FLOOR+=("tests/${t}_test.sh"); done
+CMD_FLOOR=(); for t in doc_check roles epic_codex skill removed command_names; do CMD_FLOOR+=("tests/${t}_test.sh"); done
+SHELL_FLOOR=(tests/loose_match_test.sh tests/timeouts_test.sh)
+BIN_FLOOR=(); for t in agent_state command_names doc_check events_fixture events_tail_agents events_tail_dash events_tail_flow events_tail_lead events_tail_merge events lib_path loose_match outcome_scan removed roles skill timeouts port_sites port_swarm_names port_locks port_names port_fields; do BIN_FLOOR+=("tests/${t}_test.sh"); done
+HOOK_FLOOR=("${SHELL_FLOOR[@]}" tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+SHIM_FLOOR=("${SHELL_FLOOR[@]}" tests/removed_test.sh tests/port_sites_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_names_test.sh tests/port_fields_test.sh)
+RULES_FLOOR=(tests/epic_briefs_test.sh tests/review_test.sh tests/llms_test.sh tests/doc_check_test.sh)
+TEST_FLOOR=(tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh tests/port_tests_list_test.sh)
+git init -q -b main "${G}"
+mkdir -p "${G}/bin/lib" "${G}/bin/gh-shim" "${G}/board/stories" "${G}/commands" "${G}/docs" "${G}/hooks" "${G}/scripts" "${G}/tests"
+for f in bin/lib/x.sh bin/gh-shim/gh board/stories/a.md board/stories/README.md commands/swarm.md commands/plan-epic.md docs/method.md \
+  hooks/merge-guard.sh hooks/agent-state.sh scripts/board-only.sh scripts/test.sh Makefile tests/helper.sh rules.md; do echo base > "${G}/${f}"; done
+cp "${REPO}/scripts/test-map.tsv" "${G}/scripts/"
+for t in "${DOC_FLOOR[@]}" "${CMD_FLOOR[@]}" "${SHIM_FLOOR[@]}" "${TEST_FLOOR[@]}" "${BIN_FLOOR[@]}" "${RULES_FLOOR[@]}" tests/board_readme_test.sh tests/retro_test.sh tests/retro_findings_test.sh tests/retro_incidents_test.sh tests/retro_reaped_test.sh tests/retro_recurring_test.sh tests/handover_test.sh tests/build_test.sh; do echo 'echo floor' > "${G}/${t}"; done
+echo 'echo floor' > "${G}/tests/diff_run_test.sh"
+echo 'echo floor' > "${G}/tests/diff_run_hooks_test.sh"
+echo 'echo hooks/agent-state.sh' > "${G}/tests/select_tests_test.sh"
+echo 'cat docs/method.md' > "${G}/tests/names_method_test.sh"
+echo 'cat commands/swarm.md' > "${G}/tests/names_swarm_test.sh"
+check "a command only its own test names still selects command_names_test.sh, which greps every command" \
+  "$(sel "echo 1 >> commands/plan-epic.md; ${commit}")" "$(lines "${CMD_FLOOR[@]}" tests/names_plan_epic_test.sh)"
+check "a staged hook selects the shell-scan floor and the test that names it, no other" "$(sel 'echo 1 >> hooks/merge-guard.sh; git add -A')" \
+  "$(lines "${HOOK_FLOOR[@]}" tests/names_guard_test.sh)"
+check "a script selects the test that names it, alone" "$(sel "echo 1 >> scripts/board-only.sh; ${commit}")" tests/names_gate_test.sh
+check "the gh shim selects the shell-scan and removed-name floor and the test that names it, no other" "$(sel "echo 1 >> bin/gh-shim/gh; ${commit}")" \
+  "$(lines "${SHIM_FLOOR[@]}" tests/names_shim_test.sh)"
+check "scripts/test.sh selects every test" "$(sel "echo 1 >> scripts/test.sh; ${commit}")" "${ALL}"
+check "the Makefile selects every test" "$(sel "echo 1 >> Makefile; ${commit}")" "${ALL}"
+check "a bin/lib file's top level selects every test" "$(sel "echo 1 >> bin/lib/x.sh; ${commit}")" "${ALL}"
+check "a test selects itself and the five tests that read every test file" "$(sel "echo 1 >> tests/x_test.sh; ${commit}")" \
+  "$(lines "${TEST_FLOOR[@]}" tests/x_test.sh)"
+check "a new untracked test selects itself and those five" "$(sel 'echo 1 > tests/new_test.sh')" "$(lines "${TEST_FLOOR[@]}" tests/new_test.sh)"
+check "a test helper selects the test that names it, removed_test.sh, which greps every tests/*.sh, and port_tests_list_test.sh" \
+  "$(sel "echo 1 >> tests/helper.sh; ${commit}")" "$(lines tests/names_helper_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a differential-run fixture file selects diff_run_test.sh, which loads every one by a glob, diff_run_hooks_test.sh, which runs the hook ones, removed_test.sh and port_tests_list_test.sh" \
+  "$(sel "echo x > tests/diff_fixtures_x.sh; ${commit}")" "$(lines tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh tests/port_tests_list_test.sh)"
+check "a Go file selects doc_check_test.sh, which checks the docs that name Go paths, and the port tests that scan Go, and no other" \
+  "$(sel "mkdir -p cmd/swarm && echo 'package main' > cmd/swarm/main.go; ${commit}")" \
+  "$(lines tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh)"
+check "a board story selects nothing" "$(sel "echo 1 >> board/stories/a.md; ${commit}")" ""
+check "a board README selects the test that checks it against its template" "$(sel "echo 1 >> board/stories/README.md; ${commit}")" \
+  tests/board_readme_test.sh
+# step_one still selects its tests.
+check "--known keeps a hook's floor when no test names it, and names the hook" \
+  "$(sel "echo 1 >> hooks/agent-state.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${HOOK_FLOOR[@]}")|select-tests: hooks/agent-state.sh: not run here, as CI's full run covers it: no test names agent-state.sh"
+check "--known keeps a bin/ path's floor when it cannot follow it, selects for the bin/ path it can, and names the first" \
+  "$(sel "perl -pi -e 's/echo d;/echo e;/' bin/lib/top.sh; perl -pi -e 's/echo one/echo 1/' bin/lib/x.sh; ${commit}" --known)|$( (cd "${G}" && { bash "${SEL}" --known > /dev/null; } 2>&1) )" \
+  "$(lines "${GO[@]}" "${X_NAMERS[@]}" tests/by_var_test.sh tests/top_test.sh "${BIN_FLOOR[@]}")|select-tests: bin/lib/top.sh: not run here, as CI's full run covers it: bin/lib/top.sh:top_dir: top_dir runs outside any function, at bin/lib/top.sh:4"

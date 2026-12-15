@@ -132,6 +132,8 @@ The setting lifts only that hold. A board story it cannot read still holds the P
 With it on, the rest of the swarm stops counting such a PR as yours: `status` gives it no `(costs money)` tag, `wait --lead` does not list it as a merge that waits on you, and the epic's conductor does not finish while its review agent still has the merge to make.
 `flow`'s `lead_queue` no longer counts such a PR's wait on you, but still counts one whose story it cannot read.
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still leaves a `costs: money` PR, and a board PR that changes a `costs:` line, for you.
+To turn it on, set `merge = agent` and add the line `merge_costs = on` to `.claude/swarm/config`.
+What you give up is your look at each `costs: money` PR before it merges and starts to spend money.
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
@@ -311,6 +313,12 @@ An expected workflow with no run on the head yet counts as pending, so a head wi
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
 A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
 When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
+The CI gate keeps each workflow listing and workflow file it reads at a full 40-hex commit on disk, since a commit's files never change, and later reads of them in the project make no GitHub call.
+So those reads drop out of `.swarm/gh-calls.tsv`, and the cache adds no read of its own.
+Its folder is `.swarm/workflow-cache`, or the one `SWARM_WORKFLOW_CACHE` names; set empty, the cache is off, as every test sets it.
+A symlink, or a folder at any mode but 0700, turns it off too.
+A listing keeps only each entry's type, name and path.
+An entry goes once it is 7 days old, and the folder keeps at most 2,000.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -1153,6 +1161,7 @@ The brief also shows a delete that auto mode ran for a builder with no permissio
 `rm -rf` on a scratch path spelled out in full. A path built from variables, `rm -rf "$SP/$m"`,
 stopped a builder on a prompt. `tests/guard_forms_test.sh` feeds each of those Bash forms to the
 guard.
+The fallback reviewer's brief and the ground rules every `/plan-epic` and `/plan-hld` brief begins with carry the cd form too, as one sentence: `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.
 
 An agent's guards come from the flags it starts with: `--disallowedTools` (no `gh pr merge`, and for
 the fallback reviewer no file tools, commit or push) and `--settings`, which sets `SWARM_AGENT`.
@@ -1328,8 +1337,14 @@ A review agent left that way holds its builder no longer.
 A conductor left that way is told to carry on as before, and its builders are left with it, named for that reason.
 An idle review agent also waits while a `swarm.sh merge` of its story's PR still runs, since its restart would end that merge.
 upgrade reads this from the merge's claim on the PR and the pid in it.
+An idle agent of any role, a conductor included, also waits while a `swarm.sh merge` started from its own pane runs, such as a conductor's background `swarm.sh merge --board` of its Finish PR, whether or not its story has a `prs:` line yet.
+A merge runs in a pane when the pid in its claim, or a parent of that pid, is the pane's shell: the `shell_pid` that `herdr pane process-info` gives for the pane.
+upgrade reads a pane only while some merge's claim holds.
+A pane it cannot read then holds its agent too.
 The round after the merge exits restarts the agent.
 One whose merge still runs at the time limit is left, on `<name>: left on <old>: its swarm.sh merge of <PR URL> still ran at the end of the wait`.
+A conductor left that way is told to carry on as before.
+One whose pane could not be read is left on `<name>: left on <old>: a swarm.sh merge of <PR URL> still ran at the end of the wait, and its pane's processes could not be read to tell whether that merge ran there`.
 A run that never reads herdr's list exits
 1 and says no agent was moved. upgrade stops when every agent is moved or left,
 or once `SWARM_UPGRADE_WAIT_MS` (2 hours from its start) has passed: that is its time limit, and no round starts after it. An agent still busy then is left on
@@ -1471,6 +1486,26 @@ reads no stages, so its release is a patch or a minor, as above. So does a
 board outside the project's repo, since git can't list its deleted epics.
 When `next` cannot read an epic or story file on the board, it names no release, and its `release-held:` line says which read failed.
 Whatever `next` names, `merge --release` checks a patch again at the merge ([The retro gate](#the-retro-gate)).
+
+Where `next` would name a patch, the bare `release` or a held stage's `release v<x.y.z+1> (patch)`, the patch rule may hold it.
+`next` reads each change's kind from its story file, and the story's epic file, at the change's base, as the patch gate reads `fix:`.
+The rule goes in this order:
+
+- A change from a story with `loop: true` beside `fix: true`, a fix to the swarm's own loop, names the patch at once.
+- A change from a `port: true` story whose epic carried `group: <n>` is a port of group n. The patch waits while any epic on the board carries `group: <n>`, and the group's last epic leaving the board names it.
+- Every other fix counts towards `patch_batch` (1 by default), a port whose epic has no `group:` among them, and that many since the tag name the patch.
+
+A fix-main build has no story, so it counts as another fix: a flaky main makes many of them, and each would otherwise cut a patch.
+When a fix-main build fixes the loop, the lead cuts the patch through the release arm by hand.
+`merge --release` does not read the rule, so it still allows that patch.
+A held patch gives no release step, and `next` goes on to the steps after it.
+Its lines print after the stage's own `release-held:` line, one a line:
+
+- `release-held: port group <n> has open epics: <slugs>, so its patch waits`
+- `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
+
+When the kinds cannot be read, `next` names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
+With `patch_batch` at 1 and no epic carrying `group:`, `next` reads nothing more than the board, and names the patch as it did before the rule.
 
 Staged draft epics wait for the stage before theirs. Take T, the lowest stage among them, and P, the
 minor before it (v0.30.0 gives v0.29.0). Once origin has a `v<x.y.z>` tag at or above `v<P>` whose
@@ -1769,6 +1804,7 @@ The head read goes through GraphQL, which has no conditional form, so it always 
 Each poll reads the PR and its head's checks in one GraphQL query instead, which spends 1 point of GitHub's GraphQL budget as a rule and makes no REST call.
 Its answer stands in for the head read and the check reads above, and wait-pr prints and exits as those reads would.
 The first poll that judges the head still reads the PR's workflow files once by REST, as above.
+A workflow file the workflow-file cache already keeps is read from there ([§ Merging](#merging)).
 A GraphQL poll is never shared with another wait, and never conditional.
 When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.

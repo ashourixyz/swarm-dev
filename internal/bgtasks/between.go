@@ -23,6 +23,15 @@ const (
 	betweenMerge     = "merge"
 )
 
+// The reasons BetweenWhy gives for an agent that is not between turns. Each is fixed text, never a
+// word of the log, so a caller can put it in a tab-separated line.
+const (
+	BetweenWhyHerdr = "herdr has it in no ended turn"
+	BetweenWhyTurn  = "its session log shows a turn under way"
+	BetweenWhyMerge = "a background swarm.sh merge of its still runs"
+	BetweenWhyTask  = "a background task of its that is no swarm.sh wait still runs"
+)
+
 // Between reports whether an agent is between turns, though Claude Code may read its session busy,
 // over the lines of its session log and herdr's status for it. All three must hold:
 //   - herdr's status is done or idle;
@@ -36,9 +45,37 @@ const (
 //
 // Its error is Scan's, where the Python raised.
 func Between(lines []string, status string, runner iface.AgentRunner) (bool, error) {
-	return endedWith(lines, status, func(t *Tasks, id string) bool {
-		return !(t.waits[id] && betweenNoMerge(t.waitCmds[id])) && !t.betweenEnded(id, runner)
-	})
+	why, err := BetweenWhy(lines, status, runner)
+	return err == nil && why == "", err
+}
+
+// BetweenWhy is Between with its reason: "" where Between holds, and otherwise the first of its three
+// rules that fails, checked in Between's order. herdr's status that is not done or idle is
+// BetweenWhyHerdr, a turn the log shows under way is BetweenWhyTurn, and the first live task that
+// keeps the agent busy is BetweenWhyMerge for a swarm.sh wait with a merge in it and BetweenWhyTask for
+// any other. It asks runner about a task's output file only as Between does, task by task in launch
+// order, stopping at the first that keeps the agent busy. Its error is Scan's.
+func BetweenWhy(lines []string, status string, runner iface.AgentRunner) (string, error) {
+	switch {
+	case !slices.Contains(betweenStates, status):
+		return BetweenWhyHerdr, nil
+	case !betweenTurnOver(lines):
+		return BetweenWhyTurn, nil
+	}
+	t, err := Scan(lines)
+	if err != nil {
+		return "", err
+	}
+	for _, id := range t.order {
+		switch {
+		case t.waits[id] && betweenNoMerge(t.waitCmds[id]), t.betweenEnded(id, runner):
+		case t.waits[id]:
+			return BetweenWhyMerge, nil
+		default:
+			return BetweenWhyTask, nil
+		}
+	}
+	return "", nil
 }
 
 // Stopped reports whether an agent's turn is over with nothing left to wake it, over the lines of its

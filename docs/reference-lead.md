@@ -176,6 +176,20 @@ Handle each line by its exit, as the kinds under "An agent stuck where no agent 
 `swarm.sh status` still lists the long waits first under Waiting on you, as `question:` lines.
 On 2026-12-12 a builder sat on a question dialog unseen, since its lead ran only `next` and `next` printed no `prompt:` line.
 
+**`next` says when no `wait --lead` runs and the lead has been quiet a while.**
+After its other lines, `swarm.sh next` prints `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` when no `wait --lead` runs and the lead has been quiet for 15 minutes or more.
+The lead clears it by starting `swarm.sh wait --lead` in the background.
+The quiet counts from the newer of two times: the mtime of `.swarm/lead/seen`, which each good `wait --lead` poll rewrites, and the newest `.swarm/events.tsv` line from the caller's pane (`HERDR_PANE_ID`).
+So a turn that ran a long `swarm.sh merge` gets no line on the tick after it, since the merge logs its last line from the lead's pane when it ends.
+N is the age of the seen file in whole minutes.
+With no `HERDR_PANE_ID`, the seen file alone counts.
+A `wait --lead` counts as running when `.swarm/lead/pid` names a live process whose command holds `swarm.sh wait --lead`.
+There is no line with no seen file, since that lead never ran `wait --lead` and `/swarm-dev:swarm` starts it anyway.
+There is none either when `ps` or the events read fails; `next` then says why once on stderr.
+`swarm.sh _step` never prints it.
+A lead turn of more than 15 minutes that logs no event still gets the line; its exit is what the next tick does anyway.
+On 2026-12-13 a restarted lead had no `wait --lead` running, and nothing said so.
+
 **The lead is woken when its queue grows.** While a conductor works, `/swarm-dev:swarm` waits on it, and
 `swarm.sh next` names that conductor first. A story held or escalated mid-epic would sit unseen
 until the conductor reports; on 2026-10-16, three held stories waited two hours that way. So the
@@ -1138,15 +1152,31 @@ When origin cannot be read, `next` prints neither step and adds a `release-held:
 A failed read is not kept, so the next run reads origin again.
 The rules for each step are in [reference-merging.md § Releases](reference-merging.md#releases).
 
+**`next` can hold a patch.**
+Where `next` would name a patch, it names none while a port group with a merged port still has an epic on the board.
+It names none either while fewer than `patch_batch` fixes have merged since the tag and none is `loop: true`.
+It then prints a line for each reason, after the stage's own `release-held:` line:
+
+- `release-held: port group <n> has open epics: <slugs>, so its patch waits`
+- `release-held: <k> of <batch> fixes since <tag>, none loop: true: the patch waits (patch_batch)`
+
+When the changes' kinds cannot be read, it names no patch, and its line is `release-held: no patch is named, as the kinds of the changes since <tag> could not be read: <the error>`.
+`status` shows the same lines under Next, and the Stop hook allows the lead's stop on them.
+The rule is in [reference-merging.md § Releases](reference-merging.md#releases).
+
 **`status` names each agent still on an older plugin.**
 herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
 Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
-An agent's version is the one on the last line written from its pane.
+An agent's version is the one on the last line `swarm.sh` wrote from its pane.
 A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+A line a hook wrote from the pane does not count either: the merge guard's `incident` (target `-`, outcome `merge-blocked:` or `guard-blocked:`) and the Stop hook's `lead-stop`.
+With two swarm-dev installs enabled, the other install's hooks write those lines with their own version.
 For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
-An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+An agent with no `swarm.sh` line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
 A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
 So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When an agent's last hook line is on another version than its last `swarm.sh` line, `status` prints one line for each such pair of versions after the old version lines: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be enabled (claude plugin list)`.
+It suggests no upgrade, which cannot fix it.
 When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
 On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
 
@@ -1243,6 +1273,7 @@ On a board in the repo it deletes the file in the board PR `finish-<slug>` (or `
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
+The moved file says `status: done` in its front matter, in place of its old `status:` line or as a new one, and every other line is as it was.
 A second record of the slug goes to `<slug>.2.md`, so none is written over.
 When the board folder is a git checkout and git has not committed the file's edits, the `moved:` line says so.
 A move that fails stops the command and leaves the file where it was.
@@ -1486,6 +1517,7 @@ List the panes that have nothing left to read and the worktrees that have nothin
 With `--yes`, close those panes and remove those worktrees.
 The panes are the empty ones, where a start failed, and those of retired agents.
 It also closes a builder's, review agent's or epic conductor's pane once herdr has the agent done or idle and its story or epic is off origin's board (as the clone last fetched it), listing it as `close <name> (done; its story left the board)`, but keeps and names one whose worktree holds uncommitted or unpushed work.
+It closes such a pane only when the agent's session log shows its turn ended with every live background task a `swarm.sh wait`, `watch` or `wait-pr`, and keeps and names one with a live background `swarm.sh merge`, any other live background task, a turn under way, or a session log it cannot read.
 The worktrees are the project repo's, under `<repo>-wt/`.
 A worktree is removed only when all of these hold:
 

@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [conduct-names-go, conduct-env-go, merge-rule-go, start-agent-go, free-name-go, workspaces-go, require-checks-go, name-clash-all-starts, close-tabs-go, state-writer-switch, note-path-go, readers-exit, port-story]
+depends_on: [conduct-names-go, conduct-env-go, merge-rule-go, start-agent-go, free-name-go, workspaces-go, require-checks-go, name-clash-all-starts, close-tabs-go, state-writer-switch, note-path-go, readers-exit, port-story, port-merge]
 needs: conduct-names-go: conductor.Name. conduct-env-go: EpicEnv and internal/conduct. merge-rule-go: allowrule.Stop. start-agent-go: Start. free-name-go: FreeName. workspaces-go: EpicWorkspace and WORKSPACE_SEP. require-checks-go: RequireClaude. name-clash-all-starts: start_conductor's clash check. close-tabs-go: the tab close. state-writer-switch: the board-state writer and its lock. note-path-go: internal/notes' inbox path.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/conduct/start.go, internal/conduct/start_test.go, internal/conduct/testdata/start/]
 estimate_lines: 290

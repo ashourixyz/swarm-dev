@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [story-env-go, graph-go, release-reads-wiring, frame-report-fields, nopy-expect, readers-exit, port-story]
+depends_on: [story-env-go, graph-go, release-reads-wiring, frame-report-fields, nopy-expect, readers-exit, port-story, port-merge]
 needs: story-env-go: agentenv.StoryEnv and the env: read in cmd/swarm/story_env.go. graph-go: the board's story listing. release-reads-wiring: that listing exported. frame-report-fields: AGENT_KINDS in the frame. nopy-expect: FX_EXPECT.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/conduct/env.go, internal/conduct/env_test.go, cmd/swarm/epic_env.go, bin/ported/_epic-env, bin/lib/build.sh:epic_env, tests/env_allowlist_test.sh:refused conductor case, tests/diff_fixtures_epic_env.sh, tests/nopy_list.txt:epic_env_body line, scripts/test-map.tsv:internal/conduct row]
 estimate_lines: 220

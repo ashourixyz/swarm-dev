@@ -27,18 +27,24 @@ func init() {
 // datasetCmdFailed with its line, and every stop before the writer leaves the file as it was. It
 // reads GitHub's budget first (reportBudget), before dataset.Report parses the arguments, and the
 // outcomes run inside reads it no more: a budget under half, or one it cannot read, is such a stop.
+// outcomes hands on each story's merged PRs (outcomes.ReportIn's Merged), so dataset makes no merged
+// PR list of its own for a story outcomes answered for, settled or not.
 func datasetCmd(c *call) int {
 	if code, refused := reportBudget(c, gh.Host{}, "dataset", datasetCmdFailed); refused {
 		return code
 	}
 	f := c.frame
+	merged := map[string]string{}
+	oin := outcomesIn(c, nil)
+	oin.Merged = func(slug, lines string) { merged[slug] = lines }
 	err := dataset.Report(dataset.ReportIn{
 		Args: c.args, Store: c.store, Repo: git.Repo{},
 		Host: func(dir string) iface.CodeHost { return gh.Host{Dir: dir} },
 		Outcomes: func() (string, error) {
-			rows, block, err := outcomes.Report(outcomesIn(c, nil))
+			rows, block, err := outcomes.Report(oin)
 			return rows + block, err
 		},
+		Merged: merged,
 		Write: func(rows, prs string) error {
 			w := datasetWriter(c, [datasetArgs]string{f.board, f.agentsLog, f.eventsLog, f.findingsLog,
 				f.claudeProjects, f.sessionsDir, f.project + dataset.ReportOut})
