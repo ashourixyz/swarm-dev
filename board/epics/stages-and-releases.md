@@ -56,7 +56,7 @@ HLD goals 13 to 17. A PR that adds a fixture runs it against the stage's `from` 
 
 **Your part:**
 
-- You: go through the v0.48.0 retro with the lead.
+- Lead: run the v0.48.0 retro alone, on the user's go of 2026-12-15 (HLD § User decisions).
 - You: the plan's board PR names how many fixes make a batch. Change the number there if you want another.
 - You: run the three commands `swarm.sh stable` prints when stable moves, at stage 3's exit. You turn the `locked` ruleset off and on.
 - Lead: edit stage3-exit and loop-exit in a board PR: the hold rule, the one `from` tag and the `stable` command.
