@@ -179,7 +179,8 @@ adopted the finding, and `swarm.sh log-finding --declined <reason> --reviewer sk
 mistake, and `<reason>` is `out-of-scope`, `nit` or `wrong`.
 
 The board PR lands as any board PR does: `swarm.sh merge --board <url>`, or with `merge = human` the
-user merges it, unless `swarm.sh grants <url>` lists `merge`. Once it has merged, or been closed
+user merges it, unless `swarm.sh grants <url>` lists `merge`. When it prints `held: <why>` instead,
+pass that line on to the user with the PR. Once it has merged, or been closed
 unmerged, run `swarm.sh board-pr done plan-$1` and `swarm.sh close plan-$1`: while its worktree
 exists, `swarm.sh next` never offers `plan-hld $1`, so a closed PR's leftover worktree would hide the
 HLD for good. After a merge, `swarm.sh next` offers `plan-epic <slug>` for each active epic in turn.

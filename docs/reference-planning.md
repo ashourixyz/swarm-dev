@@ -225,15 +225,17 @@ Write a draft epic with a co-author agent; it is planned once you agree it.
 
 **`swarm.sh grants <story | epic | hld | PR URL>`**
 Print the agreed HLD over a story, epic or HLD and its grants, one per line, or `none`.
+For a PR under no HLD it prints `held: <why>` in place of `none`, as its only line, and exits 0.
+The why gives the reason, such as the protected path the PR changes or the two HLDs it is under.
 A story goes to its `epic:`, then each `parent:`, up to the first epic with `hld:`; a draft or superseded HLD, a missing one, a missing epic, a story with no epic and a `parent:` cycle all give `none`.
 A name that is no story or epic but an HLD in the board's `hld/` is that HLD: an agreed one prints itself and its grants, any other gives `none`; a story or epic of the same name wins.
-A story PR is its stories' (their `prs:` lines); a board PR is the epics and stories it touches, each as the board has it and as the PR's head has it, and a PR that touches `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile` (in any repo, since each changes what checks a merge or what the agents may do) or the board's `hld/`, or a PR no story lists that touches anything but the board's epics and stories, gives `none`.
-In swarm-dev's own repo a PR that touches `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/` gives `none` too, and so does one in any repo while the plugin's `plugin.json` names no repository it can read.
-A PR that touches `internal/layers/`, the Go checks that keep those packages' rules inside them, gives `none` in the same cases.
+A story PR is its stories' (their `prs:` lines); a board PR is the epics and stories it touches, each as the board has it and as the PR's head has it, and a PR that touches `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile` (in any repo, since each changes what checks a merge or what the agents may do) or the board's `hld/`, or a PR no story lists that touches anything but the board's epics and stories, is held.
+In swarm-dev's own repo a PR that touches `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/` is held too, and so is one in any repo while the plugin's `plugin.json` names no repository it can read.
+A PR that touches `internal/layers/`, the Go checks that keep those packages' rules inside them, is held in the same cases.
 /plan-hld's board PR is the exception: a PR that modifies one agreed HLD that is due a plan (no epic on the board names it, and its `planned:` value is empty once quotes, brackets and a trailing comment are gone), setting its single `planned: YYYY-MM-DD` line and changing it otherwise only after its last `## Epics` line, and adds at least one epic and changes nothing else, each epic under that HLD at the PR's head, is under that HLD, with the grants of the board's copy.
 The HLD's last section must be `## Epics`: after that line, both the board's copy and the PR's may hold only blank lines and list items whose whole content is one markdown link to an epic file in the board's `epics/`, or to one the PR adds, with the epic's slug as the link text.
 Without the `epics` grant each added epic must be a `draft` at the PR's head.
-Deleting the HLD, or any other change to it, gives `none`.
-Items under two HLDs give `none`.
+Deleting the HLD, or any other change to it, holds the PR.
+Items under two HLDs hold it too.
 A grant other than `epics`, `stories`, `merge` or `release`, a `[` with no `]` on its line, or a `grants:` written as a YAML block list, stops it with the HLD's file and line.
 `/plan-epic` runs it before asking, and skips the question when it lists `stories`.

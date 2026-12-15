@@ -141,7 +141,7 @@ It does so after the story lookup and the head's CI check, reading the PR's file
 When it still cannot read them, it holds the PR and says why.
 A hold from a passing error (three 5xx in a row, a read past the bound, a file count GitHub briefly reports wrong) clears on the next `swarm.sh merge`, so run it again; a PR of over 300 files (the most the compare lists) or of no file is never readable, so that hold stands.
 When the check itself cannot run, because swarm-dev's binary fails on it, it holds the PR too: `held: <slug> (the protected-path check on its files at <head> exited <n>, so whether it changes a path only the user merges is unknown); the user merges it`.
-`swarm.sh grants` then puts the PR under no HLD, so a merge grant does not cover it either.
+`swarm.sh grants` then exits non-zero and names no HLD, so a merge grant does not cover it either.
 `--board` PRs cannot change those paths; a `--release` PR changes `.claude-plugin/plugin.json`, and goes unheld because its route never runs this hold.
 Nothing else lifts a protected-path hold for one PR: you merge it by hand, and the next reconcile finishes the story.
 With `merge_protected = on` in `.claude/swarm/config`, `swarm.sh merge` does not hold a story PR that changes a protected path.
@@ -152,7 +152,7 @@ A PR that also changes `.claude/`, `.github/`, `hooks/`, a root makefile or `.cl
 The setting lifts only that hold. A file list it cannot read still holds the PR, and the `costs: money` hold, the dropped-lines hold, the CI gate, the review gate and the guard hook's refusals all stay.
 `merge_costs = on` lifts the `costs: money` hold as well (above).
 It ships `off`.
-Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` puts the PR under no HLD, and `swarm.sh merge` says it waits on your merge.
+Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` prints `held: the PR changes <path>, which only the user merges`, and `swarm.sh merge` says it waits on your merge.
 With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
 The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
@@ -1652,6 +1652,7 @@ A move-only run downloads, checks and attests nothing.
 A step that fails stops the job and no later step runs, so `prerelease` stays where it was.
 The move comes last, so `prerelease` moves only once the release is published with every file.
 The workflow never moves `stable`.
+`swarm.sh stable <tag>` checks a published release before the lead moves `stable` to it, and prints the three commands that move it ([§ Commands](#commands)).
 `prerelease` must exist: plan refuses a bump when it is missing, since a release never creates it.
 Runs go one at a time, in the `release` concurrency group.
 GitHub cancels a run still waiting its turn when a newer push's run queues behind it.
@@ -1744,6 +1745,25 @@ A review that succeeds is logged in events.tsv as `review <slug> ok (<PR URLs>)`
 With `--head`, when round N sent the builder findings and the head is still the one that round started on (not one a wording recheck passed), a `decline-only <slug> ok (round N)` line goes just before it: the builder declined every finding and pushed nothing.
 A `--head` review that succeeds also writes `review-finished <slug> ok` just before its own line.
 Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on a refusal `held:`), as [§ Logs and outcomes](reference-logs.md#logs-and-outcomes) says.
+
+**`swarm.sh stable [--after] <tag>`**
+Check the release `<tag>` before `stable` moves to it, and print the commands that move it.
+It never runs them, never changes a ruleset and never pushes.
+It writes nothing but a temp folder of the release files it downloads, which it removes before it exits.
+It reads the plugin's repo from `.claude-plugin/plugin.json`, and the release contract from `scripts/build.sh --list`.
+Its gh calls are `gh api --method GET` reads, `gh release download` and `gh attestation verify`, each under a deadline; its one git call is `git ls-remote`.
+It checks that the release is no draft and holds every file the contract names, uploaded.
+It checks that each download's SHA-256 is its digest in the release, and that each binary's matches its line in the checksum file.
+It checks that each binary has an attestation signed by the contract's workflow on `refs/heads/main`, built at the tag's commit.
+It checks that `prerelease` is on the tag's commit, that `stable` is behind it so it moves as a fast-forward, and that one ruleset of the repo's own is named `locked`.
+It prints each miss as `<kind>: <text>` and exits 1.
+A binary whose `gh attestation verify` fails prints a `verify-failed:` line with gh's exit and first stderr line, then misses as `unattested`.
+With no miss it prints the three commands, one per line, and exits 0: turn the `locked` ruleset off, push the tag's commit to `stable`, and turn the ruleset on again.
+The push has no `--force`, so git refuses a move that is not a fast-forward.
+With `--after`, it reads only the refs and the rulesets, and exits 0 only when `stable` and `prerelease` are on the tag's commit and the `locked` ruleset is `active`; else it prints each miss and exits 1.
+A tag that is not `v<major>.<minor>.<patch>` exits 2 before any call.
+A read that fails or is cut, or an answer it cannot read, exits 2 with a line naming it.
+[What the lead still does by hand](lead-by-hand.md#moving-stable) gives the steps.
 
 **`swarm.sh upgrade [<epic>|backlog] [--foreground]`**
 After a plugin update, move a running epic's (or the backlog's) agents to the new version: its conductor writes a handover, then each agent, once idle, restarts in its pane with `--resume`, keeping its context.

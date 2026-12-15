@@ -1,5 +1,6 @@
 ---
 status: active
+group: 2
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
 depends_on: [readers-exit, port-agent-starts, reread-port-tell]
 ---

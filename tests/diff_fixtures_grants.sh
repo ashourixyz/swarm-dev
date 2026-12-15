@@ -2,7 +2,7 @@
 # diff_fixtures_grants.sh — tests/diff_run.sh's fixtures for swarm.sh grants <PR URL>: the same command
 # on both trees, against a gh stub, on a PR that touches one path. Each PR is listed by story s, under
 # epic e, under agreed HLD a, which grants merge: the tree prints HLD a and merge when the PR is under
-# it, and none when a protected path (protected_paths) puts it under no HLD.
+# it, and held: <why> when a protected path (protected_paths) or another rule puts it under no HLD.
 # In the plugin's own repo (plugin_repo, read from the tree's own .claude-plugin/plugin.json): one PR
 # per protected entry, one in another letter case, and paths that only look like one. In a foreign repo
 # (o/r): an own-repo directory and .github/. With a plugin.json that names no repository, so
@@ -82,7 +82,7 @@ grants_listed() {
 # grants_in_own <path> — grants_listed in the plugin's own repo.
 grants_in_own() { grants_listed "$(grants_own)" "$1"; }
 
-# The protected entries in the plugin's own repo: each PR is held, so none.
+# The protected entries in the plugin's own repo: each PR is held.
 fx_grants_claude() { grants_in_own .claude/settings.json; }
 fx_grants_github() { grants_in_own .github/workflows/ci.yml; }
 fx_grants_hooks() { grants_in_own hooks/x.sh; }
@@ -111,7 +111,7 @@ fx_grants_paths() {
   grants_item "$(grants_at "${own}" docs/stories/s.md)" "status: review" "epic: e" "prs: https://github.com/${own}/pull/7"
 }
 
-# In a foreign repo an own-repo directory is no one's, so HLD a; .github/ is held there too, so none.
+# In a foreign repo an own-repo directory is no one's, so HLD a; .github/ is held there too.
 fx_grants_foreign_own_dir() { grants_listed o/r internal/merge/x.go; }
 fx_grants_foreign_github() { grants_listed o/r .github/workflows/ci.yml; }
 
@@ -127,7 +127,7 @@ grants_tree_bin() (
 )
 
 # With a plugin.json that names no repository, plugin_repo cannot answer, so internal/merge/ in o/r is
-# held (fails closed): none. The command runs from ${ROOT}/plugin, whose bin/ links to the tree's and
+# held (fails closed). The command runs from ${ROOT}/plugin, whose bin/ links to the tree's and
 # whose plugin.json is that one, fixed, so a release PR's version bump changes nothing here. The binary
 # is the tree's own (grants_tree_bin), since the copy has no source to build one from.
 fx_grants_norepo_own_dir() {
@@ -165,38 +165,38 @@ grants_plan() {
 fx_grants_plan() { grants_plan '[merge]' draft; }
 # An active epic under the epics grant: plan, epics and merge.
 fx_grants_plan_epics_grant() { grants_plan '[epics, merge]' active; }
-# An active epic without the epics grant waits on the user's /epic: none.
+# An active epic without the epics grant waits on the user's /epic: held.
 fx_grants_plan_active_epic() { grants_plan '[merge]' active; }
-# The head changes the HLD's text above ## Epics, which the plan check compares with the board's: none.
+# The head changes the HLD's text above ## Epics, which the plan check compares with the board's: held.
 fx_grants_plan_text() {
   grants_plan '[merge]' draft
   perl -pi -e 's/^the design$/another design/' "$(grants_at o/r docs/hld/plan.md)"
 }
-# The head has two planned: lines: none.
+# The head has two planned: lines: held.
 fx_grants_plan_two_planned() {
   grants_plan '[merge]' draft
   perl -ni -e 'print; print if /^planned:/' "$(grants_at o/r docs/hld/plan.md)"
 }
 # The plan PR also deletes epic old, which the board has (no HLD over it): a plan PR only adds epics,
-# so none.
+# so held.
 fx_grants_plan_deletes_epic() {
   grants_plan '[merge]' draft
   grants_item "${P}/docs/epics/old.md" "status: active"
   grants_pr o/r 8 added:docs/epics/p-one.md removed:docs/epics/old.md modified:docs/hld/plan.md
 }
-# Story s, under HLD a, lists a PR that changes code and HLD a's own file, which is no plan: none.
+# Story s, under HLD a, lists a PR that changes code and HLD a's own file, which is no plan: held.
 fx_grants_hld_no_plan() {
   grants_listed o/r bin/x.sh
   grants_pr o/r 7 modified:bin/x.sh modified:docs/hld/a.md
 }
-# No story lists PR #9, which changes story s's file and code outside the board: none.
+# No story lists PR #9, which changes story s's file and code outside the board: held.
 fx_grants_unlisted() {
   grants_project o/r
   grants_item "${P}/docs/stories/s.md" "status: ready" "epic: e"
   grants_pr o/r 9 modified:docs/stories/s.md modified:bin/x.sh
   grants_item "$(grants_at o/r docs/stories/s.md)" "status: ready" "epic: e"
 }
-# A PR in x/y, outside the board's repo, that no story lists: none, its files unread.
+# A PR in x/y, outside the board's repo, that no story lists: held, its files unread.
 fx_grants_other_repo() {
   grants_project o/r
   grants_pr x/y 7 modified:bin/x.sh

@@ -19,6 +19,8 @@ import (
 // flakyFile holds the cases, each with what flow_ci_health.py's flaky_tests gave on each pass,
 // recorded once by python3 (the version it names) over the same scripted gh and window_runs, and a
 // real git repo with the case's origin.
+// Since the recording, each commits record a run writes keeps its committer date too, and its
+// records were given it by hand: "committer": {"date": null}, as no scripted answer has one.
 const flakyFile = "testdata/flaky.json"
 
 // flakyGitBound is how long the test's own git setup calls may run.
