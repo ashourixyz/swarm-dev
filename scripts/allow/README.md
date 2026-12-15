@@ -138,12 +138,15 @@ A symbolic link cannot be changed by a hunk.
 
 ## The stage run
 
-When a stage exits, the lead runs the `diff-run` workflow by hand with two inputs:
+When a stage exits, the lead runs the `diff-run` workflow by hand with two inputs, each optional:
 
 - `stage`: the stage number `<n>`, so `stage-1/` through `stage-<n>/` apply.
 - `from`: the tag tree a starts from, such as `v0.45.0`, the tag `stable` is on (`git ls-remote origin stable`).
-  It defaults to `v0.31.2`.
   A value that is not a tag name, `v<x>.<y>.<z>`, fails the job with a line naming it.
+
+An input left empty is read from `scripts/stage-from.txt`, one line `<n> <tag>` such as `3 v0.47.2`, through `scripts/stage-from.sh`.
+A typed input wins, so the lead can run from `prerelease`'s tag before the file is bumped.
+The lead bumps the file when `stable` moves.
 
 The job runs this, with the tag checked out as tree a:
 
