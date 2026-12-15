@@ -73,6 +73,8 @@ case "$1 $2" in
       *statusCheckRollup*) serve poll ;;   # none: the caller reads by REST
       *"mergeQueue(branch"*) serve mq ;;
       *"mutation("*) echo '{"data":{}}' ;;
+      # The base's head (merge's red-base read, --jq .sha): commit.main, fresh's 7777777.
+      */commits/main) serve commit.main ;;
       */check-runs*) serve "${sha}.checks" ;;
       */commits/*/status*) serve "${sha}.status" ;;
       */actions/runs*) sha="${path#*head_sha=}"; serve "${sha%%&*}.runs" ;;
@@ -123,6 +125,9 @@ fresh() {
   echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"
   echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' > "${FX}/repo"
   page "${FX}/${H1}.checks" check_runs "$(run test completed success)"; page "${FX}/${H1}.status" statuses
+  # The base's head before the merge, with no check run or status yet: it reads pending, so merge's
+  # red-base read lets the merge go on.
+  echo 7777777777777777777777777777777777777777 > "${FX}/commit.main"; page "${FX}/7777777777777777777777777777777777777777.checks" check_runs; page "${FX}/7777777777777777777777777777777777777777.status" statuses
   page "${FX}/${M}.checks" check_runs "$(run test completed success)"; page "${FX}/${M}.status" statuses
   echo '[{"name":"ci.yml","path":".github/workflows/ci.yml","type":"file"}]' > "${FX}/workflows"; echo '[]' > "${FX}/workflows.${H1}"
   printf 'name: ci\non:\n  pull_request:\n    types: [closed]\n  push:\n    branches: [main]   # main only\n' > "${FX}/wf.ci.yml"
