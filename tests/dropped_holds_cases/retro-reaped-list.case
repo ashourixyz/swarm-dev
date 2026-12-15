@@ -1,0 +1,51 @@
+# retro-reaped-list: a merge of main that kept both sides of each conflicted line
+pr: https://github.com/redscaresu/swarm-dev/pull/907
+story: retro-reaped-list
+held: 2026-11-14T03:51:24Z v0.30.0 3 scripts/test-map.tsv: bin/lib/retro_*.pytests/retro_test.sh tests/retro_findings_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh 
+expect: pass
+dropped: nothing: each conflict in scripts/test-map.tsv, tests/retro_test.sh and tests/select_tests_test.sh resolved to one line holding both sides' entries (main's findings test or section beside the PR's reaped one)
+events: none
+tip: m3
+head: p2
+commit: m1
+file: b1 scripts/test-map.tsv
+commit: m2 m1
+file: b2 scripts/test-map.tsv
+commit: m3 m2
+file: b2 scripts/test-map.tsv
+commit: p1 m1
+file: b3 scripts/test-map.tsv
+commit: p2 p1 m2
+file: b4 scripts/test-map.tsv
+blob: b1 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b2 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b3 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_reaped_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
+blob: b4 7
+# events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
+# retro's sections: retro_report.py runs each bin/lib/retro_<name>.py by a glob, so no function names one.
+# retro_test.sh runs them all, beside the bin row's floor; a section's own test goes on this row.
+bin/lib/retro_*.py	tests/retro_test.sh tests/retro_findings_test.sh tests/retro_reaped_test.sh tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+bin/swarm.sh bin/lib/*.sh bin/lib/*.py	reach tests/agent_state_test.sh tests/command_names_test.sh tests/doc_check_test.sh tests/events_fixture_test.sh tests/events_tail_agents_test.sh tests/events_tail_dash_test.sh tests/events_tail_flow_test.sh tests/events_tail_lead_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/lib_path_test.sh tests/loose_match_test.sh tests/outcome_scan_test.sh tests/removed_test.sh tests/roles_test.sh tests/skill_test.sh tests/timeouts_test.sh
+# loose_match_test.sh and timeouts_test.sh scan every tracked shell file under bin/ and hooks/,
+# outcome_scan_test.sh every bin/lib/*.sh and *.py and bin/swarm.sh, and removed_test.sh greps all of
