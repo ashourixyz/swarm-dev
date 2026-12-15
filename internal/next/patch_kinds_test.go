@@ -103,15 +103,15 @@ func patchKindsTestStory(lines ...string) string {
 
 // patchKindsTestRig is the fixture with its fakes and their counts.
 type patchKindsTestRig struct {
-	f             *releaseTestRepo
-	tag           release.OriginTag
-	list          []byte
-	cache         map[release.NonFixKey]string
-	gitN, ghN     int
-	gitFail       string
-	gitFailCode   int
-	ghCut         bool
-	commits, keys []string
+	f           *releaseTestRepo
+	tag         release.OriginTag
+	list        []byte
+	cache       map[release.NonFixKey]string
+	gitN, ghN   int
+	gitFail     string
+	gitFailCode int
+	ghCut       bool
+	commits     []string
 }
 
 // patchKindsTestBuild makes the fixture: the tag's commit, a board commit with two epics (port-two
