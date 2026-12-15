@@ -114,7 +114,8 @@ The common ones:
 | a retro before a minor release | go through its list with the lead and land the retro file; the release comes next |
 | an agent's login expired | on a Claude subscription, run `/login`, then tell `/swarm-dev:swarm` it is done; on Bedrock or Foundry, restart the agent in a fresh session |
 | an agent waiting on a prompt | answer it in the pane the lead names |
-| `superseded:`, another session leads this board | this session's loop has stopped; close it, and drive the board from the session that leads it |
+| `superseded:`, another session leads this board | this session's loop has stopped; close it, and drive the board from the session that leads it, or type `! swarm.sh lead --take-back` in the session you want to lead |
+| `release-held: v<x.y.z>`, an epic of that stage is still on the board | nothing: the swarm cuts no minor until it leaves, and only a patch |
 
 [Every stop, and what to do](docs/running.md#every-stop-and-what-to-do) has the full list.
 To see what needs a look, run `swarm.sh status`.
@@ -183,6 +184,7 @@ swarm.sh update
 It updates the plugin, then runs the new version's `swarm.sh version` once so its binary is ready.
 Restart Claude Code afterwards.
 [Updating](docs/running.md#updating) has the commands it runs, and how to move running agents to the new version.
+The maintainer moves `stable` to a release with `swarm.sh stable <tag>`, which checks the tag and prints the commands; [reference-merging.md](docs/reference-merging.md#commands) has it.
 
 ## More
 
