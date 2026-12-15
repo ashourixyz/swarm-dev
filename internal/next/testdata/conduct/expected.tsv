@@ -47,7 +47,7 @@ conduct_ready	stop-model	no conductor started: conduct-e-model stopped on a mode
 starts	stop-model		0
 conduct_ready	stop-stuck-expired	no conductor started: conduct-e-stuckauth stopped on an expired login, which would stop a new one too	0
 starts	stop-stuck-expired		0
-conduct_ready	reported	no conductor started: conduct-e-reported has reported; collect it first	0
+conduct_ready	reported	no conductor started: conduct-e-reported has reported; read <project>/.swarm/conduct-e-reported.report.md and relay it, then swarm.sh close conduct-e-reported	0
 starts	reported		0
 conduct_ready	other-project	no conductor started: another project's agent holds the name conduct-e-other	0
 starts	other-project		0
@@ -97,11 +97,11 @@ conduct_ready	say-runs-other-group		0
 starts	say-runs-other-group		0
 conduct_ready	runs-silent		0
 starts	runs-silent		0
-conduct_ready	say-reported	no conductor started: conduct-e-reported has reported; collect it first	0
+conduct_ready	say-reported	no conductor started: conduct-e-reported has reported; read <project>/.swarm/conduct-e-reported.report.md and relay it, then swarm.sh close conduct-e-reported	0
 starts	say-reported		0
-conduct_ready	long-reported	no conductor started: conduct-claude-security-everywhe has reported; collect it first	0
+conduct_ready	long-reported	no conductor started: conduct-claude-security-everywhe has reported; read <project>/.swarm/conduct-claude-security-everywhere-long.report.md and relay it, then swarm.sh close conduct-claude-security-everywhe	0
 starts	long-reported		0
-conduct_ready	mixed	no backlog conductor started: <project>/.swarm/conduct-backlog.report.md lists bl-dead under not started: and its worktree is still there, so its build died; clear it first\nno conductor started: conduct-claude-trust-everywhere-an runs already\nno conductor started: conduct-e-gone is gone, and nobody collected <project>/.swarm/conduct-e-gone.report.md; read it, then delete it\nno conductor started: another project's agent holds the name conduct-e-other\nno conductor started: conduct-e-reported has reported; collect it first\nno conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it\nwarning: swarm.sh conduct e-start failed (exit 3: swarm: conduct: e-start: the workspace could not be made); run it yourself	1
+conduct_ready	mixed	no backlog conductor started: <project>/.swarm/conduct-backlog.report.md lists bl-dead under not started: and its worktree is still there, so its build died; clear it first\nno conductor started: conduct-claude-trust-everywhere-an runs already\nno conductor started: conduct-e-gone is gone, and nobody collected <project>/.swarm/conduct-e-gone.report.md; read it, then delete it\nno conductor started: another project's agent holds the name conduct-e-other\nno conductor started: conduct-e-reported has reported; read <project>/.swarm/conduct-e-reported.report.md and relay it, then swarm.sh close conduct-e-reported\nno conductor for epic e-same started: no story or epic changed after <project>/.swarm/conduct-e-same.report.md, so a new one would stop as the last did; read it\nwarning: swarm.sh conduct e-start failed (exit 3: swarm: conduct: e-start: the workspace could not be made); run it yourself	1
 starts	mixed	e-start	0
 conduct_ready	retired-names	started: conduct-e-start (swarm.sh conduct e-start)	0
 starts	retired-names	e-start	0

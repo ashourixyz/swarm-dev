@@ -7,6 +7,8 @@ their hunks to the old tree's streams and compare the result with the new tree's
           [--red <fixture>]... -- <fixture>...
   python3 tests/diff_allow.py compare <allow-dir> <work> --stage N --tree-a <dir> [--draft]
           [--red <fixture>]... -- <fixture>...
+  python3 tests/diff_allow.py compare <allow-dir> <work> --stage N [--tree-a <dir>] --moved [--draft]
+          [--red <fixture>]... -- <fixture>...
   python3 tests/diff_allow.py compare <allow-dir> <work> --base [--story <slug>]... [--draft]
           [--red <fixture>]... -- <fixture>...
 
@@ -28,13 +30,37 @@ one is an error whichever applies. An out/ directory compare cannot find is an e
 run. A background step's calls, which diff_run.sh leaves in step.<k> with the step's label on line
 <k> of steps, are the stream calls:<label>, as diff_run.sh names it.
 
+--moved, with --stage alone (--base, --only and no --stage refuse it), passes a step's read calls that
+moved onto the foreground. Once a fixture's hunks have all applied, each step a has and b lacks by
+label (one with a " #<n>" label too) is tried on its own, in label order. It passes when every call
+in it is a read on the list below, and its calls are one unbroken run, in order, on b's calls:fg.
+Then b's calls:fg, with each passed run taken out, must equal a's calls:fg, or none passes; none
+passes either when the search for where the runs go tries FIT_STATES places with no answer. Each pass
+prints moved: <fixture> calls:[<argv>] <first call> -> calls:fg (<n> calls) in the summary, and
+--draft prints no hunk for it. A step b still has under its label, a split or reordered run, a call
+off the list, an extra or a dropped call stays red, and each step not passed prints a not moved:
+line saying why. A call moved from a's foreground into a step on b stays red too: it would lose its
+order against the foreground. stdout, stderr, exit and files compare as before.
+The run records no time for a step's call, so where a's step ran among a's foreground calls is not
+known. So a moved run also passes only when every call before it on b's calls:fg is on the read list:
+a call off the list may write, and a read moved behind one (a merge, then its CI read) stays red,
+with a line naming it. A call on a step that stays is in no order against the foreground in either
+tree, so it bounds no move.
+The read list, by a call's first words: gh pr list, gh pr view, gh pr checks, gh repo view; herdr
+agent list, agent read, pane list, pane process-info, workspace list and tab list; and gh api with no
+-f, -F, --field, --raw-field or --input and no -X or --method but GET. A short gh api flag counts
+only alone (-H, -i, -p, -q or -t, or -X GET): a cluster such as -iXPOST or -fk=v counts as a write.
+A call line that does not split as printf %q wrote it is off the list.
+
 Exit 0 when nothing differs and every hunk on a fixture that ran applied, 1 when something differs or
 a hunk did not apply, 2 on a malformed entry, a bad layout or a bad argument.
 """
 import argparse
+import collections
 import difflib
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -54,6 +80,19 @@ NEEDED = ("story", "kind")
 NO_NL = b"\\ No newline at end of file"
 FILE_HDR = re.compile(rb"^==> (.*) \((\d+) bytes\) <==\n$")
 LINK_HDR = re.compile(rb"^==> (.*) -> (.*) <==\n$")
+FG = "calls:fg"
+STEP_PREFIX = "calls:["
+# --moved's read list, by a call's first words; a gh api call is a read only as api_read says.
+READS = (("gh", "pr", "list"), ("gh", "pr", "view"), ("gh", "pr", "checks"), ("gh", "repo", "view"),
+         ("herdr", "agent", "list"), ("herdr", "agent", "read"), ("herdr", "pane", "list"),
+         ("herdr", "pane", "process-info"), ("herdr", "workspace", "list"), ("herdr", "tab", "list"))
+# gh api's short flags that send nothing, each a read only as a word of its own.
+API_SHORT = ("-H", "-i", "-p", "-q", "-t")
+API_SENDS = ("--field", "--raw-field", "--input")
+API_METHOD = ("-X", "--method")
+# How many places fits may try for the passed runs before it gives up, and then no move passes: many
+# steps of one call each could otherwise make it try every subset of them.
+FIT_STATES = 20000
 
 
 class Bad(Exception):
@@ -478,13 +517,127 @@ def record_lines(recs):
     return None
 
 
-def compare_fixture(fx, work, entries, as_draft):
-    """Apply every entry's hunks for fx to its a side, then report what differs from b. True when
-    something differs or a hunk did not apply."""
+def api_read(args):
+    """True when gh api's arguments, past gh api, send no field and no input and name no method but
+    GET. A short flag other than those in API_SHORT, or joined to more letters, counts as a write."""
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in API_METHOD:
+            if args[i + 1:i + 2] != ["GET"]:
+                return False
+            i += 2
+            continue
+        if a.startswith("--"):
+            name = a.split("=", 1)[0]
+            if name in API_SENDS or (name == "--method" and a != "--method=GET"):
+                return False
+        elif a.startswith("-") and a != "-" and a not in API_SHORT:
+            return False
+        i += 1
+    return True
+
+
+def is_read(line):
+    """True when a calls stream's line is a call on --moved's read list; one that does not split is not."""
+    text = line.rstrip(b"\n").decode("utf-8", "surrogateescape")
+    # printf %q writes $'...' for an argument with a control character, which shlex reads as other words.
+    if "$'" in text:
+        return False
+    try:
+        argv = shlex.split(text)
+    except ValueError:
+        return False
+    if tuple(argv[:3]) in READS:
+        return True
+    return argv[:2] == ["gh", "api"] and api_read(argv[2:])
+
+
+def runs_at(block, calls, end):
+    """Each index where block starts in calls as one unbroken run, in order, ending by calls[end]."""
+    k = len(block)
+    return [j for j in range(end - k + 1) if calls[j:j + k] == block]
+
+
+def fits(a, b, blocks, end):
+    """True when b is a with each of blocks put in whole, at a place in b before b[end], and none put
+    inside another: so taking each block out of b, as one unbroken run, leaves a exactly. False when
+    not, and None when the search tried FIT_STATES places first."""
+    if collections.Counter(b) != collections.Counter(a) + collections.Counter(c for x in blocks for c in x):
+        return False
+    kinds = sorted({tuple(x) for x in blocks})
+    want = tuple(sum(1 for x in blocks if tuple(x) == kind) for kind in kinds)
+    todo, seen = [(0, want)], set()
+    while todo:
+        j, left = todo.pop()
+        if (j, left) in seen:
+            continue
+        if len(seen) >= FIT_STATES:
+            return None
+        seen.add((j, left))
+        # b[:j] is a[:i] with the blocks placed so far put in, so a's next call is a[i].
+        i = j - sum((w - n) * len(kind) for kind, w, n in zip(kinds, want, left))
+        if j == len(b):
+            if i == len(a) and not any(left):
+                return True
+            continue
+        if i < len(a) and a[i] == b[j]:
+            todo.append((j + 1, left))
+        for n, kind in enumerate(kinds):
+            if left[n] and j < end and tuple(b[j:j + len(kind)]) == kind:
+                todo.append((j + len(kind), left[:n] + (left[n] - 1,) + left[n + 1:]))
+    return False
+
+
+def not_moved(fx, stream, why):
+    emit(f"not moved: {fx} {stream}: {why}".encode("utf-8", "surrogateescape"))
+
+
+def call_text(line):
+    return line.rstrip(b"\n").decode("utf-8", "surrogateescape")
+
+
+def try_moves(fx, a_plain, b_plain):
+    """--moved on one fixture: the streams of a's steps that moved onto b's calls:fg, each tried on its
+    own in label order, after a not moved: line for each step a has and b lacks that did not. None
+    moved when b's calls:fg with the passed runs taken out is not a's calls:fg."""
+    a_fg, b_fg = a_plain.get(FG, []), b_plain.get(FG, [])
+    # The run records no time for a step's call, so a moved run must come before every call on b's
+    # calls:fg that may write: one off the read list.
+    end = next((j for j, c in enumerate(b_fg) if not is_read(c)), len(b_fg))
+    passed = []
+    for s in sorted(x for x in a_plain if x.startswith(STEP_PREFIX) and x not in b_plain and a_plain[x]):
+        calls = a_plain[s]
+        off = next((c for c in calls if not is_read(c)), None)
+        if off is not None:
+            why = f"{call_text(off)} is not on the read list"
+        elif not runs_at(calls, b_fg, len(b_fg)):
+            why = f"its {len(calls)} calls are not one unbroken run, in order, on b's calls:fg"
+        elif not runs_at(calls, b_fg, end):
+            why = f"on b's calls:fg its run comes after {call_text(b_fg[end])}, which is not on the read list and may write"
+        else:
+            passed.append(s)
+            continue
+        not_moved(fx, s, why)
+    fit = fits(a_fg, b_fg, [a_plain[s] for s in passed], end) if passed else True
+    if not fit:
+        why = ("b's calls:fg with the passed runs taken out is not a's calls:fg" if fit is False
+               else f"no place for the passed runs on b's calls:fg was found in {FIT_STATES} tries")
+        for s in passed:
+            not_moved(fx, s, why)
+        return []
+    return passed
+
+
+def compare_fixture(fx, work, entries, opts):
+    """Apply every entry's hunks for fx to its a side, then report what differs from b; with
+    opts.moved, once every hunk applied, a step's read calls that moved onto b's calls:fg do not
+    differ (try_moves). opts.draft prints hunks in place of diffs. Whether something differs or a hunk
+    did not apply, and the streams of the steps that moved."""
     a = Side(os.path.join(work, f"{fx}.a", "out"))
     b_plain, b_inv, b_recs = read_side(os.path.join(work, f"{fx}.b", "out"))
     b_plain["files"] = b_inv
-    red = False
+    red, as_draft = False, opts.draft
     for e in entries:
         for h in e.hunks:
             if h.fixture != fx:
@@ -496,9 +649,14 @@ def compare_fixture(fx, work, entries, as_draft):
             e.failed += 1
             red = True
             emit(f"ALLOW-FAIL {fx} {h.stream}: {rel(e.path)}:{h.where} ({e.slug}) does not apply: {why}".encode("utf-8", "surrogateescape"))
+    # A hunk that did not apply leaves a's streams half changed, so no move is read from them.
+    moved = try_moves(fx, a.plain, b_plain) if opts.moved and not red else []
     a_recs = a.records
     names = sorted(set(a.plain) | set(b_plain), key=lambda s: (s not in ORDER, ORDER.index(s) if s in ORDER else 0, s))
     for s in names:
+        # try_moves passes a move only when b's calls:fg with its runs taken out is a's.
+        if s in moved or (moved and s == FG):
+            continue
         al, bl = a.plain.get(s, []), b_plain.get(s, [])
         if b"".join(al) != b"".join(bl):
             red = True
@@ -517,7 +675,7 @@ def compare_fixture(fx, work, entries, as_draft):
                 report(fx, stream, None, None, as_draft, b"a writes no such file: a files hunk that adds its written line makes it, empty")
             else:
                 report(fx, stream, record_lines(ar) if ar else [], record_lines(br), as_draft)
-    return red
+    return red, [(s, len(a.plain[s])) for s in moved]
 
 
 REL_ROOT = [None]
@@ -527,8 +685,9 @@ def rel(path):
     return os.path.relpath(path, REL_ROOT[0]) if REL_ROOT[0] else path
 
 
-def summary(entries, held):
-    """One line per entry that applied, then, with --tree-a (held not None), the entries it skipped."""
+def summary(entries, held, moves):
+    """One line per entry that applied, then one per step --moved passed ((fixture, stream, calls)
+    in moves), then, with --tree-a (held not None), the entries it skipped."""
     for e in entries:
         line = f"allow {e.slug} ({e.pr_label()}, {e.kind}, stage-{e.stage}): {e.applied} of {len(e.hunks)} hunks applied"
         if e.skipped:
@@ -536,6 +695,8 @@ def summary(entries, held):
         if e.failed:
             line += f", {e.failed} did not apply"
         emit(line.encode())
+    for fx, stream, n in moves:
+        emit(f"moved: {fx} {stream} -> {FG} ({n} call{'' if n == 1 else 's'})".encode("utf-8", "surrogateescape"))
     if held is not None:
         names = " ".join(e.slug for e in held) if held else "none, as tree a holds no entry these stages have"
         emit(f"skipped (in tree a): {names}".encode())
@@ -553,6 +714,7 @@ def main(argv):
     ap.add_argument("--story", action="append", default=[])
     ap.add_argument("--red", action="append", default=[])
     ap.add_argument("--tree-a")
+    ap.add_argument("--moved", action="store_true")
     ap.add_argument("fixtures", nargs="*")
     args = ap.parse_args(argv)
     allow_dir = os.path.abspath(args.allow_dir)
@@ -560,6 +722,8 @@ def main(argv):
     try:
         if args.stage is not None and args.stage < 1:
             raise Bad("--stage takes a stage number above 0")
+        if args.moved and (args.stage is None or args.only is not None or args.base):
+            raise Bad("--moved goes with --stage alone, never --base or --only: a moved call passes a stage run, not a PR's")
         if args.base and (args.stage is not None or args.only is not None):
             raise Bad("--base takes neither --stage nor --only: it applies the --story entries alone")
         if args.story and not args.base:
@@ -588,22 +752,26 @@ def main(argv):
         if args.tree_a is not None:
             held = [e for e in entries if in_tree(args.tree_a, e)]
             entries = [e for e in entries if e not in held]
+        # A step's read calls that --moved passes are no difference, so the line says so.
+        red_all = "every difference is red" + (", but for a move --moved passes" if args.moved else "")
         if held and not entries:
             upto = "stage-1" if args.stage == 1 else f"stage-1 through stage-{args.stage}"
-            emit(f"allow: tree a holds every entry in {rel(allow_dir)}, {upto}, so none applies and every difference is red".encode())
+            emit(f"allow: tree a holds every entry in {rel(allow_dir)}, {upto}, so none applies and {red_all}".encode())
         elif read and not entries:
             upto = "every stage" if args.stage is None else ("stage-1" if args.stage == 1 else f"stage-1 through stage-{args.stage}")
-            emit(f"allow: no entry file in {rel(allow_dir)}, {upto}, so every difference is red".encode())
+            emit(f"allow: no entry file in {rel(allow_dir)}, {upto}, so {red_all}".encode())
         ran = set(args.fixtures)
         for e in entries:
             e.skipped = sum(1 for h in e.hunks if h.fixture not in ran)
-        status = 0
+        status, moves = 0, []
         for fx in args.fixtures:
-            if compare_fixture(fx, args.work, entries, args.draft):
+            red, moved = compare_fixture(fx, args.work, entries, args)
+            moves += [(fx, s, n) for s, n in moved]
+            if red:
                 status = 1
             elif fx not in args.red:
                 emit(f"same {fx}".encode())
-        summary(entries, held)
+        summary(entries, held, moves)
         return status
     except Bad as e:
         print(f"diff_allow: {e}", file=sys.stderr)

@@ -123,7 +123,7 @@ Each line says what it changes, what it costs and where its full entry is.
 - `queue_minutes`: how long a green PR waits for a review agent before `watch` and `next` call it queued. A lower number nudges sooner and costs more noise. [Setting](docs/method.md#configuring-a-project), [building](docs/reference-building.md#building).
 - The merge queue: with one on the base, reviewed PRs are enqueued at once and tested together. It costs a branch-protection rule, and it rules out `merge_admin = on`. [Merge queue](docs/reference-merging.md#merging).
 - `~/.swarm/test-cap`: caps how many `make test` runs go at once on the machine. A low cap protects the machine and makes runs wait. `swarm.sh optimise` suggests a value. [Working on this repository](#working-on-this-repository).
-- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
+- `max_load`: a load average per core above which conductors start no new build. A low number protects the machine and makes builds wait. Under a cap in `~/.swarm/test-cap`, a run of this repo's `make test` waits for the load too. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stall_minutes`: how long a quiet builder has before it is flagged `stalled?`. A lower number catches hangs sooner and flags slow builds. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
 - `stack_on_clash`: `on` starts a story that clashes with one open PR on that PR's branch, in place of waiting for its merge. It cuts waiting and costs a later merge of the base into the stacked branch. `swarm.sh optimise` suggests it from the repo's clash waits. [Setting](docs/method.md#configuring-a-project), [stacked builds](docs/reference-building.md#building).
 - `watch_poll`: how many seconds `swarm.sh watch` waits between polls. A longer wait costs GitHub fewer points an hour, which a board with many conductors needs to stay inside its limit, and a change reaches a conductor later. [Setting](docs/method.md#configuring-a-project), [settings](docs/reference-models.md#settings).
@@ -236,6 +236,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also lists a folder, and copies a file's mode and times to another
                       the store also removes a tree as rm -rf does, and makes a folder at 0700 and a file at 0600 whatever the umask
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
+                      stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
@@ -400,6 +401,7 @@ Development rules for anyone, agent or person, working in this repository:
   `swarm.sh flow --since` from your worktree is left. Kill by PID only what names your worktree or
   a test temp dir.
   `optimise` reads gh as these do: run it once against the real repo, after `gh api rate_limit`.
+  `flow`, `outcomes`, `dataset`, `optimise` and `retro` each read GitHub's two budgets first, and refuse to run while either is under half its limit or `gh api rate_limit` cannot be read; `cmd/swarm/report_budget_test.go` holds it.
 - A stress or load run uses at most 4 CPUs in all, with `make test` at `JOBS=4` or fewer, and you
   tear every load process and container down when the check ends.
 - Prove a mutation without git. Before the PR opens, copy the file aside, break the original, then
@@ -423,10 +425,13 @@ A whole number N lets at most N runs go at once on the machine, whatever their p
 for a free slot under `~/.swarm/test-slots/`. The wait has no time limit: a holder that is stopped (Ctrl-Z) or hung keeps its slot until it ends or you `rm -r` the slot directory the waiting message names. A missing file, an empty file or 0 means no cap, and
 nothing is made under `~/.swarm`. A `make test` that a test starts inside another run is nested: it
 skips the cap and takes no slot. It is no `swarm.sh` setting, so it has no file in `bin/settings/`.
+Under a cap, a run of this repo's `make test` also waits while the load per core is over `max_load` in the checkout's `.claude/swarm/config`: it checks the load before each try for a slot, prints the load and `max_load` each time either changes, and leaves the seconds the load held it out of `test-waits.tsv`.
 
 Every `tests/*_test.sh` sources `tests/test_helpers.sh` as its first command after `set -euo pipefail`. It
 drops the pane's `SWARM_*` settings and `HERDR_SOCKET_PATH`, which name the lead's real project and herdr.
 It points git at `/dev/null` for its global config and no system config, and `GNUPGHOME` and `SSH_AUTH_SOCK` at paths that do not exist, so no fixture commit or tag signs with the user's key.
+It sets `SWARMDEV_REPORT_BUDGET=off`, so no test's `flow`, `outcomes`, `dataset`, `optimise` or `retro` reads the budget from its gh stub; no agent gets that variable, and `tests/env_allowlist_test.sh` holds it.
+It sets `SWARM_WORKFLOW_CACHE` empty, so no test's ci_gate reads the workflow-file cache; a test of the cache unsets it, and `cmd/swarm`'s `TestMain` sets it empty too.
 `make test` runs each file from its own `TMPDIR`, where a `swarm.sh` call a test leaves unpinned (no `cd`
 into a project of its own, no `SWARM_PROJECT` on the call) stops at "not in a swarm project", and with
 `SWARM_PROJECT` naming a stand-in project, failing a file whose `swarm.sh` reaches it. Both name the

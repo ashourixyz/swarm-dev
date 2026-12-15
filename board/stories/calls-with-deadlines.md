@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 fix: true
-depends_on: [start-agent-go, require-checks-go, lead-session-go, workspaces-go, start-fixtures, readers-exit, port-story]
+depends_on: [start-agent-go, require-checks-go, lead-session-go, workspaces-go, start-fixtures, readers-exit, port-story, port-merge]
 needs: start-agent-go: the Go agent entry. require-checks-go: Versions.ClaudeAgents, bounded. lead-session-go: AgentRunner.ListAgents, bounded. workspaces-go: Workspaces.WorkspaceList, bounded. start-fixtures: the herdr and claude stubs.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [board/stories/calls-with-deadlines.md, internal/layers/deadline_test.go:deadline programs, internal/layers/testdata/:claude start fixture, tests/start_deadlines_test.sh, AGENTS.md:deadline sentence in Go layers, docs/port/tests.tsv:tests/timeouts_test.sh row, scripts/test-map.tsv:tests/start_deadlines_test.sh row]
 estimate_lines: 180

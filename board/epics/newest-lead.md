@@ -37,6 +37,7 @@ HLD goal 9. The newest lead on a board wins, by session id. A superseded lead st
 - Until the bash refusals land, an old lead that is mid-turn can still merge or open a board PR. Its next /swarm tick stops it.
 - Each new line goes in the docs as its own list item (AGENTS.md:75).
 - It carries `stage: v0.48.0`. If open question 3 has no answer when the other v0.48.0 epics are done, the lead asks the user whether to move it to v0.49.0.
+- A story here may make a port story wait on it, but never waits on a port story, or on a story of an epic whose depends_on names a port epic (shared-pr-read, wake-floor). A plan or board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs). stages-and-releases' docs-pass story waits on this epic, the six group-1 gates wait on its from-tag story, and every port epic waits on a group-1 epic, so such a line closes a cycle that raises no error, and group 1 never readies.
 
 **Areas:** internal/next, internal/leadstop, internal/hookinput, cmd/swarm, hooks, commands/swarm.md, docs, tests
 

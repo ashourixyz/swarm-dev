@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [start-agent-go, free-name-go, agent-field-go, close-fields-go, close-archive-go, close-tabs-go, review-shared-rules-go, project-rules-go, readers-exit, port-story, port-wait-agent]
+depends_on: [start-agent-go, free-name-go, agent-field-go, close-fields-go, close-archive-go, close-tabs-go, review-shared-rules-go, project-rules-go, readers-exit, port-story, port-wait-agent, port-merge]
 needs: start-agent-go: Start. free-name-go: FreeName. agent-field-go: Field. close-fields-go: agentnames.Cut. close-archive-go: Archive. close-tabs-go: the tab close. review-shared-rules-go: Checklist. project-rules-go: ProjectRules.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/codexreview/fallback.go, internal/codexreview/fallback_test.go, internal/codexreview/testdata/fallback/]
 estimate_lines: 290

@@ -3,9 +3,11 @@ package main
 // review_idle.go reads what the review-idle: line takes (stalls.ReviewIdleLines): for each story
 // stalls.ReviewCandidates names, its review agent in herdr's list, its agents.tsv role, its session's
 // newest own work and background tasks, and the PR its brief names. swarm.sh stalls prints the line
-// with its other stalls; the _review-idle entry prints it alone, for wait --lead's queue.
+// with its other stalls, after stall_minutes; the _review-idle entry prints it alone, for wait --lead's
+// queue, after the wait its --wait flag gives.
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -34,6 +36,10 @@ const (
 	claudeDefaultConfig = ".claude"
 )
 
+// reviewIdleWaitFlag is _review-idle's one flag: how many seconds a review agent's session does no own
+// work before its line, in place of stall_minutes. The lead queue passes its stop grace.
+const reviewIdleWaitFlag = "--wait"
+
 // exitReviewIdleUnread is _review-idle's exit when herdr's list on stdin does not parse, so wait
 // --lead keeps the review-idle: lines it saw.
 const exitReviewIdleUnread = 2
@@ -43,14 +49,17 @@ func init() {
 	register("_review-idle", entry{needsFrame: true, run: func(c *call) int { return reviewIdleCmd(c, herdr.Runner{}) }})
 }
 
-// reviewIdleCmd is the _review-idle entry, `binary_run _review-idle <<< <herdr agent list>`. It reads
-// only the stories that have a review brief (reviewBoard), and prints stalls.ReviewIdleLines, one a
-// line. It reads stdin only when a story is a candidate. It runs once a wait --lead poll, so it starts
-// no git and no bash. It exits 0; 1 when a story with a brief cannot be read, and exitReviewIdleUnread
-// when stdin holds no herdr list. It writes nothing.
+// reviewIdleCmd is the _review-idle entry, `binary_run _review-idle [--wait <seconds>] <<< <herdr agent
+// list>`. It reads only the stories that have a review brief (reviewBoard), and prints
+// stalls.ReviewIdleLines, one a line, after --wait's seconds of no own work, or stall_minutes with no
+// flag. It reads stdin only when a story is a candidate. It runs once a wait --lead poll, so it starts
+// no git and no bash. It exits 0; exitUsage when its arguments are not the flag and a whole number of
+// seconds above 0; 1 when a story with a brief cannot be read, and exitReviewIdleUnread when stdin
+// holds no herdr list. It writes nothing.
 func reviewIdleCmd(c *call, runner iface.AgentRunner) int {
-	if len(c.args) != 0 {
-		return c.die(exitUsage, "_review-idle takes no arguments, and was given "+strconv.Itoa(len(c.args)))
+	wait, err := reviewIdleWait(c.args)
+	if err != nil {
+		return c.die(exitUsage, "_review-idle "+err.Error())
 	}
 	now, err := clock.Now()
 	if err != nil {
@@ -61,6 +70,7 @@ func reviewIdleCmd(c *call, runner iface.AgentRunner) int {
 	if err != nil {
 		return c.die(1, "_review-idle: "+err.Error())
 	}
+	b.ReviewWait = wait
 	if err := r.reviewAgents(&b, runner, func() ([]byte, error) { return io.ReadAll(c.stdin) }); err != nil {
 		return c.die(exitReviewIdleUnread, "_review-idle: "+err.Error())
 	}
@@ -70,6 +80,23 @@ func reviewIdleCmd(c *call, runner iface.AgentRunner) int {
 		}
 	}
 	return 0
+}
+
+// reviewIdleWait is the seconds _review-idle's arguments give: 0, so stall_minutes stands, with none;
+// the number after --wait, a whole number above 0; else an error that says what they should be.
+func reviewIdleWait(args []string) (int64, error) {
+	if len(args) == 0 {
+		return 0, nil
+	}
+	usage := "takes no arguments or " + reviewIdleWaitFlag + " <seconds>, and was given " + strconv.Quote(strings.Join(args, " "))
+	if len(args) != 2 || args[0] != reviewIdleWaitFlag {
+		return 0, errors.New(usage)
+	}
+	n, err := strconv.ParseInt(args[1], 10, 64)
+	if err != nil || n <= 0 {
+		return 0, errors.New(reviewIdleWaitFlag + " is a whole number of seconds above 0, not " + strconv.Quote(args[1]))
+	}
+	return n, nil
 }
 
 // reviewBoard is a stalls.Board at now that holds only the stories on the board with a review brief,
@@ -125,7 +152,8 @@ func (r stallsRead) stallMinutes() int {
 // role. It is Idle only when herdr's status is idle or done and its session log's turn has ended
 // (bgtasks.Between), since herdr can read idle while a foreground tool runs. list is read once, only
 // when there is a candidate; its error is for a list that cannot be read or parsed. A session that
-// cannot be scanned counts as not idle, or as having a background task, so it gets no line.
+// cannot be scanned counts as not idle, or as having a background task, so it gets no line. A background
+// task counts for stall_minutes whatever b's ReviewWait.
 func (r stallsRead) reviewAgents(b *stalls.Board, runner iface.AgentRunner, list func() ([]byte, error)) error {
 	b.StallMinutes = r.stallMinutes()
 	cands := stalls.ReviewCandidates(*b)

@@ -12,6 +12,7 @@ import (
 // Each stop comes before flow sets any environment, so the test process's is left as it was. The line
 // is written out here, not taken from internal/flow.
 func TestFlowEntryStops(t *testing.T) {
+	t.Setenv(reportBudgetEnv, reportBudgetOff) // the budget check has its own tests (report_budget_test.go)
 	dir := t.TempDir()
 	usage := "usage: swarm.sh flow [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--epic <slug>] [--no-cache]"
 	for _, args := range [][]string{

@@ -127,6 +127,7 @@ Each build started in the last minute counts as more load, as the average rises 
 The conductor then logs a `hold` line for the story with that load, and starts it once the load drops.
 Builds already running go on.
 It is `off` by default (reference-models.md § Settings).
+Under a cap in `~/.swarm/test-cap`, a run of swarm-dev's own `make test` also waits for the load to drop under it before it takes a slot.
 
 `watch_poll` sets how many seconds `swarm.sh watch` waits between polls, 60 by default.
 Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a board with many conductors raises it to stay inside GitHub's hourly limit.

@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-story]
+depends_on: [readers-exit, port-story, reread-port-review-agent]
 ---
 
 # Reviewing a PR is Go: review-agent with its rounds, --next and --recheck, its brief and the handover

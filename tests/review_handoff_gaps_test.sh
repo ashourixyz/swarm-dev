@@ -8,7 +8,7 @@
 # 3. review-agent refuses a head its findings file passes;
 # 4. a held: stop note (review held a stacked story) waits for the parent's merge;
 # 5. a fix-main story's stop note goes to the conductor that started its build;
-# 6. wait --lead prints a stopped: line for a stop note no running conductor has;
+# 6. wait --lead prints a stopped: line for a stop note, once, whether or not a conductor was told it;
 # 7. review-agent starts again, up to 3 starts, when a start ran nothing;
 # 8. a round whose dropped-lines finding went to the builder wakes no no-review: line;
 # 9. review_verify: round 1 may run tests only under full, and later rounds (review-agent --next) trust CI;
@@ -198,7 +198,7 @@ check "5 the review brief tells that conductor its stop note" yes \
 check "5 an epic story's stop note still goes to its epic's conductor" conduct-e "$(lib 'story_conductor s1')"
 rm -f "${P}/.swarm/state/conduct-tab"; : > "${P}/.swarm/events.tsv"
 
-# --- 6. wait --lead: a stopped: line for a stop note no running conductor has.
+# --- 6. wait --lead: a stopped: line for a stop note, told to a running conductor or not.
 # herdr lists the agents in ${ROOT}/agents; each poll is one `swarm.sh wait --lead 0`, which reads the queue once.
 printf '#!/bin/sh\ncase "$1 $2" in\n  "agent list") printf '"'"'{"result":{"agents":[%%s]}}\\n'"'"' "$(cat "%s/agents" 2>/dev/null)" ;;\n  *) echo '"'"'{"result":{}}'"'"' ;;\nesac\n' "${ROOT}" > "${ROOT}/bin/herdr"
 # ps: the real one, except that a process list (-A) holds only this run's processes, which start no
@@ -232,15 +232,16 @@ check "6 a stop note with no conductor running wakes the lead" "${LINE}" "$(poll
 check "6 it wakes the lead once" "" "$(poll)"
 rm -rf "${P}/.swarm/lead"
 check "6 it is an alert: a run's first read prints it" "${LINE}" "$(poll)"
-# A conductor has the note only when the tell reached it (tell's .told marker) and it still runs.
+# A tell's .told marker hides nothing: the lead hears of the note even while the conductor it reached runs.
 running() { printf '{"name":"conduct-e","agent_status":"working","pane_id":"w:p1"}' > "${ROOT}/agents"; echo "w:p1 conduct-e" > "${P}/.swarm/state/tab"; }
 fresh_lead; running
 check "6 a conductor started after a failed tell never got the note: the line comes" "${LINE}" "$(poll)"
 mkdir -p "${P}/.swarm/briefs"; echo brief > "${P}/.swarm/briefs/conduct-e.md"; touch -t 202610010900 "${P}/.swarm/briefs/conduct-e.md"
 told() { echo conduct-e > "${STOP%.md}.told"; touch -t "$1" "${STOP%.md}.told"; }
 touch -t 202610011000 "${STOP}"; told 202610011000
+check "6 a tell after the line wakes the lead no second time" "" "$(poll)"
 fresh_lead
-check "6 a running conductor the tell reached has the note: no line" "" "$(poll)"
+check "6 a running conductor the tell reached has the note: the line still comes" "${LINE}" "$(poll)"
 touch -t 202610011100 "${P}/.swarm/briefs/conduct-e.md"
 fresh_lead
 check "6 that conductor started again since (its inbox cleared): the line comes" "${LINE}" "$(poll)"
