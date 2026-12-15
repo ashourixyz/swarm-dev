@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-conduct
 fix: true
-depends_on: [codex-review-go, readers-exit, port-story]
+depends_on: [codex-review-go, readers-exit, port-story, port-merge]
 needs: codex-review-go: Stop, run by codex-review in Go.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/codexreview/stop.go:grace wait, internal/codexreview/stop_test.go:slow poll case, scripts/allow/stage-3/codex-stop-grace.md]
 estimate_lines: 90

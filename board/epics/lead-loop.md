@@ -50,6 +50,7 @@ HLD goals 8, 10 and 12. The lead's loop stays `/loop /swarm-dev:swarm` and is ha
 - Each new line goes in the docs as its own list item (AGENTS.md:75).
 - It carries `stage: v0.48.0`.
 - About 11 stories, so /plan-epic may split it into child epics (docs/reference-planning.md:181-183). They all ship in v0.48.0, so the cut is by file: the `wait --lead` and `next` lines, the brief and CI fixes, and tidy.
+- A story here may make a port story wait on it, but never waits on a port story, or on a story of an epic whose depends_on names a port epic (shared-pr-read, wake-floor). A plan or board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs). stages-and-releases' docs-pass story waits on this epic, the six group-1 gates wait on its from-tag story, and every port epic waits on a group-1 epic, so such a line closes a cycle that raises no error, and group 1 never readies.
 
 **Areas:** internal/next, internal/prqueue, internal/noagent, internal/stalls, internal/leadagents, internal/drive, cmd/swarm, commands/swarm.md, bin/lib/build.sh, scripts/board-only.sh, .github/workflows, bin/settings, AGENTS.md, docs, tests
 

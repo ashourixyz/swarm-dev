@@ -25,6 +25,120 @@ HLD goals 1 to 4 and § 11. Stage 3 builds merge path first, in an order the sto
 - A port story for the rows `status` reads from bash (merge_rows) is on the board. It names its epic, the patch it ships in and the `awaiting your merge` fix.
 - board/epics/the-lead-hands-work-off.md is on main with status: draft, and no story names it.
 
+## Order
+
+Set by order-board (board PR, 2026-12-15). The user's go on its choices is in the v0.48 HLD's § User decisions. Each place the order differs from HLD § 1's four groups:
+
+- port-merge's dependency closure takes all of port-story (26 stories) and port-close (30), through merge-wire-after and conduct-names-go. It takes all 21 of port-board-pr, through merge-onboard-export, 4 of port-review-agent's 20, and 1 of port-conduct's 19 (conduct-names-go). So group 4's port-close and port-story build before or beside group 3, not after it.
+- port-board-pr is in none of the four groups, yet port-merge needs all of it. It is gated with group 1 and ships in patch 1.
+- port-wait-agent is group 1, but outside port-merge's closure.
+- Issue 2032's bash half is in port-story (conduct-stop-rules-go), not port-merge (HLD:237, :504).
+- Epic-level `depends_on: port-merge` fits only port-step-up and port-lead-wait. port-conduct takes it at story level, on the 18 stories port-merge does not need; conduct-names-go keeps its list, since merge-wire-after needs it. Epic level on port-conduct, port-review-agent or port-board-pr makes a cycle.
+
+**Patches.** Each stage-3 epic ships in:
+
+| Epic | Patch |
+|---|---|
+| port-wait-pr | 1 |
+| port-agent-starts | 1 |
+| port-release | 1 |
+| port-wait-agent | 1 |
+| port-board-writers | 1 |
+| port-board-pr | 1 |
+| port-merge-base | 2 |
+| port-tell | 2 |
+| port-reconcile | 3 |
+| port-merge | 3 |
+| port-close | 4 |
+| port-story | 4 |
+| port-review-agent | 4 |
+| port-conduct | the Go rewrite HLD's own patches, after group 3 |
+| port-step-up | the Go rewrite HLD's own patches, after group 3 |
+| port-upgrade | the Go rewrite HLD's own patches, after group 3 |
+| port-lead-wait | the Go rewrite HLD's own patches, after group 3 |
+| port-guard | the Go rewrite HLD's own patches, after group 3 |
+| port-hooks | the Go rewrite HLD's own patches, after group 3 |
+| lead-wait-fixes | the Go rewrite HLD's own patches, after group 3 |
+| port-frame | stage 4 |
+| bash-retired | stage 4 |
+
+**What holds patch 1.** port-board-writers cannot leave the board before port-board-pr does: drop-port and finish-port wait on the port-board-pr epic (board/stories/drop-port.md:7, finish-port.md:7). port-board-pr's pull-switch waits on reconcile-arms (pull-switch.md:7), which waits on close-arms, close-switch and the port-tell epic (reconcile-arms.md:6). port-wait-agent cannot leave before stall-reads-arm (port-step-up) merges: wait-agent-switch and wait-agent-stall-wire wait on it (wait-agent-switch.md:7, wait-agent-stall-wire.md:7), and port-step-up waits on port-merge, by its gate and by its epic line. stages-and-releases names a group's patch only once the group's last epic leaves the board (board/epics/stages-and-releases.md:25). So patch 1 waits for those stories (in this walk port-wait-pr, port-agent-starts and port-release leave by step 5, port-board-pr at 14, port-board-writers at 16 and port-wait-agent at 32, after port-merge at 28). User's go, 2026-12-15: keep this, patch 1 waits; port-board-writers, port-board-pr and port-wait-agent stay in patch 1.
+
+**Gates.** Each gate's depends_on, and the step of order-board's walk (from C4) at which unblock readies it. The six group-1 gates (reread-port-wait-pr, reread-port-agent-starts, reread-port-release, reread-port-wait-agent, reread-port-board-writers, reread-port-board-pr) name fixture-tag-run, stages-and-releases' from-tag story, in place of that epic's slug.
+
+| Gate | depends_on | Readies at step |
+|---|---|---|
+| reread-port-merge-base | order-board, order-reread-method, order-fix-rule, port-wait-pr | 4 |
+| reread-port-close | order-board, order-reread-method, order-fix-rule, port-agent-starts, rate-backoff-entry, red-scan-switch, wait-adapters, watch-arms, writer-frame-fields | 5 |
+| reread-port-story | order-board, order-reread-method, order-fix-rule, port-agent-starts, issues-2032-recheck, wait-pr-tests-outside | 5 |
+| reread-port-tell | order-board, order-reread-method, order-fix-rule, port-agent-starts, bridge-deadline, rate-backoff-entry, red-scan-reads-go, red-scan-switch, watch-arms | 5 |
+| reread-port-reconcile | order-board, order-reread-method, order-fix-rule, port-tell, issues-recheck, base-reads-switch, close-arms, merges-only-switch, overlap-go, state-drop-port | 10 |
+| reread-port-conduct | order-board, order-reread-method, order-fix-rule, port-story | 19 |
+| reread-port-review-agent | order-board, order-reread-method, order-fix-rule, port-story, issues-recheck | 19 |
+| reread-port-merge | order-board, order-reread-method, order-fix-rule, port-merge-base, port-reconcile, port-release, port-wait-pr, issues-recheck, issues-2032-recheck, order-status-rows-port, conduct-names-go, review-pass-go | 25 |
+| reread-port-step-up | order-board, order-reread-method, order-fix-rule, port-story, port-close, port-merge, merge-frame-fields | 29 |
+| reread-port-lead-wait | order-board, order-reread-method, order-fix-rule, port-wait-agent, port-reconcile, port-merge, codex-stop-go | 33 |
+| reread-lead-wait-fixes | order-board, order-reread-method, order-fix-rule, port-lead-wait | 38 |
+| reread-port-upgrade | order-board, order-reread-method, order-fix-rule, port-step-up, port-conduct, port-review-agent, port-lead-wait, port-wait-pr | 38 |
+| reread-port-guard | order-board, order-reread-method, order-fix-rule, port-merge, port-upgrade | 42 |
+| reread-bash-retired | order-board, order-reread-method, order-fix-rule, loop-exit, port-frame | after the walk |
+| reread-port-agent-starts | order-board, order-reread-method, order-fix-rule, fixture-tag-run | after the walk |
+| reread-port-board-pr | order-board, order-reread-method, order-fix-rule, fixture-tag-run | after the walk |
+| reread-port-board-writers | order-board, order-reread-method, order-fix-rule, fixture-tag-run, issues-recheck | after the walk |
+| reread-port-frame | order-board, order-reread-method, order-fix-rule, loop-exit | after the walk |
+| reread-port-hooks | order-board, order-reread-method, order-fix-rule, port-guard, lead-wait-fixes, port-board-pr, port-board-writers | after the walk |
+| reread-port-release | order-board, order-reread-method, order-fix-rule, fixture-tag-run | after the walk |
+| reread-port-wait-agent | order-board, order-reread-method, order-fix-rule, fixture-tag-run | after the walk |
+| reread-port-wait-pr | order-board, order-reread-method, order-fix-rule, fixture-tag-run, ghrate-budget-read, merge-rate-limit-wait, workflow-file-cache | after the walk |
+
+**Re-checks.** A story of a gated epic that waits, at story level, on a story in another epic that its gate does not reach can merge after the gate readies, so the re-read reads it early. The lead reads it against main again once that upstream merges, and fixes a stale line in a board PR. 40 stories in 12 gates, on this tree (the plan's count at 6f165bf56 was 55 in 11; v0.48.0 work has merged since):
+
+| Gate | Story | Upstream |
+|---|---|---|
+| reread-bash-retired | retired-binary-home | release-gate-wait |
+| reread-port-board-pr | brief-trailers-go | brief-go, story-frame-fields |
+| reread-port-board-pr | pull-switch | adapter-group-kill, reconcile-arms |
+| reread-port-board-pr | board-pr-switch | writer-frame-fields, story-frame-fields, adapter-group-kill |
+| reread-port-board-pr | init-switch | handover-report-go, review-rules-go, adapter-group-kill |
+| reread-port-board-pr | init-store-methods | handover-report-go, wait-adapters |
+| reread-port-board-writers | writer-frame-fields | frame-start-fields |
+| reread-port-board-writers | handover-report-go | wait-adapters |
+| reread-port-close | close-frame-fields | story-frame-fields |
+| reread-port-close | close-switch | tell-arms, tell-switch |
+| reread-port-close | close-idle-wire | tell-arms, bridge-starts |
+| reread-port-close | close-arms | tell-arms, tell-switch |
+| reread-port-close | close-agent-wire | bridge-starts, tell-arms |
+| reread-port-conduct | codex-review-go | review-shared-rules-go |
+| reread-port-conduct | conduct-brief-go | merge-frame-fields |
+| reread-port-conduct | codex-fallback-go | review-shared-rules-go |
+| reread-port-conduct | codex-prompt-go | review-shared-rules-go |
+| reread-port-lead-wait | lw-signals-starts | codex-review-go |
+| reread-port-reconcile | reconcile-switch | close-switch |
+| reread-port-reconcile | review-fixtures | review-gaps-outside |
+| reread-port-reconcile | reconcile-arms | close-switch |
+| reread-port-reconcile | merge-calls-swap | close-idle-switch |
+| reread-port-reconcile | review-mark-go | review-rounds-go |
+| reread-port-reconcile | review-switch | close-switch |
+| reread-port-reconcile | review-heads-go | review-rounds-go |
+| reread-port-release | release-grant-go | handover-report-go |
+| reread-port-review-agent | review-handoff-go | review-brief-held-reason |
+| reread-port-step-up | restart-go | conduct-brief-go |
+| reread-port-step-up | ladder-go | conduct-brief-go |
+| reread-port-story | brief-go | brief-push-after-codex |
+| reread-port-wait-agent | wait-agent-fixtures | start-fixtures |
+| reread-port-wait-agent | wait-agent-form-fixtures | start-fixtures |
+| reread-port-wait-agent | wait-agent-pane-wire | agent-field-go |
+| reread-port-wait-agent | wait-agent-lead-arm | wait-pr-frame-exit, tell-arms, tell-switch, review-rounds-go |
+| reread-port-wait-agent | wait-agent-switch | tell-arms, bridge-starts, deliver-prompt-go, prompt-reads-go, wait-adapters, free-name-go, agent-field-go, start-agent-go, wait-pr-frame-exit, close-frame-fields, tell-switch, close-arms, close-switch, rate-backoff-entry, reconcile-arms, red-scan-switch, review-pass-go, watch-arms, stall-reads-arm |
+| reread-port-wait-agent | wait-agent-pane-stop | workspaces-go |
+| reread-port-wait-agent | wait-agent-pane-check | agent-field-go, close-fields-go, frame-start-fields |
+| reread-port-wait-agent | wait-agent-rules-go | close-fields-go |
+| reread-port-wait-agent | wait-agent-stall-wire | tell-switch, stall-reads-arm |
+| reread-port-wait-agent | wait-agent-runner | runner-calls-go |
+
+**Lead chain.** Through depends_on, 18 lead stories run in series: order-exit-hold, order-board, stage2-exit, reread-port-tell, reread-port-reconcile, reread-port-review-agent, reread-port-merge, reread-port-step-up, reread-port-lead-wait, reread-port-upgrade, reread-port-guard, pg-live-check, reread-port-hooks, hook-live-checks, stage3-exit, reread-port-frame, reread-bash-retired, stage4-exit. That is past plan-epic's 3-deep cap (commands/plan-epic.md:99, :109), an exception the user agreed on 2026-12-15: the depth is the port order the Go rewrite HLD already set, and a gate per epic reads each story just before it builds.
+
+
 ## Out of scope
 
 - Building any port: the port epics stay under the Go rewrite HLD and build under their own conductors.

@@ -38,12 +38,13 @@
 #   swarm.sh reset <slug> <reason>                          put an escalated story back as it was: its kind, no attempts:, no lead's block; for a held story (held_for:), lift the hold and keep attempts:
 #   swarm.sh drop <slug> <reason>                           take an escalated story off the board; the lead commits that in a board PR
 #   swarm.sh dialog <slug> <accepted|dismissed>             log how a builder's Fable usage-credits consent dialog was answered
-#   swarm.sh grants <story | epic | hld | PR URL>          the agreed HLD over it (a story's epic:, then parent: up to an epic with hld:; a PR's stories, or a board PR's touched epics and stories, all under one HLD) and its grants, one per line, or none
+#   swarm.sh grants <story | epic | hld | PR URL>          the agreed HLD over it (a story's epic:, then parent: up to an epic with hld:; a PR's stories, or a board PR's touched epics and stories, all under one HLD) and its grants, one per line, or none; a PR under none prints held: <why>
 #   swarm.sh plan-unasked [--declined] <epic>               record that a later epic next offered has had its unasked plan, so next offers it no more; --declined: that the user declined it
 #   swarm.sh review <slug> [--head <sha>] <pr-url>...       a story or epic whose PRs are green and reviewed now waits on a human merge; --head: only while each PR's head is still <sha>, the head its review passed, and its prs: lists no other PR, else nothing changes (a moved head's refusal names review-agent --next)
 #   swarm.sh reconcile                                      finish each review item whose PRs all merged; a closed one goes back to ready
 #   swarm.sh merge [--board|--release [--upgrade]] [--head <sha>] <pr-url>  merge a green PR in review with its head pinned, wait for CI on the merge commit, then reconcile; with merge = agent, by any route, held for the user when a story listing it, or one it stacks on, has costs: money (or any value but none), and a story PR held for the user when it changes .claude/, .github/, hooks/ or a root Makefile, or in this plugin's own repo internal/guard/, internal/merge/, internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/ (the user merges it by hand); --board: a board-only PR; --release: a PR into the project's base that changes only the version in .claude-plugin/plugin.json, no reconcile; with merge = human, a story or board PR only under an agreed HLD that grants merge, and even then held for the user when it has costs: money; --release only when at least one story merged since the last tag and every one of them is under an HLD that grants release; a story or --board PR that sets an epic active with no ticket (agreed:, parent:, an HLD granting epics, or lead_epics = on), or above the stage origin's base allows (its newest v-tag below the minor before the stage, and no epic of that stage active there), is refused (a story PR's epics are read only with lead_epics = off); under either merge mode, a story or --board PR whose own merge of the base dropped a line of the base that its head has not put back (dropped-lines, on the pinned head) is held for the user, as is one whose merges cannot be checked, and one whose head moved on GitHub meanwhile is refused for a new review
 #   swarm.sh merge --lead [--head <sha>] <pr-url>           merge a green PR the lead opened that no story or epic lists, under merge = agent alone, as the lead's own: held as a story PR is for a protected path and dropped base lines, and as a board PR is for a costs: line; refused when it is on a story/<slug> branch, or when its base has code its head lacks; it waits for CI on the merge commit, with no reconcile
+#   swarm.sh stable [--after] <tag>                         read-only: check a release tag before stable moves to it (its release files, their digests, checksums and attestations, prerelease on its commit, stable behind it, one locked ruleset) and print each miss and exit 1, or print the three commands that move stable (turn the locked ruleset off, push the commit to stable, turn it on) and exit 0, running none; --after: exit 0 only when stable and prerelease are on the tag and the locked ruleset is active; exit 2 for a bad tag (before any call) or a read that failed or was cut
 #   swarm.sh dropped-lines [--story <slug>] <owner/repo> <n> <head> <base>  read-only: fetch PR <n>'s head (refs/pull/<n>/head) into the clone of <owner/repo>, check it is <head>, and print each base line a merge on its first-parent chain dropped (`<sha7> <file>: <text>`) that the base still has, at <base> and at the head's merge base with it, and that <head> has not put back, skipping only GitHub's merges of the base that merge recorded as base-merged, and with --story no line of <slug>'s own story file when <head> deletes it; exit 0 none, 1 lines dropped, 2 when it cannot check (a moved or stale head, another origin, git below 2.36)
 #   swarm.sh wait-pr [--timeout <seconds>] --head <sha> <pr-url>  wait for a PR's checks on <sha>, read again each poll until the PR's head is <sha> (a prefix of 7 or more; still another after 5 minutes exits 2); with no --head, on the head of its first read, which right after a push can be the old one: print the head SHA and each check; exit 0 green, 1 red, 2 on a gh error (a transient one is retried 3 times; a spent API budget is waited out once, to its printed reset, unless that is past --timeout), a PR that conflicts with its base, no check runs (or no run of a workflow its pull_request triggers) within 5 minutes, or still pending after <seconds> (default 1800); from the story's review pane with escalate_ladder set, a red head counts toward the ladder's ci-red step-up, which it runs itself (stepped up: <slug>)
 #   swarm.sh board-pr start <name>                          a worktree <repo>-wt/_board-<name> on a new board/<name> from origin/<base>, for a board edit; prints its path
@@ -423,6 +424,10 @@ GH_VIA="${1:-}"
 # Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
 NESTED_CALL="${SWARM_GH_VIA:+1}"
 export SWARM_GH_LOG="${PROJECT_DIR}/.swarm/gh-calls.tsv" SWARM_GH_VIA="${SWARM_GH_VIA:-swarm.sh ${GH_VIA//[^a-z-]/}}"
+# The CI gate's workflow-file cache (internal/merge/wfcache.go) keeps each workflow listing and file it
+# reads at a commit in this folder, for every later _ci-gate of this project. A value already set is
+# kept, and set empty the cache is off, as every test sets it (tests/test_helpers.sh).
+export SWARM_WORKFLOW_CACHE="${SWARM_WORKFLOW_CACHE-${PROJECT_DIR}/.swarm/workflow-cache}"
 # First, not just present: a folder with a gh before it would take swarm.sh's calls past the shim.
 GH_SHIM="${SWARM_HOME}/bin/gh-shim"
 if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then
@@ -1427,8 +1432,8 @@ fallback_close() {
 
 # fallback_brief <base> <prompt> <findings file> — the fallback reviewer's brief: codex's prompt (the
 # branch's diff against origin/<base> when codex had none), read-only, and its findings written to
-# <findings file> in the form codex prints them; review_checklist, with SWARM_STORY's story when set,
-# then project_rules, as the review agent's brief carries them.
+# <findings file> in the form codex prints them, and guard_rule's cd sentence, which the guard holds it to;
+# review_checklist, with SWARM_STORY's story when set, then project_rules, as the review agent's brief carries them.
 fallback_brief() {
   # shellcheck disable=SC2016 # the $(...) is for the agent to run
   local diff='Review the changes on this branch against origin/'"$1"', committed or not: git diff $(git merge-base origin/'"$1"' HEAD) for tracked files, and each untracked file git status --porcelain lists.' cause
@@ -1440,6 +1445,7 @@ fallback_brief() {
   cat <<EOF
 ${cause}, so you review in its place. You are read-only: never edit, commit or push
 here, and never merge, by any route. The one file you write is $3.
+Write \`cd <dir> || exit 1 && <command>\`, never \`cd <dir>; <command>\`.
 
 ${2:-${diff}}
 

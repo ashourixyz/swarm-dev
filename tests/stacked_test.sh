@@ -4,7 +4,8 @@
 # parents out of the overlap check, review holds it while a parent is on the board (and merge then
 # refuses it), and the conductor briefs say so. The repo is a local bare remote; herdr, gh and claude
 # are stubs on PATH. gh pr list answers from ${ROOT}/open/<branch>, one URL, reads a merged PR from
-# ${ROOT}/merged/<branch>, or fails with ${ROOT}/ghfail. Parents that conflict leave one out.
+# ${ROOT}/merged/<branch>, or fails with ${ROOT}/ghfail. Parents that conflict leave one out. A parent
+# whose design moved to a newer PR on another branch gives its child that branch.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -76,7 +77,10 @@ case "$1 $2" in
              elif [ -e "$f" ]; then echo "[{\"number\":1,\"state\":\"OPEN\",\"url\":\"$(cat "$f")\",\"autoMergeRequest\":null}]"
              elif [ -e "$H/merged/${f##*/}" ]; then echo '[{"number":2,"state":"MERGED"}]'
              else echo '[]'; fi ;;
-  "pr view") echo '{"state":"OPEN","headRefOid":"1111111111111111111111111111111111111111","baseRefName":"main","changedFiles":1}' ;;
+  # pr view <url>: ${ROOT}/view-<n> for the PR whose URL ends in /<n>, or a failure with ${ROOT}/viewfail-<n>.
+  "pr view") n="${3##*/}"; [ ! -e "$H/viewfail-$n" ] || { echo "gh: Could not resolve to a PullRequest" >&2; exit 1; }
+             if [ -e "$H/view-$n" ]; then cat "$H/view-$n"
+             else echo '{"state":"OPEN","headRefOid":"1111111111111111111111111111111111111111","baseRefName":"main","changedFiles":1}'; fi ;;
   "repo view") echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' ;;
   "pr merge") exit 1 ;;
   api*) case "$*" in
@@ -336,6 +340,33 @@ rc=0; out="$(run story late)" || rc=$?
 check "story exits non-zero naming pc, makes no worktree or branch, and leaves late blocked" "fail|yes|no|no|blocked|no" \
   "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "pc has no open PR on story/pc" "${out}")|$(exists "${ROOT}/svc-wt/late")|$(
   branch late)|$(st late)|$(grep -q '^agent start late ' "${ROOT}/herdr.log" && echo yes || echo no)"
+
+# --- The parent moved to a new PR: pv's first PR, on story/pv, is still open, and its prs: line names
+# a newer one on story/pv-v2. The child starts on story/pv-v2. If stack_start goes back to
+# origin/story/<parent>, the worktree is at story/pv's head and this goes red.
+view() { echo "{\"url\":\"${URL}/$1\",\"state\":\"OPEN\",\"headRefName\":\"$2\",\"createdAt\":\"$3\"}" > "${ROOT}/view-$1"; }
+item "${b}" stories/pv.md "status: review" "kind: code" "repo: svc" "prs: ${URL}/pv ${URL}/42"
+item "${b}" stories/moved.md "status: blocked" "kind: code" "repo: svc" "depends_on: [pv]"
+parent pv v.txt v1 open; parent pv-v2 v.txt v2
+view pv story/pv 2026-12-01T10:00:00Z; view 42 story/pv-v2 2026-12-02T10:00:00Z
+run unblock >/dev/null || true
+rc=0; out="$(run story moved)" || rc=$?
+# shellcheck disable=SC2016 # the backticks are the brief's
+check "story starts the child at the newer PR's branch, story/pv-v2, names that PR and lets the guard merge that branch" \
+  "0|$(head_of pv-v2)|yes|story/pv-v2" \
+  "${rc}|$(git -C "${ROOT}/svc-wt/moved" rev-parse HEAD 2>&1)|$(has 'with `Merge after '"${URL}/42"'` in its body' "$(cat "${p}/.swarm/briefs/moved.md" 2>&1)")|$(
+  cat "${p}/.swarm/stack/moved" 2>&1)"
+# The newer PR's head cannot be read: the start cannot tell which PR is current, so it names both and makes nothing.
+item "${b}" stories/pu.md "status: review" "kind: code" "repo: svc" "prs: ${URL}/pu ${URL}/43"
+item "${b}" stories/unread.md "status: blocked" "kind: code" "repo: svc" "depends_on: [pu]"
+parent pu u.txt u1 open; parent pu-v2 u.txt u2
+view pu story/pu 2026-12-01T10:00:00Z; : > "${ROOT}/viewfail-43"
+run unblock >/dev/null || true
+rc=0; out="$(run story unread)" || rc=$?
+check "with the newer PR unreadable, story exits non-zero naming both PRs, makes no worktree or branch, and leaves it blocked" \
+  "fail|yes|yes|no|no|blocked" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo ok)|$(has "cannot read ${URL}/43" "${out}")|$(has "${URL}/pu, ${URL}/43" "${out}")|$(
+  exists "${ROOT}/svc-wt/unread")|$(branch unread)|$(st unread)"
 
 # --- Hold: while p is on the board, review holds the child and merge refuses it.
 rc=0; out="$(run review child "${URL}/9")" || rc=$?

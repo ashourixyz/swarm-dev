@@ -46,6 +46,7 @@ refuses, and `swarm.sh board-pr done <name>` removes the worktree and the branch
 run `start` again for the next edit. `done` also clears a start you abandoned with nothing committed.
 `open` warns, and still opens the PR, for a new code story (`kind: code`, or no `kind:`) that no `/plan-epic` run wrote.
 Plan such work with `/plan-epic`. A fix filed from an issue needs no plan: give it `fix: true`, or link the issue in its body.
+When that fix is to the swarm's own loop (the conductor, the review agent, the guard or the `wait` commands), give it `loop: true` too, so `swarm.sh next` names its patch at once.
 
 First run `swarm.sh version`. If it prints a WARNING, show it to the user word for word, then carry on:
 an old version still runs.
@@ -88,7 +89,7 @@ Repeat until a step below says stop:
    A `finish <epic>: no story left on the board` line comes after the conduct lines, for each active epic whose stories have all left.
    No conduct or finish line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
-   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: collect it` front line for each conductor report you have not collected.
+   After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
    After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
    30 s): <reads>` line names the reads next cut to stay within its time limit, and its step was
@@ -104,11 +105,15 @@ Repeat until a step below says stop:
    run `swarm.sh next` again later.
    A `not checked: ... (<read> cut at <n> s)` line names a read cut at the deadline and the lines it would have fed, such as one repo's `queued:` lines.
    It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.
+   A `no-review: <slug> <PR URL> green with no review on <sha7>, exit: ...` line names a green PR that waited `queue_minutes` with no review and no review agent: run its exit.
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
    A `prompt: <agent> (<kind>), exit: <exit>` line after the step's why is a stop `wait --lead` found and queued, and the agent is still stopped there, so you see it even when no `wait --lead` runs.
    Handle it as the same line from `wait --lead`, under step 2's `wait <agent>` arm: for `(prompt)`, tell the user to answer it in the pane its exit names, with the wait when the line says `waiting <N> min`.
+   A `no-wait: no swarm.sh wait --lead has run for <N> min, exit: swarm.sh wait --lead, in the background` line comes last: no `wait --lead` runs, and there has been no `wait --lead` poll and no event from your pane for 15 minutes or more.
+   Do the step, and in the same response run `swarm.sh wait --lead` in the background, as step 2's `wait` arm does.
+   The line goes once it runs.
    Lines that
    start `idle:` come after the step and name capacity no step uses; do the step, and handle each
    one too:
@@ -137,7 +142,8 @@ Repeat until a step below says stop:
      `started:` lines) is already running when the line is worked out, so the line names its note.
      When the step is `conduct <epic>` for the story's epic, `next` has not started it, so the line
      still says `swarm.sh story --strict`: run the step instead, and leave the story to that conductor.
-   - `idle: conductor <name> has reported (<time>), exit: collect it`: a front line, before the step, whatever the step is.
+     While a note to that conductor has sat unread in its inbox for over an hour, the exit is its restart, `swarm.sh close <conductor>, then swarm.sh conduct <epic>`: run it by the restart rule for a conductor under "More rules for the lead", which saves the inbox first, then send the saved notes again.
+   - `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: a front line, before the step, whatever the step is.
      The conductor wrote its report at `<time>`, and `events.tsv` has no close of it since then, so you have not collected it.
      `next` works it out from the report file and `events.tsv` alone, so a cut herdr read never hides it.
      Collect it as the `collect <agent>` arm below says, then handle the step.
@@ -235,8 +241,8 @@ Repeat until a step below says stop:
      `next` itself starts a conductor for ready work that has none, and prints what it did after
      the why. A `started: <conductor> (swarm.sh conduct <arg>)` line is a conductor now working:
      `wait --until-report` it too. A line that begins `no conductor started:`, `no conductor for epic <e> started:` or
-     `no backlog conductor started:` says why none did: a conductor that has reported (collect it
-     first), a report nobody collected, an expired login or API error, another project's agent
+     `no backlog conductor started:` says why none did: a conductor that has reported (read the
+     report it names and relay it, then `swarm.sh close` it), a report nobody collected, an expired login or API error, another project's agent
      holding the name, a report newer than every story and epic file (the board must change
      first), a read it needed cut at next's deadline (run `swarm.sh next` again), or, under
      `merge = agent`, no allow rule for `swarm.sh merge` (the user adds the rule the line names). The backlog's can also say its report lists a story under `not started:` whose worktree
@@ -473,7 +479,8 @@ Repeat until a step below says stop:
      nudge.
      A why that quotes a line from the agent's `swarm.sh merge` goes by **Your own story merges**, below step 3.
      The line goes once a review agent starts on the story again or it leaves the board.
-     A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended `stall_minutes` ago with no review file and no stop note, often on a question to nobody.
+     A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended the stop grace ago (`SWARM_STOP_GRACE`, 120 s by default) with no review file and no stop note, often on a question to nobody.
+     `swarm.sh stalls` prints the same line only after `stall_minutes`.
      A review file older than the agent's brief is an earlier round's, so it counts as none there.
      Read its pane once (`herdr agent read review-<slug>`), then run the exit: close it, and start the review again with its PR URL.
      A
@@ -981,7 +988,9 @@ and lists them.
 Never skip an approval to keep the loop going, never merge red, never merge at all when `merge`
 is `human` unless `swarm.sh grants <PR URL>` lists `merge` for the PR, and then only with
 `swarm.sh merge <PR URL>` (not `gh pr merge`, not `gh api`, not the web page). Without that grant
-the user merges it, even when they ask you to, since `swarm.sh merge` refuses it. A release PR is the user's too, unless `swarm.sh merge --release`'s release check finds that an
+the user merges it, even when they ask you to, since `swarm.sh merge` refuses it.
+When `swarm.sh grants <PR URL>` prints `held: <why>`, pass that line on to the user with the PR.
+A release PR is the user's too, unless `swarm.sh merge --release`'s release check finds that an
 HLD granting `release` covers every story merged since the last tag. A `costs: money` PR, or one stacked on one,
 is the user's to merge whatever the grant says, unless `merge = agent` and `merge_costs = on`, when `swarm.sh merge` merges it. Never give a `lead` story to an agent.
 

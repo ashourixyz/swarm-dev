@@ -40,8 +40,9 @@ const (
 )
 
 // ReleaseStep is what next_step's release arm gives. Lines are the step and its why, or none when the
-// arm names no step and next_step goes on to its next arm. Held is RELEASE_HELD, the release-held: line
-// that next prints after the step's lines, or "".
+// arm names no step and next_step goes on to its next arm. Held is RELEASE_HELD, the release-held: lines
+// that next prints after the step's lines, one a line, or "": the stage's line first, then a held
+// patch's (PatchHold).
 type ReleaseStep struct {
 	Lines []string
 	Held  string
@@ -55,12 +56,15 @@ type ReleaseStep struct {
 //     retro step;
 //   - with `release <S>`, it is `release v<S>` once RetroDone passes for S on origin/<base>, its why
 //     quoting the retro's covers line, else retro_step for S;
-//   - with `patch <V>`, it is `release v<V> (patch)`;
+//   - with `patch <V>`, it is `release v<V> (patch)`, unless PatchHold holds the patch: then it names
+//     no step, and Held is the stage's line with PatchHold's after it;
 //   - with held, it names no step, and Held keeps the release-held: line.
+//
+// batch is the patch_batch setting, which PatchHold reads at both patch places.
 //
 // A board read that fails in ReleaseStage gives held and a release-held: line naming the error, as the
 // reader printed them, so a stage that could not be read never names a release.
-func Release(d release.Deps) ReleaseStep {
+func Release(d release.Deps, batch int) ReleaseStep {
 	due := d.ReleaseDue()
 	if due.Count == "" {
 		return ReleaseStep{Held: due.Held}
@@ -80,7 +84,8 @@ func Release(d release.Deps) ReleaseStep {
 	since := releaseOrigin + base + " has " + n + " commit(s) since " + tag.Name + " that change files outside the board"
 	switch {
 	case first == "":
-		return ReleaseStep{Lines: releaseBare(d, since, tag, base), Held: held}
+		lines, wait := releaseBare(d, since, tag, base, batch)
+		return ReleaseStep{Lines: lines, Held: patchHoldJoin(held, wait)}
 	case strings.HasPrefix(first, releaseStageRelease):
 		s := strings.TrimPrefix(first, releaseStageRelease)
 		since += ", and no epic of stage " + releaseTagPrefix + s + " is left on the board"
@@ -94,6 +99,9 @@ func Release(d release.Deps) ReleaseStep {
 		}, Held: held}
 	case strings.HasPrefix(first, releaseStagePatch):
 		v := strings.TrimPrefix(first, releaseStagePatch)
+		if wait := PatchHold(d, tag, base, batch); len(wait) > 0 {
+			return ReleaseStep{Held: patchHoldJoin(held, wait)}
+		}
 		return ReleaseStep{Lines: []string{
 			"release " + releaseTagPrefix + v + " (patch)",
 			since + ", and no story of a staged epic has merged since it and every change is a fix, while the next stage is held: cut " + releaseTagPrefix + v + ", a patch",
@@ -123,20 +131,24 @@ func releaseStageFixes(d release.Deps, tag release.OriginTag, base string) relea
 // releaseBare is release_bare <since> <tag> <base>: the arm when no epic carries a stage. A tag that is
 // not v<x.y.z> gives a bare `release`, and runs no gate. Else the patch gate (ReleaseFixes over
 // NonFixChange) from the tag's commit to origin/<base> tells a patch from a minor: with every change a fix it is
-// a bare `release`, a patch. A change that is no fix, or a failed read, makes a minor. Then the lowest
+// a bare `release`, a patch, unless PatchHold (over batch) holds it: then there are no lines, and held is
+// PatchHold's release-held: lines. A change that is no fix, or a failed read, makes a minor. Then the lowest
 // v<V> whose <BoardRel>retros/v<V>.md on origin/<base> is above the tag's major.minor and passes
 // RetroDone gives `release v<V>`, its why quoting the covers line: a patch-version retro file never
 // selects a release. With none, it is retro_step for v<x.(y+1).0>.
-func releaseBare(d release.Deps, since string, tag release.OriginTag, base string) []string {
+func releaseBare(d release.Deps, since string, tag release.OriginTag, base string, batch int) (lines, held []string) {
 	ver := strings.TrimPrefix(tag.Name, releaseTagPrefix)
 	if _, ok := release.TagVersion(releaseTagPrefix + ver); !ok {
-		return []string{"release", since + ": cut a release (" + tag.Name + " is not v<x.y.z>, so next cannot tell a patch from a minor)"}
+		return []string{"release", since + ": cut a release (" + tag.Name + " is not v<x.y.z>, so next cannot tell a patch from a minor)"}, nil
 	}
 	lines, ok := d.ReleaseFixes(d.NonFixChange, tag, base)
 	minor, patch := releaseCutLast(ver)
 	if ok && len(lines) == 0 {
+		if wait := PatchHold(d, tag, base, batch); len(wait) > 0 {
+			return nil, wait
+		}
 		z, _ := release.VersionField(patch)
-		return []string{"release", since + ", and every one is a fix: cut " + releaseTagPrefix + minor + "." + strconv.FormatInt(z+1, 10) + ", a patch"}
+		return []string{"release", since + ", and every one is a fix: cut " + releaseTagPrefix + minor + "." + strconv.FormatInt(z+1, 10) + ", a patch"}, nil
 	}
 	last := ""
 	if len(lines) > 0 {
@@ -169,14 +181,14 @@ func releaseBare(d release.Deps, since string, tag release.OriginTag, base strin
 	}
 	since += ", and " + why + ", so the release is a minor"
 	if got != "" {
-		return []string{"release " + releaseTagPrefix + got, since + ": " + d.BoardRel + releaseRetroDir + releaseTagPrefix + got + releaseRetroExt + " " + cov + ": cut " + releaseTagPrefix + got}
+		return []string{"release " + releaseTagPrefix + got, since + ": " + d.BoardRel + releaseRetroDir + releaseTagPrefix + got + releaseRetroExt + " " + cov + ": cut " + releaseTagPrefix + got}, nil
 	}
 	f := strings.SplitN(ver, ".", 3)
 	x, _ := release.VersionField(f[0])
 	y, _ := release.VersionField(f[1])
 	next := strconv.FormatInt(x, 10) + "." + strconv.FormatInt(y+1, 10) + ".0"
 	line, _ := d.RetroDone(ref, next, ver)
-	return releaseRetroStep(d, since, next, line, tag)
+	return releaseRetroStep(d, since, next, line, tag), nil
 }
 
 // releaseRetroFiles is the lines of `git ls-tree --full-tree --name-only <ref> -- <BoardRel>retros/`,

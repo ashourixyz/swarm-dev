@@ -1,0 +1,62 @@
+# trusted-go-port: a stacked build's own edit of comments main also changed
+pr: https://github.com/redscaresu/swarm-dev/pull/1169
+story: trusted-go-port
+held: 2026-11-23T15:02:54Z v0.31.3 8 internal/trust/json.go: // RecursionError, which require_trusted.py does not catch, so it exits 1.
+expect: pass
+dropped: nothing: the PR's own commits edited these comments in internal/trust, and the merge kept that edit
+events: none
+tip: m7
+head: p8
+merged: p2 m4
+merged: p4 m3
+merged: m1 m6
+commit: m1
+commit: m2 m1
+commit: m3 m2
+commit: m4 m3
+file: b1 internal/trust/json.go
+commit: m5 m4
+file: b1 internal/trust/json.go
+commit: m6 m5
+file: b1 internal/trust/json.go
+commit: m7 m6
+file: b1 internal/trust/json.go
+commit: p1 m1
+file: b1 internal/trust/json.go
+commit: p2 p1 m2
+file: b1 internal/trust/json.go
+commit: p3 m1 p2
+file: b1 internal/trust/json.go
+commit: p4 m1 m2
+commit: p5 p3 p4
+file: b1 internal/trust/json.go
+commit: p6 p5
+file: b2 internal/trust/json.go
+commit: p7 p6 m1
+file: b2 internal/trust/json.go
+commit: p8 p7 m7
+file: b2 internal/trust/json.go
+blob: b1 11
+
+// maxDepth is how deep arrays and objects may nest. It is encoding/json's own limit, so the
+// decoder never meets text deeper than it reads. Text that nests deeper is taken as Python's
+// RecursionError, which require_trusted.py does not catch, so it exits 1.
+const maxDepth = 10000
+
+var (
+	// errNotJSON is text that json.load raises ValueError on, which require_trusted.py catches.
+	errNotJSON = errors.New("not JSON as Python's json module reads it")
+	// errTooDeep is text that nests deeper than maxDepth before any syntax error.
+	errTooDeep = errors.New("nested deeper than maxDepth")
+blob: b2 11
+
+// maxDepth is how deep arrays and objects may nest. It is encoding/json's own limit, so the
+// decoder never meets text deeper than it reads. Text that nests deeper is taken as Python's
+// RecursionError, which the Python helper did not catch, so it exited 1.
+const maxDepth = 10000
+
+var (
+	// errNotJSON is text that json.load raises ValueError on, which the Python helper caught.
+	errNotJSON = errors.New("not JSON as Python's json module reads it")
+	// errTooDeep is text that nests deeper than maxDepth before any syntax error.
+	errTooDeep = errors.New("nested deeper than maxDepth")

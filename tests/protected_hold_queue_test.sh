@@ -110,7 +110,8 @@ is "wait --lead wakes on the held PR" 0 "${rc}"
 is "it prints merge: for the held PR alone, with its path and the user's exit" "${HELD}" "$(merge_out)"
 is "it reads no head of a PR that waits on no one: PR 8 or 9" 0 "$(gh_count '^pr view [89] ')"
 is "its gh calls are the heads pass's: PR 7's head, its checks and pull_request workflows, its threads, the repo, its open PRs, their queue events and its base" \
-  "pr view 7|check-runs|status|merge ref|workflows|threads|repo view|pr list|queue read|default branch" "$(gh_calls)"
+  "pr view 7|check-runs|status|merge ref|workflows|threads|repo view|pr list|queue read|default branch|threads" "$(gh_calls)"
+# The last threads read is the queue's, of PR 7's merge: line just before it prints (#2140).
 
 # --- A story and its epic both list the held PR: wait --lead reports it once, reading its head once, and
 # status tags it on both rows.

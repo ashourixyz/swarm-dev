@@ -137,3 +137,62 @@ fx_tidy_panes_body() {
   FX_CALLS=()
   FX_EXPECT=$'w:5\tsd-done\tretired\ttb'
 }
+
+# The done-agent rule (internal/drive's DoneOffBoard): one done or idle agent, off or on origin's board,
+# whose session log shows what it still runs in the background. CLAUDE_CONFIG_DIR names
+# ${ROOT}/claude, which holds the fake session logs, so no fixture reads ~/.claude/projects.
+
+# tidy_board <slug>... — origin's board as the clone last fetched it: one commit on main holding
+# docs/stories/<slug>.md, a story in review, for each slug, named by refs/remotes/origin/main and by
+# refs/remotes/origin/HEAD, which is how tidy picks the base when base_branches is empty. The commit
+# gets diff_gate_git_env's fixed author.
+tidy_board() {
+  local s
+  diff_gate_git_env
+  mkdir -p "${P}/docs/stories"
+  for s in "$@"; do printf -- '---\nstatus: review\n---\n' > "${P}/docs/stories/${s}.md"; done
+  git -C "${P}" add docs
+  git -C "${P}" commit -q -m board
+  git -C "${P}" update-ref refs/remotes/origin/main HEAD
+  git -C "${P}" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+}
+
+# tidy_session <sid> <command> — session <sid>'s log under ${ROOT}/claude/projects: a background Bash
+# task that runs <command>, then the turn's end. The launch names no output file, so the task is live.
+tidy_session() {
+  mkdir -p "${ROOT}/claude/projects/p"
+  printf '%s\n' \
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"'"$2"'","run_in_background":true}}]}}' \
+    '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"backgroundTaskId":"b1"}}' \
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}' \
+    > "${ROOT}/claude/projects/p/$1.jsonl"
+}
+
+# tidy_live <record> <slug> <command> <on-board>... — one idle agent, <record> at w:2 in tab epic-a,
+# in the worktree folder worktree_for names for <slug>, ${ROOT}/proj-wt/<slug>. The folder does not
+# exist, so it holds nothing to lose. agents.tsv names its session, s1, whose log ran <command> in the
+# background; a <command> of "" writes no log. origin's board holds the stories <on-board> names.
+tidy_live() {
+  local rec="$1" slug="$2" cmd="$3"; shift 3
+  tidy_project; tidy_board "$@"
+  tidy_record epic-a "w:2 ${rec}"
+  tidy_lists "$(printf '{"pane_id":"w:2","name":"%s","agent_status":"idle","cwd":"%s/proj-wt/%s"}' "${rec}" "${ROOT}" "${slug}")" w:1 w:2
+  printf '2026-12-14\tcode\t%s\tclaude\topus\thigh\ts1\n' "${rec}" > "${P}/.swarm/agents.tsv"
+  [[ -z "${cmd}" ]] || tidy_session s1 "${cmd}"
+  FX_ENV+=("CLAUDE_CONFIG_DIR=${ROOT}/claude")
+}
+
+# (a) Only a swarm.sh watch live, its story off the board: closed, as main closes it.
+fx_tidy_watcher_gone() { tidy_live watcher watcher "swarm.sh watch --epic e" other; }
+# (b) The same with its story on the board: kept, and not listed.
+fx_tidy_watcher_on_board() { tidy_live watcher watcher "swarm.sh watch --epic e" watcher; }
+# (c) A review agent waiting on its builder with a background swarm.sh wait --stall, its story in
+# review: kept, and not listed.
+fx_tidy_review_waits_builder() { tidy_live review-builder builder "swarm.sh wait --stall builder" builder; }
+# (d) A review agent whose background swarm.sh merge still runs, its story off the board: kept and
+# named, where main closed it mid-merge.
+fx_tidy_live_merge() { tidy_live review-merger merger "swarm.sh merge https://github.com/o/r/pull/1" other; }
+# (e) A background make test still runs, its story off the board: kept and named, where main closed it.
+fx_tidy_live_test() { tidy_live tester tester "make test TESTS=tests/x_test.sh" other; }
+# (f) No session log, its story off the board: kept, naming why, where main closed it.
+fx_tidy_no_log() { tidy_live nolog nolog "" other; }

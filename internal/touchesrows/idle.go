@@ -97,7 +97,8 @@ var idleReadies = []string{"unblock", "reset", "reset:held", "reconcile", "close
 // build (an agent's kind, no held_by:, no epic: or an active one) with no build started, ready for
 // QueueMinutes or more, that clashes by part with no running build (a story in review or one whose
 // build started, unless one of the two waits on the other) and has no story/<slug> branch. Its exit
-// is a note to its epic's conductor while one runs, else swarm.sh story --strict. A story's front
+// is a note to its epic's conductor while one runs, or that conductor's restart while a note in its
+// inbox is unread (unread.go), else swarm.sh story --strict. A story's front
 // matter is read as Front reads it. The branch read is one git for-each-ref per checkout, through
 // repo, made only for a story about to get its line; a read past IdleGitWait counts every branch as
 // there and ends git reads for the call. The error is the store's for a story or epic file that
@@ -501,6 +502,9 @@ func (r *idleRead) ready() ([]string, error) {
 		exit := "swarm.sh story --strict " + slug
 		if c := r.conductor(fm["epic"]); c != "" {
 			exit = "swarm.sh tell " + c + " note <file>"
+			if r.unread(c) {
+				exit = UnreadRestart(c, fm["epic"])
+			}
 		}
 		out = append(out, "idle: "+slug+" is ready with no build, exit: "+exit)
 	}

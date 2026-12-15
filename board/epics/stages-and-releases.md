@@ -51,12 +51,13 @@ HLD goals 13 to 17. A PR that adds a fixture runs it against the stage's `from` 
 - v0.48.0 needs board/retros/v0.48.0.md; the last retro file is v0.47.0.md. The humanizer pass runs over the changed prose. No story PR bumps the version.
 - It carries `stage: v0.48.0`.
 - About 12 stories, so /plan-epic may split it into child epics (docs/reference-planning.md:181-183). The natural cut is the stage run (goals 13 and 14), which takes effect on merge, and the release work (goals 15 to 17).
+- Its plan put its from-tag story, fixture-tag-run, in place of `stages-and-releases` in the six group-1 gates' depends_on (reread-port-wait-pr, reread-port-agent-starts, reread-port-release, reread-port-wait-agent, reread-port-board-writers and reread-port-board-pr). No story of this epic waits on a port story, and a board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs).
 
 **Areas:** tests/diff_run.sh, tests/diff_allow.py, .github/workflows, scripts, cmd/swarm, bin/ported, internal/next, commands/swarm.md, templates/docs, board/stories, board/epics, AGENTS.md, README.md, docs
 
 **Your part:**
 
-- You: go through the v0.48.0 retro with the lead.
+- Lead: run the v0.48.0 retro alone, on the user's go of 2026-12-15 (HLD § User decisions).
 - You: the plan's board PR names how many fixes make a batch. Change the number there if you want another.
 - You: run the three commands `swarm.sh stable` prints when stable moves, at stage 3's exit. You turn the `locked` ruleset off and on.
 - Lead: edit stage3-exit and loop-exit in a board PR: the hold rule, the one `from` tag and the `stable` command.
