@@ -1,0 +1,1 @@
+Nothing but a temp folder of the release files it downloads, which it removes: it reads gh and git ls-remote, and prints the commands that move stable without running them.
