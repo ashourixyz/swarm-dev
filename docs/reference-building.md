@@ -1281,6 +1281,12 @@ When the command is cut off with tries left, `wait --lead` runs it again from th
 The agent never edits the PR's code.
 When the PR body, or a file it names, says an input the change needs is undecided, left for the lead or made by nothing yet, the agent passes the PR only if a story the PR's story depends on supplies it, and otherwise stops with `stopped: <the input> is not supplied by any story <slug> depends on`.
 It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
+When the story's worktree is clean and behind the PR's head by merges alone, such as GitHub's merge of the base into the PR, it fast-forwards the worktree to that head, says so, and goes on.
+The head is fetched from origin first when the worktree lacks it.
+A worktree with uncommitted changes, or one that the head adds a commit to that is no merge, is refused as before, and nothing starts.
+`--next` and `--recheck` fast-forward the worktree the same way.
+When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the base into the PR, and merge could not check the new head), the agent moves its pass aside and nudges the builder to pull its branch (`git pull --ff-only origin story/<slug>`).
+It then reviews the new head in the same session, with the green step and `review-agent --next`.
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**

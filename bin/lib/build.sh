@@ -1159,9 +1159,29 @@ review_words() {
   esac
 }
 
+REVIEW_FETCH_SECONDS=60   # how long review_fast_forward's fetch of the PR's head may take
+
+# review_fast_forward <worktree HEAD> — true once REVIEW_WT, clean and behind REVIEW_HEAD by merges
+# alone (GitHub's merge of the base into the PR, which the builder never pulled), is fast-forwarded to
+# it, saying so on stderr. The head is fetched from origin first when the worktree lacks it. False,
+# changing nothing, for a worktree with uncommitted changes, one not an ancestor of the head, a head
+# whose first-parent line back to it holds a commit that is no merge (a push the builder has not
+# pulled is its own to pull), or a fetch or fast-forward that fails.
+review_fast_forward() {
+  [[ -z "$(git -C "${REVIEW_WT}" status --porcelain)" ]] || return 1
+  git -C "${REVIEW_WT}" cat-file -e "${REVIEW_HEAD}^{commit}" 2>/dev/null \
+    || within "${REVIEW_FETCH_SECONDS}" git -C "${REVIEW_WT}" fetch -q origin "${REVIEW_HEAD}" </dev/null >/dev/null 2>&1 \
+    || return 1
+  git -C "${REVIEW_WT}" merge-base --is-ancestor "$1" "${REVIEW_HEAD}" 2>/dev/null || return 1
+  [[ -z "$(git -C "${REVIEW_WT}" rev-list --first-parent --no-merges "$1..${REVIEW_HEAD}" 2>/dev/null)" ]] || return 1
+  git -C "${REVIEW_WT}" merge -q --ff-only "${REVIEW_HEAD}" </dev/null >/dev/null 2>&1 || return 1
+  echo "${REVIEW_CMD}: fast-forwarded ${REVIEW_WT} from ${1} to the PR's head ${REVIEW_HEAD}, which adds only merges to it" >&2
+}
+
 # review_at_head <slug> <PR URL> [next|recheck] — the story's repo, worktree and PR head, in REVIEW_SRC,
 # REVIEW_WT and REVIEW_HEAD, once the worktree is at the PR's head with nothing uncommitted; dies
-# otherwise, as review-agent, or as review-agent --next or --recheck (review_words). review-agent's
+# otherwise, as review-agent, or as review-agent --next or --recheck (review_words). A clean worktree
+# behind a head that adds only merges to it is fast-forwarded to it first (review_fast_forward). review-agent's
 # refusal of a worktree behind a head GitHub made by merging the base in (base_merged) says so, and
 # that no review starts for it. A PR in another repo than the worktree's origin is refused as one no
 # review agent can review, and the binary's _unreviewed records it in .swarm/unreviewed/<slug> for
@@ -1185,7 +1205,8 @@ review_at_head() {
     # A head GitHub made by merging the base in is the merge's to wait on, never the builder's to push.
     [[ -n "${3:-}" ]] || ! base_merged "$1" "${REVIEW_HEAD}" \
       || die "${REVIEW_CMD}: $1's worktree is at ${at}, not the PR's head ${REVIEW_HEAD}, which is GitHub's merge of the base into the PR (events.tsv's base-merged ${REVIEW_HEAD}); ${REVIEW_UNDONE}: the swarm.sh merge that made it waits on it and merges it, so start no review for it"
-    die "${REVIEW_CMD}: $1's worktree is at ${at}, not the PR's head ${REVIEW_HEAD}; ${REVIEW_UNDONE}: wait for its builder, then ${REVIEW_AGAIN}"
+    review_fast_forward "${at}" \
+      || die "${REVIEW_CMD}: $1's worktree is at ${at}, not the PR's head ${REVIEW_HEAD}; ${REVIEW_UNDONE}: wait for its builder, then ${REVIEW_AGAIN}"
   fi
   # Uncommitted work means the builder is still at it: the head it will push is not this one.
   [[ -z "$(git -C "${REVIEW_WT}" status --porcelain)" ]] \
@@ -1729,6 +1750,8 @@ follow_moved() {
 # finished). A head merge
 # refuses as moved (the story already in review) turns the file into a head moved: one and sends the
 # conductor (story_conductor) a stop note naming it, on which it starts a new agent on the new head.
+# A base merge merge cannot check (base merge unchecked:) has the agent move the pass aside, nudge the
+# builder to pull the branch, and follow the new head in the same session (follow_moved).
 # A base merged in whose CI goes red or conflicts (base merged,
 # red: or conflict:), or a moved base merge refuses on, has the agent nudge the builder (pull the branch
 # first; a base to merge in comes with the binary's push line) and stop; its push is a new head, which the conductor gives a new agent the same way. Any other
@@ -1784,6 +1807,11 @@ holding two lines, \`head: $4\` and
 naming that \`head moved:\` line, and stop: the conductor starts a new review agent on the new head on
 that note (the lead does when no conductor runs). Your reply's first line says \`$1 is in review on
 <the new head>, which nobody reviewed\`.
+When merge refuses with \`base merge unchecked:\`, GitHub merged the base into the PR's branch, but
+merge could not check that new head, so it merged nothing. Move your pass of $4 aside with
+\`${aside}\`, and nudge the builder (${nudge}, then \`$5 tell $1 nudge ${nudge}\`) to pull its branch
+(\`git pull --ff-only origin story/$1\`) and change nothing else. Then review the new head in this
+session: $(follow_moved "$1" "$2" "$5").
 When merge prints \`base merged: <PR URL> is now ...\`, GitHub merged the base into the PR's branch:
 that head needs no new review, and merge goes on to wait for its CI and merge it, so leave it running
 until it exits. When it prints \`already merged:\`, the PR merged elsewhere while it waited,

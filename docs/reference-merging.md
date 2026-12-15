@@ -745,7 +745,9 @@ same way. On a refusal that ends `run merge --head <head> <PR URL> again`, GitHu
 base in and no conflict is known: the review agent nudges nobody and runs that merge once more. A
 second such refusal is one of the others below, which its conductor reports for the lead. Any other refusal, another `base merged, <cause>:` or a merge lock it could not take again
 included, ends the review agent with the line in its reply and in a stop note to its conductor, which
-acts on a dequeue and reports the rest for the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the new head is reviewed as any new head, the same way. That
+acts on a dequeue and reports the rest for the lead; with no conductor running, the lead acts on it. On `base merge unchecked:`, the review agent moves its pass aside, nudges the builder to pull its
+branch (`git pull --ff-only origin story/<slug>`), and reviews the new head in the same session with
+`review-agent --next`, which fast-forwards a clean worktree behind that head by merges alone. That
 head may be a builder's push, a merge made by hand, or GitHub's own merge of the base that touches a
 file the PR changed too. When that review sends findings, the builder pulls its branch first, since
 a merge commit on the branch is not in its worktree and its push would be refused.

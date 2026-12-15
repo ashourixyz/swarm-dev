@@ -1419,6 +1419,32 @@ check "review --head on the reviewed head plus a merge of the base that leaves t
   "rc:0|yes|review|${CARRY} from ${REV}|pass" \
   "$(tail -1 <<< "${o}")|$(has "review carried: ${REV:0:7} -> ${CARRY:0:7} (base merged only)" "${o}")|$(fm_of h3 status)|$(accepted_lines | tail -1)|$(h3_pass "${CARRY}")"
 
+# --- A fast-forward: GitHub merged the base into ff1's PR mid-review, and merge could not check that
+# head (base merge unchecked:). The merge is on origin's story/ff1 only (the origin the review --head
+# checks above left svc on), so the worktree lacks it and sits one merge commit behind. Clean, it is
+# fast-forwarded and the review starts, saying so; with an
+# uncommitted change it is refused as before and left where it was. If review_at_head stops
+# fast-forwarding, the clean start is refused, and this goes red; if it fast-forwards over uncommitted
+# work, the first check goes red.
+sed "s/s4/ff1/g" "${b}/stories/s4.md" > "${b}/stories/ff1.md"
+"${GIT[@]}" -C "${ROOT}/svc" fetch -q origin
+"${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b story/ff1 "${ROOT}/svc-wt/ff1" origin/main
+FFWT="${ROOT}/svc-wt/ff1"; FFAT="$(git -C "${FFWT}" rev-parse HEAD)"; FFTREE="$(git -C "${FFWT}" rev-parse "HEAD^{tree}")"
+FFO="$(git -C "${FFWT}" remote get-url origin)"
+FFBASE="$("${GIT[@]}" -C "${FFO}" commit-tree "${FFTREE}" -p "${FFAT}" -m "on main since")"
+FFM="$("${GIT[@]}" -C "${FFO}" commit-tree "${FFTREE}" -p "${FFAT}" -p "${FFBASE}" -m "Merge branch main into story/ff1")"
+git -C "${FFO}" update-ref refs/heads/story/ff1 "${FFM}"
+echo "${FFM}" > "${ROOT}/head"; echo "${GREEN}" > "${ROOT}/checks"; echo mark >> "${ROOT}/herdr.log"
+# ff_starts — the agents herdr started since the last mark line in its log (a start opens a pane too).
+ff_starts() { awk '/^mark$/ { n = 0; next } /^agent start/ { n++ } END { print n + 0 }' "${ROOT}/herdr.log"; }
+echo wip > "${FFWT}/wip.txt"
+check "a worktree one merge commit behind the PR's head with an uncommitted change is refused, left where it was, with nothing started" "1|yes|${FFAT}|0" \
+  "$(set +e; o="$(run review-agent ff1 "${PR}")"; echo "$?|$(has "ff1's worktree is at ${FFAT}, not the PR's head ${FFM}; nothing was started" "${o}")")|$(git -C "${FFWT}" rev-parse HEAD)|$(started)"
+rm "${FFWT}/wip.txt"
+check "a clean worktree one merge commit behind the PR's head is fast-forwarded to it, says so, and the review agent starts" "0|yes|${FFM}|1" \
+  "$(set +e; o="$(run review-agent ff1 "${PR}")"; echo "$?|$(has "review-agent: fast-forwarded ${FFWT} from ${FFAT} to the PR's head ${FFM}, which adds only merges to it" "${o}")")|$(git -C "${FFWT}" rev-parse HEAD)|$(ff_starts)"
+done_agent review-ff1
+
 check "policy review prints claude opus high" "claude opus high" "$(run policy review)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
