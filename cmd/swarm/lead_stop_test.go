@@ -14,6 +14,8 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/leadfile"
+	"github.com/redscaresu/swarm-dev/internal/leadstop"
 )
 
 // leadStopStub is a bin/swarm.sh that logs each call's arguments to calls, one line each, and
@@ -62,6 +64,9 @@ type leadStopFx struct {
 	agents        string // herdr agent list's stdout
 	agentsErr     error
 	herdrEnv      string
+	claudePid     string // CLAUDE_PID in the hook's environment, "" for unset
+	ps            string // ps's stdout for Processes
+	psErr         error
 }
 
 // leadStopGit is the git stub: show-ref finds the branch when fx.branch, symbolic-ref names
@@ -105,8 +110,9 @@ func (leadStopHerdr) Workspaces(time.Duration) ([]byte, error) {
 }
 func (leadStopHerdr) Tabs(time.Duration) ([]byte, error)    { panic("lead-stop lists no tabs") }
 func (leadStopHerdr) Version(time.Duration) (string, error) { panic("lead-stop asks no version") }
-func (leadStopHerdr) Processes(string, time.Duration) (string, error) {
-	panic("lead-stop lists no processes")
+func (h leadStopHerdr) Processes(columns string, _ time.Duration) (string, error) {
+	h.fx.lookups = append(h.fx.lookups, "ps "+columns)
+	return h.fx.ps, h.fx.psErr
 }
 func (leadStopHerdr) ProcessesWide(string, time.Duration) (string, error) {
 	panic("lead-stop lists no processes")
@@ -175,8 +181,11 @@ func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
 		stdout: &stdout, stderr: &stderr, store: store.Files{},
 	}
 	env := func(name string) string {
-		if name == leadStopHerdrEnv {
+		switch name {
+		case leadStopHerdrEnv:
 			return fx.herdrEnv
+		case leadfile.EnvPid:
+			return fx.claudePid
 		}
 		return ""
 	}
@@ -525,5 +534,156 @@ func TestLeadStopArguments(t *testing.T) {
 	}
 	if fx.swarmCalls(t) != nil {
 		t.Errorf("wrong arguments ran swarm.sh")
+	}
+}
+
+// The starts ps prints for sess-a's process (pid 4242) and sess-b's (pid 5151).
+const (
+	leadStopStartA = "Mon Dec 14 09:00:00 2026"
+	leadStopStartB = "Tue Dec 15 08:00:00 2026"
+)
+
+// leadStopPs is ps -A -o pid=,lstart='s stdout with both processes running.
+const leadStopPs = "  4242 " + leadStopStartA + "\n  5151 " + leadStopStartB + "\n"
+
+// leadStopTakeOver is a lead file, in internal/leadfile's row format, in which sess-a took the lead
+// and sess-b then took it over: sess-a is superseded by sess-b, whose row is the lead's.
+const leadStopTakeOver = "claim\tsess-a\t4242\t" + leadStopStartA + "\t2026-12-15T09:00:00Z\n" +
+	"claim\tsess-b\t5151\t" + leadStopStartB + "\t2026-12-15T10:00:00Z\n"
+
+// leadStopRekeyed is a lead file in which sess-a's process claimed again as sess-a2 after a /clear:
+// sess-a is superseded by a row of its own process.
+const leadStopRekeyed = "claim\tsess-a\t4242\t" + leadStopStartA + "\t2026-12-15T09:00:00Z\n" +
+	"claim\tsess-a2\t4242\t" + leadStopStartA + "\t2026-12-15T10:00:00Z\n"
+
+// leadStopSession is the hook's input on a plain stop in session id, written into the JSON as it is.
+func leadStopSession(id string) string {
+	return `{"session_id": "` + id + `", "cwd": "/somewhere", "stop_hook_active": false}`
+}
+
+// leadStopLeads writes text as the project's lead file.
+func (fx *leadStopFx) leadStopLeads(t *testing.T, text string) {
+	t.Helper()
+	leadStopWrite(t, leadfile.Path(fx.project), text)
+}
+
+// sess-a, superseded by sess-b, stops on a step that has not started. If the check comes after the
+// kept step's read, _step runs (or config board_dir, for the kept step that is fresh), and this goes
+// red. So it does if the stop writes a kept step, or changes the one there.
+func TestLeadStopSupersededAllows(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	fx.leadStopLeads(t, leadStopTakeOver)
+	r := fx.run(t, leadStopSession("sess-a"))
+	fx.check(t, r, []string{"config lead_stop"}, nil, []string{leadStopLine("superseded", "allowed")}, "")
+	kept := leadstop.StepPath(fx.project)
+	if _, err := os.Stat(kept); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a superseded stop wrote a kept step (%v)", err)
+	}
+
+	fx = newLeadStopFx(t, "conduct epic-a")
+	fx.leadStopLeads(t, leadStopTakeOver)
+	kept = leadstop.StepPath(fx.project)
+	leadStopWrite(t, kept, "hld big\n")
+	when := time.Now().Add(-5 * time.Second).Truncate(time.Second)
+	leadStopAge(t, kept, when)
+	r = fx.run(t, leadStopSession("sess-a"))
+	fx.check(t, r, []string{"config lead_stop"}, nil, []string{leadStopLine("superseded", "allowed")}, "")
+	data, err := os.ReadFile(kept)
+	if err != nil || string(data) != "hld big\n" {
+		t.Errorf("the kept step is %q (%v); want it as it was, %q", data, err, "hld big\n")
+	}
+	if info, err := os.Stat(kept); err != nil || !info.ModTime().Equal(when) {
+		t.Errorf("the kept step's time changed (%v)", err)
+	}
+}
+
+// Each of these stops goes on as today, so the step that has not started blocks. If the lead's own
+// stop, an input with no session id, an id ValidID refuses, or a lead file that cannot be read
+// allowed, its case goes red.
+func TestLeadStopNotSupersededBlocks(t *testing.T) {
+	for _, tc := range []struct{ name, leads, stdin string }{
+		{"the lead, sess-b", leadStopTakeOver, leadStopSession("sess-b")},
+		{"no session_id", leadStopTakeOver, `{"cwd": "/somewhere", "stop_hook_active": false}`},
+		{"a session_id with a tab in it", leadStopTakeOver, leadStopSession(`sess\ta`)},
+		{"sess-a, with a bad row in the lead file", leadStopTakeOver + "claim\tsess-c\n", leadStopSession("sess-a")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newLeadStopFx(t, "conduct epic-a")
+			fx.leadStopLeads(t, tc.leads)
+			r := fx.run(t, tc.stdin)
+			fx.check(t, r, []string{"config lead_stop", "_step"}, []string{"herdr"},
+				[]string{leadStopLine("conduct", "blocked")}, leadStopBlock("conduct epic-a"))
+		})
+	}
+}
+
+// The check comes after stop_hook_active and lead_stop = off. If it moves before either, sess-a's stop
+// logs its superseded line there, and this goes red.
+func TestLeadStopSupersededOrder(t *testing.T) {
+	fx := newLeadStopFx(t, "conduct epic-a")
+	fx.leadStopLeads(t, leadStopTakeOver)
+	r := fx.run(t, `{"session_id": "sess-a", "cwd": "/somewhere", "stop_hook_active": true}`)
+	fx.check(t, r, nil, nil, nil, "")
+
+	fx = newLeadStopFx(t, "conduct epic-a")
+	fx.leadStopLeads(t, leadStopTakeOver)
+	leadStopWrite(t, fx.root+"/bin/lead_stop", "off\n")
+	r = fx.run(t, leadStopSession("sess-a"))
+	fx.check(t, r, []string{"config lead_stop"}, nil, nil, "")
+}
+
+// leadStopPsCall is the one ps read the pair check makes.
+var leadStopPsCall = "ps " + leadfile.PsColumns
+
+// A session is the pair of its id and its process. If a superseded id whose CLAUDE_PID and start are
+// the lead row's stops blocking, case (a) goes red; if a pid that matches with another start, a pid
+// of 0 or a start of - counts as the lead's, or a ps read that fails or does not list the pid allows,
+// their cases go red; and if the lead's stop or a superseded one with another pid (or none) changes,
+// (b) or (c) does.
+func TestLeadStopSupersededPair(t *testing.T) {
+	for _, tc := range []struct {
+		name, leads, session, pid, ps string
+		psErr                         error
+		lookups                       []string
+		blocked                       bool
+	}{
+		{name: "(a) sess-a, superseded by its own process's row, with that pid and start",
+			leads: leadStopRekeyed, session: "sess-a", pid: "4242", ps: leadStopPs,
+			lookups: []string{leadStopPsCall, "herdr"}, blocked: true},
+		{name: "sess-a, with that pid and another start (the pid reused)",
+			leads: leadStopRekeyed, session: "sess-a", pid: "4242", ps: "  4242 Tue Dec 15 11:00:00 2026\n",
+			lookups: []string{leadStopPsCall}},
+		{name: "sess-a, with that pid and a ps read that fails",
+			leads: leadStopRekeyed, session: "sess-a", pid: "4242", psErr: errors.New("ps: no"),
+			lookups: []string{leadStopPsCall, "herdr"}, blocked: true},
+		{name: "sess-a, with that pid and a ps list that does not name it",
+			leads: leadStopRekeyed, session: "sess-a", pid: "4242", ps: "  5151 " + leadStopStartB + "\n",
+			lookups: []string{leadStopPsCall, "herdr"}, blocked: true},
+		{name: "sess-a, with CLAUDE_PID 0 and a lead row of pid 0",
+			leads:   "claim\tsess-a\t0\t-\t2026-12-15T09:00:00Z\nclaim\tsess-a2\t0\t-\t2026-12-15T10:00:00Z\n",
+			session: "sess-a", pid: "0", ps: "  0 " + leadStopStartA + "\n"},
+		{name: "sess-a, with the lead row's pid and a start of -",
+			leads:   "claim\tsess-a\t4242\t-\t2026-12-15T09:00:00Z\nclaim\tsess-a2\t4242\t-\t2026-12-15T10:00:00Z\n",
+			session: "sess-a", pid: "4242", ps: leadStopPs},
+		{name: "(b) sess-b, with another CLAUDE_PID", leads: leadStopTakeOver, session: "sess-b", pid: "6161",
+			ps: leadStopPs, lookups: []string{"herdr"}, blocked: true},
+		{name: "(c) sess-a, with a CLAUDE_PID that is not the lead row's", leads: leadStopTakeOver,
+			session: "sess-a", pid: "6161", ps: leadStopPs},
+		{name: "sess-a, with its own pid, not the lead row's", leads: leadStopTakeOver,
+			session: "sess-a", pid: "4242", ps: leadStopPs},
+		{name: "(c) sess-a, with CLAUDE_PID unset", leads: leadStopTakeOver, session: "sess-a", ps: leadStopPs},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newLeadStopFx(t, "conduct epic-a")
+			fx.leadStopLeads(t, tc.leads)
+			fx.claudePid, fx.ps, fx.psErr = tc.pid, tc.ps, tc.psErr
+			r := fx.run(t, leadStopSession(tc.session))
+			if tc.blocked {
+				fx.check(t, r, []string{"config lead_stop", "_step"}, tc.lookups,
+					[]string{leadStopLine("conduct", "blocked")}, leadStopBlock("conduct epic-a"))
+				return
+			}
+			fx.check(t, r, []string{"config lead_stop"}, tc.lookups, []string{leadStopLine("superseded", "allowed")}, "")
+		})
 	}
 }

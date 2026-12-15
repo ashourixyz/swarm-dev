@@ -18,6 +18,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/hookinput"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/leadfile"
 	"github.com/redscaresu/swarm-dev/internal/leadstop"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 )
@@ -40,6 +41,10 @@ const (
 
 // leadStopNoStep is the step a verdict logs before the step was read, the hook's step=-.
 const leadStopNoStep = "-"
+
+// leadStopSuperseded is the step a superseded session's allowed line logs in place of next's step.
+// internal/leadqueue's LeadPane skips a lead-stop line with this target.
+const leadStopSuperseded = "superseded"
 
 // leadStopScript is the plugin's swarm.sh under its root, the hook's ${sw}.
 const leadStopScript = "/bin/swarm.sh"
@@ -90,6 +95,9 @@ func init() {
 //     the hook's perl read it, and the swarm.sh call after it refuses that scale, which allows,
 //     logging step -. One too large to count allows, logging step -.
 //   - `swarm.sh config lead_stop`. off allows with no line.
+//   - The lead file (internal/leadfile), read for the hook input's session_id: a session it marks
+//     superseded, whose process is not the current lead's, allows, logging step superseded. That
+//     stop reads no kept step, runs no _step and writes no stop-step (superseded).
 //   - The kept step when leadstop.Cache's Fresh gives one, else the first line of `swarm.sh _step`,
 //     kept with Keep and dated to when the read started. A _step that fails, or that prints an
 //     empty first line, allows, logging step -.
@@ -115,10 +123,11 @@ func leadStop(c *call, d leadStopDeps) int {
 	if err != nil {
 		return 0
 	}
-	if v := hookinput.Fields(in); v.Fails(hookinput.KeyCwd) || v.StopHookActive {
+	v := hookinput.Fields(in)
+	if v.Fails(hookinput.KeyCwd) || v.StopHookActive {
 		return 0
 	}
-	r := &leadStopRun{c: c, d: d, root: c.args[0], project: c.args[1]}
+	r := &leadStopRun{c: c, d: d, root: c.args[0], project: c.args[1], session: v.SessionID}
 	if info, err := d.store.Stat(r.root + leadStopScript); err != nil || info.Mode().Perm()&leadStopExecBits == 0 {
 		return 0
 	}
@@ -136,6 +145,7 @@ type leadStopRun struct {
 	c             *call
 	d             leadStopDeps
 	root, project string
+	session       string // the hook input's session_id, "" when it has none
 	deadline      time.Time
 	log           *events.Appender
 	board         string // config board_dir once a read of it gave a folder
@@ -149,6 +159,9 @@ func (r *leadStopRun) decide() int {
 	}
 	if strings.TrimRight(mode, "\n") == leadStopSettingOff {
 		return 0
+	}
+	if r.superseded() {
+		return r.allow(leadStopSuperseded)
 	}
 	cache := leadstop.Cache{Store: r.d.store, Path: leadstop.StepPath(r.project), Forbidden: r.log.Forbidden()}
 	line, fresh := cache.Fresh(clock.Real(), r.boardNewer)
@@ -180,6 +193,47 @@ func (r *leadStopRun) decide() int {
 	_ = leadstop.LogVerdict(r.log, clock.Real(), step, leadstop.Blocked)
 	_, _ = r.c.stdout.Write(block)
 	return 0
+}
+
+// superseded reports whether the lead file marks the session superseded and its process is not the
+// current lead's (leadProcess). An id ValidID refuses, no lead file and a file that cannot be read are
+// not superseded, so a bad read never allows. It reads the file itself: _step's cache has no session
+// in its key.
+func (r *leadStopRun) superseded() bool {
+	if !leadfile.ValidID(r.session) {
+		return false
+	}
+	rows, err := leadfile.File{Store: r.d.store, Path: leadfile.Path(r.project)}.Read()
+	if err != nil {
+		return false
+	}
+	state := leadfile.Replay(rows)
+	if _, ok := state.Superseded(r.session); !ok {
+		return false
+	}
+	return !r.leadProcess(state.LeadRow)
+}
+
+// leadProcess reports whether the hook's CLAUDE_PID is the process of row, the current lead's: the
+// row's pid, not 0, written out the same, and ps giving that pid the start row recorded, not -. So a
+// session whose id changed on /clear, while its process stayed the lead's, is the lead. CLAUDE_PID
+// unset matches nothing, and the check is by id alone. A ps read that fails or does not list the pid
+// (the hook's own Claude Code, so a list that cannot be whole), or a deadline already past, counts as
+// the lead's, so a bad read never allows.
+func (r *leadStopRun) leadProcess(row leadfile.Row) bool {
+	if row.Pid <= 0 || row.Start == leadfile.NoStart || r.d.getenv(leadfile.EnvPid) != strconv.Itoa(row.Pid) {
+		return false
+	}
+	bound := r.left()
+	if bound <= 0 {
+		return true
+	}
+	out, err := r.d.agents.Processes(leadfile.PsColumns, bound)
+	if err != nil {
+		return true
+	}
+	start, ok := leadfile.StartOf(out, row.Pid)
+	return !ok || start == row.Start
 }
 
 // allow logs step's allowed line and allows the stop, as the hook's allow() and its started path do.

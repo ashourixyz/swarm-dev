@@ -300,6 +300,8 @@ It shows when all of these hold:
 
 The lead's pane is the pane of the newest `lead-stop` line with `role=lead`, which the lead's Stop hook writes at each turn end.
 With no such line, as with `lead_stop = off`, it is the pane that runs `next` or `status`, when no agent runs it.
+A `lead-stop` line with target `superseded`, a superseded session's, does not count.
+When the lead's pane is that line's pane, the lead's pane goes back to the pane that runs `next` or `status`.
 Its working time is read from two sources: the `events.tsv` lines that pane wrote, and the session log herdr names for that pane.
 Of the log, only work counts: assistant messages and tool results.
 Prompts, background task notifications, and the synthetic messages, compactions and meta entries Claude Code writes itself do not count.
