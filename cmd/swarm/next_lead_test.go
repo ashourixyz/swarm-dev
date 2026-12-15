@@ -165,14 +165,18 @@ func TestNextLeadPair(t *testing.T) {
 		t.Errorf("(a) sess-a's next from the lead's own process = %q, calls %q; want it as with no lead file, one ps", out, calls)
 	}
 
-	// (b) the lead's id with another pid is the lead.
-	nextTestWrite(t, f.leads, nextLeadTestRows)
+	// (b) the lead's id with another pid is the lead. sess-a's row has no recorded start, so the
+	// took-over: line (next_took_over.go) rules it out before it asks whether pid 4242 is alive on this
+	// machine: with the start kept, a real process 4242 there gave that line and a ps read.
+	nextTestWrite(t, f.leads, "claim\tsess-a\t4242\t-\t2026-12-13T10:00:00Z\n"+
+		"claim\tsess-b\t4343\t"+nextLeadTestStartB+"\t2026-12-13T11:00:00Z\n")
 	if out, _, calls := f.run(t, nextCmd, "sess-b", "999"); out != bare || strings.Contains(calls, "ps ") {
 		t.Errorf("(b) sess-b's next with another pid = %q, calls %q; want it as with no lead file, no ps", out, calls)
 	}
 
 	// (c) sess-a from another pid, from the lead's pid with another start, with a pid of 0 or none,
 	// or with a ps that prints nothing, is superseded.
+	nextTestWrite(t, f.leads, nextLeadTestRows)
 	nextTestWrite(t, f.psOut, " 4343 Sun Dec 13 12:00:00 2026\n 4242 "+nextLeadTestStartA+"\n")
 	for _, pid := range []string{"4242", "4343", "0", "", "x"} {
 		if out, _, _ := f.run(t, nextCmd, "sess-a", pid); out != nextLeadTestLine+"\n" {
