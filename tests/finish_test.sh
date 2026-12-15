@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # finish_test.sh — on a board outside the project's repo, swarm.sh finish keeps the finished item's
 # record: delete_item runs the binary's _finish-safe, which moves the file to done/<slug>.md beside it
-# with its exact content and prints `moved: <old> -> <new>`. next and unblock still read the epic as
+# with `status: done` and every other line as it was, and prints `moved: <old> -> <new>`. next and unblock still read the epic as
 # finished, since every board reader skips done/. When the board folder is a git checkout and git has
 # not committed the file's edits, the moved: line says so, and the edits are in the moved file. A
 # second record of the slug never writes over the first, and a move that fails, or a symlinked item,
 # leaves the file where it was. A board in the repo still finishes through its board PR, with no done/ folder made,
 # but not while a story of the epic has an open PR: finish refuses, naming it, and opens no board PR.
+# reconcile takes a merged story off such a board the same way, and its moved file says status: done.
 # The in-repo board is merge_fixture.sh's project, with a gh stub that answers pr create; the boards
 # outside the repo are each a project of their own under ${ROOT}/q*, with herdr and gh stubbed to fail.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
@@ -58,18 +59,20 @@ outside() {
   printf -- '---\nstatus: blocked\nkind: code\nepic: gamma\ndepends_on: [t]\n---\n\n# s\n' > "${B}/stories/s.md"
 }
 same() { cmp -s "$1" "$2"; }
+# done_copy <file> <copy> — <file> as the move leaves it: its status: active line says done.
+done_copy() { sed 's/^status: active$/status: done/' "$1" > "$2"; }
 link_kept() { [[ -L "$1" && ! -e "$2" ]]; }   # <link> <done file>: the link still there, no record made
 
 # --- A board outside the repo, not in git: finish alpha moves its file to epics/done/alpha.md, as it
-# was, and prints the moved: line; unblock then readies s, whose epic waited on alpha, and next goes
+# was but for its status:, which says done, and prints the moved: line; unblock then readies s, whose epic waited on alpha, and next goes
 # on to the next epic, as with the file deleted.
-outside q1; cp "${B}/epics/alpha.md" "${ROOT}/alpha.was"
+outside q1; done_copy "${B}/epics/alpha.md" "${ROOT}/alpha.want"
 sw "${Q}" unblock
 is "outside: before finish, unblock leaves s blocked while alpha is open" "" "$(grep '^ready: s' "${ROOT}/sw.out" || true)"
 sw "${Q}" finish alpha
 is "outside: finish exits 0" 0 "${rc}"
 is "outside: finish prints the moved: line" "moved: ${B}/epics/alpha.md -> ${B}/epics/done/alpha.md" "$(cat "${ROOT}/sw.out")"
-check "outside: epics/done/alpha.md holds the file's exact content" same "${ROOT}/alpha.was" "${B}/epics/done/alpha.md"
+check "outside: epics/done/alpha.md holds the file with status: done" same "${ROOT}/alpha.want" "${B}/epics/done/alpha.md"
 check "outside: epics/alpha.md is gone" test ! -e "${B}/epics/alpha.md"
 sw "${Q}" unblock
 is "outside: after finish, unblock readies s, as alpha has finished" "ready: s" "$(grep '^ready: s' "${ROOT}/sw.out" || true)"
@@ -83,7 +86,7 @@ printf -- '---\nstatus: active\n---\n\n# alpha again\n' > "${B}/epics/alpha.md"
 sw "${Q}" finish alpha
 is "outside, again: finish moves the second alpha beside the first" \
   "0|moved: ${B}/epics/alpha.md -> ${B}/epics/done/alpha.2.md" "${rc}|$(cat "${ROOT}/sw.out")"
-check "outside, again: the first record is as it was" same "${ROOT}/alpha.was" "${B}/epics/done/alpha.md"
+check "outside, again: the first record is as it was moved" same "${ROOT}/alpha.want" "${B}/epics/done/alpha.md"
 
 # --- A move that fails (done is a file, so no folder can be made) stops finish: the file stays.
 printf -- '---\nstatus: active\n---\n\n# delta\n' > "${B}/epics/delta.md"; mv "${B}/epics/done" "${ROOT}/done.was"
@@ -113,18 +116,28 @@ check "outside: that file stays" test -f "${B}/notes.md"
 # committed: the moved: line names the edits, and they are in the moved file.
 outside q2
 git -C "${B}" init -q && git -C "${B}" add -A && git -C "${B}" commit -qm board
-printf '\n## Lessons\n\nNot committed yet.\n' >> "${B}/epics/alpha.md"; cp "${B}/epics/alpha.md" "${ROOT}/alpha2.was"
+printf '\n## Lessons\n\nNot committed yet.\n' >> "${B}/epics/alpha.md"; done_copy "${B}/epics/alpha.md" "${ROOT}/alpha2.want"
 sw "${Q}" finish alpha
 is "git board, uncommitted edits: finish exits 0 and the moved: line names them" \
   "0|moved: ${B}/epics/alpha.md -> ${B}/epics/done/alpha.md (it had edits git has not committed: the moved file holds them)" \
   "${rc}|$(cat "${ROOT}/sw.out")"
-check "git board, uncommitted edits: they are in the moved file" same "${ROOT}/alpha2.was" "${B}/epics/done/alpha.md"
+check "git board, uncommitted edits: they are in the moved file" same "${ROOT}/alpha2.want" "${B}/epics/done/alpha.md"
 sw "${Q}" unblock
 is "git board: after finish, unblock readies s" "ready: s" "$(grep '^ready: s' "${ROOT}/sw.out" || true)"
 # The same board with every edit committed: the line has no note.
 printf -- '---\nstatus: active\n---\n\n# zeta\n' > "${B}/epics/zeta.md"; git -C "${B}" add -A && git -C "${B}" commit -qm zeta
 sw "${Q}" finish zeta
 is "git board, all committed: the moved: line has no note" "0|moved: ${B}/epics/zeta.md -> ${B}/epics/done/zeta.md" "${rc}|$(cat "${ROOT}/sw.out")"
+
+# --- A board outside the repo, not in git: reconcile finishes the story r, in review with its one PR
+# merged, and moves its file to stories/done/r.md, which says status: done.
+outside q3
+printf -- '---\nstatus: review\nkind: code\nprs: https://github.com/o/r/pull/21\n---\n\n# r\n' > "${B}/stories/r.md"
+echo '{"state":"MERGED"}' > "${ROOT}/pr21.state"
+sw "${Q}" reconcile
+is "outside, reconcile: it exits 0 and moves r to stories/done/" \
+  "0|moved: ${B}/stories/r.md -> ${B}/stories/done/r.md" "${rc}|$(grep '^moved: ' "${ROOT}/sw.out" || true)"
+is "outside, reconcile: stories/done/r.md says status: done" "status: done" "$(grep '^status:' "${B}/stories/done/r.md" || true)"
 
 # --- A board in the repo: finish deletes the epic in its board PR, and makes no done/ folder, in the
 # main checkout or the board PR's worktree.

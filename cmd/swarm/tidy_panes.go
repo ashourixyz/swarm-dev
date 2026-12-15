@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
+	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
 // tidyPanesArgs is how many arguments _tidy-panes takes: <state> <me>.
@@ -43,6 +45,12 @@ const (
 	tidyKeyCwd    = "cwd"
 )
 
+// The keys tidySession reads in herdr's entry for an agent: the session it names, and the id under it.
+const (
+	tidyKeySession = "agent_session"
+	tidyKeyValue   = "value"
+)
+
 // tidyKeep is the last field of a line for a pane tidy keeps and names, where a pane it closes has none.
 const tidyKeep = "keep"
 
@@ -65,7 +73,7 @@ type tidyInput struct {
 	Agents, Panes string          // the text of `herdr agent list` and `herdr pane list`
 	Me            string          // HERDR_PANE_ID, never closed; "" when unset
 	Own           map[string]bool // own_panes' ids (ownPanes)
-	Origin        *tidyOrigin     // reads origin's board and a worktree's state, for a done agent
+	Origin        *tidyOrigin     // reads origin's board, a worktree's state and a session log, for a done agent
 }
 
 // tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes runs as
@@ -90,7 +98,8 @@ func tidyPanesEntry(c *call) int {
 		return c.die(1, "_tidy-panes: "+err.Error())
 	}
 	origin := &tidyOrigin{repo: git.Repo{}, store: c.store, project: c.frame.project, board: c.frame.board,
-		bases: c.frame.setting(tidyBasesKey)}
+		bases: c.frame.setting(tidyBasesKey), sess: sessions.Sessions{Store: c.store, Projects: c.frame.claudeProjects},
+		agentsLog: c.frame.agentsLog, runner: herdr.Runner{Ctx: c.readCtx()}}
 	in := tidyInput{State: c.args[0], Agents: lists[0], Panes: lists[1], Me: c.args[1], Own: own, Origin: origin}
 	closable, err := tidyPanes(c.store, in)
 	if err != nil {
@@ -116,12 +125,16 @@ func tidyPanesEntry(c *call) int {
 // panes.PaneRecords. A pane's name is herdr's name for its agent, or the tab record's when herdr
 // gives none. Working and waiting agents are never listed. An agent herdr has done or idle is listed
 // only as drive.Tidy's DoneOffBoard decides, once its story or epic has left origin's board (in.Origin reads
-// it, and the worktree, only for such an agent): closed when its worktree holds nothing to lose, and
-// kept, with what it holds, when it does.
+// it, the worktree and the session log, only for such an agent): closed when its worktree holds nothing
+// to lose and its session log shows its turn ended with only swarm.sh waits live, and kept, with what
+// it holds or what still runs, when either fails.
 //
 // herdr's state comes from panes.AgentState with no session: retired is a rename in herdr, which no
 // session reports, so this is the one caller that reads herdr's word for a Claude agent. Its done or
-// idle closes nothing alone: the item must be off the board and the worktree must hold nothing.
+// idle closes nothing alone: the item must be off the board, the worktree must hold nothing, and the
+// session log decides whether the agent is between turns (bgtasks.Between), as status's between rows
+// read it. A review agent whose background swarm.sh merge still waits for CI on main reads done in
+// herdr, and the log keeps its pane.
 //
 // The error is a list tidy_panes.py raised on, so tidy closes nothing: either list not JSON as
 // json.loads reads it, with no result.agents or result.panes, or with no list there (an empty
@@ -171,9 +184,10 @@ func tidyPanes(st iface.Store, in tidyInput) ([]tidyPane, error) {
 		default:
 			cwd, _ := a.Get(tidyKeyCwd)
 			dir, _ := cwd.(string)
-			done := drive.DoneAgent{Record: r.Name, Tab: r.Tab, Cwd: dir, State: state}
+			done := drive.DoneAgent{Record: r.Name, Tab: r.Tab, Cwd: dir, State: state, Name: name, Session: tidySession(a)}
 			var closes bool
-			rule := drive.Tidy{Project: in.Origin.project, Board: in.Origin.read, Lost: in.Origin.lost}
+			rule := drive.Tidy{Project: in.Origin.project, Board: in.Origin.read, Lost: in.Origin.lost,
+				Log: in.Origin.log, Runner: in.Origin.runner}
 			reason, closes = rule.DoneOffBoard(done)
 			keep = !closes
 		}
@@ -182,6 +196,19 @@ func tidyPanes(st iface.Store, in tidyInput) ([]tidyPane, error) {
 		}
 	}
 	return out, nil
+}
+
+// tidySession is the session herdr's agent_session names for agent a, its value when that is a string,
+// and "" otherwise, as status's between rows read it.
+func tidySession(a pyjson.Object) string {
+	v, _ := a.Get(tidyKeySession)
+	o, ok := v.(pyjson.Object)
+	if !ok {
+		return ""
+	}
+	v, _ = o.Get(tidyKeyValue)
+	sid, _ := v.(string)
+	return sid
 }
 
 // tidyAgents is herdr's agent list as tidy_panes.py keyed it, by each agent's pane_id: a later agent
@@ -324,14 +351,32 @@ const (
 	tidyLostBase    = "origin's base branch could not be told, so whether its worktree's HEAD is on origin is unknown"
 )
 
-// tidyOrigin reads, for drive.Tidy's DoneOffBoard, origin's board and what a worktree holds. It reads the
-// board once, on the first call, so a tidy with no done agent off the board runs no git.
+// tidyOrigin reads, for drive.Tidy's DoneOffBoard, origin's board, what a worktree holds and an agent's
+// session log. It reads the board once, on the first call, so a tidy with no done agent off the board
+// runs no git.
 type tidyOrigin struct {
 	repo                  iface.Repo
 	store                 iface.Store
 	project, board, bases string // the frame's project and board, and the base_branches setting
 	read1                 bool
 	got                   drive.OriginBoard
+	sess                  sessions.Sessions // the session logs, under the frame's claude_projects
+	agentsLog             string            // the frame's agents.tsv, which names each agent's session
+	runner                iface.AgentRunner // asks whether a process holds a background task's output file
+}
+
+// log is the lines of a's session log: the session herdr's agent_session names for its pane (a /clear
+// moves it), else the one agents.tsv last recorded for its name, as status's between rows pick it.
+// False when neither names a session, no projects folder was handed over, or the log cannot be read.
+func (o *tidyOrigin) log(a drive.DoneAgent) ([]string, bool) {
+	if o.sess.Projects == "" {
+		return nil, false
+	}
+	sid := a.Session
+	if sid == "" {
+		sid = o.sess.SessionID(o.agentsLog, a.Name)
+	}
+	return o.sess.Log(sid)
 }
 
 // read is origin's board as this clone last fetched it: the files under the board's stories/ and

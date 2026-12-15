@@ -15,7 +15,7 @@ OJ_HEADER="$(printf '%s\t' date slug kind risk role model effort cost_usd tokens
   tokens_output close_cause escalate_at dialog_at dialog escalated_at reset_at drop_at epic merged_at story_merged \
   findings_declined findings_fixed_by findings_declined_by pr_created_at start_to_pr_min pr_to_merge_min main_merges \
   subagent_cost_usd subagent_cost_by_model subagent_tokens building_min ci_min review_wait_min fixing_min \
-  merge_wait_min rework held_min ready_wait_min green_to_review_min)"
+  merge_wait_min rework held_min ready_wait_min green_to_review_min review_wait_spans)"
 OJ_HEADER="${OJ_HEADER%$'\t'}"
 # OJ_BUILDER_ROLES: bash's BUILDER_ROLES (bin/swarm.sh), which outcomes_rows reads the builds by.
 OJ_BUILDER_ROLES="code code-risky code-sonnet docs chore escalate verify"

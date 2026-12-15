@@ -2195,9 +2195,11 @@ EOF
 }
 
 # stack_start <story> <repo-dir> <worktree> <parents> — a stacked story's worktree, on story/<slug> at
-# origin/story/<first parent>, with each other parent's branch merged in. Each parent's branch is
-# fetched first and its PR must still be open; when one is not, the story goes back to blocked (in
-# BOARD_STATE_DIR, as unblock's) and nothing is made. A parent whose merge conflicts is left out: the
+# the first parent's branch, with each other parent's branch merged in. A parent's branch is its open
+# PR's head (the binary's _reader parent-branch: the newest open PR of those on story/<p> and in its
+# prs: line), fetched from origin. When a parent has no open PR, its PRs cannot be told apart or its
+# branch cannot be fetched, the story goes back to blocked (in BOARD_STATE_DIR, as unblock's) and
+# nothing is made, after a line saying why. A parent whose merge conflicts is left out: the
 # merge is aborted and the worktree stays on the parents merged so far; its code reaches the child
 # through the base once its PR merges. Any other failed merge leaves no worktree or branch, and says
 # what the parent was merged into and why (merge_clash). For the brief it sets STACK_PRS to every
@@ -2205,35 +2207,45 @@ EOF
 # line per left-out parent (`<p>: conflicts with <q> in <files>`). STACK_ON is the stacked event's
 # outcome, which it records: `ok (on <merged>)`, with `; left <p>: conflicts with <q> in <files>` per
 # left-out parent before the `)` (stacked_parents reads both parts). .swarm/stack/<slug> is made to hold
-# the parents merged in, and no earlier build's (`_stack-allow set`): the branches the guard lets the
-# builder merge. A failed write says so on stderr and starts the build all the same.
+# the branches of the parents merged in, and no earlier build's (`_stack-allow set`): the branches the
+# guard lets the builder merge. A failed write says so on stderr and starts the build all the same.
 stack_start() {
-  local story="$1" src="$2" wt="$3" slug p pr first="${4%% *}" why merged on files sign=() allow=()
+  local story="$1" src="$2" wt="$3" slug p pr br got why merged on files i q sign=() allow=() ps=() refs=()
   # shellcheck disable=SC2154 # assigned in another file
   [[ "${CFG_sign_commits}" != true ]] || sign=(-S)
   slug="$(basename "${story}" .md)"; STACK_PRS=""; STACK_LEFT=""
   for p in $4; do
-    if ! git -C "${src}" fetch -q origin "+refs/heads/story/${p}:refs/remotes/origin/story/${p}" 2>/dev/null \
-       || ! pr="$(open_pr "${src}" "${p}")"; then
+    # `<PR URL> <branch>` on its last line; on a failure, the reason on stderr, or nothing for no open PR.
+    if ! got="$(binary_run _reader parent-branch "${src}" "${p}" 2>&1)"; then
       set_status "${story}" blocked
-      die "${slug}: ${p} has no open PR on story/${p} (or git or gh cannot reach it), so ${slug} is blocked again and nothing was made"
+      got="${got##*$'\n'}"; got="${got#"swarm: _reader parent-branch: "}"
+      [[ -n "${got}" ]] || die "${slug}: ${p} has no open PR on story/${p} (or git or gh cannot reach it), so ${slug} is blocked again and nothing was made"
+      die "${slug}: ${got}; ${slug} is blocked again and nothing was made"
     fi
-    STACK_PRS+="${STACK_PRS:+ }${pr}"
+    got="${got##*$'\n'}"; pr="${got%% *}"; br="${got#* }"
+    if ! git -C "${src}" fetch -q origin "+refs/heads/${br}:refs/remotes/origin/${br}" 2>/dev/null; then
+      set_status "${story}" blocked
+      die "${slug}: ${p}'s open PR ${pr} is on ${br}, which git cannot fetch from origin, so ${slug} is blocked again and nothing was made"
+    fi
+    STACK_PRS+="${STACK_PRS:+ }${pr}"; ps+=("${p}"); refs+=("origin/${br}")
   done
   # No upstream: a plain push must never reach the parent's branch.
-  git -C "${src}" worktree add -q --no-track -b "story/${slug}" "${wt}" "origin/story/${first}"
-  merged="origin/story/${first}"; on="${first}"
-  for p in ${4#"${first}"}; do
-    if why="$(git -C "${wt}" merge -q --no-edit ${sign[@]+"${sign[@]}"} "origin/story/${p}" 2>&1)"; then
-      merged+=" origin/story/${p}"; on+=" ${p}"; continue
+  git -C "${src}" worktree add -q --no-track -b "story/${slug}" "${wt}" "${refs[0]}"
+  merged="${refs[0]}"; on="${ps[0]}"; allow=("${refs[0]#origin/}")
+  for ((i = 1; i < ${#ps[@]}; i++)); do
+    p="${ps[i]}"
+    if why="$(git -C "${wt}" merge -q --no-edit ${sign[@]+"${sign[@]}"} "${refs[i]}" 2>&1)"; then
+      merged+=" ${refs[i]}"; on+=" ${p}"; allow+=("${refs[i]#origin/}"); continue
     fi
-    why="$(merge_clash "${wt}" "origin/story/${p}" "${merged}" "${why##*$'\n'}")"
+    why="$(merge_clash "${wt}" "${refs[i]}" "${merged}" "${why##*$'\n'}")"
     # A conflict (files git left unmerged, as merge_clash read them, and a merge to abort): leave p out
-    # and go on. merge_clash's line is then `origin/story/<p> and origin/story/<q> conflict in <files>`.
+    # and go on. merge_clash's line is then `<p's ref> and <q's ref> conflict in <files>`, and q is the
+    # parent whose ref that is.
     files="$(git -C "${wt}" diff --name-only --diff-filter=U)"
     if [[ -n "${files}" ]] && git -C "${wt}" merge --abort 2>/dev/null; then
-      why="${why#"origin/story/${p} and origin/story/"}"
-      STACK_LEFT+="${STACK_LEFT:+$'\n'}${p}: conflicts with ${why%% conflict in *} in ${files//$'\n'/, }"
+      why="${why#"${refs[i]} and "}"; why="${why%% conflict in *}"
+      for ((q = 0; q < i; q++)); do [[ "${refs[q]}" != "${why}" ]] || { why="${ps[q]}"; break; }; done
+      STACK_LEFT+="${STACK_LEFT:+$'\n'}${p}: conflicts with ${why} in ${files//$'\n'/, }"
       continue
     fi
     git -C "${src}" worktree remove --force "${wt}"; git -C "${src}" branch -q -D "story/${slug}"
@@ -2244,7 +2256,6 @@ stack_start() {
   # The guard (hooks/merge-guard.sh) lets the builder merge the branches its Stacked line may name: those
   # of the parents merged in, never one left out. In a subshell, so a binary that cannot run fails only this.
   # set, not add: an earlier build's record named parents this start may have left out.
-  for p in ${on}; do allow+=("story/${p}"); done
   why="$( (binary_run _stack-allow set "${slug}" "${allow[@]}") 2>&1)" \
     || echo "${slug}: could not record ${on} in .swarm/stack/${slug} (${why##*$'\n'}), so the guard refuses a merge of their branches that its Stacked line names" >&2
 }

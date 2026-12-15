@@ -1,8 +1,8 @@
 package dataset
 
 // report.go is swarm.sh dataset: it reads outcomes' rows, picks each finished story whose text and repo
-// it can read, asks gh for that story's merged PRs, and hands the rows and PR lines to the writer
-// (Dataset.Run). It is bash's dataset_report, which it replaced. A story whose text, repo or PRs it
+// it can read, takes that story's merged PRs from outcomes' own PR read (or asks gh for them where
+// outcomes gave none), and hands the rows and PR lines to the writer (Dataset.Run). It is bash's dataset_report, which it replaced. A story whose text, repo or PRs it
 // cannot read is skipped and counted on stderr, and keeps its line from the last run. When outcomes
 // fails, or gh itself is down, it stops before the writer runs, so the file stays as it was.
 
@@ -26,7 +26,8 @@ const ReportUsage = "usage: swarm.sh dataset"
 // ReportOut is the file the writer writes, under the project.
 const ReportOut = "/.swarm/dataset.jsonl"
 
-// ReportGHSeconds bounds each gh run Report makes: a story's merged PR list and gh auth status.
+// ReportGHSeconds bounds each gh run Report makes: a story's merged PR list, for a story outcomes gave
+// no merged lines for, and gh auth status.
 // Bash's dataset_report ran both with no bound.
 const ReportGHSeconds = 60
 
@@ -72,6 +73,11 @@ type ReportIn struct {
 	// Outcomes runs swarm.sh outcomes in-process: what it prints on stdout (the rows, then the
 	// recurring block after a blank line) and its stop, or nil.
 	Outcomes func() (string, error)
+	// Merged is each story's merged PRs as outcomes read them, by slug, filled while Outcomes runs:
+	// `url<TAB>mergedAt<TAB>oid<TAB>headlines` lines, as reportFilter writes them, joined by newlines,
+	// or "" for none. A merged story in it makes no gh call; one missing from it, or a nil map, is read
+	// from gh.
+	Merged map[string]string
 	// Write is the writer: Dataset.Run over the rows and the PR lines.
 	Write func(rows, prs string) error
 	// Board, ProjectDir and ReposDir are bash's BOARD, PROJECT_DIR and REPOS_DIR; AgentsLog is agents.tsv.
@@ -95,12 +101,13 @@ type reportGH struct {
 // slug's last row. It skips, and counts, a slug whose text is empty once its trailing newlines are cut
 // (no story, a failed read, or a file of only newlines), and a slug whose repo: line names no repo
 // RepoDir finds. A slug with an empty story_merged is skipped too, unless gh auth status fails: then
-// gh is down. A slug that did not merge is passed over, uncounted. For a merged one it runs
+// gh is down. A slug that did not merge is passed over, uncounted. A merged one takes its lines from
+// in.Merged, with no gh call. Where in.Merged has no entry for it, it runs
 //
 //	gh pr list --head story/<slug> --state merged --json url,mergedAt,mergeCommit,commits --jq <reportFilter>
 //
 // in the story's repo, bounded at ReportGHSeconds, and a failure there is a skip or gh down in the same
-// way. Each non-empty line gh prints becomes `<slug>\t<repo>\t<line>` in the PR lines.
+// way. Each non-empty line becomes `<slug>\t<repo>\t<line>` in the PR lines.
 func Report(in ReportIn) error {
 	if len(in.Args) != 0 {
 		return errors.New(ReportUsage)
@@ -157,8 +164,7 @@ func (g *reportGH) story(slug, merged string) (lines string, skip, down bool) {
 	if merged != reportMerged {
 		return "", false, false
 	}
-	got, ok := g.run(src, "pr", "list", "--head", "story/"+slug, "--state", "merged",
-		"--json", "url,mergedAt,mergeCommit,commits", "--jq", reportFilter)
+	got, ok := g.mergedLines(src, slug)
 	if !ok {
 		return "", true, g.down()
 	}
@@ -169,6 +175,16 @@ func (g *reportGH) story(slug, merged string) (lines string, skip, down bool) {
 		}
 	}
 	return b.String(), false, false
+}
+
+// mergedLines is the slug's merged PR lines and whether they were read: outcomes' lines from
+// in.Merged where it has the slug, else gh's merged PR list run in src.
+func (g *reportGH) mergedLines(src, slug string) ([]byte, bool) {
+	if lines, told := g.in.Merged[slug]; told {
+		return []byte(lines), true
+	}
+	return g.run(src, "pr", "list", "--head", "story/"+slug, "--state", "merged",
+		"--json", "url,mergedAt,mergeCommit,commits", "--jq", reportFilter)
 }
 
 // textOf is the slug's story text, nil where there is none or the read failed.

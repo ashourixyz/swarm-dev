@@ -217,4 +217,24 @@ is "no file count: two check reads" 2 "$(grep -c check-runs "${ROOT}/gh.log")"
 check "no file count: prints the check" grep -qxF "  gitleaks (success)" "${ROOT}/out"
 is "no file count: reads no workflow" 0 "$(grep -c 'actions/runs\|contents/' "${ROOT}/gh.log" || true)"
 
+# --- The workflow-file cache, on as swarm.sh sets it when SWARM_WORKFLOW_CACHE is unset: two waits on
+# one head, each its own _ci-gate process, read the listing at the merge commit and each workflow file
+# from gh once in all, and give the same verdict. The project's .swarm/workflow-cache keeps the three.
+fresh; page "${FX}/checks" check_runs "${GITLEAKS}" "${SHARDS}"; page "${FX}/runs" workflow_runs "${GITLEAKS_RUN}" "${CI_RUN}"
+rm -rf "${P}/.swarm"
+for run in 1 2; do
+  rc=0
+  (cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT -u SWARM_WORKFLOW_CACHE PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 \
+    SWARM_WAIT_PR_RETRY=0 bash "${SWARM}" wait-pr --head "${H}" "${URL}" > "${ROOT}/out.${run}" 2>&1) || rc=$?
+  echo "${rc}" > "${ROOT}/rc.${run}"
+done
+is "the workflow cache: the first wait exits 0" 0 "$(cat "${ROOT}/rc.1")"
+is "the workflow cache: the second wait gives the first's exit" "$(cat "${ROOT}/rc.1")" "$(cat "${ROOT}/rc.2")"
+is "the workflow cache: the second wait prints the first's lines" "$(cat "${ROOT}/out.1")" "$(cat "${ROOT}/out.2")"
+is "the workflow cache: two waits read the listing once" 1 "$(grep -c "contents/.github/workflows?ref=${MERGE}" "${ROOT}/gh.log")"
+is "the workflow cache: two waits read ci.yml once" 1 "$(grep -c "contents/.github/workflows/ci.yml?ref=${MERGE}" "${ROOT}/gh.log")"
+is "the workflow cache: two waits read gitleaks.yml once" 1 "$(grep -c "contents/.github/workflows/gitleaks.yml?ref=${MERGE}" "${ROOT}/gh.log")"
+is "the workflow cache: the project's folder keeps the listing and both files" 3 \
+  "$(find "${P}/.swarm/workflow-cache" -type f -name '*.json' 2> /dev/null | wc -l | tr -d ' ')"
+
 if [[ ${fails} -eq 0 ]]; then echo "all wait-pr expected-workflow tests passed"; else echo "${fails} wait-pr expected-workflow test(s) failed"; exit 1; fi

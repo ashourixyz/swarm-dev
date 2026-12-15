@@ -88,19 +88,9 @@ type nonfixPR struct {
 // change sits at a shallow clone's edge. A range with no change answers nothing and is not cached, as
 // bash returns before its put.
 func (d Deps) NonFixChange(repo, from, ref string) ([]string, error) {
-	if !d.BoardInRepo {
-		return nil, nonfixFail("the board is outside the repo, so git holds no story history to read")
-	}
-	if !nonfixRepo.MatchString(repo) {
-		return nil, nonfixFail("'" + repo + "' is not <owner>/<repo>")
-	}
-	var shas [2]string
-	for i, q := range []string{from, ref} {
-		sha, ok := d.nonfixCommit(q)
-		if !ok {
-			return nil, nonfixFail("git cannot read the commit '" + q + "'")
-		}
-		shas[i] = sha
+	shas, err := d.nonfixShas(repo, from, ref)
+	if err != nil {
+		return nil, err
 	}
 	key := NonFixKey{Rule: NonFixRule, Repo: repo, Board: d.BoardRel, From: shas[0], To: shas[1]}
 	if answer, ok := d.Reads.NonFixGet(key); ok {
@@ -123,6 +113,45 @@ func (d Deps) NonFixChange(repo, from, ref string) ([]string, error) {
 		d.Reads.NonFixPut(key, strings.Join(lines, "\n"))
 	}
 	return lines, nil
+}
+
+// ChangeRows is the rows NonFixChange judges for repo over from..ref: one per change, oldest first,
+// each with its base, its first parent and its merged PR's number, head and author, as the walk joins
+// them. A caller reads each change through its merged PR and head as merge --release does, and gives
+// JudgeChange each row, with from's full SHA, for NonFixChange's lines.
+//
+// It makes NonFixChange's checks first and fails with its error text: a board outside the repo, a
+// repo that is no <owner>/<repo>, a from or ref git cannot read as a commit, a commit list or date git
+// cannot give, and a gh call that was cut, failed or gave no list. A range with no change gives no
+// row, no error and no gh call. It reads and keeps no cache: each call that finds a change makes the
+// one gh pr list, so a caller that asks twice keeps the answer itself.
+func (d Deps) ChangeRows(repo, from, ref string) ([]NonFixRow, error) {
+	shas, err := d.nonfixShas(repo, from, ref)
+	if err != nil {
+		return nil, err
+	}
+	return d.nonfixRows(repo, shas[0], shas[1])
+}
+
+// nonfixShas is the checks NonFixChange and ChangeRows make before the walk, in bash's order: the
+// board in the repo, repo as <owner>/<repo>, then from and ref each read as a commit. It gives both
+// commits' full SHAs, from's first, or the error for the first check that fails.
+func (d Deps) nonfixShas(repo, from, ref string) ([2]string, error) {
+	var shas [2]string
+	if !d.BoardInRepo {
+		return shas, nonfixFail("the board is outside the repo, so git holds no story history to read")
+	}
+	if !nonfixRepo.MatchString(repo) {
+		return shas, nonfixFail("'" + repo + "' is not <owner>/<repo>")
+	}
+	for i, q := range []string{from, ref} {
+		sha, ok := d.nonfixCommit(q)
+		if !ok {
+			return shas, nonfixFail("git cannot read the commit '" + q + "'")
+		}
+		shas[i] = sha
+	}
+	return shas, nil
 }
 
 // nonfixFail is the error for why, as non_fix_change's stderr line.

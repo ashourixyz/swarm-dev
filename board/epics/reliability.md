@@ -37,6 +37,7 @@ HLD goals 25 to 29, the v0.48.0 part. `upgrade` waits for a running merge. The `
 - The measure is one read, not a poll. It runs once on the real repo, after `gh api rate_limit`, and the PR says so (AGENTS.md:392-398). Its lead story waits on the measure's story alone.
 - A flow section is one file under internal/sections with a marker under bin/sections/flow. A zero shown to a person says what it means (rules.md:15). Past PRs have no stopped-agent event, so the split says what it cannot tell for them.
 - It carries `stage: v0.48.0`.
+- A story here may make a port story wait on it, but never waits on a port story, or on a story of an epic whose depends_on names a port epic (shared-pr-read, wake-floor). A plan or board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs). stages-and-releases' docs-pass story waits on this epic, the six group-1 gates wait on its from-tag story, and every port epic waits on a group-1 epic, so such a line closes a cycle that raises no error, and group 1 never readies.
 
 **Areas:** bin/lib/lifecycle.sh, bin/lib/build.sh, commands/plan-hld.md, commands/plan-epic.md, scripts/test.sh, internal/merge, internal/sections, internal/outcomesjoin, bin/sections, docs, tests
 

@@ -1,0 +1,56 @@
+# two-forms: a stacked build's own edit of a line main also changed
+pr: https://github.com/redscaresu/swarm-dev/pull/1113
+story: two-forms
+held: 2026-11-22T00:28:59Z v0.31.3 2 tests/binary_dispatch_test.sh: trap 'rm -rf "${ROOT}"' EXIT
+expect: pass
+dropped: nothing: the PR's own commits edited the trap line of tests/binary_dispatch_test.sh, and the merge kept that edit
+events: none
+tip: m11
+head: p9
+merged: p1 m4
+merged: m1 m8
+merged: m1 m6
+commit: m1
+commit: m2 m1
+commit: m3 m2
+commit: m4 m3
+commit: m5 m4
+commit: m6 m5
+commit: m7 m6
+commit: m8 m7
+commit: m9 m8
+commit: m10 m9
+commit: m11 m10
+file: b1 tests/binary_dispatch_test.sh
+commit: p1 m1 m2
+commit: p2 m1 p1
+commit: p3 p2 m1
+commit: p4 p3 m1
+commit: p5 p4
+file: b1 tests/binary_dispatch_test.sh
+commit: p6 p5 m9
+file: b1 tests/binary_dispatch_test.sh
+commit: p7 p6 m10
+file: b1 tests/binary_dispatch_test.sh
+commit: p8 p7
+file: b2 tests/binary_dispatch_test.sh
+commit: p9 p8 m11
+file: b2 tests/binary_dispatch_test.sh
+blob: b1 7
+tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+[[ -d "${tmp}" ]] || { echo "mktemp -d failed" >&2; exit 1; }
+ROOT="$(cd "${tmp}" && pwd -P)"
+trap 'rm -rf "${ROOT}"' EXIT
+export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
+
+fails=0
+blob: b2 9
+tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+[[ -d "${tmp}" ]] || { echo "mktemp -d failed" >&2; exit 1; }
+ROOT="$(cd "${tmp}" && pwd -P)"
+# A Unix socket path has a short limit (104 bytes on macOS), so herdr's stand-in socket gets a short dir.
+sock_dir="$(mktemp -d /tmp/swarm-bd.XXXXXX)" || { echo "mktemp -d failed" >&2; rm -rf "${ROOT}"; exit 1; }
+trap 'rm -rf "${ROOT}" "${sock_dir}"' EXIT
+export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
+
+fails=0

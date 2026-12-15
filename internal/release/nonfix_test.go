@@ -729,3 +729,180 @@ func TestNonFixParse(t *testing.T) {
 		}
 	}
 }
+
+// nonfixTestRowSpec is one row ChangeRows gives: its change, base and parent by fixture commit name
+// ("-" for none), then its PR's number, head and author, all "" for a change no PR lists.
+type nonfixTestRowSpec [6]string
+
+// nonfixTestRowCases are ranges whose rows are written out. On the docs board from the tag to
+// db-user: a squash merge's base is the last listed commit before it, a --no-ff merge's is its first
+// parent, a direct push and a rebase merge's middle commit have no PR, and a bot's PR has its login.
+// On the board/ board, the planner's commit is a change, and its base is from, named by the tag. In
+// the shallow clone, the edge commit has no parent.
+var nonfixTestRowCases = []struct {
+	name, clone, board, from, to string
+	rows                         []nonfixTestRowSpec
+}{
+	{"the tag to db-user", "", nonfixTestDocs, "v1.2.0", "db-user", []nonfixTestRowSpec{
+		{"s1", "plan", "plan", "3", "story/s1", "t"}, {"s2", "s1", "s1", "4", "story/s2", "t"},
+		{"s3", "s2", "s2", "5", "story/s3", "t"}, {"handfix", "s3", "s3", "6", "fix/x", "t"},
+		{"nopr", "handfix", "handfix", "", "", ""}, {"fixmain", "handfix", "nopr", "7", "story/fix-main-abc1234", "t"},
+		{"s4", "fixmain", "fixmain", "8", "story/s4", "t"}, {"decoy", "s4", "s4", "9", "story/fix-main-docs", "t"},
+		{"s5", "decoy", "decoy", "10", "story/s5", "t"}, {"s6", "s5", "s5", "11", "story/s6", "t"},
+		{"noff", "s6", "s6", "12", "story/s7", "t"}, {"reb", "noff", "mark", "13", "story/s8", "t"},
+		{"reb1", "reb", "reb", "", "", ""}, {"reb2", "reb", "reb1", "14", "story/s9", "t"},
+		{"unmark", "reb2", "s10-unmark", "15", "story/s10", "t"}, {"gone", "unmark", "s11-rm", "16", "story/s11", "t"},
+		{"noff2", "s12-add", "s12-add", "17", "story/s12", "t"}, {"s13", "noff2", "s13-rm", "18", "story/s13", "t"},
+		{"wf", "s13", "s13", "30", "story/s1", "t"},
+		{"db", "wf", "wf", "31", "dependabot/github_actions/actions-9b754199e2", "app/dependabot"},
+		{"db-more", "db", "db", "32", "dependabot/github_actions/more", "app/dependabot"},
+		{"db-user", "db-more", "db-more", "33", "dependabot/github_actions/by-hand", "alice"},
+	}},
+	{"the board/ board's first change", "", nonfixTestBoard, "v1.2.0", "s1", []nonfixTestRowSpec{
+		{"plan", "old", "old", "2", "board/plan", "t"}, {"s1", "plan", "plan", "3", "story/s1", "t"},
+	}},
+	{"a shallow clone's edge", nonfixTestShallow, nonfixTestDocs, "v1.2.0", "HEAD", []nonfixTestRowSpec{
+		{"s13", "old", "-", "18", "story/s13", "t"},
+	}},
+}
+
+// nonfixTestRow is spec as a NonFixRow, each commit name as its SHA.
+func nonfixTestRow(shas map[string]string, spec nonfixTestRowSpec) NonFixRow {
+	sha := func(name string) string {
+		if name == "-" {
+			return name
+		}
+		return shas[name]
+	}
+	return NonFixRow{Change: sha(spec[0]), Base: sha(spec[1]), Parent: sha(spec[2]), Number: spec[3], Head: spec[4], Author: spec[5]}
+}
+
+// nonfixTestJudged is JudgeChange's lines over rows, from the commit from names, as NonFixChange
+// gives them: each line that is not "", in order.
+func nonfixTestJudged(t *testing.T, d Deps, repo, from string, rows []NonFixRow) []string {
+	t.Helper()
+	sha, ok := d.nonfixCommit(from)
+	if !ok {
+		t.Fatalf("git cannot read %q", from)
+	}
+	own, lines := d.Own(repo), []string{}
+	for _, r := range rows {
+		if line, _ := d.JudgeChange(own, sha, r); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// TestChangeRows runs ChangeRows on the walk's fixture and stub gh. Over each recorded case with no
+// prior run, it gives bash's why for a refusal, makes bash's gh calls, puts nothing in the cache, and
+// gives no row for a range with no change; JudgeChange over its rows gives bash's lines, which
+// TestNonFixChange holds NonFixChange to. Over each written-out range, it gives those rows, oldest
+// first, after a NonFixChange over the same range filled the cache, with one gh call of its own. It
+// goes red when ChangeRows skips a check NonFixChange makes, joins a row on another base, parent or
+// PR, passes from to the join as given rather than as its SHA, or reads or writes the cache.
+func TestChangeRows(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	was := time.Local
+	time.Local = nonfixTestZone
+	t.Cleanup(func() { time.Local = was })
+	data := nonfixTestRead(t)
+	f := nonfixTestFixtureFor(t, data)
+	list := nonfixTestListJSON(t, f)
+	for _, c := range data.Cases {
+		// A prior run fills the cache for a case whose want is the cached answer: ChangeRows reads none.
+		if len(c.Prior) > 0 {
+			continue
+		}
+		t.Run(c.Name, func(t *testing.T) { nonfixTestRowsRecorded(t, f, list, c) })
+	}
+	for _, c := range nonfixTestRowCases {
+		t.Run("rows: "+c.name, func(t *testing.T) {
+			g := &nonfixTestRig{cache: filepath.Join(t.TempDir(), "gh-cache")}
+			t.Setenv("SWARM_GH_CACHE", g.cache)
+			t.Setenv("SWARM_GH_FRESH", "")
+			dir := f.dir
+			if c.clone != "" {
+				dir = filepath.Join(f.root, c.clone)
+			}
+			d := g.deps(dir, c.board, nonfixTestList, list)
+			from, to := nonfixTestRef(f.shas, c.from), nonfixTestRef(f.shas, c.to)
+			lines, err := d.NonFixChange(nonfixTestRepo, from, to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := len(g.gh)
+			rows, err := d.ChangeRows(nonfixTestRepo, from, to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := []NonFixRow{}
+			for _, spec := range c.rows {
+				want = append(want, nonfixTestRow(f.shas, spec))
+			}
+			if !slices.Equal(rows, want) {
+				t.Errorf("rows\n got  %+v\n want %+v", rows, want)
+			}
+			if calls := len(g.gh) - before; calls != 1 {
+				t.Errorf("ChangeRows made %d gh calls after NonFixChange's; want 1", calls)
+			}
+			if got := nonfixTestJudged(t, d, nonfixTestRepo, from, rows); !slices.Equal(got, lines) {
+				t.Errorf("JudgeChange over the rows gives %q; NonFixChange gave %q", got, lines)
+			}
+		})
+	}
+}
+
+// nonfixTestRowsRecorded runs ChangeRows as c's own run, the cache empty, and checks it against c's
+// recorded want.
+func nonfixTestRowsRecorded(t *testing.T, f *nonfixTestFixture, list []byte, c nonfixTestCase) {
+	t.Helper()
+	g := &nonfixTestRig{cache: filepath.Join(t.TempDir(), "gh-cache")}
+	t.Setenv("SWARM_GH_CACHE", g.cache)
+	t.Setenv("SWARM_GH_FRESH", "")
+	dir := f.dir
+	if c.Clone != "" {
+		dir = filepath.Join(f.root, c.Clone)
+	}
+	if c.Dirty {
+		nonfixTestDirty(t, dir)
+	}
+	d := g.deps(dir, c.Board, c.Gh, list)
+	d.NonFixWait = c.Wait
+	switch c.Report {
+	case nonfixTestAhead:
+		d.ReportEnd, d.ReportSeconds = time.Now().Add(time.Second), nonfixTestReportSeconds
+	case nonfixTestPast:
+		d.ReportEnd, d.ReportSeconds = time.Now().Add(-time.Second), nonfixTestReportSeconds
+	}
+	repo := c.Repo
+	if repo == "" {
+		repo = nonfixTestRepo
+	}
+	from := nonfixTestRef(f.shas, c.From)
+	rows, err := d.ChangeRows(repo, from, nonfixTestRef(f.shas, c.To))
+	want, gh := *c.Want, []string{}
+	for _, call := range g.gh {
+		gh = append(gh, strings.Join(call, " "))
+	}
+	if !slices.Equal(gh, want.Gh) {
+		t.Errorf("gh calls %q; want %q", gh, want.Gh)
+	}
+	if files := g.files(t); len(files) != 0 {
+		t.Errorf("ChangeRows left cache files %q; want none", files)
+	}
+	switch {
+	case want.Code != 0:
+		if err == nil || err.Error() != want.Err || rows != nil {
+			t.Errorf("got rows %+v, error %v; want no row and %q", rows, err, want.Err)
+		}
+	case err != nil:
+		t.Fatalf("error %v; want lines %q", err, want.Out)
+	case len(want.Gh) == 0 && len(rows) != 0:
+		t.Errorf("a range with no change gave rows %+v; want none", rows)
+	default:
+		if got := nonfixTestJudged(t, d, repo, from, rows); !slices.Equal(got, want.Out) {
+			t.Errorf("JudgeChange over the rows gives %q; want %q", got, want.Out)
+		}
+	}
+}

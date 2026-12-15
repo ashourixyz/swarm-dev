@@ -1709,7 +1709,7 @@
       }
      ],
      "tree": {
-      "o--r/commits/1-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"x1\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/commits/1-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"x1\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}]]",
       "o--r/logs/111-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
       "o--r/logs/113-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/b_test.sh 2s\"}",
       "o--r/logs/110-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\\ntest\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/z_test.sh 1s\"}",
@@ -1867,7 +1867,7 @@
       }
      ],
      "tree": {
-      "o--r/commits/3-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"y1\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/commits/3-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"y1\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}]]",
       "o--r/logs/120-1.json": "{\"fail\": \"test\\tRun tests\\t2026-11-02T10:00:01.5Z FAIL tests/a_test.sh 12s\"}",
       "o--r/pulls/3.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b3\"}, \"base\": {\"ref\": \"main\"}}",
       "o--r/runs/3-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 120, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 121, \"headSha\": \"y1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]"
@@ -1970,7 +1970,7 @@
       }
      ],
      "tree": {
-      "o--r/commits/5-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"z1\", \"commit\": {\"message\": \"m\"}}, {\"sha\": \"z2\", \"commit\": {\"message\": \"m\"}}]]",
+      "o--r/commits/5-2026-11-03T00:00:00Z.json": "[[{\"sha\": \"z1\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}, {\"sha\": \"z2\", \"commit\": {\"message\": \"m\", \"committer\": {\"date\": null}}}]]",
       "o--r/pulls/5.json": "{\"state\": \"closed\", \"merged_at\": \"2026-11-03T00:00:00Z\", \"updated_at\": \"2026-11-03T00:00:00Z\", \"head\": {\"ref\": \"b5\"}, \"base\": {\"ref\": \"main\"}}",
       "o--r/runs/5-2026-11-03T00:00:00Z.json": "[{\"databaseId\": 130, \"headSha\": \"z1\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"success\", \"attempt\": 1, \"createdAt\": \"2026-11-02T10:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T10:00:00Z\", \"updatedAt\": \"2026-11-02T10:00:00Z\"}, {\"databaseId\": 131, \"headSha\": \"z2\", \"workflowName\": \"CI\", \"event\": \"pull_request\", \"conclusion\": \"failure\", \"attempt\": 1, \"createdAt\": \"2026-11-02T11:00:00Z\", \"status\": \"completed\", \"startedAt\": \"2026-11-02T11:00:00Z\", \"updatedAt\": \"2026-11-02T11:00:00Z\"}]"
      },

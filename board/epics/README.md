@@ -21,6 +21,7 @@ parent: big-epic            # only on a child epic of a split one
 check: make test
 agreed: <YYYY-MM-DD>      # set by /epic when the user agrees it
 stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
+group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
 ---
 
 # <Goal, as a sentence>

@@ -265,7 +265,7 @@ func TestStepReleaseBehindWait(t *testing.T) {
 			if i < 0 {
 				t.Fatalf("no release case %q", tc.fixture)
 			}
-			got := Release(releaseTestBuild(t, t.TempDir(), cases[i]).deps(nil))
+			got := Release(releaseTestBuild(t, t.TempDir(), cases[i]).deps(nil), 1)
 			c := stepTestCase{"herdr": stepTestSet, "conductors": "conduct-e", "stop": tc.stop, "leads": lead}
 			d := stepTestDeps(board, c)
 			d.Release = func() ([]string, string, error) { return got.Lines, got.Held, nil }
