@@ -76,7 +76,7 @@ func readerPRHLDRun(c *call, host iface.CodeHost, repo iface.Repo) int {
 	if msg := readerPRHLDFrame(c, "_reader "+readerPRHLD); msg != "" {
 		return c.die(exitUsage, msg)
 	}
-	h, _, err := readerPRHLDFind(c, host, repo, c.args[0], c.args[1], c.args[2])
+	h, _, _, err := readerPRHLDFind(c, host, repo, c.args[0], c.args[1], c.args[2])
 	var moved *merge.PRHLDMoved
 	switch {
 	case errors.As(err, &moved):
@@ -113,14 +113,15 @@ func readerPRHLDFrame(c *call, name string) string {
 // storyprs.Stories, as pr_hld passed it to pr_stories; a story that cannot be read says why on stderr
 // and gives pr_hld's die line. For a board in the repo and a URL Find reads, the board repo's name
 // comes from git and gh (readerPRHLDBoardRepo). The plugin's repo is plugin.json's under the frame's
-// home, or "" when it cannot answer. The Held is Find's reason for none. The error is Find's: a
-// *merge.PRHLDMoved, or a die line.
-func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, base string) (string, merge.Held, error) {
+// home, or "" when it cannot answer. The Held is Find's reason for none. The slugs are the stories
+// whose prs: lists the PR, as Find read them, so grants walks their costs: with no second read. The
+// error is Find's: a *merge.PRHLDMoved, or a die line.
+func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, base string) (string, merge.Held, []string, error) {
 	low := strings.TrimRight(readerPRHLDLower(url), "\n")
 	stories, err := storyprs.Stories(readerHLDReader(c), low)
 	if err != nil {
 		readerStoryPRsSay(c, err)
-		return "", merge.Held{}, errors.New("grants: a story on the board cannot be read")
+		return "", merge.Held{}, nil, errors.New("grants: a story on the board cannot be read")
 	}
 	p := merge.PRHLD{
 		Host:           host,
@@ -134,7 +135,8 @@ func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, ba
 	if p.InRepo && readerPRHLDURL.MatchString(low) {
 		p.BoardRepo = readerPRHLDBoardRepo(c, host, repo)
 	}
-	return p.Find(context.Background(), url, pin, base)
+	h, held, err := p.Find(context.Background(), url, pin, base)
+	return h, held, stories, err
 }
 
 // readerPRHLDBoardRepo is the board repo's owner/name in lower case, as pr_hld read it: git remote

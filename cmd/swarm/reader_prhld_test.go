@@ -101,7 +101,7 @@ func TestReaderPRHLDHeld(t *testing.T) {
 			var held merge.Held
 			var err error
 			find := func(c *call, host iface.CodeHost, repo iface.Repo) int {
-				_, held, err = readerPRHLDFind(c, host, repo, tc.url, grantsTestHead, "main")
+				_, held, _, err = readerPRHLDFind(c, host, repo, tc.url, grantsTestHead, "main")
 				return 0
 			}
 			grantsTestRun(root, tc.inRepo, tc.host, find)

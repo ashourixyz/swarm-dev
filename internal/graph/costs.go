@@ -128,10 +128,16 @@ type MoneyBoard struct {
 // whose status it cannot read, so the walk only reads more. Each such error is joined into the error
 // MoneyWalk returns, beside the answer bash gives, so a caller can hold on it.
 func MoneyWalk(m MoneyBoard, slugs string) (string, error) {
-	if m.Merge == moneyMergeAgent && m.MergeCosts == moneyLiftOn {
+	if CostsLifted(m.Merge, m.MergeCosts) {
 		return "", nil
 	}
 	return moneyWhy(m, slugs)
+}
+
+// CostsLifted is costs_lifted: true under merge = agent with merge_costs = on, where no money hold
+// holds a merge. Every money hold in Go asks it, so the rule lives here alone.
+func CostsLifted(merge, mergeCosts string) bool {
+	return merge == moneyMergeAgent && mergeCosts == moneyLiftOn
 }
 
 // moneyWhy is money_why <slugs>: MoneyWalk's walk, which costs_lifted does not empty.

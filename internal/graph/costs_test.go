@@ -313,3 +313,23 @@ func TestCostsReadFailure(t *testing.T) {
 		t.Errorf("MoneyWalk lifted, with no Open = %q, %v; want \"\" and no error: a lifted walk reads nothing", why, err)
 	}
 }
+
+// TestCostsLifted pins costs_lifted: only merge = agent with merge_costs = on lifts a money hold. If
+// it lifts under merge = human, a costs: money PR under an HLD merge grant merges unheld.
+func TestCostsLifted(t *testing.T) {
+	for _, tc := range []struct {
+		merge, costs string
+		want         bool
+	}{
+		{"agent", "on", true},
+		{"agent", "off", false},
+		{"agent", "", false},
+		{"human", "on", false},
+		{"human", "off", false},
+		{"", "on", false},
+	} {
+		if got := CostsLifted(tc.merge, tc.costs); got != tc.want {
+			t.Errorf("CostsLifted(%q, %q) = %v, want %v", tc.merge, tc.costs, got, tc.want)
+		}
+	}
+}
