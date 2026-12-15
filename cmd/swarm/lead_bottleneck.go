@@ -40,7 +40,7 @@ func init() {
 }
 
 // leadBottleneck is the _lead-bottleneck entry, `_lead-bottleneck <step> <idle> <agents> <projects> <caller>`:
-// next's step's first line, the idle: lines printed with it, herdr's agent list, Claude Code's
+// next's step, all its lines (so a wait's also: retro or also: release line too), the idle: lines printed with it, herdr's agent list, Claude Code's
 // projects folder, and the pane that ran next or status ("" when an agent ran it), with own_panes'
 // ids as ownPanes (panes_env.go) reads them. It prints leadqueue.Bottleneck's line, or
 // nothing, and exits 0. It reads the tail of the project's .swarm/events.tsv and of the lead's session

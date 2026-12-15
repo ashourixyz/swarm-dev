@@ -296,6 +296,8 @@ history.
 It shows when all of these hold:
 - The lead's session has worked more than 20 minutes since the newest ok `story`, `restart`, `escalate`, `review-agent`, `conduct` or `agent` line in `events.tsv`, from any pane. That is a builder (a new one, a restart or a step-up onto the next model), a review agent, a conductor, or a planning pass or a `survey` agent the lead handed work to (`commands/swarm.md`, **Where each job goes**).
 - No story is startable: the step `next` takes starts nothing (it is not `fix-main`, `no-agent`, `conduct`, `resume`, `story`, `plan-epic` or `plan-hld`), and no `idle:` line names a story or epic to start. The findings offer (`idle: "<project>"`) does not count.
+- The lead is not on its own work: the step is not `retro`, `release`, `stage`, `hld`, `collect` or `escalated`.
+- No later line of the step names one of those as `also: <step>`, as a conductor's `wait` does with a due retro or release (`also: retro v<x.y.z>: ...`, `also: release ...`).
 - At least one agent in the project's panes, a conductor or any other, is idle or done as herdr reads it.
 
 The lead's pane is the pane of the newest `lead-stop` line with `role=lead`, which the lead's Stop hook writes at each turn end.

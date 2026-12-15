@@ -168,6 +168,34 @@ func TestBottleneck(t *testing.T) {
 	}
 }
 
+// TestBottleneckLeadSteps goes red if the line shows while next's step is the lead's own work: one
+// of bottleneckLeadSteps as the step, or a wait whose also: line names a retro or a release. It goes
+// red too if a step that is neither (gate, done, a wait with no such line) keeps the line quiet.
+func TestBottleneckLeadSteps(t *testing.T) {
+	for _, c := range []struct{ step, want string }{
+		{"retro v0.49.0\nv0.49.0 has no done retro file", ""},
+		{"release v0.49.0\norigin/main has 3 commit(s) since v0.48.0", ""},
+		{"stage v0.50.0\nthe stage ends", ""},
+		{"hld h1\nthe planned HLD h1 has no epics left on the board", ""},
+		{"collect e1\nthe epic e1 has its report", ""},
+		{"escalated s1\ns1 failed on Fable", ""},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working\nalso: retro v0.49.0: v0.49.0 has no done retro file", ""},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working\nalso: release: every one is a fix: cut v0.48.1, a patch", ""},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working\nalso: release v0.49.0: cut it", ""},
+		{"gate\nonly you can move the board now:\n  s1 waits on you", bnLine},
+		{"done\nnothing left on the board", bnLine},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working", bnLine},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working\nalso: lead l blocks s t", bnLine},
+		{"wait conduct-e1\nthe conductor conduct-e1 is still working\n  release-held: not also: release", bnLine},
+	} {
+		in := bnBusy()
+		in.Step = c.step
+		if got := Bottleneck(in); got != c.want {
+			t.Errorf("step %q:\n got %q\nwant %q", c.step, got, c.want)
+		}
+	}
+}
+
 // TestLeadSession goes red if the lead's session is read from another pane's entry, or a pane with no
 // entry gets one.
 func TestLeadSession(t *testing.T) {

@@ -25,7 +25,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     ""
    ]
@@ -62,7 +62,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     ""
    ]
@@ -103,7 +103,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     ""
    ]
@@ -149,7 +149,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -206,7 +206,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -262,7 +262,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -318,7 +318,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -498,7 +498,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -555,7 +555,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -612,7 +612,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -668,7 +668,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -781,7 +781,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "idle: epic e can start\nidle: f has no build",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -838,7 +838,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -899,7 +899,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]
@@ -969,7 +969,7 @@
    ],
    [
     "bottleneck",
-    "story a",
+    "story a\n  why: a is ready\nqueued: x",
     "idle: x",
     "{\"result\":{\"agents\":[{\"pane_id\":\"p1\",\"name\":\"build-a\"}]}}"
    ]

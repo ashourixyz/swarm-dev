@@ -348,7 +348,7 @@ func (s *statusWire) idle(step string) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-// bottleneck is lead_bottleneck given the step and the idle lines, over the run's one agent list, and
+// bottleneck is lead_bottleneck given next's lines and the idle lines, over the run's one agent list, and
 // nothing after a step that could not be worked out.
 func (s *statusWire) bottleneck(step, idle, _ string) string {
 	if s.stepErr != nil {

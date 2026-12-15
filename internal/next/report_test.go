@@ -48,6 +48,10 @@ func TestReport(t *testing.T) {
 		t.Run(r[1], func(t *testing.T) {
 			f := r[2:]
 			want, wantCalls, wantIdle, wantBottleneck := f[12], f[13], f[14], f[15]
+			// bash gave lead_bottleneck the step's first line; the Go gives it all the step's lines, so
+			// it sees a wait's also: lines (bottleneck-lead-steps). The idle lines are as bash gave them.
+			_, bashIdle, _ := strings.Cut(wantBottleneck, "\t")
+			wantBottleneck = reportText(reportLines(f[1])) + "\t" + bashIdle
 			var calls []string
 			idleArg, bottleneckArg := "", ""
 			deps := ReportDeps{

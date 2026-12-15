@@ -2,7 +2,7 @@ package leadqueue
 
 // bottleneck.go is the lead-bottleneck: line that swarm.sh status and next print when the lead does
 // the work itself: its session has worked past BottleneckLimit since the last start or hand-off,
-// nothing is startable, and an agent sits idle. cmd/swarm/lead_bottleneck.go reads the files and
+// nothing is startable, next's step is not the lead's own work, and an agent sits idle. cmd/swarm/lead_bottleneck.go reads the files and
 // hands them in.
 
 import (
@@ -64,6 +64,17 @@ var bottleneckStartSteps = map[string]bool{
 	"plan-epic": true, "plan-hld": true,
 }
 
+// bottleneckLeadSteps are the steps of next that start nothing and are the lead's own work: a retro,
+// a release, a stage, an HLD's finish, a collect or an escalated story. The line is quiet while one is
+// the step, or while a later line of the step names one as "also: <step>": the retro or release a
+// conductor's wait carries (internal/next's waitSay).
+var bottleneckLeadSteps = map[string]bool{
+	"retro": true, "release": true, "stage": true, "hld": true, "collect": true, "escalated": true,
+}
+
+// bottleneckAlso starts a later line of next's step that names one more step.
+const bottleneckAlso = "also: "
+
 // The herdr agent states that count as idle: finished, or waiting for a next step.
 var bottleneckIdleStates = map[string]bool{"idle": true, "done": true}
 
@@ -81,7 +92,7 @@ type BottleneckInput struct {
 	Own    map[string]bool // this project's pane ids (own_panes)
 	Log    []string        // the lead's session log lines, or its tail; nil with none found
 	Caller string          // the pane that ran next or status when no agent ran it, else ""
-	Step   string          // the first line of the step next takes
+	Step   string          // the step next takes, all its lines: the step, its why and any also: lines
 	Idle   []string        // the idle: lines printed with that step
 	Now    time.Time
 }
@@ -149,13 +160,16 @@ func LeadSession(agents []byte, pane string) string {
 //     which must itself be within bottleneckGap. Its activity times are the events.tsv lines its pane
 //     wrote and its session log's entries of work (leadLog): no prompt or background notification;
 //   - nothing is startable: the step is none of bottleneckStartSteps and no idle: line names capacity;
+//   - the lead is not on its own work: the step is none of bottleneckLeadSteps, and no also: line of
+//     the step names one;
 //   - at least one agent in this project's panes, the lead's aside, is idle or done.
 func Bottleneck(in BottleneckInput) string {
 	evs := bottleneckEvents(in.Events)
 	pane := LeadPane(in.Events, in.Caller)
 	from := since(evs)
 	logged, ended := leadLog(in.Log, from)
-	if pane == "" || ended || startable(in.Step, in.Idle) {
+	first, rest, _ := strings.Cut(in.Step, "\n")
+	if pane == "" || ended || startable(first, in.Idle) || leadWork(first, rest) {
 		return ""
 	}
 	idle := idleAgents(herdrAgents(in.Agents), in.Own, pane)
@@ -199,10 +213,31 @@ func since(evs []event) time.Time {
 	return at
 }
 
-// startable reports whether next's step starts something or an idle: line names startable capacity.
+// leadWork reports whether next's step, its first line first and its later lines rest, is the lead's
+// own work: the first line's word is one of bottleneckLeadSteps, or a later line is "also: " and one of
+// them, as "also: retro v0.49.0: <why>" or "also: release: <why>".
+func leadWork(first, rest string) bool {
+	if bottleneckLeadSteps[stepWord(first)] {
+		return true
+	}
+	for _, l := range strings.Split(rest, "\n") {
+		if also, ok := strings.CutPrefix(l, bottleneckAlso); ok && bottleneckLeadSteps[stepWord(also)] {
+			return true
+		}
+	}
+	return false
+}
+
+// stepWord is a step line's first word, less a ":" that ends it, as a step with no argument has before
+// its why on an also: line.
+func stepWord(line string) string {
+	word, _, _ := strings.Cut(line, " ")
+	return strings.TrimSuffix(word, ":")
+}
+
+// startable reports whether next's step, its first line, starts something or an idle: line names startable capacity.
 func startable(step string, idle []string) bool {
-	word, _, _ := strings.Cut(step, " ")
-	if bottleneckStartSteps[word] {
+	if bottleneckStartSteps[stepWord(step)] {
 		return true
 	}
 	for _, l := range idle {
