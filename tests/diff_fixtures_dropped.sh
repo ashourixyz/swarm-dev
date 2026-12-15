@@ -46,7 +46,11 @@ case "$1 $2" in
               echo MERGED > "${FX}/state" ;;
   "repo view") case "$*" in *nameWithOwner*) echo '{"nameWithOwner":"o/r"}' ;;
                  *) echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' ;; esac ;;
-  "api graphql") echo '{"data":{"repository":{"mergeQueue":null}}}' ;;
+  # merge's read of the PR's review threads (_pr-ready --merge) finds none open.
+  "api graphql") case "$*" in
+                   *reviewThreads*) printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${H}" ;;
+                   *) echo '{"data":{"repository":{"mergeQueue":null}}}' ;;
+                 esac ;;
   api*) case "$*" in *"/pulls/7/commits?"*) jq -r "${q}" "${FX}/prcommits"; exit ;;   # its --jq comes after the path
           *"/commits/"*"/pulls?"*) [ -f "${FX}/pulls" ] || { echo "stub: no answer for gh $*" >&2; exit 1; }
                                    jq -r "${q}" "${FX}/pulls"; exit ;;

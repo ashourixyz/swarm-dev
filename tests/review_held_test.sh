@@ -31,8 +31,11 @@ item() { # <board> <path> <front-matter line>... — a fresh item: its file, and
 }
 
 mkdir -p "${ROOT}/bin"
+# Its read of the review threads (review --head's) finds none open.
 # shellcheck disable=SC2016 # the stub's own shell expands $1 and $2
-printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' "  'pr list') echo '[]' ;;" "  'pr view') echo '{\"headRefOid\":\"${VH}\"}' ;;" '  *) exit 1 ;;' 'esac' > "${ROOT}/bin/gh"
+printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' "  'pr list') echo '[]' ;;" "  'pr view') echo '{\"headRefOid\":\"${VH}\"}' ;;" \
+  "  'api graphql') echo '{\"data\":{\"repository\":{\"pullRequest\":{\"headRefOid\":\"${VH}\",\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"\"},\"nodes\":[]}}}}}' ;;" \
+  '  *) exit 1 ;;' 'esac' > "${ROOT}/bin/gh"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "${ROOT}/bin/herdr"
 chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr"
 

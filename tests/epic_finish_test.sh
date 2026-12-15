@@ -60,6 +60,8 @@ case "$1 $2" in
   "pr diff") cat "${FX}/diff" ;;
   api*)
     [ "$2" != rate_limit ] || exit 0   # the budget is not spent
+    # A PR's review threads (_pr-ready --merge's read): none open.
+    case "$*" in *reviewThreads*) printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "$(cat "${FX}/head")"; exit 0 ;; esac
     # The PR's commits, through merge's --jq filter: one plain commit at ${FX}/head, so no merge to scan.
     case "$*" in *"/pulls/"*"/commits"*)
       q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done

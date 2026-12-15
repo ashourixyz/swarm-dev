@@ -448,8 +448,11 @@ check "version cases: with plugin.json unreadable the line has no version= and t
 P="${ROOT}/decline"; LOG="${P}/.swarm/events.tsv"; DB="${ROOT}/declinebin"
 H=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; OTHER=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 mkdir -p "${P}/.claude/swarm" "${P}/.swarm/reviews" "${DB}"; : > "${P}/.claude/swarm/config"; git init -q "${P}"
+# Its read of the review threads (review --head's) finds none open.
 # shellcheck disable=SC2016 # the stub's own shell expands $1 and $2
-printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' "  'pr list') echo '[]' ;;" "  'pr view') echo '{\"headRefOid\":\"${H}\"}' ;;" '  *) exit 1 ;;' 'esac' > "${DB}/gh"
+printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' "  'pr list') echo '[]' ;;" "  'pr view') echo '{\"headRefOid\":\"${H}\"}' ;;" \
+  "  'api graphql') echo '{\"data\":{\"repository\":{\"pullRequest\":{\"headRefOid\":\"${H}\",\"reviewThreads\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"\"},\"nodes\":[]}}}}}' ;;" \
+  '  *) exit 1 ;;' 'esac' > "${DB}/gh"
 chmod +x "${DB}/gh"
 run() { (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me PATH="${DB}:${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" >/dev/null 2>&1); }
 # decline <slug> <head file: a sha, or dir for one that cannot be read> <command>... — a fresh ready story
