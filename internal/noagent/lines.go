@@ -11,10 +11,14 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/prqueue"
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
@@ -42,6 +46,34 @@ const (
 	linesReviews = "/.swarm/reviews/"
 	linesStepUp  = ".step-up"
 	linesHead    = ".head"
+	// linesLeadPRs is LEAD_PRS, the open story PRs wait --lead's last heads pass read, and linesPRHeads
+	// its stuck: lines' record of when a poll first saw each PR's head: the green case reads both.
+	linesLeadPRs = "/.swarm/lead/prs"
+	linesPRHeads = "/.swarm/lead/pr-heads"
+)
+
+// The green case's words and the heads pass's values it reads.
+const (
+	linesNoReviewHead = "no-review: "
+	linesGreenMid     = " green with no review on "
+	linesGreenExit    = ", or tell its conductor to start it"
+	linesFindHead     = "head: "                 // a findings file's line naming the head its review read
+	linesFindings     = "## Findings"            // a findings file's section a finished review writes
+	linesRound        = ".round.md"              // the file beside the findings file a round with findings to fix writes
+	linesStartedNote  = " (started "             // a review case line's note for a review agent this poll started again
+	linesUnclearNote  = " was cut off mid-start" // a review case line's note for a try that may have sent its brief
+	linesMoved        = "head moved:"            // a findings file's line for a head that moved mid-review
+	linesMergeable    = "MERGEABLE"
+	linesChecksOK     = "green"
+	linesShortSha     = 7
+	linesMinute       = 60
+	linesRowFields    = 7 // story_pr_rows' fields: slug, PR URL, head, mergeable, checks, opened, kept
+	linesHeadFields   = 3 // pr-heads' fields the green case reads: slug, head, first seen
+	// linesPRsFresh is how old, in seconds, LEAD_PRS may be for the green case to read it: three heads
+	// passes at their default 300 s apart.
+	linesPRsFresh = 3 * 300
+	// linesEventTime is an events.tsv row's time.
+	linesEventTime = "2006-01-02T15:04:05Z"
 )
 
 // The text of the lines and of stories_fm's warning.
@@ -121,6 +153,12 @@ type Deps struct {
 	Restart func(slug, url string, n int) bool
 	// Origin is `git -C "$(repo_dir <repo>)" remote get-url origin`, false when it fails.
 	Origin func(repo string) (string, bool)
+	// Now is the poll's time in Unix seconds, and QueueMinutes the queue_minutes setting: how long a
+	// green PR's head waits with no review before the green case names it. 0 turns that case off.
+	Now          int64
+	QueueMinutes int
+	// EventsLog is events.tsv, where the green case reads the findings tells.
+	EventsLog string
 }
 
 // Result is what Lines prints: its lines on stdout, and stories_fm's warnings on stderr, which come
@@ -162,7 +200,12 @@ type linesBuilt struct {
 // the absence; with record set, a story with none gets its no-agent event so the next poll prints it.
 // Under merge = human a review story whose build ended (an ok close after its newest start, the
 // handover's close) gets the no-review: line alone. A story that got a no-agent: line gets no
-// no-review: line in the same poll. It fails with ErrUnchecked as the bash returns 2.
+// no-review: line in the same poll. Then linesGreen's green case gives a no-review: line for a story
+// whose green PR has waited queue_minutes with no review on its head, whether or not a review agent
+// ever started for it, a story in review under merge = human included, unless it has a no-agent: line
+// this poll or an upgrade covers it. Its line, which names the head, takes the place of the story's
+// review case line, unless that one says this poll started its review agent again or a try was cut
+// off mid-start: then that line alone stands. It fails with ErrUnchecked as the bash returns 2.
 func Lines(d Deps, record bool) (Result, error) {
 	var res Result
 	if !d.AgentsOK {
@@ -180,6 +223,9 @@ func Lines(d Deps, record bool) (Result, error) {
 	var stories []Story
 	var marked []string
 	data, revonly := map[string]linesData{}, map[string]bool{}
+	// The green case's stories: those that pass the filters below, and those in review under merge =
+	// human with no grant, the user's once a review passed, whose newer head may have none.
+	cand := map[string]bool{}
 	for _, r := range rows {
 		st, kept := r.v[linesStatus], r.v[linesKept]
 		if (st != linesReady && st != linesReview) || (st == linesReview && kept != "") {
@@ -190,6 +236,7 @@ func Lines(d Deps, record bool) (Result, error) {
 		}
 		if st == linesReview && d.Merge != linesMergeAgent {
 			if !granted[r.slug] {
+				cand[r.slug] = !linesUpgrading(up, r.v[linesEpic])
 				continue
 			}
 			revonly[r.slug] = true
@@ -204,18 +251,20 @@ func Lines(d Deps, record bool) (Result, error) {
 		if e == "" {
 			e = linesNone
 		}
-		if up != "" && (up == linesNone || up == e || (up == linesBacklog && e == linesNone)) {
+		if linesUpgrading(up, e) {
 			continue
 		}
+		cand[r.slug] = true
 		stories = append(stories, Story{Slug: r.slug, Name: report.AgentName(r.slug),
 			ReviewName: report.AgentName(linesReviewName + r.slug), Epic: e})
 		data[r.slug] = linesData{status: st, repo: r.v[linesRepo], prs: frontmatter.PRWords(r.v[linesPRs])}
 	}
-	if len(stories) == 0 && len(marked) == 0 {
+	due := linesGreenDue(d, rows, cand)
+	if len(stories) == 0 && len(marked) == 0 && len(due) == 0 {
 		return res, nil
 	}
 	built, handed := linesBuilds(d, stories, data, revonly)
-	if len(built) == 0 && len(marked) == 0 {
+	if len(built) == 0 && len(marked) == 0 && len(due) == 0 {
 		return res, nil
 	}
 	var reviews []Review
@@ -262,15 +311,172 @@ func Lines(d Deps, record bool) (Result, error) {
 	}
 	// The review case, whether the builder is listed or not. One line per story: its no-agent: exit
 	// comes first, and the next poll brings no-review: once the builder is back.
+	type reviewLine struct{ slug, line string }
+	var revLines []reviewLine
 	for _, r := range reviews {
 		if said[r.Slug] {
 			continue
 		}
 		if l, ok := linesNoReview(d, r, data[r.Slug], live, ps, record); ok {
+			revLines = append(revLines, reviewLine{r.Slug, l})
+		}
+	}
+	green, greenOf := linesGreen(d, due, live, ps, said)
+	kept := map[string]bool{}
+	// A story the green case names drops its review case line, which names no head, unless that line
+	// says this poll started its review agent again, or that a try was cut off mid-start, whose exit
+	// has the lead check for a pane first: the green line goes too then, as the review agent may be up.
+	for _, r := range revLines {
+		if !greenOf[r.slug] || strings.Contains(r.line, linesStartedNote) || strings.Contains(r.line, linesUnclearNote) {
+			res.Lines = append(res.Lines, r.line)
+			kept[r.slug] = true
+		}
+	}
+	for _, l := range green {
+		if slug, _, _ := GreenLine(l); !kept[slug] {
 			res.Lines = append(res.Lines, l)
 		}
 	}
 	return res, nil
+}
+
+// linesGreenPR is one open PR the green case may name: its story, URL and head.
+type linesGreenPR struct{ slug, url, head string }
+
+// linesGreenDue is the green case's PRs by the files alone, in LEAD_PRS' order, one per story: each
+// open PR of a story in cand that wait --lead's last heads pass (LEAD_PRS, through story_pr_rows'
+// join) read as MERGEABLE and green, draft or not, and not kept, once both that head's first sighting
+// by a poll (pr-heads) and the PR's opening are QueueMinutes or more ago, and no findings tell reached
+// the builder since that sighting: a review round on that head left the builder a push to make, which
+// the stuck: line watches. A head no poll has seen yet has no age, and waits for the next poll. It reads no gh, and asks nothing of Deps' funcs: a missing or
+// empty LEAD_PRS, or one written more than linesPRsFresh ago, gives none.
+func linesGreenDue(d Deps, rows []linesStory, cand map[string]bool) []linesGreenPR {
+	if d.QueueMinutes <= 0 || len(cand) == 0 {
+		return nil
+	}
+	// A list older than linesPRsFresh is from a wait --lead that stopped polling: its heads and checks
+	// may be long gone, so it names nothing.
+	if info, err := d.Store.Stat(d.ProjectDir + linesLeadPRs); err != nil || d.Now-info.ModTime().Unix() > linesPRsFresh {
+		return nil
+	}
+	prs, err := d.Store.ReadFile(d.ProjectDir + linesLeadPRs)
+	if err != nil || len(prs) == 0 {
+		return nil
+	}
+	stories := make([]prqueue.PRStory, 0, len(rows))
+	for _, r := range rows {
+		stories = append(stories, prqueue.PRStory{Slug: r.slug, Status: r.v[linesStatus], Kind: r.v[linesKind],
+			Kept: r.v[linesKept], Repo: r.v[linesRepo]})
+	}
+	seen := linesHeadsSeen(d.Store, d.ProjectDir+linesPRHeads)
+	told := linesTold(d.Store, d.EventsLog)
+	due, taken := int64(d.QueueMinutes)*linesMinute, map[string]bool{}
+	var out []linesGreenPR
+	for _, row := range prqueue.StoryPRRows(stories, string(prs), strings.Join(d.AgentKinds, " ")) {
+		f := strings.Fields(row)
+		if len(f) < linesRowFields || !cand[f[0]] || taken[f[0]] {
+			continue
+		}
+		slug, url, head, mg, ck, opened, kept := f[0], f[1], f[2], f[3], f[4], f[5], f[6] // outcome-scan: ok story_pr_rows' fields, not events.tsv's
+		if mg != linesMergeable || ck != linesChecksOK || kept != "0" {
+			continue
+		}
+		first, ok := seen[slug+" "+head]
+		at, err := strconv.ParseInt(opened, 10, 64)
+		if !ok || err != nil || d.Now-max(first, at) < due || told[slug] >= first {
+			continue
+		}
+		taken[slug] = true
+		out = append(out, linesGreenPR{slug: slug, url: url, head: head})
+	}
+	return out
+}
+
+// linesGreen is the green case's lines, `no-review: <slug> <PR URL> green with no review on <sha7>,
+// exit: swarm.sh review-agent <slug> <PR URL>, or tell its conductor to start it`, for each of due, and
+// the stories they name. It needs no review start on record: a conductor that never started one is
+// the case it is for. There is none for a story with a no-agent: line this poll (said), while
+// review-<slug> is listed, once a review is on that head (linesReviewedOn), or while a process answers
+// for the story on that PR (Busy). The line names the head, so a new head that waits too wakes the
+// lead again.
+func linesGreen(d Deps, due []linesGreenPR, live map[string]bool, ps []byte, said map[string]bool) ([]string, map[string]bool) {
+	var out []string
+	of := map[string]bool{}
+	for _, p := range due {
+		rname := report.AgentName(linesReviewName + p.slug)
+		if said[p.slug] || live[rname] || linesReviewedOn(d, p.slug, p.head) || d.Busy(p.slug, rname, []string{p.url}, ps) {
+			continue
+		}
+		of[p.slug] = true
+		out = append(out, linesNoReviewHead+p.slug+" "+p.url+linesGreenMid+p.head[:min(linesShortSha, len(p.head))]+
+			", exit: swarm.sh review-agent "+p.slug+" "+p.url+linesGreenExit)
+	}
+	return out, of
+}
+
+// linesTold is each story's newest findings tell in events.tsv, in Unix seconds: a tell:findings or
+// tell to its slug that is ok or that herdr sent, as the stuck: line reads them. A log it cannot read,
+// and a row whose time does not parse, give none.
+func linesTold(st iface.Store, log string) map[string]int64 {
+	out := map[string]int64{}
+	rows, err := eventsRows(st, log)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		cmd, o := row[eventsCmd], eventsoutcome.Outcome(row)
+		if (cmd != eventsTell && cmd != eventsTellFindings) || (o != eventsOK && !strings.Contains(o, eventsHerdrSent)) {
+			continue
+		}
+		at, err := time.Parse(linesEventTime, row[eventsTime])
+		if err == nil && at.Unix() > out[row[eventsSlug]] {
+			out[row[eventsSlug]] = at.Unix()
+		}
+	}
+	return out
+}
+
+// linesHeadsSeen is pr-heads as `<slug> <head>` to the Unix second a poll first saw that head; a file
+// it cannot read, and a line with no whole number there, give none.
+func linesHeadsSeen(st iface.Store, file string) map[string]int64 {
+	out := map[string]int64{}
+	b, err := st.ReadFile(file)
+	if err != nil {
+		return out
+	}
+	for _, l := range linesRecords(b) {
+		f := strings.Fields(l)
+		if len(f) < linesHeadFields {
+			continue
+		}
+		if at, err := strconv.ParseInt(f[2], 10, 64); err == nil {
+			out[f[0]+" "+f[1]] = at
+		}
+	}
+	return out
+}
+
+// linesReviewedOn is true once a review is on head: the story's findings file, or the round file a
+// round with findings to fix writes beside it, is a finished review of head, pass or not (its
+// `head: <head>` line, a line that starts `## Findings` and no `head moved:` line, as review_pass reads
+// it); or ReviewPass passes head (a head merge made from a reviewed head counts). A review that
+// stopped before its findings names the head but reviewed nothing.
+func linesReviewedOn(d Deps, slug, head string) bool {
+	starts := func(prefix string) func(string) bool {
+		return func(x string) bool { return strings.HasPrefix(x, prefix) }
+	}
+	for _, f := range []string{linesItem, linesRound} {
+		b, err := d.Store.ReadFile(d.ProjectDir + linesReviews + slug + f)
+		if err != nil {
+			continue
+		}
+		l := linesRecords(b)
+		if slices.Contains(l, linesFindHead+head) && slices.ContainsFunc(l, starts(linesFindings)) &&
+			!slices.ContainsFunc(l, starts(linesMoved)) {
+			return true
+		}
+	}
+	return d.ReviewPass(slug, head)
 }
 
 // linesGranted is the review stories whose HLD grants merge, under merge = human: those that pass the
@@ -326,6 +532,15 @@ func linesBuilds(d Deps, stories []Story, data map[string]linesData, revonly map
 		}
 	}
 	return built, handed
+}
+
+// linesUpgrading is true when an upgrade of scope up (none for "") covers a story of epic e ("" or -
+// for none): every agent, the story's epic, or the backlog for a story with no epic.
+func linesUpgrading(up, e string) bool {
+	if e == "" {
+		e = linesNone
+	}
+	return up != "" && (up == linesNone || up == e || (up == linesBacklog && e == linesNone))
 }
 
 // linesAgentKind is agent_kind: an empty kind is code, which an agent builds; any other must be one
@@ -595,4 +810,20 @@ func linesRecords(b []byte) []string {
 		return nil
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+}
+
+// GreenLine is the story and short head a green case's no-review: line names, and false for any other
+// line, so a reader can tell that line from the review case's.
+func GreenLine(l string) (slug, head string, ok bool) {
+	rest, ok := strings.CutPrefix(l, linesNoReviewHead)
+	if !ok {
+		return "", "", false
+	}
+	pre, post, ok := strings.Cut(rest, linesGreenMid)
+	if !ok {
+		return "", "", false
+	}
+	slug, _, _ = strings.Cut(pre, " ")
+	head, _, _ = strings.Cut(post, ",")
+	return slug, head, true
 }

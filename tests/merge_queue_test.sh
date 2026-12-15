@@ -248,6 +248,57 @@ check "a TERM before any read of the queue: stopped by its number, logged as unc
 qfresh; touch "${FX}/auto-sleeps"; qread "${FX}/queue" OPEN true null "${G}" -; term_merge "--auto"
 check "a TERM during the enqueue: auto-merge off and out of the queue, logged as unconfirmed" \
   logged "^merge s unconfirmed (stopped by SIGTERM): #7 did not merge; auto-merge is off and it is out of the merge queue$"
+# A queue read that a spent GraphQL budget refused is waited out until the reset, the PR left queued
+# with auto-merge on: the read does not count as failed (internal/merge/queued_rate.go). The binary
+# reads `gh api rate_limit` with no --jq, so ${FX}/rate_limit is gh's whole answer. Its sleep is real
+# time, so these waits are real.
+# rate_spent <seconds> — the first queue read fails on a spent GraphQL budget that resets <seconds>
+# from now; RATE_AT is that reset as the wait line names it.
+rate_spent() {
+  local reset
+  reset=$(( $(date +%s) + $1 ))
+  echo "GraphQL: API rate limit already exceeded for user ID 1." > "${FX}/queue.1.fail"
+  printf '{"resources":{"core":{"remaining":4000,"limit":5000,"reset":%s},"graphql":{"remaining":0,"limit":5000,"reset":%s}}}\n' \
+    "${reset}" "${reset}" > "${FX}/rate_limit"
+  RATE_AT="$(python3 -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(sys.argv[1]))))' "${reset}")"
+}
+# bg_merge [VAR=value]... — merge in the background, as merge does; mpid is its pid, the $$ its claim names.
+bg_merge() {
+  (cd "${P}" && exec env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_READ_WAIT=0 \
+    SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_RELEASE_WAIT=0 "$@" bash "${SWARM}" merge "${URL}" > "${ROOT}/out" 2>&1) &
+  mpid=$!
+}
+rate_line() { said "rate limited: GitHub's GraphQL budget resets at ${RATE_AT}; #7 stays queued with auto-merge on, and a push is seen only after the wait; waiting until then"; }
+# saw_wait — merge's output has the wait line: looked for every 0.1 s until it shows, merge ends or 60 s pass.
+saw_wait() { for _ in $(seq 600); do rate_line && return 0; kill -0 "${mpid}" 2>/dev/null || break; sleep 0.1; done; rate_line; }
+queue_reads() { grep -c isInMergeQueue "${ROOT}/gh.log" || true; }
+starts() { [[ "$1" == "$2"* ]]; }   # starts <text> <prefix>
+# Part 1: the budget resets 15 s on, and the next read is MERGED at the same head. While merge waits,
+# a claim of the PR from another pid (this test's) refuses, naming that merge.
+qfresh; rm -rf "${P}/.swarm/merge-waiters"; rate_spent 15; qread "${FX}/queue.2" MERGED false null - "${M}"
+t0=${SECONDS}; bg_merge SWARM_MERGE_POLL=0
+check "a spent budget on a queue read: says it waits until the reset, the PR still queued" saw_wait
+claim="$(cd "${P}" && env -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" _merge-waiter claim o/r 7 "$$" "merge ${URL}" 2>&1)" || true
+rc=0; wait "${mpid}" || rc=$?; part1=$((SECONDS - t0))
+is "a spent budget waited out: exits 0" 0 "${rc}"
+check "a spent budget waited out: merges the head that was checked" said "merged: #7 through the merge queue (head 1111111, merge commit aaaaaaa)"
+check "a spent budget waited out: auto-merge never turned off, never dequeued" bash -c "! grep -qE 'disablePullRequestAutoMerge|dequeuePullRequest' '${ROOT}/gh.log'"
+is "a spent budget waited out: two queue reads, the refused one and the merged one, none during the wait" 2 "$(queue_reads)"
+check "a claim from another pid during the wait: refuses, naming the merge that waits" \
+  starts "${claim}" "held another swarm.sh merge already waits on ${URL} (pid ${mpid}, swarm.sh merge ${URL}, since "
+# Part 2: the budget resets 60 s on, and the whole wait's limit, 10 s, runs out during that wait: merge
+# ends on merge_look's limit line, with auto-merge off and the PR out of the queue.
+qfresh; rm -rf "${P}/.swarm/merge-waiters"; rate_spent 60; qread "${FX}/queue" OPEN true "${WAITING}" "${G}" -
+t0=${SECONDS}; bg_merge SWARM_MERGE_POLL=1 SWARM_MERGE_WAIT_LIMIT=10
+check "the whole wait's limit during a reset wait: says it waits until the reset" saw_wait
+rc=0; wait "${mpid}" || rc=$?; part2=$((SECONDS - t0))
+is "the whole wait's limit during a reset wait: exits non-zero" 1 "${rc}"
+check "the whole wait's limit during a reset wait: ends on the limit line, and what the stop did" \
+  logged "^merge s timed out: this run has waited on ${URL} for .*, past merge's limit of 10s on the whole wait; nothing was merged: run this swarm.sh merge again; auto-merge is off and it is out of the merge queue$"
+check "the whole wait's limit during a reset wait: both stop calls made" bash -c "grep -q disablePullRequestAutoMerge '${ROOT}/gh.log' && grep -q dequeuePullRequest '${ROOT}/gh.log'"
+is "the whole wait's limit during a reset wait: two queue reads, the refused one and the stop's own, none during the wait" 2 "$(queue_reads)"
+is "the whole wait's limit during a reset wait: ends at the limit, not at the reset 60 s on" yes "$( (( part2 < 40 )) && echo yes || echo no)"
+echo "rate-limit wait case: part 1 took ${part1} s, part 2 ${part2} s"
 # A null repository on the queue read is a failed read, tried again, not a crash.
 fresh; echo '{"data":{"repository":null}}' > "${FX}/mq.1"; merge "${URL}"
 is "a null repository on the queue read: read again, then merges" "0|2" "${rc}|$(grep -c mergeQueue "${ROOT}/gh.log")"

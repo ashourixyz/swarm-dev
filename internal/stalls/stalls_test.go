@@ -260,3 +260,58 @@ func TestReadHelpers(t *testing.T) {
 		t.Errorf("Age: %q", got)
 	}
 }
+
+// unreadEpic is a board with story r ready in epic e, whose conductor conduct-e runs, and the note in
+// its inbox written minutes before now.
+func unreadEpic(minutes float64) Board {
+	b := board(map[string]Story{"r": story("status=ready", "kind=code", "epic=e")})
+	b.Epics["e"] = "active"
+	conducted(b, "e", old)
+	b.Inboxes = map[string]float64{"conduct-e": now - minutes*60}
+	return b
+}
+
+// If the unread-note check goes, a conductor that has not read a note for an hour gets no line and
+// the lead sends it note after note, so the 61-minute case goes red. If it fires inside the hour, or
+// for a conductor with no inbox, the other two do. cmd/swarm's TestStallsUnreadNote reads the files.
+func TestUnreadNoteLine(t *testing.T) {
+	want := "unread-note: conduct-e (note 1h01m old, not read), exit: swarm.sh close conduct-e, then swarm.sh conduct e"
+	if got := Lines(unreadEpic(61)); !slices.Contains(got, want) {
+		t.Errorf("a note 61 minutes old:\n got %q\nwant a line %q", got, want)
+	}
+	for name, b := range map[string]Board{"59 minutes old": unreadEpic(59), "no inbox": unreadEpic(0)} {
+		if name == "no inbox" {
+			b.Inboxes = map[string]float64{}
+		}
+		for _, l := range Lines(b) {
+			if strings.HasPrefix(l, "unread-note: ") {
+				t.Errorf("%s: got %q", name, l)
+			}
+		}
+	}
+	// The backlog's conductor restarts with conduct --backlog.
+	b := board(map[string]Story{})
+	b.Backlog = "conduct-backlog-proj-abc123"
+	b.Events[touchesrows.EventKey{Command: "conduct", Target: "--backlog"}] = []float64{old}
+	b.Inboxes = map[string]float64{b.Backlog: now - 2*60*60}
+	want = "unread-note: conduct-backlog-proj-abc123 (note 2h00m old, not read), exit: swarm.sh close conduct-backlog-proj-abc123, then swarm.sh conduct --backlog"
+	if got := Lines(b); !slices.Equal(got, []string{want}) {
+		t.Errorf("the backlog's unread note:\n got %q\nwant %q", got, want)
+	}
+}
+
+// If the ready line keeps offering a note to a conductor that has not read the last one, or an idle
+// conductor's line still takes the story, this goes red: the story's own line ends with the restart.
+func TestUnreadNoteRestartsInPlaceOfANote(t *testing.T) {
+	restart := "idle: r is ready with no build, for 3h05m, exit: swarm.sh close conduct-e, then swarm.sh conduct e"
+	for _, status := range []string{"working", "idle"} {
+		b := unreadEpic(61)
+		b.Conductors = []Agent{{Name: "conduct-e", Status: status}}
+		if got := Lines(b); len(got) != 2 || got[1] != restart {
+			t.Errorf("conductor %s with an unread note:\n got %q\nwant the unread-note line, then %q", status, got, restart)
+		}
+	}
+	if got := Lines(unreadEpic(59)); !slices.Equal(got, []string{"idle: r is ready with no build, for 3h05m, exit: swarm.sh tell conduct-e note <file>"}) {
+		t.Errorf("a note inside the hour: %q, want the tell exit", got)
+	}
+}

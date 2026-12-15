@@ -423,6 +423,10 @@ GH_VIA="${1:-}"
 # Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
 NESTED_CALL="${SWARM_GH_VIA:+1}"
 export SWARM_GH_LOG="${PROJECT_DIR}/.swarm/gh-calls.tsv" SWARM_GH_VIA="${SWARM_GH_VIA:-swarm.sh ${GH_VIA//[^a-z-]/}}"
+# The CI gate's workflow-file cache (internal/merge/wfcache.go) keeps each workflow listing and file it
+# reads at a commit in this folder, for every later _ci-gate of this project. A value already set is
+# kept, and set empty the cache is off, as every test sets it (tests/test_helpers.sh).
+export SWARM_WORKFLOW_CACHE="${SWARM_WORKFLOW_CACHE-${PROJECT_DIR}/.swarm/workflow-cache}"
 # First, not just present: a folder with a gh before it would take swarm.sh's calls past the shim.
 GH_SHIM="${SWARM_HOME}/bin/gh-shim"
 if [[ "${PATH}" != "${GH_SHIM}" && "${PATH}" != "${GH_SHIM}:"* ]]; then

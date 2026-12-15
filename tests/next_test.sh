@@ -721,8 +721,9 @@ expect_conductor() { # <name> <want> <write the report?> [epic] [glob next's why
   [[ "$3" == yes ]] && echo report > "${dir}/.swarm/conduct-${epic}.report.md"
   for step in "${@:6}"; do (cd "${dir}" && eval "${step}"); done
   got="$(cd "${dir}" && HERDR_ENV=1 PATH="${dir}/bin:${PATH}" bash "${SWARM}" next)"; out="${got}"; record_step "${out}"
-  # A report on disk with no close since is a front line first, naming the agent the step collects.
-  if [[ "$3" == yes && "${got%%$'\n'*}" != "idle: conductor ${agent} has reported ("*"), exit: collect it" ]]; then
+  # A report on disk with no close since is a front line first, naming the agent the step collects,
+  # its report and the close that collects it.
+  if [[ "$3" == yes && "${got%%$'\n'*}" != "idle: conductor ${agent} has reported ("*"), exit: read "*"/.swarm/conduct-${epic}.report.md and relay it, then swarm.sh close ${agent}" ]]; then
     got="no idle line for ${agent} first: ${got}"
   fi
   got="$(past_reported "${got}")"
@@ -1044,7 +1045,7 @@ na_check "a no-agent line that left and came back is named again" "$(is "${out%%
   && echo report > .swarm/conduct-e2.report.md)
 rm -f "${dir}/.swarm/lead/next-seen"; na_run next
 na_check "a no-agent step while a conductor works runs conduct_ready for other ready work" \
-  "$(is "${out}" "idle: conductor conduct-e2 has reported ("*"), exit: collect it"$'\n'"no-agent nxna-a"$'\n'*"no conductor started: conduct-e2 is gone"*)"
+  "$(is "${out}" "idle: conductor conduct-e2 has reported ("*"), exit: read "*"/.swarm/conduct-e2.report.md and relay it, then swarm.sh close conduct-e2"$'\n'"no-agent nxna-a"$'\n'*"no conductor started: conduct-e2 is gone"*)"
 rm -f "${dir}/docs/epics/e2.md" "${dir}/docs/stories/nxna-b.md" "${dir}/.swarm/conduct-e2.report.md"
 touch "${dir}/builder"; na_run next; record_step "${out}"
 na_check "with the builder listed, next waits on the conductor" "$(is "${out%%$'\n'*}" "wait conduct-e1")"
@@ -1097,7 +1098,7 @@ nf_early="$(cat "${nf_dir}/out")"
 nf_calls="$(cat "${nf_dir}/herdr.log" 2>/dev/null)"
 wait "${nf_pid}" || true
 out="$(cat "${nf_dir}/out")"; record_step "${out}"
-NF_FRONT="conduct nf-e"$'\n'"held nf-h (paused), exit: swarm.sh reset nf-h <reason>"$'\n'"idle: conductor conduct-nf-r has reported (2026-12-07T17:34:05Z), exit: collect it"
+NF_FRONT="conduct nf-e"$'\n'"held nf-h (paused), exit: swarm.sh reset nf-h <reason>"$'\n'"idle: conductor conduct-nf-r has reported (2026-12-07T17:34:05Z), exit: read $(cd "${nf_dir}" && pwd -P)/.swarm/conduct-nf-r.report.md and relay it, then swarm.sh close conduct-nf-r"
 if [[ -e "${nf_dir}/list.started" && "${nf_early}" == "${NF_FRONT}" ]]; then echo "ok   next prints its front lines before herdr's agent list is cut"
 else echo "FAIL next's front lines while herdr's list hung: want '${NF_FRONT}', got '${nf_early}'"; fails=$((fails + 1)); fi
 if [[ "${nf_calls}" == "agent list" ]]; then echo "ok   next's front lines, the idle line too, make no herdr call"
@@ -1114,12 +1115,44 @@ rm -rf "${nf_dir}"
 # The idle front line is its own item in docs/reference-lead.md's next entry and has its own arm in
 # commands/swarm.md, so the lead knows to collect the report. If someone drops either, this goes red.
 # shellcheck disable=SC2016 # the backticks are the docs'
-NF_IDLE='`idle: conductor <name> has reported (<time>), exit: collect it`: '
+NF_IDLE='`idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: '
 nf_docs="${SWARM%/bin/swarm.sh}"; got=""
 grep -q "^- ${NF_IDLE}" "${nf_docs}/docs/reference-lead.md" || got+=" reference-lead.md lists no idle conductor item"
 grep -q "^   - ${NF_IDLE}" "${nf_docs}/commands/swarm.md" || got+=" swarm.md has no idle conductor arm"
 if [[ -z "${got}" ]]; then echo "ok   reference-lead.md and swarm.md each name the idle conductor line as its own item"
 else echo "FAIL${got}"; fails=$((fails + 1)); fi
+
+# The no-wait: line. A lead whose wait --lead is gone hears so from next once its seen file and its
+# own pane's newest event are both older than the window. (a) a lost loop: stale seen, no wait --lead,
+# no recent event from the caller's pane, prints the line; (b) a normal tick after a long turn: the
+# same, with a recent event from the caller's pane (a merge's main-ci line), prints none; (c) a live
+# process whose command is swarm.sh wait --lead, in this test's own group, prints none.
+nw_dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+mkdir -p "${nw_dir}/docs/stories" "${nw_dir}/.swarm/lead" "${nw_dir}/stub"
+echo "# Stories" > "${nw_dir}/docs/stories/README.md"
+( cd "${nw_dir}" && git init -q )
+printf '\n' > "${nw_dir}/.swarm/lead/seen"; touch -t 202001010000 "${nw_dir}/.swarm/lead/seen"
+printf '2020-01-01T00:00:00Z\tmerge\ts\tw:nw\tok\n' > "${nw_dir}/.swarm/events.tsv"
+NW_GLOB="no-wait: no swarm.sh wait --lead has run for * min, exit: swarm.sh wait --lead, in the background"
+nw_run() { out="$(cd "${nw_dir}" && HERDR_PANE_ID=w:nw env -u HERDR_ENV bash "${SWARM}" next 2>/dev/null)" || true; }
+# shellcheck disable=SC2053 # NW_GLOB is a glob
+nw_line() { [[ "${out##*$'\n'}" == ${NW_GLOB} ]]; }
+nw_run
+if nw_line; then echo "ok   a lost loop (stale seen, no wait --lead, no recent event) prints the no-wait: line last"
+else echo "FAIL a lost loop prints no no-wait: line last: ${out}"; fails=$((fails + 1)); fi
+printf '%s\tmain-ci\ts\tw:nw\tgreen\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${nw_dir}/.swarm/events.tsv"
+nw_run
+if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a tick after a long turn (a recent event from the caller's pane) prints no no-wait: line"
+else echo "FAIL a tick after a long turn: ${out}"; fails=$((fails + 1)); fi
+printf '2020-01-01T00:00:00Z\tmerge\ts\tw:nw\tok\n' > "${nw_dir}/.swarm/events.tsv"
+printf 'while :; do sleep 1; done\n' > "${nw_dir}/stub/swarm.sh"
+bash "${nw_dir}/stub/swarm.sh" wait --lead & nw_pid=$!
+echo "${nw_pid}" > "${nw_dir}/.swarm/lead/pid"
+nw_run
+kill "${nw_pid}" 2>/dev/null || true; wait "${nw_pid}" 2>/dev/null || true
+if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a running swarm.sh wait --lead prints no no-wait: line"
+else echo "FAIL a running swarm.sh wait --lead: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${nw_dir}"
 
 # Every step recorded above has an arm in commands/swarm.md: an arm line that starts
 # '   - `<step>' followed by a space or a backtick. A step with none is one the lead's loop cannot act on.

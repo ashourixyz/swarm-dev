@@ -132,6 +132,8 @@ The setting lifts only that hold. A board story it cannot read still holds the P
 With it on, the rest of the swarm stops counting such a PR as yours: `status` gives it no `(costs money)` tag, `wait --lead` does not list it as a merge that waits on you, and the epic's conductor does not finish while its review agent still has the merge to make.
 `flow`'s `lead_queue` no longer counts such a PR's wait on you, but still counts one whose story it cannot read.
 It ships `off`, and it changes nothing under `merge = human`, where an HLD's `merge` grant still leaves a `costs: money` PR, and a board PR that changes a `costs:` line, for you.
+To turn it on, set `merge = agent` and add the line `merge_costs = on` to `.claude/swarm/config`.
+What you give up is your look at each `costs: money` PR before it merges and starts to spend money.
 `swarm.sh merge` also holds a story PR that changes `.claude/`, `.github/`, `hooks/` or a root `Makefile`, `GNUmakefile` or `makefile`, in any case of letters, a renamed or removed file's old path included (`held: <slug> changes <path>, which only the user merges; the user merges it`).
 In swarm-dev's own repo (the repository its `plugin.json` names, in any case of letters), it also holds a story PR that changes `internal/guard/`, `internal/merge/`, `internal/release/`, `internal/agentenv/` or `.claude-plugin/`, again in any case of letters; when it cannot read a repository from `plugin.json`, it holds those paths in every repo and the hold line says `plugin_repo` could not answer.
 It treats `internal/layers/` the same way: its Go checks keep the guard, merge, release and agent-start rules inside those four packages, so one PR cannot move a rule out and widen the imports a check allows in the same diff.
@@ -311,6 +313,12 @@ An expected workflow with no run on the head yet counts as pending, so a head wi
 A workflow whose triggers cannot be read is not waited on, and merge prints wait-pr's `not waited on: <path> (triggers not read: <why>)` line for it.
 A workflow that runs when a PR opens but not on a push (its `types` skip `synchronize`) is not waited on either.
 When it has no run on the head, merge prints wait-pr's `not run on <sha7>: <path> (its types skip synchronize)` line for it.
+The CI gate keeps each workflow listing and workflow file it reads at a full 40-hex commit on disk, since a commit's files never change, and later reads of them in the project make no GitHub call.
+So those reads drop out of `.swarm/gh-calls.tsv`, and the cache adds no read of its own.
+Its folder is `.swarm/workflow-cache`, or the one `SWARM_WORKFLOW_CACHE` names; set empty, the cache is off, as every test sets it.
+A symlink, or a folder at any mode but 0700, turns it off too.
+A listing keeps only each entry's type, name and path.
+An entry goes once it is 7 days old, and the folder keeps at most 2,000.
 Merge reads the head's check runs, commit statuses and workflow runs in one GraphQL query, as wait-pr's polls do ([§ Commands](#commands)).
 It spends 1 point of GitHub's GraphQL budget as a rule, in place of 3 REST calls.
 The expected workflows' files are still read by REST, and the reply's budget goes to `.swarm/gh-rate` ([§ The lead](reference-lead.md#the-lead)).
@@ -1769,6 +1777,7 @@ The head read goes through GraphQL, which has no conditional form, so it always 
 Each poll reads the PR and its head's checks in one GraphQL query instead, which spends 1 point of GitHub's GraphQL budget as a rule and makes no REST call.
 Its answer stands in for the head read and the check reads above, and wait-pr prints and exits as those reads would.
 The first poll that judges the head still reads the PR's workflow files once by REST, as above.
+A workflow file the workflow-file cache already keeps is read from there ([§ Merging](#merging)).
 A GraphQL poll is never shared with another wait, and never conditional.
 When the GraphQL read fails, that poll takes the REST reads above, said once on stderr until a GraphQL read succeeds: `swarm: wait-pr: the GraphQL read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`.
 When the GraphQL budget its last reply left is under 2% of its limit, polls take the REST reads until it resets, said once: `swarm: wait-pr: GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST until it resets at <UTC time>`.
