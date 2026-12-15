@@ -1086,7 +1086,10 @@ check "the merge = agent brief has one review --head and one merge --head comman
   "SWARM_PROJECT=${p} ${SWARM} review h1 --head ${HEAD_SHA} ${PRA}|SWARM_PROJECT=${p} ${SWARM} merge --head ${HEAD_SHA} ${PRA}|SWARM_PROJECT=${p} ${SWARM} review h2 --head ${HEAD_SHA} ${PRB}|SWARM_PROJECT=${p} ${SWARM} grants ${PRB}|0" \
   "${a_review}|$(grep -v -e '<new head>' -e 'merge --head <sha> ' <<< "${a_merge}")|${h_review}|${h_grants}|$(grep -c "grants ${PRA}" <<< "${abrief}" || true)"
 check "a grants lookup that fails twice hands the PR to the user, saying so" "yes" \
-  "$(has "When it exits 0 with no \`merge\` line, the review is the handoff: the PR waits on the user's merge, so merge nothing. When it fails, run it once more; a second failure hands the PR to the user too, and your reply says grants failed." "${hbrief}")"
+  "$(has "When it fails, run it once more; a second failure hands the PR to the user too, and your reply says grants failed." "${hbrief}")"
+HELD_SENTENCE="When it prints a \`held:\` line, put that line in your reply: it is the reason the PR waits on the user's merge."
+check "the merge = human brief tells the agent to pass on grants' held: line, and the merge = agent brief, which runs no grants, does not" "yes|0" \
+  "$(has "${HELD_SENTENCE}" "${hbrief}")|$(grep -cF -- "${HELD_SENTENCE}" <<< "${abrief}" || true)"
 # A head pushed since the review: review --head's refusal is followed in this session (the story is not
 # in review yet), once the agent has moved its pass of the old head aside. merge's refusal comes once review put
 # the story in review, so it still ends the agent with head moved: and a stop note, on which the
