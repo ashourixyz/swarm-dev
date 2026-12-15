@@ -331,6 +331,27 @@ appends "drop of a missing story fails, naming it" 1 drop nope "drop: no story $
 outside item stories/z1.md 'status: ready' 'kind: lead' 'attempts: 3' 'escalated_from: code'
 outside appends "drop logs the lead's reason" 1 drop z1 "ok (failed on Fable after a reset)" drop z1 "failed on Fable after a reset"
 check "drop takes the story off the board" test ! -e "${ROOT}/nogit/docs/stories/z1.md"
+# A fix-main story swarm.sh wrote (events.tsv has its main-red line) that no build has started drops too,
+# such as a second story for one red. In the repo git ignores it, so it goes in place, with no board PR.
+# red_line <log> <sha> — the main-red line fix_main logs once it has written fix-main-<short sha>.
+red_line() { printf '2026-12-14T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "$2" >> "$1"; }
+outside red_line "${ROOT}/nogit/.swarm/events.tsv" abcdef1abcdef1abcdef1abcdef1abcdef1abcd
+outside item stories/fix-main-abcdef1.md 'status: ready' 'kind: code'
+outside appends "drop of an unstarted fix-main story logs the lead's reason" 1 drop fix-main-abcdef1 "ok (a second story for one red)" \
+  drop fix-main-abcdef1 "a second story for one red"
+check "drop takes the unstarted fix-main story off a board outside the repo" test ! -e "${ROOT}/nogit/docs/stories/fix-main-abcdef1.md"
+red_line "${LOG}" abcdef2abcdef2abcdef2abcdef2abcdef2abcd
+item stories/fix-main-abcdef2.md 'status: ready' 'kind: code'
+appends "drop of an unstarted fix-main story in the repo" 1 drop fix-main-abcdef2 "ok (a second story for one red)" drop fix-main-abcdef2 "a second story for one red"
+check "drop takes it off in the main checkout, with no board PR" \
+  bash -c "[ ! -e '${P}/docs/stories/fix-main-abcdef2.md' ] && [ ! -e '${ROOT}/esc-wt/_board-drop-fix-main-abcdef2' ]"
+red_line "${LOG}" abcdef3abcdef3abcdef3abcdef3abcdef3abcd
+item stories/fix-main-abcdef3.md 'status: ready' 'kind: code'; mkdir -p "${ROOT}/esc-wt/fix-main-abcdef3"
+appends "drop of a fix-main story whose build has started fails, naming it" 1 drop fix-main-abcdef3 "drop: fix-main-abcdef3 is not an escalated story" \
+  drop fix-main-abcdef3 why
+item stories/fix-main-abcdef4.md 'status: ready' 'kind: code'
+appends "drop of a fix-main- story with no main-red line fails, naming it" 1 drop fix-main-abcdef4 "drop: fix-main-abcdef4 is not an escalated story" \
+  drop fix-main-abcdef4 why
 # A conductor that answers a builder's Fable consent dialog logs it, with the result as the outcome.
 appends "dialog logs the answer" 1 dialog y1 "ok (accepted)" dialog y1 accepted
 check "dialog's outcome is exactly ok (accepted)" logged dialog y1 "ok (accepted)"

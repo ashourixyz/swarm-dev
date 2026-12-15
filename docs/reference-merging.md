@@ -1058,6 +1058,16 @@ name. Merge then prints
 red. When its own story retired at once, that is the newer red's story, and `next` and a clearing
 green treat the newer red as the base's red. When another merge's run retired it since, the line is
 `story: none` and says so.
+On a board outside the project's repo, a fix-main story whose merged story names no `repo:` gets a `repo:` line naming the red repo's folder, so `swarm.sh story` can find the repo.
+That folder is the project's own when the project's clone is the red repo, and otherwise `<repos_dir>/<name>`, where `<name>` is the repo's name on GitHub.
+When merge cannot read which red is newer (a red in another repo, a project that is no clone, or a clone gh cannot name), it writes no second story beside an open one of the same repo and base.
+The fix-main story `next` names for that repo and base, when nobody has started it, moves into the new red's story instead.
+One the lead holds (`held_for:`, escalated, or under `hold --lead`) stays where its hold is, and the new red gets a story of its own.
+The new story holds its own red, then `## Also red at <short sha>` with the older story's red, runs and CI output.
+The older story then retires, and its `fix-main` line says `retired: moved into fix-main-<sha>`, so `next`, the lead's `main-red:` line and a clearing green treat the new red as the base's red.
+When the new red's `main-red` line did not reach `events.tsv`, the older story stays beside the new one, and merge prints a warning saying so.
+So does an older story whose build starts, or that the lead holds, while the new story is written, since merge reads it again just before it takes it off.
+`swarm.sh drop <slug> <reason>` takes a fix-main story off the board in place when nobody has started it, such as a second story for one red ([reference-lead.md](reference-lead.md#commands)).
 When it cannot write the story it says so in a line that does not start `fix-main:`, and leaves the
 red main and fix before it as they were. A red main clears, logging `main-green` and retiring its
 fix-main story if nobody has started it, only on a commit that shows it fixed and has the red

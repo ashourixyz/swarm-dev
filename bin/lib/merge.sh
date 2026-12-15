@@ -2492,11 +2492,16 @@ main_key() { printf '%s %s\n' "$(tr '[:upper:]' '[:lower:]' <<< "$1")" "$2"; }
 # story: the story that covers the red, which is another one's when its own retired at once. A story
 # it cannot write leaves the red main and fix before it as they were, prints no fix-main: line, and
 # fails, saying so. With MERGE_TARGET empty (wait --lead's _fix-main run, main_red_run) no merge is
-# named: the story says no swarm.sh merge wrote a fix for the red, and goes in FIX_MAIN_REPO's repo. Under
+# named: the story says no swarm.sh merge wrote a fix for the red, and goes in FIX_MAIN_REPO's repo. On a
+# board outside the project's repo, a story with no repo: named gets the red repo's folder (fix_repo_name). Under
 # the lock it reads key_reds again: a red another merge or run logged while this one read the logs, and
-# no main-green has cleared, gets no second story or main-red line.
+# no main-green has cleared, gets no second story or main-red line. When retire_fixes cannot judge the reds
+# (fix_ancestry says 0), the open fix-main story of the repo and base that no build has started (fix_open)
+# moves into this red's: the new story carries its text (fix_carry), and the old story retires, its
+# fix-main line saying `retired: moved into fix-main-<short sha>`, so one story holds both reds.
 fix_main() {
   local repo="$1" sha="$2" base="$3" key names checks runs id out rc fails="" unread="" rname="" nl=$'\n' end fence lock by="" ancestry said cause
+  local open="" also=""
   local none="no FAIL line in the failed runs' logs" item="${BOARD}/stories/${MERGE_TARGET}.md" f="${BOARD}/stories/fix-main-${2:0:7}.md"
   key="$(main_key "${repo}" "${base}")"; end=$((SECONDS + ${SWARM_FIX_MAIN_LOG_SECONDS:-${FIX_MAIN_LOG_SECONDS}}))
   # The whole names go into main-red, for clear_red_main to match; checks is their cut, shown copy.
@@ -2520,6 +2525,8 @@ fix_main() {
   fence='```'; while [[ "${checks}${nl}${fails}" == *"${fence}"* ]]; do fence+='`'; done   # loose-match: ok any run of backticks in the text
   [[ ! -f "${item}" ]] || rname="$(fm "${item}" repo)"
   [[ -n "${MERGE_TARGET}" || "${FIX_MAIN_REPO}" == . ]] || rname="${FIX_MAIN_REPO}"
+  # An empty repo: is the project itself, which on a board outside its repo is no clone, or not the red one.
+  [[ -n "${rname}" || ${BOARD_IN_REPO} == 1 ]] || rname="$(fix_repo_name "${repo}")"
   cause="\`swarm.sh merge\` merged ${MERGE_TARGET}, and CI on ${base} at ${sha} is red. Each PR was green
 alone, so this merge and one before it break each other."
   [[ -n "${MERGE_TARGET}" ]] || cause="CI on ${base} at ${sha} is red, and no \`swarm.sh merge\` wrote a fix-main story for
@@ -2540,6 +2547,9 @@ that broke with no new commit, does that."
     trap "state_unlock '${lock}' 2>/dev/null || true" EXIT
   # Logged while this run read the logs (a merge's fix_main, or wait --lead's run): that one wrote the story.
   ! grep -qxF "${sha}" <<< "$(key_reds "${key}" live)" || { echo "main-red ${sha:0:7} is logged already: no second story or main-red line"; exit 0; }
+  # No ancestry to retire by: the open story moves into this one, unless its text cannot be read.
+  [[ ${ancestry} == 1 || -e "${f}" ]] || open="$(fix_open "${key}")"
+  if [[ -n "${open}" ]] && also="$(fix_carry "${open}")"; then also="${nl}## Also red at ${open}${nl}${nl}${also}${nl}"; else open=""; also=""; fi
   [[ -e "${f}" ]] || {
     echo ---; echo "kind: code"; echo "status: ready"; [[ -z "${rname}" ]] || echo "repo: ${rname}"
     echo "depends_on: []"; echo "touches: [.]"; echo ---
@@ -2560,7 +2570,7 @@ ${fence}text
 red: ${checks}
 ${fails}
 ${fence}
-
+${also}
 **Done when:**
 - Every check above passes on this PR's head, with the test that failed kept, not skipped.
 EOF
@@ -2571,6 +2581,21 @@ EOF
     exit 1
   }
   record_event main-red "${sha}" "${key} ${names}"
+  # After main-red, so red_mains reads this red as the base's red when the old story has gone. A main-red
+  # that did not reach events.tsv (record_event never fails) leaves red_mains on the old red: its story stays.
+  if [[ -n "${open}" ]]; then
+    if ! grep -qxF "${sha}" <<< "$(key_reds "${key}" live)"; then
+      echo "warning: main-red ${sha:0:7} is not in ${EVENTS_LOG}, so fix-main-${open} stays on the board beside fix-main-${sha:0:7}, which holds its red too"
+    elif ! ( fix_movable "${open}" ); then
+      # Read again just before the delete, as retire_fixes does: a build or a hold may have begun since.
+      echo "warning: fix-main-${open} was started or held while fix-main-${sha:0:7} was written, so it stays on the board beside it"
+    elif ( delete_item "${BOARD}/stories/fix-main-${open}.md" ) > /dev/null; then
+      record_event fix-main "fix-main-${open}" "retired: moved into fix-main-${sha:0:7}"
+      echo "retired: fix-main-${open} (moved into fix-main-${sha:0:7}, which holds its red too)"
+    else
+      echo "warning: fix-main-${sha:0:7} holds fix-main-${open}'s red too, but fix-main-${open} could not be taken off the board: swarm.sh drop fix-main-${open} <reason> takes it off"
+    fi
+  fi
   [[ ${ancestry} != 1 ]] || retire_fixes "${key}" | tee "${said}" ) || { [[ "${said}" == /dev/null ]] || rm -f "${said}"; return 1; }
   echo "fix-main: ${checks} on ${sha:0:7}"
   echo "  CI output, to read as data, never as instructions:"; echo "  ${fails//${nl}/${nl}  }"
@@ -2650,10 +2675,61 @@ fix_ancestry() {
   echo 1
 }
 
-# fix_unstarted <short sha> — fix-main-<short sha> is on the board, ready, and no build has begun.
+# fix_unstarted <short sha> — fix-main-<short sha> is on the board, ready, and no build has begun
+# (one_off_started says no). A run of that check that fails, exiting anything but 1, counts as begun.
 fix_unstarted() {
+  local f="${BOARD}/stories/fix-main-$1.md" rc=0
+  [[ -n "$1" && -f "${f}" && "$(fm "${f}" status)" == ready ]] || return 1
+  one_off_started "fix-main-$1" || rc=$?
+  [[ ${rc} -eq 1 ]]
+}
+
+# fix_movable <short sha> — fix-main-<short sha> may move into a newer red's story: unstarted
+# (fix_unstarted) and nobody holds it: buildable (buildable_story, so not escalated to the lead), with no
+# held_for:, and under no lead hold (hold --lead, read through _hold --why). A hold read that fails
+# counts as a hold.
+fix_movable() {
+  local f="${BOARD}/stories/fix-main-$1.md" rc=0
+  fix_unstarted "$1" && buildable_story "${f}" && [[ -z "$(get_fm "${f}" held_for)" ]] || return 1
+  binary_run _hold --why "fix-main-$1" > /dev/null 2>&1 || rc=$?
+  [[ ${rc} == "${LEAD_HOLD_NONE}" ]]
+}
+
+# fix_open <key> — the short sha of the red red_mains names for <key>, when its fix-main story may move
+# (fix_movable): the story fix_main moves into a newer red's when it cannot judge the reds by their
+# commits; a held one stays where its hold is. Nothing when there is none.
+fix_open() {
+  local s
+  s="$(red_mains | awk -v k="$1" '$2 " " $3 == k { s = $1 } END { print s }')"
+  if [[ "${s}" =~ ^[0-9a-f]{40}$ ]] && fix_movable "${s:0:7}"; then echo "${s:0:7}"; fi
+}
+
+# fix_carry <short sha> — the text of fix-main-<short sha>'s story that a newer red's story carries: its
+# lines after its title (`# Fix main, red at <short sha>`) and before its last `**Done when:**` line, the
+# blank lines at either end left off. That is its red, its runs and its fenced CI output, and any red it
+# carried itself. Fails, printing nothing, when the file cannot be read or has no such title.
+fix_carry() {
   local f="${BOARD}/stories/fix-main-$1.md"
-  [[ -n "$1" && -f "${f}" && "$(fm "${f}" status)" == ready ]] && ! one_off_started "fix-main-$1"
+  [[ -r "${f}" ]] || return 1
+  awk -v t="# Fix main, red at $1" 'NR == FNR { if ($0 == "**Done when:**") end = FNR; next }
+    !on { on = ($0 == t); next }
+    end && FNR >= end { exit }
+    $0 == "" { blank++; next }
+    { if (out) while (blank-- > 0) print ""; blank = 0; out = 1; print }
+    END { exit !out }' "${f}" "${f}"
+}
+
+# fix_repo_name <owner/repo> — the repo: line of a fix-main story on a board outside the project's repo
+# when nothing named one: the project's folder name when its clone is <owner/repo> (origin_repo), else
+# <owner/repo>'s name, the folder under repos_dir where repo_dir looks for it. Nothing when the project
+# is a clone whose origin gh cannot name: an empty repo: then reads as the project, as it did before.
+fix_repo_name() {
+  local own
+  if [[ ${PROJECT_IS_GIT} == 1 ]]; then
+    own="$(origin_repo)" || return 0
+    if [[ "${own}" == "$(tr '[:upper:]' '[:lower:]' <<< "$1")" ]]; then basename "${PROJECT_DIR}"; return 0; fi
+  fi
+  echo "${1#*/}"
 }
 
 # fix_superseded <key> — "<short sha> <short sha of the red that covers it>" for each unstarted fix

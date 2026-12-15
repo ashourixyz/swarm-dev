@@ -208,6 +208,8 @@ Repeat until a step below says stop:
      handle the step as `wait <conductor>`. Otherwise handle it as `story <slug>`. Once its build
      has started, `next` names the usual steps for it: `resume`, `wait`, or the gate with its PR
      waiting on a merge.
+     A second fix-main story for the same red that nobody has started goes with
+     `swarm.sh drop <slug> <reason>`, which takes it off in place, with no board PR.
    - `no-agent <slug>`: the story's build started, but no agent works on it and no tell, wait-pr
      or merge is running for it. It is the line `wait --lead` prints as
      `no-agent: <slug>, exit: <exit>`, and `next` names it ahead of a conductor's wait so the wait
