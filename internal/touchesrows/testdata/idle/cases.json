@@ -165,6 +165,27 @@
     "want": ["idle: b is ready with no build, exit: swarm.sh story --strict b"]
   },
   {
+    "name": "ready-lead-hold",
+    "why": "if a ready story under a lead hold (a) got a ready-with-no-build line, though no conductor starts it, or a released hold (c) or a conductor's own hold line (d) still kept the line away, this goes red",
+    "stories": [
+      {"slug": "a", "front": ["status: ready", "touches: [a.go]"], "age": 120},
+      {"slug": "b", "front": ["status: ready", "touches: [b.go]"], "age": 120},
+      {"slug": "c", "front": ["status: ready", "touches: [c.go]"], "age": 120},
+      {"slug": "d", "front": ["status: ready", "touches: [d.go]"], "age": 120}
+    ],
+    "events": [
+      [-200, "hold", "a", "lead", "lead (the user's call)"],
+      [-200, "hold", "c", "lead", "lead (the user's call)"],
+      [-190, "hold", "c", "lead", "released"],
+      [-200, "hold", "d", "conduct-backlog-zzz", "ok (waits on b)"]
+    ],
+    "want": [
+      "idle: b is ready with no build, exit: swarm.sh story --strict b",
+      "idle: c is ready with no build, exit: swarm.sh story --strict c",
+      "idle: d is ready with no build, exit: swarm.sh story --strict d"
+    ]
+  },
+  {
     "name": "ready-queue-setting",
     "why": "if Idle used a fixed 30 minutes in place of QueueMinutes, b (50 minutes ready, queue 60) would get a line",
     "queue": 60,

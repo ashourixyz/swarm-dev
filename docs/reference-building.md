@@ -245,7 +245,9 @@ branch. The exit is `swarm.sh tell <conductor> note <file>` while the story's co
 epic's, or the backlog's for a story with no epic). It runs from an ok `conduct` line until a close
 of its agent or a `report` line, and not while its report file is there (`conduct` removes the last
 one before it starts). With none running the exit is
-`swarm.sh story --strict <slug>`, which refuses a clash with a builder herdr lists. The check reads the board, its state, events.tsv and
+`swarm.sh story --strict <slug>`, which refuses a clash with a builder herdr lists.
+A story under the lead's hold (`swarm.sh hold --lead`) gets no line, since no conductor starts it.
+The check reads the board, its state, events.tsv and
 one git read of the `story/*` branches per checkout that has a story that would get the line, with no
 gh or herdr call. A git read that takes more than 5 seconds counts every branch as there and ends git
 reads for that run, so the check stays quiet and waits on git at most once.
@@ -988,8 +990,9 @@ with no session recorded, and retired panes.
 
 The builder's brief is the story file plus the standing rules (never merge, no real cloud, the
 codex loop through `swarm.sh codex-review <base>`, before it pushes re-read the comments, error text and docs that name each function, flag or error message its diff changes and fix the stale ones, reply with the PR URL when CI is green,
-before its first push and after review fixes run only the tests for the change (`scripts/select-tests.sh --run` when its worktree has it), push once they pass and leave the full suite to CI, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
-push and open the PR once the test files for what it changed have passed or the run has gone on for `stall_minutes`, leaving that run going and saying in the PR body which files had passed, then fix and push if a later file fails,
+one order for the first push: start only the tests for the change in the background (`scripts/select-tests.sh --run` when its worktree has it) and leave the full suite to CI, run the codex loop until a round is clean, commit, then push and open the PR without waiting for the run, leaving the run going and saying in the PR body which files had passed, then fix and push if a file fails later;
+a codex skip line (`codex skipped: <why>`, `codex did not review: <why>`) stands in for the clean round, and a fallback's clean round counts as codex's; with `codex = off` or `builder_codex = off` the change's own test files passing, or the run reaching `stall_minutes`, stands in for it;
+after review fixes start the tests again and push once the change's test files pass or the run reaches `stall_minutes`, run a long test run in the background (Bash `run_in_background`) so its end wakes it and act on the result when it ends,
 before it pushes stop any other test run of its own still going (by its background task or its PID, since the guard refuses `pkill` and `killall`; where the worktree has `scripts/select-tests.sh`, a `kill` of the `select-tests.sh` or `make` it started, which `scripts/test.sh` turns into a stop of every job and test of the run),
 after the PR opens push what is ready and put further points in the PR body, and keep any load it starts on purpose within 4 CPUs in all, remove it when the check ends and never poll for it with a `pgrep -f` pattern that matches the poll itself), the epic's `check:` command when it has one
 (the builder runs it before opening the PR), then swarm-dev's own rules from the plugin's

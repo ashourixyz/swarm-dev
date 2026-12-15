@@ -3,6 +3,7 @@
 # left unreviewed (bin/lib/build.sh's review_rule, review_handoff, review_brief, review_agent,
 # review_at_head and story_conductor; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
+#    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
 # 2. review-agent's worktree refusal names a base-merged head, and the conductor has the builder pull
 #    the PR's head on a second refusal with no such line;
 # 3. review-agent refuses a head its findings file passes;
@@ -127,6 +128,16 @@ check "1 a merge refused after merge marked the draft waits on the head the refu
   "$(has 'When it refuses with `marked ready for review:` (the PR was still a draft, and merge marked it), run the wait-pr command that line names, on the head it names (a head merge took as adding only merges of the base), the same way, then the merge once more.' "${sbrief}")"
 check "1 the stop note goes to s1's epic conductor" yes "$(has 'tell conduct-e note '"${F%.md}"'.stop.md`' "${brief}")"
 rule="$(flat "$(lib review_rule)")"
+# merge's held: refusal (a required review among them) comes after a pass: a stop note there reads as a
+# review that stopped before one, so the agent writes none and sends the conductor a passed on note,
+# which it acts on as a held: stop note's line, closing the builder. If the brief sends the stop note
+# again, or the conductor's rule loses the passed on note, this goes red.
+check "1 merge's held: refusal writes no stop note, and tells the conductor of the pass merge held" yes \
+  "$(has 'When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the conductor, so it closes the builder: write '"${ROOT}"'/a b/s1.held.md with the Write tool holding one line, `review-s1 passed on '"${HB}"': <that held: line>`, and run `swarm.sh tell conduct-e note '"${ROOT}"'/a b/s1.held.md`.' "${sbrief}")"
+check "1 merge's held: refusal names no stop note" no \
+  "$(has 'When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the conductor the stop note' "${sbrief}")"
+check "1 the conductor acts on a passed on note's held: line as on a stop note's" yes \
+  "$(has 'A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held for the user: act on that `held:` line as on a stop note'"'"'s (below).' "${rule}")"
 check "1 the conductor starts a new review on a head moved: note" yes \
   "$(has 'A why that starts `head moved:` names a head that review agent never reviewed: start the review agent again on the PR at once' "${rule}")"
 check "1 a story in review with several PRs is the lead's, kept or not" yes \

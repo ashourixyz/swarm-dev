@@ -21,7 +21,8 @@ type frontFiles map[string]string
 func frontItem(lines ...string) string { return "---\n" + strings.Join(lines, "\n") + "\n---\n\n# x\n" }
 
 // frontRun writes fs under a new temp project and returns Front's lines over it. An epic has a report
-// when fs holds .swarm/conduct-<epic>.report.md, and Front reads .swarm/events.tsv's rows.
+// when fs holds .swarm/conduct-<epic>.report.md, and Front reads .swarm/events.tsv's rows and the
+// lead's holds in it (FrontLeadHolds), as next's wiring gives them.
 func frontRun(t *testing.T, fs frontFiles) []string {
 	t.Helper()
 	root := t.TempDir()
@@ -52,7 +53,7 @@ func frontRun(t *testing.T, fs frontFiles) []string {
 	reported := func(e string) bool { _, ok := fs[".swarm/conduct-"+e+".report.md"]; return ok }
 	_, heldOnly := fs[frontHeldOnly]
 	lines, err := Front(FrontBoard{Opener: o, Records: records, Reported: reported, HeldOnly: heldOnly,
-		Events: FrontEventRows([]byte(fs[frontEvents]))})
+		Events: FrontEventRows([]byte(fs[frontEvents])), Held: FrontLeadHolds([]byte(fs[frontEvents]))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +71,10 @@ const (
 	// frontConductedG is events.tsv with an ok conduct line for epic g, whose conductor has run.
 	frontConductedG = "2026-12-10T09:00:00Z\tconduct\tg\t-\tok\n"
 	frontFinishG    = "finish g" + FrontFinishWhy
+	// frontLeadHoldS is events.tsv with swarm.sh hold --lead's line for story s, and frontReleaseS
+	// with hold --release's line after it.
+	frontLeadHoldS = "2026-12-14T09:00:00Z\thold\ts\tlead\tlead (the user's call)\n"
+	frontReleaseS  = frontLeadHoldS + "2026-12-14T10:00:00Z\thold\ts\tlead\treleased\n"
 )
 
 // TestFront is one case per rule Front reads. If someone drops a rule, its case's lines change.
@@ -127,6 +132,22 @@ func TestFront(t *testing.T) {
 			".swarm/conduct-e.report.md":     "report\n",
 			".swarm/conduct-other.report.md": "report\n",
 		}, nil},
+		{"an epic whose only ready story is under a lead hold gets none", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontEvents:      frontLeadHoldS,
+		}, nil},
+		{"released, it gets one", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontEvents:      frontReleaseS,
+		}, []string{"conduct e"}},
+		{"a held story leaves its epic's other ready story to count", frontFiles{
+			frontEp + "e.md": frontItem("status: active"),
+			frontSt + "s.md": ready,
+			frontSt + "t.md": ready,
+			frontEvents:      frontLeadHoldS,
+		}, []string{"conduct e"}},
 		{"a builder's record, another epic's conductor, a codex brief and e-x are no record of its", frontFiles{
 			frontEp + "e.md":              frontItem("status: active"),
 			frontSt + "s.md":              ready,

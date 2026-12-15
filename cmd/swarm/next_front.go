@@ -69,7 +69,7 @@ func nextFront(c *call) int {
 	}
 	lines, err := next.Front(next.FrontBoard{
 		Opener: o, Records: records, Reported: c.nextFrontReported, HeldOnly: heldOnly,
-		Reports: reports, Events: c.nextFrontEvents(),
+		Reports: reports, Events: c.nextFrontEvents(), Held: c.nextFrontHeld(),
 	})
 	if err != nil {
 		return c.die(nextFrontFailed, "cannot read the board for next's front lines: "+err.Error())
@@ -147,4 +147,14 @@ func (c *call) nextFrontEvents() [][]string {
 		return nil
 	}
 	return next.FrontEventRows(events)
+}
+
+// nextFrontHeld is the stories under the lead's hold in events.tsv (next.FrontLeadHolds). A log that
+// cannot be read holds none, as leadHolds reads it, so a read that failed hides no conduct line.
+func (c *call) nextFrontHeld() map[string]bool {
+	events, err := c.store.ReadFile(c.frame.project + nextFrontEvents)
+	if err != nil {
+		return nil
+	}
+	return next.FrontLeadHolds(events)
 }

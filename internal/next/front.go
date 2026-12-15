@@ -52,6 +52,8 @@ var frontPaneRe = regexp.MustCompile(`^[A-Za-z0-9]+:[A-Za-z0-9]+$`)
 // which comes ahead of every other build.
 // Reports are the conductors' reports on disk, with their times, and Events is events.tsv's rows
 // (FrontEventRows): the idle lines read them alone.
+// Held is each story slug under the lead's hold (FrontLeadHolds): no conductor starts one, so it gives
+// its epic no conduct line. Nil holds none.
 type FrontBoard struct {
 	Opener   *unblockscan.Opener
 	Records  FrontRecords
@@ -59,6 +61,7 @@ type FrontBoard struct {
 	HeldOnly bool
 	Reports  []collected.Report
 	Events   [][]string
+	Held     map[string]bool
 }
 
 // FrontRecords is what the tab records say: Tabs, each tab with a line whose name is conductor, and
@@ -70,8 +73,8 @@ type FrontRecords struct {
 // Front gives next's front lines, in this order:
 //
 //   - `conduct <epic>` for each epic that is active, still open (open_item), has a ready story of a
-//     kind an agent builds, has no open entry in its depends_on less its parent: (open_deps, as epic_deps
-//     reads it), and no conductor record: a conductor line in a tab that is its own (frontTabOwner), or a line naming
+//     kind an agent builds that is not under the lead's hold (Held), has no open entry in its
+//     depends_on less its parent: (open_deps, as epic_deps reads it), and no conductor record: a conductor line in a tab that is its own (frontTabOwner), or a line naming
 //     conduct-<epic>, and no report its conductor left that is not collected yet;
 //   - `finish <epic>: no story left on the board` for each epic FrontFinishes names;
 //   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>` for each story with held_for:
@@ -254,6 +257,16 @@ func frontConducted(rows [][]string, epic string) bool {
 // lead can match it against the log.
 const frontTimeLayout = "2006-01-02T15:04:05Z"
 
+// FrontLeadHolds is each story slug under the lead's hold in events (events.tsv's text), as hold.Leads
+// reads them: the set FrontBoard's Held and ReadyDeps' Held take. Empty for a nil log.
+func FrontLeadHolds(events []byte) map[string]bool {
+	held := map[string]bool{}
+	for _, h := range hold.Leads(events) {
+		held[h.Slug] = true
+	}
+	return held
+}
+
 // FrontEventRows is events (events.tsv's text) as awk -F'\t' reads it: a row per line, split at tabs.
 func FrontEventRows(events []byte) [][]string {
 	var rows [][]string
@@ -277,7 +290,7 @@ func frontConductless(b FrontBoard, e string) (ok, afterReport bool, err error) 
 		return false, false, err
 	}
 	slug := frontSlug(e)
-	if has, err := frontHasReadyStory(o, slug); err != nil || !has {
+	if has, err := frontHasReadyStory(o, b.Held, slug); err != nil || !has {
 		return false, false, err
 	}
 	parent, err := o.FMList(e, frontKeyParent)
@@ -398,13 +411,28 @@ func frontConductorHeld(b FrontBoard, epic string) bool {
 	return false
 }
 
-// frontHasReadyStory is true when a story on the board is one frontAgentReady names for epic: work a
-// conductor would start.
-func frontHasReadyStory(o *unblockscan.Opener, epic string) (bool, error) {
+// frontHasReadyStory is true when a story on the board names epic in its epic: (fm), is ready, is of
+// a kind an agent builds (stalls.AgentKinds), and is not in held, the lead's holds: work a conductor
+// would start.
+func frontHasReadyStory(o *unblockscan.Opener, held map[string]bool, epic string) (bool, error) {
 	for _, s := range o.Stories() {
-		ready, err := frontAgentReady(o, s, epic)
-		if err != nil || ready {
-			return ready, err
+		e, err := o.FM(s, frontKeyEpic)
+		if err != nil {
+			return false, err
+		}
+		if e != epic || held[frontSlug(s)] {
+			continue
+		}
+		status, err := o.FM(s, frontKeyStatus)
+		if err != nil {
+			return false, err
+		}
+		kind, err := o.FM(s, frontKeyKind)
+		if err != nil {
+			return false, err
+		}
+		if status == frontReady && slices.Contains(stalls.AgentKinds, kind) {
+			return true, nil
 		}
 	}
 	return false, nil

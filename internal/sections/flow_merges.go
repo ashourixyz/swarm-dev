@@ -35,12 +35,12 @@ const (
 )
 
 // flowMergesKinds are the hold= kinds, in the order the held table prints them, unmarked last.
-var flowMergesKinds = []string{"dropped-lines", "protected", "money"}
+var flowMergesKinds = []string{"dropped-lines", "protected", "money", "review"}
 
 // The section's two headers.
 const (
 	flowMergesFinishedHeader = "day\tfinished"
-	flowMergesHeldHeader     = "day\tdropped_lines\tprotected\tmoney\tunmarked"
+	flowMergesHeldHeader     = "day\tdropped_lines\tprotected\tmoney\treview\tunmarked"
 )
 
 // The errno texts Python's OSError gives for a file open() refuses, as str(e) prints them.
@@ -67,10 +67,10 @@ type flowMergesTally struct {
 //     line is a merge line whose outcome starts `held:`.
 //   - Its time is read through pyfmt.FromISO and Timestamp; a time either refuses is skipped.
 //   - Each slug counts once, on the local day (pyfmt.DateFromTimestamp) of its newest finished line.
-//   - A held line counts on its local day under its hold= field (dropped-lines, protected or money),
+//   - A held line counts on its local day under its hold= field (dropped-lines, protected, money or review),
 //     else under unmarked.
 //   - It prints TSV day finished, then a blank line and TSV day dropped_lines protected money
-//     unmarked, each table's days in the window in sorted order. --epic does not narrow it.
+//     review unmarked, each table's days in the window in sorted order. --epic does not narrow it.
 //   - A local day outside years 1..9999 fails the section through Fail with the ValueError text
 //     Python raises, before it prints.
 func flowMerges(in Input) int {

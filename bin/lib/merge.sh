@@ -717,9 +717,18 @@ merged_state() {
   echo "${state:-unreadable} ${oid}"
 }
 
+# review_required <pr> <owner/repo> <gh's output> — true when a failed gh pr merge was refused for a
+# required review: the output says REVIEW_REQUIRED or gives gh's --admin hint, and the PR's
+# reviewDecision reads REVIEW_REQUIRED. gh gives the hint for other rules on the base too (a branch
+# behind under strict checks, signatures), so the read decides; a read that fails is no.
+review_required() {
+  [[ "$3" == *REVIEW_REQUIRED* || "$3" == *--admin* ]] || return 1
+  [[ "$(gh pr view "$1" --repo "$2" --json reviewDecision -q .reviewDecision 2>/dev/null)" == REVIEW_REQUIRED ]]
+}
+
 # merge_fail <why> [key=value...] — merge's one line for a refusal, then stop; the epic guard's kept file
 # list (merge_pr's local flist), when the guard made one, goes with it. main logs nothing for merge. A hold for
-# the user passes hold=<kind> (money, protected or dropped-lines), which the line carries in its field tail
+# the user passes hold=<kind> (money, protected, dropped-lines or review), which the line carries in its field tail
 # (append_event) for flow's merges section; no other refusal passes a field.
 merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flist:-}" ]] || rm -f "${flist}"; merge_release; die "merge: $1"; }
 
@@ -1711,7 +1720,8 @@ short_shas() {
 # again, as a workflow that runs when a PR is marked ready may start on it; one that cannot be marked refuses too.
 # Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
 # merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
-# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. Every enqueue
+# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. A direct merge
+# GitHub refuses for a required review (review_required) is held for the user, hold=review. Every enqueue
 # waits on merge_lock first. A --release enqueue holds it until the release has merged, and joins only
 # while release_queue_empty finds no other PR in the queue; any other merge frees it once it has
 # enqueued. Then wait for CI on the merge commit and, without --board or --release, run
@@ -1964,8 +1974,13 @@ merge_pr() {
     # Read the PR back either way: a 5xx or a dropped connection can follow a merge GitHub made.
     read -r state oid <<< "$(merged_state "${n}" "${repo}")"
     if [[ "${state}" != MERGED || ! "${oid}" =~ ^[0-9a-f]{40}$ ]]; then
-      # A failed gh pr merge on a PR that still reads open or closed never reached a merge.
-      [[ -n "${ran}" || "${state}" == unreadable ]] || merge_fail "gh pr merge failed: ${why##*$'\n'}"
+      # A failed gh pr merge on a PR that still reads open or closed never reached a merge. One GitHub
+      # refused only for a required review is the user's to merge: never with --admin from here.
+      if [[ -z "${ran}" && "${state}" != unreadable ]]; then
+        ! review_required "${n}" "${repo}" "${why}" \
+          || merge_fail "held: ${url} (the repo requires an approving review); the user merges it" hold=review
+        merge_fail "gh pr merge failed: ${why##*$'\n'}"
+      fi
       [[ "${state}" != MERGED ]] || state="MERGED, no merge commit"
       merge_fail "unconfirmed (${state}): gh pr merge ran, but ${url} does not read as merged; check it by hand"
     fi
