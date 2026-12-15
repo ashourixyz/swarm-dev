@@ -198,8 +198,10 @@ CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit
 # codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
 # commits, converge on one clean pass (CLEAN_ROUND) and record the loop in the PR body. Then how to run codex-review, and what a
 # usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
-# which its review agent passes on to whoever merges. In the background, because a foreground Bash call ends sooner (Claude
-# Code stops one at 2 minutes by default, 10 at most) and the tool's kill would preempt the timeout.
+# which its review agent passes on to whoever merges. Each skip's line stands in for the clean round, and a
+# fallback's clean round counts as codex's, so the builder then commits and pushes (review_tests_rule's order).
+# In the background, because a foreground Bash call ends sooner (Claude Code stops one at 2 minutes by default,
+# 10 at most) and the tool's kill would preempt the timeout.
 # For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
 # under the kinds their titles start with (SECURITY_KINDS).
 # With codex = off or builder_codex = off (builder_codex_off), none of that: the builder runs no codex, and its PR
@@ -215,9 +217,9 @@ codex_rule() {
   printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
   # shellcheck disable=SC2154 # assigned in another file
   printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
-  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider.'
-  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>".'
-  printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped.'
+  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider. That skip line stands in for the clean round: commit, then push and open the PR.'
+  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>". That line stands in for the clean round too: commit, then push and open the PR.'
+  printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped. A fallback'"'"'s review is codex'"'"'s: once one of its rounds is clean, commit, then push and open the PR.'
   [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
     || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
 }
@@ -461,31 +463,37 @@ load_rule() {
   printf '%s' "If you load the machine on purpose (stress loops, parallel test repeats, containers), use at most 4 CPUs in all, across everything you run at once (\`docker run --cpus 4\`, or that many loops). Cap your test runner's parallelism at 4 (its jobs or workers setting) too; it counts toward the same 4. Start each load process itself, with no wrapper that forks, record each \`\$!\`, and give it a marker in its command line (an argument \`${slug}-load\`), or wrap each in \`timeout <seconds>\`. Never start load with run_in_background, which outlives the step so its trap never fires, unless it is wrapped in \`timeout <seconds>\` no longer than the check and you kill it when the check ends. Remove leftovers from an earlier step first (\`docker rm -f \$(docker ps -aq --filter label=swarm=${slug})\`). Name and label every container (\`--name ${slug}-load-<n> --label swarm=${slug}\`), and remove them by that label in the trap, or use \`--rm\` and still remove them by name: killing the \`docker run\` client leaves the container running. Stop and remove what you started as soon as the check ends, with a trap that kills each recorded PID on EXIT, INT and TERM, and never leave it running between steps. Before you end any turn, check that none of it is still running, orphaned children too, which a load script that forks and exits leaves behind (\`ps -p <pids>\`, \`pgrep -f '[${slug:0:1}]${slug:1}-load'\`, killing what it finds by PID, \`docker ps --filter label=swarm=${slug}\`). Say in the PR how you loaded the machine. Never poll with a \`pgrep -f\` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with \`ps -p <pids>\` (a later step's shell cannot \`wait\` on them), and find load by its \`${slug}-load\` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
 }
 
-# review_tests_rule <dir> — what a builder runs before its first push and after review fixes: only
-# the tests for the change, then a push once they pass, as a full local run is slow and CI shards the
-# full suite. It names scripts/select-tests.sh only when <dir>, the tree the builder works in, has it.
-# Either way the builder pushes once the test files for what it changed pass, or once the run has gone
-# on for stall_minutes, and leaves the rest of the run going: a mapped run on a slow machine can take
-# hours, and CI's sharded run is the gate.
+# review_tests_rule <dir> — when a builder tests, commits and pushes, in one order: start the change's
+# tests in the background (scripts/select-tests.sh only when <dir>, the tree the builder works in, has
+# it), reach a clean codex round, commit, then push and open the PR, leaving that run going. With codex
+# off for builders (builder_codex_off) no round comes, so the change's own test files passing, or the run
+# reaching stall_minutes, stands in for it. A mapped run on a slow machine can take hours, and CI's
+# sharded run is the gate, so no first push waits for the whole run. After review fixes the builder
+# pushes once the change's test files pass, or at stall_minutes, as no codex round follows a fix.
 review_tests_rule() {
-  if [[ -f "$1/scripts/select-tests.sh" ]]; then
-    printf '%s' "Before your first push, and after review fixes, run only the tests mapped to the change (\`scripts/select-tests.sh --run\`), push once they pass, and let CI run the full suite."
-  else
-    printf '%s' "Before your first push, and after review fixes, run only the project's own tests for the change, push once they pass, and let CI run the full suite."
-  fi
+  local tests="the project's own tests for the change" files
+  [[ ! -f "$1/scripts/select-tests.sh" ]] || tests="the tests mapped to the change (\`scripts/select-tests.sh --run\`)"
   # shellcheck disable=SC2154 # assigned in another file
-  printf ' %s' "Run them in the background. Once the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes), push and open the PR without waiting for the rest, and leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a later file fails, fix it and push."
+  files="the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes)"
+  builder_codex_off
+  if [[ -n "${CODEX_OFF}" ]]; then
+    printf '%s' "Start ${tests} in the background, and let CI run the full suite. With \`${CODEX_OFF}\` no codex round comes, so the change's own tests stand in for it. Go in this order: wait until ${files}, commit, then push and open the PR without waiting for the rest of the run."
+  else
+    printf '%s' "Start ${tests} in the background before you run codex-review, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
+  fi
+  printf ' %s' "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start ${tests} again in the background, and commit and push once ${files}, leaving the rest of the run going."
 }
 
-# stop_run_rule <worktree> — the brief's sentence on stopping a test run of the builder's own before a
-# push. With scripts/select-tests.sh (swarm-dev's own runner: it execs make test, whose scripts/test.sh
-# stops every job and test of the run on a TERM, tests/test_runner_test.sh) it names that kill;
+# stop_run_rule <worktree> — the brief's sentence on stopping the builder's other test runs before a
+# push: every one but the run review_tests_rule leaves going. With scripts/select-tests.sh (swarm-dev's own
+# runner: it execs make test, whose scripts/test.sh stops every job and test of the run on a TERM,
+# tests/test_runner_test.sh) it names that kill;
 # elsewhere the project's runner is unknown, so it names only the PID and the background task.
 stop_run_rule() {
   if [[ -f "$1/scripts/select-tests.sh" ]]; then
-    printf '%s' "Before you push, stop any test run of yours still going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
+    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
   else
-    printf '%s' "Before you push, stop any test run of yours still going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
+    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
   fi
 }
 

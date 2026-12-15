@@ -188,28 +188,68 @@ check "a review brief carries neither the docs-move checklist line nor its env: 
   "$(grep -cF -- "- Another exception to the scope rule: a PR that changes what a user runs, sees or must do and does not update README.md, AGENTS.md, docs/ or command text to match is a finding." <<< "${rbrief}" || true)|$(grep -cF -- "- Report it at the stale doc's file:line, or at the change when no doc covers it. Example: swarm-dev's env: line, which kept the old env allowlist in AGENTS.md and README.md after the code changed." <<< "${rbrief}" || true)"
 rm -f "${ROOT}/head"
 # The builder brief (_brief) of f1, whose worktree lacks scripts/select-tests.sh (only svc's own
-# checkout has it), then has it: before the first push and after review fixes only the change's tests,
-# then a push once they pass (select-tests.sh only where the builder works), and no self-matching pgrep poll.
-selected="run only the tests mapped to the change (\`scripts/select-tests.sh --run\`), push once they pass, and let CI run the full suite."
-own="Before your first push, and after review fixes, run only the project's own tests for the change, push once they pass, and let CI run the full suite."
+# checkout has it), then has it: the brief starts the change's tests in the background
+# (select-tests.sh only where the builder works), and no self-matching pgrep poll.
+selected="Start the tests mapped to the change (\`scripts/select-tests.sh --run\`) in the background before you run codex-review, and let CI run the full suite."
+own="Start the project's own tests for the change in the background before you run codex-review, and let CI run the full suite."
 nopoll="Never poll with a \`pgrep -f\` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with \`ps -p <pids>\` (a later step's shell cannot \`wait\` on them), and find load by its \`f1-load\` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
 mkdir -p "${ROOT}/svc/scripts"; : > "${ROOT}/svc/scripts/select-tests.sh"
 plain="$(run _brief f1 | tr -s '[:space:]' ' ')"
 rm -r "${ROOT}/svc/scripts"; mkdir -p "${ROOT}/svc-wt/f1/scripts"; : > "${ROOT}/svc-wt/f1/scripts/select-tests.sh"
 withsel="$(run _brief f1 | tr -s '[:space:]' ' ')"
-rm -r "${ROOT}/svc-wt/f1/scripts"
-check "a worktree without scripts/select-tests.sh (its repo's checkout has one): after review fixes the brief names the project's own tests and CI, and no select-tests" "yes|no" \
+check "a worktree without scripts/select-tests.sh (its repo's checkout has one): the brief starts the project's own tests, and names no select-tests" "yes|no" \
   "$(has "${own}" "${plain}")|$(grep -qF 'select-tests' <<< "${plain}" && echo yes || echo no)"
-check "a worktree with scripts/select-tests.sh: before the first push and after review fixes the brief names select-tests.sh --run, a push once they pass, and CI" "yes|no" \
-  "$(has "Before your first push, and after review fixes, ${selected}" "${withsel}")|$(grep -qF "${own}" <<< "${withsel}" && echo yes || echo no)"
-# The builder acts when its own background test run ends, stops any run still going before a push by
-# a route the guard allows, and after the PR opens pushes what is ready with further points in the body.
+check "a worktree with scripts/select-tests.sh: the brief starts select-tests.sh --run in the background, and not the project's own tests" "yes|no" \
+  "$(has "${selected}" "${withsel}")|$(grep -qF "${own}" <<< "${withsel}" && echo yes || echo no)"
+# The builder's push order, in the whole brief of each mode: codex on, codex = off and builder_codex = off,
+# with stall_minutes = 45. Each mode's brief starts the tests, reaches a clean round (codex on) or its
+# stand-in (the change's own test files, or stall_minutes, in the off modes), commits, then pushes, and
+# leaves the run going. If a sentence goes back to holding the first push until the tests pass while
+# codex is on, puts the commit before the clean round, drops a skip's stand-in, or stops naming the
+# config's stall_minutes, a builder sits on clean work (the unpushed: line) or pushes unreviewed: this goes red.
+# in_order <text> <phrase>... — "in order" when each phrase is in <text>, each after the one before it.
+in_order() {
+  local text="$1" at=0 rest; shift
+  while (($#)); do
+    rest="${text:at}"
+    [[ "${rest}" == *"$1"* ]] || { echo "missing or out of order: $1"; return 0; }
+    rest="${rest%%"$1"*}"; at=$((at + ${#rest} + ${#1})); shift
+  done
+  echo "in order"
+}
+files45="the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (45 minutes)"
+leave45="Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start the tests mapped to the change (\`scripts/select-tests.sh --run\`) again in the background, and commit and push once ${files45}, leaving the rest of the run going."
+stoprun="Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
+start_off="Start the tests mapped to the change (\`scripts/select-tests.sh --run\`) in the background, and let CI run the full suite."
+order_on="Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
+order_off="Go in this order: wait until ${files45}, commit, then push and open the PR without waiting for the rest of the run."
+loop_on="before committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the loop in the PR body."
+skip_on="or \"codex skipped: unreachable\" when codex could not reach its provider. That skip line stands in for the clean round: commit, then push and open the PR."
+dnr_on="When it ends on \"codex did not review: <why>\" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says \"codex skipped: <why>\". That line stands in for the clean round too: commit, then push and open the PR."
+fb_on="in place of codex skipped. A fallback's review is codex's: once one of its rounds is clean, commit, then push and open the PR."
+echo "stall_minutes = 45" > "${p}/.claude/swarm/config"
+mode_on="$(run _brief f1 | tr -s '[:space:]' ' ')"
+printf '%s\n' "stall_minutes = 45" "codex = off" > "${p}/.claude/swarm/config"
+mode_off="$(run _brief f1 | tr -s '[:space:]' ' ')"
+printf '%s\n' "stall_minutes = 45" "builder_codex = off" > "${p}/.claude/swarm/config"
+mode_bc="$(run _brief f1 | tr -s '[:space:]' ' ')"
+: > "${p}/.claude/swarm/config"
+rm -r "${ROOT}/svc-wt/f1/scripts"
+check "codex on: the brief runs codex before committing, starts the tests, then a clean round, commit and push, leaves the run going and stops only other runs" "in order|no" \
+  "$(in_order "${mode_on}" "${loop_on}" "${skip_on}" "${dnr_on}" "${fb_on}" "${selected}" "${order_on}" "${leave45}" "${stoprun}")|$(grep -qF 'push once they pass' <<< "${mode_on}" && echo yes || echo no)"
+check "codex on: each skip ending (usage limit, rate limit, timed out, unreachable, did not review) and a fallback's review say what stands in for the clean round, then commit and push" "yes|yes|yes|yes" \
+  "$(has "says \"codex skipped: usage limit\", \"codex skipped: rate limit\" or \"codex skipped: timed out\", ${skip_on}" "${mode_on}")|$(has "${dnr_on}" "${mode_on}")|$(has "${fb_on}" "${mode_on}")|$(has "${order_on}" "${mode_on}")"
+check "codex = off: the brief starts the tests, names the change's own tests and stall_minutes (45) as the stand-in, then commit and push, and runs no codex" "in order|0" \
+  "$(in_order "${mode_off}" "codex is off for this project (\`codex = off\`): run no codex review of your own." "${start_off}" "With \`codex = off\` no codex round comes, so the change's own tests stand in for it. ${order_off}" "${leave45}" "${stoprun}")|$(grep -c 'codex-review' <<< "${mode_off}" || true)"
+check "builder_codex = off: the brief starts the tests, names the change's own tests and stall_minutes (45) as the stand-in, then commit and push, and runs no codex" "in order|0" \
+  "$(in_order "${mode_bc}" "codex is off for this project's builders (\`builder_codex = off\`): run no codex review of your own." "${start_off}" "With \`builder_codex = off\` no codex round comes, so the change's own tests stand in for it. ${order_off}" "${leave45}" "${stoprun}")|$(grep -c 'codex-review' <<< "${mode_bc}" || true)"
+# The builder acts when its own background test run ends, stops its other runs before a push by a
+# route the guard allows, and after the PR opens pushes what is ready with further points in the body.
 bgrun="Run a long test run in the background (Bash run_in_background), so its end wakes you, and act on its result when it ends."
-stoprun_own="Before you push, stop any test run of yours still going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
-stoprun="Before you push, stop any test run of yours still going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
+stoprun_own="Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
 oncepr="After the PR opens, push what is ready and put further points in the PR body, rather than a push for each: every push restarts CI."
 check "the builder brief runs a long test run in the background and acts when it ends" "yes" "$(has "${bgrun}" "${plain}")"
-check "the builder brief stops its own test run before a push: with select-tests.sh by its background task or a TERM to its select-tests.sh or make; without, by PID or its background task; never pkill or killall" "yes|yes" \
+check "the builder brief stops its other test runs before a push: with select-tests.sh by its background task or a TERM to its select-tests.sh or make; without, by PID or its background task; never pkill or killall" "yes|yes" \
   "$(has "${stoprun}" "${withsel}")|$(has "${stoprun_own}" "${plain}")"
 check "the builder brief, after the PR opens, pushes what is ready and puts further points in the PR body" "yes" "$(has "${oncepr}" "${plain}")"
 check "with and without select-tests.sh, the brief forbids a pgrep -f poll that matches itself and points to the bracketed marker" "yes|yes" \
