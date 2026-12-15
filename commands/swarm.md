@@ -940,7 +940,7 @@ Repeat until a step below says stop:
 
 **Where each job goes.**
 You supervise, so each job the user or the board brings goes to one path, and only a machine setting stays yours:
-- A design goes to `/hld <title>`, and findings on a design go to that HLD's co-author: write them to a file and run `swarm.sh tell hld-<slug> nudge <file>`.
+- A design goes to `/hld <title>`, and findings on a design go to that HLD's co-author, `hld-<slug>`, the way `/hld` hands it the reviewer's findings (its step 4).
 - A change bigger than one PR goes to `/epic <title>`, then `/plan-epic <epic-slug>`.
 - A one-off change to the repo is a one-off story, written with `swarm.sh board-pr`, that carries `fix: true` or links its GitHub issue in its body: `board-pr open` takes those two forms with no warning, and no `/plan-epic` run is needed.
 - An investigation goes to an agent started with `swarm.sh agent`, as below.
