@@ -143,12 +143,13 @@ jobs:
           STAGE: ${{ inputs.stage }}
           FROM: ${{ inputs.from }}
         # scripts/stage-from.sh gives each typed value, else scripts/stage-from.txt's, and fails naming a value that is no stage or tag.
+        # --moved passes a step's read calls that moved onto the foreground since the tag (scripts/allow/README.md).
         run: |
           pair="$(bash scripts/stage-from.sh "${STAGE}" "${FROM}")"
           read -r stage from <<< "${pair}"
           echo "diff-run: stage ${stage} from ${from}"
           git worktree add --detach "${RUNNER_TEMP}/tag" "refs/tags/${from}"
-          bash tests/diff_run.sh --stage "${stage}" "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
+          bash tests/diff_run.sh --stage "${stage}" --moved "${RUNNER_TEMP}/tag" "${GITHUB_WORKSPACE}"
 
   # The one result: green only when every job above passed (or skipped its steps). Named diff-run, as
   # the single job was, so a required check of that name still reads it.
