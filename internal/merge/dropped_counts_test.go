@@ -62,22 +62,28 @@ func TestDroppedCounts(t *testing.T) {
 	}
 }
 
-// If owed always summed, or took the larger side's copies whenever the merge base has the line, a
-// want here would not match.
+// If owed always summed, or took the larger side's copies whenever the merge base has the line, or
+// did not take twice's copies off the sum, or took off more of them than either side added, a want
+// here would not match.
 func TestDroppedOwed(t *testing.T) {
 	rows := []struct {
-		name             string
-		base, side, root int
-		want             int
+		name                    string
+		base, side, root, twice int
+		want                    int
 	}{
-		{"a line new to the file that both sides added: the base side's, the larger", 2, 1, 0, 2},
-		{"a line new to the file that both sides added: the PR side's, the larger", 1, 3, 0, 3},
-		{"a line the merge base had: the sum less the merge base's", 2, 2, 1, 3},
+		{"a line new to the file that both sides added: the base side's, the larger", 2, 1, 0, 0, 2},
+		{"a line new to the file that both sides added: the PR side's, the larger", 1, 3, 0, 0, 3},
+		{"a line new to the file, one copy on each side from one change: the larger side's", 1, 1, 0, 1, 1},
+		{"a line the merge base had: the sum less the merge base's", 2, 2, 1, 0, 3},
+		{"a line the merge base had, one copy on each side from one change: that copy once", 2, 2, 1, 1, 2},
+		{"twice beyond the PR side's new copies: the base side's", 3, 2, 1, 2, 3},
+		{"twice beyond the base side's new copies: the PR side's", 2, 3, 1, 2, 3},
+		{"twice with a side that removed a copy: the sum less the merge base's", 2, 0, 1, 1, 1},
 	}
 	for _, r := range rows {
 		t.Run(r.name, func(t *testing.T) {
-			if got := droppedOwed(r.base, r.side, r.root); got != r.want {
-				t.Errorf("droppedOwed(%d, %d, %d) = %d, want %d", r.base, r.side, r.root, got, r.want)
+			if got := droppedOwed(r.base, r.side, r.root, r.twice); got != r.want {
+				t.Errorf("droppedOwed(%d, %d, %d, %d) = %d, want %d", r.base, r.side, r.root, r.twice, got, r.want)
 			}
 		})
 	}

@@ -10,7 +10,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -178,6 +180,8 @@ type droppedRange struct {
 	later     []string // base, then mergeBase where there is one: where the base must still have a line (gone)
 	own       []byte   // --own's path; nil without --own
 	ownGone   bool     // the head has no file at own, so no line of it prints
+	// merged is --merged: each second parent on a merged PR's branch to that PR's squashes.
+	merged map[string][]string
 }
 
 // droppedCheck is the Python's main block up to its print: the dropped lines, or the stop. It
@@ -193,7 +197,7 @@ func droppedCheck(d DroppedDeps, args []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &droppedRange{git: droppedGit{repo: d.Repo, dir: a.dir}, head: a.head, base: a.base, own: a.own}
+	r := &droppedRange{git: droppedGit{repo: d.Repo, dir: a.dir}, head: a.head, base: a.base, own: a.own, merged: a.merged}
 	list := r.git.run("rev-list", "--first-parent", "--merges", "--reverse", "--end-of-options", a.base+".."+a.head, "--")
 	if list.code != 0 {
 		return nil, droppedStopf("cannot list the merges in %s..%s: %s",
@@ -319,6 +323,9 @@ type droppedScan struct {
 	counts  map[droppedTextAt]droppedKept
 	origins map[droppedTextAt]*droppedOrigin // what the PR's own edits need of each line the file is short of
 	found   []droppedFound
+	twins   []droppedTwin // the merge's twins (twinsOf), once twinned
+	twinned bool
+	patches map[droppedSameAt]*droppedPatch // patch's
 	// The base side's change to each file, read only when an edit needs it: its hunks, and per line
 	// the lines it replaced (baseEdits) and the copies of it edited (baseEdited).
 	baseDiffs map[droppedFile][]droppedChange
@@ -345,7 +352,7 @@ func (r *droppedRange) scan(m string, sd droppedSides) ([]droppedEntry, error) {
 		droppedRange: r, reads: droppedReadsOf(r.git, m), merge: m, sides: sd, ours: droppedSecond,
 		counted: map[droppedAt]*droppedCounts{}, spares: map[droppedFile]*droppedCounts{}, asBase: map[droppedFile]bool{},
 		mosts: map[droppedMostAt]*droppedCounts{}, short: map[droppedTextAt]int{}, counts: map[droppedTextAt]droppedKept{},
-		origins: map[droppedTextAt]*droppedOrigin{}, baseDiffs: map[droppedFile][]droppedChange{},
+		origins: map[droppedTextAt]*droppedOrigin{}, baseDiffs: map[droppedFile][]droppedChange{}, patches: map[droppedSameAt]*droppedPatch{},
 		replaced: map[droppedEditAt]map[string]bool{}, edited: map[droppedEditAt]int{},
 	}
 	if sd.baseFirst {
@@ -437,7 +444,9 @@ type droppedSidesCounts struct {
 
 // first is what the first removed copy of a line sets. The merge's own sides say how many copies a
 // merge of them keeps (droppedOwed): the base side's copies where the PR side holds base commits,
-// else the base's. The file is short of those less the merge's own, or of none where the base has
+// else the base's, less the copies both sides added through one merged parent's change (twice), read
+// only where the merge base has the line and the file is short of a copy without them. The file is
+// short of those less the merge's own, or of none where the base has
 // no copy or no longer has the line (gone), or where the head holds the file as the base does
 // (untouched). Where the head has no such file, the PR deleted it, and
 // the file is short of no more than the base's copies (the most any commit of holds has, so a base
@@ -464,7 +473,14 @@ func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCount
 			return err
 		}
 		if !gone {
-			short = droppedOwed(two.of(l.text), c.side.of(l.text), c.root.of(l.text)) - c.kept.of(l.text)
+			short = droppedOwed(two.of(l.text), c.side.of(l.text), c.root.of(l.text), 0) - c.kept.of(l.text)
+		}
+		if short > 0 && c.root.of(l.text) > 0 {
+			twice, err := s.twice(l)
+			if err != nil {
+				return err
+			}
+			short = droppedOwed(two.of(l.text), c.side.of(l.text), c.root.of(l.text), twice) - c.kept.of(l.text)
 		}
 	}
 	if short > 0 {
@@ -508,6 +524,326 @@ func (s *droppedScan) first(l droppedLine, at droppedTextAt, c droppedSidesCount
 			droppedShort(s.merge), l.file, droppedCut(droppedClean(l.text)))
 	}
 	return nil
+}
+
+// droppedTwin is one change on both sides of a merge: a commit of a merged parent's branch (a --merged
+// pair's second parent) that the PR side holds, and that parent's squash, which the base side holds and
+// the merge base of the sides does not. before is the squash's first parent, and fork the merge base of
+// the branch commit and the squash.
+type droppedTwin struct {
+	branch, squash, before, fork string
+}
+
+// twinsOf is the merge's twins, read once, in the order of the --merged pairs' sorted second parents.
+// There are none where the sides have no merge base. A read that fails is the stop.
+func (s *droppedScan) twinsOf() ([]droppedTwin, error) {
+	if s.twinned || !s.hasMB {
+		return s.twins, nil
+	}
+	s.twinned = true
+	for _, branch := range slices.Sorted(maps.Keys(s.merged)) {
+		held, err := s.git.ancestor(branch, s.sides.pr)
+		if err != nil {
+			return nil, err
+		}
+		if !held {
+			continue
+		}
+		for _, squash := range s.merged[branch] {
+			w, ok, err := s.twin(branch, squash)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				s.twins = append(s.twins, w)
+			}
+		}
+	}
+	return s.twins, nil
+}
+
+// twin is branch, which the PR side holds, and squash as a twin of the merge, and whether they are
+// one: the base side holds squash and the merge base of the sides does not, squash has a parent, and
+// it and branch have a common ancestor. A read that fails is the stop.
+func (s *droppedScan) twin(branch, squash string) (droppedTwin, bool, error) {
+	on, err := s.git.ancestor(squash, s.sides.base)
+	if err != nil || !on {
+		return droppedTwin{}, false, err
+	}
+	in, err := s.git.ancestor(squash, s.mb)
+	if err != nil || in {
+		return droppedTwin{}, false, err
+	}
+	ps := s.git.run("rev-list", "--parents", "-n", "1", "--end-of-options", squash)
+	if ps.code != 0 {
+		return droppedTwin{}, false, droppedStopf("cannot read the parents of squash %s: %s", droppedShort(squash), ps.errLine)
+	}
+	fork := s.git.run("merge-base", "--end-of-options", branch, squash)
+	if fork.code != droppedGitYes && fork.code != droppedGitNo {
+		return droppedTwin{}, false, droppedStopf("cannot find the merge base of %s and squash %s: %s",
+			droppedShort(branch), droppedShort(squash), fork.errLine)
+	}
+	ids := strings.Fields(string(ps.stdout)) // the squash, then its parents
+	if len(ids) < 2 || fork.code == droppedGitNo {
+		return droppedTwin{}, false, nil
+	}
+	return droppedTwin{branch: branch, squash: squash, before: ids[1], fork: strings.TrimSpace(string(fork.stdout))}, true, nil
+}
+
+// twice is the copies of l's line that both sides of the merge added through one change, for
+// droppedOwed: the most that one twin's squash added, among the twins that hold the line as one change
+// on both sides (same), whose branch commit added as many. Commits of one parent's branch that the PR
+// side merged, and squashes that hold one commit, so count once, and two parents' changes count as the
+// larger alone, which may leave a copy that one of them shared still owed.
+func (s *droppedScan) twice(l droppedLine) (int, error) {
+	twins, err := s.twinsOf()
+	if err != nil {
+		return 0, err
+	}
+	most := 0
+	for _, w := range twins {
+		same, err := s.same(w, l)
+		if err != nil {
+			return 0, err
+		}
+		if !same {
+			continue
+		}
+		now, err := s.copies(w.squash, l.file, l.after)
+		if err != nil {
+			return 0, err
+		}
+		then, err := s.copies(w.before, l.file, l.after)
+		if err != nil {
+			return 0, err
+		}
+		most = max(most, now.of(l.text)-then.of(l.text))
+	}
+	return most, nil
+}
+
+// droppedSameAt is a key of patches': a twin and a file.
+type droppedSameAt struct {
+	twin droppedTwin
+	file droppedFile
+}
+
+// droppedPatch is the change a twin's branch commit made to a file since its fork, and the same change
+// its squash made, as hunks gives each.
+type droppedPatch struct {
+	branch, squash []string
+}
+
+// same reports whether w's twin holds l's line as one change on both sides of the merge: w's squash made
+// the same change to l's file as w's branch commit made since its fork (patch), that change added the
+// line, and git diff from the branch commit to the merge's PR side, and from the squash to its base side,
+// removes no line it added there (kept). So a copy the parent's branch moved before its squash, or that
+// either side moved since, is no twin's, though the counts match. It is false where a side has no such
+// file. A read that fails is the stop.
+func (s *droppedScan) same(w droppedTwin, l droppedLine) (bool, error) {
+	p, err := s.patch(w, l)
+	if err != nil || p == nil {
+		return false, err
+	}
+	for _, c := range []struct {
+		rev, side string
+		hunks     []string
+	}{{w.branch, s.sides.pr, p.branch}, {w.squash, s.sides.base, p.squash}} {
+		at := droppedAdded(c.hunks, l.text)
+		if len(at) == 0 {
+			return false, nil
+		}
+		kept, err := s.kept(c.rev, c.side, l, at)
+		if err != nil || !kept {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// patch is the change w's branch commit made to l's file since its fork and the change w's squash made
+// to it, where they are the same: the same hunks, line for line with their 3 lines of context, git's
+// line numbers aside, and each hunk's old side stands once in the file it was made from (droppedUnique),
+// so the hunks name the same place in both. It is nil where they differ, where a hunk's old side stands
+// twice or not at all, or where one of the four commits has no such file. Each file is read under each
+// commit's own name for it, once per twin; a read that fails is the stop.
+func (s *droppedScan) patch(w droppedTwin, l droppedLine) (*droppedPatch, error) {
+	key := droppedSameAt{twin: w, file: droppedFileOf(l.file, l.after)}
+	if got, ok := s.patches[key]; ok {
+		return got, nil
+	}
+	var names [4][]byte
+	var files [4][][]byte
+	for i, rev := range []string{w.fork, w.branch, w.before, w.squash} {
+		name, lines, err := s.reads.named(rev, l.file, l.after)
+		if err != nil || lines == nil {
+			return nil, err
+		}
+		names[i], files[i] = name, lines
+	}
+	branch, err := s.hunks(droppedContext, w.fork, names[0], w.branch, names[1])
+	if err != nil {
+		return nil, err
+	}
+	squash, err := s.hunks(droppedContext, w.before, names[2], w.squash, names[3])
+	if err != nil {
+		return nil, err
+	}
+	var got *droppedPatch
+	if slices.Equal(droppedPlaceless(branch), droppedPlaceless(squash)) && droppedUnique(branch, files[0]) &&
+		droppedUnique(squash, files[2]) {
+		got = &droppedPatch{branch: branch, squash: squash}
+	}
+	s.patches[key] = got
+	return got, nil
+}
+
+// kept reports whether git diff from rev to side, which holds rev, removes none of the lines at, line
+// numbers in rev's file of l's file, each file read under that commit's own name for it. It is false
+// where side has no such file. A read that fails is the stop.
+func (s *droppedScan) kept(rev, side string, l droppedLine, at []int) (bool, error) {
+	from, _, err := s.reads.named(rev, l.file, l.after)
+	if err != nil {
+		return false, err
+	}
+	to, lines, err := s.reads.named(side, l.file, l.after)
+	if err != nil || lines == nil {
+		return false, err
+	}
+	d, err := s.hunks(droppedNoContext, rev, from, side, to)
+	if err != nil {
+		return false, err
+	}
+	for _, line := range d {
+		start, n, ok := droppedHunkAt(line, '-')
+		if ok && slices.ContainsFunc(at, func(i int) bool { return i >= start && i < start+n }) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// The context git diff gives the hunks a twin's change is compared by (patch) and the hunks that say
+// which lines a side removed since (kept).
+const (
+	droppedContext   = "-U3"
+	droppedNoContext = "-U0"
+)
+
+// hunks is git diff's hunks, with context lines of context, from file a at rev ra to file b at rb, each
+// line as git prints it, and nothing before the first hunk. A diff that fails is the stop.
+func (s *droppedScan) hunks(context, ra string, a []byte, rb string, b []byte) ([]string, error) {
+	d := s.git.run("diff", "--no-color", "--no-ext-diff", "--no-textconv", context, "--end-of-options",
+		ra+":"+string(a), rb+":"+string(b))
+	if d.code != 0 {
+		return nil, droppedStopf("cannot diff %s at %s against %s at %s for merge %s: %s",
+			a, droppedShort(ra), b, droppedShort(rb), droppedShort(s.merge), d.errLine)
+	}
+	var out []string
+	for _, line := range strings.Split(string(d.stdout), "\n") {
+		if strings.HasPrefix(line, "@@") || len(out) > 0 {
+			out = append(out, line)
+		}
+	}
+	return out, nil
+}
+
+// droppedPlaceless is hunks with each @@ line cut to @@, so two changes at other line numbers compare.
+func droppedPlaceless(hunks []string) []string {
+	out := slices.Clone(hunks)
+	for i, line := range out {
+		if strings.HasPrefix(line, "@@") {
+			out[i] = "@@"
+		}
+	}
+	return out
+}
+
+// droppedHunkAt is where an @@ line of a hunk starts on one side (mark '-' for the old, '+' for the
+// new) and how many lines it has there, and whether line is an @@ line git wrote: one that starts with
+// @@ and a space, as no line of a file does in a diff, which marks each of them first.
+func droppedHunkAt(line string, mark byte) (start, n int, ok bool) {
+	f := strings.Fields(line)
+	if !strings.HasPrefix(line, "@@ ") || len(f) < 3 {
+		return 0, 0, false
+	}
+	spec := f[1]
+	if mark == '+' {
+		spec = f[2]
+	}
+	if spec == "" || spec[0] != mark {
+		return 0, 0, false
+	}
+	first, count, many := strings.Cut(spec[1:], ",")
+	start, err := strconv.Atoi(first)
+	if err != nil {
+		return 0, 0, false
+	}
+	n = 1
+	if many {
+		if n, err = strconv.Atoi(count); err != nil {
+			return 0, 0, false
+		}
+	}
+	return start, n, true
+}
+
+// droppedAdded is the line numbers, on the new side, of each line hunks add that is text.
+func droppedAdded(hunks []string, text []byte) []int {
+	var out []int
+	at := 0
+	for _, line := range hunks {
+		if start, _, ok := droppedHunkAt(line, '+'); ok {
+			at = start
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+			if line[1:] == string(text) {
+				out = append(out, at)
+			}
+			at++
+		case strings.HasPrefix(line, " "):
+			at++
+		}
+	}
+	return out
+}
+
+// droppedUnique reports whether each hunk's old side stands once in lines, the file it was made from.
+func droppedUnique(hunks []string, lines [][]byte) bool {
+	for _, pre := range droppedHunkSides(hunks, '-') {
+		if droppedBlocks(lines, pre) != 1 {
+			return false
+		}
+	}
+	return true
+}
+
+// droppedHunkSides is one side of each hunk, its context and the lines marked mark ('+' for the new side,
+// '-' for the old), each with its mark.
+func droppedHunkSides(hunks []string, mark byte) [][]string {
+	var out [][]string
+	for _, line := range hunks {
+		switch {
+		case strings.HasPrefix(line, "@@"):
+			out = append(out, nil)
+		case len(out) > 0 && line != "" && (line[0] == ' ' || line[0] == mark):
+			out[len(out)-1] = append(out[len(out)-1], line)
+		}
+	}
+	return out
+}
+
+// droppedBlocks is how many times lines hold block, lines with their marks, one after another.
+func droppedBlocks(lines [][]byte, block []string) int {
+	n := 0
+	for i := 0; i+len(block) <= len(lines); i++ {
+		if slices.EqualFunc(lines[i:i+len(block)], block, func(l []byte, b string) bool { return string(l) == b[1:] }) {
+			n++
+		}
+	}
+	return n
 }
 
 // owings is the scan's entries, one per printed copy in print order, each with the head's counts

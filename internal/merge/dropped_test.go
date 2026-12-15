@@ -519,3 +519,262 @@ func TestDroppedCheckGoneFile(t *testing.T) {
 		r.expect("the merge deletes g, which main never changed: nothing", nil, 0, "main", "pr")
 	})
 }
+
+// droppedTwinF is f.txt in the twin cases: first, then lines 2 to 9, with a fi after the 3 and after
+// each line at names by its number.
+func droppedTwinF(first string, at ...string) string {
+	var b strings.Builder
+	for i, line := range []string{first, "2", "3", "4", "5", "6", "7", "8", "9"} {
+		b.WriteString(line + "\n")
+		if n := strconv.Itoa(i + 1); n == "3" || slices.Contains(at, n) {
+			b.WriteString("fi\n")
+		}
+	}
+	return b.String()
+}
+
+// droppedTwinMove is file, the lines of f.txt, with a fi moved from after the line from to after the
+// line to.
+func droppedTwinMove(file, from, to string) string {
+	lines := strings.Split(strings.TrimSuffix(file, "\n"), "\n")
+	at := slices.Index(lines, from) + 1
+	if at == 0 || at >= len(lines) || lines[at] != "fi" {
+		panic("no fi after " + from)
+	}
+	lines = slices.Delete(lines, at, at+1)
+	lines = slices.Insert(lines, slices.Index(lines, to)+1, "fi")
+	return strings.Join(lines, "\n") + "\n"
+}
+
+// droppedTwinPlan is what a twin case changes in droppedTwinBuild's shape.
+type droppedTwinPlan struct {
+	late      bool // p1 adds only par.txt, and par adds its fi after it
+	undo      bool // par takes its fi out again before the squash
+	moved     bool // par moves its fi to after f.txt's 7 before the squash
+	more      bool // par adds another fi after f.txt's 2 after p1, so its squash adds both
+	again     bool // kid merges a second commit of par's branch, which changes par.txt
+	againFi   bool // with again, that commit also adds a fi after f.txt's 2, which par takes out before the squash
+	kidFi     bool // kid adds a fi of its own after f.txt's 5
+	kidMoves  bool // kid moves par's fi to after f.txt's 5
+	other     bool // kid merges a commit of a second parent's branch, bar, which then adds a fi after f.txt's 7
+	shared    bool // a second PR, baz, cut from p1, adds a fi after f.txt's 7 and squash-merges after par
+	mainFi    bool // main's commit after the squash adds a fi after f.txt's 6
+	mainMoves bool // main's commit after the squash moves par's fi to after f.txt's 7
+}
+
+// droppedTwinShape is droppedTwinBuild's repo: p1, the commit of par's branch that kid merged first; sq,
+// par's squash; before, sq's parent; pairs, a --merged pair for each commit of a parent's branch that
+// kid merged and that parent's squash, as bash's merged_parent gives them; m, kid's merge of main, which
+// kid's head is.
+type droppedTwinShape struct {
+	r                 *droppedRepo
+	pairs             []string
+	p1, sq, before, m string
+}
+
+// droppedTwinBuild is a stacked build's PR after its parent's squash, as gh-limit-handover's case has
+// it. main has f.txt with one fi. par, cut there, adds a fi at f.txt's end, after the 9 (p1). kid, cut
+// there too, changes f.txt's first line, merges p1, then changes the 9 to kid9 and adds kid10 after
+// par's fi. main changes g.txt, squash-merges par (sq) and changes h.txt. kid merges main, keeping its
+// own f.txt, and so drops main's part of the conflict at the 9, which holds par's fi (m). So the commit
+// that adds par's fi is on kid's side of m, and the squash that adds it on main's, neither on the merge
+// base of the two, and each side keeps the fi where that commit put it. p changes the shape.
+func droppedTwinBuild(t *testing.T, p droppedTwinPlan) droppedTwinShape {
+	t.Helper()
+	r := droppedNewRepo(t)
+	r.commit("A", "f.txt", droppedTwinF("1"))
+	r.git("checkout", "-q", "-b", "par")
+	p1 := ""
+	if p.late {
+		p1 = r.commit("P1", "par.txt", "par\n")
+		r.commit("P2", "f.txt", droppedTwinF("1", "9"))
+	} else {
+		p1 = r.commit("P1", "f.txt", droppedTwinF("1", "9"))
+	}
+	switch {
+	case p.undo:
+		r.commit("P2", "f.txt", droppedTwinF("1"), "par.txt", "par\n")
+	case p.moved:
+		r.commit("P2", "f.txt", droppedTwinF("1", "7"))
+	case p.more:
+		r.commit("P2", "f.txt", droppedTwinF("1", "2", "9"))
+	}
+	b1 := ""
+	if p.other {
+		r.git("checkout", "-q", "-b", "bar", "main")
+		b1 = r.commit("B1", "bar.txt", "bar\n")
+		r.commit("B2", "f.txt", droppedTwinF("1", "7"))
+	}
+	if p.shared {
+		r.git("checkout", "-q", "-b", "baz", p1)
+		r.commit("Z1", "f.txt", droppedTwinF("1", "7", "9"))
+	}
+	r.git("checkout", "-q", "-b", "kid", "main")
+	kidAt := []string{}
+	if p.kidFi {
+		kidAt = append(kidAt, "5")
+	}
+	r.commit("K1", "f.txt", droppedTwinF("kid", kidAt...))
+	r.merge(p1)
+	branches := []string{p1}
+	if p.again {
+		r.on("par")
+		files := []string{"par.txt", "par again\n"}
+		if p.againFi {
+			files = append(files, "f.txt", droppedTwinF("1", "2", "9"))
+		}
+		branches = append(branches, r.commit("P2", files...))
+		if p.againFi {
+			r.commit("P3", "f.txt", droppedTwinF("1", "9"))
+		}
+		r.on("kid")
+		r.merge(branches[1])
+	}
+	if p.other {
+		r.merge(b1)
+	}
+	kidF := strings.Replace(r.git("show", "HEAD:f.txt")+"\n", "\n9\n", "\nkid9\n", 1) + "kid10\n"
+	if p.kidMoves {
+		kidF = droppedTwinMove(kidF, "kid9", "5")
+	}
+	r.commit("K2", "f.txt", kidF)
+	r.on("main")
+	before := r.commit("A2", "g.txt", "g\n")
+	sq := r.squash("par")
+	var pairs []string
+	for _, b := range branches {
+		pairs = append(pairs, b+":"+sq)
+	}
+	if p.other {
+		pairs = append(pairs, b1+":"+r.squash("bar"))
+	}
+	if p.shared { // gh lists both PRs for p1, since baz's branch holds it
+		pairs = append(pairs, p1+":"+r.squash("baz"))
+	}
+	mainF := r.git("show", "HEAD:f.txt") + "\n"
+	switch {
+	case p.mainFi:
+		r.commit("M2", "f.txt", strings.Replace(mainF, "\n6\n", "\n6\nfi\n", 1))
+	case p.mainMoves:
+		r.commit("M2", "f.txt", droppedTwinMove(mainF, "9", "7"))
+	default:
+		r.commit("M2", "h.txt", "h\n")
+	}
+	r.on("kid")
+	m := r.resolve("main", "f.txt", kidF)
+	return droppedTwinShape{r: r, pairs: pairs, p1: p1, sq: sq, before: before, m: m}
+}
+
+// args is the check's command line over kid against main, with the shape's --merged pairs.
+func (sh droppedTwinShape) args() []string {
+	args := []string{sh.r.dir, "main", "kid"}
+	for _, pair := range sh.pairs {
+		args = append(args, "--merged", pair)
+	}
+	return args
+}
+
+// If the check counted a line twice where a stacked build's side holds its parent's commit that added
+// it and the base side holds that parent's squash, as it did on gh-limit-handover (#1276), kid's merge
+// of main would print par's fi, which it keeps from kid's side of the conflict.
+func TestDroppedCheckTwinPasses(t *testing.T) {
+	sh := droppedTwinBuild(t, droppedTwinPlan{})
+	sh.r.expect("par's fi on both sides, through p1 and its squash: nothing", nil, 0, sh.args()[1:]...)
+	sh = droppedTwinBuild(t, droppedTwinPlan{again: true})
+	sh.r.expect("the same, kid merging two commits of par's branch: nothing", nil, 0, sh.args()[1:]...)
+}
+
+// The real drops nearest the twin: kid's merge of main keeps kid's f.txt, and so drops a fi of main's
+// own each time, and prints a line for each fi of main's that it took out. Each passes where the twin
+// count is widened one way. "main adds its own" passes where a merge with a twin owes only the PR side's
+// copies. "par adds another fi after the commit kid merged" and "par moves its fi" pass where a twin
+// counts whatever change its squash made to the file, and "main moves par's fi after the squash" and
+// "kid moves par's fi" where a side may have moved the twin's added lines since. "kid holds the commit
+// before it" and "two parents, each adding a fi on one side only" pass where none of those is checked
+// and the twin's change need not add the line; "the squash lacks it" and "kid merges par twice, the
+// second adding a fi the squash lacks" pass there too where twice counts the branch commit's copies.
+// "kid merges par twice" passes where it sums the twins' copies, and "two squashes hold the commit kid
+// merged" where it sums them with none of the checks.
+func TestDroppedCheckTwinRealDrops(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		plan  droppedTwinPlan
+		lines int // the lines it prints, each the same
+	}{
+		{"main adds its own", droppedTwinPlan{mainFi: true}, 1},
+		{"par adds another fi after the commit kid merged", droppedTwinPlan{more: true, kidFi: true}, 2},
+		{"par moves its fi", droppedTwinPlan{moved: true}, 1},
+		{"main moves par's fi after the squash", droppedTwinPlan{mainMoves: true}, 1},
+		{"kid moves par's fi", droppedTwinPlan{kidMoves: true}, 1},
+		{"the squash lacks it", droppedTwinPlan{undo: true, mainFi: true}, 1},
+		{"kid holds the commit before it", droppedTwinPlan{late: true, kidFi: true}, 1},
+		{"kid merges par twice", droppedTwinPlan{again: true, kidFi: true, mainFi: true}, 1},
+		{"kid merges par twice, the second adding a fi the squash lacks", droppedTwinPlan{again: true, againFi: true, mainFi: true}, 1},
+		{"two parents, each adding a fi on one side only", droppedTwinPlan{undo: true, other: true}, 1},
+		{"two squashes hold the commit kid merged", droppedTwinPlan{shared: true, kidFi: true}, 1},
+	} {
+		sh := droppedTwinBuild(t, tc.plan)
+		want := slices.Repeat([]string{droppedSeven(sh.m) + " f.txt: fi"}, tc.lines)
+		sh.r.expect(tc.name, want, 1, sh.args()[1:]...)
+	}
+}
+
+// If a twin's hunks counted where their context stands twice in the file, this would pass: par adds a
+// fi in the first of two regions with the same lines, kid merges that commit, and par moves the fi to
+// the second region before its squash, so the two hunks read the same. kid's merge of main keeps kid's
+// f.txt and drops the squash's fi.
+func TestDroppedCheckTwinRepeatedContext(t *testing.T) {
+	region, withFi := "p\nq\nr\ns\nt\nu\n", "p\nq\nr\nfi\ns\nt\nu\n"
+	file := func(one, two string) string { return "fi\none\n" + one + "two\n" + two + "end\n" }
+	kidTwo := strings.Replace(region, "r\n", "kid-r\n", 1)
+	r := droppedNewRepo(t)
+	r.commit("A", "f.txt", file(region, region))
+	r.git("checkout", "-q", "-b", "par")
+	p1 := r.commit("P1", "f.txt", file(withFi, region))
+	r.commit("P2", "f.txt", file(region, withFi))
+	r.git("checkout", "-q", "-b", "kid", "main")
+	r.commit("K1", "f.txt", file(region, kidTwo))
+	r.merge(p1)
+	sq := r.squash("par")
+	r.commit("M2", "h.txt", "h\n")
+	r.on("kid")
+	m := r.resolve("main", "f.txt", file(withFi, kidTwo))
+	r.expect("par moves its fi to a region with the same context: it prints", []string{droppedSeven(m) + " f.txt: fi"}, 1,
+		"main", "kid", "--merged", p1+":"+sq)
+}
+
+// If a twin counted where its added line stood between the same two lines somewhere on each side, this
+// would pass: par adds a fi between x and y in the first of two places that have them, kid merges that
+// commit, and main moves the fi to the second place after par's squash. kid's merge of main keeps kid's
+// f.txt and drops the moved fi.
+func TestDroppedCheckTwinLikeNeighbours(t *testing.T) {
+	file := func(one, two bool) string {
+		at := map[bool]string{false: "x\ny\n", true: "x\nfi\ny\n"}
+		return "fi\na\nb\n" + at[one] + "c\nd\ne\nf\n" + at[two] + "g\nh\n"
+	}
+	r := droppedNewRepo(t)
+	r.commit("A", "f.txt", file(false, false))
+	r.git("checkout", "-q", "-b", "par")
+	p1 := r.commit("P1", "f.txt", file(true, false))
+	r.git("checkout", "-q", "-b", "kid", "main")
+	r.commit("K1", "k.txt", "k\n")
+	r.merge(p1)
+	sq := r.squash("par")
+	r.commit("M2", "f.txt", file(false, true))
+	r.on("kid")
+	m := r.resolve("main", "f.txt", file(true, false))
+	r.expect("main moves par's fi to a place between the same two lines: it prints", []string{droppedSeven(m) + " f.txt: fi"}, 1,
+		"main", "kid", "--merged", p1+":"+sq)
+}
+
+// If droppedHunkAt took a line of the file that reads as an @@ line for one git wrote, as it did by
+// reading the line's fields before its first character, the fi here would be at line 1000.
+func TestDroppedAdded(t *testing.T) {
+	hunks := []string{"@@ -1,3 +1,4 @@", " a", " @@ -1 +1000 @@", "+fi", " b"}
+	if got := droppedAdded(hunks, []byte("fi")); !slices.Equal(got, []int{3}) {
+		t.Errorf("droppedAdded = %v, want [3]", got)
+	}
+	if _, _, ok := droppedHunkAt(hunks[2], '+'); ok {
+		t.Errorf("droppedHunkAt(%q) read a line of the file as an @@ line", hunks[2])
+	}
+}

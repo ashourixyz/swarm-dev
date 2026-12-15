@@ -362,7 +362,13 @@ once when the merge base's file has no copy of it, as when one change reaches th
 merge and the branch by its own commit. The merge then owes as many copies as the side with more of
 them, so a resolution that keeps one copy has dropped nothing. If the merge base's file already has
 the line, each side's new copy is still owed, since two new copies of a `}` or a `fi` can be two
-separate additions. A line the base itself no longer has does not count: when the base's file has
+separate additions.
+A stacked build's merge of the base can hold one addition on both sides: the build's side has the parent's commit that added the copy, and the base side has the parent's squash, which the merge base of the two sides lacks.
+Such a copy is owed once, however many of the parent's commits the build merged, when the squash made the same change to the file as one of those commits, with the same 3 lines of context.
+A copy the parent's branch moved before its squash, or that either side moved since, is still owed by each side, and so is one whose 3 lines of context the file holds twice.
+The merge still owes at least as many copies as either side holds.
+Counting these copies twice held [#1276](https://github.com/ashourixyz/swarm-dev/pull/1276) on 2026-12-06 on `else`, `fi`, `done` and `}` in `bin/lib/reports.sh`, though its head had as many copies of each as the base.
+A line the base itself no longer has does not count: when the base's file has
 no copy of it at the base's tip, or at the PR's merge base with the base, the line is not printed.
 A file the base has deleted since the merge counts no line either: when the base's tip has no such file under any name git finds, no line of it is printed.
 On 2026-12-06 counting such lines held [#1272](https://github.com/ashourixyz/swarm-dev/pull/1272) and [#1274](https://github.com/ashourixyz/swarm-dev/pull/1274) on a story file main had deleted.

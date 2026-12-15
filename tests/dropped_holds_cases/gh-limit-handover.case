@@ -2,7 +2,7 @@
 pr: https://github.com/ashourixyz/swarm-dev/pull/1276
 story: gh-limit-handover
 held: 2026-12-06T03:35:32Z v0.35.0 4 bin/lib/reports.sh:     else
-expect: hold
+expect: pass
 first: bin/lib/reports.sh:     else
 dropped: nothing: the flagged lines of bin/lib/reports.sh are `else`, `fi`, `done` and `}`, and the head has as many copies of each as main's tip
 events: none
