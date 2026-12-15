@@ -4,7 +4,9 @@
 # superseded, and a rerun by the lead changes nothing. A claim writes exactly one events.tsv line, its
 # own, and a call that changes nothing writes none (bin/readonly/lead). A session with no id records
 # no lead. A side session that runs only next and status leaves the lead file as it was, and a project
-# SWARM_FORBID_PROJECT names gets no lead file.
+# SWARM_FORBID_PROJECT names gets no lead file. A superseded session's typed swarm.sh lead --take-back
+# takes the lead back, logs took-back <id> and supersedes the session it took it from; it exits 1 for
+# an agent, no session id or a bad row, writing nothing. commands/swarm.md's take-back rule is pinned.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -51,6 +53,42 @@ check "neither rerun writes the lead file or events.tsv" "$(cat "${LEADS}") $(li
 out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT -u CLAUDE_CODE_SESSION_ID CLAUDE_PID=4242 bash "${REPO}/bin/swarm.sh" lead 2>&1)"
 check "a session with no id records no lead" "${out} $(lines "${EV}")" \
   "lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so no lead is recorded 2"
+
+# sess-a, superseded by sess-b, types swarm.sh lead --take-back and leads again; sess-b's /loop ticks
+# are then superseded at the take-back's time and take nothing back.
+check "sess-a's take-back takes the lead back from sess-b" "$(lead "${P}" sess-a 4242 lead --take-back)" \
+  "lead: this session took the lead back from session sess-b (pid 5151)"
+check "the take-back logs took-back sess-b" "$(lines "${EV}") $(tail -n 1 "${EV}" | cut -f2,3,5 | no_version)" $'3 lead\tsess-a\ttook-back sess-b'
+check "sess-a's next swarm.sh lead is the lead already" "$(lead "${P}" sess-a 4242)" "lead: this session is the lead already"
+check "sess-b's swarm.sh lead is superseded at sess-a's take-back time" "$(lead "${P}" sess-b 5151)" \
+  "superseded: another lead took over at $(time_of sess-a), exit: end this session"
+lead "${P}" sess-b 5151 > /dev/null
+check "sess-b's next /loop tick takes nothing back" "$(awk -F'\t' 'END { print $1, $2 }' "${LEADS}") $(lines "${EV}")" "take-back sess-a 3"
+before="$(cat "${LEADS}")"
+out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT SWARM_AGENT=builder CLAUDE_CODE_SESSION_ID=sess-b CLAUDE_PID=5151 \
+  bash "${REPO}/bin/swarm.sh" lead --take-back > /dev/null 2>&1; echo $?)"
+check "an agent's take-back exits 1 and leaves the lead file as it was" "${out} $(cat "${LEADS}")" "1 ${before}"
+out="$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT -u CLAUDE_CODE_SESSION_ID CLAUDE_PID=5151 \
+  bash "${REPO}/bin/swarm.sh" lead --take-back 2>&1; echo "exit $?")"
+check "a take-back with no session id exits 1 with one line and writes nothing" "${out} $(cat "${LEADS}") $(lines "${EV}")" \
+  "swarm: lead: no session id (CLAUDE_CODE_SESSION_ID is not set), so the lead is not taken back
+exit 1 ${before} 3"
+B="${ROOT}/bad"; project "${B}"; mkdir -p "${B}/.swarm/lead"; printf 'claim\tsess-z\n' > "${B}/.swarm/lead/leads.tsv"
+out="$( (lead "${B}" sess-a 4242 lead --take-back; echo "exit $?") | sed 's|'"${B}"'|<p>|')"
+check "a take-back over a bad row exits 1 with one line and writes nothing" \
+  "${out} $(cat "${B}/.swarm/lead/leads.tsv") $(lines "${B}/.swarm/events.tsv")" \
+  "swarm: lead: <p>/.swarm/lead/leads.tsv: line 1: 2 fields, not 5, so the lead is not taken back
+exit 1 claim	sess-z 0"
+out="$(lead "${P}" sess-a 4242 lead --take 2>&1; echo "exit $?")"
+check "another flag exits with usage" "$(tail -n 1 <<< "${out}") $(grep -c 'usage: swarm.sh lead \[--take-back\]' <<< "${out}")" "exit 2 1"
+
+# commands/swarm.md's take-back rule: only the user types it; /swarm-dev:swarm and a /loop tick never run it.
+rule="$(grep -F 'swarm.sh lead --take-back' "${REPO}/commands/swarm.md" || true)"
+check "commands/swarm.md names swarm.sh lead --take-back" "$(grep -c . <<< "${rule}")" "1"
+# shellcheck disable=SC2016  # the backticks are the doc's literal text
+for words in '/swarm-dev:swarm and a `/loop` tick never run' 'only the user types it' '`! swarm.sh lead --take-back`'; do
+  check "commands/swarm.md's take-back rule says: ${words}" "$(grep -cF -- "${words}" <<< "${rule}")" "1"
+done
 
 # A side session that never runs swarm.sh lead takes nothing.
 lead "${P}" sess-c 6161 next > /dev/null || true

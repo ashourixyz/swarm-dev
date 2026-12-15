@@ -72,6 +72,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
 | "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
+| the wrong session leads (`superseded: another lead took over at <time>` in the one you want) | type `! swarm.sh lead --take-back` in the session you want to lead, then start `/loop /swarm-dev:swarm` there again |
 | "Your computer went to sleep mid-response" on an agent | nothing: `wait --lead` resumes it once per stop |
 | "API Error: Can't reach the API server (ENOTFOUND)" or another network error on an agent | nothing: once the network answers, `wait --lead` resumes it once per stop |
 | `swarm.sh merge` refuses with "the read failed on the network after 3 tries" | run `swarm.sh merge <url>` again: the head was never read as red |

@@ -934,6 +934,11 @@ Repeat until a step below says stop:
 3. Go back to 1. Every step changes the board (a merge, a new file, a status), so `next` moves on;
    if it prints the same step twice in a row with nothing changed, stop and report why.
 
+**Taking the lead back.**
+/swarm-dev:swarm and a `/loop` tick never run `swarm.sh lead --take-back`, so you never run it: only the user types it, as `! swarm.sh lead --take-back`, in the session they want to lead.
+It takes the lead back from the session that superseded this one, whose next `swarm.sh lead` is then superseded in turn.
+After it the user starts `/loop /swarm-dev:swarm` again in this session, since the superseded line ended its loop.
+
 **Your own story merges.**
 These steps cover every story merge you run yourself: `swarm.sh merge --head <sha> <PR URL>` on the `unmerged:`, `no-agent:` and `no-review:` exits and for a line with more than one PR, and `swarm.sh merge <PR URL>` for a lead story's PR.
 Run the merge in the background (Bash run_in_background) and act on what it prints when it exits.
