@@ -46,3 +46,24 @@ HLD goal 9. The newest lead on a board wins, by session id. A superseded lead st
 - You: decide where the three bash refusals go (contradiction 9). As planned, `merge`'s and `board-pr`'s wait for their ports, and `wait --lead`'s exit is not built.
 - You, with the lead: run the two-session proof on one board. It needs a second Claude session that you open.
 - You: type the take-back command if the wrong session ever takes the lead. /loop never runs it.
+
+## Session id
+
+Checked by the lead with the user on 2026-12-15 (session-id-proof), on Claude Code v2.1.347. Session A was the lead (`c95dda88-6e8a-4d07-bb1f-02807083f757`, `CLAUDE_PID` 27797). Session B was started as `claude --plugin-dir /tmp/sid-proof`, a scratch plugin whose one Stop hook appended the hook input's `session_id` to a file. The shell's values came from `! echo $CLAUDE_CODE_SESSION_ID $CLAUDE_PID` typed in each session, and from the Bash tool.
+
+| Check | Shell | Hook | Holds |
+|---|---|---|---|
+| A and B differ | A `c95dda88…`, B `161d1996…` | | yes |
+| B after `/clear` | `d6bae1d4…` | `d6bae1d4…` | yes (new id, same both sides) |
+| B after `/compact` | `d6bae1d4…` pid 42579 | `d6bae1d4…` | yes (id kept) |
+| B before `/clear` (after resume) | `43370c67…` pid 27273 | `43370c67…` | yes |
+| B after the second `/clear` | `6b1da397…` pid 27273 | `6b1da397…` | yes (new id; `CLAUDE_PID` kept) |
+| B after `claude --resume 43370c67…` | `43370c67…` pid 27273 | `43370c67…` | yes (id kept; `CLAUDE_PID` changed, 42579 → 27273) |
+| `!` command carries the id | yes | | yes |
+| `CLAUDE_PID` is the session's own process | `ps -p 27273`: `claude --plugin-dir /tmp/sid-proof --resume 4337…` | | yes |
+| No agent in `.swarm/agents.tsv` has A's or B's id | none | | yes |
+| A `/loop` job does not outlive `/clear` | `/loop 1m` set under `d6bae1d4…` ticked at 08:49 and 08:50 under `43370c67…` | same | **no** |
+
+Auto-compact was not checked: it cannot be started on demand, so `/compact` stood in for it. A dynamic `/loop` was not checked separately; the cron form was. The loop stopped when B was quit.
+
+**Failed:** a `/loop` job outlives `/clear` and ticks under the new id. So a lead whose loop survives `/clear` claims as a new session, and the old claim's stop guard no longer fits it. By session-id-proof's Done when, the story stays open, and lead-claim-cmd, next-superseded-line, next-took-over-line and lead-stop-superseded are re-scoped before any of them builds. Neither id alone is stable across both events: `CLAUDE_CODE_SESSION_ID` changes on `/clear` and is kept on `--resume`; `CLAUDE_PID` is kept on `/clear` and changes on `--resume`.
