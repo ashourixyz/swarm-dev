@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-lead-wait]
+depends_on: [readers-exit, port-lead-wait, reread-lead-wait-fixes]
 ---
 
 # The four items folded into `wait --lead` land on the Go: lead-stop-wakes, lead-queue-failed-read, no false `conflict:` line, and a builder left idle on an ended background run is noticed

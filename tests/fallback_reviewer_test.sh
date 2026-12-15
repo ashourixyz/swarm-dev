@@ -154,6 +154,11 @@ check "the fallback agent has no Edit, Write or NotebookEdit tool, and cannot co
 check "agents.tsv records it with role review-fallback" "review-fallback" \
   "$(awk -F'\t' '$3 == "fallback-s1" { print $2 }' "${p}/.swarm/agents.tsv")"
 check "its brief holds codex's story prompt" "yes" "$(has "Its Done when:" "$(cat "${p}/.swarm/briefs/fallback/s1.md")")"
+# The cd sentence in the brief's opening paragraph, the lines before its first blank one: the guard
+# refuses the fallback's `cd <dir>; <command>` as it does any agent's.
+fb_cd="$(awk '/^$/ { exit } { print }' "${p}/.swarm/briefs/fallback/s1.md" | grep -oE 'Write `cd <dir>[^.]*\.' || true)"
+# shellcheck disable=SC2016 # the form is shown, not run
+check "its brief's opening paragraph shows the guard's cd form" 'Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.' "${fb_cd}"
 check "its findings go to .swarm/reviews/fallback/s1.md" "yes" "$([[ -f "${p}/.swarm/reviews/fallback/s1.md" ]] && echo yes || echo no)"
 check "the stub's findings appear in codex-review's stdout" "yes" "$(has "- [P1] STUB FINDING — x.sh:3" "${out}")"
 check "stdout names the fallback for the PR body" "yes" "$(has "reviewed by fallback sonnet: codex usage limit" "${out}")"
@@ -318,6 +323,10 @@ check "the built brief's codex rule names 'reviewed by fallback' for the PR body
   "$(has 'the PR says "reviewed by fallback <model>: codex usage limit"' "${brief}")"
 check "the built brief's codex rule says to wait for codex-review to exit and act on what it prints last" "yes" \
   "$(has 'Wait for codex-review to exit, and act on what it prints last' "${brief}")"
+# The fallback brief writes the cd sentence out, and guard_rule gives the builder its own copy. If the
+# two drift apart, this goes red.
+check "the fallback brief's cd sentence is the one guard_rule gives the builder brief" "${fb_cd:-none in the fallback brief}" \
+  "$(grep -oE 'Write `cd <dir>[^.]*\.' <<< "${brief}" || true)"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} failed"; exit 1; fi
 echo "all passed"

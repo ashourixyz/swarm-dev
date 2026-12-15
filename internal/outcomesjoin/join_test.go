@@ -23,7 +23,7 @@ const joinNow = "1795176000"
 const joinReviewers = "codex fallback code-review"
 
 // joinHeader is the header outcomes_join.py prints, written out here so a column moved in join.go goes red.
-const joinHeader = "date\tslug\tkind\trisk\trole\tmodel\teffort\tcost_usd\ttokens\ttells_findings\ttells_nudge\ttells_resume\tcloses\tfindings_fixed\tpr\tpr_state\tattempts\tstarted\ttokens_input\ttokens_cache_write\ttokens_cache_read\ttokens_output\tclose_cause\tescalate_at\tdialog_at\tdialog\tescalated_at\treset_at\tdrop_at\tepic\tmerged_at\tstory_merged\tfindings_declined\tfindings_fixed_by\tfindings_declined_by\tpr_created_at\tstart_to_pr_min\tpr_to_merge_min\tmain_merges\tsubagent_cost_usd\tsubagent_cost_by_model\tsubagent_tokens\tbuilding_min\tci_min\treview_wait_min\tfixing_min\tmerge_wait_min\trework\theld_min\tready_wait_min\tgreen_to_review_min"
+const joinHeader = "date\tslug\tkind\trisk\trole\tmodel\teffort\tcost_usd\ttokens\ttells_findings\ttells_nudge\ttells_resume\tcloses\tfindings_fixed\tpr\tpr_state\tattempts\tstarted\ttokens_input\ttokens_cache_write\ttokens_cache_read\ttokens_output\tclose_cause\tescalate_at\tdialog_at\tdialog\tescalated_at\treset_at\tdrop_at\tepic\tmerged_at\tstory_merged\tfindings_declined\tfindings_fixed_by\tfindings_declined_by\tpr_created_at\tstart_to_pr_min\tpr_to_merge_min\tmain_merges\tsubagent_cost_usd\tsubagent_cost_by_model\tsubagent_tokens\tbuilding_min\tci_min\treview_wait_min\tfixing_min\tmerge_wait_min\trework\theld_min\tready_wait_min\tgreen_to_review_min\treview_wait_spans"
 
 // The PRs the cases name.
 const (
@@ -83,13 +83,14 @@ var (
 )
 
 // joinCases are the cases; each want is what outcomes_join.py printed over its inputs, the PR shows
-// the run.
+// the run. The last column, review_wait_spans, came after the port: no Python printed it, and its
+// values were checked by hand.
 var joinCases = []joinCase{
 	{
 		// Only a line of six fields is meta: s2's line has seven and s3's five, so both rows have no
 		// kind, risk, epic or story_merged, and pr_of finds no PR for them.
 		name:    "meta lines of six fields",
-		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\tlow\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\t\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t", "2026-11-02\ts2\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t", "2026-11-02\ts3\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t"),
+		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\tlow\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\t\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t", "2026-11-02\ts2\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t", "2026-11-02\ts3\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t"),
 		meta:    joinLines("s1\tcode\tlow\t"+openPR+"\te1\t1", "s2\tdocs\thigh\t"+openPR+"\te2\t1\textra", "s3\tchore\t\t"+openPR+"\te3"),
 		rows: joinLines(joinRow("2026-11-02", "s1", "1", "-", "2026-11-02T10:00:00Z", ""),
 			joinRow("2026-11-02", "s2", "1", "-", "2026-11-02T10:00:00Z", ""),
@@ -99,7 +100,7 @@ var joinCases = []joinCase{
 		// A row of 28 or 30 columns, or a short one, is skipped with a line that quotes its first 80
 		// characters; the row of 29 still prints.
 		name:    "the width check",
-		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\tlow\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\t\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t"),
+		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\tlow\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\t\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t"),
 		wantErr: joinLines("outcomes: skipped a row of 28 columns, not 29: '2026-11-02\\ts1\\tcode\\topus\\thigh\\t0.10\\t100\\t1\\t0\\t0\\t0\\t1\\t-\\t2026-11-02T10:00:00Z\\t1\\t2\\t3\\t4\\t\\t'", "outcomes: skipped a row of 30 columns, not 29: '2026-11-02\\ts1\\tcode\\topus\\thigh\\t0.10\\t100\\t1\\t0\\t0\\t0\\t1\\t-\\t2026-11-02T10:00:00Z\\t1\\t2\\t3\\t4\\t\\t'", "outcomes: skipped a row of 2 columns, not 29: '2026-11-03\\tit\\'s a \"cwd\" é'"),
 		meta:    joinLines("s1\tcode\tlow\t" + openPR + "\te1\t1"),
 		rows: joinLines(joinRow("2026-11-02", "s1", "1", "-", "2026-11-02T10:00:00Z", ""),
@@ -111,7 +112,7 @@ var joinCases = []joinCase{
 		// A finding goes to the latest build on its PR that started on or before its day: none before
 		// both, the first between them, the second on its own day and after; o/r#1 is the same PR.
 		name:    "each finding to the latest build on its PR",
-		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t1\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\tcodex:1\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t", "2026-11-05\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t2\thttps://github.com/o/r/pull/1\tOPEN\t2\t2026-11-05T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t1\tcode-review:1 codex:1\tfallback:1\t2026-11-02T12:00:00Z\t\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t", "2026-11-01\ts2\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-01T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t"),
+		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t1\thttps://github.com/o/r/pull/1\tOPEN\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t0\tcodex:1\t\t2026-11-02T12:00:00Z\t120\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t", "2026-11-05\ts1\tcode\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t2\thttps://github.com/o/r/pull/1\tOPEN\t2\t2026-11-05T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t\tfalse\t1\tcode-review:1 codex:1\tfallback:1\t2026-11-02T12:00:00Z\t\t\t0\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t", "2026-11-01\ts2\t\t\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\t\t\t1\t2026-11-01T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\t\t\t\t0\t\t\t\t\t\t\t0.00\t\t0\t\t\t\t\t\t\t\t\t\t"),
 		meta:    joinLines("s1\tcode\t\t" + openPR + "\te1\t1"),
 		rows: joinLines(joinRow("2026-11-02", "s1", "1", joinPR1, "2026-11-02T10:00:00Z", ""),
 			joinRow("2026-11-05", "s1", "2", joinPR1, "2026-11-05T10:00:00Z", ""),
@@ -125,9 +126,10 @@ var joinCases = []joinCase{
 	{
 		// A merged build: its merged_at, the minutes to the PR and to the merge, its phases, rework 0
 		// once its ReworkDays passed with no fix, held and ready_wait from the conduct and unblock
-		// lines, and green_to_review to the review round after its green.
+		// lines, green_to_review to the review round after its green, and review_wait_spans: the PR's
+		// creation to the CI run, the run to the tell, and the fix's commit to the review.
 		name:    "the header and a merged row",
-		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\thigh\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tMERGED\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t2026-11-02T15:00:00Z\ttrue\t0\t\t\t2026-11-02T12:00:00Z\t120\t180\t1\t0.00\t\t0\t120\t30\t60\t30\t60\t0\t30\t30\t5"),
+		wantOut: joinLines(joinHeader, "2026-11-02\ts1\tcode\thigh\tcode\topus\thigh\t0.10\t100\t1\t0\t0\t0\t0\thttps://github.com/o/r/pull/1\tMERGED\t1\t2026-11-02T10:00:00Z\t1\t2\t3\t4\t\t\t\t\t\t\t\te1\t2026-11-02T15:00:00Z\ttrue\t0\t\t\t2026-11-02T12:00:00Z\t120\t180\t1\t0.00\t\t0\t120\t30\t60\t30\t60\t0\t30\t30\t5\t120-125;155-180;210-240"),
 		meta:    joinLines("s1\tcode\thigh\t" + mergedPR + "\te1\t1"),
 		rows: joinLines(joinRow("2026-11-02", "s1", "1", joinPR1, "2026-11-02T10:00:00Z",
 			"tell:findings=2026-11-02T13:00:00Z review=2026-11-02T14:00:00Z")),

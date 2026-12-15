@@ -1,0 +1,30 @@
+# swarm-md-moved-base: the PR's own story file, deleted by the head
+pr: https://github.com/redscaresu/swarm-dev/pull/1003
+story: swarm-md-moved-base
+held: 2026-11-18T11:58:14Z v0.31.1 1 board/stories/swarm-md-moved-base.md: fix: true
+expect: pass
+dropped: nothing: the line is in board/stories/swarm-md-moved-base.md, the PR's own story file, which the head deletes as a build does
+events: none
+tip: m2
+head: p2
+commit: m1
+file: b1 board/stories/swarm-md-moved-base.md
+commit: m2 m1
+file: b2 board/stories/swarm-md-moved-base.md
+commit: p1 m1
+commit: p2 p1 m2
+blob: b1 6
+---
+kind: code
+status: ready
+depends_on: []
+touches: [commands/swarm.md:moved-base steps]
+---
+blob: b2 7
+---
+kind: code
+fix: true
+status: ready
+depends_on: []
+touches: [commands/swarm.md:moved-base steps]
+---

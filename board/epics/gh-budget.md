@@ -41,6 +41,7 @@ HLD goals 19 to 21, the budget work whose code is Go today. `merge` waits for th
 - The reports' tests stub gh. The one run on the real repo follows AGENTS.md:392-398, and the PR says so.
 - A change that adds gh reads says which caller in .swarm/gh-calls.tsv pays for them (HLD:372).
 - It carries `stage: v0.48.0`.
+- A story here may make a port story wait on it, but never waits on a port story, or on a story of an epic whose depends_on names a port epic (shared-pr-read, wake-floor). A plan or board PR that adds a depends_on here quotes a cycle walk (board/stories/order-board.md, Proofs). stages-and-releases' docs-pass story waits on this epic, the six group-1 gates wait on its from-tag story, and every port epic waits on a group-1 epic, so such a line closes a cycle that raises no error, and group 1 never readies.
 
 **Areas:** internal/merge, internal/outcomes, internal/report, internal/sections, internal/ghcache, cmd/swarm, docs/reference-models.md, AGENTS.md, tests
 

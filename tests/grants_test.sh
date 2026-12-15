@@ -545,6 +545,22 @@ echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.18"
 echo '[{"filename":"bin/x.sh"},{"filename":".claude/swarm/brief.md"}]' > "${FX}/repos_o_r_pulls_18_files_per_page=100"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.19"
 echo '[{"filename":"bin/x.sh"}]' > "${FX}/repos_o_r_pulls_19_files_per_page=100"
+# Story o-state (under A) is in sibling repo sib, with no prs: in its front matter. swarm.sh review
+# writes its PR #23 to its state file alone, and grants finds it there. With that state file's prs:
+# line gone, no story lists #23: none.
+mkdir -p "${ROOT}/sib"; git -C "${ROOT}/sib" init -q; git -C "${ROOT}/sib" remote add origin https://github.com/o/sib.git
+item "${OB}/stories/o-state.md" "status: in-progress" "epic: child" "repo: sib"
+echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.23"
+echo '[{"filename":"bin/x.sh"}]' > "${FX}/repos_o_sib_pulls_23_files_per_page=100"
+O_STATE="${O}/.swarm/board-state/stories/o-state"
+rc=0; (cd "${O}" && env -u SWARM_PROJECT -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" \
+  bash "${SWARM}" review o-state https://github.com/o/sib/pull/23 > "${ROOT}/out" 2>&1) || rc=$?
+if [[ ${rc} -eq 0 ]] && grep -qx 'prs: https://github.com/o/sib/pull/23' "${O_STATE}" && ! grep -q '^prs:' "${OB}/stories/o-state.md"; then
+  echo "ok   outside-board-review-writes-prs-to-state-file"
+else echo "FAIL outside-board-review-writes-prs-to-state-file (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
+PROJ="${O}" expect outside-board-state-file-prs https://github.com/o/sib/pull/23 "$(printf '%s\nmerge\nstories' "${OB}/hld/2026-01-01-a.md")"
+sed -i.bak '/^prs[:@]/d' "${O_STATE}"; rm -f "${O_STATE}.bak"
+PROJ="${O}" expect outside-board-state-file-prs-gone-none https://github.com/o/sib/pull/23 none
 PROJ="${O}" expect outside-board-story-pr-touching-swarm-dir-none https://github.com/o/r/pull/18 none
 PROJ="${O}" expect outside-board-story-pr https://github.com/o/r/pull/19 "$(printf '%s\nmerge\nstories' "${OB}/hld/2026-01-01-a.md")"
 

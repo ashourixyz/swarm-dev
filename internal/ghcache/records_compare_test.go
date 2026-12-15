@@ -102,7 +102,7 @@ func pullJSON(state, mergedAt, updated, branch string) string {
 
 // commitsJSON is gh's slurped pages of one commit, with members commits drops.
 func commitsJSON(sha string) string {
-	return `[[{"sha": "` + sha + `", "url": "u", "commit": {"message": "m ` + sha + `\nbody", "author": {"name": "x"}}, "parents": []}]]`
+	return `[[{"sha": "` + sha + `", "url": "u", "commit": {"message": "m ` + sha + `\nbody", "author": {"name": "x"}, "committer": {"name": "y", "date": "2026-11-02T15:00:00Z"}}, "parents": []}]]`
 }
 
 // runsJSON is gh run list's answer: one run on sha with status.
@@ -217,10 +217,14 @@ var recordsCases = []recordsCase{
 		{pullArgs("21"), `{"state": "closed", "merged_at": "x", "head": {"ref": "a"}, "base": [1]}`},
 		{commitsArgs("22"), `[[{"sha": "a", "commit": {"message": "m"}}, {"sha": "b", "commit": "msg"}]]`},
 		{commitsArgs("23"), `[[{"sha": "a", "commit": [1]}]]`},
+		{commitsArgs("24"), `[[{"sha": "a", "commit": {"message": "m", "committer": "c"}}]]`},
+		{commitsArgs("25"), `[[{"sha": "a", "commit": {"message": "m", "committer": {"date": 5}}}, {"sha": "b", "commit": {"message": "m", "committer": {}}}]]`},
 	}, Ops: [][]string{
 		op("pull", "o/r", "20"), op("pull", "o/r", "21"),
 		op("commits", "o/r", "22", `{"state": "closed", "updated_at": "u"}`),
 		op("commits", "o/r", "23", `{"state": "closed"}`),
+		op("commits", "o/r", "24", `{"state": "closed"}`),
+		op("commits", "o/r", "25", `{"state": "closed"}`),
 		op("files", "o--r"),
 	}},
 	{Name: "as-of", Ops: [][]string{

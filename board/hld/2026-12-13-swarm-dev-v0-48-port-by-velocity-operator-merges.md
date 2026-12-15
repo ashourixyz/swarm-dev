@@ -522,6 +522,17 @@ The user's part:
 - Set `wake_action_floor` in this board's config if the wider hold is wanted here. It is `off` today, so it changes nothing until set.
 - Run the three commands `swarm.sh stable` prints, when stable moves.
 
+## User decisions
+
+Decisions the user gave the lead ahead of time, so a lead on any machine reads them here rather than from one session's memory.
+
+2026-12-15, the user away when v0.48.0 lands:
+
+- The lead runs the v0.48.0 retro alone: it writes and lands `board/retros/v0.48.0.md`, decides each recurring finding (file it, or log why not), and says in the file that the user was not there.
+- The lead cuts v0.48.0 with `swarm.sh merge --release --upgrade`, moving this machine's running agents onto it.
+- Stable does not move at v0.48.0. It stays where it is until stage 3's exit, as § Rollout says, and the user turns the `locked` ruleset off and on then.
+- order-board: patch 1 waits as the plan has it (its step 3); both readings in its step 6 are agreed; the 18-deep chain in its step 8 is accepted. The lead merges its PR with `swarm.sh merge --board` once its cycle and order proofs pass, its codex review is clean and CI is green.
+
 ## Open questions
 
 The user answered the design's questions on 2026-12-13. These are for the plan, each with who answers it and when.

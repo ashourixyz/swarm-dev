@@ -4,7 +4,7 @@ status: blocked
 epic: port-conduct
 risk: high
 port: true
-depends_on: [panes-runner-methods, readers-exit, port-story]
+depends_on: [panes-runner-methods, readers-exit, port-story, port-merge]
 needs: panes-runner-methods: AgentRunner.Processes.; the epics this one waits on (readers-exit, port-story): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/iface/procs.go, internal/adapter/herdr/signal.go, internal/adapter/herdr/signal_test.go, internal/codexreview/stop.go, internal/codexreview/stop_test.go]
 estimate_lines: 260

@@ -1,7 +1,7 @@
 ---
 status: active
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [loop-exit]
+depends_on: [loop-exit, reread-port-frame]
 ---
 
 # What runs around every command is Go: the project lookup, the settings, the shim on PATH, the workspace label, the dispatch, the usage text and the outcome line

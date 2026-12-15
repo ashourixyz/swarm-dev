@@ -1,7 +1,8 @@
 ---
 status: active
+group: 4
 hld: 2026-11-18-swarm-dev-v0-32-go-rewrite
-depends_on: [readers-exit, port-agent-starts]
+depends_on: [readers-exit, port-agent-starts, reread-port-story]
 ---
 
 # Building a story is Go: the story command, the builder's brief and the rules its text is made of

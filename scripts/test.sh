@@ -4,7 +4,7 @@
 # own. Each file has a TMPDIR of its own, stdin from /dev/null and its output in a log: a "run" line as
 # it starts, ok or FAIL with its seconds as it ends, and once a phase is over, the log of each file in
 # it that failed. A file passes only on its job's ok result. Under a cap in ~/.swarm/test-cap (below)
-# a run may first wait for a slot. Before any file runs, it builds ./cmd/swarm once and hands it to
+# a run may first wait for a slot, and for the load per core to drop under max_load. Before any file runs, it builds ./cmd/swarm once and hands it to
 # every test in SWARMDEV_BIN (The binary, below), then asks it whether this machine starts processes too
 # slowly for a local run, and may run the files in docker or with a longer timeout (The slow-machine
 # check, below). Exits 1 when any file failed, or when xargs stopped
@@ -63,9 +63,11 @@ stop_group() {
 # PYTHONDONTWRITEBYTECODE=1 for every file, and a python3 first on PATH that adds -B (The python3,
 # below): a python3 a test runs writes no __pycache__ into the checkout, where another test's cp of
 # the checkout could meet its half-written .pyc.<pid> file.
-# The two settings of the slow-machine check (below), read before the unset drops them.
-slow_check=on
+# The two settings of the slow-machine check (below), read before the unset drops them, and whether
+# this run is inside make test-docker's container, where the load gate (below) holds nothing.
+slow_check=on in_docker=""
 [[ -z "${SWARM_IN_DOCKER:-}" && "${SWARM_SLOW_CHECK:-}" != off ]] || slow_check=off
+[[ -z "${SWARM_IN_DOCKER:-}" ]] || in_docker=1
 for v in $(compgen -e); do case ${v} in SWARM_SLEEP_SCALE) ;; SWARM_*) unset "${v}" ;; esac; done
 export SWARM_SLEEP_SCALE="${SWARM_SLEEP_SCALE:-0.01}"
 export PYTHONDONTWRITEBYTECODE=1
@@ -261,6 +263,18 @@ trap 'exit 141' PIPE   # untrapped, bash runs the EXIT trap with the last comman
 # stops the run; so does a take with no perl to run, or no ps to read start times with. A take that keeps failing with a slot free says
 # once what fails, then keeps trying. A nested run takes no slot: a test that runs make test would
 # wait on the run it is part of. cleanup frees the slot.
+# The load gate: under a cap, a run also waits while the load per core is over max_load in its
+# checkout's .claude/swarm/config, and checks it on every pass of the wait, before each take, so a
+# slot that frees while the load is high stays free. It prints the load and max_load each time either
+# changes, and has no time limit either. The load is the 1-minute load average from uptime over
+# getconf's online CPUs, as log_run reads them; internal/loadhold also counts recent build starts,
+# which this runner, started before the binary is built, cannot read. The config is read with a plain
+# parse on every pass, its last max_load line winning, as swarm.sh's load_config reads it, and never
+# through swarm.sh. No line, or off, gates nothing; a value that is no positive number gates nothing,
+# and the run says so once; so does a load or CPU count it cannot read. With no cap, and for a nested
+# run, there is no slot to wait for, and a run inside make test-docker's container (SWARM_IN_DOCKER)
+# skips the gate: the load holds none of them. The seconds the load held a run are left out of its
+# test-waits.tsv line, so swarm.sh optimise's test cap finding reads the wait for a slot alone.
 cap_file="${HOME:-}/.swarm/test-cap" slots="${HOME:-}/.swarm/test-slots" cap="" held=0 holders=""
 CAP_POLL=1   # seconds between looks at the slots while every one is held
 CAP_STUCK=5  # passes in a row that fail with a slot free before the run says what fails
@@ -321,6 +335,44 @@ take_slot() {
 # rename_dir <dir> <slot> — rename(2), which takes <slot>'s place only while it is gone or empty
 # (mv would move <dir> into a <slot> that is there); take_err holds what failed, if it did.
 rename_dir() { take_err="$(perl -e 'rename($ARGV[0], $ARGV[1]) or die "$!\n"' "$1" "$2" 2>&1)"; }
+load_cfg="" load_said="" load_bad="" load_blind=""
+# max_load_now — set max_load to the value of the last max_load line in load_cfg, and max_load_line to
+# 1 when it has one, else both empty.
+max_load_now() {
+  local line
+  max_load="" max_load_line=""
+  [[ -n "${load_cfg}" && -f "${load_cfg}" ]] || return 0
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    line="${line%%#*}"
+    [[ "${line}" =~ ^[[:space:]]*max_load[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$ ]] || continue
+    max_load="${BASH_REMATCH[1]}" max_load_line=1
+  done < "${load_cfg}" 2>/dev/null
+}
+# load_holds — 0 when the load per core is over max_load, printing the load and max_load when either
+# changed since the last line; else 1. A max_load that is no positive number, or a load or CPU count
+# it cannot read, holds nothing, and each says so once.
+load_holds() {
+  local up cpus load per
+  [[ -z "${in_docker}" ]] || return 1
+  max_load_now
+  [[ -n "${max_load_line}" && "${max_load}" != off ]] || { load_said=""; return 1; }
+  if ! [[ "${max_load}" =~ ^[0-9]+(\.[0-9]+)?$ && "${max_load}" == *[1-9]* ]]; then
+    [[ -n "${load_bad}" ]] || echo "test.sh: max_load in ${load_cfg} is '${max_load}', not off or a positive number, so the load holds no run" >&2
+    load_bad=1 load_said=""
+    return 1
+  fi
+  up="$(LC_ALL=C uptime 2>/dev/null)" cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" load=""
+  [[ ! "${up}" =~ load\ averages?:\ *([0-9]+(\.[0-9]+)?) ]] || load="${BASH_REMATCH[1]}"
+  if [[ -z "${load}" || ! "${cpus}" =~ ^[1-9][0-9]*$ ]]; then
+    [[ -n "${load_blind}" ]] || echo "test.sh: cannot read the load (uptime) or the CPU count (getconf _NPROCESSORS_ONLN), so the load holds no run while it cannot" >&2
+    load_blind=1 load_said=""
+    return 1
+  fi
+  per="$(awk -v l="${load}" -v n="${cpus}" -v m="${max_load}" 'BEGIN { printf "%.2f", l / n; exit !(l / n > m) }')" || { load_said=""; return 1; }
+  [[ "${per}|${max_load}" == "${load_said}" ]] || echo "test.sh: waiting for the load to drop before taking a slot: the load per core is ${per} (${load} over ${cpus} CPUs), over max_load ${max_load} in ${load_cfg}. The wait has no time limit; to stop it, lower the load or set max_load = off there." >&2
+  load_said="${per}|${max_load}"
+  return 0
+}
 if [[ -z "${nested}" && -n "${HOME:-}" ]] && [[ -e "${cap_file}" || -L "${cap_file}" ]]; then
   if ! [[ -f "${cap_file}" && -r "${cap_file}" ]] || ! cap="$(cat "${cap_file}" 2>/dev/null)"; then
     echo "test.sh: cannot read ${cap_file}, which must be a file holding a whole number of runs; fix it or remove it" >&2
@@ -344,8 +396,17 @@ if [[ "${cap:-0}" -gt 0 ]]; then
   # A pass that fails with fewer than cap slots held most often lost a race to a run taking or
   # freeing one, and the next pass looks again. CAP_STUCK of them in a row are more likely a slot that
   # will not take: the run says once what fails, and keeps trying, as a race is still possible.
-  said="" short=0 wait_t0=${SECONDS}
-  until take_slot; do
+  # Each pass checks the load first (the load gate, above), and takes a slot only when the load does
+  # not hold the run; load_said is set only after a pass the load held, whose seconds go to load_s.
+  load_cfg="$(git rev-parse --show-toplevel 2>/dev/null)" && load_cfg+="/.claude/swarm/config" || load_cfg=""
+  said="" short=0 wait_t0=${SECONDS} load_s=0
+  until { pass_t0=${SECONDS}; ! load_holds; } && take_slot; do
+    if [[ -n "${load_said}" ]]; then
+      said="" short=0
+      sleep "${CAP_POLL}"
+      load_s=$((load_s + SECONDS - pass_t0))
+      continue
+    fi
     if ((held == cap)); then
       short=0
       [[ "${holders}" == "${said}" ]] || echo "test.sh: waiting for a slot, as ${cap_file} allows ${cap} run(s) at once: ${holders}. A slot frees when its run ends; the wait has no time limit, so to free one by hand, rm -r it." >&2
@@ -356,10 +417,11 @@ if [[ "${cap:-0}" -gt 0 ]]; then
     sleep "${CAP_POLL}"
   done
   # The wait, for swarm.sh optimise's test cap finding: a line in the test-waits.tsv beside the runs
-  # log, when the run took its slot (UTC), the seconds it waited, the cap, the branch and its PID. A
-  # run with no runs log writes none, and a write that fails is skipped.
+  # log, when the run took its slot (UTC), the seconds it waited for a slot (the seconds the load held
+  # it left out), the cap, the branch and its PID. A run with no runs log writes none, and a write that
+  # fails is skipped.
   [[ -z "${runs_log}" ]] || { mkdir -p "$(dirname "${runs_log}")" && printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "$((SECONDS - wait_t0))" "${cap}" "${branch}" "$$" >> "$(dirname "${runs_log}")/test-waits.tsv"; } 2>/dev/null || true
+    "$((SECONDS - wait_t0 - load_s))" "${cap}" "${branch}" "$$" >> "$(dirname "${runs_log}")/test-waits.tsv"; } 2>/dev/null || true
 fi
 
 t_start=${SECONDS} t_iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

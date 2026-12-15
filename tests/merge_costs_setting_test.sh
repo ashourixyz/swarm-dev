@@ -6,8 +6,10 @@
 # parent and for --board, both a costs: money story's PR and a board PR that changes a costs: line. On
 # lifts only that hold: a story it cannot read, a costs walk that fails and a protected path still hold the PR, and under
 # merge = human, an HLD granting merge, the story's PR and the board PR are still held. With it on,
-# status tags no costs: money PR as the user's, and the conductor's brief says merge merges it. On
-# merge_fixture.sh, as merge_protected_setting_test.sh is.
+# status tags no costs: money PR as the user's, and the conductor's brief says merge merges it. From a
+# review agent's pane, a passed review's hand-off (_pr-ready, review --head, merge --head) merges a costs:
+# money PR once with it on, and with it off merge holds it. On merge_fixture.sh, as
+# merge_protected_setting_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -176,5 +178,61 @@ for cfg in "merge_costs = on" "merge_costs = off"; do
   fi
 done
 rm -f "${ROOT}/agents.fail"; rm -rf "${P}/docs/epics"
+
+# --- From review-s's pane, under merge = agent: a passed review's hand-off, in the order review_handoff's
+# brief (bin/lib/build.sh) gives it. Story s has costs: money and is not yet in review; its PR is a green
+# draft at ${H1}. The agent writes a pass of ${H1} to .swarm/reviews/s.md, runs _pr-ready, then review
+# --head and merge --head. With merge_costs = on the PR merges once, at ${H1}; with it off, merge holds it.
+# Every other case here starts at merge, outside herdr.
+cp "${ROOT}/bin/gh" "${ROOT}/merge-gh"
+# gh answers _pr-ready's read of the PR's review threads with none, at the PR's head (${FX}/head), and
+# hands every other call to merge_fixture.sh's gh.
+printf '#!/usr/bin/env bash\nFX="%s"; LOG="%s"; NEXT="%s"\n' "${FX}" "${ROOT}/gh.log" "${ROOT}/merge-gh" > "${ROOT}/bin/gh"
+cat >> "${ROOT}/bin/gh" <<'STUB'
+case "$*" in
+  *reviewThreads*) echo "$*" >> "${LOG}"; IFS= read -r h < "${FX}/head"
+                   printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${h}" ;;
+  *) exec "${NEXT}" "$@" ;;
+esac
+STUB
+chmod +x "${ROOT}/bin/gh"
+# handoff [config line]... — fresh, with story s building and costs: money, its PR a draft at ${H1}, and
+# pane w:r review-s's: its tab record, herdr's agent in it and the agents.tsv line with role review, as
+# merge_rules_who_test.sh's reviewer sets them. Then the agent's three steps, each one's exit and output
+# kept: ready_rc and ready_out, review_rc, review_out and reviewed (in_review's answer before merge,
+# whose reconcile finishes s), then merge's rc and ${ROOT}/out.
+handoff() {
+  fresh "$@"; item s "status: building" "costs: money"; echo true > "${FX}/draft"
+  printf 'w:r review-s\n' > "${P}/.swarm/state/r"
+  printf 'conduct-e w:c\nt w:b\nreview-s w:r\n' > "${ROOT}/agents"
+  printf '2026-10-26\treview\treview-s\tclaude\tsonnet\thigh\t-\n' > "${P}/.swarm/agents.tsv"
+  mkdir -p "${P}/.swarm/reviews"; printf 'head: %s\n\n## Findings\n\nNone.\n' "${H1}" > "${P}/.swarm/reviews/s.md"
+  ready_rc=0; ready_out="$(in_pane _pr-ready s "${URL}")" || ready_rc=$?
+  review_rc=0; review_out="$(in_pane review s --head "${H1}" "${URL}")" || review_rc=$?
+  reviewed=no; if in_review; then reviewed=yes; fi
+  merge HERDR_ENV=1 HERDR_PANE_ID=w:r --head "${H1}" "${URL}"
+}
+# in_pane <command>... — swarm.sh in the project from pane w:r, its output and errors on stdout.
+in_pane() { (cd "${P}" && env -u SWARM_PROJECT -u SWARM_AGENT HERDR_ENV=1 HERDR_PANE_ID=w:r PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
+# in_review — story s's state file says status: review and prs: ${URL}.
+in_review() { grep -qx 'status: review' "${P}/.swarm/board-state/stories/s" && grep -qxF "prs: ${URL}" "${P}/.swarm/board-state/stories/s"; }
+for cfg in "merge_costs = on" "merge_costs = off"; do
+  handoff "${cfg}"; c="review-s's pane, ${cfg}"
+  is "${c}: _pr-ready exits 0, marking the draft ready at ${H1}" \
+    "0|marked ready for review: ${URL} at ${H1}, a draft until s's review passed on ${H1:0:7}" "${ready_rc}|${ready_out}"
+  is "${c}: gh pr ready ran once, and the PR is no draft" "1|false" "$(grep -c '^pr ready' "${ROOT}/gh.log")|$(cat "${FX}/draft")"
+  is "${c}: review exits 0" "0|review: s ${URL}" "${review_rc}|$(tail -1 <<< "${review_out}")"
+  is "${c}: review puts s in review on ${URL}" yes "${reviewed}"
+  check "${c}: events.tsv has review's pass of s" logged '^review-finished s ok'
+  if [[ "${cfg}" == *on ]]; then
+    is "${c}: merge exits 0" 0 "${rc}"
+    is "${c}: gh pr merge ran once, at ${H1}" "1|1" "$(merges)|$(grep -c "^pr merge .*--match-head-commit ${H1}" "${ROOT}/gh.log")"
+    check "${c}: merge says ${LIFTED}" said "${LIFTED}"
+  else
+    refused "${c}: merge" "held: s costs money; the user merges it"
+    is "${c}: the held line carries hold=money" hold=money "$(hold_field)"
+  fi
+done
+cp "${ROOT}/merge-gh" "${ROOT}/bin/gh"
 
 finish "merge costs setting"

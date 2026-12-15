@@ -24,6 +24,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/next"
+	"github.com/redscaresu/swarm-dev/internal/noagent"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
@@ -634,8 +636,9 @@ func (w *nextWire) flush() {
 }
 
 // nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then Report's
-// step and lines, under the report's deadline, and exits 0. A step that fails stops next with one line
-// and exit 1, as errexit stopped next_step. With an argument it exits exitUsage.
+// step and lines, under the report's deadline, then the no-wait: line when it holds (next_nowait.go),
+// and exits 0. A step that fails stops next with one line and exit 1, as errexit stopped next_step.
+// With an argument it exits exitUsage.
 func nextCmd(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, "next takes no argument, and was given "+strconv.Itoa(len(c.args))+": "+strconv.Quote(strings.Join(c.args, " ")))
@@ -653,6 +656,7 @@ func nextCmd(c *call) int {
 	if err != nil {
 		return c.die(1, "next: the step could not be worked out: "+err.Error())
 	}
+	w.nowait()
 	return 0
 }
 
@@ -1055,14 +1059,24 @@ func (w *nextWire) hldsDue() ([]next.StepHLD, error) {
 	return out, nil
 }
 
+// nextPatchBatchKey is the setting the release arm's patch rule reads: how many other fixes name a
+// patch on their own.
+const nextPatchBatchKey = "patch_batch"
+
 // release is next_step's release arm (next.Release) over the release reads, with board_excludes'
 // lines from the step kind and the patch gate's cache in bash's GH_CACHE, as release_reader hands it.
+// The patch rule's batch is the patch_batch setting, which swarm.sh's load_config has checked is a
+// whole number from 1; a value the binary cannot read is the default, 1.
 func (w *nextWire) release() ([]string, string, error) {
 	s, err := w.redReads()
 	if err != nil {
 		return nil, "", err
 	}
-	st := next.Release(w.releaseDeps(s.Excludes))
+	batch, err := strconv.Atoi(w.c.frame.setting(nextPatchBatchKey))
+	if err != nil {
+		batch = 1
+	}
+	st := next.Release(w.releaseDeps(s.Excludes), batch)
 	return st.Lines, st.Held, nil
 }
 
@@ -1159,8 +1173,16 @@ func (w *nextWire) reviewStories() ([]string, error) {
 const nextNoEpic = "-"
 
 // queued is next_queued: inside herdr, each working conductor's (running, with no report) queued_lines,
-// each line ending in (<conductor>), read in one bash start as conductors_queued read them.
+// each line ending in (<conductor>), read in one bash start as conductors_queued read them, then
+// greenNoReview's lines. A queued read that fails is counted as a failed read, and one the deadline cut
+// is named on the skipped line, so a cut never reads as no PR waiting.
 func (w *nextWire) queued() []string {
+	out := w.conductorsQueued()
+	return append(out, w.greenNoReview(out)...)
+}
+
+// conductorsQueued is the working conductors' queued: lines, each ending in (<conductor>).
+func (w *nextWire) conductorsQueued() []string {
 	if !w.herdrEnv {
 		return nil
 	}
@@ -1175,6 +1197,7 @@ func (w *nextWire) queued() []string {
 	}
 	got, err := nextArmsQueuedRead(w.reads, cs)
 	if err != nil {
+		w.readFailed(nextArmsQueuedKind, err)
 		return nil
 	}
 	var out []string
@@ -1185,6 +1208,35 @@ func (w *nextWire) queued() []string {
 	}
 	return out
 }
+
+// greenNoReview is, inside herdr, the green no-review: lines of the step's no-agent read (noagent's
+// green case: a green PR whose head has waited queue_minutes with no review and no review agent), less
+// those whose story and head a queued: line already names. They come from wait --lead's last heads
+// pass, not a gh read of next's, so a queued read cut at the deadline, or no conductor running, hides
+// no green PR that pass saw.
+func (w *nextWire) greenNoReview(queued []string) []string {
+	if !w.herdrEnv {
+		return nil
+	}
+	lines, _ := w.noAgent()
+	var out []string
+	for _, l := range lines {
+		slug, head, ok := noagent.GreenLine(l)
+		if !ok || slices.ContainsFunc(queued, func(q string) bool {
+			return strings.Contains(q, nextQueuedBranch+slug+" ") && strings.Contains(q, nextQueuedHead+head)
+		}) {
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// The words of a queued: line that name its PR's branch and head.
+const (
+	nextQueuedBranch = " story/"
+	nextQueuedHead   = " with no review on "
+)
 
 // holdLines is lead_hold_lines: the _hold --list entry's lines, run in-process. A read that failed is
 // a warning on stderr, and no line.

@@ -4,6 +4,7 @@
 // It also says whether a pid runs, for a lock's holder.
 // The programs it runs are python3 --version, for doctor's check of the Python bin/lib needs, and
 // uptime and getconf, for story --strict's check of the machine's load.
+// It also runs bash on the plugin's scripts/build.sh --list, the release contract (stable_store.go).
 package store
 
 import (
