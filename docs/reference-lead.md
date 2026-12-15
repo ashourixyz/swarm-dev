@@ -1166,12 +1166,16 @@ The rule is in [reference-merging.md § Releases](reference-merging.md#releases)
 **`status` names each agent still on an older plugin.**
 herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
 Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
-An agent's version is the one on the last line written from its pane.
+An agent's version is the one on the last line `swarm.sh` wrote from its pane.
 A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
+A line a hook wrote from the pane does not count either: the merge guard's `incident` (target `-`, outcome `merge-blocked:` or `guard-blocked:`) and the Stop hook's `lead-stop`.
+With two swarm-dev installs enabled, the other install's hooks write those lines with their own version.
 For each agent herdr lists in a pane this project opened, whose version is lower than the installed one (`swarm.sh version`), `status` prints one line under its Agents rows, sorted by agent name: `old version: <agent> on <v> (installed <installed>), exit: swarm.sh upgrade`.
-An agent with no line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
+An agent with no `swarm.sh` line from its pane is left out, and so is one whose version is not a dotted run of numbers: its version is not guessed.
 A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does not move it.
 So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
+When an agent's last hook line is on another version than its last `swarm.sh` line, `status` prints one line for each such pair of versions after the old version lines: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be enabled (claude plugin list)`.
+It suggests no upgrade, which cannot fix it.
 When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
 On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
 
