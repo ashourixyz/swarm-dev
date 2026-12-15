@@ -41,6 +41,13 @@ const (
 	bottleneckStopped  = "allowed" // a lead-stop outcome whose turn ended; "blocked" goes on working
 )
 
+// LeadPane also reads a lead-stop line's target: superseded in a session the lead file marks
+// superseded, which cmd/swarm/lead_stop.go writes.
+const (
+	bottleneckColTarget  = 2
+	bottleneckSuperseded = "superseded"
+)
+
 // bottleneckStarts are the commands whose ok line starts work for an agent: a builder (story, a
 // restart, or an escalate onto the next model), a review agent, a conductor, and a planning pass or
 // task agent (agent), which is the lead's hand-off.
@@ -80,8 +87,8 @@ type BottleneckInput struct {
 
 // event is one events.tsv line that Bottleneck reads.
 type event struct {
-	at                       time.Time
-	cmd, pane, outcome, role string // outcome is without its key=value tail
+	at                               time.Time
+	cmd, target, pane, outcome, role string // outcome is without its key=value tail
 }
 
 // herdrKeyStatus is herdr's agent status key: idleAgents counts the agents it reads idle or done.
@@ -101,12 +108,20 @@ type herdrAgent struct {
 
 // LeadPane is the lead's pane: the pane of the newest lead-stop line with role=lead in events, else
 // caller, the pane that ran next or status when no agent ran it. With lead_stop = off the hook writes
-// no lead-stop line, and the lead is the one that runs next. It is "" with neither.
+// no lead-stop line, and the lead is the one that runs next. It is "" with neither. A line whose
+// target is exactly superseded is a superseded session's, never the lead's: it is skipped, and when
+// the pane held is that line's pane, the pane goes back to caller, so the old lead's lines from before
+// the take-over do not hold it while the new lead's first turn runs.
 func LeadPane(events, caller string) string {
 	pane := caller
 	for _, e := range bottleneckEvents(events) {
-		if e.cmd == bottleneckLeadStop && e.role == bottleneckLeadRole {
+		if e.cmd != bottleneckLeadStop || e.role != bottleneckLeadRole {
+			continue
+		}
+		if e.target != bottleneckSuperseded {
 			pane = e.pane
+		} else if e.pane == pane {
+			pane = caller
 		}
 	}
 	return pane
@@ -242,7 +257,7 @@ func bottleneckEvents(text string) []event {
 		if err != nil {
 			continue
 		}
-		evs = append(evs, event{at: at, cmd: f[bottleneckColCmd], pane: f[bottleneckColPane],
+		evs = append(evs, event{at: at, cmd: f[bottleneckColCmd], target: f[bottleneckColTarget], pane: f[bottleneckColPane],
 			outcome: eventsoutcome.Outcome(f), role: eventsoutcome.Fields(f)[bottleneckRoleKey]})
 	}
 	return evs

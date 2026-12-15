@@ -182,3 +182,25 @@ func TestLeadSession(t *testing.T) {
 		t.Errorf("LeadSession(w:gone) = %q, want none", got)
 	}
 }
+
+// bnSuperseded is the superseded session's lead-stop line, logged from its pane w:old a minute ago.
+var bnSuperseded = bnEvent(1, "lead-stop", "superseded", "w:old", "allowed ~~ role=lead version=0.48.0")
+
+// TestLeadPaneSuperseded goes red if LeadPane takes a superseded session's lead-stop line as the
+// lead's (the first case and the Bottleneck one), or keeps the old lead's pane once its session is
+// superseded in place of handing it back to the caller (the second).
+func TestLeadPaneSuperseded(t *testing.T) {
+	bThenA := bnEvent(30, "lead-stop", "-", "w:lead", "allowed ~~ role=lead") + "\n" + bnSuperseded + "\n"
+	if got := LeadPane(bThenA, ""); got != "w:lead" {
+		t.Errorf("LeadPane(B's line, then A's superseded one) = %q, want B's w:lead", got)
+	}
+	aThenA := bnEvent(30, "lead-stop", "plan-epic", "w:old", "blocked ~~ role=lead") + "\n" + bnSuperseded + "\n"
+	if got := LeadPane(aThenA, "w:lead"); got != "w:lead" {
+		t.Errorf("LeadPane(A's blocked line, then A's superseded one, caller w:lead) = %q, want the caller's w:lead", got)
+	}
+	in := bnBusy()
+	in.Events += bnSuperseded + "\n"
+	if got := Bottleneck(in); got != bnLine {
+		t.Errorf("Bottleneck with a superseded line after the lead's:\n got %q\nwant %q", got, bnLine)
+	}
+}
