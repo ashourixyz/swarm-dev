@@ -290,6 +290,112 @@ func TestOpenKeepsARowGitCuts(t *testing.T) {
 	}
 }
 
+// If Open asks git log once per finding again, in place of one read of the stories' history, this goes
+// red with 50 runs: over findings.tsv's thousands of rows those runs held next past its deadline.
+func TestOpenReadsTheHistoryOnce(t *testing.T) {
+	openPinEnv(t)
+	var c openCase
+	for _, k := range openCases {
+		if k.git == openBranches {
+			c = k
+		}
+	}
+	const n = 50
+	c.findings = ""
+	for i := 0; i < n; i++ {
+		c.findings += row(fmt.Sprintf("2026-11-%02d", 10+i%10), "k", fmt.Sprintf("o/r#%d", i), fmt.Sprintf("finding %d", i), "declined", "codex", "deferred")
+	}
+	c.findings += row("2026-11-12", "k", "o/r#99", "late text", "declined", "codex", "deferred")
+	b := c.build(t, t.TempDir())
+	repo := &openRepo{Repo: git.Repo{}}
+	lines, err := Open(store.Files{}, repo, b.findings, b.board, c.since)
+	if err != nil || len(lines) != n {
+		t.Errorf("Open: %d rows, %v; want %d, the late text dropped", len(lines), err, n)
+	}
+	if repo.runs["log"] != 1 {
+		t.Errorf("%d git log runs over %d findings, want 1", repo.runs["log"], n+1)
+	}
+}
+
+// openPickaxeSteps are the commits TestOpenAgreesWithPickaxe makes, each on its own day. After the
+// first: a text moved to another file, a line that keeps its text edited, a second copy added on the
+// line that has one, a text added one unchanged line below another edit, a text added to a file git
+// reads as binary, and a file removed.
+var openPickaxeSteps = []struct {
+	day   string
+	files map[string]string // a file's new text, or "" to remove it
+}{
+	{"2026-11-01", map[string]string{"a.md": "moved text\nedited text here\ndoubled text\ngone text\n", "g.md": "removed file\n",
+		"c.md": "first line\nsame line\nthird line\n"}},
+	{"2026-11-12", map[string]string{"a.md": "edited text now\ndoubled text doubled text\ngone text\n", "b.md": "moved text\n",
+		"c.md": "first line changed\nsame line\njoined text\n", "d.md": "nul\x00binary text\n"}},
+	{"2026-11-14", map[string]string{"g.md": ""}},
+}
+
+// If Open's read of the history finds a commit that git log -S would not (an edit to a line that
+// keeps the text, a pass that sums a move across files), or misses one it would (a move between
+// files, a second copy on one line, a removed file, an edit past a context line that
+// diff.interHunkContext joins into the hunk before it, a binary file), or reads a commit as on a day it is not, this
+// goes red: each text's answer must be git's own -S answer, from each of four days.
+func TestOpenAgreesWithPickaxe(t *testing.T) {
+	openPinEnv(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", root)
+	config := filepath.Join(root, "gitconfig")
+	openWrite(t, config, "[diff]\n\tinterHunkContext = 10\n")
+	t.Setenv("GIT_CONFIG_GLOBAL", config)
+	project := filepath.Join(root, "proj")
+	board := filepath.Join(project, "board")
+	openWrite(t, filepath.Join(board, "README.md"), "# Board\n")
+	openGitRun(t, project, "", "init", "-q", "-b", "main")
+	for _, step := range openPickaxeSteps {
+		for name, text := range step.files {
+			path := filepath.Join(board, "stories", name)
+			if text == "" {
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+			openWrite(t, path, text)
+		}
+		openCommit(t, project, step.day, "Step "+step.day)
+	}
+	// With the story files gone from the tree, no row is dropped for a file that holds it: the history
+	// alone decides.
+	if err := os.RemoveAll(filepath.Join(board, "stories")); err != nil {
+		t.Fatal(err)
+	}
+	texts := []string{"moved text", "edited text", "doubled text", "gone text", "removed file", "joined text", "binary text", "never there"}
+	for _, day := range []string{"2026-11-01", "2026-11-02", "2026-11-13", "2026-11-15"} {
+		findings := filepath.Join(root, "findings-"+day+".tsv")
+		var data string
+		for i, text := range texts {
+			data += row(day, "k", fmt.Sprintf("o/r#%d", i), text, "declined", "codex", "deferred")
+		}
+		openWrite(t, findings, data)
+		lines, err := Open(store.Files{}, &openRepo{Repo: git.Repo{}}, findings, board, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept := strings.Join(lines, "\n")
+		for _, text := range texts {
+			r, err := git.Repo{}.Run(iface.GitCall{Dir: board, Bound: openSetupBound,
+				Args: []string{"log", "--all", "-1", "--since=" + day + " 00:00", "-S" + text, "--format=%h", "--", "stories"}})
+			if err != nil || r.Code != 0 {
+				t.Fatalf("git log -S%s: %v, %+v", text, err, r)
+			}
+			found, keeps := strings.TrimSpace(r.Stdout) != "", strings.Contains(kept, ": "+text)
+			if keeps == found {
+				t.Errorf("from %s, %q: git log -S found a commit %v, and Open kept the row %v", day, text, found, keeps)
+			}
+		}
+	}
+}
+
 // If Open's default day counts from SWARM_DASH_NOW's pinned clock, or from any day but
 // IdleFindingDays before today on the real clock, this goes red: bash's date -v-30d reads no pin.
 func TestOpenDefaultDayIsTheRealClocks(t *testing.T) {
