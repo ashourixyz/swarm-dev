@@ -100,6 +100,7 @@ type ReviewDeps struct {
 	Seen, Verdicts string
 	// Threads reads a PR's open review-bot threads, which Heads needs: it reads them for each item
 	// whose heads are green. ThreadsFile is the file it writes them to, which ReviewLines reads.
+	// ReviewLines reads them again too, for each green merge: line about to print.
 	Threads     ThreadsRead
 	ThreadsFile string
 }
@@ -456,7 +457,9 @@ func reviewReplace(st iface.StampStore, file, data string) error {
 // each PR an earlier line reported (Unreported), and a row left with none goes. The verdicts file, when
 // it is there, is written again with only the verdicts of items still in review, so an item that left
 // review, or came back to it, waits for the next heads pass: a verdict on a head read before it left
-// says nothing about the head it comes back with. An error from ReviewItems or MergeShown is returned
+// says nothing about the head it comes back with. A green line the seen file does not hold yet, which is
+// about to print, has its PRs' threads read again (threadsLive), and is held for an open one or a read
+// that failed. An error from ReviewItems or MergeShown is returned
 // with no line and the verdicts file as it was; that write's error is returned with the lines, as bash
 // prints them whether or not it lands.
 func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
@@ -469,6 +472,7 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 	var out []string
 	var keep strings.Builder
 	seen := " "
+	live := threadsNewPass(d.Threads)
 	for _, item := range items {
 		f := headsFields(item, 2)
 		tag, line := f[0], f[1]
@@ -491,8 +495,11 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 			}
 		}
 		// A PR with an open review-bot thread is no PR to merge yet, whatever else holds it.
-		if v == ReviewThreads {
-			shown = threadsHeld(st, d.ThreadsFile, slug, prs)
+		switch {
+		case v == ReviewThreads:
+			shown = threadsHeld(threadsFile(st, d.ThreadsFile), slug, prs)
+		case v == ReviewGreen && !headsHasLine(st, d.Seen, shown):
+			shown = threadsLive(live, slug, prs, shown)
 		}
 		if !HeadWakes(d, v, shown) {
 			continue
