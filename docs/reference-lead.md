@@ -878,7 +878,11 @@ When the marker names a conductor that still runs, the lead reads that conductor
 A story in
 review whose PR waits on the user's merge gets no line: under `merge = human` with no `merge` grant,
 one that costs money (with `merge_costs` off), or one whose merge `held:` it for the user. An `unconfirmed` merge, or one to
-check by hand, goes to the lead, so its note does get a line. `review-agent` removes the note when it starts a new agent, so the line goes
+check by hand, goes to the lead, so its note does get a line.
+So under `merge = agent` each refused merge of a passed PR reaches the lead within one poll, while its conductor runs.
+A refusal the agent sends as a stop note (a head not green twice, a moved head, a base merged in red or conflicting, a PR not marked ready) gives its `stopped:` line on the first poll past the grace.
+A `held:` one (money, a protected path, a protected-path check that could not read the files or run, dropped base lines) gives its `merge:` line on the first poll, and `tests/wait_lead_refused_test.sh` holds each.
+`review-agent` removes the note when it starts a new agent, so the line goes
 then; a start that fails with no agent running puts the note back. It reads the same herdr list as
 `no-agent:`; a poll whose list failed keeps the `stopped:` lines it saw last.
 
