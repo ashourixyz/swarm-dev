@@ -962,6 +962,7 @@ prints:
   there are. It includes two kinds the conductor's brief has it list for the lead: a build that
   died and a `not held:` line.
   It leaves out a story under the lead's hold (`swarm.sh hold --lead`), so an epic whose only stories are held gets no line.
+  A story blocked on an epic counts only while an open story of that epic is an agent's, so one that waits on an epic with only lead work left is not counted.
   For the backlog
   conductor's report, `conduct-backlog.report.md`, the line counts the stories with no epic and
   reads `reported: backlog (...), exit: swarm.sh conduct --backlog`. The conductor stopped with
