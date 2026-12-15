@@ -10,6 +10,9 @@ The story adds the `patch_batch` setting, which next's patch rule reads for how 
 `config --table` gets the setting's row at the same place, and the unknown-key error lists the new key.
 The fixture is `config_show`.
 
+The story also adds `group:` to the epic format and `loop:` to the story format in `templates/docs/`.
+init copies those READMEs into each new project's board, so the three init fixtures write the new lines.
+
 ## config_show stdout
 
 ```diff
@@ -195,3 +198,56 @@ The fixture is `config_show`.
 +swarm: unknown key 'nokey' (known: project board_dir repos_dir base_branches sign_commits merge stall_minutes queue_minutes question_minutes sonnet_share min_model risky_effort escalate_after escalate_ladder step_up_findings top_rung_rounds builder_subagent_model goal codex builder_codex codex_minutes codex_web fallback_reviewer bot_logins lead merge_admin merge_protected merge_costs review_verify demote_kinds lead_epics lead_stop commit_trailers agent_env usage_warn_percent plan_parallel max_load stack_on_clash tidy_minutes wake_action_floor watch_poll patch_batch)
 ```
 
+## merge_rule_init_rule file:<root>/proj/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## merge_rule_init_rule file:<root>/proj/docs/stories/README.md
+
+```diff
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## merge_rule_init_origin file:<root>/proj/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## merge_rule_init_origin file:<root>/proj/docs/stories/README.md
+
+```diff
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## merge_rule_init_none file:<root>/proj/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## merge_rule_init_none file:<root>/proj/docs/stories/README.md
+
+```diff
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
