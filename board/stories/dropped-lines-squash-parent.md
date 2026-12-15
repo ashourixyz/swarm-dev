@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+epic: reliability
 touches: [internal/merge/dropped_counts.go, internal/merge/dropped_stack.go, internal/merge/dropped_test.go]
 estimate_lines: 150
 ---

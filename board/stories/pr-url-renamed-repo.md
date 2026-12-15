@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+epic: reliability
 touches: [internal/storyprs/storyprs.go:canon, internal/storyprs/storyprs_test.go, bin/lib/merge.sh:pr_fetch]
 estimate_lines: 120
 ---

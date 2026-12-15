@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+epic: reliability
 touches: [internal/next/ready.go:started, internal/next/ready_test.go]
 estimate_lines: 60
 ---

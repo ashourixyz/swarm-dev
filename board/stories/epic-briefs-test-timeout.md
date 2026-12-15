@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+epic: reliability
 touches: [tests/epic_briefs_test.sh, tests/claude_stub.sh]
 estimate_lines: 120
 ---
