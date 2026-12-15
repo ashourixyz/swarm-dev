@@ -83,7 +83,7 @@ for l in open(sys.argv[2]).read().splitlines() if os.path.exists(sys.argv[2]) el
 }
 
 # run <events line, or nothing> [<stop_hook_active>] — the hook on a Stop input from $CWD (the
-# project by default), with session_id $SESSION when it is set; stdout in out, the stubs' commands in
+# project by default), its session_id $SESSION, empty when unset; stdout in out, the stubs' commands in
 # ran, the line's fields() in fields. It checks the one events.tsv line the run left in the project,
 # read through outcome(), or that it left none, then clears the agents. It first removes the step the
 # last run kept (.swarm/lead/stop-step), unless KEEP_STEP is set.
@@ -91,9 +91,8 @@ run() {
   local events="${project}/.swarm/events.tsv" ev
   rm -f "${events}" "${STUB_RAN}"
   [[ -n "${KEEP_STEP:-}" ]] || rm -f "${project}/.swarm/lead/stop-step"
-  out="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":%s%s}' "${CWD:-${project}}" "${2:-false}" \
-    "${SESSION:+,\"session_id\":\"${SESSION}\"}" \
-    | "${root}/plugin/hooks/lead-stop.sh")"
+  out="$(printf '{"hook_event_name":"Stop","cwd":"%s","stop_hook_active":%s,"session_id":"%s"}' "${CWD:-${project}}" \
+    "${2:-false}" "${SESSION:-}" | "${root}/plugin/hooks/lead-stop.sh")"
   ev="$(read_events "${events}" outcome)"; fields="$(read_events "${events}" fields)"
   ran="$(cat "${STUB_RAN}" 2>/dev/null | tr '\n' ' ')" || ran=""
   cases=$((cases + 1))
