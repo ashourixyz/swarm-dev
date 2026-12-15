@@ -2398,6 +2398,10 @@ read the moved copy, act on it, and delete it. Do this before that wait's \`swar
 run (above), so one run starts what the notes made ready too. Do all this once more just before you
 write your report, so a note left after your last wait is not lost. If that last pass read a note,
 then $(startable_rule "${epic}") If that starts a builder, do not write the report: go back to waiting.
+
+To reach the lead between reports, write ${PROJECT_DIR}/.swarm/inbox/to-lead-${epic}-<topic>.md with
+what you need in its first line: the lead's \`swarm.sh wait --lead\` prints that line, and the lead
+reads the file and deletes it.
 EOF
   # shellcheck disable=SC2154 # assigned in another file
   [[ -z "${CFG_escalate_ladder:-}" ]] || cat <<EOF

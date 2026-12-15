@@ -125,6 +125,17 @@ check "a report with three stories still an agent's counts all three" test "$(ou
   "reported: e (3 stories still an agent's), exit: swarm.sh conduct e|0"
 rm -f "${P}/.swarm/conduct-e.report.md"
 
+# --- a conductor's note to the lead: note:, once while it stands, again when its first line changes.
+# If wait --lead reads no .swarm/inbox/to-lead-*.md, or prints a standing note on every poll, this goes red.
+TL="${P}/.swarm/inbox/to-lead-e-refused.md"
+tl_line() { echo "note: ${TL}: $1, exit: read it, then delete it|0"; }
+fresh "merge = human"; mkdir -p "${P}/.swarm/inbox"; printf '\n# story x was refused\nwhy\n' > "${TL}"; lead 0; first="$(out)|$(rc)"
+again; lead 0; second="$(out)|$(rc)"
+again; printf '# story x was refused again\n' > "${TL}"; lead 0; third="$(out)|$(rc)"
+again; rm -f "${TL}"; lead 0
+check "a to-lead note prints note: once, nothing while it stands, again once its first line changes, and nothing once deleted" \
+  test "${first}/${second}/${third}/$(out)|$(rc)" == "$(tl_line "# story x was refused")/|1/$(tl_line "# story x was refused again")/|1"
+
 # --- a review agent whose start was cut short: the poll starts its next try, within 3 tries in all.
 # One board, a story per case, each ready with no prs: under epic e, whose conductor runs (so next only
 # waits on it), built (its story start), its builder listed in a pane of its own, and its review starts

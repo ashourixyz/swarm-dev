@@ -1007,6 +1007,19 @@ A read that fails keeps the line the last poll saw for that story.
 A poll whose herdr list failed keeps every `unpushed:` line it saw last.
 The line goes once the builder pushes.
 
+**A conductor's note to the lead wakes the lead too.** A conductor that needs the lead between its reports writes `.swarm/inbox/to-lead-<epic>-<topic>.md`, as its brief says, since `swarm.sh tell` sends a note only to a conductor.
+For each such file, `wait --lead` prints, after the `unpushed:` lines:
+
+- `note: <file>: <its first non-empty line>, exit: read it, then delete it`
+
+`<file>` is the note's full path, and its first line has the spaces at its ends cut.
+A note with no text reads `(the note has no text)` in place of that line.
+The line reads the same on every poll while the file stands, so it wakes the lead once.
+It wakes the lead again when the note's first line changes, or when the note comes back after the lead deleted it.
+A change below the first line wakes no one, so a conductor with new news writes a new topic or a new first line.
+The line makes no herdr, gh or git call: it reads only `.swarm/inbox`.
+The line goes once the lead deletes the file.
+
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
 `<kind>` says what it marks. Its first line holds the marker's own fields. A `pid <n>` line names the

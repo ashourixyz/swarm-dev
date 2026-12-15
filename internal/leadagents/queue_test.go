@@ -121,6 +121,9 @@ func (f *stuckFake) queueDeps() QueueDeps {
 		Reported:     f.queueProducer("reported", "reported"),
 		Sign:         f.queueProducer("sign", "sign"),
 		Unpushed:     f.queueProducer("unpushed", "unpushed"),
+		// No bash recorded a note: line, so the real read runs here and logs no call: a case with no
+		// .swarm/inbox/to-lead-*.md gives none.
+		ToLead: func() ([]string, int) { return ToLeadLines(store.Files{}, f.root), 0 },
 	}
 }
 
@@ -146,5 +149,88 @@ func TestQueueSeenKeepsPrefix(t *testing.T) {
 	}
 	if got := queueSeen(store.Files{}, p+".gone", queueIdle); got != nil {
 		t.Errorf("queueSeen of no file = %q, want none", got)
+	}
+}
+
+// queueToLeadDeps is a queue with no line from any producer but the notes to the lead under root.
+func queueToLeadDeps(root string) QueueDeps {
+	none := func() ([]string, int) { return nil, 0 }
+	return QueueDeps{
+		Store: store.Files{}, LeadSeen: root + "/.swarm/lead/seen", Warn: func(string) {},
+		Holds:     func(bool) (string, int) { return "", 0 },
+		Stories:   func() []string { return nil },
+		HeldFor:   func(string) (string, int) { return "", 0 },
+		Escalated: func(string) bool { return false },
+		Review:    func(string) ([]string, int) { return nil, 0 },
+		Idle:      func(string) ([]string, error) { return nil, nil },
+		NoAgent:   none, Stop: none, ReviewIdle: none, Plans: none,
+		Stuck:        func() (Stuck, int) { return Stuck{}, 0 },
+		PRs:          func([]string) ([]string, int) { return nil, 0 },
+		QueueDropped: none, Restack: none, MainRed: none, Reported: none, Sign: none, Unpushed: none,
+		ToLead: func() ([]string, int) { return ToLeadLines(store.Files{}, root), 0 },
+	}
+}
+
+// queueToLeadNote writes the note .swarm/inbox/to-lead-<name>.md under root and gives its path.
+func queueToLeadNote(t *testing.T, root, name, text string) string {
+	t.Helper()
+	dir := filepath.Join(root, ".swarm", "inbox")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "to-lead-"+name+".md")
+	if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestQueueToLeadNotes goes red if the queue leaves out the conductors' notes to the lead (the ToLead
+// producer dropped from Queue's list), or if a note's line does not name its file and its first line
+// with text: a heading after blank lines, spaces cut, a note with no text saying so. A conductor's own
+// inbox, which the lead writes to it, gives no line.
+func TestQueueToLeadNotes(t *testing.T) {
+	root := t.TempDir()
+	a := queueToLeadNote(t, root, "e-refused", "\n  \n  # story x was refused  \nmore\n")
+	b := queueToLeadNote(t, root, "e-wait", "needs the user's go\n")
+	empty := queueToLeadNote(t, root, "f-blank", " \n\n")
+	if err := os.WriteFile(filepath.Join(root, ".swarm", "inbox", "conduct-e.md"), []byte("a note to the conductor\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lines, rc := Queue(queueToLeadDeps(root))
+	want := []string{
+		"note: " + a + ": # story x was refused, exit: read it, then delete it",
+		"note: " + b + ": needs the user's go, exit: read it, then delete it",
+		"note: " + empty + ": (the note has no text), exit: read it, then delete it",
+	}
+	if rc != 0 || !slices.Equal(lines, want) {
+		t.Errorf("Queue = %q, %d, want %q, 0", lines, rc, want)
+	}
+}
+
+// TestQueueToLeadOnce goes red if a note already reported would wake the lead again before it changes,
+// or not again once its first line changes or it comes back after a delete. wait --lead prints only a
+// line its last poll did not see (lead_wake's LEAD_SEEN check), so a note is reported once when its
+// line is the same on every poll, and again when the line differs.
+func TestQueueToLeadOnce(t *testing.T) {
+	root := t.TempDir()
+	p := queueToLeadNote(t, root, "e-refused", "story x was refused\n")
+	poll := func() []string { lines, _ := Queue(queueToLeadDeps(root)); return lines }
+	first := poll()
+	if len(first) != 1 {
+		t.Fatalf("the first poll gave %q, want one note: line", first)
+	}
+	if again := poll(); !slices.Equal(again, first) {
+		t.Errorf("a second poll over the same note gave %q, want the first poll's %q, so wait --lead prints nothing new", again, first)
+	}
+	queueToLeadNote(t, root, "e-refused", "story x was refused again\n")
+	if changed := poll(); len(changed) != 1 || changed[0] == first[0] {
+		t.Errorf("a poll after the note changed gave %q, want one line other than %q", changed, first)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if gone := poll(); gone != nil {
+		t.Errorf("a poll after the lead deleted the note gave %q, want none", gone)
 	}
 }

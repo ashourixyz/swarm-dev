@@ -374,6 +374,11 @@ merge_note() {
 run conduct --backlog >/dev/null || true
 check "with merge = human, neither the epic's nor the backlog's conductor brief has a wait-pr step, a green rule, a merge or a close after a review" "${HANDS_OFF}|${HANDS_OFF}" \
   "$(hands_off "$(cat "${p}/.swarm/briefs/conduct-f.md")")|$(hands_off "$(cat "${p}/.swarm/briefs/conduct-backlog.md")")"
+# A conductor reaches the lead between reports through a to-lead note, which wait --lead prints. If the
+# brief drops the sentence, or names another file or command, a conductor's note lies unread: this goes red.
+TO_LEAD="To reach the lead between reports, write ${p}/.swarm/inbox/to-lead-<epic>-<topic>.md with what you need in its first line: the lead's \`swarm.sh wait --lead\` prints that line, and the lead reads the file and deletes it."
+check "the conductor briefs name their to-lead note and wait --lead, which prints it" "yes|yes" \
+  "$(has "${TO_LEAD/<epic>/f}" "$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-f.md")")|$(has "${TO_LEAD/<epic>/backlog}" "$(tr -s '[:space:]' ' ' < "${p}/.swarm/briefs/conduct-backlog.md")")"
 # Under merge = human an HLD's merge grant lets a review agent merge and turn the base red: if the
 # human-mode brief drops the fix-main rule, the lead's note asks for a build the brief never allows.
 # Under merge = human the user may take days to merge a handed-over PR: if the brief drops the close on

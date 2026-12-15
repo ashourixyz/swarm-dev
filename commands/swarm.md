@@ -549,7 +549,10 @@ Repeat until a step below says stop:
      Read its pane (`herdr agent read <slug>`).
      Then write a file telling it to commit and push now, as its codex round was clean, and send it with `swarm.sh wait --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background.
      It should open its PR and leave the rest of the run going, as its brief says.
-     The line goes once it pushes. A
+     The line goes once it pushes.
+     A `note: <file>: <its first non-empty line>, exit: read it, then delete it` line is a conductor's note to you, which it wrote because `swarm.sh tell` sends no note to the lead.
+     Read the whole file, act on it as on the same news in the conductor's report, then delete the file.
+     The line comes again only when the note's first line changes or the conductor writes the note again after you deleted it. A
      `usage: estimate <N>% of the week from <YYYY-MM-DD> and <M>% of Fable's own limit, ...` line (with `usage_warn_percent`
      set, once a usage week) says the estimate has reached the key. Tell the user, and ask them to check
      `/usage`, the only truth: the estimate counts Fable low until they give it a reading. Change nothing

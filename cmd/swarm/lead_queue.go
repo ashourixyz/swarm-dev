@@ -29,7 +29,8 @@ package main
 //     _restack-lines, _reported-lines and _sign-blocked-lines (lead_agent_lines.go);
 //   - the stuck: lines through leadStuckRun (lead_stuck.go), whose PR URLs the PR lines skip;
 //   - the unpushed: lines: leadagents.UnpushedLines over next's wiring and the git adapter, which have
-//     no entry of their own.
+//     no entry of their own;
+//   - the note: lines: leadagents.ToLeadLines over the store, which has no bash form and no entry.
 //
 // It prints the queue's lines, one a line, and exits 0. A read or producer that fails the queue (Queue
 // says which do) ends it with that status, after the lines printed before it, as the bash's stdout had
@@ -198,6 +199,7 @@ func (r *leadQueueRun) deps() leadagents.QueueDeps {
 			return r.entry(leadLinesMainRed, []byte(r.a.pick+"\n"+r.a.reds+"\n"), nil)
 		},
 		Reported: r.reported, Sign: r.sign, Unpushed: r.unpushed,
+		ToLead: r.toLead,
 	}
 }
 
@@ -421,6 +423,13 @@ func (r *leadQueueRun) reported() ([]string, int) {
 		return nil, 0
 	}
 	return r.entry(leadAgentLinesReportedRun, nil, nil)
+}
+
+// toLead is the conductors' notes to the lead: one note: line for each .swarm/inbox/to-lead-*.md
+// file (leadagents.ToLeadLines). It reads the inbox folder on every poll, and a file only when there
+// is one, and never fails the queue.
+func (r *leadQueueRun) toLead() ([]string, int) {
+	return leadagents.ToLeadLines(r.c.store, r.c.frame.project), 0
 }
 
 // firstThere is the wrappers' `set -- <glob>; [[ -e "$1" ]]` (or -f with file): whether the first path
