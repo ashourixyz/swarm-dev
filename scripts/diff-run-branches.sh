@@ -6,8 +6,11 @@
 # on an unmerged parent passes on the parent's allowed differences: see stacked_parents.
 # A merge_group run has one per PR in the group, since the group's head holds them all: the entries
 # of BASE_REF's merge queue, by position, up to and including the one whose head commit is HEAD_SHA,
-# each by its PR's head branch (GraphQL's mergeQueue). A merge group whose entry is not in the queue,
-# or a queue that cannot be read, is an error, never an empty list.
+# each by its PR's head branch (GraphQL's mergeQueue). The read gets QUEUE_TRIES tries,
+# QUEUE_WAIT seconds apart, as one gh call can fail on a network hiccup; a queue that cannot be read
+# after them, or that has no merge queue, is an error, never an empty list. A merge group whose entry
+# the whole queue does not hold has left it (merged, or dropped), so a rerun could never find it: it
+# names no branch, with one line on stderr saying so. A push names no branch either.
 # Either way, a story/<slug> branch whose allow entry this checkout has is left out, with one line on
 # stderr naming the entry and why, when its story's PR has already merged into BASE_SHA: the base's
 # output then has the entry's hunks already, and applying them again fails. The queue read can still
@@ -26,6 +29,8 @@ fail() { echo "diff-run-branches: $*" >&2; exit 1; }
 # This repo's board keeps its stories here (board_dir in .claude/swarm/config).
 STORIES=board/stories
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+QUEUE_TRIES=3                                     # tries at the merge queue read
+QUEUE_WAIT="${DIFF_RUN_BRANCHES_QUEUE_WAIT:-5}"   # seconds between them; a test sets 0
 
 case "${GITHUB_EVENT_NAME:-}" in
   pull_request)
@@ -40,8 +45,12 @@ case "${GITHUB_EVENT_NAME:-}" in
     query='query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) {
       mergeQueue(branch: $b) { entries(first: 100) { pageInfo { hasNextPage }
         nodes { position headCommit { oid } pullRequest { number headRefName } } } } } }'
-    json="$(gh api graphql -f query="${query}" -f o="${GITHUB_REPOSITORY%%/*}" -f r="${GITHUB_REPOSITORY#*/}" -f b="${base}")" \
-      || fail "gh cannot read ${GITHUB_REPOSITORY}'s merge queue on ${base}"
+    try=1
+    until json="$(gh api graphql -f query="${query}" -f o="${GITHUB_REPOSITORY%%/*}" -f r="${GITHUB_REPOSITORY#*/}" -f b="${base}")"; do
+      (( try < QUEUE_TRIES )) || fail "gh cannot read ${GITHUB_REPOSITORY}'s merge queue on ${base} (${QUEUE_TRIES} tries)"
+      echo "diff-run-branches: gh cannot read the merge queue (try ${try} of ${QUEUE_TRIES}); trying again in ${QUEUE_WAIT}s" >&2
+      sleep "${QUEUE_WAIT}"; try=$((try + 1))
+    done
     branches="$(JSON="${json}" python3 -c '
 import json, os, sys
 head, base = sys.argv[1], sys.argv[2]
@@ -53,13 +62,19 @@ if q is None:
     sys.exit("diff-run-branches: %s has no merge queue" % base)
 nodes = sorted(q["entries"]["nodes"], key=lambda n: n["position"])
 mine = [n for n in nodes if (n.get("headCommit") or {}).get("oid") == head]
-if len(mine) != 1:
-    more = ", and the queue has more entries than one read gives" if q["entries"]["pageInfo"]["hasNextPage"] else ""
-    sys.exit("diff-run-branches: no entry in %s'"'"'s merge queue has head commit %s%s" % (base, head, more))
+if len(mine) > 1:
+    sys.exit("diff-run-branches: %d entries in %s'"'"'s merge queue have head commit %s" % (len(mine), base, head))
+if not mine:
+    if q["entries"]["pageInfo"]["hasNextPage"]:
+        sys.exit("diff-run-branches: no entry in %s'"'"'s merge queue has head commit %s, and the queue has more entries than one read gives" % (base, head))
+    sys.stderr.write("diff-run-branches: no entry in %s'"'"'s merge queue has head commit %s: the group has left the queue, so no branch is named\n" % (base, head))
+    sys.exit(0)
 for n in nodes:
     if n["position"] <= mine[0]["position"]:
         print(n["pullRequest"]["headRefName"])
 ' "${HEAD_SHA}" "${base}")" || exit 1 ;;
+  # A push to main has no PR, and so no branch: the run applies no entry. It reads no base, so it ends here.
+  push) exit 0 ;;
   *) fail "a ${GITHUB_EVENT_NAME:-local} run has no PR, so no head branch" ;;
 esac
 
