@@ -70,7 +70,8 @@ const readVars = 4
 // With since empty, the day is IdleFindingDays before today's local date on the real clock, as
 // bash's date -v-30d, which no test pin of the clock reaches. A since that is not YYYY-MM-DD is an error, with
 // bash's text. A findings file that cannot be read lists nothing, as bash's awk did. A git that fails
-// or is cut keeps its row.
+// or is cut keeps its row: the stories' history is one git log since the oldest row's day, so a failed
+// one keeps every row.
 func Open(store iface.Store, repo iface.Repo, findings, board, since string) ([]string, error) {
 	if since == "" {
 		since = DefaultSince(clock.Real())
@@ -82,9 +83,19 @@ func Open(store iface.Store, repo iface.Repo, findings, board, since string) ([]
 		return nil, nil
 	}
 	b := &openBoard{store: store, repo: repo, dir: board}
-	var out []string
+	var rows [][readVars]string
 	for _, row := range openRows(string(data), since) {
 		v := readTabs(row)
+		rows = append(rows, v)
+		if day := v[1]; isDay(day) {
+			b.texts = append(b.texts, v[0])
+			if b.oldest == "" || day < b.oldest {
+				b.oldest = day
+			}
+		}
+	}
+	var out []string
+	for _, v := range rows {
 		text, day, reason, line := v[0], v[1], v[2], v[3]
 		if b.storyHolds(text) || b.commitFor(text, day) == commitFound {
 			continue
@@ -180,17 +191,70 @@ const (
 	commitFailed                    // git could not start, failed or was cut
 )
 
-// openBoard is the board Open checks each row against. It reads the story files, and asks git
-// whether the board is in a repo, once each, at the first row that needs them.
+// openBoard is the board Open checks each row against. It reads the story files, asks git whether
+// the board is in a repo, and reads the stories' history since the oldest row's day, once each, at the
+// first row that needs them.
 type openBoard struct {
-	store iface.Store
-	repo  iface.Repo
-	dir   string
+	store  iface.Store
+	repo   iface.Repo
+	dir    string
+	oldest string // the oldest YYYY-MM-DD day among the rows, which the one history read starts from
 
 	stories  [][]byte // each story file's bytes, once read
 	read     bool     // stories has been read
 	gitAsked bool     // inGit has been asked
 	inGit    bool     // the board is in a git repo
+
+	texts     []string                  // the texts of the rows with a YYYY-MM-DD day, which readLog finds
+	logRead   bool                      // holders has been read
+	logFailed bool                      // the history read could not start, failed or was cut
+	holders   map[string][]*storyChange // for each of texts, the changes since oldest that hold it
+}
+
+// storyChange is one commit's change to one file under stories/: the commit's day, as YYYY-MM-DD on
+// git's local clock, and the lines it added and removed, each ending in a newline.
+type storyChange struct {
+	day            string
+	added, removed strings.Builder
+}
+
+// gramLen is how many of a text's first bytes holdersOf looks each place in the history up by.
+const gramLen = 8
+
+// holdersOf gives, for each of texts, the changes whose added or removed lines hold it, in one pass
+// over the history: each place in it is looked up by its next gramLen bytes among the texts that start
+// with them, and a text shorter than that is searched for whole. A search of the whole history for
+// each of findings.tsv's thousands of texts took tens of seconds.
+func holdersOf(changes []*storyChange, texts []string) map[string][]*storyChange {
+	byGram := map[string][]string{}
+	var short []string
+	for _, t := range texts {
+		if len(t) < gramLen {
+			short = append(short, t)
+		} else {
+			byGram[t[:gramLen]] = append(byGram[t[:gramLen]], t)
+		}
+	}
+	out := map[string][]*storyChange{}
+	for _, c := range changes {
+		held := map[string]bool{}
+		for _, side := range []string{c.added.String(), c.removed.String()} {
+			for i := 0; i+gramLen <= len(side); i++ {
+				for _, t := range byGram[side[i:i+gramLen]] {
+					held[t] = held[t] || strings.HasPrefix(side[i:], t)
+				}
+			}
+			for _, t := range short {
+				held[t] = held[t] || strings.Contains(side, t)
+			}
+		}
+		for t, ok := range held {
+			if ok {
+				out[t] = append(out[t], c)
+			}
+		}
+	}
+	return out
 }
 
 // storyHolds reports whether a story file on the board holds text, as `grep -qsF -- <text>
@@ -220,6 +284,11 @@ func (b *openBoard) storyHolds(text string) bool {
 // stories` names one. A board in no git repo has none. A git that could not start, exited non-zero
 // or was cut is commitFailed: bash read such a run's empty output as none, and Open keeps the row on
 // both.
+//
+// For a YYYY-MM-DD day it asks git no question of its own: it reads the stories' history since the
+// oldest row's day once (readLog), and finds the commit as -S does, a change to one file whose added
+// lines hold the text a different number of times than its removed lines. A day of any other form
+// keeps its own git log -S, as git reads such a --since in ways only git knows.
 func (b *openBoard) commitFor(text, day string) commitState {
 	if !b.gitAsked {
 		b.gitAsked = true
@@ -229,6 +298,26 @@ func (b *openBoard) commitFor(text, day string) commitState {
 	if !b.inGit {
 		return commitAbsent
 	}
+	if !isDay(day) {
+		return b.pickaxe(text, day)
+	}
+	if !b.logRead {
+		b.logRead = true
+		b.readLog()
+	}
+	if b.logFailed {
+		return commitFailed
+	}
+	for _, c := range b.holders[text] {
+		if c.day >= day && strings.Count(c.added.String(), text) != strings.Count(c.removed.String(), text) {
+			return commitFound
+		}
+	}
+	return commitAbsent
+}
+
+// pickaxe is commitFor's own git log -S for one text since day 00:00.
+func (b *openBoard) pickaxe(text, day string) commitState {
 	r, err := b.git("log", "--all", "-1", "--since="+day+" 00:00", "-S"+text, "--format=%h", "--", storiesDir)
 	switch {
 	case err != nil || r.TimedOut || r.Code != 0:
@@ -237,6 +326,52 @@ func (b *openBoard) commitFor(text, day string) commitState {
 		return commitFound
 	}
 	return commitAbsent
+}
+
+// readLog reads every commit's diff under stories/ since b.oldest 00:00, in one git log, and finds the
+// changes that hold each of b.texts: each commit's line is a NUL and its day, -U0 leaves only the
+// added and removed lines in each hunk, and --text gives a binary file's lines too, as -S searches it. A git that could not start, failed or was cut sets b.logFailed.
+func (b *openBoard) readLog() {
+	r, err := b.git("log", "--all", "--since="+b.oldest+" 00:00", "-p", "-U0", "--text", "--no-color",
+		"--date=short-local", "--format=%x00%cd", "--", storiesDir)
+	if err != nil || r.TimedOut || r.Code != 0 {
+		b.logFailed = true
+		return
+	}
+	b.holders = holdersOf(parseLog(r.Stdout), b.texts)
+}
+
+// parseLog splits readLog's output into one storyChange per file of each commit. A line in a hunk
+// starts with +, -, @, a backslash or a space (a context line, which diff.interHunkContext puts
+// between two edits even under -U0); any other line ends the hunk, and git's lines between hunks
+// (the commit's own, a diff --git and the file's headers) are read only for the day and the file.
+func parseLog(out string) []*storyChange {
+	var changes []*storyChange
+	var day string
+	var cur *storyChange
+	inHunk := false
+	for _, line := range strings.Split(out, "\n") {
+		if inHunk && line != "" && strings.IndexByte("+-@\\ ", line[0]) >= 0 {
+			switch line[0] {
+			case '+':
+				cur.added.WriteString(line[1:] + "\n")
+			case '-':
+				cur.removed.WriteString(line[1:] + "\n")
+			}
+			continue
+		}
+		inHunk = false
+		switch {
+		case strings.HasPrefix(line, "\x00"):
+			day, cur = line[1:], nil
+		case strings.HasPrefix(line, "diff --git "):
+			cur = &storyChange{day: day}
+			changes = append(changes, cur)
+		case strings.HasPrefix(line, "@@") && cur != nil:
+			inHunk = true
+		}
+	}
+	return changes
 }
 
 // git runs git -C <board> with args, bounded by GitSeconds.
