@@ -157,6 +157,13 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   A ready lead story that holds no epic, or only `later` and `draft` ones, gets no line, since the gate lists it.
   With one other epic held, the line names the `later` and `draft` ones too.
   The line comes while a red main's fix-main is the step too, since the lead's own steps start no build.
+- `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm`: after the front lines and before the step, in a session that took the lead from one whose process still runs.
+  Only `next` prints it; `_step` and the drive's reads never do.
+  The lead file (`.swarm/lead/leads.tsv`) names the session it took over from, with its pid and that pid's start.
+  The line comes only while that pid is alive and `ps` gives it the recorded start, so a reused pid gets none, and neither does a pid of 0, a start of `-` or this session's own process.
+  This session is the lead when its `CLAUDE_CODE_SESSION_ID` is the lead's, or its `CLAUDE_PID` is the lead row's pid with the recorded start.
+  A lead file that cannot be read, or a `ps` read that fails, gives no line and one `warning:` line on stderr.
+  The lead tells the user the old session is still open and that ending it is theirs, and runs nothing for it.
 
 While a red main's fix-main story is ready with no build (the `fix-main` step), `next` prints no conduct line: that fix comes ahead of every other build.
 Nor does it print a finish line then, as a finish opens a board PR to merge, and nothing else merges while main is red.

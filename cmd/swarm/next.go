@@ -635,9 +635,10 @@ func (w *nextWire) flush() {
 	w.warnings = nil
 }
 
-// nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then Report's
-// step and lines, under the report's deadline, then the no-wait: line when it holds (next_nowait.go),
-// and exits 0. A step that fails stops next with one line and exit 1, as errexit stopped next_step.
+// nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then the
+// took-over: line when it holds (next_took_over.go), then Report's step and lines, under the report's
+// deadline, then the no-wait: line when it holds (next_nowait.go), and exits 0. A step that fails
+// stops next with one line and exit 1, as errexit stopped next_step.
 // With an argument it exits exitUsage. In a session the lead file marks superseded (next_lead.go) it
 // prints only the superseded: line, reads nothing else and exits 0.
 func nextCmd(c *call) int {
@@ -655,6 +656,7 @@ func nextCmd(c *call) int {
 	}
 	defer w.close(false)
 	w.front()
+	w.tookOver()
 	w.startWindow(false)
 	err = next.Report(w.reportDeps())
 	w.flush()

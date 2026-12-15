@@ -1154,6 +1154,34 @@ if [[ -n "${out}" && "${out}" != *"no-wait:"* ]]; then echo "ok   a running swar
 else echo "FAIL a running swarm.sh wait --lead: ${out}"; fails=$((fails + 1)); fi
 rm -rf "${nw_dir}"
 
+# The took-over: line. sess-b took the lead from sess-a, whose recorded pid is a sleep this test
+# starts, with its real start. sess-b's next prints the line after the held front line and before the
+# step; once the sleep is stopped, the line is gone. commands/swarm.md's sentence for it is pinned.
+to_dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+mkdir -p "${to_dir}/docs/stories" "${to_dir}/.swarm/lead"
+echo "# Stories" > "${to_dir}/docs/stories/README.md"
+printf -- '---\nkind: code\nstatus: ready\nheld_for: paused\n---\n# h\n' > "${to_dir}/docs/stories/to-h.md"
+( cd "${to_dir}" && git init -q )
+to_run() { out="$(cd "${to_dir}" && CLAUDE_CODE_SESSION_ID=sess-b CLAUDE_PID='' env -u HERDR_ENV bash "${SWARM}" next 2>/dev/null)" || true; }
+to_run; to_base="${out}"
+sleep 600 & to_pid=$!
+to_start="$(ps -o lstart= -p "${to_pid}")"; to_start="${to_start#"${to_start%%[! ]*}"}"; to_start="${to_start%"${to_start##*[! ]}"}"
+printf 'claim\tsess-a\t%s\t%s\t2026-12-15T10:00:00Z\nclaim\tsess-b\t0\t-\t2026-12-15T10:01:00Z\n' "${to_pid}" "${to_start}" > "${to_dir}/.swarm/lead/leads.tsv"
+TO_LINE="took-over: this session took the lead at 2026-12-15T10:01:00Z from the session with pid ${to_pid}, which is still open; it ends itself at its next /swarm-dev:swarm"
+to_run
+to_want="${to_base%%$'\n'*}"$'\n'"${TO_LINE}"$'\n'"${to_base#*$'\n'}"
+if [[ "${to_base}" == "held to-h "*$'\n'* && "${out}" == "${to_want}" ]]; then
+  echo "ok   the new lead's next names the old lead's running pid after the front lines and before the step"
+else echo "FAIL the took-over: line: want '${to_want}', got '${out}'"; fails=$((fails + 1)); fi
+kill "${to_pid}" 2>/dev/null || true; wait "${to_pid}" 2>/dev/null || true
+to_run
+if [[ "${out}" == "${to_base}" ]]; then echo "ok   once the old lead's process is stopped, next prints no took-over: line"
+else echo "FAIL next after the old lead's process stopped: ${out}"; fails=$((fails + 1)); fi
+rm -rf "${to_dir}"
+# shellcheck disable=SC2016 # the backticks are swarm.md's
+TO_MD='   After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it ends itself at its next /swarm-dev:swarm` line: tell the user the old session is still open and that ending it is theirs, and run nothing for it.'
+if grep -qxF -- "${TO_MD}" "${SWARM%/bin/swarm.sh}/commands/swarm.md"; then echo "ok   commands/swarm.md tells the lead what to do on a took-over: line"
+else echo "FAIL commands/swarm.md has no took-over: sentence"; fails=$((fails + 1)); fi
 # A session the lead file marks superseded: next prints the superseded: line and nothing else, and the
 # lead's next is as it is with no lead file. The rows are in internal/leadfile's package doc's format.
 sp_dir="$(mktemp -d)"
