@@ -21,6 +21,8 @@ import (
 
 // readsFile holds the cases, each with what flow_ci_health.py's own functions gave on each pass,
 // recorded once by python3 (the version it names) over the same scripted gh and cache.
+// Since the recording, each commits record a run writes keeps its committer date too, and its
+// records were given it by hand: "committer": {"date": null}, as no scripted answer has one.
 const readsFile = "testdata/reads.json"
 
 // readsCase is one case: a cache folder (SWARM_GH_CACHE, or unset), the files in it before the first

@@ -20,7 +20,7 @@ import (
 )
 
 // swarm.sh stable's reads. Each is a function that gives the raw answer of its gh, git or bash calls,
-// or a *stableReadsError that names the read. Nothing calls them yet: the stable entry will, and
+// or a *stableReadsError that names the read. The stable entry (stable.go) calls them, and
 // internal/stable reads and judges what they give. Each input is checked before any call is built: a
 // tag is v<major>.<minor>.<patch>, a commit is 40 lowercase hex, a file name is plain, and the repo is
 // the plugin's own owner/name. Every gh api call is a GET with no fields, the only other gh calls are

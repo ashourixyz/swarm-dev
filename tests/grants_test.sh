@@ -4,7 +4,7 @@
 # missing HLD, a story with no epic and a parent: cycle print none; a bad grant dies with the file and
 # line. A name that is no story or epic but an HLD in hld/ is that HLD (an agreed one prints itself and
 # its grants, any other none); a story or epic of the same name wins; a path as the name dies with bad
-# slug. A PR whose protected-path check cannot run is under none. gh is a stub on PATH answering a
+# slug. A PR under no HLD prints held: and why, the one line. gh is a stub on PATH answering a
 # PR's files and head contents from ${FX}.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -90,6 +90,8 @@ expect() { # <name> <arg> <expected output>
 }
 
 A="${B}/hld/2026-01-01-a.md"
+# The tail of the held line for a PR that changes an HLD and does not only plan one.
+NOPLAN=', and is not a board PR that only plans one agreed HLD into epics'
 expect child-epic-parent-hld s-child "$(printf '%s\nmerge\nstories' "${A}")"
 expect epic-itself child "$(printf '%s\nmerge\nstories' "${A}")"
 expect draft-hld-none s-draft none
@@ -127,17 +129,17 @@ grants ../epics/x
 if [[ ${rc} -ne 0 ]] && grep -qF "bad slug" "${ROOT}/out"; then echo "ok   path-arg-dies-bad-slug"
 else echo "FAIL path-arg-dies-bad-slug (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
 
-# story PRs: #3 changes code; #4 changes an HLD too, so it is under none.
+# story PRs: #3 changes code; #4 changes an HLD too, so it is held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.3"
 echo '[{"filename":"bin/x.sh"}]' > "${FX}/repos_o_r_pulls_3_files_per_page=100"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.4"
 echo '[{"filename":"bin/x.sh"},{"filename":"docs/hld/2026-01-01-a.md"}]' > "${FX}/repos_o_r_pulls_4_files_per_page=100"
 expect story-pr https://github.com/o/r/pull/03 "$(printf '%s\nmerge\nstories' "${A}")"
-expect story-pr-touching-hld-none https://github.com/o/r/pull/4 none
-expect story-pr-host-case-touching-hld-none https://GitHub.com/O/r/pull/4 none
+expect story-pr-touching-hld-held https://github.com/o/r/pull/4 "held: the PR changes docs/hld/2026-01-01-a.md${NOPLAN}"
+expect story-pr-host-case-touching-hld-held https://GitHub.com/O/r/pull/4 "held: the PR changes docs/hld/2026-01-01-a.md${NOPLAN}"
 expect story-pr-host-case https://GitHub.com/O/r/pull/3 "$(printf '%s\nmerge\nstories' "${A}")"
-# pr_stories reads it as #4, but its files cannot be listed by that spelling: none.
-expect story-pr-odd-spelling-none 'https://github.com/o/r/pull/4,' none
+# pr_stories reads it as #4, but its files cannot be listed by that spelling: held.
+expect story-pr-odd-spelling-held 'https://github.com/o/r/pull/4,' "held: the URL is not a GitHub PR URL, https://github.com/<owner>/<repo>/pull/<number>"
 
 grants s-bad
 if [[ ${rc} -ne 0 ]] && grep -qF "${B}/hld/bad.md:4: grants must be epics, stories, merge or release" "${ROOT}/out"; then
@@ -154,12 +156,12 @@ dies block-list-grants-dies-with-file-and-line s-blk blk.md
 dies block-list-after-blank-and-comment-dies s-blk2 blk2.md
 dies open-bracket-grants-dies s-open open.md
 
-# board PR #7 touches epics under two HLDs: none.
+# board PR #7 touches epics under two HLDs: held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.7"
 echo '[{"filename":"docs/epics/child.md"},{"filename":"docs/epics/top-b.md"}]' > "${FX}/repos_o_r_pulls_7_files_per_page=100"
 cp "${B}/epics/child.md" "${FX}/repos_o_r_contents_docs_epics_child.md_ref=${HEAD}"
 cp "${B}/epics/top-b.md" "${FX}/repos_o_r_contents_docs_epics_top-b.md_ref=${HEAD}"
-expect board-pr-two-hlds-none https://github.com/o/r/pull/7 none
+expect board-pr-two-hlds-held https://github.com/o/r/pull/7 "held: the PR is under two HLDs: docs/hld/2026-01-01-a.md over docs/epics/child.md, and docs/hld/2026-01-01-b.md over docs/epics/top-b.md"
 
 # board PR #8 adds a story under a new child epic and deletes s-child (read at the base): all under A.
 echo '[{"filename":"docs/epics/grandchild.md"},{"filename":"docs/stories/new.md"},{"filename":"docs/stories/s-child.md"}]' > "${FX}/repos_o_r_pulls_8_files_per_page=100"
@@ -168,33 +170,33 @@ item "${FX}/repos_o_r_contents_docs_epics_grandchild.md_ref=${HEAD}" "status: ac
 item "${FX}/repos_o_r_contents_docs_stories_new.md_ref=${HEAD}" "status: ready" "epic: grandchild"
 expect board-pr-one-hld https://github.com/o/r/pull/8 "$(printf '%s\nmerge\nstories' "${A}")"
 
-# board PR #9 moves child under top-b at its head: the board's child and the head's differ, so none.
+# board PR #9 moves child under top-b at its head: the board's child and the head's differ, so held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.9"
 echo '[{"filename":"docs/epics/child.md"}]' > "${FX}/repos_o_r_pulls_9_files_per_page=100"
 item "${FX}/repos_o_r_contents_docs_epics_child.md_ref=${HEAD}" "status: active" "parent: top-b"
-expect board-pr-rehomed-none https://github.com/o/r/pull/9 none
+expect board-pr-rehomed-held https://github.com/o/r/pull/9 "held: the PR is under two HLDs: docs/hld/2026-01-01-a.md over docs/epics/child.md, and docs/hld/2026-01-01-b.md over docs/epics/child.md at the PR's head"
 
-# board PR #10 touches an HLD: none, though its story is under A.
+# board PR #10 touches an HLD: held, though its story is under A.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.10"
 echo '[{"filename":"docs/hld/2026-01-01-a.md"},{"filename":"docs/stories/s-child.md"}]' > "${FX}/repos_o_r_pulls_10_files_per_page=100"
-expect board-pr-touching-hld-none https://github.com/o/r/pull/10 none
+expect board-pr-touching-hld-held https://github.com/o/r/pull/10 "held: the PR changes docs/hld/2026-01-01-a.md${NOPLAN}"
 
-# board PR #11 changes epics/child.md outside the board (docs/): none.
+# board PR #11 changes epics/child.md outside the board (docs/): held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.11"
 echo '[{"filename":"epics/child.md"}]' > "${FX}/repos_o_r_pulls_11_files_per_page=100"
-expect board-pr-outside-board-none https://github.com/o/r/pull/11 none
+expect board-pr-outside-board-held https://github.com/o/r/pull/11 "held: no story's prs: lists the PR, and it changes epics/child.md, which is no story or epic file"
 
-# story PR #12 (s-cross, under A) also changes top-b, an epic under B: none.
+# story PR #12 (s-cross, under A) also changes top-b, an epic under B: held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.12"
 echo '[{"filename":"bin/x.sh"},{"filename":"docs/epics/top-b.md"}]' > "${FX}/repos_o_r_pulls_12_files_per_page=100"
-expect story-pr-touching-other-hld-none https://github.com/o/r/pull/12 none
+expect story-pr-touching-other-hld-held https://github.com/o/r/pull/12 "held: the PR is under two HLDs: docs/hld/2026-01-01-a.md over docs/stories/s-cross.md, and docs/hld/2026-01-01-b.md over docs/epics/top-b.md"
 
-# With no origin, or no nameWithOwner for it, story PR #3's files cannot be checked: none.
+# With no origin, or no nameWithOwner for it, story PR #3's files cannot be checked: held.
 git -C "${P}" remote remove origin
-expect no-origin-none https://github.com/o/r/pull/3 none
+expect no-origin-held https://github.com/o/r/pull/3 "held: git or gh could not name the board's repo, so the PR's files could not be checked"
 git -C "${P}" remote add origin https://github.com/o/r.git
 : > "${FX}/repo-view.fail"
-expect no-repo-name-none https://github.com/o/r/pull/3 none
+expect no-repo-name-held https://github.com/o/r/pull/3 "held: git or gh could not name the board's repo, so the PR's files could not be checked"
 rm "${FX}/repo-view.fail"
 
 # board PR #13 adds we#ird.md under child and deletes s-child: the # is read as itself, so both are A.
@@ -203,40 +205,40 @@ echo '[{"filename":"docs/stories/we#ird.md"},{"filename":"docs/stories/s-child.m
 item "${FX}/repos_o_r_contents_docs_stories_we%23ird.md_ref=${HEAD}" "status: ready" "epic: child"
 expect board-pr-odd-name https://github.com/o/r/pull/13 "$(printf '%s\nmerge\nstories' "${A}")"
 
-# board PR #14 touches ghost.md, on neither the board nor the head, beside s-child (A): none.
+# board PR #14 touches ghost.md, on neither the board nor the head, beside s-child (A): held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.14"
 echo '[{"filename":"docs/stories/ghost.md"},{"filename":"docs/stories/s-child.md"}]' > "${FX}/repos_o_r_pulls_14_files_per_page=100"
-expect board-pr-no-version-none https://github.com/o/r/pull/14 none
+expect board-pr-no-version-held https://github.com/o/r/pull/14 "held: the PR changes docs/stories/ghost.md, which neither the board nor the PR's head has, so no HLD is over it"
 
 # story PR #15 (s-cfg, under A, which grants merge) also changes .claude/, .github/, a root Makefile
-# or hooks/: none. Changing none of them, it is A's.
+# or hooks/: held. Changing none of them, it is A's.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.15"
 for f in config:.claude/swarm/config workflow:.github/workflows/ci.yml board-only:.github/swarm-board-only.sh \
   makefile:Makefile gnumakefile:GNUmakefile hooks:hooks/hooks.json settings:.claude/settings.json \
   claude-hooks:.claude/hooks/x.sh; do
   echo "[{\"filename\":\"bin/x.sh\"},{\"filename\":\"${f#*:}\"}]" > "${FX}/repos_o_r_pulls_15_files_per_page=100"
-  expect "story-pr-touching-${f%%:*}-none" https://github.com/o/r/pull/15 none
+  expect "story-pr-touching-${f%%:*}-held" https://github.com/o/r/pull/15 "held: the PR changes ${f#*:}, which only the user merges"
 done
 echo '[{"filename":"bin/x.sh"},{"filename":"README.md"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
 expect story-pr-touching-no-protected-path https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
 # The root Makefile renamed away (its previous_filename), or deleting s-child (A) on the board beside
-# .github/: none.
+# .github/: held.
 echo '[{"filename":"bin/x.sh"},{"status":"renamed","filename":"old/Makefile","previous_filename":"Makefile"}]' \
   > "${FX}/repos_o_r_pulls_15_files_per_page=100"
-expect story-pr-renaming-makefile-away-none https://github.com/o/r/pull/15 none
+expect story-pr-renaming-makefile-away-held https://github.com/o/r/pull/15 "held: the PR changes Makefile, which only the user merges"
 echo '[{"filename":"docs/stories/s-child.md"},{"filename":".github/workflows/ci.yml"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
-expect story-pr-touching-board-and-protected-path-none https://github.com/o/r/pull/15 none
+expect story-pr-touching-board-and-protected-path-held https://github.com/o/r/pull/15 "held: the PR changes .github/workflows/ci.yml, which only the user merges"
 # In o/r internal/merge/ is no one's: story PR #15 touching it is A's, as before.
 echo '[{"filename":"bin/x.sh"},{"filename":"internal/merge/x.go"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
 expect o-r-story-pr-touching-internal-merge https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
 # With a plugin.json that names no repository, plugin_repo cannot answer, so internal/merge/ is
-# protected in o/r too (fails closed): none; a PR touching none of the paths is still A's.
+# protected in o/r too (fails closed): held; a PR touching none of the paths is still A's.
 NOREPO="${ROOT}/norepo"; mkdir -p "${NOREPO}/.claude-plugin"; cp -R "$(dirname "${SWARM}")" "${NOREPO}/bin"
 python3 -c 'import json, sys; d = json.load(sys.stdin); d.pop("repository"); print(json.dumps(d))' \
   < "$(dirname "${SWARM}")/../.claude-plugin/plugin.json" > "${NOREPO}/.claude-plugin/plugin.json"
 # norepo_expect <name> <arg> <expected output> — expect, run from that copy of the plugin.
 norepo_expect() { local SWARM="${NOREPO}/bin/swarm.sh"; expect "$@"; }
-norepo_expect no-plugin-repo-story-pr-touching-internal-merge-none https://github.com/o/r/pull/15 none
+norepo_expect no-plugin-repo-story-pr-touching-internal-merge-held https://github.com/o/r/pull/15 "held: the PR changes internal/merge/x.go, which only the user merges (plugin_repo could not answer whether o/r is this plugin's own repo, so its own paths are held in every repo)"
 echo '[{"filename":"bin/x.sh"},{"filename":"README.md"}]' > "${FX}/repos_o_r_pulls_15_files_per_page=100"
 norepo_expect no-plugin-repo-story-pr-touching-no-protected-path https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
 # The protected-path check runs inside the binary's grants entry (internal/merge's Protected and
@@ -252,7 +254,7 @@ SWARMDEV_BIN="${ROOT}/fail-grants" grants https://github.com/o/r/pull/15
 if [[ ${rc} -ne 0 ]] && ! grep -q '/hld/' "${ROOT}/out"; then echo "ok   binary-failing-on-grants-story-pr-no-hld"
 else echo "FAIL binary-failing-on-grants-story-pr-no-hld (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
 # In the plugin's own repo (plugin.json's repository, read as merge_fixture.sh reads it), with the
-# board in it: story PR #20 (s-own, under A) touching internal/merge/ is under none; touching
+# board in it: story PR #20 (s-own, under A) touching internal/merge/ is held; touching
 # bin/x.sh alone, it is A's.
 OWN_REPO="$(python3 -c 'import json, sys; print(json.load(sys.stdin)["repository"].lower().rstrip("/").split("github.com/")[-1])' < "$(dirname "${SWARM}")/../.claude-plugin/plugin.json")"
 OWN_FILES="${FX}/repos_${OWN_REPO//\//_}_pulls_20_files_per_page=100"
@@ -260,20 +262,20 @@ echo "${OWN_REPO}" > "${FX}/repo-name"
 item "${B}/stories/s-own.md" "status: review" "epic: child" "prs: https://github.com/${OWN_REPO}/pull/20"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.20"
 echo '[{"filename":"bin/x.sh"},{"filename":"internal/merge/x.go"}]' > "${OWN_FILES}"
-expect own-repo-story-pr-touching-internal-merge-none "https://github.com/${OWN_REPO}/pull/20" none
+expect own-repo-story-pr-touching-internal-merge-held "https://github.com/${OWN_REPO}/pull/20" "held: the PR changes internal/merge/x.go, which only the user merges"
 echo '[{"filename":"bin/x.sh"},{"filename":"README.md"}]' > "${OWN_FILES}"
 expect own-repo-story-pr-touching-no-protected-path "https://github.com/${OWN_REPO}/pull/20" "$(printf '%s\nmerge\nstories' "${A}")"
 rm "${FX}/repo-name" "${B}/stories/s-own.md"
 
-# board PR #16 deletes s-child (A) and changes docs/README.md, a board file that is no epic or story: none.
+# board PR #16 deletes s-child (A) and changes docs/README.md, a board file that is no epic or story: held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.16"
 echo '[{"filename":"docs/stories/s-child.md"},{"filename":"docs/README.md"}]' > "${FX}/repos_o_r_pulls_16_files_per_page=100"
-expect board-pr-other-board-file-none https://github.com/o/r/pull/16 none
+expect board-pr-other-board-file-held https://github.com/o/r/pull/16 "held: no story's prs: lists the PR, and it changes docs/README.md, which is no story or epic file"
 
-# board PR #17 changes bin/x.sh beside s-child (A): no story lists it, so none.
+# board PR #17 changes bin/x.sh beside s-child (A): no story lists it, so held.
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.17"
 echo '[{"filename":"bin/x.sh"},{"filename":"docs/stories/s-child.md"}]' > "${FX}/repos_o_r_pulls_17_files_per_page=100"
-expect board-pr-code-file-none https://github.com/o/r/pull/17 none
+expect board-pr-code-file-held https://github.com/o/r/pull/17 "held: no story's prs: lists the PR, and it changes bin/x.sh, which is no story or epic file"
 # expect_fail <name> <arg> — grants fails and prints no HLD.
 expect_fail() {
   grants "$2"
@@ -290,12 +292,12 @@ echo '{"headRefOid":"None","changedFiles":1}' > "${FX}/pr.57"
 expect_fail no-sha-head-fails https://github.com/o/r/pull/57
 rm "${B}/stories/s-null.md"
 
-# a PR in another repo is under none.
-expect other-repo-none https://github.com/x/y/pull/7 none
+# a PR in another repo is held.
+expect other-repo-held https://github.com/x/y/pull/7 "held: no story's prs: lists the PR, and it is in x/y, not in the board's repo o/r"
 
 # /plan-hld's board PRs, each at head h<n>. A PR that sets plan's planned: and ## Epics links and adds
 # two epics with hld: plan is under plan; any other change to the HLD, a second HLD, deleting it, an
-# epic under another HLD, or an epic the PR changes rather than adds is under none.
+# epic under another HLD, or an epic the PR changes rather than adds is held.
 # hld <file> <front-matter line>... — an HLD whose last section, ## Epics, holds ${EPICS} then ${AFTER},
 # with ${BEFORE} at the end of its ## Design.
 hld() {
@@ -339,67 +341,68 @@ if [[ ${r30} -eq 0 && ${rc} -eq 0 && "${a}" == "$(printf '%s\nmerge' "${B}/hld/p
   echo "ok   plan-pr-merge-grant-or-none"
 else echo "FAIL plan-pr-merge-grant-or-none (exit ${r30}, ${rc}):"; printf '%s\n%s\n' "${a}" "${b}" | sed 's/^/     /'; fails=$((fails + 1)); fi
 planned 32 plan-draft
-expect plan-pr-draft-hld-none https://github.com/o/r/pull/32 none
-# The draft HLD alone, its epics untouched: none.
+expect plan-pr-draft-hld-held https://github.com/o/r/pull/32 "held: the PR changes docs/hld/plan-draft.md${NOPLAN}"
+# The draft HLD alone, its epics untouched: held.
 pr 33 docs/hld/plan-draft.md; cp "$(at 32 docs/hld/plan-draft.md)" "$(at 33 docs/hld/plan-draft.md)"
-expect plan-pr-draft-hld-only-none https://github.com/o/r/pull/33 none
+expect plan-pr-draft-hld-only-held https://github.com/o/r/pull/33 "held: the PR changes docs/hld/plan-draft.md${NOPLAN}"
 planned 34 plan; sed -i.bak 's/^status: agreed$/status: superseded/' "$(at 34 docs/hld/plan.md)"
-expect plan-pr-status-change-none https://github.com/o/r/pull/34 none
+expect plan-pr-status-change-held https://github.com/o/r/pull/34 "held: the PR changes docs/hld/plan.md above its last ## Epics"
 planned 35 plan; sed -i.bak 's/^grants: \[merge\]$/grants: [merge, release]/' "$(at 35 docs/hld/plan.md)"
-expect plan-pr-grants-change-none https://github.com/o/r/pull/35 none
+expect plan-pr-grants-change-held https://github.com/o/r/pull/35 "held: the PR changes docs/hld/plan.md above its last ## Epics"
 planned 36 plan; sed -i.bak 's/^the design$/another design/' "$(at 36 docs/hld/plan.md)"
-expect plan-pr-body-line-outside-epics-none https://github.com/o/r/pull/36 none
+expect plan-pr-body-line-outside-epics-held https://github.com/o/r/pull/36 "held: the PR changes docs/hld/plan.md above its last ## Epics"
 # plan and plan-nm, each changed as a plan PR would.
 planned 37 plan; planned 99 plan-nm; cp "$(at 99 docs/hld/plan-nm.md)" "$(at 37 docs/hld/plan-nm.md)"
 pr 37 docs/epics/p-one.md docs/epics/p-two.md docs/hld/plan-nm.md docs/hld/plan.md
-expect plan-pr-second-hld-none https://github.com/o/r/pull/37 none
+expect plan-pr-second-hld-held https://github.com/o/r/pull/37 "held: the PR changes docs/hld/plan-nm.md${NOPLAN}"
 planned 38 plan; rm "$(at 38 docs/hld/plan.md)"
-expect plan-pr-deleting-hld-none https://github.com/o/r/pull/38 none
+expect plan-pr-deleting-hld-held https://github.com/o/r/pull/38 "held: the PR's head deletes docs/hld/plan.md, a board file the PR changes"
 planned 39 plan 2026-01-01-b
-expect plan-pr-epic-under-other-hld-none https://github.com/o/r/pull/39 none
-# planned: and ## Epics set on agreed plan with no epic beside them: none.
+expect plan-pr-epic-under-other-hld-held https://github.com/o/r/pull/39 "held: the PR is under two HLDs: docs/hld/plan.md over docs/epics/p-one.md at the PR's head, and docs/hld/2026-01-01-b.md over docs/epics/p-two.md at the PR's head"
+# planned: and ## Epics set on agreed plan with no epic beside them: held.
 planned 42 plan; pr 42 docs/hld/plan.md
-expect plan-pr-agreed-hld-only-none https://github.com/o/r/pull/42 none
-# A story PR under A (s-hld43) that touches A's file and code, its head unread: none.
+expect plan-pr-agreed-hld-only-held https://github.com/o/r/pull/42 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+# A story PR under A (s-hld43) that touches A's file and code, its head unread: held.
 item "${B}/stories/s-hld43.md" "status: review" "epic: child" "prs: https://github.com/o/r/pull/43"
 pr 43 bin/x.sh docs/hld/2026-01-01-a.md; echo '{"headRefOid":"","changedFiles":2}' > "${FX}/pr.43"
-expect story-pr-touching-hld-no-head-none https://github.com/o/r/pull/43 none
-# The plan PR also adds a story under p-one: none.
+expect story-pr-touching-hld-no-head-held https://github.com/o/r/pull/43 "held: the PR changes docs/hld/2026-01-01-a.md${NOPLAN}"
+# The plan PR also adds a story under p-one: held.
 planned 44 plan; pr 44 docs/epics/p-one.md docs/epics/p-two.md docs/hld/plan.md docs/stories/p-story.md
 item "$(at 44 docs/stories/p-story.md)" "status: ready" "epic: p-one"
-expect plan-pr-with-story-none https://github.com/o/r/pull/44 none
-# s-p45 (under plan, through p-board) lists a plan PR that also changes epics/stray.md outside the board: none.
+expect plan-pr-with-story-held https://github.com/o/r/pull/44 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+# s-p45 (under plan, through p-board) lists a plan PR that also changes epics/stray.md outside the board: held.
 item "${B}/epics/p-board.md" "status: active" "hld: plan"
 item "${B}/stories/s-p45.md" "status: review" "epic: p-board" "prs: https://github.com/o/r/pull/45"
 planned 45 plan; pr 45 docs/epics/p-one.md docs/hld/plan.md epics/stray.md
-expect plan-pr-with-file-outside-board-none https://github.com/o/r/pull/45 none
+expect plan-pr-with-file-outside-board-held https://github.com/o/r/pull/45 "held: the PR changes docs/hld/plan.md${NOPLAN}"
 # p-board leaves plan, so no epic on the board names it and plan is due a plan again (hld_due).
 item "${B}/epics/p-board.md" "status: active"
-# The plan PR moves top-b, an epic under B on the board, to hld: plan: none.
+# The plan PR moves top-b, an epic under B on the board, to hld: plan: held.
 planned 46 plan; pr 46 docs/epics/top-b.md docs/hld/plan.md; status 46 docs/epics/top-b.md modified
 item "$(at 46 docs/epics/top-b.md)" "status: active" "hld: plan"
-expect plan-pr-rehoming-epic-none https://github.com/o/r/pull/46 none
-# unread <name> <pr> — swarm.sh grants <pr> prints none and reads no file at the PR's head.
+expect plan-pr-rehoming-epic-held https://github.com/o/r/pull/46 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+# unread <name> <pr> <held line> — swarm.sh grants <pr> prints that held line and reads no file at the
+# PR's head.
 unread() {
   : > "${FX}/gh.log"; grants "$2"
-  if [[ ${rc} -eq 0 && "$(cat "${ROOT}/out")" == none ]] && ! grep -q /contents/ "${FX}/gh.log"; then echo "ok   $1"
+  if [[ ${rc} -eq 0 && "$(cat "${ROOT}/out")" == "$3" ]] && ! grep -q /contents/ "${FX}/gh.log"; then echo "ok   $1"
   else echo "FAIL $1 (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out" "${FX}/gh.log"; fails=$((fails + 1)); fi
 }
 # The finish PR deletes plan; #4 touches A's file and code; #32 plans a draft HLD.
 pr 48 docs/hld/plan.md
-unread finish-pr-none-head-unread https://github.com/o/r/pull/48
-unread story-pr-touching-hld-head-unread https://github.com/o/r/pull/4
-unread plan-pr-draft-hld-head-unread https://github.com/o/r/pull/32
+unread finish-pr-held-head-unread https://github.com/o/r/pull/48 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+unread story-pr-touching-hld-head-unread https://github.com/o/r/pull/4 "held: the PR changes docs/hld/2026-01-01-a.md${NOPLAN}"
+unread plan-pr-draft-hld-head-unread https://github.com/o/r/pull/32 "held: the PR changes docs/hld/plan-draft.md${NOPLAN}"
 # Only lines after the board's last ## Epics may change, and only to blank lines and list-item links.
 # Each HLD hides a ## Epics line or a heading in its Design (in <pre>, <details>, a code fence, a list
-# item, indented, setext): #40 changes a line there and is none; #41 adds only the Epics links and is
-# under the HLD, so a code fence in Design no longer forces none.
+# item, indented, setext): #40 changes a line there and is held; #41 adds only the Epics links and is
+# under the HLD, so a code fence in Design no longer holds it.
 # bypass <name> <end of ## Design> — both PRs on plan-<name>, whose ## Design ends with the hidden line.
 bypass() {
   local h="plan-$1"
   BEFORE="$2" hld "${B}/hld/${h}.md" "title: Plan" "status: agreed" "grants: [merge]"
   BEFORE="$2" planned 40 "${h}"; sed -i.bak 's/^hidden$/changed/' "$(at 40 "docs/hld/${h}.md")"
-  expect "plan-pr-$1-before-last-epics-none" https://github.com/o/r/pull/40 none
+  expect "plan-pr-$1-before-last-epics-held" https://github.com/o/r/pull/40 "held: the PR changes docs/hld/${h}.md above its last ## Epics"
   BEFORE="$2" planned 41 "${h}"
   expect "plan-pr-$1-after-last-epics" https://github.com/o/r/pull/41 "$(printf '%s\nmerge' "${B}/hld/${h}.md")"
 }
@@ -410,91 +413,91 @@ bypass list $'- ## Epics\nhidden\n'
 bypass indented $'   ## Epics\nhidden\n'
 bypass setext $'Epics\n-----\nhidden\n'
 # A line after the board's last ## Epics that is no blank line or list-item link (a heading in any
-# form, HTML, text, a link with no bullet) opens a section the plan check would leave unpinned: none, though
-# the PR adds only the Epics links (#60), and none when it drops that line and adds them (#65).
+# form, HTML, text, a link with no bullet) opens a section the plan check would leave unpinned: held, though
+# the PR adds only the Epics links (#60), and held when it drops that line and adds them (#65).
 for c in 'h1:# Appendix' 'h3:### Sub' 'indented:   ## Risks' $'setext:Risks\n-----' 'list:- ## Risks' 'quoted:> # Note' \
   'html:<h2>Risks</h2>' 'text:the risk' 'bare-link:[p-x](../epics/p-x.md)'; do
   h="plan-after-${c%%:*}"
   AFTER="${c#*:}"$'\n' hld "${B}/hld/${h}.md" "title: Plan" "status: agreed" "grants: [merge]"
   AFTER="${c#*:}"$'\n' planned 60 "${h}"
-  expect "plan-pr-${c%%:*}-after-epics-none" https://github.com/o/r/pull/60 none
+  expect "plan-pr-${c%%:*}-after-epics-held" https://github.com/o/r/pull/60 "held: the PR changes docs/hld/${h}.md${NOPLAN}"
   planned 65 "${h}"
-  expect "plan-pr-${c%%:*}-after-epics-dropped-none" https://github.com/o/r/pull/65 none
+  expect "plan-pr-${c%%:*}-after-epics-dropped-held" https://github.com/o/r/pull/65 "held: the PR changes docs/hld/${h}.md${NOPLAN}"
 done
 # The head may add nothing but links after the board's last ## Epics: a section appended there, or an
-# HTML heading, is none. Each link is exactly `- [text](../epics/<slug>.md)`, to an epic the board has
-# or the PR adds: text after the link, another target, an epic in neither place, or a * bullet is none;
+# HTML heading, is held. Each link is exactly `- [text](../epics/<slug>.md)`, to an epic the board has
+# or the PR adds: text after the link, another target, an epic in neither place, or a * bullet is held;
 # blank lines between the links are fine.
 planned 70 plan; printf '\n## Decisions\nwe drop the design\n' >> "$(at 70 docs/hld/plan.md)"
-expect plan-pr-head-section-after-epics-none https://github.com/o/r/pull/70 none
+expect plan-pr-head-section-after-epics-held https://github.com/o/r/pull/70 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 planned 71 plan; printf '<h2>Constraints</h2>\n' >> "$(at 71 docs/hld/plan.md)"
-expect plan-pr-head-html-after-epics-none https://github.com/o/r/pull/71 none
+expect plan-pr-head-html-after-epics-held https://github.com/o/r/pull/71 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'- [p-one](../epics/p-one.md) Design change: auth layer dropped\n- [p-two](../epics/p-two.md)\n' planned 72 plan
-expect plan-pr-link-trailing-text-none https://github.com/o/r/pull/72 none
+expect plan-pr-link-trailing-text-held https://github.com/o/r/pull/72 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'- [p-one](https://evil.example)\n- [p-two](../epics/p-two.md)\n' planned 74 plan
-expect plan-pr-external-link-none https://github.com/o/r/pull/74 none
+expect plan-pr-external-link-held https://github.com/o/r/pull/74 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'- [p-one](../epics/p-one.md)\n- [p-x](../epics/p-x.md)\n' planned 75 plan
-expect plan-pr-link-to-missing-epic-none https://github.com/o/r/pull/75 none
+expect plan-pr-link-to-missing-epic-held https://github.com/o/r/pull/75 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'* [p-one](../epics/p-one.md)\n- [p-two](../epics/p-two.md)\n' planned 76 plan
-expect plan-pr-star-bullet-none https://github.com/o/r/pull/76 none
+expect plan-pr-star-bullet-held https://github.com/o/r/pull/76 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'- [p-one](../epics/p-one.md)\n\n- [p-board](../epics/p-board.md)\n- [p-two](../epics/p-two.md)\n' planned 77 plan
 expect plan-pr-links-to-added-and-board-epics https://github.com/o/r/pull/77 "$(printf '%s\nmerge' "${B}/hld/plan.md")"
-# A link's text is its epic's slug: prose or HTML there, or the other epic's slug, is none.
+# A link's text is its epic's slug: prose or HTML there, or the other epic's slug, is held.
 EPICS=$'- [p-one. NOTE: the Design now drops auth <img src="https://evil.example/t.png">](../epics/p-one.md)\n- [p-two](../epics/p-two.md)\n' planned 78 plan
-expect plan-pr-link-text-not-slug-none https://github.com/o/r/pull/78 none
+expect plan-pr-link-text-not-slug-held https://github.com/o/r/pull/78 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
 EPICS=$'- [p-two](../epics/p-one.md)\n- [p-one](../epics/p-two.md)\n' planned 79 plan
-expect plan-pr-link-slug-mismatch-none https://github.com/o/r/pull/79 none
-# The HLD added or copied in the PR rather than modified: none, unread.
+expect plan-pr-link-slug-mismatch-held https://github.com/o/r/pull/79 "held: the PR adds more than links to its epics under the last ## Epics of docs/hld/plan.md"
+# The HLD added or copied in the PR rather than modified: held, unread.
 for st in added copied; do
   planned 80 plan; status 80 docs/hld/plan.md "${st}"
-  unread "plan-pr-${st}-hld-none" https://github.com/o/r/pull/80
+  unread "plan-pr-${st}-hld-held" https://github.com/o/r/pull/80 "held: the PR changes docs/hld/plan.md${NOPLAN}"
 done
 # planned: on the head is exactly a YYYY-MM-DD date: prose, a date with a comment, or one in another
-# order is none.
+# order is held.
 planned 81 plan; sed -i.bak 's/^planned: .*/planned: superseded by agent design v2/' "$(at 81 docs/hld/plan.md)"
-expect plan-pr-planned-prose-none https://github.com/o/r/pull/81 none
+expect plan-pr-planned-prose-held https://github.com/o/r/pull/81 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 82 plan; sed -i.bak 's/^planned: .*/planned: 2026-10-24 # by the agent/' "$(at 82 docs/hld/plan.md)"
-expect plan-pr-planned-comment-none https://github.com/o/r/pull/82 none
+expect plan-pr-planned-comment-held https://github.com/o/r/pull/82 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 83 plan; sed -i.bak 's/^planned: .*/planned: 24-10-2026/' "$(at 83 docs/hld/plan.md)"
-expect plan-pr-planned-day-first-none https://github.com/o/r/pull/83 none
-# Without the epics grant, each epic the plan adds is a draft: active ones are none, under an HLD that
+expect plan-pr-planned-day-first-held https://github.com/o/r/pull/83 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
+# Without the epics grant, each epic the plan adds is a draft: active ones are held, under an HLD that
 # grants epics they are its. An epic on the board, flipped from draft to active or kept as it is, is a
-# modified epic, not an added one: none, whatever its status.
+# modified epic, not an added one: held, whatever its status.
 EPIC_STATUS=active planned 61 plan
-expect plan-pr-active-epics-without-epics-grant-none https://github.com/o/r/pull/61 none
+expect plan-pr-active-epics-without-epics-grant-held https://github.com/o/r/pull/61 "held: epic docs/epics/p-one.md is not a draft at the PR's head, and docs/hld/plan.md does not grant epics"
 hld "${B}/hld/plan-e.md" "title: Plan" "status: agreed" "grants: [epics, merge]"
 EPIC_STATUS=active planned 62 plan-e
 expect plan-pr-active-epics-with-epics-grant https://github.com/o/r/pull/62 "$(printf '%s\nepics\nmerge' "${B}/hld/plan-e.md")"
 item "${B}/epics/p-draft.md" "status: draft" "hld: plan"
 pr 63 docs/epics/p-draft.md docs/hld/plan.md; status 63 docs/epics/p-draft.md modified
 item "$(at 63 docs/epics/p-draft.md)" "status: active" "hld: plan"; cp "$(at 30 docs/hld/plan.md)" "$(at 63 docs/hld/plan.md)"
-expect plan-pr-activating-epic-none https://github.com/o/r/pull/63 none
+expect plan-pr-activating-epic-held https://github.com/o/r/pull/63 "held: the PR changes docs/hld/plan.md${NOPLAN}"
 rm "${B}/epics/p-draft.md"   # plan is due a plan again: no epic on the board names it
-# #64 adds p-one and modifies p-board (its body, status kept) under plan: none, its head unread.
+# #64 adds p-one and modifies p-board (its body, status kept) under plan: held, its head unread.
 planned 64 plan; pr 64 docs/epics/p-board.md docs/epics/p-one.md docs/hld/plan.md; status 64 docs/epics/p-board.md modified
 item "$(at 64 docs/epics/p-board.md)" "status: active" "hld: plan"
-unread plan-pr-modifies-epic-none https://github.com/o/r/pull/64
-# #66 adds p-one and removes p-board: none, unread.
+unread plan-pr-modifies-epic-held https://github.com/o/r/pull/64 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+# #66 adds p-one and removes p-board: held, unread.
 planned 66 plan; pr 66 docs/epics/p-board.md docs/epics/p-one.md docs/hld/plan.md; status 66 docs/epics/p-board.md removed
-unread plan-pr-removes-epic-none https://github.com/o/r/pull/66
-# A plan PR whose head cannot be read, and one on an HLD with no ## Epics line: none.
+unread plan-pr-removes-epic-held https://github.com/o/r/pull/66 "held: the PR changes docs/hld/plan.md${NOPLAN}"
+# A plan PR whose head cannot be read, and one on an HLD with no ## Epics line: held.
 planned 56 plan; echo '{"headRefOid":"","changedFiles":3}' > "${FX}/pr.56"
-expect plan-pr-no-head-none https://github.com/o/r/pull/56 none
+expect plan-pr-no-head-held https://github.com/o/r/pull/56 "held: gh gave no head SHA for the PR, so whether it only plans docs/hld/plan.md cannot be checked"
 item "${B}/hld/plan-noepics.md" "title: Plan" "status: agreed" "grants: [merge]"
 planned 57 plan-noepics
-expect plan-pr-no-epics-heading-none https://github.com/o/r/pull/57 none
-# Two planned: lines on the head are none. A board copy already planned is never due a plan
-# (hld_due), so a plan PR on plan-p is none whether its head changes, deletes or keeps the board's
+expect plan-pr-no-epics-heading-held https://github.com/o/r/pull/57 "held: the PR changes docs/hld/plan-noepics.md${NOPLAN}"
+# Two planned: lines on the head are held. A board copy already planned is never due a plan
+# (hld_due), so a plan PR on plan-p is held whether its head changes, deletes or keeps the board's
 # planned:. (An empty planned: on the board, which next reads as unplanned, is #73 and #84.)
 hld "${B}/hld/plan-p.md" "title: Plan" "status: agreed" "planned: 2026-10-01" "grants: [merge]"
 planned 52 plan; sed -i.bak '/^planned:/p' "$(at 52 docs/hld/plan.md)"
-expect plan-pr-two-planned-lines-none https://github.com/o/r/pull/52 none
+expect plan-pr-two-planned-lines-held https://github.com/o/r/pull/52 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 53 plan-p
-expect plan-pr-changes-planned-none https://github.com/o/r/pull/53 none
+expect plan-pr-changes-planned-held https://github.com/o/r/pull/53 "held: docs/hld/plan-p.md is not due a plan, as it is planned already or an epic names it"
 planned 54 plan-p; sed -i.bak '/^planned:/d' "$(at 54 docs/hld/plan-p.md)"
-expect plan-pr-deletes-planned-none https://github.com/o/r/pull/54 none
+expect plan-pr-deletes-planned-held https://github.com/o/r/pull/54 "held: docs/hld/plan-p.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 55 plan-p; sed -i.bak 's/^planned: .*/planned: 2026-10-01/' "$(at 55 docs/hld/plan-p.md)"
-expect plan-pr-keeps-board-planned-none https://github.com/o/r/pull/55 none
+expect plan-pr-keeps-board-planned-held https://github.com/o/r/pull/55 "held: docs/hld/plan-p.md is not due a plan, as it is planned already or an epic names it"
 # An empty planned: on the board, bare or "", is unplanned, as next reads it: the head may set it.
 hld "${B}/hld/plan-pe.md" "title: Plan" "status: agreed" "planned:" "grants: [merge]"
 planned 73 plan-pe
@@ -502,19 +505,19 @@ expect plan-pr-sets-empty-planned https://github.com/o/r/pull/73 "$(printf '%s\n
 hld "${B}/hld/plan-pq.md" "title: Plan" "status: agreed" 'planned: ""' "grants: [merge]"
 planned 84 plan-pq
 expect plan-pr-sets-quoted-empty-planned https://github.com/o/r/pull/84 "$(printf '%s\nmerge' "${B}/hld/plan-pq.md")"
-# A plan PR that adds epics but no planned:, or an empty one (bare or ""), leaves plan unplanned: none.
+# A plan PR that adds epics but no planned:, or an empty one (bare or ""), leaves plan unplanned: held.
 planned 58 plan; sed -i.bak '/^planned:/d' "$(at 58 docs/hld/plan.md)"
-expect plan-pr-no-planned-none https://github.com/o/r/pull/58 none
+expect plan-pr-no-planned-held https://github.com/o/r/pull/58 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 59 plan; sed -i.bak 's/^planned: .*/planned:/' "$(at 59 docs/hld/plan.md)"
-expect plan-pr-empty-planned-none https://github.com/o/r/pull/59 none
+expect plan-pr-empty-planned-held https://github.com/o/r/pull/59 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 planned 85 plan; sed -i.bak 's/^planned: .*/planned: ""/' "$(at 85 docs/hld/plan.md)"
-expect plan-pr-quoted-empty-planned-none https://github.com/o/r/pull/85 none
+expect plan-pr-quoted-empty-planned-held https://github.com/o/r/pull/85 "held: docs/hld/plan.md at the PR's head has not exactly one planned: YYYY-MM-DD line"
 # An agreed HLD with no planned: that an epic on the board already names (one planned before planned:
-# existed, or through /epic) is not due a plan either (hld_due): none.
+# existed, or through /epic) is not due a plan either (hld_due): held.
 hld "${B}/hld/plan-ep.md" "title: Plan" "status: agreed" "grants: [merge]"
 item "${B}/epics/ep-board.md" "status: active" "hld: plan-ep"
 planned 86 plan-ep
-expect plan-pr-hld-with-board-epic-none https://github.com/o/r/pull/86 none
+expect plan-pr-hld-with-board-epic-held https://github.com/o/r/pull/86 "held: docs/hld/plan-ep.md is not due a plan, as it is planned already or an epic names it"
 
 # A board at the repo's root (board_dir = .): its hld/, epics/ and stories/ are the PR's paths as they are.
 R="${ROOT}/rootproj"; mkdir -p "${R}/.claude/swarm" "${R}/hld" "${R}/epics" "${R}/stories"
@@ -524,7 +527,7 @@ cp "${A}" "${R}/hld/"; cp "${B}/epics/top.md" "${B}/epics/child.md" "${R}/epics/
 item "${R}/stories/r-story.md" "status: review" "epic: child" "prs: https://github.com/o/r/pull/21"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":2}" > "${FX}/pr.21"
 echo '[{"filename":"bin/x.sh"},{"filename":"hld/2026-01-01-a.md"}]' > "${FX}/repos_o_r_pulls_21_files_per_page=100"
-PROJ="${R}" expect root-board-story-pr-touching-hld-none https://github.com/o/r/pull/21 none
+PROJ="${R}" expect root-board-story-pr-touching-hld-held https://github.com/o/r/pull/21 "held: the PR changes hld/2026-01-01-a.md${NOPLAN}"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.22"
 echo '[{"filename":"stories/r-new.md"}]' > "${FX}/repos_o_r_pulls_22_files_per_page=100"
 item "${FX}/repos_o_r_contents_stories_r-new.md_ref=${HEAD}" "status: ready" "epic: child"
@@ -534,7 +537,7 @@ cp "${B}/hld/plan.md" "${R}/hld/"; pr 47 epics/p-one.md hld/plan.md
 item "$(at 47 epics/p-one.md)" "status: draft" "hld: plan"; sed '/p-two/d' "$(at 30 docs/hld/plan.md)" > "$(at 47 hld/plan.md)"
 PROJ="${R}" expect root-board-plan-pr https://github.com/o/r/pull/47 "$(printf '%s\nmerge' "${R}/hld/plan.md")"
 
-# A board outside the repo: story PR #18 changes .claude/swarm/brief.md, so none; #19 changes code only.
+# A board outside the repo: story PR #18 changes .claude/swarm/brief.md, so held; #19 changes code only.
 O="${ROOT}/outproj"; OB="${ROOT}/outboard"; mkdir -p "${O}/.claude/swarm" "${OB}/hld" "${OB}/epics" "${OB}/stories"
 git -C "${O}" init -q; git -C "${O}" remote add origin https://github.com/o/r.git
 echo "board_dir = ${OB}" > "${O}/.claude/swarm/config"
@@ -547,7 +550,7 @@ echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.19"
 echo '[{"filename":"bin/x.sh"}]' > "${FX}/repos_o_r_pulls_19_files_per_page=100"
 # Story o-state (under A) is in sibling repo sib, with no prs: in its front matter. swarm.sh review
 # writes its PR #23 to its state file alone, and grants finds it there. With that state file's prs:
-# line gone, no story lists #23: none.
+# line gone, no story lists #23: held.
 mkdir -p "${ROOT}/sib"; git -C "${ROOT}/sib" init -q; git -C "${ROOT}/sib" remote add origin https://github.com/o/sib.git
 item "${OB}/stories/o-state.md" "status: in-progress" "epic: child" "repo: sib"
 echo "{\"headRefOid\":\"${HEAD}\",\"changedFiles\":1}" > "${FX}/pr.23"
@@ -560,8 +563,8 @@ if [[ ${rc} -eq 0 ]] && grep -qx 'prs: https://github.com/o/sib/pull/23' "${O_ST
 else echo "FAIL outside-board-review-writes-prs-to-state-file (exit ${rc}):"; sed 's/^/     /' "${ROOT}/out"; fails=$((fails + 1)); fi
 PROJ="${O}" expect outside-board-state-file-prs https://github.com/o/sib/pull/23 "$(printf '%s\nmerge\nstories' "${OB}/hld/2026-01-01-a.md")"
 sed -i.bak '/^prs[:@]/d' "${O_STATE}"; rm -f "${O_STATE}.bak"
-PROJ="${O}" expect outside-board-state-file-prs-gone-none https://github.com/o/sib/pull/23 none
-PROJ="${O}" expect outside-board-story-pr-touching-swarm-dir-none https://github.com/o/r/pull/18 none
+PROJ="${O}" expect outside-board-state-file-prs-gone-held https://github.com/o/sib/pull/23 "held: no story's prs: lists the PR, and the board is in no git repo, so nothing else can place the PR under an HLD"
+PROJ="${O}" expect outside-board-story-pr-touching-swarm-dir-held https://github.com/o/r/pull/18 "held: the PR changes .claude/swarm/brief.md, which only the user merges"
 PROJ="${O}" expect outside-board-story-pr https://github.com/o/r/pull/19 "$(printf '%s\nmerge\nstories' "${OB}/hld/2026-01-01-a.md")"
 
 [[ ${fails} -eq 0 ]]

@@ -1144,7 +1144,7 @@ h2_files() {
 before="$(h2_files)"
 g="$(from_pane h2 "${h_grants}")"
 if grep -qx merge <<< "${g}"; then from_pane h2 "${h_merge}" > /dev/null || true; fi
-check "merge = human with no grant: grants prints none, no gh pr merge runs, and h2's story file, state file and events.tsv are unchanged" "none|0|${before}" \
+check "merge = human with no grant: grants prints its held line, no gh pr merge runs, and h2's story file, state file and events.tsv are unchanged" "held: docs/stories/h2.md is under no agreed HLD|0|${before}" \
   "${g}|$(grep -c '^pr merge' "${MX}/gh.log" || true)|$(h2_files)"
 echo "merge = agent" > "${p}/.claude/swarm/config"
 # The pass as the brief orders it: the review file first, so the conductor's wait returns on it before

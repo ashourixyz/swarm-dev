@@ -45,11 +45,12 @@ func (leadHeadsTestNoTemp) CreateTemp(string, []byte) (string, error) {
 }
 
 // leadHeadsTestGh is the gh stub: `pr view` prints fx/head, as gh's --jq filter would join the head,
-// the state, the base and the file count, `api graphql` (the PR's review threads) prints fx/threads,
-// and every other call fails. Each call is logged, a graphql call by its first two words.
+// the state, the base and the file count, `api graphql` (the PR's review threads) prints fx/threads
+// (failing while fx/threads.fail is there), and every other call fails. Each call is logged, a graphql
+// call by its first two words.
 const leadHeadsTestGh = `#!/bin/sh
 case "$1 $2" in
-  "api graphql") echo "$1 $2" >> "$FX/gh.log"; cat "$FX/threads" ;;
+  "api graphql") echo "$1 $2" >> "$FX/gh.log"; [ ! -e "$FX/threads.fail" ] || { echo "HTTP 502" >&2; exit 1; }; cat "$FX/threads" ;;
   "pr view") echo "$*" >> "$FX/gh.log"; cat "$FX/head" ;;
   *) echo "$*" >> "$FX/gh.log"; exit 1 ;;
 esac
@@ -358,6 +359,31 @@ func TestLeadHeadsReviewLines(t *testing.T) {
 	bash := w.read(w.bashLog)
 	if n := strings.Count(bash, "_lead-reads dropped-what"); n != 1 || !strings.Contains(bash, "_next-reads rows --holds "+holds+" ") {
 		t.Errorf("bash reads %q: want one dropped-what read and the rows read with the holds as given", bash)
+	}
+}
+
+// #2140: the last heads pass read no thread on PR 7 and found it green, and a bot opened a thread
+// since. If _review-lines printed the merge: line off that verdict, with no read of the threads through
+// gh, or took a read that failed as none, the owner would be told to merge a PR whose bot thread is
+// open, or that no read has cleared, and this goes red with the plain line.
+func TestLeadHeadsReviewLinesReadThreadsAgain(t *testing.T) {
+	w := leadHeadsTestNew(t)
+	w.review("s", leadHeadsTestURL, "  awaiting your merge: s "+leadHeadsTestURL)
+	w.write(w.lead("heads"), "green merge: s "+leadHeadsTestURL+"\n")
+	w.write(w.lead("threads"), leadHeadsTestURL+" "+leadHeadsTestHead+" none\n")
+	w.write(w.fx+"/threads", leadHeadsTestThreads(`{"id":"T1","isResolved":false,"path":"infra/ecr.tf","line":3,`+
+		`"comments":{"nodes":[{"body":"Show nothing pulls these repos.","author":{"__typename":"Bot","login":"coderabbitai"}}]}}`))
+	code, out, errs := w.run("\n", "_review-lines")
+	if want := "merge: s " + leadHeadsTestURL + " (held: open review-bot thread: infra/ecr.tf:3: Show nothing pulls these repos.; exit: "; code != 0 || !strings.HasPrefix(out, want) {
+		t.Errorf("open thread: exit %d, stdout %q, stderr %q; want 0 and a line starting %q", code, out, errs, want)
+	}
+	w.write(w.fx+"/threads.fail", "")
+	code, out, errs = w.run("\n", "_review-lines")
+	if want := "merge: s " + leadHeadsTestURL + " (held: review-bot threads not read for " + leadHeadsTestURL + ": gh api graphql failed (exit 1): HTTP 502; exit: "; code != 0 || !strings.HasPrefix(out, want) {
+		t.Errorf("failed read: exit %d, stdout %q, stderr %q; want 0 and a line starting %q", code, out, errs, want)
+	}
+	if got := w.read(w.lead("heads")); got != "green merge: s "+leadHeadsTestURL+"\n" {
+		t.Errorf("verdicts = %q, want the pass's as it was", got)
 	}
 }
 

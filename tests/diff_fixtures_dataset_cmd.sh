@@ -53,39 +53,36 @@ fx_dataset_args() {
     _ "${TREE}/bin/swarm.sh" "${ROOT}/bare")
 }
 
-# gh is down: outcomes reads every story's PRs, then dataset's own list of alpha's merged PRs fails and
-# so does gh auth status, so dataset stops at alpha, the first slug, and dataset.jsonl is left as the
-# last run wrote it (the files stream does not list it).
+# gh is down: every list of a story's PRs fails, outcomes' and dataset's alike, so outcomes cannot say
+# whether any story merged, and gh auth status fails too. dataset stops at alpha, the first slug, and
+# dataset.jsonl is left as the last run wrote it (the files stream does not list it). With no PR read,
+# outcomes makes no merged search for rework.
 fx_dataset_gh_down() {
   dataset_scene
   # shellcheck disable=SC2016 # the stub expands its arguments
   dataset_cmd_stub '[ "$1 $2" = "auth status" ] && exit 1' \
-    '[ "$1 $2 $3 $5 $6" = "pr list --head --state merged" ] && exit 1'
+    '[ "$1 $2 $3" = "pr list --head" ] && exit 1'
   dataset_cmd_last alpha beta
-  dataset_cmd_drop "gh pr list --head story/beta --state merged" "gh pr list --head story/gamma --state merged" \
-    "gh pr list --head story/delta --state merged" "gh pr list --head story/${OUTCOMES_LONG} --state merged"
+  dataset_cmd_drop "gh pr list -R o/r --state merged --limit 1000"
   FX_CALLS+=("gh auth status")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
 }
 
 # The stories dataset skips, while gh auth status passes, each counted in one line on stderr and each
 # keeping its line from the last run:
-#   beta     outcomes reads its PRs, then dataset's list of its merged PRs fails (gh auth status is
-#            asked here, once for the run)
 #   delta    its repo: names no repo under repos_dir, so neither outcomes nor dataset asks gh
-#   gamma    every gh call for it fails, so outcomes cannot say whether it merged
+#   gamma    every gh call for it fails, so outcomes cannot say whether it merged (gh auth status is
+#            asked here, once for the run)
 #   the cut name  no story on the board or in its history
-# alpha and OUTCOMES_LONG are written as fx_dataset writes them.
+# alpha, beta and OUTCOMES_LONG are written as fx_dataset writes them.
 fx_dataset_skips() {
   dataset_scene
   outcomes_story delta ready "kind: code" "risk: high" "epic: e2" "repo: gone"
   # shellcheck disable=SC2016 # the stub expands its arguments
   dataset_cmd_stub '[ "$1 $2" = "auth status" ] && exit 0' \
-    '[ "$1 $2 $3 $4" = "pr list --head story/gamma" ] && exit 1' \
-    '[ "$1 $2 $3 $4 $5 $6" = "pr list --head story/beta --state merged" ] && exit 1'
-  dataset_cmd_last beta delta gamma "${OUTCOMES_CUT}"
-  dataset_cmd_drop "gh pr list --head story/delta" "gh pr list --head story/delta --state merged" \
-    "gh pr list --head story/gamma --state merged"
+    '[ "$1 $2 $3 $4" = "pr list --head story/gamma" ] && exit 1'
+  dataset_cmd_last delta gamma "${OUTCOMES_CUT}"
+  dataset_cmd_drop "gh pr list --head story/delta"
   FX_CALLS+=("gh auth status")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
 }
@@ -115,7 +112,6 @@ fx_dataset_empty_text() {
   outcomes_git 2026-11-18T11:00:00Z rm -q docs/stories/delta.md
   outcomes_git 2026-11-18T11:00:00Z commit -qm "Finish delta"
   dataset_cmd_last gamma delta
-  dataset_cmd_drop "gh pr list --head story/gamma --state merged" "gh pr list --head story/delta --state merged"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dataset)
 }
 

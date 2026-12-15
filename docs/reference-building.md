@@ -1041,6 +1041,7 @@ The agent resolves each thread once it logs it, with `swarm.sh _review-threads -
 It refuses an id that is not one of the PR's open bot threads, so a person's thread is never resolved for them.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
+A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
 
 Every codex review a builder, a conductor or the lead runs goes through `swarm.sh codex-review
 <base>`, in the worktree, with `SWARM_PROJECT` set to the project so a worktree of another repo still
@@ -1275,6 +1276,7 @@ Each failure it retries logs a `review-agent <slug>` line ending `(try N of 3)`,
 An unclear start whose agent runs or cannot be listed is never tried again.
 When the command is cut off with tries left, `wait --lead` runs it again from the next try ([§ The lead](reference-lead.md#the-lead)).
 The agent never edits the PR's code.
+When the PR body, or a file it names, says an input the change needs is undecided, left for the lead or made by nothing yet, the agent passes the PR only if a story the PR's story depends on supplies it, and otherwise stops with `stopped: <the input> is not supplied by any story <slug> depends on`.
 It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 

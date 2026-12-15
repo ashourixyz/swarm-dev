@@ -786,6 +786,28 @@ green is unknown, and so is every story that finished before this column existed
 `flow --no-cache` reads their PRs from gh again and rewrites the cache. The column is empty with no
 green, or no round after it.
 
+The `review_wait` section splits each PR's review wait into what it waited on.
+It prints TSV `epic prs review_wait_min stacked merges stopped rounds quiet not_logged merge_ins_unread other`, one row per epic with a PR and a last `all` row, or the `--epic` row alone.
+Its PRs are the ones `time_in_state` counts, each once by its build that started first, so the `all` row's `review_wait_min` is the same total as `time_in_state`'s review wait.
+It cuts each PR's `review_wait_spans` by the stretches events.tsv's own lines give each cause, and a minute two causes cover goes to the first of stopped, rounds, stacked, merges and quiet.
+Each PR reads only its own build's lines, from that build's `stacked` or `story` line on, so an earlier build of the same slug adds nothing, whether its PR merged or closed.
+`stacked` runs from the PR's `stacked` line to the last of its parents' merges.
+`merges` runs from each merge of main into the branch to the next review agent start or hand-off.
+`stopped` runs from a review pane's close in an open round, or a nudge or resume told to the review agent, to the next start, round end or hand-off.
+`rounds` runs from a review agent's start to its `review-finished` line or the tell that hands its findings to the builder.
+Then the minutes no part explains: `quiet` is a review agent that started and ended no round before the next start or the hand-off.
+`not_logged` is the quiet minutes of a PR whose lines are from before v0.30.1, which logged no pane close, so a stopped agent there looks quiet.
+`merge_ins_unread` is the quiet minutes, and the minutes no cause covers, of a PR whose merges of main could not be read, even one from before v0.30.1.
+`other` is the minutes no cause covers, mostly the wait for a review agent to start.
+The parts and the remainders of a row add up to its `review_wait_min`.
+Each cell is `<minutes>/<share>%`, the share of the row's `review_wait_min`, and `<1%` for minutes that round to 0%.
+A cell with no minutes says why: a part says `none logged`, and a remainder `none`.
+`stopped` says `not measured` instead when every PR of the row is from before v0.30.1.
+The section reads the merges of main and their committer dates through the PR cache, and only for a PR whose `main_merges` is above 0, so with the cache warm it makes no `gh` call.
+A commits record cached before the cache kept the committer date has none, so that PR counts as unread until `flow --no-cache` reads it again.
+The last line names the part with the most minutes in the last row, with its minutes and share, as `largest part: rounds, 60 of 220 minutes of review wait (27%)`.
+A tie goes to the first in column order, and with no part's minute the line says so.
+
 The `idle_slots` section asks whether the swarm sat idle while work was ready. It prints TSV `epic
 idle_min no_conductor_min most_ready`, one row per epic and a last `all` row, or the `--epic` row
 alone. When no story (or none of that epic) waited in the window, the line `no story was ready in
@@ -1216,6 +1238,8 @@ It reads GitHub's budget first, as `flow` does ([§ Flow and features](#flow-and
 Each line holds the story as the board PR merged it (text, kind, risk, touches, `depends_on`, `estimate_lines`, `easy` and the planner's model), and what happened: diff lines and files of its newest merged PR (the story and epic files left out), builds, findings rounds, fixed findings, rework within 7 days on any of its PRs (`outcomes`' rework column, which flow's `model_fit` reads too; null when `outcomes` could not judge one of its PRs, or one merged in the last 7 days), cost, minutes from start to merge, every model that built it and each escalation with its trigger.
 `was_easy` is true when the story merged on its first build with at most one findings round, no rework and a diff under 100 lines (`was_easy_rule: 1`), and null when an unknown diff or rework is all that could decide it.
 Nothing from the environment or the transcripts goes in.
+It takes each merged story's PRs (URL, merge time, merge commit and commit headlines) from the PR list the `outcomes` run inside it made, or from the outcomes cache, with no gh call of its own.
+It lists a merged story's PRs with `gh pr list --state merged` only where `outcomes` handed it none.
 A story whose repo cannot be found, or whose PRs `gh` cannot read, is skipped and keeps its line from the last run, and so does any story the run does not read, so the file never loses a story.
 When `gh` itself is down (`gh auth status` fails) or the logs cannot be read, it stops and leaves the file as it was.
 
@@ -1246,6 +1270,7 @@ The project's numbers, a section each:
 - `panes` (per review pane, the minutes from its story's merge or handover to its pane's close, or `open` with the minutes so far, then `over_30`, the panes past 30 minutes)
 - `predictions` (per planner model, the precision and recall of `easy` against `was_easy`, and how many lines its size estimates were off by, from `.swarm/dataset.jsonl`)
 - `review_loops` (per story PR, each review round's builder model, minutes, findings fixed and declined and step-up, how its loop ended, and totals for tuning the stop and escalation rules, among them the deferred findings, how many of those later proved real, and the share of PRs with four or more rounds)
+- `review_wait` (per epic and over all, where the review wait of the PRs `time_in_state` counts went: stacked on a parent, merges of main, stopped review agents and review rounds, then the minutes no cause explains, and last the largest part)
 - `reviewers` (findings each reviewer raised per kind, fixed or declined, the split critic's fixes beside the split-gaps it missed per split, review rounds per PR, and once findings carry `--round`, each round's yield and the round each story's review stopped in; `--epic` counts only that epic's PRs and lists them)
 - `run_times` (per command, how many `status` and `next` runs, their median and p90 seconds and the share over 60 seconds, from `.swarm/run-times.tsv`, then a by-load block with each command's runs and median per load band)
 - `start_failures` (per day, the review agents that did not start, how many of them an ok start of the same story followed within 10 minutes and how many it did not, then each one not restarted; then per day the starts tried once more in a fresh pane and how many that saved)
@@ -1296,7 +1321,8 @@ Its gh answer must also have no PR open and no check still running; an answer wi
 A story on the board in any other status is read every run, since its build may not have opened its PR yet.
 A gh read that fails is never kept, and neither is a story whose text could not be read.
 Each kept line also holds the URL, merge time, merge commit and commit headlines of each of the story's merged PRs, and is empty there when none merged.
-`flow` then reads them from there instead of asking GraphQL on every run; `dataset` reads them there too, but still lists each merged story's PRs with gh itself.
+`flow` then reads them from there instead of asking GraphQL on every run, and `dataset` reads them there too.
+`dataset` also takes each merged story's PRs from the merged lines `outcomes` hands it, kept or just read, so a kept story costs no gh call in any order of `flow`, `outcomes` and `dataset`.
 The cache is keyed by the story's newest build, so a rebuild reads gh again.
 A PR opened by hand for a kept story, with no new build, stays unseen until `flow --no-cache`.
 A cache that cannot be written is said on stderr and the report still prints.

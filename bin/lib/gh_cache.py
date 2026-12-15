@@ -81,10 +81,12 @@ def forget(repo, kind, n, pr):
             pass
 
 def commits(repo, n, pr, gh):
-    # PR n's commits, its pages slurped, cached while pr (pull's) is closed, each its sha and message alone.
+    # PR n's commits, its pages slurped, cached while pr (pull's) is closed, each its sha, message and
+    # committer date alone, as internal/ghcache's Commits keeps them.
     got = cached(repo, f"commits/{as_of(n, pr)}", lambda: gh("api", "--paginate", "--slurp", f"repos/{repo}/pulls/{n}/commits?per_page=100"),
                  lambda pages: closed(pr) and isinstance(pages, list),
-                 lambda pages: [[{"sha": c.get("sha"), "commit": {"message": (c.get("commit") or {}).get("message")}}
+                 lambda pages: [[{"sha": c.get("sha"), "commit": {"message": (c.get("commit") or {}).get("message"),
+                                                                  "committer": {"date": (((c.get("commit") or {}).get("committer")) or {}).get("date")}}}
                                  for c in page if isinstance(c, dict)] for page in pages if isinstance(page, list)])
     forget(repo, "commits", n, pr)
     return got
