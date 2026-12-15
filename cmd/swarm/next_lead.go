@@ -15,46 +15,34 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/leadfile"
 )
 
-// nextLeadPsBound is how long next's one ps read may take before it is killed and read
+// nextLeadPsBound is how long the one ps read of the pid half may take before it is killed and read
 // as failed.
 const nextLeadPsBound = 5 * time.Second
 
 // nextLeadWarn starts the stderr line for a lead file that cannot be read.
-const nextLeadWarn = "warning: next does not check for a superseded session or a took-over lead, as the lead file cannot be read: "
+const nextLeadWarn = "warning: next does not check for a superseded session, as the lead file cannot be read: "
 
 // nextLeadSuperseded gives the superseded: line when this session is superseded, else "". A session
 // is CLAUDE_CODE_SESSION_ID and CLAUDE_PID with its start: it is superseded when the lead file marks
 // its id superseded and its pid and start are not the current lead row's. No id, an id ValidID
 // refuses, no file and an id not marked give "" and start no process; ps is read only for a marked
-// id. A file that cannot be read gives "": nextLeadReadFile has said why. It never writes the file.
-func nextLeadSuperseded(lead nextLeadRead, ps func() (string, error)) string {
+// id. A file that cannot be read gives one warning: line on stderr, and "". It never writes the file.
+func nextLeadSuperseded(c *call, ps func() (string, error)) string {
 	id := os.Getenv(leadfile.EnvSession)
-	if !leadfile.ValidID(id) || lead.err != nil {
+	if !leadfile.ValidID(id) {
 		return ""
 	}
-	state := leadfile.Replay(lead.rows)
+	rows, err := leadfile.File{Store: c.store, Path: leadfile.Path(c.frame.project)}.Read()
+	if err != nil {
+		_, _ = fmt.Fprintln(c.stderr, nextLeadWarn+err.Error()) // a stderr that fails cannot change next's lines
+		return ""
+	}
+	state := leadfile.Replay(rows)
 	sup, ok := state.Superseded(id)
 	if !ok || nextLeadSameProcess(state.LeadRow, os.Getenv(leadfile.EnvPid), ps) {
 		return ""
 	}
 	return leadfile.SupersededLine(sup.At)
-}
-
-// nextLeadRead is the lead file as one next run reads it, once, for both the superseded check and the
-// took-over line (next_took_over.go): its rows, or why it cannot be read.
-type nextLeadRead struct {
-	rows []leadfile.Row
-	err  error
-}
-
-// nextLeadReadFile reads the project's lead file. A file that cannot be read gives one warning: line
-// on stderr, which stands for both readers. A missing file is no rows and no error.
-func nextLeadReadFile(c *call) nextLeadRead {
-	rows, err := leadfile.File{Store: c.store, Path: leadfile.Path(c.frame.project)}.Read()
-	if err != nil {
-		_, _ = fmt.Fprintln(c.stderr, nextLeadWarn+err.Error()) // a stderr that fails cannot change next's lines
-	}
-	return nextLeadRead{rows: rows, err: err}
 }
 
 // nextLeadSameProcess says the caller's CLAUDE_PID, pidEnv, is the lead row's pid and that process's
@@ -73,17 +61,9 @@ func nextLeadSameProcess(lead leadfile.Row, pidEnv string, ps func() (string, er
 	return ok && start == lead.Start
 }
 
-// nextLeadPs is the real ps read: ps -A -o leadfile.PsColumns, bounded, run at most once however
-// often it is called, so the superseded check and the took-over line share one read.
+// nextLeadPs is the real ps read of the pid half: ps -A -o leadfile.PsColumns, bounded.
 func nextLeadPs(c *call) func() (string, error) {
-	var out string
-	var err error
-	done := false
 	return func() (string, error) {
-		if !done {
-			out, err = herdr.Runner{Ctx: c.ctx}.Processes(leadfile.PsColumns, nextLeadPsBound)
-			done = true
-		}
-		return out, err
+		return herdr.Runner{Ctx: c.ctx}.Processes(leadfile.PsColumns, nextLeadPsBound)
 	}
 }

@@ -126,7 +126,7 @@ func TestNextTookOverLine(t *testing.T) {
 		{name: "pair (b): the lead's id with a new CLAUDE_PID", rows: both, id: "sess-b", pid: "7171", alive: alive,
 			ps: psOld, want: nextTookOverTestWant, wantPs: 1},
 		// The lead by its pid half: a new id after /clear in the lead row's process. It asks for ps twice,
-		// its own start and the old lead's; nextLeadPs runs ps once for both.
+		// its own start and the old lead's; nextTookOverOnce runs ps once for both.
 		{name: "the lead by its pid and start under a new id", rows: both, id: "sess-b2", pid: own, alive: alive,
 			ps: psOld, want: nextTookOverTestWant, wantPs: 2},
 		{name: "the lead row's pid with another start is not the lead", rows: both, id: "sess-b2", pid: own, alive: alive,
@@ -138,21 +138,36 @@ func TestNextTookOverLine(t *testing.T) {
 }
 
 // If a ps read that failed printed a line, printed nothing on stderr, or printed more than one
-// warning, this goes red.
+// warning; or if a lead file that cannot be read warned beside nextLeadSuperseded's warning (a valid
+// id), or gave no warning where nextLeadSuperseded reads nothing (no id): this goes red.
 func TestNextTookOverPrintWarnsOnce(t *testing.T) {
 	rows := nextTookOverTestRows(t, nextTookOverTestRow("sess-a", nextTookOverTestOldPid, nextTookOverTestOldStart, 0),
 		nextTookOverTestRow("sess-b", nextTookOverTestOwnPid, nextTookOverTestOwnStart, 1))
-	var out, errb bytes.Buffer
-	env := map[string]string{leadfile.EnvSession: "sess-b"}
-	ps := &nextTookOverTestPs{err: errors.New("ps: exit status 1")}
-	nextTookOverPrint(&out, &errb, nextTookOverDeps{rows: rows, alive: func(int) bool { return true },
-		getenv: func(k string) string { return env[k] }, ps: ps.read})
-	if out.Len() != 0 {
-		t.Errorf("stdout = %q; want nothing", out.String())
+	bad := errors.New("leads.tsv: line 2: 2 fields, not 5")
+	cases := []struct {
+		name    string
+		id      string
+		readErr error
+		ps      *nextTookOverTestPs
+		warns   int
+	}{
+		{"a ps read that fails", "sess-b", nil, &nextTookOverTestPs{err: errors.New("ps: exit status 1")}, 1},
+		{"a bad lead file, a valid id: the superseded check warned", "sess-b", bad, &nextTookOverTestPs{}, 0},
+		{"a bad lead file, no id", "", bad, &nextTookOverTestPs{}, 1},
 	}
-	lines := strings.Split(strings.TrimSuffix(errb.String(), "\n"), "\n")
-	if len(lines) != 1 || !strings.HasPrefix(lines[0], nextTookOverWarn) {
-		t.Errorf("stderr = %q; want one warning: line", errb.String())
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errb bytes.Buffer
+			env := map[string]string{leadfile.EnvSession: tc.id}
+			nextTookOverPrint(&out, &errb, nextTookOverDeps{rows: rows, readErr: tc.readErr, alive: func(int) bool { return true },
+				getenv: func(k string) string { return env[k] }, ps: tc.ps.read})
+			if out.Len() != 0 {
+				t.Errorf("stdout = %q; want nothing", out.String())
+			}
+			if n := strings.Count(errb.String(), nextTookOverWarn); n != tc.warns || strings.Count(errb.String(), "\n") != tc.warns {
+				t.Errorf("stderr = %q; want %d warning: line(s)", errb.String(), tc.warns)
+			}
+		})
 	}
 }
 
