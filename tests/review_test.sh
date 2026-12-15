@@ -797,10 +797,22 @@ for f in agents.json panes.json; do [[ -f "${ROOT}/${f}.keep" ]] && mv "${ROOT}/
 
 # --- review's verdict: a --head pass logs round= and verdict=pass on its review line and writes one
 # review-finished line with the same; a review held for an open parent logs verdict=held and writes no
-# review-finished. A gh of its own: every PR's head is VH, and no other PR is open (review_heads).
+# review-finished. A gh of its own: every PR's head is VH, and no other PR is open (review_heads). Its
+# read of the review threads (review_threads_hold) gives the nodes in VB/threads, none when there is no
+# such file, and fails while VB/threads-fail is there.
 VH=cccccccccccccccccccccccccccccccccccccccc; VB="${ROOT}/verdict-bin"; mkdir -p "${VB}"
-# shellcheck disable=SC2016 # the stub's own shell expands $1 and $2
-printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' "  'pr list') echo '[]' ;;" "  'pr view') echo '{\"headRefOid\":\"${VH}\"}' ;;" '  *) exit 1 ;;' 'esac' > "${VB}/gh"
+printf '#!/bin/sh\nVB="%s"\nVH="%s"\n' "${VB}" "${VH}" > "${VB}/gh"
+cat >> "${VB}/gh" <<'EOF'
+case "$1 $2" in
+  'pr list') echo '[]' ;;
+  'pr view') echo "{\"headRefOid\":\"${VH}\"}" ;;
+  'api graphql') case "$*" in *reviewThreads*) ;; *) exit 1 ;; esac
+                 [ ! -f "${VB}/threads-fail" ] || { echo 'HTTP 502: Bad Gateway' >&2; exit 1; }
+                 nodes=""; [ ! -f "${VB}/threads" ] || nodes="$(cat "${VB}/threads")"
+                 printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[%s]}}}}}\n' "${VH}" "${nodes}" ;;
+  *) exit 1 ;;
+esac
+EOF
 chmod +x "${VB}/gh"
 vrun() { (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${VB}:${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
 # lines_of <slug> — <command>|<outcome> of each events.tsv line for <slug>
@@ -814,6 +826,27 @@ item "${b}" stories/vh.md "status: ready" "kind: code" "depends_on: [vp]"
 vrun review vh --head "${VH}" "${U}/10" >/dev/null || true
 check "review --head held for an open parent: its one line is the held: refusal with round=1 verdict=held, and no review-finished" \
   "review|held: vh waits for vp to merge ~~ round=1 verdict=held" "$(lines_of vh | sed 's/ to merge;.* ~~ / to merge ~~ /')"
+
+# --- review --head and a review-bot thread opened after the review agent's pass (review_threads_hold):
+# a bot's open thread refuses the review, naming it, and leaves the story as it was, and so does a read
+# of the threads that fails. A thread a person opened, or one resolved, holds nothing.
+VT_BOT='{"id":"T1","isResolved":false,"path":"a.go","line":12,"originalLine":12,"comments":{"nodes":[{"body":"_Potential issue_","author":{"__typename":"Bot","login":"coderabbitai"}}]}}'
+VT_PERSON='{"id":"T2","isResolved":false,"path":"b.go","line":3,"originalLine":3,"comments":{"nodes":[{"body":"Why this name?","author":{"__typename":"User","login":"alice"}}]}}'
+VT_DONE='{"id":"T3","isResolved":true,"path":"c.go","line":7,"originalLine":7,"comments":{"nodes":[{"body":"Fixed now.","author":{"__typename":"Bot","login":"coderabbitai"}}]}}'
+item "${b}" stories/vt.md "status: ready" "kind: code"
+echo "${VT_BOT},${VT_PERSON}" > "${VB}/threads"
+rc=0; out="$(vrun review vt --head "${VH}" "${U}/11")" || rc=$?
+check "review --head with a bot's thread open: refused, naming the thread, and the story is left ready with no review-finished line" \
+  "1|yes|ready|0" "${rc}|$(has "${U}/11 has a review bot's thread open: open review-bot thread: a.go:12: _Potential issue_ (coderabbitai, thread T1); send it to the builder as a round" "${out}")|$(val "${b}/stories/vt.md" status)|$(lines_of vt | grep -c "^review-finished" || true)"
+rm -f "${VB}/threads"; touch "${VB}/threads-fail"
+rc=0; out="$(vrun review vt --head "${VH}" "${U}/11")" || rc=$?
+check "review --head with the threads unreadable: refused, naming the failed read, and the story is left ready" \
+  "1|yes|ready" "${rc}|$(has "the review threads of ${U}/11 cannot be read (could not read the review threads of ${U}/11: gh api graphql failed (exit 1): HTTP 502: Bad Gateway)" "${out}")|$(val "${b}/stories/vt.md" status)"
+rm -f "${VB}/threads-fail"; echo "${VT_PERSON},${VT_DONE}" > "${VB}/threads"
+rc=0; out="$(vrun review vt --head "${VH}" "${U}/11")" || rc=$?
+check "review --head with only a person's open thread and a resolved bot one: the story goes to review" \
+  "0|review" "${rc}|$(val "${b}/stories/vt.md" status)"
+rm -f "${VB}/threads"
 
 # --- review --head and a repo that moved owner (review_heads, moved_twin): a story that records its PR
 # under the former owner old/x and the current one new/x has one PR when gh resolves old/x to new/x,
@@ -829,6 +862,7 @@ cat >> "${MB}/gh" <<'EOF'
 case "$1 $2" in
   'pr list') echo '[]' ;;
   'pr view') echo "{\"headRefOid\":\"${VH}\"}" ;;
+  'api graphql') printf '{"data":{"repository":{"pullRequest":{"headRefOid":"%s","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}\n' "${VH}" ;;
   'repo view') echo "$3" >> "$M/repo-views"
                if [ "$3" = old/x ] && [ -f "$M/resolve" ]; then cat "$M/resolve"; else echo "$3"; fi ;;
   *) exit 1 ;;

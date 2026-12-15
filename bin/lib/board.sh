@@ -1654,7 +1654,9 @@ get_fm_or_gone() {
 # review <slug> [--head <sha>] <pr-url>... — the item's PRs are green and reviewed and wait on a human
 # merge. With --head, each PR's head must still be <sha>, the head its review passed, or a head that
 # adds to <sha> only git's own clean merges of the base and is green, and the item's prs: line may list no PR it does
-# not name (review_heads), else it changes nothing. Each head taken that way, once the review is not
+# not name (review_heads), else it changes nothing. It also changes nothing while a review bot's thread
+# on a PR is open or the threads cannot be read (review_threads_hold), naming the thread or the read.
+# Each head taken that way, once the review is not
 # held, writes base-accepted <slug> <head> from <sha>, which review_pass follows, and prints an
 # accepted: line. A green head whose merges of the base leave the PR's own diff as it was is taken the
 # same way, and prints `review carried: <sha> -> <head> (base merged only)` in place of accepted:. A story whose
@@ -1689,6 +1691,7 @@ mark_review() {
     # One URL for a PR named under both its repo's former and current owner (review_heads).
     # shellcheck disable=SC2086 # REVIEW_NAMED is a space-separated list of URLs
     set -- ${REVIEW_NAMED}
+    review_threads_hold "$(basename "${f}" .md)" "$@"
   fi
   review_state "${f}" "" "$@"; held="${REVIEW_HELD}"
   slug="$(basename "${f}" .md)"
@@ -1725,6 +1728,24 @@ mark_review() {
   if [[ "${f}" == "${BOARD}/stories/"* && "${CFG_merge}" == human ]] && ! no_agent_granted "${slug}"; then
     handed_review "${slug}"
   fi
+}
+
+# review_threads_hold <slug> <pr-url>... — mark_review's read of each PR's open review-bot threads
+# before a --head review changes anything, through the binary's _review-threads (bot_logins counts as
+# bots beside GitHub's). A thread a bot opened after the review agent's last read, or one that read
+# raced, refuses the review, naming each thread; so does a read of them that fails. Either way the
+# story is left as it is, and the review agent sends the threads to the builder as a round. A thread a
+# person opened holds nothing.
+review_threads_hold() {
+  local slug="$1" url out rc; shift
+  for url in "$@"; do
+    rc=0; out="$(binary_run _review-threads "${url}")" || rc=$?
+    case ${rc} in
+      0) ;;
+      1) die "review: ${slug} is unchanged, as ${url} has a review bot's thread open: ${out//$'\n'/; }; send it to the builder as a round, as the review agent's last gate does, then review the new head" ;;
+      *) die "review: ${slug} is unchanged, as the review threads of ${url} cannot be read (${out:-_review-threads exited ${rc}}), so whether a review bot's thread is open is unknown; run swarm.sh review again" ;;
+    esac
+  done
 }
 
 # review_held_record <slug> <head> <parents> <pr-url>... — mark_review's record of a --head review a

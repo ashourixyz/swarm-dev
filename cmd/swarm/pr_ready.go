@@ -24,7 +24,7 @@ const (
 
 // The exits of _pr-ready beside 0 and exitUsage: the review's form marked nothing, as the findings
 // file is no pass, the PR is not open, or a review bot's thread on it is open or its threads cannot be
-// read, so the review hands nothing on (review.ReadyNot); a read of the PR failed (review.ReadyUnread, at merge only a warning) or gh pr ready did (review.ReadyFailed);
+// read, so the review hands nothing on, and at merge the merge is held (review.ReadyNot); a read of the PR failed (review.ReadyUnread, at merge only a warning) or gh pr ready did (review.ReadyFailed);
 // merge's form marked a draft, so merge stops (review.ReadyMarked); or either form marked nothing, as
 // the PR's head moved (review.ReadyMoved).
 const (
@@ -56,8 +56,11 @@ func init() {
 // refuses with. A draft at another head (a push since merge's checks) exits prReadyMoved, its line on
 // stdout, unmarked, and merge refuses with that too. Marked, merge stops all the same: a workflow that
 // runs when a PR is marked ready starts again on the head after merge's CI check, so merge never
-// merges in the run that marked it. A PR that is not a draft prints nothing and exits 0. A read of the
-// PR that fails only warns on stderr and exits 0, so merge goes on: GitHub refuses to merge a draft
+// merges in the run that marked it. An open PR on which a review bot's thread is open, or whose threads
+// cannot be read (bot_logins as above), is not marked, even when the PR itself could not be read: it exits
+// prReadyNot with a held: line naming the thread or the read on stdout, and merge refuses with that line.
+// Any other PR that is not a draft prints nothing and exits 0. A read of the PR that fails, with no bot
+// thread open, only warns on stderr and exits 0, so merge goes on: GitHub refuses to merge a draft
 // whatever this step reads, so the miss costs at most a refused merge, never a merged draft. A draft
 // gh pr ready fails to mark exits prReadyFailed, its line on stdout, as merge cannot merge it.
 // Bad arguments touch nothing.
@@ -77,8 +80,11 @@ func prReady(c *call, host iface.CodeHost) int {
 		if !review.ReadyHead(c.args[1]) {
 			return c.die(exitUsage, "_pr-ready: --merge takes a full 40-character SHA, not '"+c.args[1]+"'")
 		}
-		done, line := review.AtMerge(host, url, c.args[1])
+		done, line := review.AtMerge(host, url, c.args[1], review.ParseBots(c.frame.setting(reviewThreadsBotsKey)))
 		switch done {
+		case review.ReadyNot:
+			prReadySay(c, line)
+			return prReadyNot
 		case review.ReadyMoved:
 			prReadySay(c, line)
 			return prReadyMoved

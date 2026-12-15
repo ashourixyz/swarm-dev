@@ -18,11 +18,12 @@ const (
 )
 
 // prReadyTestGh answers gh pr view with a draft at prReadyTestHead, or fails it with viewErr, the read
-// of its review threads with none, and gh pr ready with nothing, or fails it when readyFails; it logs each call.
+// of its review threads with none (or fails it with threadsErr), and gh pr ready with nothing, or fails it when readyFails; it logs each call.
 type prReadyTestGh struct {
 	calls      *[]string
 	viewErr    string
 	readyFails bool
+	threadsErr string
 }
 
 func (h prReadyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
@@ -35,6 +36,9 @@ func (h prReadyTestGh) Run(_ context.Context, args ...string) iface.GhResult {
 		}
 		return iface.GhResult{Stdout: []byte(`{"state":"OPEN","isDraft":true,"headRefOid":"` + prReadyTestHead + `"}`)}
 	case "api graphql --hostname github.com -f query=" + review.ThreadsQuery + " -f owner=o -f name=svc -F number=10":
+		if h.threadsErr != "" {
+			return iface.GhResult{Exit: 1, Stderr: []byte(h.threadsErr)}
+		}
 		// The PR's review threads: none.
 		return iface.GhResult{Stdout: []byte(`{"data":{"repository":{"pullRequest":{"headRefOid":"` + prReadyTestHead +
 			`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}`)}
@@ -121,7 +125,7 @@ func TestPrReadyExitsSayWhatTheReviewStepDid(t *testing.T) {
 
 // If merge's form fails a merge on a read it could not make (GitHub refuses a draft's merge anyway),
 // goes on past a draft gh pr ready could not mark or one whose head is not the head merge checked, or
-// exits 0 once it has marked a draft (merge would then merge while a workflow that runs when a PR is
+// goes on past a review-bot thread it could not read, exits 0 once it has marked a draft (merge would then merge while a workflow that runs when a PR is
 // marked ready may still run on the head), stops printing the line merge refuses with, or takes a
 // cut head or no head, this goes red.
 func TestPrReadyMergeStopsAfterItMarksADraft(t *testing.T) {
@@ -139,8 +143,12 @@ func TestPrReadyMergeStopsAfterItMarksADraft(t *testing.T) {
 	if want := "marked ready for review: " + prReadyTestURL + " was a draft"; code != prReadyMarked || !strings.HasPrefix(out, want) {
 		t.Errorf("a draft: code %d, stdout %q; want %d, a line that starts %q", code, out, prReadyMarked, want)
 	}
+	code, out, _, calls := prReadyTestRun(proj, prReadyTestGh{threadsErr: "HTTP 502"}, prReadyMerge, prReadyTestHead, prReadyTestURL)
+	if want := "held: the review threads of " + prReadyTestURL + " cannot be read"; code != prReadyNot || !strings.HasPrefix(out, want) || len(calls) != 2 {
+		t.Errorf("unreadable threads: code %d, stdout %q, gh calls %q; want %d, a line that starts %q, and no mark", code, out, calls, prReadyNot, want)
+	}
 	other := strings.Repeat("2", 40)
-	code, out, _, calls := prReadyTestRun(proj, prReadyTestGh{}, prReadyMerge, other, prReadyTestURL)
+	code, out, _, calls = prReadyTestRun(proj, prReadyTestGh{}, prReadyMerge, other, prReadyTestURL)
 	if want := "not marked ready: " + prReadyTestURL + " is left a draft"; code != prReadyMoved || !strings.HasPrefix(out, want) || len(calls) != 1 {
 		t.Errorf("a moved head: code %d, stdout %q, gh calls %q; want %d, a line that starts %q, only the read", code, out, calls, prReadyMoved, want)
 	}
