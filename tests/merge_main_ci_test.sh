@@ -82,7 +82,10 @@ EOF
 # The project is no clone while its .git waits beside it; the red repo o/r is r, beside the project.
 required_test; red_at "${M}" 99; mv "${P}/.git" "${ROOT}/proj.git"; merge "${URL}"
 check "a board outside a git repo: the fix-main story's repo: line names the red repo, r" grep -qx 'repo: r' "${FM}"
-echo OPEN > "${FX}/state"; echo null > "${FX}/mergecommit"; item s "status: review" "prs: ${URL}"; red_at "${M2}" 98; merge "${URL}"
+echo OPEN > "${FX}/state"; echo null > "${FX}/mergecommit"; item s "status: review" "prs: ${URL}"; red_at "${M2}" 98
+# The two merges race: the second passes red_base before the first's story is written, which lands while
+# the second waits on CI (on-merge). With the first story on the board, red_base refuses the second merge.
+mv "${FM}" "${ROOT}/fm-first.md"; echo "mv '${ROOT}/fm-first.md' '${FM}'" > "${FX}/on-merge"; merge "${URL}"
 F2="${P}/docs/stories/fix-main-${M2:0:7}.md"
 (cd "${P}" && env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" next > "${ROOT}/next.out" 2>&1) || true
 mv "${ROOT}/proj.git" "${P}/.git"
