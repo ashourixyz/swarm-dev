@@ -7,7 +7,8 @@ package merge
 // Merge after line). One of them stands for the merge when it has merged, its squash is on the base,
 // and that squash holds every file the merge brought in, as the merge's second parent has it. The
 // merge is then checked against the squashes that stand for it, as a merge of a parent's branch that
-// gh lists is checked against that PR's squash. Otherwise the check stops, naming the second parent,
+// gh lists is checked against that PR's squash, and each later merge counts the pair as a twin, as it
+// counts a --merged pair (twinsOf). Otherwise the check stops, naming the second parent,
 // the PRs gh lists for it and why none of the stacked PRs stands for it. gh is read only on this
 // path, each read within droppedStackGhBound and never tried again: a read that fails leaves the stop.
 
@@ -59,7 +60,8 @@ type droppedStack struct {
 	pr      string // --pr's URL; empty: gh is not read, and each such merge stops as sides gives it
 	read    bool   // parents and why have been read
 	parents []droppedStackParent
-	why     string // why there is no parent to try: the body cannot be read, or names none
+	why     string              // why there is no parent to try: the body cannot be read, or names none
+	found   map[string][]string // each merge's second parent to the squashes that stand for it, added to as sides finds them
 }
 
 // droppedStackParent is one PR the PR's body says it is stacked on.
@@ -89,6 +91,7 @@ func (s *droppedStack) sides(o *droppedOrphan) (droppedSides, error) {
 		}
 	}
 	if len(squashes) > 0 {
+		s.found[o.parents[1]] = append(s.found[o.parents[1]], squashes...) // a repeat only repeats a twin, and twice takes the most
 		return s.git.stacked(o.merge, s.base, o.parents, squashes)
 	}
 	return droppedSides{}, droppedStopf("merge %s is unchecked: neither parent is on %s, and %s; %s",
