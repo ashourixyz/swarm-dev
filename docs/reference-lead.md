@@ -1447,7 +1447,7 @@ The kinds:
   A turn is a prompt typed or pasted in, not a tool result, a subagent's prompt or a line Claude Code writes itself.
   The lead's sessions are the logs in its own Claude Code folder for the project that `.swarm/agents.tsv` does not name.
   The agents' sessions are the claude sessions `agents.tsv` names, read from Claude Code's log or else close's copy in `.swarm/sessions`.
-  Above 25% its fix is to hand the lead's work that is no story to a task agent and plan stories through `/plan-epic`, and its cost is the lead's minutes above that share.
+  Above 25% its fix is to hand the lead's work off by **Where each job goes** in `commands/swarm.md`: a change bigger than one PR through `/epic` and `/plan-epic`, a one-off change as a story with `fix: true` or its issue, an investigation to a `survey` agent through `swarm.sh agent`; and its cost is the lead's minutes above that share.
   At or under 25% the row has no fix.
   With no lead log in the window the row says the lead's share is unknown, and with no log of anyone's there is no row.
 - `local tests`: a test file whose green single-file local runs in `.swarm/test-runs.tsv` take 3 times its CI time or more, and a minute longer: the 5 that cost the most minutes.

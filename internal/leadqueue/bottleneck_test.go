@@ -72,7 +72,7 @@ func TestBottleneck(t *testing.T) {
 		{"a builder started in the window", func(in *BottleneckInput) {
 			in.Events += bnEvent(10, "story", "s2", "w:c", "ok ~~ version=0.42.0") + "\n"
 		}, ""},
-		{"a task agent the lead started in the window", func(in *BottleneckInput) {
+		{"a survey agent the lead started in the window", func(in *BottleneckInput) {
 			in.Events += bnEvent(10, "agent", "task-x", "w:lead", "ok") + "\n"
 		}, ""},
 		{"a builder restarted in the window", func(in *BottleneckInput) {

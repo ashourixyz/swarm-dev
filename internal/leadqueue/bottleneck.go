@@ -26,8 +26,9 @@ const BottleneckLimit = 20 * time.Minute
 // must also be this recent, or the lead is not working now.
 const bottleneckGap = 5 * time.Minute
 
-// BottleneckExit is the line's exit: what the lead does about it.
-const BottleneckExit = "hand the work to an agent: a story through /plan-epic, or a task agent"
+// BottleneckExit is the line's exit: what the lead does about it, a path in commands/swarm.md's "Where
+// each job goes".
+const BottleneckExit = "hand the work off by Where each job goes in /swarm-dev:swarm: a one-off story with fix: true or its issue, or a survey agent through swarm.sh agent"
 
 // The events.tsv fields the line reads: time, command and pane, then the outcome and its role=
 // field through eventsoutcome.
@@ -50,7 +51,7 @@ const (
 
 // bottleneckStarts are the commands whose ok line starts work for an agent: a builder (story, a
 // restart, or an escalate onto the next model), a review agent, a conductor, and a planning pass or
-// task agent (agent), which is the lead's hand-off.
+// survey agent (agent), which is the lead's hand-off.
 var bottleneckStarts = map[string]bool{
 	"story": true, "restart": true, "escalate": true, "review-agent": true, "conduct": true, "agent": true,
 }
