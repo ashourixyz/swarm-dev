@@ -67,3 +67,5 @@ Checked by the lead with the user on 2026-12-15 (session-id-proof), on Claude Co
 Auto-compact was not checked: it cannot be started on demand, so `/compact` stood in for it. A dynamic `/loop` was not checked separately; the cron form was. The loop stopped when B was quit.
 
 **Failed:** a `/loop` job outlives `/clear` and ticks under the new id. So a lead whose loop survives `/clear` claims as a new session, and the old claim's stop guard no longer fits it. By session-id-proof's Done when, the story stays open, and lead-claim-cmd, next-superseded-line, next-took-over-line and lead-stop-superseded are re-scoped before any of them builds. Neither id alone is stable across both events: `CLAUDE_CODE_SESSION_ID` changes on `/clear` and is kept on `--resume`; `CLAUDE_PID` is kept on `/clear` and changes on `--resume`.
+
+Rerun on the pair (2026-12-15): the /loop job's ticks after /clear ran in the same process, whose CLAUDE_PID was kept across /clear, so under the pair rule the loop stays the same lead. The check holds. The four stories that read the id now take identity as the pair (session id, CLAUDE_PID with its start), either half matching, on the user's go.
