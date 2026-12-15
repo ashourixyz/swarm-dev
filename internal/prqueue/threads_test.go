@@ -263,3 +263,55 @@ func TestPRThreadsOverlap(t *testing.T) {
 		t.Errorf("the folder holds %q, want pr-threads alone", got)
 	}
 }
+
+// threadsTestLater is #2140's path for PR 15 (item s7): the review passed and the heads pass read no
+// thread, then a bot opened one, or the read began failing, before the queue printed s7's merge: line.
+// after is the reader the queue reads through.
+func threadsTestLater(t *testing.T, after ThreadsRead) []string {
+	t.Helper()
+	headsTestNoSettings(t)
+	var reads []string
+	d := threadsTestDeps(t, t.TempDir(), &reads, "")
+	if err := Heads(d, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := headsTestFile(t, d.Verdicts); !strings.Contains(got, "green merge: s7 "+reviewTestURL+"15\n") {
+		t.Fatalf("verdicts %q: want s7 green, as the pass read no thread on PR 15", got)
+	}
+	d.Threads = after
+	lines, err := ReviewLines(d, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return lines
+}
+
+// The merge: line is the last thing the owner reads before merging. If the queue printed a green line
+// off the heads pass's verdict alone, a bot thread opened since that pass would be left open on a PR
+// the owner is told to merge (#2140), and this goes red with the plain line.
+func TestAMergeLineReadsTheThreadsAgainBeforeItPrints(t *testing.T) {
+	bot := review.Thread{ID: "T2", Path: "infra/ecr.tf", Line: 3, Opener: "coderabbitai", Said: "Show nothing pulls these repos."}
+	lines := threadsTestLater(t, func(url string) (review.Threads, error) {
+		return review.Threads{Head: reviewTestThreadsHead, Open: []review.Thread{bot}}, nil
+	})
+	want := "merge: s7 " + reviewTestURL + "15 (held: open review-bot thread: infra/ecr.tf:3: Show nothing pulls these repos.; exit: " +
+		threadsExitMerge + ")"
+	if !slices.Contains(lines, want) {
+		t.Errorf("queue lines %q lack %q", lines, want)
+	}
+}
+
+// A read that fails at print time is no answer. If the queue took it as none and printed the plain
+// merge: line, the owner could merge with an open bot thread no read has ruled out, and this goes red;
+// so it does if the held line stopped naming the failed read.
+func TestAMergeLineIsHeldWhenItsThreadsReadFails(t *testing.T) {
+	lines := threadsTestLater(t, func(url string) (review.Threads, error) {
+		return review.Threads{}, errors.New("gh api graphql failed (exit 1):\nHTTP 502")
+	})
+	u := reviewTestURL + "15"
+	want := "merge: s7 " + u + " (held: " + threadsUnreadWhy + u + ": gh api graphql failed (exit 1): HTTP 502; exit: " +
+		threadsExitUnread + u + threadsExitAfter + ")"
+	if !slices.Contains(lines, want) {
+		t.Errorf("queue lines %q lack %q", lines, want)
+	}
+}

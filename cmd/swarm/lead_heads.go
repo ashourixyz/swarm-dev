@@ -349,7 +349,9 @@ func leadHeadsPass(c *call) int {
 // bash's here-string ends with one newline. A read through bash that fails (the dropped-lines check)
 // says why and exits 1 with no line, so the queue fails as a read that dies in it does. A verdicts file
 // it could not write again is named on stderr, and its lines stand with exit 0, as bash printed them
-// whether or not its write landed. waiting_on_user gives no error here (leadHeadsReview).
+// whether or not its write landed. waiting_on_user gives no error here (leadHeadsReview). A green
+// merge: line about to print has its PRs' review threads read again through gh, each read bounded by
+// review.ThreadsBound.
 func leadHeadsLines(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, leadHeadsLinesName+" takes no argument, and reads the holds on stdin")
@@ -363,7 +365,8 @@ func leadHeadsLines(c *call) int {
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
 	}
-	d, dropped, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Store: st})
+	// gh for the threads read again of each green merge: line about to print, each read bounded.
+	d, dropped, done, err := leadHeadsReview(c, prqueue.HeadsDeps{Host: gh.Host{Group: true}, Store: st, Wait: review.ThreadsBound})
 	if err != nil {
 		return c.die(leadHeadsFailed, leadHeadsLinesName+": "+err.Error())
 	}
