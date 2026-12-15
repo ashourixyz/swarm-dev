@@ -419,6 +419,7 @@ One of them stands for the merge when it has merged, its squash commit is on the
 The files the merge brought in are those its second parent changed since the merge base of the merge's two parents.
 The merge is then checked against that squash, the way a merge whose parent gh lists is checked.
 Otherwise the merge stays unchecked, and the stop names its second parent, the PRs gh lists for it, and why each stacked PR does not stand for it, such as `<url>'s squash <sha7> does not hold <file> as the merge brought it in`.
+When one stands, a later merge of the base counts a copy that the build's side holds through that merge and the base side through that squash as one addition, as it does for a parent that gh lists.
 Until the parent's PR merges, the merge cannot be checked. The check
 used to refuse such a merge even after the parent merged, which stopped the review of four story PRs
 that had merged their parent's branch while stacked
