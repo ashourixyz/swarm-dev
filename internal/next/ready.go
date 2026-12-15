@@ -16,6 +16,8 @@ package next
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 
@@ -95,7 +97,8 @@ func (d ReadyDeps) BuildableStory(file string) (bool, error) {
 
 // OneOffStarted is `one_off_started <slug>`: true once a one-off's build has begun. A one-off keeps
 // status: ready until its PR merges, so the worktree WorktreeFor names for it, under the folder RepoDir
-// gives for its repo:, being a folder means it has started. No such repo is not started.
+// gives for its repo:, being a folder means it has started. No such repo is not started. A worktree
+// that exists but cannot be read (any Stat error other than not exist) counts as started, its error returned.
 func (d ReadyDeps) OneOffStarted(slug string) (bool, error) {
 	r := d.readyRun()
 	return r.started(slug), r.joined()
@@ -277,14 +280,24 @@ func (r *readyRun) buildable(file string) bool {
 	return epic == "" || r.quietFM(r.item(readyEpics, epic), readyKeyStatus) == readyActive
 }
 
-// started is one_off_started: [[ -d ]] follows a symlink, as Stat does.
+// started is one_off_started: [[ -d ]] follows a symlink, as Stat does. It fails closed: only a
+// worktree that does not exist is not started. Any other Stat error (a permission or I/O error) counts
+// as started, and is noted with the path, so a worktree it cannot read never gets a second build.
 func (r *readyRun) started(slug string) bool {
 	src, err := r.d.RepoDir(r.fm(r.item(readyStories, slug), readyKeyRepo))
 	if err != nil {
 		return false
 	}
-	info, err := r.d.Graph.Reader.Store.Stat(r.d.WorktreeFor(src, slug))
-	return err == nil && info.IsDir()
+	wt := r.d.WorktreeFor(src, slug)
+	info, err := r.d.Graph.Reader.Store.Stat(wt)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if err != nil {
+		r.note(fmt.Errorf("one_off_started %s: counted as started, as its worktree %s cannot be read: %w", slug, wt, err))
+		return true
+	}
+	return info.IsDir()
 }
 
 // epicLists is `parent="$(epic_list <f> parent)" && deps="$(item_deps <f>)"`: the epic's parent: and

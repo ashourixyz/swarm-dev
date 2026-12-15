@@ -1,6 +1,7 @@
 package next
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path"
@@ -287,5 +288,48 @@ func readyTestCopy(t *testing.T, src, dst string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// readyTestStatStore is the real store, but a Stat of a path in fail returns its error.
+type readyTestStatStore struct {
+	store.Files
+	fail map[string]error
+}
+
+func (s readyTestStatStore) Stat(p string) (fs.FileInfo, error) {
+	if err := s.fail[p]; err != nil {
+		return nil, err
+	}
+	return s.Files.Stat(p)
+}
+
+// TestReadyStartedFailsClosed checks one_off_started fails closed: a worktree whose Stat fails with a
+// permission error counts as started, with the path and the error noted, while a missing worktree is
+// still not started and a folder still is. If started read any Stat error as no build, the unreadable
+// worktree's story would read as unstarted and get a second build over the first.
+func TestReadyStartedFailsClosed(t *testing.T) {
+	d := readyTestProject(t, readyTestRow{project: readyTestOut})
+	src, err := d.RepoDir("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const denied = "s-none"
+	wt := d.WorktreeFor(src, denied)
+	perm := &fs.PathError{Op: "stat", Path: wt, Err: fs.ErrPermission}
+	d.Graph.Reader.Store = readyTestStatStore{fail: map[string]error{wt: perm}}
+
+	yes, err := d.OneOffStarted(denied)
+	if !yes {
+		t.Errorf("one_off_started %s with a permission error on its worktree: got false, want true", denied)
+	}
+	if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), wt) {
+		t.Errorf("one_off_started %s: got error %v, want the permission error with %s", denied, err, wt)
+	}
+	for slug, want := range map[string]bool{"s-act": false, "s-started": true} {
+		yes, err := d.OneOffStarted(slug)
+		if yes != want || err != nil {
+			t.Errorf("one_off_started %s: got %v, %v, want %v, nil", slug, yes, err, want)
+		}
 	}
 }
