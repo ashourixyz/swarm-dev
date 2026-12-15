@@ -1,0 +1,126 @@
+# diff-run-hooks: a stacked build's merge of its parent's squash, keeping its own edits of the parent's lines
+pr: https://github.com/redscaresu/swarm-dev/pull/1047
+story: diff-run-hooks
+held: 2026-11-20T22:03:44Z v0.31.3 11 scripts/test-map.tsv: # diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+expect: pass
+dropped: nothing: each line main had from diff-run-core's squash, in tests/diff_run.sh, scripts/test-map.tsv and tests/select_tests_test.sh, is one the PR's own commits had and edited (the hook env, FX_CALLS and diff_run_hooks_test.sh)
+events: none
+tip: m4
+head: p4
+commit: m1
+file: b1 scripts/test-map.tsv
+commit: m2 m1
+file: b2 scripts/test-map.tsv
+commit: m3 m2
+file: b3 scripts/test-map.tsv
+commit: m4 m3
+file: b3 scripts/test-map.tsv
+commit: p1 m1
+file: b4 scripts/test-map.tsv
+commit: p2 p1 m2
+file: b3 scripts/test-map.tsv
+commit: p3 p2
+file: b5 scripts/test-map.tsv
+commit: p4 p3 m3
+file: b5 scripts/test-map.tsv
+blob: b1 16
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+blob: b2 18
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+blob: b3 21
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+blob: b4 19
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk. removed_test.sh greps every tests/*.sh.
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does
+blob: b5 22
+scripts/test.sh Makefile	all
+# The selector's own files. Its test's fixture names real paths, so select_tests.py never counts that
+# test as naming one; this row is how the selector's files reach it.
+scripts/select-tests.sh scripts/select_tests.py scripts/test-map.tsv	tests/select_tests_test.sh
+# build.sh's basename is also bin/lib/build.sh's, so `named` would pick every test of the bin one.
+scripts/build.sh	tests/build_test.sh
+scripts/*	named
+# Every command file is read by the tests that check the docs' names, the roles, the codex lines, the
+# skill's links, the removed names, and the bare /swarm that command_names_test.sh greps every command for.
+commands/*.md	named tests/doc_check_test.sh tests/roles_test.sh tests/epic_codex_test.sh tests/skill_test.sh tests/removed_test.sh tests/command_names_test.sh
+README.md AGENTS.md docs/**	named tests/doc_check_test.sh tests/features_test.sh tests/llms_test.sh tests/config_test.sh tests/epic_codex_test.sh tests/board_pr_test.sh tests/merge_test.sh tests/skill_test.sh tests/removed_test.sh tests/flow_sections_test.sh tests/command_names_test.sh tests/epic_briefs_test.sh tests/plan_epic_test.sh tests/upgrade_test.sh
+# A test, and the four tests that read every tests/*_test.sh: the mktemp-root checks of
+# sleep_scale_test.sh and test_cap_test.sh, removed_test.sh's grep and test_shard_test.sh's split.
+tests/*_test.sh	self tests/sleep_scale_test.sh tests/test_cap_test.sh tests/removed_test.sh tests/test_shard_test.sh
+# The differential run's fixtures: diff_run.sh loads them by a glob, so no test names one, and
+# diff_run_test.sh builds every fixture on disk; diff_run_hooks_test.sh runs the hook ones by name.
+# removed_test.sh greps every tests/*.sh.
+tests/diff_fixtures_*.sh	tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/removed_test.sh
+# A test helper: removed_test.sh greps every tests/*.sh.
+tests/*.sh	named tests/removed_test.sh
+tests/**	named
+# A board README is checked against its template under templates/docs/ (scripts/board-only.sh does

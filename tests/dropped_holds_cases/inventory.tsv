@@ -38,3 +38,14 @@ https://github.com/ashourixyz/swarm-dev/pull/1551	resend-site-binary	2026-12-08T
 https://github.com/ashourixyz/swarm-dev/pull/1639	usage-estimate-binary	2026-12-09T01:27:55Z	2026-12-09T06:34:01Z	dbde83bdc39d79f87c23ac7043a7835f1377c5d3	tests/usage_estimate_test.sh	{	merge-ok	36
 https://github.com/ashourixyz/swarm-dev/pull/1649	panes-py-delete	2026-12-09T08:12:09Z	2026-12-09T17:09:25Z	58cf66b871b441f23b27e7033f169f65dfb0be7f	bin/lib/agents.sh	# bin/lib/panes.py: the one reader of this project's panes in Python, which the python snippets here and in	hand-commit-after	36
 https://github.com/ashourixyz/swarm-dev/pull/1729	lq-switch	2026-12-10T01:51:10Z	2026-12-10T02:17:02Z	9eb2dec6dfec6836f54f2c7942c5da791d22fc92	docs/port/fields.tsv	storyepicbin/lib/agents.sh:story_env bin/lib/board.sh:after_story bin/lib/board.sh:agent_work_left bin/lib/board.sh:board_snap_index bin/lib/board.sh:buildable_story bin/lib/board.sh:epic_deleted_here bin/lib/board.sh:epic_has_after bin/lib/board.sh:epic_held bin/lib/board.sh:epic_stories bin/lib/bo	merge-ok	36
+# Notes from the read of the 21 rows that are not hand-no-commit-after (dropped-true-holds), one case file each:
+# - head_at_hold, 903: the head that was held is 5188b521435d7ee1f37951685e7b092591a9b2d0. A force-push at 2026-11-14T03:19:15Z
+#   replaced it, so gh lists no commit of that push; the PR's timeline gives it as the force-push's before-commit.
+# - head_at_hold, 907: the head that was held is 12f0110ba892fcf0bbab3ec37c65c3bb78bc7eb7, from its force-push at 2026-11-14T06:57:32Z.
+# - head_at_hold, 1276: the head that was held is ecbca0ac90e359f465a96bae8c01028f14233277, from its force-push at 2026-12-06T03:56:03Z.
+# - head_at_hold, 1283: the head that was held is 225e753cdf0bbf8d04af278c16c36d4cb8a78e54, from its force-push at 2026-12-06T15:21:33Z.
+# - 903 is the one true hold of the 21: its merge lost a tests/retro_test.sh line main had added. Its case names that line.
+# - The other 20 dropped no line: each case's dropped: nothing line gives the cause. None is unverified.
+# - Main's check holds 7 of the 21 (903, 929, 846, 1068, 1204, 1276, 1551) and passes 14, so as in the first 15 each case's expect:
+#   is main's verdict, not hold on all 21. For 903 and 1068 main's first line is not the real hold's, which was itself a false flag;
+#   their held: lines keep it, and the runner checks a merge in the case removes it.

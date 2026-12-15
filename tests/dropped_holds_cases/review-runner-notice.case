@@ -1,0 +1,30 @@
+# review-runner-notice: the PR's own story file, deleted by the head
+pr: https://github.com/redscaresu/swarm-dev/pull/1006
+story: review-runner-notice
+held: 2026-11-18T12:48:43Z v0.31.1 1 board/stories/review-runner-notice.md: fix: true
+expect: pass
+dropped: nothing: the line is in board/stories/review-runner-notice.md, the PR's own story file, which the head deletes as a build does
+events: none
+tip: m2
+head: p2
+commit: m1
+file: b1 board/stories/review-runner-notice.md
+commit: m2 m1
+file: b2 board/stories/review-runner-notice.md
+commit: p1 m1
+commit: p2 p1 m2
+blob: b1 6
+---
+kind: code
+status: ready
+depends_on: []
+touches: [bin/lib/build.sh:review brief runner-notice line]
+---
+blob: b2 7
+---
+kind: code
+fix: true
+status: ready
+depends_on: []
+touches: [bin/lib/build.sh:review brief runner-notice line]
+---

@@ -1,6 +1,6 @@
-# The dropped-lines holds a person merged past
+# The dropped-lines holds that ended in the window
 
-This folder pins the dropped-lines holds that ended in a hand merge, so a fix to the check can be measured against them.
+This folder pins every dropped-lines hold that ended in the window below, so a fix to the check can be measured against them.
 `tests/dropped_holds_test.sh` runs each case file here through bash `swarm.sh dropped-lines --story <slug>`.
 
 ## inventory.tsv
@@ -25,29 +25,35 @@ Lines starting with `#` are comments.
   - `merge-ok`: a `swarm.sh merge` passed the hold.
 - `hld`: `36,15` for a hold in both of the v0.48 HLD's counts (the 36 that ended, and the 15 false), `36` for one in the 36 alone.
 
+The notes at the end of the file correct `head_at_hold` where a force-push replaced the head that was held.
+
 ## The case files
 
-There is one `<slug>.case` file for each `hand-no-commit-after` row.
-Each is the real PR's commit graph, cut down.
+There is one `<slug>.case` file for each row.
+Each is the real PR's commit graph, cut down, built from the head that was held.
 It keeps only the files the hold or main's check names.
-Each file keeps only the changed regions that main's verdict on the real PR needs, with 3 lines of context.
+Each file keeps its changed regions, with 3 lines of context.
+In the `hand-no-commit-after` cases it keeps only the regions that main's verdict on the real PR needs, and in the others it keeps them all.
 A kept region is cut the same way in every version of the file, so each commit's diff and each merge's conflicts stay as they were.
 Every case but one prints exactly the lines main's check prints on the real PR.
 `lead-wait-plan-missing-line` keeps 20 lines of context and gives main's exit and first line only.
 Main flags short lines there (`else`, `fi`, `done`) by their copies in the whole file, and the cuts tried (3, 20 and 200 lines of context) each flag fewer of them.
+Two cases keep one file whole: `gh-limit-handover` (`bin/lib/reports.sh`, for the same short lines) and `port-map-floor` (`board/epics/port-inventory.md`: cut to 3 lines of context, no merge of the case removes its held line `---`).
 A case file starts with its fields, one `<key>: <value>` line each:
 
 - `pr`: the PR's URL. The runner uses its number.
 - `story`: the slug passed as `--story`, which makes `board/stories/<slug>.md` the PR's own story file.
 - `held`: the real hold: when, the swarm version that held it, how many lines it named, and its first `<file>: <text>`.
+  For the rows that are not `hand-no-commit-after`, the version is the newest tag before the hold whose check, run on the rebuilt PR, prints the held first line, and the count is what that check prints.
 - `expect`: main's verdict on the case. `hold` is exit 1, and `pass` is exit 0 with nothing printed.
 - `first`: with `expect: hold`, the first `<file>: <text>` main's check prints.
 - `dropped`: what the merge dropped, in one of three forms.
-  - `nothing: <cause>`: it dropped no line, and the cause says why the check flagged one. Every case here has this form.
+  - `nothing: <cause>`: it dropped no line, and the cause says why the check flagged one. Every case here but `retro-incidents-list` has this form.
   - `unverified (<why>)`: a hold whose drop a read of the PR cannot show.
   - `<file>: <text>`, one `dropped:` line for each line the merge dropped, with `expect: hold`.
     The runner then builds the case again with those lines added at the end of each file in the head, and wants a pass.
     A case held for some other reason fails there.
+    `retro-incidents-list` has this form.
 - `events`: the base-merged and base-resolved event lines dropped_lines reads for its skips. Every case has `none`.
 - `tip`: the commit main was at when the hold was logged.
 - `head`: the PR's head at the hold.

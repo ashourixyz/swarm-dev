@@ -1,0 +1,107 @@
+# ci-gate-go-queued: a stacked build, its parent's story file deleted on both sides
+pr: https://github.com/ashourixyz/swarm-dev/pull/1279
+story: ci-gate-go-queued
+held: 2026-12-06T10:57:07Z v0.36.0 6 board/stories/ci-gate-go-signals.md: needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+expect: pass
+dropped: nothing: the held line is in board/stories/ci-gate-go-signals.md, a parent build's own story file, which main had deleted before the hold; the head has each internal/frontmatter/frontmatter_test.go line the hold named, as many times as main's tip
+events: none
+tip: m12
+head: p26
+merged: p14 m6
+merged: p19 m8
+commit: m1
+file: b1 board/stories/ci-gate-go-signals.md
+commit: m2 m1
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m3 m2
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m4 m3
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m5 m4
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m6 m5
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m7 m6
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m8 m7
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m9 m8
+file: b3 board/stories/ci-gate-go-signals.md
+commit: m10 m9
+commit: m11 m10
+commit: m12 m11
+commit: p1 m1
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p2 p1
+commit: p3 p2 m4
+commit: p4 p3
+commit: p5 m1
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p6 p5
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p7 p6
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p8 p5
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p9 p8 m2
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p10 p6 p9
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p11 p10
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p12 p7 p11
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p13 p12 m3
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p14 p13
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p15 p4 p14
+commit: p16 m1
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p17 p7 p16
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p18 p17
+file: b1 board/stories/ci-gate-go-signals.md
+commit: p19 p18 m3
+file: b2 board/stories/ci-gate-go-signals.md
+commit: p20 p15 p19
+commit: p21 p20
+commit: p22 p21 m7
+commit: p23 p22
+commit: p24 p23 m9
+file: b3 board/stories/ci-gate-go-signals.md
+commit: p25 p24 m10
+commit: p26 p25 m11
+blob: b1 9
+---
+kind: code
+status: blocked
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
+---
+blob: b2 10
+---
+kind: code
+status: blocked
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
+---
+blob: b3 11
+---
+kind: code
+status: blocked
+port: true
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
+---
