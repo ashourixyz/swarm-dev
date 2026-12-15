@@ -1285,10 +1285,12 @@ When the PR body, or a file it names, says an input the change needs is undecide
 It refuses a PR in another repo than the story's worktree, and records it in `.swarm/unreviewed/<slug>` for the conductor's report ([§ Review before closing](reference-review-before-closing.md)).
 When the story's worktree is clean and behind the PR's head by merges alone, such as GitHub's merge of the base into the PR, it fast-forwards the worktree to that head, says so, and goes on.
 The head is fetched from origin first when the worktree lacks it.
-A worktree with uncommitted changes, or one that the head adds a commit to that is no merge, is refused as before, and nothing starts.
+A worktree with uncommitted changes is refused with a line that names them, one that the head adds a commit to that is no merge is refused as before, and nothing starts.
 `--next` and `--recheck` fast-forward the worktree the same way.
-When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the base into the PR, and merge could not check the new head), the agent moves its pass aside and nudges the builder to pull its branch (`git pull --ff-only origin story/<slug>`).
-It then reviews the new head in the same session, with the green step and `review-agent --next`.
+When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the base into the PR, and merge could not check the new head), the agent moves its pass aside and runs `review-agent --next` at once, which fast-forwards its clean worktree to the new head with no builder open.
+It then reviews the new head in the same session, with the green step and the round `--next` printed.
+Only when `--next` refuses, as the worktree has uncommitted changes or is off the PR's line, does it nudge the builder to pull its branch (`git pull --ff-only origin story/<slug>`) and follow the new head.
+When that nudge's tell refuses with `could not reach`, no builder is open, and the agent stops with a stop note to its conductor naming both refusals.
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**

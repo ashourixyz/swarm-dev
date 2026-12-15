@@ -1441,12 +1441,40 @@ echo "${FFM}" > "${ROOT}/head"; echo "${GREEN}" > "${ROOT}/checks"; echo mark >>
 # ff_starts — the agents herdr started since the last mark line in its log (a start opens a pane too).
 ff_starts() { awk '/^mark$/ { n = 0; next } /^agent start/ { n++ } END { print n + 0 }' "${ROOT}/herdr.log"; }
 echo wip > "${FFWT}/wip.txt"
-check "a worktree one merge commit behind the PR's head with an uncommitted change is refused, left where it was, with nothing started" "1|yes|${FFAT}|0" \
-  "$(set +e; o="$(run review-agent ff1 "${PR}")"; echo "$?|$(has "ff1's worktree is at ${FFAT}, not the PR's head ${FFM}; nothing was started" "${o}")")|$(git -C "${FFWT}" rev-parse HEAD)|$(started)"
+check "a worktree one merge commit behind the PR's head with an uncommitted change is refused, naming the uncommitted change, left where it was, with nothing started" "1|yes|${FFAT}|0" \
+  "$(set +e; o="$(run review-agent ff1 "${PR}")"; echo "$?|$(has "ff1's worktree is at ${FFAT}, not the PR's head ${FFM}, and has uncommitted changes, so it was not fast-forwarded; nothing was started: wait for its builder to commit and push" "${o}")")|$(git -C "${FFWT}" rev-parse HEAD)|$(started)"
 rm "${FFWT}/wip.txt"
 check "a clean worktree one merge commit behind the PR's head is fast-forwarded to it, says so, and the review agent starts" "0|yes|${FFM}|1" \
   "$(set +e; o="$(run review-agent ff1 "${PR}")"; echo "$?|$(has "review-agent: fast-forwarded ${FFWT} from ${FFAT} to the PR's head ${FFM}, which adds only merges to it" "${o}")")|$(git -C "${FFWT}" rev-parse HEAD)|$(ff_starts)"
 done_agent review-ff1
+
+# --- The base merge unchecked: follow from the review agent's own pane, as its brief now has it run
+# first: review-ff2 reviewed H, then GitHub merged the base into ff2's PR on origin only, and no builder
+# ff2 is open. review-agent --next fast-forwards the clean worktree to that merge and prints the round
+# again on it, with no tell to anyone; with an uncommitted change it refuses, naming that change, and
+# moves nothing. If review_fast_forward stops fast-forwarding, the clean --next is refused and this goes red.
+sed "s/s4/ff2/g" "${b}/stories/s4.md" > "${b}/stories/ff2.md"
+"${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b story/ff2 "${ROOT}/svc-wt/ff2" origin/main
+F2WT="${ROOT}/svc-wt/ff2"; F2AT="$(git -C "${F2WT}" rev-parse HEAD)"; F2TREE="$(git -C "${F2WT}" rev-parse "HEAD^{tree}")"
+echo "${F2AT}" > "${ROOT}/head"
+printf '%s\t%s\t%s\t%s\t%s\n' 2026-10-16T12:00:00Z story ff2 - ok >> "${p}/.swarm/events.tsv"
+check "review-agent ff2 starts review-ff2 on ${F2AT:0:7}" "0" "$(set +e; run review-agent ff2 "${PR}" >/dev/null; echo "$?")"
+F2P="$(awk '$1 == "review-ff2" { p = $2 } END { print p }' "${ROOT}/agents")"
+echo "head: ${F2AT}" > "${p}/.swarm/reviews/ff2.md"; mv "${p}/.swarm/reviews/ff2.md" "${p}/.swarm/reviews/ff2.md.prev"
+F2BASE="$("${GIT[@]}" -C "${FFO}" commit-tree "${F2TREE}" -p "${F2AT}" -m "on main since ff2")"
+F2M="$("${GIT[@]}" -C "${FFO}" commit-tree "${F2TREE}" -p "${F2AT}" -p "${F2BASE}" -m "Merge branch main into story/ff2")"
+git -C "${FFO}" update-ref refs/heads/story/ff2 "${F2M}"; echo "${F2M}" > "${ROOT}/head"
+echo mark >> "${ROOT}/herdr.log"; was="$(reviews_now)"
+# ff2_quiet — no agent started and no brief or tell sent since the last mark, and no builder ff2 listed.
+ff2_quiet() { awk '/^mark$/ { n = 0; next } /^(agent (start|prompt)|tab create|pane split)/ { n++ } END { print n + 0 }' "${ROOT}/herdr.log"; awk '$1 == "ff2"' "${ROOT}/agents"; }
+echo wip > "${F2WT}/wip.txt"
+check "--next with the worktree one merge commit behind the PR's head and an uncommitted change refuses, naming the change, and moves nothing" "1|yes|${F2AT}|yes|0" \
+  "$(set +e; o="$(HERDR_PANE_ID="${F2P}" run review-agent --next ff2 "${PR}")"; echo "$?|$(has "review-agent --next: ff2's worktree is at ${F2AT}, not the PR's head ${F2M}, and has uncommitted changes, so it was not fast-forwarded; no round was started" "${o}")")|$(git -C "${F2WT}" rev-parse HEAD)|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)|$(ff2_quiet)"
+rm "${F2WT}/wip.txt"
+check "--next with no builder open and a clean worktree behind GitHub's base merge fast-forwards it, prints the round again on the new head, and tells no one" "0|yes|yes|${F2M}|${F2M}|0" \
+  "$(set +e; o="$(HERDR_PANE_ID="${F2P}" run review-agent --next ff2 "${PR}")"; echo "$?|$(has "review-agent --next: fast-forwarded ${F2WT} from ${F2AT} to the PR's head ${F2M}, which adds only merges to it" "${o}")|$(has "Review round 1 of story ff2 again: ${PR}'s head moved from ${F2AT} to ${F2M}" "${o}")")|$(git -C "${F2WT}" rev-parse HEAD)|$(cat "${p}/.swarm/reviews/ff2.head")|$(ff2_quiet)"
+check "events.tsv has no tell for ff2" "" "$(awk -F'\t' '$3 == "ff2" && $2 ~ /^tell/' "${p}/.swarm/events.tsv")"
+done_agent review-ff2
 
 check "policy review prints claude opus high" "claude opus high" "$(run policy review)"
 
