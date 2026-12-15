@@ -1711,6 +1711,7 @@ With `--story <slug>` naming the PR's own story, no line of `<board>/stories/<sl
 That holds only when the board is in the project's repo and gh names that repo `<owner/repo>`; a story PR in another repo counts the file as any other.
 `swarm.sh merge` passes `--story` for a story PR.
 It works in the clone of `<owner/repo>` (the project, or `<repos_dir>/<name>`), whose origin must be that repo.
+An `<owner/repo>` that is not origin's still passes when `gh api repos/<owner/repo>` names origin's repo, as GitHub does for a moved repo's former owner (one read within 60 seconds, `BASE_MOVED_WAIT`); a read that fails, or names another repo, stops it as before.
 It checks that gh lists `<head>` among the PR's commits, fetches `refs/pull/<n>/head` and `<base>` into refs of its own, and checks that the fetched commit is `<head>`.
 Then it scans each merge on `<head>`'s first-parent chain since the fetched `<base>`, with `git show --remerge-diff`, for a line the base side had that the merge dropped and the PR's own commits had not removed.
 A line counts only while the base still has it, both at the fetched `<base>` and at the PR's merge base with it.
@@ -1766,6 +1767,7 @@ With `--head`, it refuses, changing nothing, while the item has a PR it does not
 After a repo moves owner, GitHub redirects the former owner's URLs, so one PR can be recorded under both owners.
 Two such URLs count as one PR when the repo name and PR number match and `gh repo view <former owner>/<repo>` names the current owner; gh is asked once per repo per run.
 Two repos or two PR numbers stay two PRs, and so do two URLs whose gh read fails.
+A story whose `prs:` line holds one owner's URL is found for the other owner's URL of the same PR too, wherever a command looks up a PR's stories (the money hold, the HLD grant, `review`'s own-story check), when `gh api repos/<owner>/<repo>` names the project's origin for the owner that is not origin's; gh is asked only about a URL that differs in its owner or repo name alone.
 A review that names both URLs of one PR puts only the current owner's URL on the `prs:` line, and a refusal lists the current owner's URL.
 A review that names only the former owner's URL keeps that URL on the `prs:` line, because the review agent's `merge` names the same URL.
 It then reads each PR's head (each gh read 60 seconds at most) and refuses unless every head is still `<sha>`, the head the review passed, or adds to `<sha>` only git's own clean merges of the PR's base, as `merge --head` reads them.

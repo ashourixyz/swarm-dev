@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/bgtasks"
@@ -305,11 +306,12 @@ func (r *leadPlansRecords) of(file, label string) bool {
 // readers prs_held ran did: pr_stories' as it reads, then money_walk's.
 func leadPlansHeld(c *call, w *nextWire) boardstate.PRsHeld {
 	g, m := readerGraphBoards(c, git.Repo{})
+	same := storyprsRepo(c, gh.Host{}, git.Repo{})
 	return func(urls []string) ([]string, error) {
 		out := make([]string, len(urls))
 		var walkErrs []error
 		for i, u := range urls {
-			slugs, err := storyprs.Stories(g.Reader, u)
+			slugs, err := storyprs.Stories(g.Reader, u, same)
 			if err != nil {
 				readerStoryPRsSay(c, err)
 				out[i] = u + leadPlansStuck

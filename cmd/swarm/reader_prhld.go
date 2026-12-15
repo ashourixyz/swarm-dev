@@ -118,7 +118,7 @@ func readerPRHLDFrame(c *call, name string) string {
 // error is Find's: a *merge.PRHLDMoved, or a die line.
 func readerPRHLDFind(c *call, host iface.CodeHost, repo iface.Repo, url, pin, base string) (string, merge.Held, []string, error) {
 	low := strings.TrimRight(readerPRHLDLower(url), "\n")
-	stories, err := storyprs.Stories(readerHLDReader(c), low)
+	stories, err := storyprs.Stories(readerHLDReader(c), low, storyprsRepo(c, host, repo))
 	if err != nil {
 		readerStoryPRsSay(c, err)
 		return "", merge.Held{}, nil, errors.New("grants: a story on the board cannot be read")
