@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 hld: 2026-12-13-swarm-dev-v0-48-port-by-velocity-operator-merges
 stage: v0.49.0
 depends_on: [port-merge]
