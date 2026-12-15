@@ -110,7 +110,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Every other machine follows `stable`, which the lead moves when the stage ends.
 - Before each port patch's bump, the lead dispatches `diff-run.yml` with `from` set to the tag `prerelease` is on and `speed.yml` with `base` set to that tag, once each, and reads both.
   After the patch it watches the first merges on `prerelease` before it cuts the next patch.
-  Groups may build at the same time: the checkpoint holds the next release, not the next build.
+  Groups may build at the same time; the checkpoint holds only the next release.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
   In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
