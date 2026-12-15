@@ -82,6 +82,7 @@ Repeat until a step below says stop:
    what was closed unmerged; an item whose PR left its file on a board in the repo is marked done
    instead, so run the `swarm.sh finish <slug>` it prints), then `swarm.sh unblock` (it readies stories whose blockers have
    merged), then `swarm.sh next`.
+   A `superseded: another lead took over at <time>, exit: end this session` line in place of next's lines means another session took this board's lead: end this session's loop (ScheduleWakeup with `stop`, or CronDelete its job), start no agent and no `swarm.sh wait --lead`, run nothing else and end the turn.
    Its first lines may be front lines, worked out from local files alone, so no
    time limit cuts them: a `conduct <epic>` line for each active epic with a story ready to build,
    whose dependencies are closed and that has no conductor's record, then a `held <slug> (<held_for>), exit: swarm.sh reset <slug>

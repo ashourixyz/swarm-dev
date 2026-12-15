@@ -638,12 +638,17 @@ func (w *nextWire) flush() {
 // nextCmd is the next entry: next_report. It prints the front lines (_next-front's), then Report's
 // step and lines, under the report's deadline, then the no-wait: line when it holds (next_nowait.go),
 // and exits 0. A step that fails stops next with one line and exit 1, as errexit stopped next_step.
-// With an argument it exits exitUsage.
+// With an argument it exits exitUsage. In a session the lead file marks superseded (next_lead.go) it
+// prints only the superseded: line, reads nothing else and exits 0.
 func nextCmd(c *call) int {
 	if len(c.args) != 0 {
 		return c.die(exitUsage, "next takes no argument, and was given "+strconv.Itoa(len(c.args))+": "+strconv.Quote(strings.Join(c.args, " ")))
 	}
 	signalsIgnorePipe()
+	if line := nextLeadSuperseded(c, nextLeadPs(c)); line != "" {
+		_, _ = fmt.Fprintln(c.stdout, line) // a reader that stopped early is no error of next's
+		return 0
+	}
 	w, err := newNextWire(c, nextMode{snap: true})
 	if err != nil {
 		return c.die(1, "next: "+err.Error())
