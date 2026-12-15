@@ -1,0 +1,59 @@
+# go-report-logs: a stacked build, its parent's story file deleted on both sides
+pr: https://github.com/ashourixyz/swarm-dev/pull/1274
+story: go-report-logs
+held: 2026-12-06T09:13:04Z v0.35.0 1 board/stories/ci-gate-go-signals.md: needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+expect: pass
+dropped: nothing: the line is in board/stories/ci-gate-go-signals.md, the parent build's own story file; the parent's branch deleted it, main then added the line, and the parent's squash deleted the file on main before the hold, so the base no longer has the line
+events: none
+tip: m8
+head: p6
+merged: p3 m6
+commit: m1
+file: b1 board/stories/ci-gate-go-signals.md
+commit: m2 m1
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m3 m2
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m4 m3
+file: b2 board/stories/ci-gate-go-signals.md
+commit: m5 m4
+file: b3 board/stories/ci-gate-go-signals.md
+commit: m6 m5
+commit: m7 m6
+commit: m8 m7
+commit: p1 m1
+commit: p2 p1 m2
+commit: p3 p2 m3
+commit: p4 p2 p3
+commit: p5 p4 m4
+commit: p6 p5 m7
+blob: b1 8
+---
+kind: code
+status: blocked
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
+blob: b2 9
+---
+kind: code
+status: blocked
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
+blob: b3 10
+---
+kind: code
+status: blocked
+port: true
+epic: helpers-ci-gate-core
+depends_on: [ci-gate-go-entry]
+needs: ci-gate-go-entry: the _ci-gate entry and internal/merge/cigate.go deps that the signal functions are passed through.
+touches: [internal/layers/imports_test.go:allowedStd exception, internal/layers/testdata/imports:signals fixtures, cmd/swarm/signals.go, cmd/swarm/signals_test.go, internal/merge/cigate.go:deps, cmd/swarm/cigate.go:signals, AGENTS.md:Go layers rule, docs/port/README.md:bridge exception]
+estimate_lines: 220
+risk: high
