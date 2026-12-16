@@ -64,6 +64,8 @@ the incoming commits change are the exception: the old ones give way and are dro
 whose merged PR set `status: done` reads as done. reconcile names each uncommitted value it dropped
 that way, with the one that replaced it, so you can set it again if you meant it; an older
 swarm.sh's `review`, `building` or held status that an incoming `status: done` finishes is not named.
+Each git call of the pull stops after a bound and then fails as a failing call does: the fetch after 60 seconds (`SWARM_PULL_WAIT`), and each local call after 600 seconds (`SWARM_PULL_LOCAL_WAIT`), the longer bound since a call stopped mid-write can leave `index.lock` and a half-updated main checkout.
+When the bound cuts a read that the check on swarm.sh's keys needs, reconcile stops and names the file, since the check would otherwise let the old keys read over the new ones.
 An untracked board file whose bytes match the incoming file's is removed, and the pull brings it back. A pull git refuses (an untracked file it
 would overwrite) also stops reconcile, and reconcile puts back each of those changes first, so a
 failed pull changes nothing. On a stop for changed files, it names each of them and logs an
