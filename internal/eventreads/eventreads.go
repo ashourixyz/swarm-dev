@@ -1,7 +1,8 @@
 // Package eventreads holds reads of events.tsv that the ladder's red scan and watch take as
 // functions, rule for rule from bash: build_started (bin/lib/lifecycle.sh) and base_merged
 // (bin/lib/merge.sh). Each reads an outcome without its key=value tail (eventsoutcome.Outcome).
-// Nothing runs it yet: red-scan-switch gives bash's two functions the binary.
+// cmd/swarm/red_scan.go runs them for the red scan and as _build-started and _base-merged, which
+// bash's two functions, now one binary_run call each, run.
 package eventreads
 
 import (
