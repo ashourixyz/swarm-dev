@@ -1,0 +1,100 @@
+{
+ "commits": {
+  "init": "d15ffc8bb86a867aa4078d2d7df9cde9d9521f32",
+  "bin": "cbeae191b099e8e63a0577fdbc8aea671d1466b1",
+  "bindoc": "4ceb037f9272a3c6412923b34bcca2de50d7a4dd",
+  "nocode": "d8bcc4f7e10b129d9ebc53fd25b615b7c462441f",
+  "cmd": "ea845b575039a69648d6b7d2f337fd7b52275d0c",
+  "cmdsub": "c11ccc0bf83103b745803ba1139205d654b3dc6f",
+  "cmdhook": "d690fad72d4ad50d6f2e766ab110b0f620747575",
+  "cmdutf": "d9ebd8b5480b9435c924a4c2eea7fd35dce72744",
+  "gotree": "b0a627e6358786ab73a506a493c2fbed47be3267",
+  "board": "d7cc24a06f7828de0373c3edf1345f2e0c0caaf3",
+  "retrosh": "82fe9a9b01c8fab5fdcf1f68c1929dd1216f1c83",
+  "side": "3260971c12de6020f60742c8f66303676142b756"
+ },
+ "cases": [
+  {
+   "name": "a lightweight tag",
+   "base": "main",
+   "commit": "retrosh",
+   "version": "1.0.0",
+   "hint": "",
+   "want_sha": "d15ffc8bb86a867aa4078d2d7df9cde9d9521f32",
+   "want_why": ""
+  },
+  {
+   "name": "an annotated tag, at its commit",
+   "base": "main",
+   "commit": "retrosh",
+   "version": "1.1.0",
+   "hint": "",
+   "want_sha": "cbeae191b099e8e63a0577fdbc8aea671d1466b1",
+   "want_why": ""
+  },
+  {
+   "name": "the base at the tag's commit",
+   "base": "main",
+   "commit": "init",
+   "version": "1.0.0",
+   "hint": "",
+   "want_sha": "d15ffc8bb86a867aa4078d2d7df9cde9d9521f32",
+   "want_why": ""
+  },
+  {
+   "name": "no tag on origin",
+   "base": "main",
+   "commit": "retrosh",
+   "version": "2.0.0",
+   "hint": "",
+   "want_sha": "",
+   "want_why": "no v2.0.0 tag on origin to compare against: tag main's last release v2.0.0"
+  },
+  {
+   "name": "no tag on origin, with a hint",
+   "base": "release",
+   "commit": "retrosh",
+   "version": "2.0.0",
+   "hint": "; merge it yourself if it may ship without a retro",
+   "want_sha": "",
+   "want_why": "no v2.0.0 tag on origin to compare against: tag release's last release v2.0.0; merge it yourself if it may ship without a retro"
+  },
+  {
+   "name": "a tag off the base",
+   "base": "main",
+   "commit": "retrosh",
+   "version": "0.9.0",
+   "hint": "",
+   "want_sha": "",
+   "want_why": "the tag v0.9.0 is not on origin/main, so the changes since it are unknown: retag v0.9.0 on main"
+  },
+  {
+   "name": "a tag off the base, with a hint",
+   "base": "main",
+   "commit": "retrosh",
+   "version": "0.9.0",
+   "hint": ", or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)",
+   "want_sha": "",
+   "want_why": "the tag v0.9.0 is not on origin/main, so the changes since it are unknown: retag v0.9.0 on main, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "an annotated tag after the base",
+   "base": "main",
+   "commit": "init",
+   "version": "1.1.0",
+   "hint": "",
+   "want_sha": "",
+   "want_why": "the tag v1.1.0 is not on origin/main, so the changes since it are unknown: retag v1.1.0 on main"
+  },
+  {
+   "name": "origin cannot be read",
+   "no_origin": true,
+   "base": "main",
+   "commit": "init",
+   "version": "1.0.0",
+   "hint": "!",
+   "want_sha": "",
+   "want_why": "cannot read origin's tag v1.0.0 to read what changed since it"
+  }
+ ]
+}
