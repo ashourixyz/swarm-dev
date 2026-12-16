@@ -692,13 +692,10 @@ session_state() {
 
 # read_state <name> — <name>'s state for a reader that does not wait (tell, free_agent_name):
 # session_state's word for a Claude agent, or `herdr:<herdr's status>` for one herdr answers for
-# (codex, or no session recorded). The one place such a reader takes herdr's status.
-read_state() {
-  local s
-  s="$(session_state "$1")"
-  [[ "${s}" != herdr ]] || s="herdr:$(agent_status "$1")"
-  echo "${s}"
-}
+# (codex, or no session recorded). The one place such a reader takes herdr's status: the binary's
+# _read-state entry (cmd/swarm/free_name.go, internal/agentnames' ReadState). A run that fails, such
+# as one with no binary, is unknown.
+read_state() { ( binary_run _read-state "$1" ) || echo unknown; }
 
 # waiting_for <state> — what a waiting agent waits for (read_state's `waiting: <waitingFor>`), or
 # "a prompt" when its state does not say.
@@ -2899,26 +2896,9 @@ findings_told() {
 # whatever an old session says. A holder this project started is retired only when it has finished
 # (read_state: idle, its session gone, or herdr's idle or done) and refused in any other state,
 # naming it, so a live agent is never renamed. Names are unique across every herdr workspace, so a holder in another project is
-# refused, never retired: it is that project's agent. Runs before any pane opens.
-free_agent_name() {
-  local state cwd
-  if [[ -z "$(agent_field "$1" pane_id)" ]]; then
-    [[ -z "$(agent_field "$1" agent_status any)" ]] && return 0
-    cwd="$(agent_field "$1" cwd any)"   # herdr's list gives where the holder runs: name that project
-    die "$1: an agent this project did not start (no tab record in .swarm/state) holds this name (herdr agent list${cwd:+; it runs in ${cwd}}); it is never retired from here. Wait for it to finish, or close its pane"
-  fi
-  state="$(read_state "$1")"
-  case "${state}" in
-    idle|gone|herdr:idle|herdr:done) ;;   # finished: the only states retired
-    busy|herdr:working) die "$1: an agent with this name is still working; wait for it, or use another name" ;;
-    waiting*|herdr:blocked) die "$1: an agent with this name is waiting on $(waiting_for "${state}"); answer it (herdr agent read $1), or use another name" ;;
-    unknown) die "$1: Claude Code gives no state for the session holding this name (unknown); look at it (herdr agent read $1), or use another name" ;;
-    herdr:unknown) die "$1: herdr gives no state for the agent holding this name (unknown); look at it (herdr agent read $1), or use another name" ;;
-    *) die "$1: the agent holding this name is '${state#herdr:}', not finished, so it is not retired; look at it (herdr agent read $1), or use another name" ;;
-  esac
-  retire_agent "$1" >/dev/null
-  [[ -z "$(agent_field "$1" pane_id)" ]] || die "$1: the name is still taken after retiring it; close its pane (herdr agent list), or use another name"
-}
+# refused, never retired: it is that project's agent. Runs before any pane opens. The binary's
+# _free-agent-name entry (cmd/swarm/free_name.go, internal/agentnames' FreeName) decides and dies with the refusal.
+free_agent_name() { binary_run _free-agent-name "$1" || exit 1; }
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent
@@ -2946,36 +2926,14 @@ own_target() {
 # RETIRED_LOG: one line per retirement, "<pane><tab><new name><tab><old name>": the name the pane's
 # tab record held before retire_agent cut it to <new name> (<name> as given when no record held it, or
 # held `conductor`), so pane_closed reads the whole name back on an exact pane and name.
+# shellcheck disable=SC2034 # binary_run hands it to _retire-agent as SWARMDEV_RETIRED_LOG; lifecycle.sh reads it
 RETIRED_LOG="${PROJECT_DIR}/.swarm/retired.tsv"
 
 # retire_agent <name> — leave <name>'s pane open, but free its name for the next agent (a story
-# retried, a new conductor for the epic): herdr renames the agent <name>-done, and the pane keeps
-# its slot in the tab's state under that name, so no later agent is split into it. The name the
-# tab record held goes to RETIRED_LOG.
-retire_agent() {
-  local name state new i pane old=""
-  name="$(agent_name "$1")"
-  # A name reused more than once already has a <name>-done; take the first free suffix (free in any
-  # project: names are unique across workspaces).
-  new="${name:0:27}-done"
-  for i in 2 3 4 5 6 7 8 9; do
-    [[ -z "$(agent_field "${new}" agent_status any)" ]] && break
-    new="${name:0:26}-done${i}"
-  done
-  # By pane, and only this project's: renaming by name would rename another project's agent.
-  pane="$(agent_field "${name}" pane_id)"
-  if [[ -z "${pane}" ]]; then echo "no agent this project started is called $1; nothing to retire"; return 0; fi
-  herdr agent rename "${pane}" "${new}" >/dev/null 2>&1 \
-    || die "$1: herdr could not rename it to ${new}, so its name is not free; close its pane (herdr agent list)"
-  for state in "${STATE_DIR}"/*; do
-    [[ -f "${state}" ]] || continue
-    [[ -n "${old}" ]] || old="$(awk -v p="${pane}" 'NF == 2 && $1 == p { print $2; exit }' "${state}")"
-    # That pane's tab record only: STATE_DIR also holds codex briefs, whose prose must not change.
-    awk -v p="${pane}" -v n="${new}" 'NF == 2 && $1 == p { $2 = n } { print }' "${state}" > "${state}.tmp" && mv "${state}.tmp" "${state}"
-  done
-  [[ -n "${old}" && "${old}" != conductor ]] || old="$1"
-  { mkdir -p "${RETIRED_LOG%/*}" && printf '%s\t%s\t%s\n' "${pane}" "${new}" "${old}" >> "${RETIRED_LOG}"; } 2>/dev/null || true
-  # Its pane record (pane_check) goes with it, its logged stop with it.
-  mv -f "${PANE_DIR}/${name}" "${PANE_DIR}/${new}" 2>/dev/null || true
-  echo "retired $1 as ${new}"
-}
+# retried, a new conductor for the epic): herdr renames the agent <name>-done (the first suffix free in
+# any project, by pane, so only this project's agent), and the pane keeps its slot in the tab's state
+# under that name, so no later agent is split into it. Only that pane's tab record line changes: the
+# state folder holds codex briefs too. The name the tab record held goes to RETIRED_LOG, and the pane
+# record moves with it. The binary's _retire-agent entry (cmd/swarm/free_name.go, internal/agentnames'
+# Retire) does it, and dies when herdr does not rename it.
+retire_agent() { binary_run _retire-agent "$1" || exit 1; }
