@@ -484,6 +484,10 @@ internal/watch/reads*.go internal/watch/testdata/reads/**	tests/doc_check_test.s
 # own Go test, which go-checks runs, holds the bash's answers, and the Go row's tests are its floor.
 # It comes before the internal/watch row, which would take it.
 internal/watch/heads*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# watch's poll loop (internal/watch's loop.go and epic.go): nothing runs it yet, so its own Go tests, which
+# go-checks runs, hold the bash's answers, and the Go row's tests are its floor.
+# It comes before the internal/watch row, which would take it.
+internal/watch/loop*.go internal/watch/epic*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's merged line and its _watch-merged entry: watch_test.sh drives watch through it, and
 # diff_fixtures_watch_merged.sh runs it against the base. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
