@@ -1,0 +1,4794 @@
+{
+ "recorded_with": "bash 3.2.57(1)-release, git version 2.56.1",
+ "when": "2026-01-02 03:04 UTC",
+ "git_env": {
+  "GIT_CONFIG_GLOBAL": "/dev/null",
+  "GIT_CONFIG_NOSYSTEM": "1",
+  "GIT_AUTHOR_NAME": "swarm",
+  "GIT_AUTHOR_EMAIL": "swarm@example.com",
+  "GIT_AUTHOR_DATE": "2026-01-01T12:00:00+0000",
+  "GIT_COMMITTER_NAME": "swarm",
+  "GIT_COMMITTER_EMAIL": "swarm@example.com",
+  "GIT_COMMITTER_DATE": "2026-01-01T12:00:00+0000"
+ },
+ "prs": "[{\"number\":7,\"title\":\"Add s1\",\"headRefName\":\"story/s1\",\"isDraft\":false,\"url\":\"https://github.com/o/r/pull/7\"}]",
+ "agents": "{\"result\":{\"agents\":[{\"name\":\"s1\",\"pane_id\":\"w1:p1\"}]}}",
+ "cases": [
+  {
+   "name": "board in the project's repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "proj/docs/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/epics/e1.md"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "changed\n"
+    },
+    {
+     "write": "proj/notes.txt",
+     "text": "not the board's\n"
+    }
+   ],
+   "args": [
+    "<root>/new/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "new/out",
+   "want": {
+    "stdout": "handover: wrote <root>/new/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/new/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/proj",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/docs/epics/e1.md b/docs/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/docs/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/docs/stories/new.md b/docs/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/docs/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/docs/stories/s1.md b/docs/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/docs/stories/s1.md\n+++ b/docs/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit 4fda863cf9c046f6c2aedf612b8cba9e7eebfa17 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the clone's root:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit 4fda863cf9c046f6c2aedf612b8cba9e7eebfa17 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- not read: not inside a herdr pane, so herdr's agent list was not asked\n"
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "empty out folder and memory, inside herdr",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "proj/docs/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "docs/epics/e1.md"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "changed\n"
+    },
+    {
+     "write": "proj/notes.txt",
+     "text": "not the board's\n"
+    },
+    {
+     "mkdir": "out"
+    },
+    {
+     "write": "mem/lead.md",
+     "text": "a note\n"
+    }
+   ],
+   "args": [
+    "<root>/out",
+    "--memory",
+    "<root>/mem"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "herdr_env": "1",
+   "out": "out",
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/proj",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ],
+     [
+      "herdr",
+      "agent",
+      "list"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/docs/epics/e1.md b/docs/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/docs/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/docs/stories/new.md b/docs/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/docs/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/docs/stories/s1.md b/docs/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/docs/stories/s1.md\n+++ b/docs/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere, as memory/ holds the lead's own notes.\n\n## Restore\n\nClone the project and check out main at commit 4fda863cf9c046f6c2aedf612b8cba9e7eebfa17 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the clone's root:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nThe lead's memory folder, into the one Claude Code reads for this clone:\n\n```sh\ndest=\"${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects}/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/memory\"\nmkdir -p \"$dest\"\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/memory/. \"$dest/\"\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit 4fda863cf9c046f6c2aedf612b8cba9e7eebfa17 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- none running in this project's panes\n",
+      "memory/lead.md": "a note\n"
+     },
+     "dirs": [
+      "memory",
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "board in a repo of its own",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = ../board\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "board/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "board/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "board"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "board/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "epics/e1.md"
+     ],
+     "in": "board"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "board",
+   "board_paths": [],
+   "gh": "fail",
+   "herdr_env": "1",
+   "herdr": "fail",
+   "out": "out",
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "."
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/board",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "."
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ],
+     [
+      "herdr",
+      "agent",
+      "list"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/epics/e1.md b/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/stories/new.md b/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/stories/s1.md b/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/stories/s1.md\n+++ b/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (<root>/board): clone that too and check out main at commit 02a58c793233d737f514970d7e260dde80c21911 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names <root>/board on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the board repo's clone's root, not the project's:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/board, at commit 02a58c793233d737f514970d7e260dde80c21911 on main.\n\n## Open PRs\n\n- not read: gh pr list failed in <root>/proj\n\n## Agents\n\n- not read: herdr gave no agent list\n"
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "board nested in the project's folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = board\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/board/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/board/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/board/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj/board"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj/board"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj/board"
+    },
+    {
+     "write": "proj/board/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "proj/board/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "epics/e1.md"
+     ],
+     "in": "proj/board"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/board",
+   "board_paths": [
+    "board/stories/",
+    "board/epics/",
+    "board/hld/",
+    "board/Board.base",
+    "board/.obsidian/",
+    "board/retros/*.md"
+   ],
+   "herdr_env": "1",
+   "herdr": "fail",
+   "out": "out",
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "."
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/proj/board",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj/board",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "."
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ],
+     [
+      "herdr",
+      "agent",
+      "list"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/epics/e1.md b/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/stories/new.md b/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/stories/s1.md b/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/stories/s1.md\n+++ b/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (<root>/proj/board): clone that too and check out main at commit 02a58c793233d737f514970d7e260dde80c21911 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names <root>/proj/board on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the board repo's clone's root, not the project's:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj/board, at commit 02a58c793233d737f514970d7e260dde80c21911 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- not read: herdr gave no agent list\n"
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "board_dir of .",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = .\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "proj/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "epics/e1.md"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "changed\n"
+    },
+    {
+     "write": "proj/retros/v1.md",
+     "text": "retro\n"
+    },
+    {
+     "write": "proj/retros/x.sh",
+     "text": "echo\n"
+    },
+    {
+     "write": "proj/src.txt",
+     "text": "src\n"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj",
+   "board_paths": [
+    "stories/",
+    "epics/",
+    "hld/",
+    "Board.base",
+    ".obsidian/",
+    "retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "stories/",
+      "epics/",
+      "hld/",
+      "Board.base",
+      ".obsidian/",
+      "retros/*.md"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/proj",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "stories/",
+      "epics/",
+      "hld/",
+      "Board.base",
+      ".obsidian/",
+      "retros/*.md"
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/epics/e1.md b/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/retros/v1.md b/retros/v1.md\nnew file mode 100644\nindex 0000000..72e3527\n--- /dev/null\n+++ b/retros/v1.md\n@@ -0,0 +1 @@\n+retro\ndiff --git a/stories/new.md b/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/stories/s1.md b/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/stories/s1.md\n+++ b/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project and check out main at commit ccacf876a0b77469207f225f8c0eed36bc904eb4 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the clone's root:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/proj, at commit ccacf876a0b77469207f225f8c0eed36bc904eb4 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- not read: not inside a herdr pane, so herdr's agent list was not asked\n"
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "project in no repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = ../board\n"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "board/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "board/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "board"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "board/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "epics/e1.md"
+     ],
+     "in": "board"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "board",
+   "board_paths": [],
+   "out": "out",
+   "want": {
+    "stdout": "handover: wrote <root>/out (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 0 paths skipped\n",
+    "stderr": "",
+    "exit": 0,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "."
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/board",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/board",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "."
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": "diff --git a/epics/e1.md b/epics/e1.md\ndeleted file mode 100644\nindex 8d31a93..0000000\n--- a/epics/e1.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-epic\ndiff --git a/stories/new.md b/stories/new.md\nnew file mode 100644\nindex 0000000..3e75765\n--- /dev/null\n+++ b/stories/new.md\n@@ -0,0 +1 @@\n+new\ndiff --git a/stories/s1.md b/stories/s1.md\nindex df0aed8..b019a11 100644\n--- a/stories/s1.md\n+++ b/stories/s1.md\n@@ -1 +1 @@\n-status: ready\n+status: building\n",
+      "RESTORE.md": "# Restoring this handover\n\nWritten by swarm.sh handover at 2026-01-02 03:04 UTC. It holds what another machine needs that git does not carry.\nKeep it private: never commit it or push it anywhere.\n\n## Restore\n\nClone the project. Its board is in a repo of its own (<root>/board): clone that too and check out main at commit 02a58c793233d737f514970d7e260dde80c21911 (the board patch is against that commit).\nSet HANDOVER_DIR to this folder's path on the new machine, then run each block from the project clone's root.\n\nThe project's board_dir in .claude/swarm/config names <root>/board on the old machine. If the board's clone\nsits anywhere else, set board_dir to the same folder in it, or swarm.sh reads no board.\n\nThe project's .swarm/, which git ignores:\n\n```sh\nmkdir -p .swarm\ncp -Rp \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/swarm/. .swarm/\n```\n\nThe main checkout's uncommitted board edits, run from the board repo's clone's root, not the project's:\n\n```sh\ngit apply --binary \"${HANDOVER_DIR:?set HANDOVER_DIR to this folder}\"/board.patch\n```\n\nsnapshot.md lists the PRs that were open and the agents that ran. The PRs are on GitHub\nalready; the agents do not move, so start each one's work again on this machine.\n\n## Skipped\n\n- 0 session logs: no *.jsonl or *.jsonl.gz file, and nothing under a sessions folder. agents.tsv's session column, and every UUID in the files copied, is -.\n",
+      "snapshot.md": "# Snapshot\n\nTaken 2026-01-02 03:04 UTC from <root>/board, at commit 02a58c793233d737f514970d7e260dde80c21911 on main.\n\n## Open PRs\n\n- #7 Add s1 (story/s1, open) https://github.com/o/r/pull/7\n\n## Agents\n\n- not read: not inside a herdr pane, so herdr's agent list was not asked\n"
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  },
+  {
+   "name": "usage: no folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: usage: swarm.sh handover <dir> [--memory <dir>]\n",
+    "exit": 1,
+    "calls": []
+   }
+  },
+  {
+   "name": "usage: two folders",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/a",
+    "<root>/b"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "a",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: usage: swarm.sh handover <dir> [--memory <dir>]\n",
+    "exit": 1,
+    "calls": [],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "usage: an unknown flag",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out",
+    "-x"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: usage: swarm.sh handover <dir> [--memory <dir>]\n",
+    "exit": 1,
+    "calls": [],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "usage: --memory with no folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out",
+    "--memory"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: usage: swarm.sh handover <dir> [--memory <dir>]\n",
+    "exit": 1,
+    "calls": [],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "usage: --memory empty",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out",
+    "--memory",
+    ""
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: usage: swarm.sh handover <dir> [--memory <dir>]\n",
+    "exit": 1,
+    "calls": [],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "--memory not a folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "afile",
+     "text": "x\n"
+    }
+   ],
+   "args": [
+    "<root>/out",
+    "--memory",
+    "<root>/afile"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: --memory <root>/afile is not a folder\n",
+    "exit": 1,
+    "calls": [],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "board in no git repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = ../loose\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "mkdir": "loose"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "loose",
+   "board_paths": [],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: the board <root>/loose is not in a git repo\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/loose",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "board in a bare repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = ../bare.git\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "mkdir": "bare.git"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "--bare"
+     ],
+     "in": "bare.git"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "bare.git",
+   "board_paths": [],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "fatal: cannot change to '<root><root>/bare.git': No such file or directory\nswarm: handover: no checkout holds the board <root><root>/bare.git\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/bare.git",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/bare.git",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root><root>/bare.git",
+      "rev-parse",
+      "--show-toplevel"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "no commit",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/proj has no commit for the board patch to be against\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "branch unread",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "fail_git": "1 rev-parse --abbrev-ref HEAD",
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: cannot read the branch of <root>/proj\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "git folder unread",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "fail_git": "2 rev-parse --path-format=absolute --git-common-dir",
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: cannot read the git folder of <root>/proj\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "out not empty",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "out/x",
+     "text": "x\n"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/out is not an empty folder; name a new one\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 493,
+     "files": {
+      "x": "x\n"
+     },
+     "dirs": []
+    }
+   }
+  },
+  {
+   "name": "out a folder it cannot enter",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "mkdir": "out"
+    },
+    {
+     "chmod": "out",
+     "mode": 384
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/out is not an empty folder; name a new one\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 384,
+     "files": {},
+     "dirs": []
+    }
+   }
+  },
+  {
+   "name": "out a file",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "out",
+     "text": "x\n"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/out is not an empty folder; name a new one\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "file"
+    }
+   }
+  },
+  {
+   "name": "out under a file",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "afile",
+     "text": "x\n"
+    }
+   ],
+   "args": [
+    "<root>/afile/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "afile",
+   "want": {
+    "stdout": "",
+    "stderr": "mkdir: <root>/afile: Not a directory\nswarm: handover: cannot make <root>/afile/out\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "file"
+    }
+   }
+  },
+  {
+   "name": "out in the project",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/proj/h"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "proj/h",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/proj/h is inside the project's repo, where it could be committed; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/h",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "out in a worktree of the project's repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "worktree",
+      "add",
+      "-q",
+      "-b",
+      "w",
+      "../wt"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/wt/h"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "wt/h",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/wt/h is inside the project's repo, where it could be committed; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/wt/h",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "out in the board's repo",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": "board_dir = ../board\n"
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "board/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "board/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "board"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "board"
+    },
+    {
+     "write": "board/stories/s1.md",
+     "text": "status: building\n"
+    },
+    {
+     "write": "board/stories/new.md",
+     "text": "new\n"
+    },
+    {
+     "git": [
+      "rm",
+      "-q",
+      "epics/e1.md"
+     ],
+     "in": "board"
+    }
+   ],
+   "args": [
+    "<root>/board/h"
+   ],
+   "board": "board",
+   "board_paths": [],
+   "out": "board/h",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/board/h is inside the project's repo, where it could be committed; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/board/h",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "out in .swarm/ through its symlink",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "mkdir": "elsewhere"
+    },
+    {
+     "symlink": "proj/.swarm",
+     "to": "../elsewhere"
+    }
+   ],
+   "args": [
+    "<root>/elsewhere/h"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "elsewhere/h",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/elsewhere/h is inside <root>/elsewhere, the project's .swarm/, which it would copy into itself; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/elsewhere/h",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "out it made in the memory folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "mem/lead.md",
+     "text": "a note\n"
+    }
+   ],
+   "args": [
+    "<root>/mem/h",
+    "--memory",
+    "<root>/mem"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "mem/h",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/mem/h is inside --memory <root>/mem, which it would copy into itself; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/mem/h",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "missing"
+    }
+   }
+  },
+  {
+   "name": "empty out it did not make in the memory folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    },
+    {
+     "write": "mem/lead.md",
+     "text": "a note\n"
+    },
+    {
+     "mkdir": "mem/empty"
+    }
+   ],
+   "args": [
+    "<root>/mem/empty",
+    "--memory",
+    "<root>/mem"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "out": "mem/empty",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: <root>/mem/empty is inside --memory <root>/mem, which it would copy into itself; name a folder outside it\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/mem/empty",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 493,
+     "files": {},
+     "dirs": []
+    }
+   }
+  },
+  {
+   "name": "no temp folder",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "tmpdir": "no-such",
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "mktemp: mkdtemp failed on <root>/no-such/handover.iLqrc5: No such file or directory\nswarm: handover: cannot make a temp folder\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {},
+     "dirs": []
+    }
+   }
+  },
+  {
+   "name": "board patch fails",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "fail_git": "1 read-tree HEAD",
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: handover: cannot write the board patch from <root>/proj\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "read-tree",
+      "HEAD"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {},
+     "dirs": []
+    }
+   }
+  },
+  {
+   "name": "copy fails",
+   "steps": [
+    {
+     "write": "proj/.claude/swarm/config",
+     "text": ""
+    },
+    {
+     "write": "proj/.gitignore",
+     "text": ".swarm/\n"
+    },
+    {
+     "write": "proj/README.md",
+     "text": "readme\n"
+    },
+    {
+     "write": "proj/docs/stories/s1.md",
+     "text": "status: ready\n"
+    },
+    {
+     "write": "proj/docs/epics/e1.md",
+     "text": "epic\n"
+    },
+    {
+     "write": "proj/docs/hld/h.md",
+     "text": "hld\n"
+    },
+    {
+     "git": [
+      "init",
+      "-q",
+      "-b",
+      "main"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "add",
+      "-A"
+     ],
+     "in": "proj"
+    },
+    {
+     "git": [
+      "commit",
+      "-q",
+      "-m",
+      "one"
+     ],
+     "in": "proj"
+    }
+   ],
+   "args": [
+    "<root>/out"
+   ],
+   "board": "proj/docs",
+   "board_paths": [
+    "docs/stories/",
+    "docs/epics/",
+    "docs/hld/",
+    "docs/Board.base",
+    "docs/.obsidian/",
+    "docs/retros/*.md"
+   ],
+   "gh_out": "[1]",
+   "out": "out",
+   "want": {
+    "stdout": "",
+    "stderr": "swarm: _handover: handover cannot write a note from this: .get on an item that is no object\nswarm: handover: copying into <root>/out failed; delete it before you try again\n",
+    "exit": 1,
+    "calls": [
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj/docs",
+      "rev-parse",
+      "--show-toplevel"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "-q",
+      "--verify",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/proj",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "-",
+      "-",
+      "-C",
+      "<root>/out",
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-common-dir"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "read-tree",
+      "HEAD"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "1",
+      "-C",
+      "<root>/proj",
+      "add",
+      "-A",
+      "--pathspec-from-file=<tmp>/files",
+      "--pathspec-file-nul"
+     ],
+     [
+      "git",
+      "<tmp>/index",
+      "-",
+      "-C",
+      "<root>/proj",
+      "diff",
+      "--cached",
+      "--binary",
+      "--no-renames",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=3",
+      "--src-prefix=a/",
+      "--dst-prefix=b/",
+      "HEAD",
+      "--",
+      "docs/stories/",
+      "docs/epics/",
+      "docs/hld/",
+      "docs/Board.base",
+      "docs/.obsidian/",
+      "docs/retros/*.md"
+     ],
+     [
+      "gh",
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--limit",
+      "200",
+      "--json",
+      "number,title,headRefName,isDraft,url"
+     ]
+    ],
+    "out": {
+     "kind": "dir",
+     "mode": 448,
+     "files": {
+      "board.patch": ""
+     },
+     "dirs": [
+      "swarm"
+     ]
+    }
+   }
+  }
+ ]
+}

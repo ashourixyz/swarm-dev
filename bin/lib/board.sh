@@ -1511,16 +1511,6 @@ drop_story() {
   echo "dropped: $1"
 }
 
-# dialog <slug> <accepted|dismissed> — a conductor answered an escalate builder's Fable usage-credits
-# consent (wait printed `waiting: dialog open`). It changes nothing: main logs `dialog <slug>` with
-# `ok (<result>)` as the outcome, so each escalation step is in events.tsv with its time.
-dialog_answered() {
-  [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "dialog: bad slug '$1': swarm.sh dialog <slug> <accepted|dismissed>"
-  [[ -f "${BOARD}/stories/$1.md" ]] || die "dialog: no story ${BOARD}/stories/$1.md"
-  [[ "$2" == accepted || "$2" == dismissed ]] || die "dialog: the result must be accepted or dismissed, not '$2'"
-  echo "logged: dialog $1 $2"
-}
-
 # item_file <slug> — the story or epic file for <slug>: the binary's _reader item-file
 # (cmd/swarm/reader_itemfile.go). It fails 1 with die's line for a bad slug or a slug with no story or
 # epic on the board, and with binary_run's own die when the binary cannot run.

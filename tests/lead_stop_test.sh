@@ -22,9 +22,10 @@ trap 'rm -rf "${root}"' EXIT
 root="$(cd "${root}" && pwd -P)"   # as git prints it, so paths compare
 export CLAUDE_CONFIG_DIR="${root}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 project="${root}/project"
-mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
+mkdir -p "${root}/plugin/hooks" "${root}/plugin/bin/lib" "${root}/plugin/.claude-plugin" "${root}/herdr-bin" "${project}/.claude/swarm" "${project}/docs/stories" "${project}/docs/epics"
 : > "${project}/.claude/swarm/config"
 cp "${HOOK}" "$(dirname "${HOOK}")/lead-session.sh" "${root}/plugin/hooks/"
+cp "${LIB}/binary.sh" "${root}/plugin/bin/lib/"   # lead-session.sh's lead_project finds the binary with its binary_find
 cp "${PLUGIN_JSON}" "${root}/plugin/.claude-plugin/"
 cat > "${root}/plugin/bin/swarm.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -510,5 +511,20 @@ check "and runs no _step, only the config read" [ "${ran}" = "config lead_stop "
 SESSION=sess-b STUB_NEXT="plan-epic X" run "lead-stop plan-epic blocked"
 check "the lead's stop on a step that has not started still blocks" blocked "plan-epic X"
 rm -f "${project}/.swarm/lead/leads.tsv"
+
+# With no binary found (SWARMDEV_BIN unset, and no swarm in the plugin copy), lead_project fails, so the
+# stop is allowed before anything runs. The copy is made a source tree (go.mod, cmd/swarm/) that can
+# also fetch (scripts/build.sh), and a go and a gh that log their calls go first on PATH, so a wrapper
+# that built or fetched a binary shows here.
+mkdir -p "${root}/plugin/cmd/swarm" "${root}/plugin/scripts" "${root}/nobin-stubs"; : > "${root}/plugin/go.mod"
+cp "$(dirname "${HOOK}")/../scripts/build.sh" "${root}/plugin/scripts/"
+for s in gh go; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "${s}" "${root}/nobin-calls" > "${root}/nobin-stubs/${s}"; done
+chmod +x "${root}/nobin-stubs/gh" "${root}/nobin-stubs/go"
+bin_saved="${SWARMDEV_BIN}"; unset SWARMDEV_BIN
+PATH="${root}/nobin-stubs:${PATH}" STUB_NEXT="plan-epic X" run ""
+export SWARMDEV_BIN="${bin_saved}"
+check "with no binary found the stop is allowed, running no swarm.sh" [ -z "${out}" -a -z "${ran}" ]
+check "and no binary is built or fetched for it" [ ! -e "${root}/nobin-calls" -a ! -e "${root}/plugin/swarm" ]
+rm -rf "${root}/plugin/cmd" "${root}/plugin/scripts" "${root}/plugin/go.mod"
 
 [ "${fails}" -eq 0 ] || { echo "${fails} failed"; exit 1; }

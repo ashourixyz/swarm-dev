@@ -160,3 +160,4 @@ refs_body python3 awk sed perl
 stacked_parents_body python3 awk sed perl
 path_hash_body python3 awk sed perl cksum
 reset_body python3 awk sed perl rm mkdir rmdir mktemp mv
+dialog_body python3 awk sed perl

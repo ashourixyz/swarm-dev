@@ -84,7 +84,7 @@ SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pol
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh internal/release/agents.go internal/release/testdata/agents.json
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh

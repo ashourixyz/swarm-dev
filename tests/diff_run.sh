@@ -159,8 +159,13 @@
 # (64 hex digits) <key> and the second line's time (Unix nanoseconds) <ns>. A value of another shape is left as it is.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
-# In a herdr call, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh)
-# becomes <pid>, as that pid is the run's own swarm.sh.
+# In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
+# its spaces as they are or as %q escapes them) becomes <pid>, the try kept, as that pid is the run's own swarm.sh.
+# In every stream too, a UUID (8-4-4-4-12 lowercase hex digits, as a Claude start's session id) becomes
+# <uuid-N>, N numbered by first sight in the run, so one id keeps one token across argv, file names and
+# file contents, and two ids stay apart. The streams are read stdout, stderr, exit, calls:fg, the steps,
+# then files. An id the fixture wrote itself (one under ROOT, outside .git, or in its FX_ settings,
+# before the command runs) is left as it is, since it is the same on every run.
 # A step's label line ("@@ [<argv>] <first call>") gets the same mask, in its argv and its call.
 #
 # With --stage, --only or --draft, tests/diff_allow.py compares the streams once every fixture has
@@ -198,6 +203,8 @@
 set -euo pipefail
 
 BOUND=10
+# UUID_RE: the UUID mask's shape (normalize), for grep -E.
+UUID_RE='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 TIMEOUT=300
 MAX_PROCS=200
 TIMES=1
@@ -394,11 +401,18 @@ written() {
 
 # normalize <tree> <tree as given> <run dir> <version> [file] — stdin with the replacements and masks
 # above; with [file], stdin is that file's content, and its own masks apply.
-# A calls:<name> stream in place of [file] gets a call's masks.
+# A calls:<name> stream in place of [file] gets a call's masks. The UUID mask's state is the file
+# run_one's UUIDS names (none, and no mask, when it is unset).
 normalize() {
-  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" perl -pe '
+  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" perl -pe '
     BEGIN { @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
-              ([$ENV{DR_T}, "<tree>"], [$ENV{DR_TL}, "<tree>"], [$ENV{DR_R}, "<root>"], [$ENV{DR_D}, "<run>"]); $f = $ENV{DR_F} }
+              ([$ENV{DR_T}, "<tree>"], [$ENV{DR_TL}, "<tree>"], [$ENV{DR_R}, "<root>"], [$ENV{DR_D}, "<run>"]); $f = $ENV{DR_F};
+            # The UUIDs of the run: those its fixture wrote (DR_U.fixed), and those seen so far, in order (DR_U).
+            if (length $ENV{DR_U}) {
+              if (open my $h, "<", "$ENV{DR_U}.fixed") { chomp(my @l = <$h>); @fixed{@l} = () }
+              if (open my $h, "<", $ENV{DR_U}) { chomp(my @l = <$h>); $uid{$_} = ++$un for @l }
+            } }
+    END { if (@new) { open my $h, ">>", $ENV{DR_U} or die "diff_run: cannot append to $ENV{DR_U}: $!"; print $h "$_\n" for @new } }
     for $p (@r) { s/\Q$p->[0]\E/$p->[1]/g }
     s/\bversion=\Q$ENV{DR_V}\E(?=\s|$)/version=<version>/g if length $ENV{DR_V};
     s/\b\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\b/<time>/g;
@@ -407,7 +421,9 @@ normalize() {
     if ($f =~ m{/pid$}) { s/^\d+$/<pid>/ }
     if ($f =~ m{/\.swarm/versions/[^/]+$} && length $ENV{DR_V}) { s/^\Q$ENV{DR_V}\E$/<version>/ }
     if ($f =~ /^calls:/ && /^herdr /) { s/(?<= --seq )\d{19}(?=\s|$)/<seq>/g }
-    if ($f =~ /^calls:/ && /^herdr /) { s/(?<=environment\\ ready\\ )\d+(?=\.\d+(?:\s|$))/<pid>/g }
+    s/swarm:(?: |\\ )agent(?: |\\ )environment(?: |\\ )ready(?: |\\ )\K\d+(?=\.\d+\b)/<pid>/g;
+    s{\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b}{exists $fixed{$1} ? $1 : "<uuid-" . ($uid{$1} //= do { push @new, $1; ++$un }) . ">"}ge
+      if length $ENV{DR_U};
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
     if ($f =~ m{/\.swarm/step-cache$}) { s/^[0-9a-f]{64}$/<key>/ if $. == 1; s/^\d+$/<ns>/ if $. == 2 }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
@@ -835,7 +851,7 @@ holders() {
 # outlived the bound, watch_group killed the group or a call could not be placed.
 # A named call it did not make returns 3 too.
 run_one() {
-  local fx="$1" side="$2" n="$3" tag="$2" tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS
+  local fx="$1" side="$2" n="$3" tag="$2" UUIDS tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS
   if [[ "${side}" == a ]]; then tree="${TREE_A}" tree_l="${TREE_A_L}"; else tree="${TREE_B}" tree_l="${TREE_B_L}"; fi
   [[ "${n}" -eq 1 ]] || tag="${side} run ${n}"
   dir="${WORK}/${fx}.${side}.${n}"; root="${dir}/root"; meta="${dir}/meta"
@@ -876,6 +892,9 @@ run_one() {
     "PATH=${meta}/shims:${base_path}" "GH_CONFIG_DIR=${meta}/gh-config" "HERDR_BIN_PATH=${meta}/shims/herdr"
     "DIFF_RUN_MARK=${dir}:" "BASH_ENV=${meta}/bash-env" "DIFF_RUN_STARTS=${meta}/starts")
   snapshot "${root}" > "${meta}/before"
+  # The UUIDs the fixture wrote, which the UUID mask leaves alone (normalize).
+  UUIDS="${meta}/uuids"
+  { grep -rahoE --exclude-dir=.git "${UUID_RE}" "${root}" "${meta}/vars" 2>/dev/null || true; } | LC_ALL=C sort -u > "${UUIDS}.fixed"
   # The hold pipe: a reader runs while any process holds its write end, which the command gets on fd 19
   # and every process it starts inherits, a setsid'd one too. run_one lets go of its own copy at once,
   # and the watcher never takes one.
@@ -916,12 +935,13 @@ run_one() {
   echo "${rc}" > "${meta}/exit"
   snapshot "${root}" > "${meta}/after"
   v="$(version_of "${tree}")"
-  written "${meta}/before" "${meta}/after" "${tree}" "${tree_l}" "${dir}" "${v}" > "${dir}/out/files"
   place_calls "${meta}" "${pid}"
   for s in stdout stderr exit; do normalize "${tree}" "${tree_l}" "${dir}" "${v}" "${s}" < "${meta}/${s}" > "${dir}/out/${s}"; done
   normalize "${tree}" "${tree_l}" "${dir}" "${v}" calls:fg < "${meta}/fg" > "${dir}/out/calls:fg"
   normalize "${tree}" "${tree_l}" "${dir}" "${v}" calls:steps < "${meta}/steps" > "${meta}/steps.normal"
   split_steps "${meta}/steps.normal" "${dir}/out"
+  # Last, so the UUID mask numbers an id by its first sight in the ordered streams, not in a sorted path.
+  written "${meta}/before" "${meta}/after" "${tree}" "${tree_l}" "${dir}" "${v}" > "${dir}/out/files"
   # Each named call is the whole of a compared line, or that line's start up to a space.
   # It may be in calls:fg or in any step's stream.
   g=("${dir}/out/calls:fg"); for s in "${dir}/out"/step.*; do [[ ! -e "${s}" ]] || g+=("${s}"); done

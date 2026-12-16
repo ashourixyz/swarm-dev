@@ -67,9 +67,9 @@ bpr() {
 }
 # snap — a hash of every file in the main checkout but .git and .swarm (events.tsv lives there).
 snap() { (cd "${P}" && find . -path ./.git -prune -o -path ./.swarm -prune -o -type f -print | LC_ALL=C sort | xargs shasum); }
-# events — each events.tsv line's command, target and outcome(), the outcome without its key=value tail
-EVENT_AWK="$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${REPO}/bin/lib")"
-events() { awk -F'\t' "${EVENT_AWK}"'{ print $2 " " $3 " " outcome($5) }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
+# events — each events.tsv line's command, target and outcome, the outcome without its key=value tail
+# (the fifth field cut at its first " ~~ ", where the key=value tail starts).
+events() { awk -F'\t' '{ o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $2 " " $3 " " o }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
 lines() { events | grep -c . || true; }
 logged() { grep -qF -- "board-pr:" <<< "$(events)" && grep -qF -- "$1" <<< "$(events)"; }
 reset_log() { rm -f "${P}/.swarm/events.tsv" "${ROOT}/gh.log"; : > "${ROOT}/gh.log"; }
@@ -292,6 +292,14 @@ rm "${ROOT}/proj-wt"
 touch "${ROOT}/wt-add.fail"; reset_log; bpr start x
 refused "start when git worktree add fails (a bad base ref)" "git worktree add failed" "${before}"
 rm "${ROOT}/wt-add.fail"
+
+# board/x made by hand with no worktree: start's branch check refuses it (the second start x above
+# hits the worktree check first).
+git -C "${P}" branch -q board/x origin/main; reset_log; bpr start x
+refused "start over board/x with no worktree" "board-pr: the branch board/x exists" "${before}"
+is "board/x with no worktree: logs board-pr:start x with the refusal" \
+  "board-pr:start x board-pr: the branch board/x exists" "$(events)"
+git -C "${P}" branch -q -D board/x
 
 reset_log; bpr start ../proj
 refused "a name with .." "not a name" "${before}"

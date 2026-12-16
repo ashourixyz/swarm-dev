@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -46,16 +47,20 @@ func (r Runner) Claude(ctx context.Context, call iface.StartCall) iface.StartRes
 	return pluginRun(ctx, exec.Command("claude", call.Args...), call.Grace, iface.OutputPass)
 }
 
-// Script runs bash -- call.Path call.Args with call.Env added, in a process group of its own, stopped
-// as call.Grace says once ctx ends. The -- keeps a Path that starts with - from being read as an
-// option of bash's. Its stdin is this process's when call.Stdin is set, and its output goes where
-// call.Output says.
+// Script runs bash -- call.Path call.Args with call.Env added, less each name that starts with
+// call.UnsetPrefix when it is set, in a process group of its own, stopped as call.Grace says once ctx
+// ends. The -- keeps a Path that starts with - from being read as an option of bash's. Its stdin is
+// this process's when call.Stdin is set, and its output goes where call.Output says.
 func (r Runner) Script(ctx context.Context, call iface.StartCall) iface.StartResult {
 	if call.Path == "" {
 		return iface.StartResult{Exit: -1, NoStart: errPluginNoPath}
 	}
 	cmd := exec.Command("bash", append([]string{"--", call.Path}, call.Args...)...)
-	cmd.Env = append(os.Environ(), call.Env...)
+	env := os.Environ()
+	if call.UnsetPrefix != "" {
+		env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, call.UnsetPrefix) })
+	}
+	cmd.Env = append(env, call.Env...)
 	if call.Stdin {
 		cmd.Stdin = os.Stdin
 	}

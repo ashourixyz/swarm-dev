@@ -175,6 +175,22 @@ exit 3`)
 	}
 }
 
+// If Script keeps a name UnsetPrefix names, a script it runs sees the caller's value, as the new
+// copy's upgrade would see the old copy's SWARMDEV_BIN; if it drops a name that only shares the
+// prefix's start, or a pair Env adds: this goes red.
+func TestPluginScriptUnsetsThePrefixedNames(t *testing.T) {
+	t.Setenv("PLUGIN_TEST_GONE_A", "a")
+	t.Setenv("PLUGIN_TEST_GONE_B", "b")
+	t.Setenv("PLUGIN_TEST_GON", "kept")
+	path := pluginScript(t, `echo "a=${PLUGIN_TEST_GONE_A-unset} b=${PLUGIN_TEST_GONE_B-unset} gon=${PLUGIN_TEST_GON-unset} c=${PLUGIN_TEST_GONE_C-unset}"`)
+	call := iface.StartCall{Path: path, Env: []string{"PLUGIN_TEST_GONE_C=added"}, UnsetPrefix: "PLUGIN_TEST_GONE_", Output: iface.OutputStdout}
+	got := Runner{}.Script(context.Background(), call)
+	pluginWant(t, got, 0, false, "")
+	if want := "a=unset b=unset gon=kept c=added\n"; string(got.Output) != want {
+		t.Errorf("output %q, want %q", got.Output, want)
+	}
+}
+
 // If Script stops reading kept output when bash exits, or a short wait after, it gives output a
 // process bash started was still writing, cut short but as a success: this goes red.
 func TestPluginScriptReadsKeptOutputToItsEnd(t *testing.T) {
