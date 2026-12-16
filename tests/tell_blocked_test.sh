@@ -240,7 +240,7 @@ for ((i = 0; i < 100; i++)); do [[ -e "${p}/.swarm/tells/b1.later" ]] || break; 
 # logged line, the arm's first; an event_fields call inside a nested $(...) (tell_state, here made to
 # keep a field and read gone) keeps nothing.
 COPY="${ROOT}/plugin"; mkdir -p "${COPY}"
-cp -R "${HERE}/../bin" "${HERE}/../.claude-plugin" "${COPY}/"
+cp -R "${HERE}/../bin" "${HERE}/../.claude-plugin" "${COPY}/"; copy_lists "${HERE}/.." "${COPY}"
 perl -pi -e 's/^(\s+tell\) )EV_TARGET=/${1}EV_FIELDS="arm=set"; EV_TARGET=/' "${COPY}/bin/swarm.sh"
 grep -q 'tell) EV_FIELDS="arm=set"; EV_TARGET=' "${COPY}/bin/swarm.sh" || { echo "the copy's tell arm was not found" >&2; exit 1; }
 echo 'tell_state() { event_fields nested=yes; echo gone; }' >> "${COPY}/bin/lib/agents.sh"

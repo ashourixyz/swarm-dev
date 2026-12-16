@@ -280,7 +280,7 @@ check "flow: and a metric without flow pass; a column the section prints passes;
 # --epic exit-3: fail_fixture fails through Fail before it prints anything, and fixture prints its
 # context and then exits 3. Each did not run, though flow printed its heading, and lead_queue, run in the
 # same flow, still did.
-mkdir -p "${dir}/failing"; cp -R "${ROOT}/bin" "${dir}/failing/"
+mkdir -p "${dir}/failing"; cp -R "${ROOT}/bin" "${dir}/failing/"; copy_lists "${ROOT}" "${dir}/failing"
 : > "${dir}/failing/bin/sections/flow/fail_fixture"; : > "${dir}/failing/bin/sections/flow/fixture"
 printf '%s\n' $'feature\tlanded\tmetric\tbaseline\tuses' $'boom\tlead-woken\tflow fail_fixture: x\t0\tevent:story' \
   $'exits\tlead-woken\tflow fixture: x\t0\tevent:story' $'beside\tlead-woken\tflow lead_queue: p90_min\t0\tevent:story' > "${dir}/failing.tsv"

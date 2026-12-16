@@ -270,7 +270,7 @@ BIN="${SWARMDEV_BIN}"; unset SWARMDEV_BIN
 # No binary, no Go source (bin/, .claude-plugin/ and scripts/build.sh alone) and a download that fails.
 printf 'stub: could not reach github.com\n' > "${F}/stub/download.stderr"
 NB="${CACHE}/swarm-dev-pre/swarm-dev/no-binary"; mkdir -p "${NB}/scripts"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${NB}/"; cp "${REPO}/scripts/build.sh" "${NB}/scripts/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${NB}/"; cp "${REPO}/scripts/build.sh" "${NB}/scripts/"; copy_lists "${REPO}" "${NB}"
 update "${NB}" PATH="${F}/bin:${TOOLS}:${PATH}"
 check "no binary: exits 0" 0 "${rc}"
 check "no binary: no claude call" "" "${log}"
