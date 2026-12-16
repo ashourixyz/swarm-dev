@@ -41,6 +41,8 @@ reader_plugin_merge() {
   printf '#!/bin/sh\n[ "$*" != +%%s ] || { echo %s; exit 0; }\nexec %s "$@"\n' "${READER_PLUGIN_EPOCH}" "$(command -v date)" > "${ROOT}/bin/date"
   chmod +x "${ROOT}/bin/date"
   mkdir -p "${home}/.claude-plugin"; cp -R "${TREE}/bin" "${home}/"
+  # bin/lib/agents.sh reads the agents' environment lists from beside bin/; an older tree keeps them in agents.sh.
+  [[ ! -f "${TREE}/internal/agentenv/lists.txt" ]] || { mkdir -p "${home}/internal/agentenv"; cp "${TREE}/internal/agentenv/lists.txt" "${home}/internal/agentenv/"; }
   if [[ "$2" == - ]]; then mkdir "${home}/.claude-plugin/plugin.json"
   else printf '%s\n' "$2" > "${home}/.claude-plugin/plugin.json"; fi
   FX_ENV+=("SWARMDEV_BIN=$(reader_plugin_bin)")

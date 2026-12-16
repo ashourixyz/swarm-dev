@@ -22,7 +22,7 @@
 .swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	note_wake_later	note_lock "$2"	1
 .swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	note_wake_now	note_lock "$2"	2
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	pane_check	"${lock}"	2
-.swarm/agents.tsv.lock + .swarm/agents.tsv.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	bin/lib/agents.sh	record_agent	state_lock "${AGENTS_LOG}.lock"	1
+.swarm/agents.tsv.lock + .swarm/agents.tsv.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	internal/agentrecord/record.go	Record	d.Lock(p.Log+LockSuffix, p.Wait)	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	settle	pane_check "${name}" "${target}" "${resumed_sum:-}"	1
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	sign_held	"${lock}"	2
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	stall_reads	sign_held "$1" "${slug}" "${own}"	1

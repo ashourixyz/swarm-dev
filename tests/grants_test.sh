@@ -237,7 +237,7 @@ echo '[{"filename":"bin/x.sh"},{"filename":"internal/merge/x.go"}]' > "${FX}/rep
 expect o-r-story-pr-touching-internal-merge https://github.com/o/r/pull/15 "$(printf '%s\nmerge\nstories' "${A}")"
 # With a plugin.json that names no repository, plugin_repo cannot answer, so internal/merge/ is
 # protected in o/r too (fails closed): held; a PR touching none of the paths is still A's.
-NOREPO="${ROOT}/norepo"; mkdir -p "${NOREPO}/.claude-plugin"; cp -R "$(dirname "${SWARM}")" "${NOREPO}/bin"
+NOREPO="${ROOT}/norepo"; mkdir -p "${NOREPO}/.claude-plugin"; cp -R "$(dirname "${SWARM}")" "${NOREPO}/bin"; copy_lists "${SWARM%/bin/swarm.sh}" "${NOREPO}"
 python3 -c 'import json, sys; d = json.load(sys.stdin); d.pop("repository"); print(json.dumps(d))' \
   < "$(dirname "${SWARM}")/../.claude-plugin/plugin.json" > "${NOREPO}/.claude-plugin/plugin.json"
 # norepo_expect <name> <arg> <expected output> — expect, run from that copy of the plugin.

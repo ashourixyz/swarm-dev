@@ -553,7 +553,7 @@ order="$(run _brief rf1 | awk -v first="$(grep -m1 '^- ' "${RULES}")" -v last="$
   END { print (f && f < l && l < b && b < m) ? "rules, brief, marker" : "out of order: " f " " l " " b " " m }')"
 check "with a brief and a lesson: marker, rules.md's text comes before the brief, and the brief before the marker" "rules, brief, marker" "${order}"
 # A plugin copy with no rules.md: the brief is still written, and stderr names the missing file.
-mkdir -p "${ROOT}/norules"; cp -R "$(dirname "${SWARM}")" "${ROOT}/norules/bin"
+mkdir -p "${ROOT}/norules"; cp -R "$(dirname "${SWARM}")" "${ROOT}/norules/bin"; copy_lists "${SWARM%/bin/swarm.sh}" "${ROOT}/norules"
 nr_err="$(cd "${p}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${ROOT}/bin:${PATH}" bash "${ROOT}/norules/bin/swarm.sh" _brief rf1 2>&1 >/dev/null)"
 check "with no rules.md in the plugin, building a brief says so on stderr" "yes" \
   "$(has "swarm: ${ROOT}/norules/rules.md is missing, so this brief carries none of swarm-dev's rules" "${nr_err}")"

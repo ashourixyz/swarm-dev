@@ -46,7 +46,7 @@ chmod +x "${ROOT}/bin/gh"
 
 # The spy: a copy of the plugin whose pr_contents logs each call, then reads as the real one does.
 mkdir -p "${ROOT}/plugin"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${ROOT}/plugin/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${ROOT}/plugin/"; copy_lists "${REPO}" "${ROOT}/plugin"
 # shellcheck disable=SC2016 # expanded in the copy's merge.sh, as swarm.sh loads it
 { echo 'eval "real_$(declare -f pr_contents)"'
   printf 'pr_contents() { printf "%%s %%s\\n" "$2" "$3" >> %q; real_pr_contents "$@"; }\n' "${FX}/spy"; } >> "${ROOT}/plugin/bin/lib/merge.sh"

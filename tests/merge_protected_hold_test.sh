@@ -169,7 +169,7 @@ check "o/r: a story PR changing internal/merge/x.go and .claude-plugin/plugin.js
 # With a plugin.json that names no repository, plugin_repo cannot answer, so the paths are held in o/r
 # too, the line saying why (fails closed); a path of every repo's list needs no such note, and a PR
 # changing none of them still merges.
-NOREPO="${ROOT}/norepo"; mkdir -p "${NOREPO}/.claude-plugin"; cp -R "${REPO}/bin" "${NOREPO}/"
+NOREPO="${ROOT}/norepo"; mkdir -p "${NOREPO}/.claude-plugin"; cp -R "${REPO}/bin" "${NOREPO}/"; copy_lists "${REPO}" "${NOREPO}"
 python3 -c 'import json, sys; d = json.load(sys.stdin); d.pop("repository"); print(json.dumps(d))' \
   < "${REPO}/.claude-plugin/plugin.json" > "${NOREPO}/.claude-plugin/plugin.json"
 # norepo_merge <args> — merge, run from the copy of the plugin whose plugin.json names no repository.

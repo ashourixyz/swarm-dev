@@ -94,6 +94,11 @@ isolate_signer() {
 # whole lines and is not about version=; tests/events_test.sh checks version= itself.
 no_version() { sed -E 's/ ~~ version=[^[:space:]]+$//; s/ version=[^[:space:]]+$//; s/(^|[|])version=[^[:space:]]+$/\1/'; }
 
+# copy_lists <tree> <copy> — put <tree>'s internal/agentenv/lists.txt into <copy>, a copy of the plugin
+# made from bin/ and a few more folders: bin/lib/agents.sh reads the agents' environment lists from
+# there when it is sourced, and stops without them.
+copy_lists() { mkdir -p "$2/internal/agentenv" && cp "$1/internal/agentenv/lists.txt" "$2/internal/agentenv/"; }
+
 # A background process a test starts (a swarm.sh watch, say) can leave descendants behind once it is
 # stopped: a child it ran inside $( ), whose parent a kill ends, is re-parented to init, where a
 # pgrep -P walk from the stopped pid never finds it, and it goes on writing under the test's root (its

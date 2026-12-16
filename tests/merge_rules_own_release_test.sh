@@ -121,7 +121,7 @@ check "--release without --upgrade, no terminal: still asks for the lead's resta
 # from its path): the update names that marketplace and ID, and the upgrade started is the one under
 # plugins/cache/swarm-dev-pre/swarm-dev/1.3.0, whose stub logs "pre" before each call, not the stable one.
 PRE="${CLAUDE_CONFIG_DIR}/plugins/cache/swarm-dev-pre/swarm-dev"
-mkdir -p "${PRE}/1.2.0" "${PRE}/1.3.0/bin"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${REPO}/scripts" "${PRE}/1.2.0/"
+mkdir -p "${PRE}/1.2.0" "${PRE}/1.3.0/bin"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${REPO}/scripts" "${PRE}/1.2.0/"; copy_lists "${REPO}" "${PRE}/1.2.0"
 # shellcheck disable=SC2016 # expanded when the stub runs
 printf '#!/bin/sh\necho "pre ${SWARM_PROJECT} $*" >> "%s"\necho "log ${SWARM_PROJECT}/.swarm/upgrade-1.3.0.log"\n' "${ROOT}/upgrade.log" > "${PRE}/1.3.0/bin/swarm.sh"
 own_release; SWARM="${PRE}/1.2.0/bin/swarm.sh" merge --release --upgrade "${OWN}"
@@ -268,7 +268,7 @@ for how in fail 404 short; do
 done
 # A copy (no .git) whose scripts/build.sh is missing, whose --list prints no asset line, or whose --list
 # exits 1: refused at once, with no wait and no tag or release read, the warning naming --list.
-COPY="${ROOT}/copy"; mkdir -p "${COPY}"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${REPO}/scripts" "${COPY}/"
+COPY="${ROOT}/copy"; mkdir -p "${COPY}"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${REPO}/scripts" "${COPY}/"; copy_lists "${REPO}" "${COPY}"
 for how in missing no-asset exit-1; do
   case "${how}" in
     missing) rm -f "${COPY}/scripts/build.sh"; why="${COPY}/scripts/build.sh is missing" ;;

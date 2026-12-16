@@ -261,7 +261,7 @@ check "one gh pr list per repo a heads pass, for two repos" test "$(grep -c "${L
 # it, its unmerged: and conflict: lines in place. A lead queue that swallowed the failure would end 1 too, but
 # write the queue without them.
 FAILP="${ROOT}/plugin-fail"; mkdir -p "${FAILP}"
-cp -R "${HOME_DIR}/bin" "${HOME_DIR}/.claude-plugin" "${FAILP}/"
+cp -R "${HOME_DIR}/bin" "${HOME_DIR}/.claude-plugin" "${FAILP}/"; copy_lists "${HOME_DIR}" "${FAILP}"
 # shellcheck disable=SC2016 # the appended bash expands its own $1 and $@
 printf '\neval "real_$(declare -f lead_bridge_reads)"\nlead_bridge_reads() { [[ "${1:-}" != review-pass ]] || die "_lead-reads review-pass: made to fail"; real_lead_bridge_reads "$@"; }\n' \
   >> "${FAILP}/bin/lib/lifecycle.sh"

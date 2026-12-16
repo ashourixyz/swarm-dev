@@ -254,6 +254,10 @@ internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh te
 # status's Stacked lines in Go (internal/stacked's lines.go): nothing runs them yet, so their own Go test, over
 # testdata/lines/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The agents' environment lists (internal/agentenv: lists.txt, which bin/lib/agents.sh reads when it is sourced,
+# and its Go): agent_lists_test.sh checks the bash reader, env_allowlist_test.sh's closed list and test_refusal_test.sh
+# read what an agent gets; the rest are the Go floor.
+internal/agentenv/**	tests/agent_lists_test.sh tests/env_allowlist_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The guard's rule on an agent's merge of another story's branch, and its record (_stack-allow): merge_guard_test.sh
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
@@ -474,6 +478,10 @@ internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_
 # them, diff_run_hooks_test.sh runs the hook fixtures, and workspace_labels_test.sh runs lead_rename. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/leadsession/** cmd/swarm/lead_project*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# record_agent's _record-agent entry and internal/agentrecord: record_lock_test.sh holds the line under agents.tsv's
+# lock both ways with the bash, and no_agent_test.sh and escalate_ladder_test.sh start agents through it. The Go
+# row's tests are its floor, since a path takes this row and not that one.
+internal/agentrecord/** cmd/swarm/record_agent*.go	tests/record_lock_test.sh tests/no_agent_test.sh tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
 # status through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
