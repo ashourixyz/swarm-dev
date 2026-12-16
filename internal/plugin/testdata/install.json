@@ -1,0 +1,886 @@
+{
+ "how": [
+  "What bash's plugin_installed and installed_path (bin/swarm.sh), the LATEST_REF and LATEST_URL lines",
+  "(bin/swarm.sh) and release_path (bin/lib/merge.sh) over upgrade_path (bin/lib/lifecycle.sh) gave on",
+  "each case, recorded 2026-12-16 from origin/main at 24b52706 with /bin/bash 3.2.57 and python3 3.9.6",
+  "under LC_ALL=en_US.UTF-8, running each function as the file defines it.",
+  "installed: plugin_installed with PLUGIN=<name>@unset, MARKETPLACE=unset and PLUGIN_CACHED set or empty,",
+  "CLAUDE_CONFIG_DIR's plugins/installed_plugins.json holding text (null: no file; folder: a folder there);",
+  "want is its exit code, PLUGIN, MARKETPLACE and PLUGIN_WHY after, {file} standing for the file's path.",
+  "install_path: installed_path <file> <id>, want its exit code and stdout as $( ) keeps it.",
+  "latest_url: LATEST_URL with MARKETPLACE set and its override variable unset (override empty) or set.",
+  "release_path: release_path <new_bin> under a PATH, beside upgrade_path's answer with the plugin root {root}/cur",
+  "on the same PATH; {root} is a folder holding layout (exec: a 0755 file, file: a 0644 one, dir: a folder).",
+  "A case marked (a given answer) ran release_path over a stand-in upgrade_path that printed the answer",
+  "with the plugin root's bin first, {root}/cur/bin as the caller's first entry."
+ ],
+ "installed": [
+  {
+   "why": "the one user install",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "plugin": "swarm-dev@swarm-dev",
+    "marketplace": "swarm-dev",
+    "plugin_why": ""
+   }
+  },
+  {
+   "why": "a project-scope entry is not counted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"project\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev@swarm-dev-pre\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "plugin": "swarm-dev@swarm-dev-pre",
+    "marketplace": "swarm-dev-pre",
+    "plugin_why": ""
+   }
+  },
+  {
+   "why": "only a project-scope entry: no user install",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"project\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "a user entry beside a project one counts",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"project\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      },\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "plugin": "swarm-dev@swarm-dev",
+    "marketplace": "swarm-dev",
+    "plugin_why": ""
+   }
+  },
+  {
+   "why": "two user installs, named sorted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev-pre\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records 2 user installs of swarm-dev (swarm-dev@swarm-dev, swarm-dev@swarm-dev-pre): run claude plugin update swarm-dev@swarm-dev or claude plugin update swarm-dev@swarm-dev-pre"
+   }
+  },
+  {
+   "why": "three user installs, named sorted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@b\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev@c\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev@a\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records 3 user installs of swarm-dev (swarm-dev@a, swarm-dev@b, swarm-dev@c): run claude plugin update swarm-dev@a or claude plugin update swarm-dev@b or claude plugin update swarm-dev@c"
+   }
+  },
+  {
+   "why": "an ID whose plugin part differs is not counted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-devx@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"other@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "an ID with no marketplace is not counted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "an ID with a second @ keeps it in the marketplace",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@a@b\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "plugin": "swarm-dev@a@b",
+    "marketplace": "a@b",
+    "plugin_why": ""
+   }
+  },
+  {
+   "why": "a value that is no list is not counted",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": {\n      \"scope\": \"user\",\n      \"installPath\": \"/p\",\n      \"version\": \"1.0.0\"\n    },\n    \"swarm-dev@x\": \"user\",\n    \"swarm-dev@y\": null\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "entries that are no object or whose scope is not the string user",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      \"user\",\n      null,\n      {\n        \"scope\": \"User\"\n      },\n      {\n        \"scope\": [\n          \"user\"\n        ]\n      },\n      {}\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "a missing file: no user install",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": null,
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "an empty file cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "bad JSON cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\"plugins\": {",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "no plugins key cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\"version\": 2}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "plugins a list cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "{\"plugins\": [\"swarm-dev@swarm-dev\"]}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "a top-level list cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": "[]",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "a folder at the file cannot be read",
+   "name": "swarm-dev",
+   "cached": false,
+   "text": null,
+   "folder": true,
+   "want": {
+    "code": 1,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} could not be read: run claude plugin update swarm-dev@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "another plugin's name in the lines",
+   "name": "other",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "other@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records no user install of other: run claude plugin update other@<marketplace> for the install you mean"
+   }
+  },
+  {
+   "why": "another plugin's two installs",
+   "name": "other",
+   "cached": false,
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"other@m1\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"other@m2\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "plugin": "other@unset",
+    "marketplace": "unset",
+    "plugin_why": "{file} records 2 user installs of other (other@m1, other@m2): run claude plugin update other@m1 or claude plugin update other@m2"
+   }
+  },
+  {
+   "why": "a cached copy reads nothing, a bad file included",
+   "name": "swarm-dev",
+   "cached": true,
+   "text": "{",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "plugin": "swarm-dev@unset",
+    "marketplace": "unset",
+    "plugin_why": ""
+   }
+  }
+ ],
+ "install_path": [
+  {
+   "why": "the one user entry's installPath",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/c/swarm-dev/1.2.0\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "out": "/c/swarm-dev/1.2.0"
+   }
+  },
+  {
+   "why": "the user entry beside a project one",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"project\",\n        \"installPath\": \"/proj\",\n        \"version\": \"1.0.0\"\n      },\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/c/swarm-dev/1.1.0\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "out": "/c/swarm-dev/1.1.0"
+   }
+  },
+  {
+   "why": "after a rollback the entry's older folder, not a guessed one",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/c/swarm-dev/1.0.0\",\n        \"version\": \"1.0.0\"\n      }\n    ],\n    \"swarm-dev@swarm-dev-pre\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/c/pre/2.0.0\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "out": "/c/swarm-dev/1.0.0"
+   }
+  },
+  {
+   "why": "no entry for the ID",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"other@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "the ID matched exactly, not as a prefix",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev-pre\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "the ID matched exactly, not as a longer one's prefix",
+   "id": "swarm-dev@swarm",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm"
+   }
+  },
+  {
+   "why": "only a project entry",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"project\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "two user entries",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/a\",\n        \"version\": \"1.0.0\"\n      },\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/b\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has 2 user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "entries that are no object or no user scope",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      \"user\",\n      null,\n      {\n        \"scope\": \"User\"\n      },\n      {\n        \"scope\": \"local\",\n        \"installPath\": \"/p\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "a value that is an object: no user entries",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": {\n      \"scope\": \"user\",\n      \"installPath\": \"/p\",\n      \"version\": \"1.0.0\"\n    }\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "a value that is a string: no user entries",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": \"user\"\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "a value that is null cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": null\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "a value that is a number cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": 3\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "a non-string installPath",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": 7\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "the user entry for swarm-dev@swarm-dev in {file} has no installPath"
+   }
+  },
+  {
+   "why": "a null installPath",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": null\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "the user entry for swarm-dev@swarm-dev in {file} has no installPath"
+   }
+  },
+  {
+   "why": "an empty installPath",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "the user entry for swarm-dev@swarm-dev in {file} has no installPath"
+   }
+  },
+  {
+   "why": "no installPath",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "the user entry for swarm-dev@swarm-dev in {file} has no installPath"
+   }
+  },
+  {
+   "why": "an installPath's trailing LFs are dropped",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"/c/x\\n\\n\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "out": "/c/x"
+   }
+  },
+  {
+   "why": "an installPath that is only LFs prints empty",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\n  \"version\": 2,\n  \"plugins\": {\n    \"swarm-dev@swarm-dev\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \"\\n\",\n        \"version\": \"1.0.0\"\n      }\n    ]\n  }\n}",
+   "folder": false,
+   "want": {
+    "code": 0,
+    "out": ""
+   }
+  },
+  {
+   "why": "a missing file cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": null,
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "a folder at the file cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": null,
+   "folder": true,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "an empty file cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "bad JSON cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": ",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "no plugins key cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"version\": 2}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "a top-level list cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "[1]",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "plugins a list holding the ID cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": [\"swarm-dev@swarm-dev\"]}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "plugins a list without the ID: no user entries",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": [\"x\", 1]}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "plugins a string holding the ID cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": \"a swarm-dev@swarm-dev\"}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "plugins a string without the ID: no user entries",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": \"other\"}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} has no user entries for swarm-dev@swarm-dev"
+   }
+  },
+  {
+   "why": "plugins a number cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": 1}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  },
+  {
+   "why": "plugins null cannot be read",
+   "id": "swarm-dev@swarm-dev",
+   "text": "{\"plugins\": null}",
+   "folder": false,
+   "want": {
+    "code": 1,
+    "out": "{file} could not be read"
+   }
+  }
+ ],
+ "latest_url": [
+  {
+   "why": "swarm-dev follows stable",
+   "marketplace": "swarm-dev",
+   "override": "",
+   "want": "https://raw.githubusercontent.com/ashourixyz/swarm-dev/stable/.claude-plugin/plugin.json"
+  },
+  {
+   "why": "swarm-dev-pre follows prerelease",
+   "marketplace": "swarm-dev-pre",
+   "override": "",
+   "want": "https://raw.githubusercontent.com/ashourixyz/swarm-dev/prerelease/.claude-plugin/plugin.json"
+  },
+  {
+   "why": "any other marketplace follows stable",
+   "marketplace": "my-fork",
+   "override": "",
+   "want": "https://raw.githubusercontent.com/ashourixyz/swarm-dev/stable/.claude-plugin/plugin.json"
+  },
+  {
+   "why": "a marketplace that only starts with swarm-dev-pre follows stable",
+   "marketplace": "swarm-dev-pre2",
+   "override": "",
+   "want": "https://raw.githubusercontent.com/ashourixyz/swarm-dev/stable/.claude-plugin/plugin.json"
+  },
+  {
+   "why": "an empty override is no override",
+   "marketplace": "swarm-dev-pre",
+   "override": "",
+   "want": "https://raw.githubusercontent.com/ashourixyz/swarm-dev/prerelease/.claude-plugin/plugin.json"
+  },
+  {
+   "why": "the override wins",
+   "marketplace": "swarm-dev-pre",
+   "override": "http://127.0.0.1:9/plugin.json",
+   "want": "http://127.0.0.1:9/plugin.json"
+  },
+  {
+   "why": "the override wins over stable too",
+   "marketplace": "swarm-dev",
+   "override": "file:///x/plugin.json",
+   "want": "file:///x/plugin.json"
+  }
+ ],
+ "layout": [
+  {
+   "path": "new/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "new/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "new/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "cur/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "cur/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "cur/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "old/bin/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "old/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "old/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "other/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "other/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "noexec/bin/gh-shim/gh",
+   "kind": "file"
+  },
+  {
+   "path": "noexec/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "noplugin/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "ghdir/bin/gh-shim/gh",
+   "kind": "dir"
+  },
+  {
+   "path": "ghdir/.claude-plugin/plugin.json",
+   "kind": "file"
+  },
+  {
+   "path": "pluginisdir/bin/gh-shim/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "pluginisdir/.claude-plugin/plugin.json",
+   "kind": "dir"
+  },
+  {
+   "path": "tools/gh",
+   "kind": "exec"
+  },
+  {
+   "path": "tools/swarm.sh",
+   "kind": "exec"
+  },
+  {
+   "path": "usr/bin/git",
+   "kind": "exec"
+  }
+ ],
+ "release_path": [
+  {
+   "why": "the new bin first, a plain PATH kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin:/bin",
+   "want": "{root}/new/bin:{root}/usr/bin:/bin"
+  },
+  {
+   "why": "an older plugin bin and its gh-shim gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/old/bin/gh-shim:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "the current plugin's bin and gh-shim gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/cur/bin/gh-shim:{root}/usr/bin:/bin",
+   "want": "{root}/new/bin:{root}/usr/bin:/bin"
+  },
+  {
+   "why": "another plugin's gh-shim gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin:{root}/other/bin/gh-shim",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "the new version's own gh-shim gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/new/bin/gh-shim:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "a gh-shim spelled with a trailing slash gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin:{root}/old/bin/gh-shim/",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "a gh-shim spelled with dot segments gone",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/old/bin/../bin/gh-shim:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "a gh that is not executable is kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/noexec/bin/gh-shim:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/noexec/bin/gh-shim:{root}/usr/bin"
+  },
+  {
+   "why": "an executable gh with no plugin.json two up is kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/noplugin/bin/gh-shim",
+   "want": "{root}/new/bin:{root}/noplugin/bin/gh-shim"
+  },
+  {
+   "why": "a folder named gh counts as executable",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/ghdir/bin/gh-shim",
+   "want": "{root}/new/bin"
+  },
+  {
+   "why": "a folder named plugin.json is no file",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/pluginisdir/bin/gh-shim",
+   "want": "{root}/new/bin:{root}/pluginisdir/bin/gh-shim"
+  },
+  {
+   "why": "a tools folder with gh and swarm.sh is kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/tools:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/tools:{root}/usr/bin"
+  },
+  {
+   "why": "empty entries dropped by upgrade_path",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin:/bin",
+   "want": "{root}/new/bin:{root}/usr/bin:/bin"
+  },
+  {
+   "why": "missing folders kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/gone/bin:/no/such",
+   "want": "{root}/new/bin:{root}/gone/bin:/no/such"
+  },
+  {
+   "why": "a new bin with a trailing slash",
+   "new_bin": "{root}/new/bin//",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin",
+   "want": "{root}/new/bin///bin:{root}/usr/bin"
+  },
+  {
+   "why": "a new bin that is the root, not its bin",
+   "new_bin": "{root}/new",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/usr/bin"
+  },
+  {
+   "why": "a new bin that is bin alone",
+   "new_bin": "/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/usr/bin",
+   "want": "/bin:{root}/usr/bin"
+  },
+  {
+   "why": "an empty PATH",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin",
+   "want": "{root}/new/bin"
+  },
+  {
+   "why": "a PATH of one colon",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin",
+   "want": "{root}/new/bin"
+  },
+  {
+   "why": "an entry with a space kept",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:{root}/my tools/bin:{root}/usr/bin",
+   "want": "{root}/new/bin:{root}/my tools/bin:{root}/usr/bin"
+  },
+  {
+   "why": "empty entries in the answer keep their colons (a given answer)",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin::{root}/usr/bin::/bin",
+   "want": "{root}/new/bin::{root}/usr/bin::/bin"
+  },
+  {
+   "why": "an empty entry at the end of the answer (a given answer)",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:/bin:",
+   "want": "{root}/new/bin:/bin"
+  },
+  {
+   "why": "two empty entries at the end of the answer (a given answer)",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:/bin::",
+   "want": "{root}/new/bin:/bin:"
+  },
+  {
+   "why": "a gh-shim between empty entries (a given answer)",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin::{root}/old/bin/gh-shim::/bin",
+   "want": "{root}/new/bin:::/bin"
+  },
+  {
+   "why": "an LF in the answer ends it (a given answer)",
+   "new_bin": "{root}/new/bin",
+   "upgrade_path": "{root}/cur/bin:/bin\n:/usr/sbin",
+   "want": "{root}/new/bin:/bin"
+  }
+ ]
+}
