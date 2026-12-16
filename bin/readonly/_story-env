@@ -1,0 +1,1 @@
+_story-env writes nothing: it reads a story's env: and the environment, and prints its names or why it refuses them (story_env)
