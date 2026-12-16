@@ -38,7 +38,7 @@ func restoreFileCmd(c *call) int {
 	if n := len(c.args); n < restoreFileArgs {
 		return c.die(exitUsage, restoreFileUsage+", and was given "+strconv.Itoa(n)+" argument(s)")
 	}
-	name, session, names, ghLog, argv := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4:]
+	name, session, names, ghLog, argv := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4:] // outcome-scan: ok the entry's arguments; this line reads no file's columns
 	if session == "" || strings.ContainsRune(session, '/') {
 		return c.die(exitUsage, restoreFileUsage+": the session "+strconv.Quote(session)+" is empty or holds a /")
 	}
