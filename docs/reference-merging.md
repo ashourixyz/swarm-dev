@@ -1752,6 +1752,7 @@ It never rewrites a gate or hook that exists, so a project set up before `retros
 It ends by listing the files it wrote that git does not track yet, to commit.
 When no `permissions.allow` rule in Claude Code's settings lets `swarm.sh merge` run, it then prints your step to add `Bash(swarm.sh merge *)`.
 Until auto mode has learned your environment, it prints your step to run `/auto-mode-setup`, then `swarm.sh init --auto-mode-done`, which only records that you did, in `.swarm/auto-mode-done`, and writes nothing outside `.swarm/` (§ Merging, init's Claude Code checks).
+Each local git read it makes, and its `make -n check`, stops after 60 seconds (`SWARM_INIT_WAIT`) and then fails as a failed call does: a `make` that never ends counts as no `check` target, and a `core.hooksPath` read that fails writes no hook.
 A second run changes nothing.
 
 **`swarm.sh merge <PR URL>`**
