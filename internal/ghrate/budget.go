@@ -72,6 +72,11 @@ type BudgetRead struct {
 func Read(host iface.CodeHost) (BudgetRead, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), budgetReadTimeout)
 	defer cancel()
+	return budgetRead(ctx, host)
+}
+
+// budgetRead is Read under ctx's bound, for Reset, whose caller gives the bound.
+func budgetRead(ctx context.Context, host iface.CodeHost) (BudgetRead, error) {
 	run := host.Run(ctx, budgetArgs...)
 	if err := budgetRunError(run); err != nil {
 		return BudgetRead{}, err

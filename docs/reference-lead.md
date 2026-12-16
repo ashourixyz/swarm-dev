@@ -27,7 +27,7 @@ outside the repo is edited where it is, and `board-pr` refuses it.
   started (the first entry in its reflog), so one from an earlier use of the name does not.
   `open scope-<epic>` also refuses when the worktree leaves `<epic>` at `status: split` (a large
   epic split into child epics, where the base has it at any other status) and `.swarm/<epic>/split-critic.json` holds no `{findings:[...]}`, or
-  is older than the worktree (an abandoned draft's): the split critic answers before the board PR
+  is not a whole second newer than the worktree (an abandoned draft's): the split critic answers before the board PR
   opens. Once it opens, `.swarm/<epic>/split-pr` records its day and URL for `flow`. A later
   `scope-<epic>` board PR on an epic the base already has split (a missed child, a split-gap fix)
   needs no critic and leaves that record alone.
@@ -1272,6 +1272,7 @@ list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in 
 found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
 `SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
+Both hooks ask the swarm binary (`_lead-project`) whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
 ## Commands
 
@@ -1324,6 +1325,7 @@ Make a board edit in its own worktree (`<repo>-wt/_board-<name>`) and open it as
 It refuses a change outside the board, and never touches the main checkout.
 `open` also refuses a story named `fix-main-*` that the base does not track: git ignores that name, so the commit would leave the story out without a word.
 `open` also refuses a story the PR adds or changes whose `repo:` and `touches` name two repos, and names both: the story would open a PR in each, and its review agent reviews only its own repo's.
+`open scope-<epic>` counts the split critic's `.swarm/<epic>/split-critic.json` as newer than the worktree only when its mtime is in a later whole second than the worktree's `.git`, on every bash.
 `open` warns on stderr for each new `kind: code` story that no plan wrote, and still opens the PR.
 A story with no `kind:` counts too, since it is built as code.
 No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.

@@ -37,6 +37,10 @@ _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
 _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
+_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	none
+_ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
+_ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
+_ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
@@ -102,6 +106,8 @@ _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
+_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
+_review-on-head	1	the head has no review	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
 _review-red-scan	0	the scan ran	bin/swarm.sh:main	none
 _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.sh:review_red_scan	none
 _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
@@ -127,6 +133,8 @@ _step-up	4	step-up failed after it closed the old builder; only the auto path (_
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_story-env	0	printed the story's env: names on one line, nothing for none	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
+_story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here); prints why on stdout	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
@@ -170,8 +178,8 @@ config	1	the key asked for is not a known one; says which	cmd/swarm/config.go:co
 cost	0	prints that cost moved into flow's cost section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 dataset	0	dataset.jsonl was written, or no finished story left it as it was	cmd/swarm/dataset_cmd.go:datasetCmd	tests/dataset_test.sh
 dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	internal/dataset/report.go:Report	tests/dataset_test.sh
-dialog	0	the story's dialog answer was logged	bin/swarm.sh:main	none
-dialog	1	bad slug, no such story, or result not accepted or dismissed	bin/lib/board.sh:dialog_answered	none
+dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	none
+dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	none
 drop	0	the escalated story was taken off the board in a board PR	bin/swarm.sh:main	tests/board_pr_kinds_test.sh
 drop	1	missing or bad slug or reason, no such story, or story not escalated	bin/lib/board.sh:drop_story	none
 dropped-lines	0	no line of the base was dropped, or the head was checked clean	bin/swarm.sh:main	tests/dropped_lines_test.sh
@@ -285,7 +293,11 @@ wait-pr	0	every check on the head is green	bin/swarm.sh:main	tests/wait_pr_test.
 wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test.sh
 wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
 watch	0	a story PR opened or changed, or the epic has no agent work left	bin/swarm.sh:main	tests/watch_opened_test.sh
+watch	0	an INT to swarm.sh's pid alone during the nap between polls: bash finishes the nap, polls again and returns on what that poll finds, so watch-seen can be written after the INT (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_int_pid
 watch	1	a story's repo could not be resolved; says why	bin/lib/merge.sh:watch_prs	none
+watch	129	a HUP during the nap, to swarm.sh's pid alone or to its group; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_hup_pid,fx_watch_sig_hup_group
+watch	130	an INT during the nap to swarm.sh's group, its sleep's too; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_int_group
+watch	143	a TERM during the nap, to swarm.sh's pid alone or to its group; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_term_pid,fx_watch_sig_term_group
 where	0	the agent's pane, workspace and tab printed	cmd/swarm/where.go:whereRun	tests/where_test.sh
 where	1	herdr gave no agent list, or lists no such agent in this project, or the panes this project opened could not be read	cmd/swarm/where.go:whereRun	tests/where_test.sh
 where	1	not exactly one agent named, or the lookup failed; says why	cmd/swarm/where.go:whereRun	tests/where_test.sh

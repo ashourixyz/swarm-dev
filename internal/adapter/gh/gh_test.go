@@ -241,3 +241,15 @@ func TestRunSaysGhCouldNotStartInAMissingDir(t *testing.T) {
 		t.Errorf("the stub ran with a missing Dir (stat %s: %v)", mark, err)
 	}
 }
+
+// If Run dropped Env, wait-pr's gh would leave no rate file and make no conditional read; if Env
+// replaced the process's environment, gh would lose PATH and its login; if the zero Host added
+// variables, every other caller's gh would change.
+func TestRunAddsEnvBesideTheProcesss(t *testing.T) {
+	stub(t, "echo \"added=${GH_ENV_ADDED-unset} kept=${GH_ENV_KEPT-unset}\"")
+	t.Setenv("GH_ENV_KEPT", "yes")
+	got := Host{Env: []string{"GH_ENV_ADDED=1"}}.Run(context.Background())
+	check(t, got, want{stdout: "added=1 kept=yes\n"})
+	got = Host{}.Run(context.Background())
+	check(t, got, want{stdout: "added=unset kept=yes\n"})
+}

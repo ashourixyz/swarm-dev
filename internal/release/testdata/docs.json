@@ -1,0 +1,480 @@
+{
+ "board_paths": [
+  "docs/stories/",
+  "docs/epics/",
+  "docs/hld/",
+  "docs/Board.base",
+  "docs/.obsidian/",
+  "docs/retros/*.md"
+ ],
+ "none": [
+  {
+   "body": "Docs: none — no user-visible change",
+   "want": true
+  },
+  {
+   "body": "- Docs: none — a bulleted reason",
+   "want": true
+  },
+  {
+   "body": "* Docs: none — a starred reason",
+   "want": true
+  },
+  {
+   "body": "-   Docs: none — blanks after the bullet",
+   "want": true
+  },
+  {
+   "body": "Docs: none - one hyphen",
+   "want": true
+  },
+  {
+   "body": "Docs: none -- two hyphens",
+   "want": true
+  },
+  {
+   "body": "Docs:   none   —   blanks around the dash",
+   "want": false
+  },
+  {
+   "body": "Docs: none   —   blanks around the dash",
+   "want": true
+  },
+  {
+   "body": "Docs: none — trailing blanks and a tab  \t",
+   "want": true
+  },
+  {
+   "body": "Docs: none — ab",
+   "want": true
+  },
+  {
+   "body": "Docs: none — é",
+   "want": true
+  },
+  {
+   "body": "Docs: none — x",
+   "want": false
+  },
+  {
+   "body": "Docs: none — a \t ",
+   "want": false
+  },
+  {
+   "body": "Docs: none — ",
+   "want": false
+  },
+  {
+   "body": "Docs: none —   \t ",
+   "want": false
+  },
+  {
+   "body": "Docs: none — <reason>",
+   "want": false
+  },
+  {
+   "body": "Docs: none — <>",
+   "want": false
+  },
+  {
+   "body": "Docs: none — <a>b",
+   "want": true
+  },
+  {
+   "body": "Docs: none — <a>b>",
+   "want": true
+  },
+  {
+   "body": "Summary\r\nDocs: none — ab\r\n",
+   "want": true
+  },
+  {
+   "body": "Summary\r\nDocs: none — a\r\n",
+   "want": false
+  },
+  {
+   "body": "Docs: none — a\r\r\n",
+   "want": true
+  },
+  {
+   "body": "```\nDocs: none — in a fence\n```",
+   "want": false
+  },
+  {
+   "body": "  ```go\nDocs: none — in an indented fence\n```",
+   "want": false
+  },
+  {
+   "body": "```\ncode\n```\nDocs: none — after a closed fence",
+   "want": true
+  },
+  {
+   "body": "```\nan unclosed fence\nDocs: none — inside it",
+   "want": false
+  },
+  {
+   "body": "\t```\nDocs: none — a tab before the backticks opens no fence",
+   "want": true
+  },
+  {
+   "body": "> Docs: none — a quote",
+   "want": false
+  },
+  {
+   "body": " Docs: none — a leading blank",
+   "want": false
+  },
+  {
+   "body": "\tDocs: none — a leading tab",
+   "want": false
+  },
+  {
+   "body": "docs: none — lower case",
+   "want": false
+  },
+  {
+   "body": "Docs: None — upper case none",
+   "want": false
+  },
+  {
+   "body": "Docs: none —reason with no blank",
+   "want": false
+  },
+  {
+   "body": "Docs: none—reason",
+   "want": false
+  },
+  {
+   "body": "Docs: none --- three hyphens",
+   "want": false
+  },
+  {
+   "body": "Docs: none —\ta tab after the dash",
+   "want": false
+  },
+  {
+   "body": "Docs: none\t— a tab before the dash",
+   "want": false
+  },
+  {
+   "body": "Docs:none — no blank after the colon",
+   "want": false
+  },
+  {
+   "body": "+ Docs: none — a plus bullet",
+   "want": false
+  },
+  {
+   "body": "-Docs: none — a bullet with no blank",
+   "want": false
+  },
+  {
+   "body": "- - Docs: none — two bullets",
+   "want": false
+  },
+  {
+   "body": "Docs: none – an en dash",
+   "want": false
+  },
+  {
+   "body": "",
+   "want": false
+  },
+  {
+   "body": "Some text\n\nDocs: none — on a later line\nMore text",
+   "want": true
+  }
+ ],
+ "cases": [
+  {
+   "name": "docs none passes with no tag on origin",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "Docs: none — no doc change",
+   "base": "main",
+   "version": "2.0.0",
+   "tag": "",
+   "commit": "bin",
+   "want": ""
+  },
+  {
+   "name": "no tag given, none on origin",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "2.0.0",
+   "tag": "",
+   "commit": "bin",
+   "want": "--release: no v2.0.0 tag on origin to compare against: tag main's last release v2.0.0, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "no tag given, read from origin",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "",
+   "commit": "bin",
+   "want": "--release: bin/a changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "no tag given, annotated, read at its commit",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.1.0",
+   "tag": "",
+   "commit": "bindoc",
+   "want": ""
+  },
+  {
+   "name": "no tag given, off the base",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "0.9.0",
+   "tag": "",
+   "commit": "bin",
+   "want": "--release: the tag v0.9.0 is not on origin/main, so the changes since it are unknown: retag v0.9.0 on main, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "no tag given, a fenced Docs: none line",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "```\nDocs: none — fenced\n```",
+   "base": "release",
+   "version": "2.0.0",
+   "tag": "",
+   "commit": "bin",
+   "want": "--release: no v2.0.0 tag on origin to compare against: tag release's last release v2.0.0, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "code without a doc",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "init",
+   "commit": "bin",
+   "want": "--release: bin/a changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "code without a doc, Docs: none",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "- Docs: none -- internal only",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "init",
+   "commit": "bin",
+   "want": ""
+  },
+  {
+   "name": "code without a doc, CRLF Docs: none",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "Summary\r\nDocs: none — ab\r\n",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "init",
+   "commit": "bin",
+   "want": ""
+  },
+  {
+   "name": "code without a doc, Docs: none with a placeholder",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "Docs: none — <why>",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "init",
+   "commit": "bin",
+   "want": "--release: bin/a changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "code with a doc",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "bin",
+   "commit": "bindoc",
+   "want": ""
+  },
+  {
+   "name": "no code",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "bindoc",
+   "commit": "nocode",
+   "want": ""
+  },
+  {
+   "name": "commands/x.md alone",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "nocode",
+   "commit": "cmd",
+   "want": ""
+  },
+  {
+   "name": "commands/sub/x.md alone",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmd",
+   "commit": "cmdsub",
+   "want": ""
+  },
+  {
+   "name": "commands/ md files only, two commits",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "nocode",
+   "commit": "cmdsub",
+   "want": ""
+  },
+  {
+   "name": "commands/y.md beside hooks/h",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdsub",
+   "commit": "cmdhook",
+   "want": "--release: commands/y.md, hooks/h changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "a non-ASCII commands/ name, quoted by git",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdhook",
+   "commit": "cmdutf",
+   "want": "--release: \"commands/\\303\\251.md\" changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "the Go tree in the own repo",
+   "repo": "o/r",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdutf",
+   "commit": "gotree",
+   "want": "--release: go.mod, internal/i.go changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "the Go tree in the own repo, an upper-case owner",
+   "repo": "O/R",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdutf",
+   "commit": "gotree",
+   "want": "--release: go.mod, internal/i.go changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "the Go tree in a foreign repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdutf",
+   "commit": "gotree",
+   "want": ""
+  },
+  {
+   "name": "the Go tree with PluginRepo failing",
+   "repo": "x/y",
+   "plugin_repo": "",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "cmdutf",
+   "commit": "gotree",
+   "plugin_fails": true,
+   "want": "--release: go.mod, internal/i.go changed since v1.0.0 but README.md, AGENTS.md and docs/ did not (the Go tree counts as code in every repo, as the plugin's plugin.json names no GitHub repository): land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "code and the Go tree with PluginRepo failing",
+   "repo": "x/y",
+   "plugin_repo": "",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "init",
+   "commit": "bin",
+   "plugin_fails": true,
+   "want": "--release: bin/a changed since v1.0.0 but README.md, AGENTS.md and docs/ did not (the Go tree counts as code in every repo, as the plugin's plugin.json names no GitHub repository): land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "the board's paths excluded",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "gotree",
+   "commit": "board",
+   "board": true,
+   "want": "--release: bin/a changed since v1.0.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+  },
+  {
+   "name": "the board outside the repo",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "gotree",
+   "commit": "board",
+   "want": ""
+  },
+  {
+   "name": "a script beside the retros",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "board",
+   "commit": "retrosh",
+   "board": true,
+   "want": ""
+  },
+  {
+   "name": "a diff git fails",
+   "repo": "x/y",
+   "plugin_repo": "o/r",
+   "body": "",
+   "base": "main",
+   "version": "1.0.0",
+   "tag": "0123456789abcdef0123456789abcdef01234567",
+   "commit": "bin",
+   "want": "--release: git cannot diff v1.0.0 with origin/main"
+  }
+ ]
+}

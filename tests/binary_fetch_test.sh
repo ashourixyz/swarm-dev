@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # binary_fetch_test.sh — an installed copy of the plugin (no .git) with no binary and SWARMDEV_BIN unset
-# fetches its binary on the first swarm.sh call but update, checks it, installs it as
+# fetches its binary on its first swarm.sh call, update too, checks it, installs it as
 # <copy>/swarm and exports SWARMDEV_BIN naming it (binary_ensure and binary_fetch in bin/lib/binary.sh).
 # Each case runs a no-.git copy's swarm.sh from a project, with the stubs of tests/binary_fetch_stubs.sh
 # first on PATH, logging wrappers for sha256sum, shasum and git, and go a stub that logs and fails.
@@ -22,7 +22,7 @@
 #   A TERM to swarm.sh mid-download, and an INT to its whole group as Ctrl-C sends it: within 5 s no gh
 #     process is left, no .fetch-* folder and no <copy>/swarm, and the call exits non-zero. A KILL to its
 #     group then: no <copy>/swarm, a folder that holds no executable file, and the next call fetches.
-#   update, with a claude stub: no gh call and no <copy>/swarm.
+#   update, with a claude stub: it fetches <copy>/swarm first, then runs claude twice.
 # Synchronisation is by fifos the test holds open read-write, so a stub's write never blocks, read with
 # a timeout (WAIT_S); nothing sleeps to wait for a step. Only the 5 s deadlines poll.
 set -euo pipefail
@@ -476,7 +476,7 @@ fi
 exec 7>&-
 clear_logs
 
-# --- update, with a claude stub: it needs no binary, and fetches none.
+# --- update, with a claude stub: it needs this copy's binary, and fetches it before any claude call.
 C12="${INSTALLS}/c12"; copy "${C12}"
 CL="${ROOT}/claude-stub"; mkdir -p "${CL}"
 printf '#!/bin/sh\necho "$*" >> "%s/claude"\nexit 0\n' "${LOGS}" > "${CL}/claude"; chmod +x "${CL}/claude"
@@ -486,7 +486,9 @@ mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
 echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.0.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 sw "${C12}" PATH="${CL}:${RUN_PATH}" -- update
 check "update: exits 0 and ran claude twice" "0|2" "${rc}|$(lines "$(log claude)")"
-check "update: no gh call and no <copy>/swarm" "|none" "$(log gh)|$(installed "${C12}")"
+check "update: a release download, and <copy>/swarm is the release" "yes|executable, same" \
+  "$([[ "$(log gh)" == *" release download "* ]] && echo yes || echo no)|$(installed "${C12}")"
+clear_logs   # the fetch's uname, sum and git starts, so the controls below count only their own
 
 # The positive controls: each logging wrapper logs a start made through RUN_PATH.
 (PATH="${RUN_PATH}" git --version > /dev/null 2>&1; PATH="${RUN_PATH}" uname -s > /dev/null) || true

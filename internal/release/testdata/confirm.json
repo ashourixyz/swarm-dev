@@ -1,0 +1,2672 @@
+{
+ "cases": [
+  {
+   "name": "confirmed at once",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "the default wait when Wait is empty",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 600,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 600,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 600,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a draft, then published",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": true, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "two missing files, named in list order",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "files swarm-darwin-arm64, SHA256SUMS",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "one file not uploaded",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"new\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "files SHA256SUMS",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a release with no assets",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": null}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "files swarm-darwin-arm64, swarm-darwin-amd64, swarm-linux-arm64, swarm-linux-amd64, SHA256SUMS",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a release with no draft key",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"assets\": []}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a release that cannot be read",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com\", \"status\": \"404\"}",
+      "exit": 1,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "an asset that is not an object",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"draft\": false, \"assets\": [\"x\"]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "prerelease behind, then at the tag",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "prerelease ahead of the tag",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "branch 4d5e6f7 1a2b3c4",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "prerelease unreadable",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "",
+      "exit": 1,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "branch a commit gh cannot read 1a2b3c4",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a tag on a later base commit",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"behind\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a tag on the base's head",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"identical\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a tag off the base, judged once",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f": [
+     {
+      "stdout": "{\"status\": \"diverged\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a tag before the merge commit",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081": [
+     {
+      "stdout": "{\"status\": \"behind\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a tag that moves onto the base",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f": [
+     {
+      "stdout": "{\"status\": \"diverged\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"behind\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a compare that fails, judged again on the next poll",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "",
+      "exit": 1,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"behind\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a base compare that fails, judged again on the next poll",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "",
+      "exit": 1,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"status\": \"identical\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a compare that fails with a status in its body is judged no",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com\", \"status\": \"404\"}",
+      "exit": 1,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "the exact commit set with the tag elsewhere",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"ahead\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/compare/main...2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e": [
+     {
+      "stdout": "{\"status\": \"behind\", \"ahead_by\": 1}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "other 2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "the exact commit set with the tag on it",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "the exact commit set with no tag yet, then the tag on it",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com\", \"status\": \"404\"}",
+      "exit": 1,
+      "takes": 0
+     },
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 55,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "build.sh missing",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": null,
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh is missing",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "--list failing",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 1
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list failed",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "two sha256 lines",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\nchecksums\tOTHERSUMS\tsha256\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list has no one sha256 checksums line",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a sha512 line is not counted",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\nchecksums\tSHA512SUMS\tsha512\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "no asset line",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "checksums\tSHA256SUMS\tsha256\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list has no asset line",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "two bad names, the last named",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tx/y\t-bad\nasset\tx/z\t.worse\nchecksums\tSHA256SUMS\tsha256\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list names '.worse', which is not a plain file name",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a bad checksum file name",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA 256\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list names 'SHA 256', which is not a plain file name",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "tabs run together, and an asset with no name",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\t\tx/y\t\tswarm-a\t\tmore\nasset\tx/z\nchecksums\tSUMS\tsha256\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "list <home>/scripts/build.sh --list names '', which is not a plain file name",
+    "calls": [],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a read past the deadline still given 15 s",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "20",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\"}}",
+      "exit": 0,
+      "takes": 30
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7081\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "branch 5e6f708 1a2b3c4",
+    "calls": [
+     {
+      "bound": 20,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "the wait ending with no tag",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "10",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com\", \"status\": \"404\"}",
+      "exit": 1,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a tag that is not a commit",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"object\": {\"sha\": \"v1\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a tag read with no object key",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "5",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\"}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": [
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "a sha with a trailing newline",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "60",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\\n\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/releases/tags/v1.2.0": [
+     {
+      "stdout": "{\"tag_name\": \"v1.2.0\", \"draft\": false, \"assets\": [{\"name\": \"swarm-darwin-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-darwin-amd64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-arm64\", \"state\": \"uploaded\"}, {\"name\": \"swarm-linux-amd64\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"uploaded\"}]}",
+      "exit": 0,
+      "takes": 0
+     }
+    ],
+    "repos/owner/repo/git/ref/heads/prerelease": [
+     {
+      "stdout": "{\"ref\": \"refs/x\", \"object\": {\"sha\": \"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d\", \"type\": \"commit\"}}",
+      "exit": 0,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": true,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/releases/tags/v1.2.0"
+      ]
+     },
+     {
+      "bound": 60,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/heads/prerelease"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  },
+  {
+   "name": "a wait of 0 polls once",
+   "repo": "owner/repo",
+   "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "version": "1.2.0",
+   "base": "main",
+   "exact": "",
+   "wait": "0",
+   "poll": "5",
+   "build": {
+    "stdout": "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tdarwin/amd64\tswarm-darwin-amd64\nasset\tlinux/arm64\tswarm-linux-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\nchecksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n",
+    "exit": 0
+   },
+   "gh": {
+    "repos/owner/repo/git/ref/tags/v1.2.0": [
+     {
+      "stdout": "{\"message\": \"Not Found\", \"documentation_url\": \"https://docs.github.com\", \"status\": \"404\"}",
+      "exit": 1,
+      "takes": 0
+     }
+    ]
+   },
+   "want": {
+    "ok": false,
+    "unmet": "tag",
+    "calls": [
+     {
+      "bound": 15,
+      "args": [
+       "api",
+       "repos/owner/repo/git/ref/tags/v1.2.0"
+      ]
+     }
+    ],
+    "sleeps": []
+   }
+  }
+ ]
+}

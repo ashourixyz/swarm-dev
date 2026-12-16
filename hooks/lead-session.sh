@@ -3,23 +3,23 @@
 # user-caught-reminder.sh), so both tell the lead apart the same way: lead_project "$(session_dir <cwd>)".
 
 # lead_project <dir> — print the swarm project whose lead's session runs in <dir> (session_dir's folder),
-# or fail. The lead is no agent: an agent's environment has SWARM_AGENT (a Claude agent's, and a
-# `claude -p` it runs) or SWARM_GH_CALLER (every agent's, launch_file's). It runs outside any
-# worktree: a worktree's git dir is not the common one, and the user's own worktree sessions are not
-# the lead either. And it is in a swarm project: $SWARM_PROJECT, else the nearest folder at or above
-# <dir> with .claude/swarm/config, as find_project looks.
+# or fail. The swarm binary decides (`_lead-project`, internal/leadsession): the lead is no agent (an
+# agent's environment has SWARM_AGENT, a Claude agent's and a `claude -p` it runs, or SWARM_GH_CALLER,
+# every agent's, launch_file's); it runs outside any linked worktree, so the user's own worktree
+# sessions are not the lead either; and it is in a swarm project, $SWARM_PROJECT, else the nearest folder
+# at or above <dir> with .claude/swarm/config, as find_project looks. This wrapper hands the binary those
+# three values, so the binary reads none of them. It finds the binary with bin/lib/binary.sh's
+# binary_find from the plugin root above this file, sourcing binary.sh when no swarm.sh lib has, and so
+# never fetches or builds one: with no binary, or one that fails, it fails, so lead-stop.sh allows the
+# stop and user-caught-reminder.sh says nothing. The binary's stderr is dropped, as git's was.
 lead_project() {
-  local dirs project
-  [[ -z "${SWARM_AGENT:-}" && -z "${SWARM_GH_CALLER:-}" ]] || return 1
-  dirs="$(git -C "$1" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)" \
-    && [[ "${dirs%%$'\n'*}" != "${dirs#*$'\n'}" ]] && return 1
-  if [[ -n "${SWARM_PROJECT:-}" ]]; then project="${SWARM_PROJECT}"
-  else
-    project="$(cd "$1" 2>/dev/null && pwd -P)" || return 1
-    while [[ "${project}" != / && ! -f "${project}/.claude/swarm/config" ]]; do project="$(dirname "${project}")"; done
-  fi
-  [[ -f "${project}/.claude/swarm/config" ]] || return 1
-  printf '%s\n' "${project}"
+  local here="${BASH_SOURCE[0]%/*}" bin
+  [[ "${here}" != "${BASH_SOURCE[0]}" ]] || here=.
+  # shellcheck source=bin/lib/binary.sh
+  declare -F binary_find > /dev/null || source "${here}/../bin/lib/binary.sh" 2> /dev/null || return 1
+  bin="$(binary_find "${here}/.." 2> /dev/null)" || return 1
+  [[ "${bin}" == */* ]] || bin="./${bin}"
+  "${bin}" _lead-project "$1" "${SWARM_AGENT:-}" "${SWARM_GH_CALLER:-}" "${SWARM_PROJECT:-}" 2> /dev/null
 }
 
 # session_dir <cwd> — print the folder a hook looks for the lead from, or fail: the folder the session

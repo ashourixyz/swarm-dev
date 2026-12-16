@@ -1,0 +1,1288 @@
+{
+ "note": "Recorded by the builder of release-upgrade-go from bin/lib/merge.sh's release_upgrade, release_move, agent_projects and within under /bin/bash 3.2 and python3 (see upgrade_test.go); quote from bash 5.2's printf %q.",
+ "merge": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+ "version": "1.2.0",
+ "base": "main",
+ "repo": "Owner/Swarm-Dev",
+ "own": "owner/swarm-dev",
+ "plugin": "swarm-dev@swarm-dev",
+ "marketplace": "swarm-dev",
+ "cases": [
+  {
+   "own": "",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "plugin.json names no repository",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "the plugin's plugin.json names no GitHub repository, so it is not updated\n",
+    "stderr": "",
+    "confirm": null,
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Someone/Else",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "another repo",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "Someone/Else is not this plugin's repo (owner/swarm-dev), so the plugin is not updated\n",
+    "stderr": "",
+    "confirm": null,
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": false,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "CI on the base not green",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: CI on the base is not green, so the plugin was not updated: once v1.2.0 is published, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": null,
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": false,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no release check read the commits",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "refused: the release ships commits no release check read, so the plugin was not updated and no agent was moved: once they are checked, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": null,
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "list {root}/home/scripts/build.sh is missing",
+   "gh": {},
+   "build": "missing",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "build.sh missing",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: scripts/build.sh --list cannot name the files v1.2.0's release must hold ({root}/home/scripts/build.sh is missing), so the plugin was not updated: once you have checked that each is uploaded, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "list {root}/home/scripts/build.sh --list failed",
+   "gh": {},
+   "build": "fails",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "build.sh --list failing",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: scripts/build.sh --list cannot name the files v1.2.0's release must hold ({root}/home/scripts/build.sh --list failed), so the plugin was not updated: once you have checked that each is uploaded, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "files SHA256SUMS",
+   "gh": {
+    "release": "{\"draft\": false, \"assets\": [{\"name\": \"swarm-x\", \"state\": \"uploaded\"}, {\"name\": \"SHA256SUMS\", \"state\": \"new\"}]}"
+   },
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "a file not uploaded",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: v1.2.0's GitHub release has no uploaded SHA256SUMS, so the plugin was not updated: once each is uploaded, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "branch 9f8e7d6 1a2b3c4",
+   "gh": {
+    "branch": "{\"object\": {\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\"}}"
+   },
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "prerelease behind the tag",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: prerelease is at 9f8e7d6, not at v1.2.0's tag commit 1a2b3c4, so the plugin was not updated: once release.yml has moved it there, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "branch a commit gh cannot read 1a2b3c4",
+   "gh": {
+    "branch": null
+   },
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "prerelease unreadable",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: prerelease is at a commit gh cannot read, not at v1.2.0's tag commit 1a2b3c4, so the plugin was not updated: once release.yml has moved it there, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "other 9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "gh": {
+    "tag": "{\"object\": {\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\"}}"
+   },
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "the exact commit with the tag elsewhere",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: v1.2.0's tag is on 9f8e7d6, not on 1a2b3c4, the release's own merge commit through the merge queue, so the plugin was not updated and no agent was moved: v1.2.0 may hold another PR's code; check what it holds, then run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "tag",
+   "gh": {
+    "tag": null
+   },
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no tag",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: no tag v1.2.0 on the base at or after 1a2b3c4 with a published GitHub release, so the plugin was not updated: once there is, run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": false,
+   "installed_id": "",
+   "installed_why": "{root}/config/plugins/installed_plugins.json records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no named install",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: the plugin was not updated and no agent was moved: {root}/config/plugins/installed_plugins.json records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean, then {root}/config/plugins/cache/<marketplace>/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": false,
+   "installed_id": "",
+   "installed_why": "{root}/config/plugins/installed_plugins.json records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean",
+   "config_unset": true,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no named install, no config dir",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: the plugin was not updated and no agent was moved: {root}/config/plugins/installed_plugins.json records no user install of swarm-dev: run claude plugin update swarm-dev@<marketplace> for the install you mean, then {root}/userhome/.claude/plugins/cache/<marketplace>/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    1,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "the marketplace update failing",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: updating the plugin to 1.2.0 failed, so no agent was moved: run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    2
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "the plugin update failing",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: updating the plugin to 1.2.0 failed, so no agent was moved: run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": false,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no new copy",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: the plugin update left no {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh, so no agent was moved: run swarm.sh update, then {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": false,
+   "installed_id": "swarm-dev@team-market",
+   "installed_why": "",
+   "config_unset": true,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": false,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no new copy, the installed ID, no config dir",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "warning: the plugin update left no {root}/userhome/.claude/plugins/cache/team-market/swarm-dev/1.2.0/bin/swarm.sh, so no agent was moved: run swarm.sh update, then {root}/userhome/.claude/plugins/cache/team-market/swarm-dev/1.2.0/bin/swarm.sh upgrade in each project with agents\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update team-market",
+     "plugin update swarm-dev@team-market"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self",
+    "my proj",
+    "it's $HOME"
+   ],
+   "projects": {
+    "my proj": {},
+    "it's $HOME": {}
+   },
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "no terminal",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "upgrade not run: no terminal to confirm it: pass --upgrade to swarm.sh merge --release next time, or run SWARM_PROJECT={root}/self {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade, SWARM_PROJECT={root}/my\\ proj {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade, SWARM_PROJECT={root}/it\\'s\\ \\$HOME {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nRestart the lead session in {root}/self, {root}/my proj, {root}/it's $HOME (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self",
+    "p-ok"
+   ],
+   "projects": {
+    "p-ok": {}
+   },
+   "terminal": true,
+   "answer": "no\n",
+   "start_wait": "",
+   "name": "an answer of no",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "upgrade not run: the answer was 'no', not y: pass --upgrade to swarm.sh merge --release next time, or run SWARM_PROJECT={root}/self {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade, SWARM_PROJECT={root}/p-ok {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nRestart the lead session in {root}/self, {root}/p-ok (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "Move the running agents onto v1.2.0 now? [y/N] \n",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": true,
+   "answer": "\u0004",
+   "start_wait": "",
+   "name": "no answer",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "upgrade not run: the answer was 'no answer', not y: pass --upgrade to swarm.sh merge --release next time, or run SWARM_PROJECT={root}/self {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nRestart the lead session in {root}/self (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "Move the running agents onto v1.2.0 now? [y/N] \n",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": []
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "p-ok"
+   ],
+   "projects": {
+    "p-ok": {
+     "out": "upgrade: restarted 2 agents\n",
+     "err": "note: on stderr\n"
+    }
+   },
+   "terminal": true,
+   "answer": "y\n",
+   "start_wait": "",
+   "name": "an answer of y",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "upgrade: restarted 2 agents\nnote: on stderr\nRestart the lead session in {root}/self, {root}/p-ok (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "Move the running agents onto v1.2.0 now? [y/N] \n",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": [
+     [
+      "{root}/p-ok",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": false,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": true,
+   "answer": "  YES \t\n",
+   "start_wait": "",
+   "name": "an answer of YES with spaces",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "Restart the lead session in {root}/self (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "Move the running agents onto v1.2.0 now? [y/N] \n",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": [
+     [
+      "{root}/self",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": true,
+   "exact": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "p-ok",
+    "p-cut",
+    "self",
+    "p-fail",
+    "p-busy",
+    "p-ok"
+   ],
+   "projects": {
+    "p-ok": {
+     "out": "upgrade: restarted 2 agents\n",
+     "err": "note: on stderr\n"
+    },
+    "p-cut": {
+     "out": "upgrade: starting\n",
+     "sleep": "5"
+    },
+    "p-fail": {
+     "out": "upgrade: boom\n",
+     "exit": 3
+    },
+    "p-busy": {
+     "out": "upgrade: another upgrade already runs here\n"
+    }
+   },
+   "terminal": false,
+   "answer": "",
+   "start_wait": "1",
+   "name": "the exact commit on the tag, --upgrade over three projects",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "upgrade: restarted 2 agents\nnote: on stderr\nupgrade: starting\nwarning: swarm.sh upgrade in {root}/p-cut did not start within 1s: run SWARM_PROJECT={root}/p-cut {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nupgrade: boom\nwarning: swarm.sh upgrade in {root}/p-fail failed (exit 3): run SWARM_PROJECT={root}/p-fail {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nupgrade: another upgrade already runs here\nwarning: another swarm.sh upgrade runs in {root}/p-busy, so 1.2.0's started nothing: once it ends, run SWARM_PROJECT={root}/p-busy {root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin/swarm.sh upgrade\nRestart the lead session in {root}/self, {root}/p-ok, {root}/p-cut, {root}/p-fail, {root}/p-busy (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": [
+     [
+      "{root}/p-ok",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ],
+     [
+      "{root}/p-cut",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ],
+     [
+      "{root}/self",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ],
+     [
+      "{root}/p-fail",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ],
+     [
+      "{root}/p-busy",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": true,
+   "exact": "",
+   "cached": false,
+   "installed_id": "swarm-dev@team-market",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [
+    "self"
+   ],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "the installed ID, --upgrade",
+   "herdr_fails": false,
+   "want": {
+    "stdout": "Restart the lead session in {root}/self (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update team-market",
+     "plugin update swarm-dev@team-market"
+    ],
+    "upgrades": [
+     [
+      "{root}/self",
+      "{root}/config/plugins/cache/team-market/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "own": "owner/swarm-dev",
+   "repo": "Owner/Swarm-Dev",
+   "green": true,
+   "checked": true,
+   "upgrade": true,
+   "exact": "",
+   "cached": true,
+   "installed_id": "",
+   "installed_why": "",
+   "config_unset": false,
+   "unmet": "",
+   "gh": {},
+   "build": "ok",
+   "new_copy": true,
+   "claude": [
+    0,
+    0
+   ],
+   "herdr": [],
+   "projects": {},
+   "terminal": false,
+   "answer": "",
+   "start_wait": "",
+   "name": "herdr failing",
+   "herdr_fails": true,
+   "want": {
+    "stdout": "Restart the lead session in {root}/self (/exit, then claude --continue): Claude Code loads 1.2.0's hooks only at startup\n",
+    "stderr": "warning: herdr agent list failed or took over 30s, so only {root}/self counts as running agents\n",
+    "confirm": [
+     "Owner/Swarm-Dev",
+     "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+     "1.2.0",
+     "main",
+     ""
+    ],
+    "claude": [
+     "plugin marketplace update swarm-dev",
+     "plugin update swarm-dev@swarm-dev"
+    ],
+    "upgrades": [
+     [
+      "{root}/self",
+      "{root}/config/plugins/cache/swarm-dev/swarm-dev/1.2.0/bin:/usr/bin:/bin",
+      "upgrade",
+      ""
+     ]
+    ]
+   }
+  }
+ ],
+ "quote": [
+  {
+   "in": "",
+   "want": "''"
+  },
+  {
+   "in": "/a/plain-path_1.2",
+   "want": "/a/plain-path_1.2"
+  },
+  {
+   "in": "a b",
+   "want": "a\\ b"
+  },
+  {
+   "in": "it's",
+   "want": "it\\'s"
+  },
+  {
+   "in": "a\"b",
+   "want": "a\\\"b"
+  },
+  {
+   "in": "$HOME",
+   "want": "\\$HOME"
+  },
+  {
+   "in": "a\\b",
+   "want": "a\\\\b"
+  },
+  {
+   "in": "*?[]",
+   "want": "\\*\\?\\[\\]"
+  },
+  {
+   "in": "{a,b}",
+   "want": "\\{a\\,b\\}"
+  },
+  {
+   "in": "!x",
+   "want": "\\!x"
+  },
+  {
+   "in": "^x",
+   "want": "\\^x"
+  },
+  {
+   "in": "`x`",
+   "want": "\\`x\\`"
+  },
+  {
+   "in": "a|b&c;d",
+   "want": "a\\|b\\&c\\;d"
+  },
+  {
+   "in": "(a)<b>",
+   "want": "\\(a\\)\\<b\\>"
+  },
+  {
+   "in": "#a",
+   "want": "\\#a"
+  },
+  {
+   "in": "a#b",
+   "want": "a#b"
+  },
+  {
+   "in": "~x",
+   "want": "\\~x"
+  },
+  {
+   "in": "a=~b",
+   "want": "a=\\~b"
+  },
+  {
+   "in": "a:~b",
+   "want": "a:\\~b"
+  },
+  {
+   "in": "a~b",
+   "want": "a~b"
+  },
+  {
+   "in": "a\tb",
+   "want": "$'a\\tb'"
+  },
+  {
+   "in": "a\nb",
+   "want": "$'a\\nb'"
+  },
+  {
+   "in": "\u001b[0m",
+   "want": "$'\\E[0m'"
+  },
+  {
+   "in": "",
+   "want": "$'\\177'"
+  },
+  {
+   "in": "é dir",
+   "want": "é\\ dir"
+  },
+  {
+   "in": "€",
+   "want": "€"
+  },
+  {
+   "in": "\u0001é",
+   "want": "$'\\001é'"
+  },
+  {
+   "in": "a%+-./:=@_",
+   "want": "a%+-./:=@_"
+  }
+ ]
+}

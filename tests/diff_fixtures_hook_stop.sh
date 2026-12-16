@@ -29,6 +29,8 @@ stop_lead() {
   mkdir -p "${p}/hooks" "${p}/bin" "${p}/.claude-plugin" "${ROOT}/proj/.claude/swarm" "${ROOT}/proj/.swarm/state" \
     "${ROOT}/proj/docs/stories" "${ROOT}/proj/docs/epics"
   cp "${TREE}/hooks/lead-stop.sh" "${TREE}/hooks/lead-session.sh" "${p}/hooks/"
+  # lead-session.sh's lead_project finds the binary with binary.sh's binary_find, in a tree that has _lead-project.
+  [[ ! -f "${TREE}/bin/ported/_lead-project" ]] || { mkdir -p "${p}/bin/lib"; cp "${TREE}/bin/lib/binary.sh" "${p}/bin/lib/"; }
   cp "${TREE}/.claude-plugin/plugin.json" "${p}/.claude-plugin/"
   git -C "${ROOT}/proj" init -q
   : > "${ROOT}/proj/.claude/swarm/config"

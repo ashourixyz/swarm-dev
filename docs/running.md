@@ -206,9 +206,8 @@ It writes no file; the gh shim logs its `gh auth status` call in `.swarm/gh-call
 ## First run
 
 An installed copy of swarm-dev has no `swarm` binary until its first `swarm.sh` call fetches one.
-Every call does this except `swarm.sh update`, inside a project or not.
-`swarm.sh update` fetches nothing for the running copy.
-It runs the newly installed copy's `swarm.sh version`, which fetches that copy's binary.
+Every call does this, inside a project or not, `swarm.sh update` included.
+`swarm.sh update` then runs the newly installed copy's `swarm.sh version`, which fetches that copy's binary.
 Each version fetches its own binary once:
 
 1. `gh release download` fetches the release's binary for this machine, and its `SHA256SUMS`, into a new `.fetch-<pid>` folder in the plugin folder.
@@ -226,7 +225,9 @@ With `SWARMDEV_BIN` set, swarm.sh runs that file and fetches nothing.
 
 When the download cannot work here (no binary for this platform, no gh, a gh older than 2.68.0, or a failed `gh release download`), a machine with Go builds the binary from source instead, as [Offline](#offline) says.
 Otherwise, or when that build fails too, the call stops with one line that starts `binary:`, and the command does not run.
-`swarm.sh version` is the exception: it prints that line after its version line, and goes on.
+`swarm.sh version` and `swarm.sh update` still exit 0.
+`swarm.sh version` prints that line after its version line and stops there, so it does not check for a newer version.
+`swarm.sh update` prints that line, then `warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update <marketplace>, then claude plugin update <plugin ID>`, and runs neither: run the two commands yourself.
 What each line means:
 
 - `swarm-dev publishes no binary for <os>/<arch>`: build one with `go build ./cmd/swarm` and set `SWARMDEV_BIN` to its path.
@@ -264,9 +265,10 @@ A download that fails a check (a wrong SHA-256, a failed attestation, or an atte
 A build that is stopped part way leaves no `swarm`.
 It can leave a `swarm.build-<pid>` file in the plugin folder, which no call runs; the next call builds again, and you can delete the file.
 Once the binary is there, a call needs no network to find it.
-`swarm.sh version` and `swarm.sh update` never need the binary, so they still run.
-`swarm.sh version` still tries the download and the build, and prints their `binary:` lines after its version line.
-`swarm.sh update` does the same for the new version: it runs that copy's `swarm.sh version` once, which tries the download and the build for that copy.
+`swarm.sh version` and `swarm.sh update` need the binary too, but they still exit 0 without it.
+`swarm.sh version` tries the download and the build, prints their `binary:` lines after its version line, and skips the check for a newer version.
+`swarm.sh update` tries them for the running copy first, and with no binary prints the two `claude plugin` commands to run in place of running them.
+Once it has the binary, it updates and runs the new version's `swarm.sh version` once, which tries the download and the build for that copy.
 
 ## Updating
 
@@ -280,6 +282,8 @@ checked, it names the commits that shipped unchecked and updates nothing. In tha
 you release some other way, run `swarm.sh update`.
 
 `swarm.sh update` updates the plugin ID this copy is installed as.
+It first fetches or builds this copy's binary, as every call does ([First run](#first-run)).
+When it can do neither, it prints the `binary:` line and a `warning:` naming the `claude plugin marketplace update` and `claude plugin update` to run, runs no update, and exits 0.
 From a copy outside the plugin cache, such as a git checkout, it updates the one swarm-dev install with a user entry in Claude Code's `installed_plugins.json`.
 With none there, or more than one, it runs no update, and prints a `warning:` naming the installs it found and the `claude plugin update` to run.
 For a stable install it runs:
@@ -303,6 +307,7 @@ Restart Claude Code afterwards.
 
 After a plain `claude plugin update`, run `swarm.sh version` yourself once Claude Code has restarted.
 When it can neither fetch nor build the binary, it says why after its version line, in one line that starts `binary:` and then any error Go printed, and still exits 0.
+It then skips the check for a newer version, so it prints no WARNING until the binary is there: fix what the `binary:` line says first.
 The next `swarm.sh` call tries again.
 
 Agents already running stay on the old version until
