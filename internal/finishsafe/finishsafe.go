@@ -1,7 +1,7 @@
 // Package finishsafe takes a story, epic or HLD file off a board outside the project's repo without
 // losing it: it moves the file into a done folder beside it, where no board reader looks, in place of
-// deleting it, and the moved file says `status: done`. bash's delete_item (bin/lib/board.sh) runs it through the binary's _finish-safe entry,
-// for finish, drop, reconcile and a retired fix-main story. A board in the repo never comes here: git
+// deleting it, and the moved file says `status: done`. bash's delete_item (bin/lib/board.sh) runs it through the binary's _state-drop --item
+// entry (cmd/swarm/state_drop.go), for finish, drop, reconcile and a retired fix-main story. A board in the repo never comes here: git
 // keeps the file there, as its board PR deletes it.
 package finishsafe
 
