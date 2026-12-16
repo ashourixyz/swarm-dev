@@ -576,6 +576,8 @@ internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_le
 internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/dataset_test.sh tests/flow_test.sh tests/flow_sections_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # board_pr open's _planless-stories entry, the warning for a code story no plan wrote: board_pr_test.sh
 # drives board-pr open through it. The Go row's tests are its floor, since a path takes this row and not that one.
+# The package also holds board-pr's name rule, kinds and start, which no entry runs yet: go-checks runs
+# their tests, and the stories that add the rest of board-pr here are mapped by this row.
 internal/boardpr/** cmd/swarm/planless_stories*.go	tests/board_pr_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # sign_blocked's _sign-blocked entry and the probe it runs (internal/signing): agent_liveness_test.sh drives
 # wait --stall through it over stub signers, and nopy_test.sh runs fx_sign_blocked_body with python3
