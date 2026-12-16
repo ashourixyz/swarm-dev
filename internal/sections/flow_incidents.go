@@ -10,6 +10,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/intervene"
 	"github.com/redscaresu/swarm-dev/internal/pyfmt"
 	"github.com/redscaresu/swarm-dev/internal/pytext"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -30,16 +31,15 @@ var flowIncidentsInputs = []string{"bg", "test", "sign"}
 
 // The names, prefixes and values the section reads an agent's epic and a false stall by.
 const (
-	flowIncidentsEpicCol    = "epic"    // outcomes' row column naming its story's epic
-	flowIncidentsSlugCol    = "slug"    // and the one naming the story
-	flowIncidentsReview     = "review-" // a story's review agent is review-<slug>
-	flowIncidentsConductor  = "conduct-"
-	flowIncidentsConduct    = "conduct"   // the events.tsv command that starts a conductor
-	flowIncidentsBacklog    = "--backlog" // the backlog conductor's target, which names no epic
-	flowIncidentsOK         = "ok"
-	flowIncidentsFalseStall = "false-stall"
-	flowIncidentsNone       = "-" // no epic, and an input not measured: never 0
-	flowIncidentsSet        = "1" // an input that was running at the stall
+	flowIncidentsEpicCol   = "epic"    // outcomes' row column naming its story's epic
+	flowIncidentsSlugCol   = "slug"    // and the one naming the story
+	flowIncidentsReview    = "review-" // a story's review agent is review-<slug>
+	flowIncidentsConductor = "conduct-"
+	flowIncidentsConduct   = "conduct"   // the events.tsv command that starts a conductor
+	flowIncidentsBacklog   = "--backlog" // the backlog conductor's target, which names no epic
+	flowIncidentsOK        = "ok"
+	flowIncidentsNone      = "-" // no epic, and an input not measured: never 0
+	flowIncidentsSet       = "1" // an input that was running at the stall
 )
 
 // retire_agent's renames of an agent name: its first flowIncidentsDoneCut characters then -done, or
@@ -212,7 +212,7 @@ func flowIncidentsCount(lines [][]string, epicOf map[string]string, since, until
 				cause = incidentsNoCause
 			}
 			t.causes[[2]string{kind, cause}]++
-			if slices.Contains(incidentsKinds, kind) && cause == flowIncidentsFalseStall {
+			if slices.Contains(intervene.Kinds, kind) && cause == intervene.FalseStall {
 				t.falseStall++
 			}
 		}
