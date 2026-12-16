@@ -1,0 +1,11 @@
+# case	fixture	said (1: the budget line was said): the input rows record.sh reads
+missing	-	0
+missing-said	-	1
+healthy	gql-healthy	1
+spent	rest-and-gql	0
+spent-said	rest-and-gql	1
+gql-only	gql-only	0
+passed	gql-passed	1
+at-2	gql-at-2	0
+rest-only	rest-only	1
+gql-first	gql-first	0
