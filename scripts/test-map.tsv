@@ -442,6 +442,11 @@ internal/closepanes/gone*.go cmd/swarm/pane_gone*.go	tests/close_test.sh tests/e
 # fixtures with python3 stubbed, and live_logs_test.sh runs it from a worktree of a copy. The Go row's tests are its
 # floor, since a path takes this row and not that one.
 internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_run_hooks_test.sh tests/nopy_test.sh tests/live_logs_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# lead_project's _lead-project entry and internal/leadsession, which hooks/lead-session.sh's wrapper runs for both
+# lead hooks and swarm.sh's lead_caller: lead_stop_test.sh and user_caught_reminder_test.sh drive the hooks through
+# them, diff_run_hooks_test.sh runs the hook fixtures, and workspace_labels_test.sh runs lead_rename. The Go row's
+# tests are its floor, since a path takes this row and not that one.
+internal/leadsession/** cmd/swarm/lead_project*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
 # status through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
