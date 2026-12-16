@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_plugin_cmds.sh — tests/diff_run.sh's fixtures for swarm.sh version and swarm.sh update
-# (show_version and update_plugin in bin/swarm.sh), each in a folder that is no project (${ROOT}/work),
+# (the version arm, cmd/swarm/version.go and update_plugin in bin/swarm.sh), each in a folder that is no project (${ROOT}/work),
 # with SWARM_PROJECT unset (diff_run.sh passes none on).
 # The version fixtures run a copy of the tree's bin/ beside a plugin.json of version PLUGIN_CMDS_VERSION,
 # on the tree's own binary (reader_plugin_bin, diff_fixtures_plugin.sh), so a tag run against an older
@@ -46,11 +46,31 @@ fx_version_newer() { version_served 99.0.0; }
 fx_version_same() { version_served "${PLUGIN_CMDS_VERSION}"; }
 # The lookup fails (no file at the URL), as offline: the version line alone, exit 0.
 fx_version_offline() { version_served -; }
-# A fourth field on the installed version: newer, as Python's tuple compare counts it (bin/swarm.sh's
-# show_version), so the WARNING.
+# A fourth field on the installed version: newer, as Python's tuple compare counts it (plugin.Newer,
+# once bash's show_version's python3), so the WARNING.
 fx_version_four_fields() { version_served "${PLUGIN_CMDS_VERSION}.1"; }
 # <major>.<minor> of the installed version: older, as a shorter tuple with the same start is, so no WARNING.
 fx_version_short() { version_served "${PLUGIN_CMDS_VERSION%.*}"; }
+
+# The body: the version entry run as the tree's binary with no frame, never through swarm.sh, whose own
+# start runs awk, so tests/nopy_list.txt can bar every program for it. It serves 99.0.0 from a file://
+# URL; the entry's stdout and stderr are dropped, and it exits 1 unless the WARNING is all it printed. A
+# tree with no cmd/swarm/version.go runs nothing, so both trees match and the run shows only whether the
+# entry starts a program it must not. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary.
+fx_version_body() {
+  local home="${ROOT}/plugin" want
+  plugin_cmds_setup
+  if [[ ! -f "${TREE}/cmd/swarm/version.go" ]]; then FX_CMD=(true); return 0; fi
+  mkdir -p "${home}/.claude-plugin"
+  printf '{"name": "swarm-dev", "version": "%s"}\n' "${PLUGIN_CMDS_VERSION}" > "${home}/.claude-plugin/plugin.json"
+  printf '{"name": "swarm-dev", "version": "99.0.0"}\n' > "${ROOT}/served.json"
+  want="WARNING: swarm-dev 99.0.0 is out; this is ${PLUGIN_CMDS_VERSION}. To update, run:
+  swarm.sh update
+then restart Claude Code so the new version is loaded."
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $4 and out
+  FX_CMD=(bash -c 'out="$("$1" version "$2" swarm-dev "$3" 2> /dev/null)" && [ "${out}" = "$4" ]' _ \
+    "$(reader_plugin_bin)" "${home}" "file://${ROOT}/served.json" "${want}")
+}
 
 # plugin_cmds_record <file> <plugin ID> <scope>:<installPath>... — an installed_plugins.json at <file>
 # with one entry under <plugin ID> per <scope>:<installPath>, with the fields Claude Code writes.

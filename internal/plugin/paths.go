@@ -17,7 +17,8 @@ const (
 	stableRef      = "stable"
 )
 
-// LatestURL is bin/swarm.sh's LATEST_REF and LATEST_URL lines: override when it is not empty, else
+// LatestURL is what bin/swarm.sh's LATEST_REF and LATEST_URL lines held, which the version entry
+// (cmd/swarm/version.go) reads in their place: override when it is not empty, else
 // plugin.json on the ref marketplace follows, prerelease for swarm-dev-pre and stable for any other (a
 // checkout's swarm-dev included). override is the raw value of the variable the caller reads for it.
 func LatestURL(marketplace, override string) string {
