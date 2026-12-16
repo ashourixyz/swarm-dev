@@ -213,8 +213,8 @@ init	0	the board and files were set up	bin/swarm.sh:main	none
 init	1	the .swarm/auto-mode-done file could not be written	bin/lib/lifecycle.sh:auto_mode_done	none
 init	1	not in a git repo, not at its root, or not at the project's root	bin/lib/lifecycle.sh:init_check	none
 init	1	an argument init does not know; prints its usage	bin/swarm.sh:dispatch	none
-intervene	0	the intervention was logged as an incident	bin/swarm.sh:main	tests/events_test.sh
-intervene	1	unknown kind or cause, empty line, or events log unwritable	bin/swarm.sh:intervene	tests/intervene_test.sh
+intervene	0	the intervention was logged as an incident	cmd/swarm/intervene.go:interveneRun	tests/events_test.sh
+intervene	1	unknown kind or cause, empty line, or events log unwritable	cmd/swarm/intervene.go:interveneRun	tests/intervene_test.sh
 lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
 lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
 log-finding	0	the finding was appended to findings.tsv	bin/swarm.sh:main	tests/log_finding_test.sh
@@ -280,7 +280,9 @@ upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_t
 upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 upgrade	1	bad argument, unknown epic, or an agent was left on the old version	bin/lib/lifecycle.sh:upgrade_agents	tests/upgrade_test.sh
 upgrade	143	TERM stops the worker; it logs what moved and what is left	bin/lib/lifecycle.sh:upgrade_agents	none
-version	0	printed the version, and a warning if a newer one is out	bin/swarm.sh:(early case)	tests/config_test.sh
+version	0	printed the version, and a warning if a newer one is out; with no binary, or a lookup that fails or passes 5 s, the version line alone	cmd/swarm/version.go:versionCmd	tests/config_test.sh cmd/swarm/version_test.go
+version	1	the binary's warning could not be written	cmd/swarm/version.go:versionCmd	none
+version	2	the binary's entry run with other than three arguments, which bin/swarm.sh never passes	cmd/swarm/version.go:versionCmd	cmd/swarm/version_test.go
 wait	0	the agent is idle, done or gone, or the lead has news	bin/swarm.sh:main	tests/epic_wait_session_test.sh
 wait	1	the timeout passed and the agent was still busy	bin/lib/agents.sh:wait_agent	tests/wait_past_test.sh,tests/epic_wait_session_test.sh
 wait	1	bad option mix, or idle with no findings file at the timeout	bin/lib/lifecycle.sh:wait_command	tests/wait_lead_test.sh,tests/review_agent_test.sh,tests/wait_past_test.sh

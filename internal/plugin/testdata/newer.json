@@ -1,0 +1,161 @@
+{
+ "how": "Each case ran bin/swarm.sh's show_version compare, python3 -c \"import sys; v=lambda s: tuple(int(x) for x in s.split('.')); sys.exit(v(sys.argv[2]) <= v(sys.argv[1]))\" <have> <latest>; newer is its exit 0, which printed the WARNING. Recorded with 3.9.6.",
+ "cases": [
+  {
+   "why": "a later patch is newer",
+   "have": "1.0.0",
+   "latest": "1.0.1",
+   "newer": true
+  },
+  {
+   "why": "a later minor is newer",
+   "have": "1.0.9",
+   "latest": "1.1.0",
+   "newer": true
+  },
+  {
+   "why": "fields compare as numbers, not text",
+   "have": "1.9.0",
+   "latest": "1.10.0",
+   "newer": true
+  },
+  {
+   "why": "the same version is not newer",
+   "have": "1.2.3",
+   "latest": "1.2.3",
+   "newer": false
+  },
+  {
+   "why": "an older version is not newer",
+   "have": "2.0.0",
+   "latest": "1.9.9",
+   "newer": false
+  },
+  {
+   "why": "a fourth field on the latest is newer",
+   "have": "1.0.0",
+   "latest": "1.0.0.1",
+   "newer": true
+  },
+  {
+   "why": "a fourth field of 0 is still a longer tuple, so newer",
+   "have": "1.0.0",
+   "latest": "1.0.0.0",
+   "newer": true
+  },
+  {
+   "why": "a fourth field on the installed version makes the same three older",
+   "have": "1.0.0.1",
+   "latest": "1.0.0",
+   "newer": false
+  },
+  {
+   "why": "a short latest with the same start is older",
+   "have": "1.0.0",
+   "latest": "1.0",
+   "newer": false
+  },
+  {
+   "why": "a short installed version with the same start is older, so the latest is newer",
+   "have": "1.0",
+   "latest": "1.0.0",
+   "newer": true
+  },
+  {
+   "why": "1.2.0 is above 1.2",
+   "have": "1.2",
+   "latest": "1.2.0",
+   "newer": true
+  },
+  {
+   "why": "int() strips spaces around a field",
+   "have": "1.0.0",
+   "latest": " 1.0.1",
+   "newer": true
+  },
+  {
+   "why": "int() strips a space inside a field",
+   "have": "1.0.0",
+   "latest": "1. 1.0",
+   "newer": true
+  },
+  {
+   "why": "int() takes an underscore between digits",
+   "have": "1.0.0",
+   "latest": "1_0.0.0",
+   "newer": true
+  },
+  {
+   "why": "int() refuses a leading underscore",
+   "have": "1.0.0",
+   "latest": "_1.0.0",
+   "newer": false
+  },
+  {
+   "why": "int() takes Arabic-Indic digits",
+   "have": "1.0.0",
+   "latest": "٢.0.0",
+   "newer": true
+  },
+  {
+   "why": "int() takes a sign",
+   "have": "1.0.0",
+   "latest": "+2.0.0",
+   "newer": true
+  },
+  {
+   "why": "a negative field is lower",
+   "have": "1.0.0",
+   "latest": "-2.0.0",
+   "newer": false
+  },
+  {
+   "why": "leading zeros are the same number",
+   "have": "1.0.0",
+   "latest": "01.00.001",
+   "newer": true
+  },
+  {
+   "why": "a field int() refuses gives no warning",
+   "have": "1.0.0",
+   "latest": "x",
+   "newer": false
+  },
+  {
+   "why": "a word in the latest gives no warning",
+   "have": "1.0.0",
+   "latest": "2.0.0-rc1",
+   "newer": false
+  },
+  {
+   "why": "an empty field gives no warning",
+   "have": "1.0.0",
+   "latest": "2..0",
+   "newer": false
+  },
+  {
+   "why": "an empty latest gives no warning",
+   "have": "1.0.0",
+   "latest": "",
+   "newer": false
+  },
+  {
+   "why": "an installed version int() refuses gives no warning",
+   "have": "x",
+   "latest": "99.0.0",
+   "newer": false
+  },
+  {
+   "why": "a field past 64 bits still compares",
+   "have": "1.0.0",
+   "latest": "1.0.99999999999999999999999",
+   "newer": true
+  },
+  {
+   "why": "a field past 64 bits on both compares",
+   "have": "1.0.99999999999999999999998",
+   "latest": "1.0.99999999999999999999999",
+   "newer": true
+  }
+ ]
+}

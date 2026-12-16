@@ -21,7 +21,7 @@
 #   swarm.sh retro [--since <tag>] [--memory <dir>]        the release retro's report, read-only, with no gh call: the tag (default the newest v<x.y.z> tag on origin's default branch, the local origin/HEAD, with no fetch) and its commit's day, the swarm.sh that wrote it (its commit, or its version when not a git checkout), then one section per marker in bin/sections/retro/: findings (the declined out-of-scope and deferred findings since the tag that no story carries), incidents (each lead-hand and user-caught line since the tag in full, and the other incident lines), memories (the lead's swarm-dev memory notes in --memory <dir>, by default Claude Code's memory folder for this project, each with its name and description, then a count of the other notes it skipped), reaped (each reap line in events.tsv since the window's day, a count per target, and that a fallback reviewer killed on its timeout writes none)
 #   swarm.sh handover <dir> [--memory <dir>]             write into <dir> (new or empty, outside the repo) what another machine needs that git does not carry: swarm/ (only the records swarm.sh writes in .swarm/, less session logs, agent session ids, this machine's pane and workspace records, launch wrappers, locks, pid files and auto-mode-done, and files named like a token, key or secret), board.patch (the main checkout's uncommitted board edits), snapshot.md (open PRs and this project's agents) and RESTORE.md (how to restore each into a fresh clone, and what it skipped); the lead's memory folder only with --memory
 #   swarm.sh log-finding [--declined <reason> [--because <why>] | --filed] [--reviewer <who>] [--round <n>] <kind> <pr-url> <text>  log one review finding that was fixed (or, --declined, declined for <reason>: out-of-scope, nit, wrong or deferred, with --because the builder's own reason in one line; or, --filed, a declined out-of-scope or deferred one filed as a story, so next stops offering it), by its kind and the reviewer that raised it: codex, fallback, code-review, ci, conductor, lead, skeptic, critic, split-critic, or escaped for a defect found after its PR merged, and with --round the review round it came from, 0 for a plan or board PR (the outer loop)
-#   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of INTERVENE_CAUSES
+#   swarm.sh intervene <kind> <cause> "<one line>"          log a time a person had to step in, as an incident line: lead-hand (the lead acted by hand where a command should have) or user-caught (the user found a problem first), and why, one of intervene.Causes (internal/intervene/intervene.go)
 #   swarm.sh hold <slug> <why>                              log that a conductor held a ready story back this wave, and why (what it clashes with and the shared files, or the other reason), as a hold line with outcome ok (<why>); refused for a story whose PR was closed unmerged, which is the lead's
 #   swarm.sh hold --lead <slug> <why>                       the lead's hold: keep a story on the board out of unblock --startable, story, restart and step-up until hold --release, logged as a hold line with outcome lead (<why>); a close of its builder counts no attempt and starts no step-up, and next and status list it as a lead-hold: line
 #   swarm.sh hold --release <slug>                          lift the lead's hold on a story, logged as a hold line with outcome released; refused for a story under none
@@ -197,14 +197,6 @@ sys.exit(1)' "${file}" "${PLUGIN%@*}" 2>/dev/null)"; then
   return 1
 }
 
-# Where the newest version this copy can get is published: plugin.json on the ref its marketplace
-# follows, prerelease for swarm-dev-pre and stable for any other (a checkout included). main runs ahead
-# of both, so a copy that read it was warned about a version it could not install. SWARM_LATEST_URL is
-# overridable so the tests need no network.
-LATEST_REF=stable
-if [[ "${MARKETPLACE}" == swarm-dev-pre ]]; then LATEST_REF=prerelease; fi
-LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/ashourixyz/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
-
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
 # reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,
 # keeping a stack of the open objects and arrays and reading each string to its closing quote, escapes
@@ -278,27 +270,6 @@ plugin_version() {
   printf '%s\n' "${ver}"
 }
 
-# show_version — the installed version; then, in an installed copy with no binary, binary_ensure, which
-# fetches this version's binary or builds it from source; then, when a newer one is published, a warning
-# and how to update. Neither failure is an error, so /swarm-dev:swarm still runs: when binary_ensure
-# fails, what it printed stays on stderr (one `binary: ` line, then Go's error after a failed build) and
-# version stops there, exit 0, with no newer-version lookup (no curl, no python3), as the Go port runs
-# from the binary; a failed lookup (offline) prints nothing.
-show_version() {
-  local have latest
-  have="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json")"
-  echo "swarm-dev ${have}"
-  binary_ensure "${SWARM_HOME}" || return 0
-  latest="$(curl -fsSL --max-time 5 "${LATEST_URL}" 2>/dev/null | plugin_version 2>/dev/null)" || return 0
-  python3 -c "import sys; v=lambda s: tuple(int(x) for x in s.split('.')); sys.exit(v(sys.argv[2]) <= v(sys.argv[1]))" \
-    "${have}" "${latest}" || return 0
-  cat <<EOF
-WARNING: swarm-dev ${latest} is out; this is ${have}. To update, run:
-  swarm.sh update
-then restart Claude Code so the new version is loaded.
-EOF
-}
-
 UPDATE_WAIT=300   # seconds update gives the new copy's swarm.sh version, which can build Go from source
 # SWARM_UPDATE_WAIT overrides it, for tests, when it is a whole number of seconds; anything else is ignored.
 [[ ! "${SWARM_UPDATE_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || UPDATE_WAIT="${SWARM_UPDATE_WAIT}"
@@ -360,7 +331,7 @@ update_plugin() {
   echo "Restart Claude Code to load the new version."
 }
 
-# The binary's lib comes first: binary_ensure, below, in the update arm and in show_version, runs before a
+# The binary's lib comes first: binary_ensure, below, in the version and update arms, runs before a
 # project is looked for. It starts no process when sourced.
 # shellcheck source=bin/lib/binary.sh
 source "${SWARM_HOME}/bin/lib/binary.sh"
@@ -370,7 +341,18 @@ source "${SWARM_HOME}/bin/lib/binary.sh"
 # neither and exits 0. binary_ensure runs in a subshell, so the SWARMDEV_BIN it exports never reaches the
 # new copy's swarm.sh version, which must fetch that copy's own binary.
 case "${1:-}" in
-  version) show_version; exit ;;
+  # version prints the installed version; then, in an installed copy with no binary, binary_ensure fetches
+  # this version's binary or builds it from source; then the binary's version entry (cmd/swarm/version.go)
+  # looks up the published version on the ref MARKETPLACE follows, or at SWARM_LATEST_URL, and warns when
+  # it is newer. No failure is an error, so /swarm-dev:swarm still runs: with no binary, what binary_ensure
+  # or binary_exe printed stays on stderr and version stops there, exit 0; a failed lookup prints nothing.
+  # The binary gets no frame: there is no project yet.
+  version)
+    have="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json")"
+    echo "swarm-dev ${have}"
+    binary_ensure "${SWARM_HOME}" || exit 0
+    version_bin="$(binary_exe)" || exit 0
+    "${version_bin}" version "${SWARM_HOME}" "${MARKETPLACE}" "${SWARM_LATEST_URL:-}"; exit ;;
   update)
     (binary_ensure "${SWARM_HOME}") || {
       echo "warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update ${MARKETPLACE}, then claude plugin update ${PLUGIN}"
@@ -732,28 +714,6 @@ for _key in ${CFG_agent_env}; do
   ! reserved_env "${_key}" \
     || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
 done
-# INTERVENE_KINDS: the times a person stepped in that intervene logs.
-INTERVENE_KINDS="lead-hand user-caught"
-
-# INTERVENE_CAUSES: why a person stepped in, intervene's cause= field; other is for a cause not listed.
-INTERVENE_CAUSES="review-rounds false-stall start-failed gpg-locked panes-open story-gone pr-no-story dropped-lines pr-churn load-or-logs no-conductor flaky-test classifier upgrade stuck-builder red-main reported-early missing-review tell-lost review-stopped hold budget other"
-
-# intervene <kind> <cause> <line...> — log one time a person had to step in: an incident line, target
-# -, outcome `<kind>: <line>`, which flow's incidents section counts per day and kind, with the field
-# cause=<cause>. Its only line: main logs none for it (target !), so an unknown kind or cause or an
-# empty line logs nothing. The old form, `intervene <kind> "<line>"`, is an unknown cause. A line that
-# could not be written (unwritable, disk full) fails here, not with a logged: that counts nothing.
-intervene() {
-  local kind="${1:-}" cause="${2:-}" line
-  [[ "${kind}" =~ ^[a-z-]+$ && " ${INTERVENE_KINDS} " == *" ${kind} "* ]] || die "intervene: the kind must be one of ${INTERVENE_KINDS}, not '${kind}'"
-  [[ "${cause}" =~ ^[a-z-]+$ && " ${INTERVENE_CAUSES} " == *" ${cause} "* ]] \
-    || die "intervene: the cause must be one of ${INTERVENE_CAUSES}, not '${cause}': swarm.sh intervene ${kind} <cause> \"<one line>\""
-  line="${*:3}"
-  [[ -n "${line//[[:space:]]/}" ]] || die "intervene: say in one line what happened: swarm.sh intervene ${kind} ${cause} \"<one line>\""
-  append_event incident - "${kind}: ${line}" "cause=${cause}" || die "intervene: could not write ${EVENTS_LOG}; nothing was logged"
-  echo "logged: ${kind}: ${line} (cause=${cause})"
-}
-
 # under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
 # LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
 # cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
@@ -833,7 +793,6 @@ dispatch() {
     handover) handover_report "$@" ;;
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
-    intervene) intervene "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;

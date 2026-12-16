@@ -34,6 +34,7 @@ archive_no_session python3
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
+version_body python3 awk sed perl curl
 reader_protected_body python3 awk sed perl
 reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl
@@ -164,3 +165,4 @@ hold_body python3 awk sed perl mkdir
 reset_body python3 awk sed perl rm mkdir rmdir mktemp mv
 dialog_body python3 awk sed perl
 clean_env_body python3 awk sed perl
+intervene_body python3 awk sed perl date mkdir
