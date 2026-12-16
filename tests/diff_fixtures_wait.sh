@@ -107,6 +107,16 @@ fx_wait_api_stuck() {
   FX_CALLS=("herdr agent prompt w:7")
 }
 
+# fx_wait_api_stuck with goal on, and s's older agents.tsv line a critic's: is_builder reads the newest,
+# a builder's, so the API error is never resumed (the conductor reads the stop): stuck: api error, exit 4.
+fx_wait_api_goal() {
+  wa_project busy '⏺ API Error: 529 Overloaded'
+  echo '⏺ API Error: 529 Overloaded' > "${H}/reply"
+  echo "goal = 7" > "${P}/.claude/swarm/config"
+  printf '2026-11-30\tcritic\ts\tclaude\topus\thigh\tsess-s\n2026-12-01\tcode\ts\tclaude\topus\thigh\tsess-s\n' > "${P}/.swarm/agents.tsv"
+  FX_CALLS=("herdr agent read")
+}
+
 # A model error (a 400 naming the model, over 100 characters): never resumed, stuck: model error with
 # the line cut at MODEL_ERROR_CHARS, exit 4, and a model-error incident.
 fx_wait_model_error() {
