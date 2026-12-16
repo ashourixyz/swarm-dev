@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # resume_report_test.sh — herdr resumes a Claude pane after a restart with `claude --resume <id>`
-# alone, in the pane's whole environment, so start_agent reports the agent's own resume command: as
-# soon as herdr has started a Claude agent, before its brief (so a brief never taken up leaves it in
+# alone, in the pane's whole environment, so `swarm.sh agent` reports the agent's own resume command:
+# as soon as herdr has started a Claude agent, before its brief (so a brief never taken up leaves it in
 # place), `herdr pane report-agent <pane> --source swarm --agent claude --state idle --seq <now>
 # --agent-session-id <session> -- python3 -I <wrapper> claude --resume <session>` carries every flag
 # of its launch line, --session-id as --resume, with --settings JSON a real encoder wrote (python3 -I,
@@ -10,10 +10,11 @@
 # and a start refused for a busy name changes no agent's files. Run as herdr would after a restart,
 # that command starts claude with those flags in the allowlisted environment (the story's names kept,
 # anything else dropped, an exported function and a BASH_ENV in that environment never run), and no
-# value is on it or in the files it reads. A codex agent reports nothing. Before a pane opens, a herdr
-# older than 0.9.2 stops the start, and so does a resume command herdr would refuse (an apostrophe or
-# a control character in a flag, more than 8 KiB joined or 64 arguments), naming why; a report herdr
-# refuses closes the pane and fails the start, the agent having done nothing yet. The restored
+# value is on it or in the files it reads; a ZDOTDIR that is no folder of the user's stops it. A codex
+# agent reports nothing. Before a pane opens, a herdr older than 0.9.2 stops the start, and so does a
+# resume command herdr would refuse (an apostrophe or a control character in an argument), naming why;
+# swarm.sh upgrade refuses one of more than 64 arguments or 8 KiB joined before it sends a key. A report
+# herdr refuses closes the pane and fails the start, the agent having done nothing yet. The restored
 # agent's ZDOTDIR is the session's own, so restoring one session of a name never empties another's,
 # and restores of one session at once all finish. Then the plugin's hooks
 # (hooks/hooks.json, run as Claude Code would for each event) report working on UserPromptSubmit and
@@ -22,20 +23,24 @@
 # session's id and its resume command, from the pane's own session only (its input's top-level
 # session_id, the one after --resume, which only the pane's own clear moves), never a nested
 # session's, read by python3 -I so a json.py in the agent's folder stands in for nothing, printing
-# nothing, with herdr in the background so one that hangs holds no prompt. start_agent runs sourced
-# with its helpers stubbed; herdr is a stub that logs each call's argv, %q-quoted.
+# nothing, with herdr in the background so one that hangs holds no prompt. Every start and upgrade runs
+# bin/swarm.sh from outside, with herdr and claude stubs first on PATH; the herdr stub logs each call's
+# argv, %q-quoted.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
-[ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
-trap 'rm -rf "${ROOT}"' EXIT
+SWARM="${REPO}/bin/swarm.sh"
+tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+[ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
+ROOT="$(cd "${tmp}" && pwd -P)"   # resolved, as swarm.sh resolves the project it runs in
+trap 'stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 LOG="${ROOT}/herdr.log"; echo brief > "${ROOT}/brief.md"
 RDIR="${CLAUDE_CONFIG_DIR}/swarm-dev/resume"
-mkdir -p "${ROOT}/p/.swarm/zdotdir"   # what clean_env (stubbed below) leaves at an agent's first start
+STUB_BIN="${ROOT}/stub-bin"; mkdir -p "${STUB_BIN}" "${ROOT}/home"
+cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${STUB_BIN}/claude"
 fails=0
 check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
@@ -43,68 +48,89 @@ check() { # <name> <want> <got>
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 
-# start <role> [names] — start_agent for agent a1 with role <role>, policy $POLICY (claude opus high),
-# or a policy read that fails while POLICY_FAIL is set,
-# and the story names <names>, in project $PROJ (${ROOT}/p), in a subshell with agents.sh sourced and
-# its helpers stubbed, from START_CWD when set, where FAKE_SECRET is lead-secret: free_agent_name refuses while namefail
-# exists, a pane opens as w:1 (logged as "pane opened"), clean_env writes the SWARM_RESUME it would
-# pass on to launch-resume, herdr --version says herdr $HERDR_VERSION (0.9.5), herdr logs every other
-# call's argv to herdr.log and fails a report-agent while reportfail exists, and deliver_prompt logs
-# "brief", writes the time it ran to brief-at and fails, as an untaken brief does, while briefnottaken exists. Sets start_out (stdout and stderr) and start_rc.
-# started refusal <n> prints resume_refusal's word on <n> arguments, or "passes"; started refusal-args
-# <arg>... its word on those; started version <text> <min> says ok or refused, as version_at_least
-# does, and started version-herdr <text> <min> as require_herdr_version does for a herdr saying <text>.
-start() { : > "${LOG}"; start_rc=0; start_out="$(started "$1" "${2:-}" 2>&1)" || start_rc=$?; }
-started() (
-    [[ -z "${START_CWD:-}" ]] || cd "${START_CWD}"
-    local PROJECT_DIR="${PROJ:-${ROOT}/p}" SWARM_HOME="${REPO}" STATE_DIR="${ROOT}/p/.swarm/state"
-    local CFG_builder_subagent_model="${SUBAGENT:-}" BUILDER_ROLES="code code-risky"
-    export FAKE_SECRET=lead-secret
-    # shellcheck source=bin/lib/agents.sh
-    source "${REPO}/bin/lib/agents.sh"
-    # shellcheck source=/dev/null # not followed: binary.sh unsets SWARMDEV_BIN in its own subshells
-    source "${REPO}/bin/lib/binary.sh"   # binary_run, which a codex start's flags (codex_web_search) need
-    # shellcheck disable=SC2034 # binary_run reads them
-    local BOARD="${PROJECT_DIR}/docs" DIE_FILE="" DIE_LEVEL=-1 CONFIG_KEYS=""
-    # shellcheck disable=SC2329 # binary_run calls it
-    board_rel() { :; }
-    # shellcheck disable=SC2034 # binary_run reads it
-    BOARD_IN_REPO=0
-    die() { echo "swarm: $*" >&2; exit 1; }
-    # The binary's policy entry, stubbed; every other entry runs the real binary_run.
-    local real; real="$(declare -f binary_run)"; eval "binary_run_real${real#binary_run}"
-    # POLICY_FAIL set: the policy read fails, as a binary with no policy entry does.
-    binary_run() {
-      if [[ "$1" != policy ]]; then binary_run_real "$@"; return; fi
-      [[ -z "${POLICY_FAIL:-}" ]] || { echo "swarm: the binary has no command 'policy'" >&2; return 2; }
-      echo "${POLICY:-claude opus high}"
-    }
-    agent_name() { printf '%s' "$1"; }
-    require_trusted() { :; }; require_claude() { :; }; record_agent() { :; }; nap() { :; }
-    free_agent_name() { [[ ! -e "${ROOT}/namefail" ]] || die "$1 is working, so its name is not free"; }
-    clean_env() { printenv SWARM_RESUME > "${ROOT}/launch-resume" || echo "(not exported)" > "${ROOT}/launch-resume"; }
-    next_pane() { echo "pane opened" >> "${LOG}"; echo w:1; }
-    deliver_prompt() {
-      echo brief >> "${LOG}"; python3 -I -c 'import time; print(time.time_ns())' > "${ROOT}/brief-at"
-      [[ ! -e "${ROOT}/briefnottaken" ]] || die "$1: the brief was not taken up after 2 attempts"
-    }
-    herdr() {
-      [[ "$1" != --version ]] || { echo "herdr ${HERDR_VERSION:-0.9.5}"; return; }
-      { printf '%q ' "$@"; echo; } >> "${LOG}"
-      [[ "$1 $2" != "pane report-agent" || ! -e "${ROOT}/reportfail" ]] || { echo '{"error":{"code":"invalid_resume_argv"}}'; return 1; }
-    }
-    # shellcheck disable=SC2046 # one argument per number
-    if [[ "$1" == refusal ]]; then resume_refusal $(seq "$2") || echo passes; return; fi
-    if [[ "$1" == refusal-args ]]; then shift; resume_refusal "$@" || echo passes; return; fi
-    if [[ "$1" == version ]]; then if version_at_least "$2" "$3"; then echo ok; else echo refused; fi; return; fi
-    if [[ "$1" == version-herdr ]]; then HERDR_VERSION="${2#herdr }"; if (require_herdr_version) > /dev/null 2>&1; then echo ok; else echo refused; fi; return; fi
-    start_agent t a1 "${ROOT}" "$1" "${ROOT}/brief.md" a1 "$2"
-)
+# The herdr stub, its state in ROOT. --version says herdr $HERDR_VERSION (0.9.5). Every other call's
+# argv goes to herdr.log, %q-quoted. A tab create opens pane w:<n>, n counting from 1 in ROOT/n; pane
+# run runs the typed line as herdr's pane would, under the server's environment (FAKE_SECRET
+# server-secret), and types `env > ROOT/env-<pane>` into the shell it leaves, so the agent's
+# environment is kept; agent prompt writes the time it ran (ns) to brief-at and fails as agent_blocked
+# while briefnottaken exists; pane report-agent fails while reportfail exists; agent list reads
+# ROOT/agents ("<name> <pane> <status> [session]" lines); pane process-info gives ROOT/argv-<pane> as
+# its claude's argv until a send-keys has sent ctrl+c twice, then a shell.
+cat > "${STUB_BIN}/herdr" <<EOF
+#!/usr/bin/env bash
+R="${ROOT}"
+EOF
+cat >> "${STUB_BIN}/herdr" <<'EOF'
+[[ "$1" != --version ]] || { echo "herdr ${HERDR_VERSION:-0.9.5}"; exit 0; }
+{ printf '%q ' "$@"; echo; } >> "$R/herdr.log"
+case "$1 $2" in
+  "workspace list") echo '{"result":{"workspaces":[]}}' ;;
+  "tab create")     n=$(($(cat "$R/n" 2>/dev/null || echo 0) + 1)); echo "$n" > "$R/n"; echo "{\"result\":{\"root_pane\":{\"pane_id\":\"w:$n\"}}}" ;;
+  "pane run")       printf 'env > "%s"\n' "$R/env-$3" | env -i PATH=/usr/bin:/bin HOME="$R/server-home" TERM=dumb \
+                      FAKE_SECRET=server-secret HERDR_ENV=1 HERDR_PANE_ID="$3" HERDR_WORKSPACE_ID=w /bin/sh -c "$4" > /dev/null 2>&1
+                    echo '{"result":{}}' ;;
+  "pane wait-output") echo '{"result":{"matched":true}}' ;;
+  "agent start")    rm -f "$R/exited-${*: -1}"; echo '{"result":{}}' ;;
+  "agent prompt")   python3 -I -c 'import time; print(time.time_ns())' > "$R/brief-at"
+                    [[ ! -e "$R/briefnottaken" ]] || { echo '{"error":{"code":"agent_blocked","message":"blocked"}}' >&2; exit 1; }
+                    echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent get"|"agent wait") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
+  "agent list")     awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
+                         { printf "%s{\"name\":\"%s\",\"pane_id\":\"%s\",\"agent_status\":\"%s\"%s}", (NR > 1 ? "," : ""), $1, $2, $3, ($4 == "" ? "" : ",\"agent_session\":{\"value\":\"" $4 "\"}") }
+                         END { print "]}}" }' "$R/agents" 2>/dev/null || echo '{"result":{"agents":[]}}' ;;
+  "pane report-agent") [[ ! -e "$R/reportfail" ]] || { echo '{"error":{"code":"invalid_resume_argv"}}'; exit 1; }
+                    echo '{"result":{}}' ;;
+  "pane process-info") p="$4"
+                    if [[ -e "$R/exited-$p" ]]; then echo '{"result":{"process_info":{"foreground_processes":[{"argv":["zsh"]}]}}}'
+                    else python3 -I -c 'import json, sys; print(json.dumps({"result": {"process_info": {"foreground_processes": [{"argv": open(sys.argv[1]).read().splitlines(), "cwd": sys.argv[2]}]}}}))' "$R/argv-$p" "$R/u"; fi ;;
+  "pane send-keys") [[ "$*" != *"ctrl+c ctrl+c"* ]] || touch "$R/exited-$3" ;;
+  *)                echo '{"result":{}}' ;;
+esac
+EOF
+# gh fails as gh off the network does, so no upgrade below reads the real GitHub.
+printf '#!/bin/sh\nexit 1\n' > "${STUB_BIN}/gh"
+chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh"
+
+# project <dir> — a git project at <dir>, its config empty, story a1 (env: [FAKE_SECRET]) on its board.
+project() {
+  mkdir -p "$1/.claude/swarm" "$1/docs/stories" "$1/docs/epics"
+  git -C "$1" init -q
+  : > "$1/.claude/swarm/config"
+  printf '%s\n' --- "status: ready" "kind: code" "epic: e" "env: [FAKE_SECRET]" --- "" "# a1" > "$1/docs/stories/a1.md"
+}
+PROJ="${ROOT}/p"; project "${PROJ}"
+# sw <cwd> <arg>... — swarm.sh <arg>... from <cwd>, as the lead in herdr pane w:lead runs it, with the
+# stubs first on PATH, FAKE_SECRET lead-secret (the value the story's env: passes on), naps cut short,
+# and /bin/sh as the agents' shell (it reads the env line the pane run types); XENV's NAME=value words
+# join that environment.
+sw() {
+  local d="$1"; shift
+  (cd "${d}" && env -u SWARM_PROJECT PATH="${STUB_BIN}:${PATH}" HOME="${ROOT}/home" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead \
+    FAKE_SECRET=lead-secret SWARM_AGENT_SHELL=/bin/sh SWARM_SLEEP_SCALE=0.01 ${XENV[@]+"${XENV[@]}"} bash "${SWARM}" "$@")
+}
+XENV=()
+# start <role> — `swarm.sh agent t<n> a1 $PROJ <role> ROOT/brief.md`, in a tab of its own (so its pane
+# is w:1), from PROJ, or from START_CWD with SWARM_PROJECT naming PROJ; $PROJ's config sets
+# builder_subagent_model to $SUBAGENT when set. Sets start_out (stdout and stderr) and start_rc.
+TABS=0
+start() {
+  : > "${LOG}"; rm -f "${ROOT}/n" "${ROOT}/brief-at" "${ROOT}/env-w:1"; TABS=$((TABS + 1))
+  if [[ -n "${SUBAGENT:-}" ]]; then echo "builder_subagent_model = ${SUBAGENT}" > "${PROJ}/.claude/swarm/config"; else : > "${PROJ}/.claude/swarm/config"; fi
+  start_rc=0
+  start_out="$([[ -z "${START_CWD:-}" ]] || XENV+=(SWARM_PROJECT="${PROJ}")
+    sw "${START_CWD:-${PROJ}}" agent "t${TABS}" a1 "${PROJ}" "$1" "${ROOT}/brief.md" 2>&1)" || start_rc=$?
+}
 # line <first words> — herdr's logged call, its --seq shown as N; seq_of — the report's --seq.
 line() { grep "^$1 " "${LOG}" | sed -E 's/ $//; s/--seq [0-9]+/--seq N/' || true; }
 seq_of() { sed -nE 's/^pane report-agent .*--seq ([0-9]+) .*/\1/p' "${LOG}"; }
-order() { cut -d' ' -f1,2 "${LOG}" | paste -sd'|' -; }
+# order — the calls that open a pane, start the agent, report it, send its brief and close a pane, in order.
+order() {
+  awk '/^tab create / { print "pane opened" } /^agent start / { print "agent start" } /^pane report-agent / { print "pane report-agent" }
+       /^agent prompt / { print "brief" } /^pane close / { print "pane close" }' "${LOG}" | paste -sd'|' -
+}
 sid() { line 'agent start' | sed -E 's/.* -- --session-id ([^ ]+).*/\1/'; }   # the session the start minted
+launched() { sed -n "s/^$1=//p" "${ROOT}/env-w:1" 2>/dev/null; }   # <name> — its value in the started agent's environment
+
 # want_report — the report the agent start line calls for: idle, its session id, and the wrapper,
 # then claude with its launch flags, --session-id as --resume.
 want_report() {
@@ -122,9 +148,10 @@ print(" ".join("%s=%s" % kv for kv in sorted(json.loads(a[a.index("--settings") 
 # the user's whole environment (FAKE_SECRET, the story's name, as restored-value; LEAK_TOKEN and
 # AWS_SECRET_ACCESS_KEY too), with herdr's variables for pane w:5 (HERDR_TAB_ID left empty), and a
 # claude stub on PATH that writes its argv to claude.argv and its environment to claude.env. Any
-# NAME=value arguments join that environment. REPORT, when set, is the logged report to restore from. A
-# restore that fails leaves claude.argv and claude.env missing, for the checks to find.
-mkdir -p "${ROOT}/restore-bin" "${ROOT}/home"
+# NAME=value arguments join that environment. REPORT, when set, is the logged report to restore from;
+# RESTORE_PATH, when set, goes first on PATH. A restore that fails leaves claude.argv and claude.env
+# missing, for the checks to find, and its stderr in restore.err.
+mkdir -p "${ROOT}/restore-bin"
 cat > "${ROOT}/restore-bin/claude" <<EOF
 #!/bin/sh
 printf '%s\n' "\$@" > "${ROOT}/claude.argv"; env > "${ROOT}/claude.env"; echo run >> "${ROOT}/claude.runs"
@@ -134,14 +161,14 @@ restore() {
   local cmd; cmd="${REPORT:-$(grep '^pane report-agent ' "${LOG}")}"; cmd="${cmd#* -- }"
   local args; eval "args=(${cmd})"   # the stub's own %q quoting
   rm -f "${ROOT}/claude.argv" "${ROOT}/claude.env"
-  (cd "${ROOT}" && env -i PATH="${ROOT}/restore-bin:/usr/bin:/bin" HOME="${ROOT}/home" TERM=dumb FAKE_SECRET=restored-value \
-    LEAK_TOKEN=leak AWS_SECRET_ACCESS_KEY=aws-leak SWARM_X=1 HERDR_ENV=1 HERDR_PANE_ID=w:5 HERDR_TAB_ID= "$@" "${args[@]}") || true
+  (cd "${ROOT}" && env -i PATH="${RESTORE_PATH:+${RESTORE_PATH}:}${ROOT}/restore-bin:/usr/bin:/bin" HOME="${ROOT}/home" TERM=dumb FAKE_SECRET=restored-value \
+    LEAK_TOKEN=leak AWS_SECRET_ACCESS_KEY=aws-leak SWARM_X=1 HERDR_ENV=1 HERDR_PANE_ID=w:5 HERDR_TAB_ID= "$@" "${args[@]}") 2> "${ROOT}/restore.err" || true
 }
 var() { sed -n "s/^$1=//p" "${ROOT}/claude.env"; }   # <name> — its value in the restored claude's environment
 
-# --- A builder with builder_subagent_model and a story's env: name: the report carries every launch
-# flag, once the brief is taken up.
-SUBAGENT=haiku start code FAKE_SECRET
+# --- A builder of story a1 (env: [FAKE_SECRET]) with builder_subagent_model set: the report carries
+# every launch flag, once the brief is taken up.
+SUBAGENT=haiku start code
 S1="$(sid)"
 check "a builder starts" "0" "${start_rc}"
 check "its report-agent call is idle, its session id, the wrapper and its launch line in resume form" "$(want_report)" "$(line 'pane report-agent')"
@@ -149,13 +176,16 @@ check "the report carries the model, effort, permission mode, merge guard and SW
   "yes|CLAUDE_CODE_SUBAGENT_MODEL=haiku CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 SWARM_AGENT=a1" \
   "$(has '--model opus --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) --settings' "$(line 'pane report-agent')")|$(
   settings_env "${RDIR}/${S1}.argv")"
+check "the .argv file under the resume folder is the reported command, one argument a line" \
+  "$(line 'pane report-agent' | sed 's/.* -- //')" "$(while IFS= read -r a; do printf '%q ' "${a}"; done < "${RDIR}/${S1}.argv" | sed 's/ $//')"
 check "the resume command is reported as soon as herdr has started the agent, before the brief" "pane opened|agent start|pane report-agent|brief" "$(order)"
 check "the report's --seq is from before the brief was sent, so the hooks' later reports win" "yes" \
   "$( (($(seq_of) > 0 && $(seq_of) <= $(cat "${ROOT}/brief-at"))) && echo yes || echo "no: $(seq_of) vs $(cat "${ROOT}/brief-at")")"
-check "SWARM_RESUME reaches the agent through clean_env, exported, never on a command line" "${RDIR}/${S1}.argv|0" \
-  "$(cat "${ROOT}/launch-resume")|$(grep -c SWARM_RESUME "${LOG}" || true)"
+check "SWARM_RESUME reaches the agent through its launch environment, never on a command line" "${RDIR}/${S1}.argv|0" \
+  "$(launched SWARM_RESUME)|$(grep -c SWARM_RESUME "${LOG}" || true)"
 cp "${RDIR}/${S1}.argv" "${ROOT}/a1.argv"   # the builder's resume command, for the hooks below
 R1="$(grep '^pane report-agent ' "${LOG}")"   # its report, to restore it again below
+BRIEF1="$(cat "${ROOT}/brief-at")"   # when its brief went, for the hooks' --seq below
 
 # --- The builder restored: claude with its flags, in the allowlist alone, and no value written down.
 # A .zshrc planted in its ZDOTDIR since an earlier restore is gone: the wrapper makes it afresh.
@@ -163,14 +193,14 @@ ZD="${RDIR}/${S1}.zdotdir"; mkdir -p "${ZD}"; echo "touch '${ROOT}/zshrc-ran'" >
 restore SWARM_GH_VIA="swarm.sh conduct"   # a via the restored pane holds, which the agent must not keep
 check "restored, the wrapper starts claude with --resume and every launch flag" "$(tail -n +5 "${ROOT}/a1.argv")" "$(cat "${ROOT}/claude.argv")"
 check "restored, the agent keeps the allowlist and its story's name, with the restored pane's values" \
-  "${ROOT}/home|restored-value|1|w:5|${ROOT}/p|${RDIR}/${S1}.argv|/bin/zsh|${RDIR}/${S1}.zdotdir" \
+  "${ROOT}/home|restored-value|1|w:5|${PROJ}|${RDIR}/${S1}.argv|/bin/sh|${RDIR}/${S1}.zdotdir" \
   "$(var HOME)|$(var FAKE_SECRET)|$(var SWARM_X)|$(var HERDR_PANE_ID)|$(var SWARM_PROJECT)|$(var SWARM_RESUME)|$(var SHELL)|$(var ZDOTDIR)"
 check "restored, gh-shim is first on its PATH and logs its gh calls under its name, with no via" "${REPO}/bin/gh-shim:${ROOT}/restore-bin|a1|" \
   "$(var PATH | cut -d: -f1,2)|$(var SWARM_GH_CALLER)|$(var SWARM_GH_VIA)"
 # A pane with no PATH at all: the shim's folder alone, no empty entry (which would mean the cwd).
 check "restored from a pane with no PATH, its PATH is the shim's folder, with no empty entry" "${REPO}/bin/gh-shim" \
-  "$(cd "${ROOT}" && env -i HOME="${ROOT}/home" /usr/bin/python3 -I "${RDIR}/${S1}.py" /usr/bin/env | sed -n 's/^PATH=//p')"
-check "restored, its ZDOTDIR is made afresh at 0700 with clean_env's two files, the planted .zshrc gone" \
+  "$(cd "${ROOT}" && env -i HOME="${ROOT}/home" "$(command -v python3)" -I "${RDIR}/${S1}.py" /usr/bin/env | sed -n 's/^PATH=//p')"
+check "restored, its ZDOTDIR is made afresh at 0700 with its two files, the planted .zshrc gone" \
   "${S1}.zdotdir|.zprofile .zshenv|__swarm_path=\"\${PATH}\"|[[ -z \"\${__swarm_path}\" ]] || export PATH=\"\${__swarm_path}\"" \
   "$(find "${RDIR}" -name "${S1}.zdotdir" -type d -perm 700 -exec basename {} \;)|$(cd "${ZD}" && find . -type f | sed 's|^\./||' | sort | paste -sd' ' -)|$(
   cat "${ZD}/.zshenv")|$(cat "${ZD}/.zprofile")"
@@ -189,24 +219,49 @@ check "restored, an exported function and a BASH_ENV in the pane never run and n
   "$([[ -s "${ROOT}/claude.argv" ]] && echo ran)|$(grep -E '^(BASH_FUNC_|BASH_ENV=|LEAK_TOKEN=)' "${ROOT}/claude.env" || true)|$(
   [[ -e "${ROOT}/bash-env-ran" ]] && echo yes || echo no)"
 
-# --- A start refused because the name's holder still works: no resume file written or changed.
+# --- A ZDOTDIR that is no folder of this user's stops the restore before claude starts: a link to a
+# folder in its place, and a folder the wrapper reads as another user's. For the second, a python3
+# first on the restoring pane's PATH runs the wrapper with os.getuid one past the real uid, the one
+# way to make a folder this user does not own without root.
+mkdir -p "${ROOT}/elsewhere" "${ROOT}/uid-bin"; rm -rf "${ZD}"; ln -s "${ROOT}/elsewhere" "${ZD}"
+restore
+check "a link in the ZDOTDIR's place stops the restore, saying so, and claude never starts" "no|yes" \
+  "$([[ -e "${ROOT}/claude.argv" ]] && echo yes || echo no)|$(has "${ZD} is not a folder of this user's, so the agent is not restored" "$(cat "${ROOT}/restore.err")")"
+rm -f "${ZD}"
+cat > "${ROOT}/uid-bin/python3" <<EOF
+#!/bin/sh
+exec $(command -v python3) -I -c 'import os, runpy, sys; u = os.getuid() + 1; os.getuid = lambda: u; sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name="__main__")' "\$@"
+EOF
+chmod +x "${ROOT}/uid-bin/python3"
+RESTORE_PATH="${ROOT}/uid-bin" restore
+check "a ZDOTDIR owned by another user stops the restore, saying so, and claude never starts" "no|yes" \
+  "$([[ -e "${ROOT}/claude.argv" ]] && echo yes || echo no)|$(has "${ZD} is not a folder of this user's, so the agent is not restored" "$(cat "${ROOT}/restore.err")")"
+restore
+check "the same restore as this user starts claude" "yes" "$([[ -s "${ROOT}/claude.argv" ]] && echo yes || echo no)"
+
+# --- A start refused because the name's holder still works (a1 in pane w:9, which a tab record of
+# this project names, its session S1 busy): no resume file written or changed.
 before="$(cd "${RDIR}" && find . -type f | sort | xargs cat)"; n="$(find "${RDIR}" -type f | wc -l)"
-touch "${ROOT}/namefail"; POLICY="claude sonnet high" start code; rm -f "${ROOT}/namefail"
-check "a start refused for a busy name writes no resume file and leaves the live agent's as they were" "1|${n}|same" \
-  "${start_rc}|$(find "${RDIR}" -type f | wc -l)|$([[ "$(cd "${RDIR}" && find . -type f | sort | xargs cat)" == "${before}" ]] && echo same || echo changed)"
+echo "w:9 a1" > "${PROJ}/.swarm/state/busy"; echo "a1 w:9 working" > "${ROOT}/agents"
+echo "[{\"sessionId\":\"${S1}\",\"status\":\"busy\"}]" > "${ROOT}/busy.json"
+XENV=(CLAUDE_STUB_AGENTS="${ROOT}/busy.json"); start code; XENV=(); rm -f "${ROOT}/agents" "${PROJ}/.swarm/state/busy"
+check "a start refused for a busy name writes no resume file and leaves the live agent's as they were" "1|yes|${n}|same|" \
+  "${start_rc}|$(has "swarm: a1: an agent with this name is still working" "${start_out}")|$(find "${RDIR}" -type f | wc -l)|$(
+  [[ "$(cd "${RDIR}" && find . -type f | sort | xargs cat)" == "${before}" ]] && echo same || echo changed)|$(order)"
 
 # --- A project path with ", \ and ': the start goes ahead, --settings is still JSON, and the path is
 # in no resume argument, only in the wrapper.
-mkdir -p "${ROOT}/home"
-PROJ="${ROOT}/p\"q\\r's" start code
+P1="${PROJ}"; PROJ="${ROOT}/p\"q\\r's"; project "${PROJ}"
+start code
 S2="$(sid)"
 check "a project path with \", \\ and ' starts as any other" "0" "${start_rc}"
 check "its --settings is JSON a real encoder wrote" "SWARM_AGENT=a1" "$(settings_env "${RDIR}/${S2}.argv")"
 check "its resume command holds no project path" "0" "$(grep -cF "${ROOT}/p\"q" "${RDIR}/${S2}.argv" || true)"
 restore
-check "restored, it is in its project, with that path" "${ROOT}/p\"q\\r's|${RDIR}/${S2}.zdotdir" "$(var SWARM_PROJECT)|$(var ZDOTDIR)"
+check "restored, it is in its project, with that path" "${PROJ}|${RDIR}/${S2}.zdotdir" "$(var SWARM_PROJECT)|$(var ZDOTDIR)"
+PROJ="${P1}"
 
-# --- Two sessions of one name (a retired a1-done and the live a1): restoring the old one leaves the
+# --- Two sessions of one name (an older a1 and the live a1): restoring the old one leaves the
 # live one's ZDOTDIR alone. And four restores of one session at once all start claude.
 start code; R3="$(grep '^pane report-agent ' "${LOG}")"; S3="$(sid)"
 REPORT="${R3}" restore; Z3="$(var ZDOTDIR)"; if [[ -d "${Z3}" ]]; then echo "live" > "${Z3}/.zcompdump"; fi
@@ -231,48 +286,79 @@ check "a start whose brief is not taken up fails, and its pane still has its gua
   "1|pane opened|agent start|pane report-agent|brief|$(want_report)" "${start_rc}|$(order)|$(line 'pane report-agent')"
 
 # --- The fallback reviewer: its extra denied tools are in the report too.
-POLICY="claude sonnet high" start review-fallback
-check "the fallback reviewer's report-agent call is its launch line in resume form" "$(want_report)" "$(line 'pane report-agent')"
-check "its report denies the file tools, commit and push" "yes" \
-  "$(has '--disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings' "$(line 'pane report-agent')")"
+start review-fallback
+check "the fallback reviewer's report-agent call is its launch line in resume form" "0|$(want_report)" "${start_rc}|$(line 'pane report-agent')"
+check "its report runs it on sonnet, and denies the file tools, commit and push" "yes" \
+  "$(has '--model sonnet --effort high --permission-mode auto --disallowedTools Bash\(gh\ pr\ merge:\*\) Edit Write NotebookEdit Bash\(git\ commit:\*\) Bash\(git\ push:\*\) --settings' "$(line 'pane report-agent')")"
 
 # --- A codex agent: herdr resumes nothing of it, so nothing is reported, and it has no SWARM_RESUME.
-POLICY="codex default high" start codex
+XENV=(CODEX_HOME="${ROOT}/codex"); start codex; XENV=()
 check "a codex agent starts, with no report-agent call and no SWARM_RESUME" "0|pane opened|agent start|brief|" \
-  "${start_rc}|$(order)|$(cat "${ROOT}/launch-resume")"
+  "${start_rc}|$(order)|$(launched SWARM_RESUME)"
 
 # --- herdr too old to keep a resume command, or naming no version: refused before any pane opens.
-HERDR_VERSION=0.9.1 start code
+XENV=(HERDR_VERSION=0.9.1); start code; XENV=()
 check "a herdr older than 0.9.2 fails the start, saying so, before a pane opens" "1|yes|" \
   "${start_rc}|$(has "swarm: swarm.sh needs herdr 0.9.2 or later, or a restart brings agents back without their guards, and herdr --version says 'herdr 0.9.1'." "${start_out}")|$(order)"
-HERDR_VERSION=unknown start code
+XENV=(HERDR_VERSION=unknown); start code; XENV=()
 check "a herdr that names no version fails the start too" "1|yes|" "${start_rc}|$(has "herdr --version says 'herdr unknown'" "${start_out}")|$(order)"
 
 # --- A policy read that fails: refused before any pane opens, never a start with no model.
-POLICY_FAIL=1 start code
+start no-such-role
 check "a policy read that fails fails the start, saying so, before a pane opens" "1|yes|" \
-  "${start_rc}|$(has "a1: swarm.sh policy code gave no model and effort (see above); nothing was started" "${start_out}")|$(order)"
+  "${start_rc}|$(has "a1: swarm.sh policy no-such-role gave no model and effort (see above); nothing was started" "${start_out}")|$(order)"
 
-# --- claude's version must lead its --version output: a warning that names another version first is
-# no version, and herdr's own name before its version is allowed.
-check "a --version whose first line is a warning naming a newer version does not pass for the version" "refused|ok|ok|refused" \
-  "$(started version $'(node:42) DeprecationWarning: x 9.9.9 is deprecated\n2.1.100 (Claude Code)' 2.1.145)|$(
-  started version '2.1.300 (Claude Code)' 2.1.145)|$(started version-herdr 'herdr 0.9.5' 0.9.2)|$(started version-herdr 'herdr 0.9.1' 0.9.2)"
+# --- claude's version must lead its --version output: a warning that names a newer version first is
+# no version. The oldest version swarm.sh takes is itself taken.
+XENV=(CLAUDE_STUB_VERSION=$'(node:42) DeprecationWarning: x 9.9.9 is deprecated\n2.1.300 (Claude Code)'); start code; XENV=()
+check "a --version whose first line is a warning naming a newer version does not pass for the version" "1|yes|" \
+  "${start_rc}|$(has "claude --version says '(node:42) DeprecationWarning: x 9.9.9 is deprecated'" "${start_out}")|$(order)"
+XENV=(CLAUDE_STUB_VERSION='2.1.145 (Claude Code)'); start code; XENV=()
+check "a --version that leads with the oldest version swarm.sh takes (2.1.145) passes" "0" "${start_rc}"
 
-# --- A resume command herdr would refuse: refused before any pane opens, naming why.
+# --- A resume command herdr would refuse: refused before any pane opens, naming why. The Claude config
+# folder (the restore wrapper's) is the part of it a start takes from outside.
 REFUSE="swarm: a1: herdr would refuse the command that resumes the agent after a restart:"
-POLICY="claude o'pus high" start code
-check "a flag with an apostrophe fails the start, naming it, before a pane opens" "1|yes|" \
-  "${start_rc}|$(has "${REFUSE} --model o'pus has an apostrophe" "${start_out}")|$(order)"
-POLICY=$'claude op\rus high' start code
-check "a flag with a control character fails the start, naming it, before a pane opens" "1|yes|" \
-  "${start_rc}|$(has "${REFUSE} --model has a control character" "${start_out}")|$(order)"
-POLICY="claude $(printf 'm%.0s' $(seq 9000)) high" start code
-check "a resume command over 8 KiB fails the start before a pane opens" "1|yes|" "${start_rc}|$(has "bytes, more than 8 KiB" "${start_out}")|$(order)"
-check "more than 64 arguments are refused, and 64 pass" "65 arguments, more than 64|passes" "$(started refusal 65)|$(started refusal 64)"
-A4K="$(printf 'a%.0s' $(seq 4096))"
-check "8 KiB counts the command joined: 4096 + 4096 bytes and a separator is refused, 4096 + 4095 passes" \
-  "8193 bytes, more than 8 KiB|passes" "$(started refusal-args "${A4K}" "${A4K}")|$(started refusal-args "${A4K}" "${A4K%a}")"
+XENV=(CLAUDE_CONFIG_DIR="${ROOT}/it's"); start code; XENV=()
+check "an argument with an apostrophe fails the start, naming it, before a pane opens" "1|yes|yes|" \
+  "${start_rc}|$(has "${REFUSE} python3 ${ROOT}/it's/swarm-dev/resume/" "${start_out}")|$(has ".py has an apostrophe" "${start_out}")|$(order)"
+XENV=(CLAUDE_CONFIG_DIR="${ROOT}/cr"$'\r'"dir"); start code; XENV=()
+check "an argument with a control character fails the start, naming it, before a pane opens" "1|yes|" \
+  "${start_rc}|$(has "${REFUSE} python3 has a control character" "${start_out}")|$(order)"
+
+# --- swarm.sh upgrade gives a running Claude agent the same resume command, with the flags its claude
+# runs with (herdr pane process-info), so its own count and size limits are reached from outside: in
+# project U, builder u1 (story u1, on 0.21.0) is idle in pane w:u, session su. A resume command herdr
+# would refuse leaves u1 on its version before any key is sent.
+U="${ROOT}/u"; project "${U}"; mkdir -p "${U}/.swarm/state" "${U}/.swarm/versions"
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' 2026-10-20 code u1 claude sonnet high su > "${U}/.swarm/agents.tsv"
+echo "w:u u1" > "${U}/.swarm/state/t"
+printf '%s\n' --- "status: building" "kind: code" --- "" "# u1" > "${U}/docs/stories/u1.md"
+echo '[{"sessionId":"su","status":"idle"}]' > "${ROOT}/claude-agents.json"
+# upgrade_with <flag>... — swarm.sh upgrade --foreground in U, u1's claude running with --session-id su
+# and <flag>...; sets up_rc, up_out and keys (yes when a key was sent to u1's pane).
+upgrade_with() {
+  printf '%s\n' claude --session-id su "$@" > "${ROOT}/argv-w:u"; rm -f "${ROOT}/exited-w:u"
+  echo 0.21.0 > "${U}/.swarm/versions/u1"; echo "u1 w:u idle su" > "${ROOT}/agents"; : > "${LOG}"
+  up_rc=0; up_out="$(XENV=(CLAUDE_STUB_AGENTS="${ROOT}/claude-agents.json" SWARM_UPGRADE_GRACE_MS=200 SWARM_UPGRADE_WAIT_MS=20000)
+    sw "${U}" upgrade --foreground 2>&1)" || up_rc=$?
+  rm -f "${ROOT}/agents"; if grep -q '^pane send-keys w:u ' "${LOG}"; then keys=yes; else keys=no; fi
+}
+UREFUSE="u1: left on 0.21.0: herdr would refuse its resume command"
+# shellcheck disable=SC2046 # one flag per number
+upgrade_with $(seq 59)
+check "a resume command of 65 arguments is refused before any key is sent" "1|yes|no" "${up_rc}|$(has "${UREFUSE} (65 arguments, more than 64)" "${up_out}")|${keys}"
+# shellcheck disable=SC2046 # one flag per number
+upgrade_with $(seq 58)
+check "one of 64 arguments is taken: the agent is moved" "0|yes|yes" "${up_rc}|$(has "u1: 0.21.0 -> " "${up_out}")|${keys}"
+# 8 KiB counts the command joined, a separator between arguments: two flags that bring it to 8193 bytes
+# are refused, and one byte less is taken.
+base="$(printf '%s' "python3 -I ${RDIR}/su.py claude --resume su " | LC_ALL=C wc -c | tr -d ' ')"
+A="$(printf 'a%.0s' $(seq 4000))"; B="$(printf 'b%.0s' $(seq $((8193 - base - 4000 - 1))))"
+upgrade_with "${A}" "${B}"
+check "a resume command of 8193 bytes joined is refused before any key is sent" "1|yes|no" "${up_rc}|$(has "${UREFUSE} (8193 bytes, more than 8 KiB)" "${up_out}")|${keys}"
+upgrade_with "${A}" "${B%b}"
+check "one of 8192 bytes is taken: the agent is moved" "0|yes|yes" "${up_rc}|$(has "u1: 0.21.0 -> " "${up_out}")|${keys}"
 
 # --- herdr refuses the report, before the brief: the agent has done nothing, so its pane is closed
 # and the start fails.
@@ -343,7 +429,7 @@ hook PostToolUse Bash '{"hook_event_name":"PostToolUse","session_id":"@S1@","too
 check "PostToolUse reports working, so an answered permission prompt no longer reads as blocked" "$(as working "${S1}")||0" "${got}"
 seq2="$(sed -nE 's/.*--seq ([0-9]+).*/\1/p' <<< "${raw}")"
 check "each report's --seq is later than start_agent's and than the one before" "yes" \
-  "$( ((seq1 > $(cat "${ROOT}/brief-at") && seq2 > seq1)) && echo yes || echo "no: $(cat "${ROOT}/brief-at") ${seq1} ${seq2}")"
+  "$( ((seq1 > BRIEF1 && seq2 > seq1)) && echo yes || echo "no: ${BRIEF1} ${seq1} ${seq2}")"
 hook PostToolUse mcp__x__run '{"hook_event_name":"PostToolUse","session_id":"@S1@","tool_name":"mcp__x__run","tool_input":{"session_id":"t-in"},"tool_response":{"session_id":"t-out"}}'
 check "the session is the input's own, never a session_id in a tool's input or response" "$(as working "${S1}")||0" "${got}"
 hook Stop "" '{"hook_event_name":"Stop","session_id":"@S1@"}'
