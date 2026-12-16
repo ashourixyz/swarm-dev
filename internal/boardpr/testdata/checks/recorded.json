@@ -1,0 +1,293 @@
+{
+ "recorded": "bash 3.2.57(1)-release's board_changes and board_pr open from bin/swarm.sh, over TestChecksRecord's fixtures",
+ "runs": [
+  {
+   "name": "a commit",
+   "changes": "M\tboard/stories/a.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "an uncommitted edit",
+   "changes": "M\tboard/stories/a.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a new file",
+   "changes": "A\tboard/stories/b.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a file moved with mv and not added",
+   "changes": "R100\tboard/stories/a.md\tboard/stories/c.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a copy",
+   "changes": "A\tboard/stories/d.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a file force-added past .gitignore",
+   "changes": "A\tboard/stories/x.tmp",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a file rewritten to the same size within the second it was checked out",
+   "changes": "M\tboard/stories/a.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a quoted path",
+   "changes": "A\t\"board/stories/a\\\"b.md\"",
+   "pass": false,
+   "stderr": "swarm: board-pr: \"board/stories/a\\\"b.md\" has a quote, backslash, tab or newline in its name; rename it\n",
+   "die": "board-pr: \"board/stories/a\\\"b.md\" has a quote, backslash, tab or newline in its name; rename it",
+   "split": ""
+  },
+  {
+   "name": "an outside path before a quoted one",
+   "changes": "A\ta.txt\nA\t\"board/stories/a\\\"b.md\"",
+   "pass": false,
+   "stderr": "swarm: board-pr: a.txt is outside board/\n",
+   "die": "board-pr: a.txt is outside board/",
+   "split": ""
+  },
+  {
+   "name": "a path outside a board in docs/",
+   "changes": "A\tsrc/x.go",
+   "pass": false,
+   "stderr": "swarm: board-pr: src/x.go is outside docs/\n",
+   "die": "board-pr: src/x.go is outside docs/",
+   "split": ""
+  },
+  {
+   "name": "docs/notes.md under board_dir = docs",
+   "changes": "A\tdocs/notes.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a root board's Board.base.py",
+   "changes": "A\tBoard.base.py",
+   "pass": false,
+   "stderr": "swarm: board-pr: Board.base.py is outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)\n",
+   "die": "board-pr: Board.base.py is outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)",
+   "split": ""
+  },
+  {
+   "name": "a root board's story",
+   "changes": "A\tstories/b.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "nothing changed",
+   "changes": "",
+   "pass": false,
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs changes nothing\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs changes nothing",
+   "split": ""
+  },
+  {
+   "name": "an unticketed epic",
+   "changes": "M\tboard/epics/e.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: e goes active with no ticket (agreed: within the last 7 days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on); commit it as status: draft first, then run /swarm-dev:epic e\n",
+   "die": "board-pr: e goes active with no ticket (agreed: within the last 7 days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on); commit it as status: draft first, then run /swarm-dev:epic e",
+   "split": ""
+  },
+  {
+   "name": "a ticket read that fails",
+   "changes": "A\tboard/epics/e.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: cannot read board/epics/e.md at the head\n",
+   "die": "board-pr: cannot read board/epics/e.md at the head",
+   "split": ""
+  },
+  {
+   "name": "a stage-gated epic",
+   "changes": "M\tboard/epics/e.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: e goes active at stage v9.0.0, above what main allows (no v\u003cx.y.z\u003e tag found, below v8.0.0, and no v9.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic e again once v8.0.0 is tagged\n",
+   "die": "board-pr: e goes active at stage v9.0.0, above what main allows (no v\u003cx.y.z\u003e tag found, below v8.0.0, and no v9.0.0 epic active there); commit it as status: draft, then run /swarm-dev:epic e again once v8.0.0 is tagged",
+   "split": ""
+  },
+  {
+   "name": "a stage read that fails",
+   "changes": "A\tboard/epics/e.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: cannot read board/epics/e.md at the head\n",
+   "die": "board-pr: cannot read board/epics/e.md at the head",
+   "split": ""
+  },
+  {
+   "name": "a split with no critic file",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first",
+   "split": ""
+  },
+  {
+   "name": "a findings that is not a list",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first",
+   "split": ""
+  },
+  {
+   "name": "an older critic file",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again",
+   "split": ""
+  },
+  {
+   "name": "a critic with .git's exact mtime",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again",
+   "split": ""
+  },
+  {
+   "name": "a critic later in the same second",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again",
+   "split": ""
+  },
+  {
+   "name": "a critic a second later",
+   "changes": "M\tboard/epics/big.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": "\u003croot\u003e/project/.swarm/big"
+  },
+  {
+   "name": "a split status with a NUL in it",
+   "changes": "M\tboard/epics/big.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first\n",
+   "die": "board-pr: big is split, but .swarm/big/split-critic.json holds no {findings:[...]}; start the split critic first",
+   "split": ""
+  },
+  {
+   "name": "a base split status with a NUL in it",
+   "changes": "M\tboard/epics/big.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "an epic already split at the base",
+   "changes": "M\tboard/epics/big.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a new fix-main story",
+   "changes": "A\tboard/stories/fix-main-abc1234.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: fix-main-abc1234 starts with fix-main-, which swarm.sh keeps for its own fix-main-\u003cshort sha\u003e stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug\n",
+   "die": "board-pr: fix-main-abc1234 starts with fix-main-, which swarm.sh keeps for its own fix-main-\u003cshort sha\u003e stories: git ignores the board's stories/fix-main-*.md, so git add skips it; give the story another slug",
+   "split": ""
+  },
+  {
+   "name": "a fix-main story the base has",
+   "changes": "M\tboard/stories/a.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a story naming two repos",
+   "changes": "A\tboard/stories/s.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: s names project and other in its repo: and touches, but a story builds in one repo and its review agent reviews only that repo's PR; split it into one story per repo, each with its own repo: line\n",
+   "die": "board-pr: s names project and other in its repo: and touches, but a story builds in one repo and its review agent reviews only that repo's PR; split it into one story per repo, each with its own repo: line",
+   "split": ""
+  },
+  {
+   "name": "a plan writing over another plan's story",
+   "changes": "M\tboard/stories/s.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file\n",
+   "die": "board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file",
+   "split": ""
+  },
+  {
+   "name": "a plan folding in another plan's story",
+   "changes": "M\tboard/stories/s.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  },
+  {
+   "name": "a fold line with a comma after the slug",
+   "changes": "M\tboard/stories/s.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file\n",
+   "die": "board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file",
+   "split": ""
+  },
+  {
+   "name": "a plan writing over a story with no epic",
+   "changes": "M\tboard/stories/s.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: this plan changes s, a story with no epic: on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file\n",
+   "die": "board-pr: this plan changes s, a story with no epic: on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file",
+   "split": ""
+  },
+  {
+   "name": "an HLD's plan writing over a story",
+   "changes": "M\tboard/stories/s.md",
+   "pass": false,
+   "stderr": "swarm: board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file\n",
+   "die": "board-pr: this plan changes s, epic tidy's story on origin/main; give the plan's story another slug, or, to fold s in on purpose, name it under the plan's contradictions and put the line \"Folds in: s\" in the body file",
+   "split": ""
+  },
+  {
+   "name": "a plan writing over its own epic's story",
+   "changes": "M\tboard/stories/s.md",
+   "pass": true,
+   "stderr": "",
+   "die": "",
+   "split": ""
+  }
+ ]
+}
