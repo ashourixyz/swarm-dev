@@ -253,12 +253,12 @@ func allMatch(paths, pats []string) (bool, error) {
 	return true, nil
 }
 
-// onBoard reports whether path p is on the board's paths, board being merge.sh's board_paths, one
+// OnBoard reports whether path p is on the board's paths, board being merge.sh's board_paths, one
 // entry each, as the Python ci_gate's on_board has them. An entry ending in / is a folder; one whose last
 // part holds a * is a glob, whose last * is any run of characters, slashes too, with its text either
 // side taken as it is, so a board folder named with a * stays literal; any other entry is a file.
 // So Board.base is not Board.base.py, and retros/*.md takes retros/v1.0.0.md, not retros/x.sh.
-func onBoard(p string, board []string) bool {
+func OnBoard(p string, board []string) bool {
 	for _, b := range board {
 		if onEntry(p, b) {
 			return true
@@ -267,7 +267,7 @@ func onBoard(p string, board []string) bool {
 	return false
 }
 
-// onEntry reports whether path p is on the one board entry b, as onBoard reads it.
+// onEntry reports whether path p is on the one board entry b, as OnBoard reads it.
 func onEntry(p, b string) bool {
 	if strings.HasSuffix(b, "/") {
 		return strings.HasPrefix(p, b)

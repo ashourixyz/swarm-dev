@@ -365,14 +365,14 @@ func (w *requeueWait) untouched(ctx context.Context, files []string) (string, er
 }
 
 // requeueBoardOnly reports whether the PR's files are all on the board: each on board's paths, as
-// onBoard reads them, and none a README.md, which a test may check. With no file or no board it is
+// OnBoard reads them, and none a README.md, which a test may check. With no file or no board it is
 // false.
 func requeueBoardOnly(files, board []string) bool {
 	if len(files) == 0 || len(board) == 0 {
 		return false
 	}
 	return !slices.ContainsFunc(files, func(f string) bool {
-		return f[strings.LastIndexByte(f, '/')+1:] == behindReadme || !onBoard(f, board)
+		return f[strings.LastIndexByte(f, '/')+1:] == behindReadme || !OnBoard(f, board)
 	})
 }
 

@@ -165,7 +165,7 @@ func TestCovers(t *testing.T) {
 	}
 }
 
-// TestOnBoard holds onBoard to the Python ci_gate's on_board on tests/merge_base_moved_test.sh's paths, over
+// TestOnBoard holds OnBoard to the Python ci_gate's on_board on tests/merge_base_moved_test.sh's paths, over
 // board_paths for a board at the root and for one in a folder named notes*.
 func TestOnBoard(t *testing.T) {
 	root := []string{"stories/", "epics/", "hld/", "Board.base", ".obsidian/", "retros/*.md"}
@@ -188,8 +188,8 @@ func TestOnBoard(t *testing.T) {
 		{notes, "notes*/retros/x.sh", false},
 	}
 	for _, c := range cases {
-		if got := onBoard(c.p, c.board); got != c.want {
-			t.Errorf("onBoard(%q, %q) = %v; want %v", c.p, c.board[0], got, c.want)
+		if got := OnBoard(c.p, c.board); got != c.want {
+			t.Errorf("OnBoard(%q, %q) = %v; want %v", c.p, c.board[0], got, c.want)
 		}
 	}
 }

@@ -93,7 +93,7 @@ func behindMode(d Deps, repo string, args []string) (int, error) {
 
 // behind is the Python ci_gate's behind: the commits base has that sha lacks, and each path they change that
 // is off the board (a renamed file's old path too), from compare sha...base. Its ahead_by counts them,
-// as an Int or a bool, which Python's isinstance takes as an int. A path is on the board as onBoard
+// as an Int or a bool, which Python's isinstance takes as an int. A path is on the board as OnBoard
 // has it, but a README.md there is off it. A gh Err that transient matches in gh's own words is read
 // again, readTries reads in all, c.wait seconds apart; any other error fails at once. A list of
 // compareFiles or more may be cut short, and commits with no file listed may be a list GitHub left
@@ -180,7 +180,7 @@ func behindOff(paths []any, board []string) ([]string, error) {
 		if !ok {
 			return nil, fmt.Errorf("'%s' object has no attribute 'rsplit'", pyTypeName(v))
 		}
-		if p[strings.LastIndexByte(p, '/')+1:] == behindReadme || !onBoard(p, board) {
+		if p[strings.LastIndexByte(p, '/')+1:] == behindReadme || !OnBoard(p, board) {
 			off = append(off, p)
 		}
 	}
