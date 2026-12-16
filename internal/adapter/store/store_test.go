@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -991,5 +992,138 @@ func TestMkdirTempMakesANewFolderEachCall(t *testing.T) {
 	}
 	if _, err := (Files{}).MkdirTemp(filepath.Join(dir, "missing"), "handover.*"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("MkdirTemp in a missing folder = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
+
+// If WriteFilePerm ignored perm, init's hook would not be runnable and a copy would not get its
+// template's mode; if it set perm exactly, as Chmod does, a copy would differ from cp's under a umask
+// of 002: this goes red.
+func TestWriteFilePermMakesANewFileWithPermLessTheUmask(t *testing.T) {
+	privateUmask(t, privateFixtureMask)
+	rows := []struct {
+		mask       int
+		perm, want fs.FileMode
+	}{
+		{0o022, 0o644, 0o644},
+		{0o022, 0o777, 0o755},
+		{0o002, 0o644, 0o644},
+		{0o002, 0o777, 0o775},
+	}
+	for _, row := range rows {
+		syscall.Umask(row.mask)
+		path := filepath.Join(t.TempDir(), "copy")
+		if err := (Files{}).WriteFilePerm(path, []byte("new\n"), row.perm); err != nil {
+			t.Fatalf("WriteFilePerm(%s, %v) under umask %03o = %v, want nil", path, row.perm, row.mask, err)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != "new\n" {
+			t.Errorf("after WriteFilePerm, %s holds %q, %v; want %q", path, got, err, "new\n")
+		}
+		if mode := privatePerm(t, path); mode != row.want {
+			t.Errorf("WriteFilePerm(%s, %v) under umask %03o made %v, want %v", path, row.perm, row.mask, mode, row.want)
+		}
+	}
+}
+
+// If WriteFilePerm appended to a file already there, or gave it perm, init's rewrite of a hook or a
+// copy would keep stale bytes or change a mode the user set: this goes red.
+func TestWriteFilePermTruncatesAFileAndKeepsItsMode(t *testing.T) {
+	privateUmask(t, privateFixtureMask)
+	path := filepath.Join(t.TempDir(), "hook")
+	if err := os.WriteFile(path, []byte("an older and longer text\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Files{}).WriteFilePerm(path, []byte("new\n"), 0o777); err != nil {
+		t.Fatalf("WriteFilePerm over %s = %v, want nil", path, err)
+	}
+	if got, err := os.ReadFile(path); err != nil || string(got) != "new\n" {
+		t.Errorf("after WriteFilePerm, %s holds %q, %v; want %q", path, got, err, "new\n")
+	}
+	if mode := privatePerm(t, path); mode != 0o600 {
+		t.Errorf("WriteFilePerm over a 0600 file left %v, want 0600", mode)
+	}
+	if err := (Files{}).WriteFilePerm(filepath.Join(t.TempDir(), "missing", "f"), nil, 0o644); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("WriteFilePerm in a missing folder = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
+
+// storeTestMakeBound is the bound a stub make runs under: long enough for sh to start and write its
+// pids on a loaded machine, and short enough that a stub that sleeps is cut well before its own end.
+const storeTestMakeBound = 2 * time.Second
+
+// If HasMakeTarget ran another target, or read make's failure as a yes, init would not say a Makefile
+// lacks its check target, which CI's make check needs: this goes red. It runs the real make.
+func TestHasMakeTargetIsTrueOnlyForAMakefileWithTheTarget(t *testing.T) {
+	rows := []struct {
+		name, makefile string
+		want           bool
+	}{
+		{"a Makefile with check", "check:\n\t@echo checked\n", true},
+		{"a Makefile without check", "test:\n\t@echo tested\n", false},
+		{"no Makefile", "", false},
+	}
+	for _, row := range rows {
+		dir := t.TempDir()
+		if row.makefile != "" {
+			if err := os.WriteFile(filepath.Join(dir, "Makefile"), []byte(row.makefile), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := (Files{}).HasMakeTarget(dir, "check", storeTestMakeBound); got != row.want {
+			t.Errorf("HasMakeTarget for %s = %v, want %v", row.name, got, row.want)
+		}
+	}
+	if (Files{}).HasMakeTarget(filepath.Join(t.TempDir(), "missing"), "check", storeTestMakeBound) {
+		t.Error("HasMakeTarget in a missing folder = true, want false")
+	}
+}
+
+// storeTestGone reports whether no process answers kill(pid, 0), waiting up to a few seconds for a
+// killed process to be reaped. A negative pid names a process group.
+func storeTestGone(pid int) bool {
+	for range 50 {
+		if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+			return true
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return false
+}
+
+// If HasMakeTarget waited for a make that never ends, init would hang with it; if it killed make
+// alone, a program make started would outlive init, as within never lets it: this goes red.
+func TestHasMakeTargetKillsMakesWholeGroupAtTheBound(t *testing.T) {
+	stub := t.TempDir()
+	makePid, childPid := filepath.Join(stub, "make.pid"), filepath.Join(stub, "child.pid")
+	script := "#!/bin/sh\necho $$ > '" + makePid + "'\nsleep 30 &\necho $! > '" + childPid + "'\nexec sleep 30\n"
+	if err := os.WriteFile(filepath.Join(stub, "make"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+	start := time.Now()
+	got := (Files{}).HasMakeTarget(t.TempDir(), "check", storeTestMakeBound)
+	took := time.Since(start)
+	if got || took > storeTestMakeBound+time.Second {
+		t.Errorf("HasMakeTarget with a make that sleeps = %v after %v, want false within %v", got, took, storeTestMakeBound+time.Second)
+	}
+	pids := map[string]int{}
+	for name, path := range map[string]string{"make": makePid, "child": childPid} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("the stub make wrote no %s pid: %v", name, err)
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+		if err != nil || pid <= 0 {
+			t.Fatalf("the stub make's %s pid is %q", name, data)
+		}
+		pids[name] = pid
+	}
+	if !storeTestGone(pids["child"]) {
+		t.Errorf("make's child %d still runs after HasMakeTarget returned, want it killed with make", pids["child"])
+		_ = syscall.Kill(pids["child"], syscall.SIGKILL)
+	}
+	if !storeTestGone(-pids["make"]) {
+		t.Errorf("make's process group %d still has a process after HasMakeTarget returned, want none", pids["make"])
+		_ = syscall.Kill(-pids["make"], syscall.SIGKILL)
 	}
 }

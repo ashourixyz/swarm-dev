@@ -177,8 +177,8 @@ type SignerResult struct {
 // Store reads and writes .swarm/, the board's files and the files bin/swarm.sh hands the binary. It
 // also reads a file bash names in an argument, such as .claude.json. internal/adapter/store is its one
 // implementation.
-// It also says whether a lock's holder still runs, what python3 --version says, and the machine's
-// load and core count.
+// It also says whether a lock's holder still runs, what python3 --version says, the machine's
+// load and core count, and whether a folder's make knows a target.
 type Store interface {
 	// ReadFile returns all of path's bytes, or the error the read returned.
 	ReadFile(path string) ([]byte, error)
@@ -212,6 +212,10 @@ type Store interface {
 	// WriteFile makes path hold data and nothing else, as Python's open(path, "w") and one write do,
 	// returning the os error.
 	WriteFile(path string, data []byte) error
+	// WriteFilePerm makes path hold data and nothing else. A new file is made with perm before the
+	// umask, as open(2) makes it, so a copy gets its template's mode as cp gives it; a file already
+	// there is truncated and keeps its mode. It returns the os error.
+	WriteFilePerm(path string, data []byte, perm fs.FileMode) error
 	// KeepMeta sets dest's permission bits to src's mode & 0o777 and its access and modification times
 	// to src's, to the nanosecond, as os.chmod and os.utime(ns=...) do, following symlinks, returning
 	// the os error.
@@ -276,4 +280,8 @@ type Store interface {
 	// each printed on stdout, killing each once bound passes, for story --strict's check of max_load:
 	// "" for one that could not start, that failed, or that bound cut short.
 	MachineLoad(bound time.Duration) (uptime, cores string)
+	// HasMakeTarget runs make -n target from PATH in dir, with stdin, stdout and stderr on /dev/null,
+	// in a process group of its own that is killed whole once bound passes. It reports whether make
+	// exited 0 within bound: false past the bound or on any failure.
+	HasMakeTarget(dir, target string, bound time.Duration) bool
 }

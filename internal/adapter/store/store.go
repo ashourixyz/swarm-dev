@@ -2,8 +2,9 @@
 // files and the files bin/swarm.sh hands the binary (the die file and the fields file), and a file
 // bash names in an argument, such as .claude.json. It reads, lists, writes and removes them itself.
 // It also says whether a pid runs, for a lock's holder.
-// The programs it runs are python3 --version, for doctor's check of the Python bin/lib needs, and
-// uptime and getconf, for story --strict's check of the machine's load.
+// The programs it runs are python3 --version, for doctor's check of the Python bin/lib needs,
+// uptime and getconf, for story --strict's check of the machine's load, and the project's make, as
+// make -n <target>, for init's check of the make check target.
 // It also runs bash on the plugin's scripts/build.sh --list, the release contract (stable_store.go).
 package store
 
@@ -41,6 +42,13 @@ const writeMode = 0o666
 
 // dirMode is the mode AppendLine makes a folder with, before the umask, as mkdir -p makes it. MkdirAll makes one with it too, as Python's os.makedirs does.
 const dirMode = 0o777
+
+// storeMake is the program HasMakeTarget runs, and storeMakeDryRun the flag that makes it print the
+// target's commands and run none.
+const (
+	storeMake       = "make"
+	storeMakeDryRun = "-n"
+)
 
 // tempPattern names WriteAtomic's temp file as Python's tempfile.mkstemp(suffix=".tmp") does: tmp, a
 // random part, then .tmp, the suffix the pane-state readers skip.
@@ -428,6 +436,14 @@ func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
 }
 
+// WriteFilePerm makes path hold data and nothing else, as cp and a shell's > do: a new file is made
+// with perm before the umask, as open(2) makes it, so a copy gets its template's mode as cp gives it;
+// a file already there is truncated, following a symlink as the open does, and keeps its mode. Chmod
+// would set an exact mode, which differs from cp's under any umask but 022. It returns the os error.
+func (Files) WriteFilePerm(path string, data []byte, perm fs.FileMode) error {
+	return os.WriteFile(path, data, perm)
+}
+
 // Chmod sets path's permission bits to mode, following a symlink, as chmod(1) with an octal mode
 // does: the umask plays no part. It returns the os error.
 func (Files) Chmod(path string, mode fs.FileMode) error {
@@ -571,4 +587,19 @@ func outputOrNone(cmd *exec.Cmd, wait time.Duration) string {
 		return ""
 	}
 	return string(out)
+}
+
+// HasMakeTarget runs make -n target from PATH in dir, as init's within "${INIT_WAIT}" make -n check
+// does, with stdin, stdout and stderr on /dev/null. make runs in a process group of its own, and once
+// bound passes that whole group is sent SIGKILL, as within kills its group, so a program make started
+// cannot outlive it. It reports whether make exited 0 within bound: false past the bound, for a make
+// that could not start, and for one that failed.
+func (Files) HasMakeTarget(dir, target string, bound time.Duration) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, storeMake, storeMakeDryRun, target)
+	cmd.Dir = dir
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	return cmd.Run() == nil && ctx.Err() == nil
 }
