@@ -291,8 +291,12 @@ wait	130	wait --lead got an INT	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead
 wait	137	wait --lead was killed because a newer run replaced it	bin/lib/lifecycle.sh:lead_lock	none
 wait	143	wait --lead got USR1 or TERM, such as a newer run taking over	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_test.sh
 wait-pr	0	every check on the head is green	bin/swarm.sh:main	tests/wait_pr_test.sh
+wait-pr	0	an INT to swarm.sh's pid alone in a pause: bash waits for the pause's sleep, which the INT did not reach, then carries on as if none came, reads again and finds the head green (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_pid
 wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test.sh
 wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
+wait-pr	129	a HUP to swarm.sh's pid or to its process group in a pause: it ends at once, with no gh call after, its temp files gone; the EXIT trap's exit 2 does not replace the signal's status (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_hup_pid,fx_wait_pr_hup_group
+wait-pr	130	an INT to its process group in a pause, which the pause's sleep dies of too: it ends at once, with no gh call after, its temp files gone (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_group
+wait-pr	143	a TERM to swarm.sh's pid or to its process group in a pause: it ends at once, with no gh call after, its temp files gone; the EXIT trap's exit 2 does not replace the signal's status (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_term_pid,fx_wait_pr_term_group
 watch	0	a story PR opened or changed, or the epic has no agent work left	bin/swarm.sh:main	tests/watch_opened_test.sh
 watch	0	an INT to swarm.sh's pid alone during the nap between polls: bash finishes the nap, polls again and returns on what that poll finds, so watch-seen can be written after the INT (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_int_pid
 watch	1	a story's repo could not be resolved; says why	bin/lib/merge.sh:watch_prs	none
