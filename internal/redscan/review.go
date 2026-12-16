@@ -34,7 +34,7 @@ func Review(ctx context.Context, d Deps, repo, head, branch, pr string) bool {
 		_, _ = fmt.Fprintf(d.Stderr, "swarm: wait-pr: %s's repo cannot be read (%s), so this red head is not counted toward the ladder\n", slug, home)
 		return false
 	}
-	if strings.ToLower(home) != strings.ToLower(repo) {
+	if !strings.EqualFold(home, repo) { // GitHub names are ASCII, so this folds as tr does
 		return false
 	}
 	return Scan(ctx, d, repo, head, slug)
