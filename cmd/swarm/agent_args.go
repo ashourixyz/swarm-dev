@@ -105,8 +105,8 @@ func agentArgsClaude(args []string, session, resumeDir string, f frame) []string
 // agentArgsUUID is a random (version 4) UUID in lower case, as python3's str(uuid.uuid4()) gave it.
 // crypto/rand's Read never fails: past an error from the system it ends the process.
 func agentArgsUUID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
