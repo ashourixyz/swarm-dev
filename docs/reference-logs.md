@@ -65,7 +65,7 @@ The stall rule skips those lines, because none is a sign of life.
   The stall rule skips incident lines as it skips nudges and resumes.
 - `intervene`: `swarm.sh intervene <kind> <cause> "<one line>"` writes an incident with target `-` and the outcome `<kind>: <line>`, for each time a person had to step in: `lead-hand` when the lead did by hand what a command should have, `user-caught` when the user found a problem first.
   The cause says why they stepped in.
-  It is one of `INTERVENE_CAUSES` in `bin/swarm.sh` and goes in the field `cause=<cause>`.
+  It is one of `Causes` in `internal/intervene/intervene.go` and goes in the field `cause=<cause>`.
   Any other kind or cause, an empty line, or an events.tsv it cannot write fails and writes nothing, and an unknown cause's error lists the causes.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
@@ -1303,7 +1303,7 @@ Nothing is pushed or published.
 Each git, gh and herdr call it makes stops after 60 seconds (`SWARM_HANDOVER_WAIT`), and then counts as a call that failed.
 
 **`swarm.sh intervene <kind> <cause> "<one line>"`**
-Log a time a person had to step in: `lead-hand` (the lead acted by hand where a command should have) or `user-caught` (the user found a problem first), and why, a cause from `INTERVENE_CAUSES` in `bin/swarm.sh`.
+Log a time a person had to step in: `lead-hand` (the lead acted by hand where a command should have) or `user-caught` (the user found a problem first), and why, a cause from `Causes` in `internal/intervene/intervene.go`.
 It writes one `incident` line with the field `cause=<cause>`, which `flow`'s `incidents` section counts.
 An unknown cause fails and lists the causes.
 
