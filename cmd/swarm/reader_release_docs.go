@@ -60,7 +60,7 @@ func readerReleaseDocs(c *call) int {
 	}
 	err = d.Docs(release.DocsInput{
 		Repo: args[0], Body: strings.TrimSuffix(string(body), "\n"), Base: args[1], Version: args[2],
-		Tag: args[3], Commit: args[4], BoardPaths: paths,
+		Tag: args[3], Commit: args[4], BoardPaths: paths, // outcome-scan: ok the form's own arguments from release_reader, no events.tsv row
 	})
 	if err == nil {
 		return 0
