@@ -81,9 +81,9 @@ type AgentDeps struct {
 	// NowMs is now_ms; Sleep is sleep_ms.
 	NowMs func() int64
 	Sleep func(ms int64)
-	// Began is SWARM_WAIT_STARTED (epoch), when the wait began; 0 reads the clock.
+	// Began is when the wait began (epoch), as a test may pin it; 0 reads the clock.
 	Began int64
-	// Slice is SWARM_WAIT_SLICE set: the caller waits again, so a timeout logs no incident.
+	// Slice is set when the caller waits in slices: it waits again, so a timeout logs no incident.
 	Slice bool
 	// StallPollMs is STALL_POLL_MS; Goal is the goal setting (CFG_goal).
 	StallPollMs int64
@@ -103,7 +103,7 @@ type AgentDeps struct {
 	LongestChild func(name, target string) string
 	// Incident is record_incident: its line, its story (empty for none) and its key=value fields.
 	Incident func(name, line, story string, fields []string)
-	// LadderStep is ladder_step <story> <trigger>, with reads as SWARM_STALL_READS: its line and code.
+	// LadderStep is ladder_step <story> <trigger>, with the stall's reads for its escalate line: its line and code.
 	LadderStep func(story, trigger string, reads []string) (string, int)
 	// ReadState is read_state; Activity is wait_activity (empty when the agent made progress).
 	ReadState func(name string) string
