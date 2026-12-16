@@ -145,6 +145,9 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait-pr's pass loop and first-green (internal/waitpr's loop.go and green.go): nothing runs them yet, so the
+# Go row's tests are their floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/waitpr/loop*.go internal/waitpr/green*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
 # (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder, and its nopy bodies.
 # It comes before the Go module row, which would take it.
