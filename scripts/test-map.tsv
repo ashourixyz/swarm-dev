@@ -213,6 +213,9 @@ internal/plugin/install*.go internal/plugin/paths*.go internal/plugin/testdata/i
 # The version entry and plugin.Newer, the Go of show_version's lookup and compare: version_ref_test.sh and
 # binary_version_test.sh run swarm.sh version on it, and nopy_test.sh runs fx_version_body. The Go row's tests are its floor.
 cmd/swarm/version*.go internal/plugin/newer*.go internal/plugin/testdata/newer.json	tests/version_ref_test.sh tests/binary_version_test.sh tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The update entry, the Go of update_plugin: update_test.sh runs swarm.sh update on it, and nopy_test.sh
+# runs fx_update_body. The Go row's tests are its floor.
+cmd/swarm/update*.go	tests/update_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The merge-rule check and its entry (merge_allowed's and merge_rule_stop's Go): nopy_test.sh runs
 # fx_merge_rule_body with python3, awk, sed, perl and curl stubbed. conduct_preflight_test.sh and
 # init_test.sh drive it through bash, and CI's full run covers them. The Go row's tests are its floor,

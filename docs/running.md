@@ -304,6 +304,7 @@ That fetches the new version's binary, as [First run](#first-run) describes, or 
 It finds the new version in Claude Code's `installed_plugins.json`, by the one user entry for the plugin ID.
 When it cannot find it there, or that run fails or takes longer than 5 minutes, it prints one line saying the new version's binary was not fetched and that `swarm.sh version` after the restart fetches it.
 It still exits 0.
+A TERM, HUP or INT to `swarm.sh update` (Ctrl-C sends an INT) stops the `claude` or `swarm.sh version` it is running, with every process that one started, and update then exits 128 plus the signal's number.
 Restart Claude Code afterwards.
 
 After a plain `claude plugin update`, run `swarm.sh version` yourself once Claude Code has restarted.
