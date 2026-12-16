@@ -26,9 +26,7 @@ check() { # <name> <test...>
 
 # The bash functions that may read agent_status, each with its reason.
 ALLOWED="
-deliver_prompt  the taken-up gate: herdr's working or blocked after a prompt, for any agent (out of the epic's scope)
-prompt_once     deliver_prompt's prompt: herdr's working or blocked in its reply (the binary's _prompt-once, internal/prompt's Once)
-agent_info      deliver_prompt's own read (herdr agent get): before a prompt, and after one herdr named no status for (the binary's _agent-info, internal/prompt's Info)
+deliver_prompt  the taken-up gate: herdr's working or blocked after a prompt, for any agent (out of the epic's scope; the binary's _deliver-prompt, internal/prompt's Deliver)
 agent_field     the definition: the one reader of herdr's agent list
 list_field      agent_field's reader, for a caller that reads herdr's list once and must tell a failed read from a gone agent (tell_queue_pass)
 agent_status    the definition: herdr's status for an agent, used only by the fallbacks here
