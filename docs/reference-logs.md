@@ -111,7 +111,7 @@ The stall rule skips those lines, because none is a sign of life.
   Its tail is `pane=<pane id>`, then `slug=` and `role=` as on an incident line.
   They are read from the name the pane's tab record held, which is never cut, so a name of 32 characters or more keeps its slug.
   A retired `<name>-done` reads the name it had before.
-  `retire_agent` keeps that name in `.swarm/retired.tsv`, one line per retirement: the pane, the new name and the old one.
+  When `swarm.sh` retires an agent, it keeps that name in `.swarm/retired.tsv`, one line per retirement: the pane, the new name and the old one.
   `close_pane` writes one line for a pane it closes by itself, and `close_tab` writes one for each pane in the tab record of a tab it closes.
   That covers `close`, by an agent's name or by a tab's label (a conductor's epic tab, tabs that share a label), the same closes inside `merge`, `reconcile` and `step-up`, and the pane of a review agent's start that went wrong.
   A tab record's `conductor` line is logged under its conductor's name.

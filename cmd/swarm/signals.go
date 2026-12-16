@@ -168,6 +168,7 @@ func signalsIgnorePipe() {
 // SIGQUIT ignored too, and none of clean_env's callers does.
 // _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
 // callers ignores SIGINT alone either.
+// _read-state, _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
 func signalsJobQuit() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)

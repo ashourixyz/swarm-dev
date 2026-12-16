@@ -78,8 +78,9 @@ check "a new stop on the same line logs one more event" test "$(incidents | grep
 # Retired (retire_agent renames it s-err-done and moves its pane record), the same stopped pane logs
 # nothing more, the tell to s-err notwithstanding. Then a new agent in the same pane
 # id logs its own stop there.
-# agent_field runs the binary's _agent-field, so the run gets binary_run's frame.
-(cd "${P}" && PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${HERE}/.." STATE_DIR="${P}/.swarm/state" PATH="${ROOT}/bin:${PATH}" bash -c '
+# agent_field and retire_agent run the binary's _agent-field and _retire-agent, so the run gets
+# binary_run's frame, with swarm.sh's AGENT_NAME_MAX, which _retire-agent cuts the name to.
+(cd "${P}" && PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${HERE}/.." STATE_DIR="${P}/.swarm/state" AGENT_NAME_MAX=32 PATH="${ROOT}/bin:${PATH}" bash -c '
   die() { echo "$*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
   source "$1/../bin/lib/agents.sh"; source "$1/../bin/lib/binary.sh"
