@@ -231,7 +231,7 @@ policy	2	no role, an empty one, or more than one	cmd/swarm/policy.go:policyCmd	c
 reconcile	0	the board state was brought in line with the PRs	bin/swarm.sh:main	tests/epic_reconcile_test.sh,tests/reconcile_pull_test.sh
 reconcile	1	cannot create the .swarm folder	bin/lib/board.sh:reconcile	none
 reset	0	the escalated story went back to ready as code	bin/swarm.sh:main	tests/close_test.sh
-reset	1	missing or bad slug or reason, no story, nothing to reset, or already reset	bin/lib/board.sh:reset_story	tests/close_test.sh
+reset	1	missing or bad slug or reason, no story, nothing to reset, or already reset	internal/reset/reset.go:Reset	tests/close_test.sh
 restart	0	the builder was started again	bin/swarm.sh:main	tests/restart_test.sh
 restart	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 restart	1	story is not restartable or its start failed; says why	bin/lib/lifecycle.sh:restart_build	tests/restart_test.sh

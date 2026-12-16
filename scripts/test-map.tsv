@@ -420,6 +420,11 @@ internal/unblockscan/** cmd/swarm/unblock_scan*.go	tests/unblock_scan_test.sh te
 # board_lock_test.sh drives it, and board_state_test.sh, reconcile_pull_test.sh and close_test.sh wait on a
 # lock a live pid holds. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/board_state_test.sh tests/reconcile_pull_test.sh tests/close_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# reset's Go (internal/reset), the binary's reset entry and its fixtures: close_test.sh, escalated_block_test.sh,
+# epic_reconcile_test.sh, ladder_top_rung_test.sh, next_test.sh and events_test.sh reset stories through swarm.sh,
+# and nopy_test.sh runs fx_reset_body. It comes before the Go module row and the fixtures row, which would take
+# these paths, and their tests are its floor.
+internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_test.sh tests/escalated_block_test.sh tests/epic_reconcile_test.sh tests/ladder_top_rung_test.sh tests/next_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The board's state drop: the _state-drop entry that state_drop and delete_item run, and internal/frontmatter's
 # Drop and DeleteItem under it, and its fixtures. reconcile_pull_test.sh and escalated_block_test.sh drop state
 # through reconcile and drop, finish_test.sh moves an item off a board outside the repo, merge_test.sh and

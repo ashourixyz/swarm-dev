@@ -1682,10 +1682,11 @@ impossible_refused() {
 }
 
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
-# tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset_story deletes it.
+# tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
 # NO_KIND_LINE: escalated_from:'s value for a story that had no kind: line (built as code), so reset
-# takes the line out again and the file is its committed text.
+# takes the line out again and the file is its committed text. internal/reset's NoKindLine is its Go copy,
+# which reset reads: keep the two in step.
 NO_KIND_LINE="code (default)"
 
 # escalate_story <slug> <attempt> <prs> — after a counted close of an escalate build (the role on

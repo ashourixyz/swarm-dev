@@ -850,7 +850,6 @@ dispatch() {
     hold)   hold "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
-    reset)  reset_story "${1:-}" "${*:2}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
     plan-unasked) plan_unasked "$@" ;;
     review) mark_review "$@" ;;
