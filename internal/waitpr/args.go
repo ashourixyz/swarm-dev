@@ -22,18 +22,6 @@ const (
 	ArgsDefaultCap   = 120
 )
 
-// argsSettings are the five settings in the order wait_pr checks them, each with its default.
-var argsSettings = []struct {
-	name string
-	def  int
-}{
-	{"SWARM_MERGE_CI_SECONDS", ArgsDefaultLimit},
-	{"SWARM_WAIT_PR_GRACE", ArgsDefaultGrace},
-	{"SWARM_MERGE_POLL", ArgsDefaultPoll},
-	{"SWARM_WAIT_PR_RETRY", ArgsDefaultRetry},
-	{"SWARM_WAIT_PR_POLL_MAX", ArgsDefaultCap},
-}
-
 var (
 	argsWhole = regexp.MustCompile(`^[0-9]+$`)
 	argsSHA   = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
@@ -61,30 +49,37 @@ type Args struct {
 // Every number is base 10, so 09 is 9. The error is wait_pr_fail's words, without the
 // "swarm: wait-pr: " the caller prints before them, and the caller exits 2 on it.
 func ParseArgs(args []string, getenv func(string) string) (Args, error) {
-	vals := make([]int, len(argsSettings))
-	for i, s := range argsSettings {
+	var a Args
+	// The five settings in the order wait_pr checks them, each with its default.
+	for _, s := range []struct {
+		name string
+		def  int
+		to   *int
+	}{
+		{"SWARM_MERGE_CI_SECONDS", ArgsDefaultLimit, &a.Limit},
+		{"SWARM_WAIT_PR_GRACE", ArgsDefaultGrace, &a.Grace},
+		{"SWARM_MERGE_POLL", ArgsDefaultPoll, &a.Poll},
+		{"SWARM_WAIT_PR_RETRY", ArgsDefaultRetry, &a.Retry},
+		{"SWARM_WAIT_PR_POLL_MAX", ArgsDefaultCap, &a.Cap},
+	} {
 		v := getenv(s.name)
 		if v == "" {
-			vals[i] = s.def
+			*s.to = s.def
 			continue
 		}
 		if !argsWhole.MatchString(v) {
 			return Args{}, fmt.Errorf("%s is '%s', not whole seconds", s.name, v)
 		}
-		vals[i] = argsBase10(v)
+		*s.to = argsBase10(v)
 	}
-	a := Args{Grace: vals[1], Poll: vals[2], Retry: vals[3], Cap: vals[4]}
-	limit := getenv(argsSettings[0].name)
-	if limit == "" {
-		limit = fmt.Sprint(ArgsDefaultLimit)
-	}
+	timeout := ""
 	for len(args) > 0 && (args[0] == "--timeout" || args[0] == "--head") {
 		v := ""
 		if len(args) > 1 {
 			v = args[1]
 		}
 		if args[0] == "--timeout" {
-			limit, a.Bounded = v, true
+			timeout, a.Bounded = v, true
 		} else if a.Want = v; !argsSHA.MatchString(v) {
 			return Args{}, fmt.Errorf("--head '%s' is not a commit SHA (7 to 40 hex digits); %s", v, ArgsUsage)
 		}
@@ -94,10 +89,13 @@ func ParseArgs(args []string, getenv func(string) string) (Args, error) {
 	if len(args) == 1 {
 		m = argsURL.FindStringSubmatch(args[0])
 	}
-	if m == nil || !argsWhole.MatchString(limit) {
+	if m == nil || a.Bounded && !argsWhole.MatchString(timeout) {
 		return Args{}, errors.New(ArgsUsage)
 	}
-	a.URL, a.Repo, a.N, a.Limit = m[0], m[1], m[2], argsBase10(limit)
+	if a.Bounded {
+		a.Limit = argsBase10(timeout)
+	}
+	a.URL, a.Repo, a.N = m[0], m[1], m[2]
 	return a, nil
 }
 

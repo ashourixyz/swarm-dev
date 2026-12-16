@@ -29,18 +29,18 @@ type HeadFields struct {
 // is "".
 func ParseHeadFields(out string) HeadFields {
 	rest, _, _ := strings.Cut(out, "\n")
-	var w [6]string
-	for i := range 5 {
+	var f HeadFields
+	for _, w := range []*string{&f.Oid, &f.Mergeable, &f.Base, &f.State, &f.Changed} {
 		rest = strings.TrimLeft(rest, " \t")
 		end := strings.IndexAny(rest, " \t")
 		if end < 0 {
-			w[i], rest = rest, ""
+			*w, rest = rest, ""
 			break
 		}
-		w[i], rest = rest[:end], rest[end:]
+		*w, rest = rest[:end], rest[end:]
 	}
-	w[5] = strings.Trim(rest, " \t")
-	return HeadFields{Oid: w[0], Mergeable: w[1], Base: w[2], State: w[3], Changed: w[4], Ref: w[5]}
+	f.Ref = strings.Trim(rest, " \t")
+	return f
 }
 
 // HeadRead is what one head read gave.
