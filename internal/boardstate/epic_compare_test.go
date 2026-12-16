@@ -34,6 +34,9 @@ const (
 // which the loader copies.
 var epicLoaderDirs = []string{"lib", "settings", "readonly", "ported"}
 
+// epicListsTxt is the agents' environment lists, which the loader copies beside its bin/.
+const epicListsTxt = "internal/agentenv/lists.txt"
+
 // The bash run's bounds: the build of the binary bash's helpers run, and the one run over every case.
 const (
 	epicBuildBound   = 5 * time.Minute
@@ -109,6 +112,13 @@ func epicLoader(t *testing.T, checkout, dir string) string {
 	for _, d := range epicLoaderDirs {
 		epicCopyDir(t, filepath.Join(checkout, "bin", d), dir+"/bin/"+d)
 	}
+	// bin/lib/agents.sh reads the agents' environment lists from internal/agentenv/lists.txt, beside
+	// bin/, when it is sourced, and stops without them.
+	lists, err := os.ReadFile(filepath.Join(checkout, epicListsTxt))
+	if err != nil {
+		t.Fatal(err)
+	}
+	epicWrite(t, dir+"/"+epicListsTxt, string(lists))
 	return loader
 }
 

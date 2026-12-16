@@ -45,13 +45,14 @@ fails=0
 ok() { echo "ok   $1"; }
 bad() { echo "FAIL $1: $2"; sed 's/^/  | /' "${ROOT}/out"; fails=$((fails + 1)); }
 
-# Two copies of what the fixtures run, and a third, h, that holds the harness that runs, so its
+# Two copies of what the fixtures run (internal/agentenv/lists.txt too, which bin/lib/agents.sh reads
+# when status runs swarm.sh), and a third, h, that holds the harness that runs, so its
 # scripts/allow/ is the list read. a's and b's are never read, and a holds no entry until (7) puts
 # one there.
 A="${ROOT}/a" B="${ROOT}/b" H="${ROOT}/h"
 for t in "${A}" "${B}" "${H}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin tests/diff_run.sh tests/swarm_commands.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - bin hooks templates .claude-plugin internal/agentenv/lists.txt tests/diff_run.sh tests/swarm_commands.sh tests/diff_allow.py tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
 cat > "${H}/tests/diff_fixtures_probe.sh" <<'FX'
 # shellcheck shell=bash disable=SC2034
