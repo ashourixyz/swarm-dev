@@ -905,21 +905,20 @@ waiting_for() { local w="${1#waiting: }"; [[ "${w}" != "$1" ]] || w="a prompt"; 
 # prompt in the session's log, sidechain entries left out, with CLAUDE_PROJECTS taken as a glob pattern.
 login_expired() { binary_run _login-expired "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"; }
 
-# record_agent <role> <name> <kind> <model> <effort> <session> — append the agent's line; session is
-# '-' for codex.
+# RECORD_AGENT_DIED: _record-agent's exit code for a take of the log's lock that failed, after its die
+# line (recordAgentDied in cmd/swarm/record_agent.go): record_agent then exits, as state_lock dies.
+RECORD_AGENT_DIED=3
+
+# record_agent <role> <name> <kind> <model> <effort> <session> — append the agent's line to AGENTS_LOG,
+# and the plugin version it starts on to VERSIONS_DIR/<name>: the binary's _record-agent
+# (cmd/swarm/record_agent.go, internal/agentrecord). session is '-' for codex. The line goes under the
+# log's lock, taken as state_lock takes it, so start_rung's drop of an unstarted rung (a read, then a
+# replace) never loses it; a take that fails exits, naming the lock. A line not written returns 1; a
+# version not written reads as unknown in upgrade.
 record_agent() {
   local rc=0
-  mkdir -p "$(dirname "${AGENTS_LOG}")"
-  # Under the log's lock, so start_rung's drop of an unstarted rung (a read, then a replace) never
-  # loses this line.
-  state_lock "${AGENTS_LOG}.lock"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F)" "$1" "$2" "$3" "$4" "$5" "${6:--}" >> "${AGENTS_LOG}" || rc=$?
-  state_unlock "${AGENTS_LOG}.lock"
-  # The version it starts on, for upgrade to print; one it cannot write reads as unknown there.
-  # Read first, so a failed read never leaves an empty file in place of the last one.
-  local v
-  v="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json" 2>/dev/null)" || v=""
-  [[ -z "${v}" ]] || { mkdir -p "${VERSIONS_DIR}" && echo "${v}" > "${VERSIONS_DIR}/$2"; } 2>/dev/null || true
+  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _record-agent "${AGENTS_LOG}" "${VERSIONS_DIR}" "$1" "$2" "$3" "$4" "$5" "${6:-}" || rc=$?
+  [[ ${rc} -ne ${RECORD_AGENT_DIED} ]] || exit 1
   return "${rc}"
 }
 
