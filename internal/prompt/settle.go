@@ -199,7 +199,7 @@ func Settle(d SettleDeps, a SettleArgs) string {
 }
 
 // Timeouts are start_agent's prompt timeouts in ms (PROMPT_TIMEOUT_MS and SLOW_PROMPT_TIMEOUT_MS), and
-// whether the user set the prompt timeout (SWARM_PROMPT_TIMEOUT_MS, set and not empty).
+// whether the user set the prompt timeout (its setting is set and not empty).
 type Timeouts struct {
 	PromptMs, SlowMs int
 	Set              bool

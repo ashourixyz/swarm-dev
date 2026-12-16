@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,5 +97,40 @@ func TestPromptReadsSettleAndInfo(t *testing.T) {
 	}
 	if code, _, errs := promptReadsRun(promptReadsInfo, h, f, ""); code != exitUsage || errs == "" {
 		t.Errorf("_agent-info with no target = %d, stderr %q; want %d and a line", code, errs, exitUsage)
+	}
+}
+
+// promptReadsChildEnv, set to 1, makes TestPromptReadsKeepBackgroundChild the child its parent test
+// runs: it calls signalsKeepBackground, then prints SIGINT's and SIGQUIT's state in a perl it starts,
+// as tests/diff_run.sh's shim reads them.
+const promptReadsChildEnv = "SWARMDEV_PROMPT_READS_CHILD"
+
+func TestPromptReadsKeepBackgroundChild(t *testing.T) {
+	if os.Getenv(promptReadsChildEnv) != "1" {
+		t.Skip("run by TestPromptReadsKeepsBackground")
+	}
+	signalsKeepBackground()
+	out, err := exec.Command("perl", "-e", `print(($SIG{INT} // "") . " " . ($SIG{QUIT} // ""))`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = os.Stdout.WriteString("\nstate=" + string(out) + "\n")
+}
+
+// If the prompt entries left Go's SIGQUIT handler in place in a binary a bash `&` job started (a resume
+// tell), the herdr they start would begin with SIGQUIT at its default, and tests/diff_run.sh would read
+// the whole job's calls as foreground calls made after the command exited. A binary started in the
+// foreground must leave both as they were.
+func TestPromptReadsKeepsBackground(t *testing.T) {
+	for _, c := range []struct{ name, trap, want string }{
+		{"a background job", "trap '' INT QUIT; ", "state=IGNORE IGNORE"},
+		{"the foreground", "", "state= "},
+	} {
+		cmd := exec.Command("sh", "-c", c.trap+`exec "$0" -test.run='^TestPromptReadsKeepBackgroundChild$' -test.v`, os.Args[0])
+		cmd.Env = append(os.Environ(), promptReadsChildEnv+"=1")
+		out, err := cmd.Output()
+		if err != nil || !strings.Contains(string(out), c.want+"\n") {
+			t.Errorf("%s: the child printed %q, %v; want a line %q", c.name, out, err, c.want)
+		}
 	}
 }

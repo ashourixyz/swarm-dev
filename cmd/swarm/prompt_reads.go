@@ -35,6 +35,7 @@ func init() {
 	// own herdr calls and Python; deliver_prompt still calls those three.
 	real := func(run func(*call, promptReadsDeps) int) func(*call) int {
 		return func(c *call) int {
+			signalsKeepBackground()
 			return run(c, promptReadsDeps{agents: herdr.Runner{}, nap: clock.Nap, claude: func() []byte {
 				out, _ := herdr.Runner{}.ClaudeAgents(context.Background())
 				return out
