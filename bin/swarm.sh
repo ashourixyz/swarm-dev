@@ -114,7 +114,8 @@ EV_FIELDS_FILE=""
 
 # wait-pr's exit 1 means a check is red (WAIT_PR_RED), so anything else that stops it, a die (a bad
 # config line) or a set -e stop, exits 2; its temp files (WAIT_PR_TMP, its .expected memo and its .age
-# note) go either way.
+# note) go either way. Once a marker sends wait-pr to the binary, dispatch execs it (EXEC_PORTED), and
+# this trap covers only a die before the exec, such as no binary: the binary's exit code is final.
 WAIT_PR_RED=""; WAIT_PR_TMP=""
 if [[ "${1:-}" == wait-pr ]]; then
   trap 'rc=$?; rm -f "${WAIT_PR_TMP}" ${WAIT_PR_TMP:+"${WAIT_PR_TMP}.expected" "${WAIT_PR_TMP}.age"}; [[ ${rc} -eq 0 || -n "${WAIT_PR_RED}" ]] || exit 2' EXIT
@@ -786,12 +787,19 @@ under_lead_hold() {
   [[ ${rc} == 0 ]]
 }
 
+# EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
+# swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
+# binary, and its exit code is final: wait-pr's EXIT trap does not run after the exec. main runs them
+# with nothing after dispatch, so the exec skips nothing.
+EXEC_PORTED="wait-pr watch"
+
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
 # otherwise make it resume reading the new file mid-line.
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
-# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. Every other
+# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). Every other
 # name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
@@ -804,7 +812,7 @@ dispatch() {
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
-      *) binary_run "${cmd}" "$@" ;;
+      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"; else binary_run "${cmd}" "$@"; fi ;;
     esac
     return
   fi
