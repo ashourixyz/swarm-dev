@@ -1,10 +1,10 @@
 ---
 kind: code
-status: blocked
+status: ready
 epic: port-board-pr
 risk: high
 fix: true
-depends_on: [readers-exit, board-pr-tests-outside]
+depends_on: [readers-exit]
 needs: the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [bin/lib/lifecycle.sh:board_pr, tests/board_pr_test.sh:split critic cases, scripts/allow/stage-3/split-critic-seconds.md, docs/reference-lead.md:swarm.sh board-pr entry]
 estimate_lines: 80
