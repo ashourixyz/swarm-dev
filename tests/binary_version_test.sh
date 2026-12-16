@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # binary_version_test.sh — `swarm.sh version` in an installed copy of the plugin (no .git) with no binary
 # and SWARMDEV_BIN unset: it prints its version line, then fetches the binary (binary_ensure in
-# bin/lib/binary.sh), and a fetch that fails costs one line and no exit code (show_version in bin/swarm.sh).
+# bin/lib/binary.sh), and a fetch that fails costs one line and no exit code (bin/swarm.sh's version arm).
 # Each case runs a no-.git copy's swarm.sh from a folder that is no project, with the stubs of
 # tests/binary_fetch_stubs.sh first on PATH, go a stub that logs and fails, and SWARM_LATEST_URL a
 # missing file, so the newer-version check finds nothing unless a case publishes a version.

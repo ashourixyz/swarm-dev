@@ -197,14 +197,6 @@ sys.exit(1)' "${file}" "${PLUGIN%@*}" 2>/dev/null)"; then
   return 1
 }
 
-# Where the newest version this copy can get is published: plugin.json on the ref its marketplace
-# follows, prerelease for swarm-dev-pre and stable for any other (a checkout included). main runs ahead
-# of both, so a copy that read it was warned about a version it could not install. SWARM_LATEST_URL is
-# overridable so the tests need no network.
-LATEST_REF=stable
-if [[ "${MARKETPLACE}" == swarm-dev-pre ]]; then LATEST_REF=prerelease; fi
-LATEST_URL="${SWARM_LATEST_URL:-https://raw.githubusercontent.com/ashourixyz/swarm-dev/${LATEST_REF}/.claude-plugin/plugin.json}"
-
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
 # reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,
 # keeping a stack of the open objects and arrays and reading each string to its closing quote, escapes
@@ -278,27 +270,6 @@ plugin_version() {
   printf '%s\n' "${ver}"
 }
 
-# show_version — the installed version; then, in an installed copy with no binary, binary_ensure, which
-# fetches this version's binary or builds it from source; then, when a newer one is published, a warning
-# and how to update. Neither failure is an error, so /swarm-dev:swarm still runs: when binary_ensure
-# fails, what it printed stays on stderr (one `binary: ` line, then Go's error after a failed build) and
-# version stops there, exit 0, with no newer-version lookup (no curl, no python3), as the Go port runs
-# from the binary; a failed lookup (offline) prints nothing.
-show_version() {
-  local have latest
-  have="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json")"
-  echo "swarm-dev ${have}"
-  binary_ensure "${SWARM_HOME}" || return 0
-  latest="$(curl -fsSL --max-time 5 "${LATEST_URL}" 2>/dev/null | plugin_version 2>/dev/null)" || return 0
-  python3 -c "import sys; v=lambda s: tuple(int(x) for x in s.split('.')); sys.exit(v(sys.argv[2]) <= v(sys.argv[1]))" \
-    "${have}" "${latest}" || return 0
-  cat <<EOF
-WARNING: swarm-dev ${latest} is out; this is ${have}. To update, run:
-  swarm.sh update
-then restart Claude Code so the new version is loaded.
-EOF
-}
-
 UPDATE_WAIT=300   # seconds update gives the new copy's swarm.sh version, which can build Go from source
 # SWARM_UPDATE_WAIT overrides it, for tests, when it is a whole number of seconds; anything else is ignored.
 [[ ! "${SWARM_UPDATE_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || UPDATE_WAIT="${SWARM_UPDATE_WAIT}"
@@ -360,7 +331,7 @@ update_plugin() {
   echo "Restart Claude Code to load the new version."
 }
 
-# The binary's lib comes first: binary_ensure, below, in the update arm and in show_version, runs before a
+# The binary's lib comes first: binary_ensure, below, in the version and update arms, runs before a
 # project is looked for. It starts no process when sourced.
 # shellcheck source=bin/lib/binary.sh
 source "${SWARM_HOME}/bin/lib/binary.sh"
@@ -370,7 +341,18 @@ source "${SWARM_HOME}/bin/lib/binary.sh"
 # neither and exits 0. binary_ensure runs in a subshell, so the SWARMDEV_BIN it exports never reaches the
 # new copy's swarm.sh version, which must fetch that copy's own binary.
 case "${1:-}" in
-  version) show_version; exit ;;
+  # version prints the installed version; then, in an installed copy with no binary, binary_ensure fetches
+  # this version's binary or builds it from source; then the binary's version entry (cmd/swarm/version.go)
+  # looks up the published version on the ref MARKETPLACE follows, or at SWARM_LATEST_URL, and warns when
+  # it is newer. No failure is an error, so /swarm-dev:swarm still runs: with no binary, what binary_ensure
+  # or binary_exe printed stays on stderr and version stops there, exit 0; a failed lookup prints nothing.
+  # The binary gets no frame: there is no project yet.
+  version)
+    have="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json")"
+    echo "swarm-dev ${have}"
+    binary_ensure "${SWARM_HOME}" || exit 0
+    version_bin="$(binary_exe)" || exit 0
+    "${version_bin}" version "${SWARM_HOME}" "${MARKETPLACE}" "${SWARM_LATEST_URL:-}"; exit ;;
   update)
     (binary_ensure "${SWARM_HOME}") || {
       echo "warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update ${MARKETPLACE}, then claude plugin update ${PLUGIN}"

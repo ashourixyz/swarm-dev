@@ -278,7 +278,9 @@ upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_t
 upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 upgrade	1	bad argument, unknown epic, or an agent was left on the old version	bin/lib/lifecycle.sh:upgrade_agents	tests/upgrade_test.sh
 upgrade	143	TERM stops the worker; it logs what moved and what is left	bin/lib/lifecycle.sh:upgrade_agents	none
-version	0	printed the version, and a warning if a newer one is out	bin/swarm.sh:(early case)	tests/config_test.sh
+version	0	printed the version, and a warning if a newer one is out; with no binary, or a lookup that fails or passes 5 s, the version line alone	cmd/swarm/version.go:versionCmd	tests/config_test.sh cmd/swarm/version_test.go
+version	1	the binary's warning could not be written	cmd/swarm/version.go:versionCmd	none
+version	2	the binary's entry run with other than three arguments, which bin/swarm.sh never passes	cmd/swarm/version.go:versionCmd	cmd/swarm/version_test.go
 wait	0	the agent is idle, done or gone, or the lead has news	bin/swarm.sh:main	tests/epic_wait_session_test.sh
 wait	1	the timeout passed and the agent was still busy	bin/lib/agents.sh:wait_agent	tests/wait_past_test.sh,tests/epic_wait_session_test.sh
 wait	1	bad option mix, or idle with no findings file at the timeout	bin/lib/lifecycle.sh:wait_command	tests/wait_lead_test.sh,tests/review_agent_test.sh,tests/wait_past_test.sh
