@@ -6177,7 +6177,7 @@ upgrade_flags() {
 # over upgrade_claude's list; when no session is recorded it is herdr's status for <pane>
 # (upgrade_herdr_status), as read_state gives it, read afresh with a deadline.
 # Every read it makes has a deadline (UPGRADE_READ_MS) or is the round's copy of herdr's list, so no hung
-# claude or herdr holds the round: read_state and api_stopped read herdr with none.
+# claude or herdr holds the round: api_stopped reads herdr with none, and read_state with 30 s on each read.
 upgrade_state() {
   local s sid
   sid="$(upgrade_sid "$1" "$2")"
