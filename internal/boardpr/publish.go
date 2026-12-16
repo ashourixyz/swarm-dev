@@ -193,8 +193,8 @@ func (d Deps) publishCommit(in PublishIn) error {
 // shows every split, a clean one too. A file that already holds the URL anywhere is kept, so a second
 // open of the same PR keeps the first day: grep -qsF's match, a line holding it, which for a URL of
 // one line is the file holding it, and for an empty URL a file with any line. A file that cannot be
-// read matches nothing, as -s had it. The day is date +%F's, the real local date whatever
-// SWARM_DASH_NOW pins, so clock.Real. A write that fails stops bash under set -e: a Bare.
+// read matches nothing, as -s had it. The day is date +%F's, the real local date, which no test pin
+// of the clock moves, so clock.Real. A write that fails stops bash under set -e: a Bare.
 func (d Deps) publishSplit(dir, url string) error {
 	if dir == "" {
 		return nil
