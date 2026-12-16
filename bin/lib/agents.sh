@@ -1509,10 +1509,9 @@ usage_event() {
 }
 
 # is_builder <name> — succeed when <name>'s newest agents.tsv line has a building role (BUILDER_ROLES).
+# The binary's _is-builder entry (cmd/swarm/is_builder.go, internal/waitagent's IsBuilder) answers.
 is_builder() {
-  local r
-  r="$(awk -F'\t' -v n="$1" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)"
-  [[ -n "${r}" && " ${BUILDER_ROLES} " == *" ${r} "* ]]
+  binary_run _is-builder "$1"
 }
 
 # pane_quiet <name> <target> — after pane_check: succeed when the caller's pane_at is stall_minutes

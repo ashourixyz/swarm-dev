@@ -796,7 +796,6 @@ dispatch() {
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
-    plan-unasked) plan_unasked "$@" ;;
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
