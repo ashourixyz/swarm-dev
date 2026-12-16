@@ -1,0 +1,2 @@
+❯ Run the tests.
+⏺ API Error: 404 Inference Profile arn:aws:bedrock:eu-west-1:0:inference-profile/x not found

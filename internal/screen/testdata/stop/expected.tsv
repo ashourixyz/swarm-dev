@@ -1,0 +1,34 @@
+# expected.tsv: record.sh's rows, from the bash before the port. One row a case: <case>, pane_stop's
+# line Go-quoted, stop_id's id for it (empty with no stop) and pane_sum's checksum.
+panes/api-error.txt	3\tapi-error\t0\tAPI Error: 529 overloaded	-/792811927-25	734653786 383
+panes/dialog.txt			583910940 236
+panes/empty-box.txt			3793041213 377
+panes/framed-dialog.txt			3888217182 435
+panes/login.txt			2860961944 363
+panes/lone-rule.txt	1\tapi-error\t0\tAPI Error: 529 overloaded	-/792811927-25	1867652461 163
+panes/long-menu.txt			3373983204 416
+panes/manual.txt			919836127 307
+panes/mid-command-manual.txt			850468293 342
+panes/mid-command-todo.txt			4056635545 514
+panes/mid-command.txt			4124904892 105
+panes/model-error.txt	2\tmodel-error\t0\tAPI Error (anthropic.claude-fable-5-2): 400 Invocation of model ID anthropic.claude-fable-5-2 with on-demand throughput isn't supported.	-/1916428366-136	2616584013 454
+panes/prompt.txt			2122080231 274
+panes/reply-after-menu.txt			1934813908 89
+panes/ruled-dialog.txt			1563305247 337
+panes/typed-box.txt			475858613 411
+panes/usage-dialog.txt			2455151259 245
+stop/agent-quotes.txt			272404775 510
+stop/api-model.txt	3\tapi-error\t1\tAPI Error (claude-opus-5-5): 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}	2442950371-155/281939955-108	3110056676 445
+stop/banner.txt	7\tmodel-error\t6\tAPI Error: 400 The provided model identifier is invalid.	2143125447-93/4165399296-56	1848980678 735
+stop/denied.txt	3\tauto-denied\t1\tError: Permission for this action was denied by the Claude Code auto mode classifier. Ask the user.	3489647373-170/3186365441-99	1540045610 460
+stop/empty.txt			4294967295 0
+stop/half-typed.txt	2\tapi-error\t1\tAPI Error: 529 overloaded	2756642526-49/792811927-25	3015863530 350
+stop/indented-reply.txt			2839738031 72
+stop/later-prompt.txt			746020240 411
+stop/model-idx.txt	2\tapi-error\t1\tAPI Error: 400 bad model idx field	3989464856-58/1780420370-34	1820079411 57
+stop/not-found.txt	2\tmodel-error\t1\tAPI Error: 404 {\"type\":\"error\",\"error\":{\"type\":\"not_found_error\",\"message\":\"model: claude-nope\"},\"code\":\"MODEL_NOT_FOUND\"}	1200423526-146/3598971671-122	3010328006 436
+stop/profile.txt	2\tmodel-error\t1\tAPI Error: 404 Inference Profile arn:aws:bedrock:eu-west-1:0:inference-profile/x not found	3985917330-114/560866502-90	3132028581 113
+stop/rule-above-stop.txt	4\tapi-error\t1\tAPI Error: 529 overloaded	1266207723-186/792811927-25	3914321452 185
+stop/scrolled.txt	2\tapi-error\t0\tAPI Error (claude-opus-5-5): 529 overloaded	-/2178107940-43	3446212882 377
+stop/server-error.txt	2\tapi-error\t1\tAPI Error: 500 Internal server error while the model ID claude-opus-5-5 ran	2235428341-99/4175708494-75	1028401916 389
+stop/tool-quotes.txt			3549487597 606

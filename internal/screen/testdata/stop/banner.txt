@@ -1,0 +1,12 @@
+╭───────────────────────────────────╮
+│ ✻ Welcome to Claude Code!         │
+│                                   │
+│   cwd: /work/project              │
+╰───────────────────────────────────╯
+> Read the brief and follow it.
+⏺ API Error: 400 The provided model identifier is invalid.
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

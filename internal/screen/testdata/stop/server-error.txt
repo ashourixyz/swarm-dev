@@ -1,0 +1,7 @@
+❯ Run the tests.
+⏺ API Error: 500 Internal server error while the model ID claude-opus-5-5 ran
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

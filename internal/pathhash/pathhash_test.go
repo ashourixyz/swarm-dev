@@ -70,8 +70,8 @@ func TestPathHashTestdataCoversItsCases(t *testing.T) {
 func TestCksumIsPosixCksum(t *testing.T) {
 	for _, name := range pathhashCases {
 		path, crc, _ := pathhashCase(t, name)
-		if got := cksum(path); uint64(got) != crc {
-			t.Errorf("cksum(%s.path) = %d, want %d, as cksum printed", name, got, crc)
+		if got := CRC(path); uint64(got) != crc {
+			t.Errorf("CRC(%s.path) = %d, want %d, as cksum printed", name, got, crc)
 		}
 	}
 }

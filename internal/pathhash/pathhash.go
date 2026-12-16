@@ -22,12 +22,13 @@ const hashMod = 1 << 24
 // The path is taken as bytes, as cksum read them, so a path with UTF-8 bytes hashes as on disk, and
 // it need not exist.
 func PathHash(path string) string {
-	return fmt.Sprintf("%06x", cksum(path)%hashMod)
+	return fmt.Sprintf("%06x", CRC(path)%hashMod)
 }
 
-// cksum is POSIX cksum's CRC of data: the bytes, then the length in bytes, least significant byte
-// first and with no zero bytes past its top one (none for an empty input), then the complement.
-func cksum(data string) uint32 {
+// CRC is POSIX cksum's CRC of data, the first field cksum prints: the bytes, then the length in
+// bytes, least significant byte first and with no zero bytes past its top one (none for an empty
+// input), then the complement. internal/screen's StopID and Sum take it too, so the module has one.
+func CRC(data string) uint32 {
 	var crc uint32
 	add := func(c byte) {
 		crc ^= uint32(c) << 24

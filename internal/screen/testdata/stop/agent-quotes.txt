@@ -1,0 +1,9 @@
+❯ What stopped the last run?
+⏺ The last run printed this, which is not this turn's stop:
+  API Error: 500 Internal server error
+  Error: Permission for this action was denied by the Claude Code auto mode classifier.
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
