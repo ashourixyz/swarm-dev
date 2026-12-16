@@ -1,0 +1,130 @@
+# cases.txt: the cases record.sh ran through the bash and board_test.go replays through the Go. record.sh's
+# header gives the steps. Each settings file holds a canary under env, which no output or file may hold.
+
+== fresh ==
+chmod | 0755 | home/templates/docs/stories/README.md
+run | init
+run | init
+
+== changed-and-missing ==
+run | init
+write | p/board/epics/README.md | edited\n
+rm | p/board/stories/README.md
+run | init
+
+== base-past ==
+copy | @past | p/board/Board.base
+chmod | 0600 | home/templates/docs/Board.base
+run | init
+
+== base-edited-space ==
+board | my board
+write | p/my board/Board.base | edited\n
+run | init
+
+== base-symlink ==
+copy | @past | p/past.base
+symlink | ../past.base | p/board/Board.base
+run | init
+
+== base-dangling ==
+symlink | nowhere | p/board/Board.base
+run | init
+
+== base-fifo ==
+fifo | p/board/Board.base
+run | init
+
+== base-dir ==
+mkdir | p/board/Board.base
+run | init
+
+== base-unreadable ==
+copy | @past | p/board/Board.base
+chmod | 000 | p/board/Board.base
+run | init
+
+== base-current ==
+copy | home/templates/docs/Board.base | p/board/Board.base
+run | init
+
+== replace-fails ==
+copy | @past | p/board/Board.base
+chmod | 000 | home/templates/docs/Board.base
+run | init
+
+== board-root ==
+board | .
+run | init
+
+== board-outside ==
+board | ../outside
+run | init
+
+== gitignore-crlf ==
+write | p/.gitignore | .swarm/\r\nboard/.obsidian/*\r\n!board/.obsidian/app.json\r\n
+run | init
+
+== gitignore-no-newline ==
+write | p/.gitignore | node_modules
+run | init
+
+== config-trailers ==
+write | p/.claude/swarm/config | commit_trailers = Signed-off-by: A <a@example.com>\n
+run | init
+
+== config-no-newline ==
+write | p/.claude/swarm/config | board_dir = board
+run | init
+
+== settings-env-empty ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-1"}, "autoMode": {"environment": []}}
+run | init
+
+== settings-env-missing ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-2"}, "autoMode": {}}
+run | init
+
+== settings-broken-json ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-3"}, "autoMode": {"environment": ["a"]}
+run | init
+
+== settings-env-not-list ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-4"}, "autoMode": {"environment": "a"}}
+run | init
+
+== settings-auto-mode-string ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-5"}, "autoMode": "environment"}
+run | init
+
+== settings-auto-mode-list ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-6"}, "autoMode": [{"environment": ["a"]}]}
+run | init
+
+== settings-top-list ==
+write | cc/settings.json | [{"env": {"API_KEY": "canary-7"}, "autoMode": {"environment": ["a"]}}]
+run | init
+
+== settings-set ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-8"}, "autoMode": {"environment": ["a"]}}
+run | init
+
+== settings-set-and-merge-rule ==
+write | cc/settings.json | {"env": {"API_KEY": "canary-9"}, "permissions": {"allow": ["Bash(swarm.sh merge *)"]}, "autoMode": {"environment": ["a"]}}
+run | init
+
+== done-present ==
+write | p/.swarm/auto-mode-done | 2026-01-01\n
+run | init
+
+== done-a-folder ==
+mkdir | p/.swarm/auto-mode-done
+run | init
+
+== auto-mode-done ==
+run | done
+run | init
+
+== auto-mode-done-fails ==
+write | p/.swarm | a file where the folder goes\n
+run | done

@@ -1,0 +1,273 @@
+{
+ "recorded": "bash 3.2.57(1)-release's board_pr done from bin/swarm.sh, over TestDoneRecord's fixtures",
+ "dones": [
+  {
+   "name": "origin ahead",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: origin's board/fix-docs is at 65d1a75, not e02fd2c here; pull it into the worktree, or delete it there\n",
+   "die": "board-pr: origin's board/fix-docs is at 65d1a75, not e02fd2c here; pull it into the worktree, or delete it there",
+   "gh": [],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "no branch anywhere",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: there is no board/fix-docs here or on origin\n",
+   "die": "board-pr: there is no board/fix-docs here or on origin",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "an open PR",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the PR on board/fix-docs is still open\n",
+   "die": "board-pr: the PR on board/fix-docs is still open",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "no PR and commits past the base",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: no PR on board/fix-docs has its tip e02fd2c, and it has commits past origin/main; open it first\n",
+   "die": "board-pr: no PR on board/fix-docs has its tip e02fd2c, and it has commits past origin/main; open it first",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "no PR and none past the base",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-fix-docs and board/fix-docs\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a dirty worktree",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs has uncommitted changes\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs has uncommitted changes",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a locked worktree",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs is locked; git worktree unlock it first\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs is locked; git worktree unlock it first",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "the branch checked out elsewhere",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: board/fix-docs is checked out at \u003croot\u003e/elsewhere; switch that checkout off it first\n",
+   "die": "board-pr: board/fix-docs is checked out at \u003croot\u003e/elsewhere; switch that checkout off it first",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: true",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a closed plan PR with an older critic",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-plan-foo, board/plan-foo and .swarm/foo/critic.json\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/plan-foo --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a closed plan PR with a critic later in the same second",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-plan-foo, board/plan-foo and .swarm/foo/critic.json\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/plan-foo --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a closed plan PR with a critic a second newer",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-plan-foo and board/plan-foo\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/plan-foo --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: true"
+   ]
+  },
+  {
+   "name": "a merged plan PR with a critic",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-plan-foo and board/plan-foo\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/plan-foo --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: true"
+   ]
+  },
+  {
+   "name": "a closed finish PR with a critic",
+   "rc": 0,
+   "stdout": "removed \u003croot\u003e/project-wt/_board-finish-foo and board/finish-foo\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/finish-foo --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "critic: true"
+   ]
+  },
+  {
+   "name": "origin's delete failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "remote: refused here        \nTo \u003croot\u003e/origin.git\n ! [remote rejected] board/fix-docs (pre-receive hook declined)\nerror: failed to push some refs to '\u003croot\u003e/origin.git'\nswarm: board-pr: cannot delete board/fix-docs on origin\n",
+   "die": "board-pr: cannot delete board/fix-docs on origin",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "a base read failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: \u003croot\u003e/project: origin has none of base_branches (nope)\n",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "the worktree list failing",
+   "rc": 128,
+   "stdout": "",
+   "stderr": "fatal: no worktree list here\n",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  },
+  {
+   "name": "git status failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "fatal: no status --porcelain here\nswarm: board-pr: cannot tell whether \u003croot\u003e/project-wt/_board-fix-docs has uncommitted changes\n",
+   "die": "board-pr: cannot tell whether \u003croot\u003e/project-wt/_board-fix-docs has uncommitted changes",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,headRefOid"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: true",
+    "critic: false"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,325 @@
+{
+ "recorded": "bash's init_check, origin_head, init_ci, init_hook and init_commit_step from bin/swarm.sh, over TestRepoRecord's fixtures",
+ "runs": [
+  {
+   "name": "not a repo",
+   "stdout": "",
+   "stderr": "swarm: init: not in a git repo; run it from your project's root\n"
+  },
+  {
+   "name": "a subdirectory",
+   "stdout": "",
+   "stderr": "swarm: init: run it from the root of the git repo, \u003croot\u003e/p\n"
+  },
+  {
+   "name": "another project",
+   "stdout": "",
+   "stderr": "swarm: init: the project is \u003croot\u003e/other; run init there\n"
+  },
+  {
+   "name": "the root",
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "name": "origin/HEAD cached",
+   "stdout": "origin/main\nrc=0\n",
+   "stderr": ""
+  },
+  {
+   "name": "asked of a local bare origin",
+   "stdout": "origin/trunk\nrc=0\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "no origin",
+   "stdout": "rc=1\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "ls-remote hits its bound",
+   "stdout": "rc=1\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "core.sshCommand set",
+   "stdout": "origin/trunk\nrc=0\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=unset GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "GIT_SSH_COMMAND set",
+   "stdout": "origin/trunk\nrc=0\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -i /nowhere GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "ci: a fresh repo, board in it",
+   "stdout": "wrote  .github/swarm-board-only.sh (CI's board-only gate)\nwrote  .github/workflows/ci.yml (it runs make check, unless a change is board-only)\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "#!/usr/bin/env bash\n# swarm-dev's board-only gate, which .github/workflows/ci.yml runs before its checks. It writes\n# board_only=true to $GITHUB_OUTPUT when every path changed since BASE_SHA (a PR's base, or the commit\n# before a push) is one of the board's own files, else board_only=false: with no base, or a failed\n# diff (a new branch's all-zero base fails it) too.\nset -uo pipefail\nBOARD=\"docs/\"\nonly=false\nif [[ \"${BASE_SHA:-}\" =~ ^[0-9a-f]{40}$ ]] \\\n   \u0026\u0026 paths=\"$(git diff --name-only --no-renames \"${BASE_SHA}...HEAD\")\" \u0026\u0026 [[ -n \"${paths}\" ]]; then\n  only=true\n  while IFS= read -r p; do\n    case \"${p}\" in \"${BOARD}\"stories/*|\"${BOARD}\"epics/*|\"${BOARD}\"hld/*|\"${BOARD}\"Board.base|\"${BOARD}\".obsidian/*|\"${BOARD}\"retros/*.md) ;; *) only=false ;; esac\n  done \u003c\u003c\u003c \"${paths}\"\nfi\necho \"board-only: ${only}\"\necho \"board_only=${only}\" \u003e\u003e \"${GITHUB_OUTPUT:-/dev/null}\"\n",
+     "mode": 438
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it and run init again to rewrite it.\nname: CI\n\non:\n  pull_request:\n  push:\n    branches: [\"trunk\"]\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0 # the gate diffs against the base\n          persist-credentials: false\n      # swarm-dev: a change to only the board's own files skips the checks.\n      - name: Skip a board-only change\n        id: gate\n        shell: bash\n        env:\n          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}\n        run: bash .github/swarm-board-only.sh\n      - name: make check\n        if: steps.gate.outputs.board_only != 'true'\n        run: |\n          make -n check \u003e/dev/null 2\u003e\u00261 || { echo \"::error::make has no check target; add one to the Makefile for CI to run\"; exit 1; }\n          make check\n",
+     "mode": 438
+    }
+   },
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "ci: a fresh repo, board at its root",
+   "stdout": "wrote  .github/swarm-board-only.sh (CI's board-only gate)\nwrote  .github/workflows/ci.yml (it runs make check, unless a change is board-only)\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "#!/usr/bin/env bash\n# swarm-dev's board-only gate, which .github/workflows/ci.yml runs before its checks. It writes\n# board_only=true to $GITHUB_OUTPUT when every path changed since BASE_SHA (a PR's base, or the commit\n# before a push) is one of the board's own files, else board_only=false: with no base, or a failed\n# diff (a new branch's all-zero base fails it) too.\nset -uo pipefail\nBOARD=\"\"\nonly=false\nif [[ \"${BASE_SHA:-}\" =~ ^[0-9a-f]{40}$ ]] \\\n   \u0026\u0026 paths=\"$(git diff --name-only --no-renames \"${BASE_SHA}...HEAD\")\" \u0026\u0026 [[ -n \"${paths}\" ]]; then\n  only=true\n  while IFS= read -r p; do\n    case \"${p}\" in \"${BOARD}\"stories/*|\"${BOARD}\"epics/*|\"${BOARD}\"hld/*|\"${BOARD}\"Board.base|\"${BOARD}\".obsidian/*|\"${BOARD}\"retros/*.md) ;; *) only=false ;; esac\n  done \u003c\u003c\u003c \"${paths}\"\nfi\necho \"board-only: ${only}\"\necho \"board_only=${only}\" \u003e\u003e \"${GITHUB_OUTPUT:-/dev/null}\"\n",
+     "mode": 438
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it and run init again to rewrite it.\nname: CI\n\non:\n  pull_request:\n  push:\n    branches: [\"trunk\"]\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          fetch-depth: 0 # the gate diffs against the base\n          persist-credentials: false\n      # swarm-dev: a change to only the board's own files skips the checks.\n      - name: Skip a board-only change\n        id: gate\n        shell: bash\n        env:\n          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}\n        run: bash .github/swarm-board-only.sh\n      - name: make check\n        if: steps.gate.outputs.board_only != 'true'\n        run: |\n          make -n check \u003e/dev/null 2\u003e\u00261 || { echo \"::error::make has no check target; add one to the Makefile for CI to run\"; exit 1; }\n          make check\n",
+     "mode": 438
+    }
+   },
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "ci: a fresh repo, board outside it",
+   "stdout": "wrote  .github/workflows/ci.yml (it runs make check)\n",
+   "stderr": "",
+   "files": {
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it and run init again to rewrite it.\nname: CI\n\non:\n  pull_request:\n  push:\n    branches: [\"trunk\"]\n\npermissions:\n  contents: read\n\njobs:\n  check:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - name: Checkout\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - name: make check\n        run: |\n          make -n check \u003e/dev/null 2\u003e\u00261 || { echo \"::error::make has no check target; add one to the Makefile for CI to run\"; exit 1; }\n          make check\n",
+     "mode": 438
+    }
+   },
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "ci: a workflow init wrote, with its gate",
+   "stdout": "left   .github/workflows/ci.yml (swarm-dev wrote it; delete it and run init again to rewrite it)\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "# my gate\n",
+     "mode": 420
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it\nname: CI\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "ci: a workflow init wrote, without its gate",
+   "stdout": "left   .github/workflows/ci.yml (swarm-dev wrote it; delete it and run init again to rewrite it)\nwrote  .github/swarm-board-only.sh (CI's board-only gate)\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "#!/usr/bin/env bash\n# swarm-dev's board-only gate, which .github/workflows/ci.yml runs before its checks. It writes\n# board_only=true to $GITHUB_OUTPUT when every path changed since BASE_SHA (a PR's base, or the commit\n# before a push) is one of the board's own files, else board_only=false: with no base, or a failed\n# diff (a new branch's all-zero base fails it) too.\nset -uo pipefail\nBOARD=\"docs/\"\nonly=false\nif [[ \"${BASE_SHA:-}\" =~ ^[0-9a-f]{40}$ ]] \\\n   \u0026\u0026 paths=\"$(git diff --name-only --no-renames \"${BASE_SHA}...HEAD\")\" \u0026\u0026 [[ -n \"${paths}\" ]]; then\n  only=true\n  while IFS= read -r p; do\n    case \"${p}\" in \"${BOARD}\"stories/*|\"${BOARD}\"epics/*|\"${BOARD}\"hld/*|\"${BOARD}\"Board.base|\"${BOARD}\".obsidian/*|\"${BOARD}\"retros/*.md) ;; *) only=false ;; esac\n  done \u003c\u003c\u003c \"${paths}\"\nfi\necho \"board-only: ${only}\"\necho \"board_only=${only}\" \u003e\u003e \"${GITHUB_OUTPUT:-/dev/null}\"\n",
+     "mode": 438
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it\nname: CI\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "ci: a workflow init wrote, board outside",
+   "stdout": "left   .github/workflows/ci.yml (swarm-dev wrote it; delete it and run init again to rewrite it)\n",
+   "stderr": "",
+   "files": {
+    ".github/workflows/ci.yml": {
+     "text": "# swarm-dev wrote this file with swarm.sh init; delete it\nname: CI\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "ci: other workflows",
+   "stdout": "wrote  .github/swarm-board-only.sh (CI's board-only gate)\nleft   .github/workflows (it exists); add this step to the job that runs your checks, before them (its checkout needs fetch-depth: 0), and give each check if: steps.gate.outputs.board_only != 'true'\n      - name: Skip a board-only change\n        id: gate\n        shell: bash\n        env:\n          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}\n        run: bash .github/swarm-board-only.sh\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "#!/usr/bin/env bash\n# swarm-dev's board-only gate, which .github/workflows/ci.yml runs before its checks. It writes\n# board_only=true to $GITHUB_OUTPUT when every path changed since BASE_SHA (a PR's base, or the commit\n# before a push) is one of the board's own files, else board_only=false: with no base, or a failed\n# diff (a new branch's all-zero base fails it) too.\nset -uo pipefail\nBOARD=\"docs/\"\nonly=false\nif [[ \"${BASE_SHA:-}\" =~ ^[0-9a-f]{40}$ ]] \\\n   \u0026\u0026 paths=\"$(git diff --name-only --no-renames \"${BASE_SHA}...HEAD\")\" \u0026\u0026 [[ -n \"${paths}\" ]]; then\n  only=true\n  while IFS= read -r p; do\n    case \"${p}\" in \"${BOARD}\"stories/*|\"${BOARD}\"epics/*|\"${BOARD}\"hld/*|\"${BOARD}\"Board.base|\"${BOARD}\".obsidian/*|\"${BOARD}\"retros/*.md) ;; *) only=false ;; esac\n  done \u003c\u003c\u003c \"${paths}\"\nfi\necho \"board-only: ${only}\"\necho \"board_only=${only}\" \u003e\u003e \"${GITHUB_OUTPUT:-/dev/null}\"\n",
+     "mode": 438
+    },
+    ".github/workflows/other.yml": {
+     "text": "name: other\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "ci: other workflows, board outside",
+   "stdout": "left   .github/workflows (it exists)\n",
+   "stderr": "",
+   "files": {
+    ".github/workflows/other.yml": {
+     "text": "name: other\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "ci: no origin",
+   "stdout": "wrote no CI: cannot tell origin's default branch; set origin, or make it reachable, and run init again\n",
+   "stderr": "",
+   "asks": [
+    "GIT_SSH_COMMAND=ssh -o BatchMode=yes GIT_TERMINAL_PROMPT=0"
+   ]
+  },
+  {
+   "name": "hook: a fresh hook",
+   "stdout": "wrote  .git/hooks/pre-commit (it runs make check, unless a commit is board-only)\n",
+   "stderr": "",
+   "files": {
+    ".git/hooks/pre-commit": {
+     "text": "#!/bin/sh\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+     "mode": 511
+    }
+   }
+  },
+  {
+   "name": "hook: a fresh hook, board outside",
+   "stdout": "wrote  .git/hooks/pre-commit (it runs make check)\n",
+   "stderr": "",
+   "files": {
+    ".git/hooks/pre-commit": {
+     "text": "#!/bin/sh\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+     "mode": 511
+    }
+   }
+  },
+  {
+   "name": "hook: an equal hook",
+   "stdout": "left   .git/hooks/pre-commit (swarm-dev wrote it)\n",
+   "stderr": "",
+   "files": {
+    ".git/hooks/pre-commit": {
+     "text": "#!/bin/sh\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "hook: a hook already there",
+   "stdout": "left   .git/hooks/pre-commit (it exists); add these lines to it, before any exec (a line after one never runs):\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+   "stderr": "",
+   "files": {
+    ".git/hooks/pre-commit": {
+     "text": "#!/bin/sh\necho mine\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "hook: core.hooksPath global",
+   "stdout": "left   \u003croot\u003e/global-hooks/pre-commit (core.hooksPath is \u003croot\u003e/global-hooks, set outside this repo): wrote no hook, since one there runs in every repo; this repo's checks belong in none of them\n",
+   "stderr": ""
+  },
+  {
+   "name": "hook: core.hooksPath local",
+   "stdout": "left   .githooks/pre-commit (core.hooksPath is .githooks); add these lines to it, before any exec (a line after one never runs):\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+   "stderr": ""
+  },
+  {
+   "name": "hook: core.hooksPath husky's",
+   "stdout": "left   .husky/pre-commit (core.hooksPath is .husky/_); add these lines to it, before any exec (a line after one never runs):\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+   "stderr": ""
+  },
+  {
+   "name": "hook: no check target",
+   "stdout": "wrote  .git/hooks/pre-commit (it runs make check, unless a commit is board-only)\nmake has no check target: add one to the Makefile; until then CI fails every change that is not board-only, and the hook checks nothing\n",
+   "stderr": "",
+   "files": {
+    ".git/hooks/pre-commit": {
+     "text": "#!/bin/sh\n# swarm-dev: run make check before each commit, unless the commit changes only the board's own files,\n# as CI skips them then. With no check target it only warns: CI is the gate that fails.\nswarm_board=\"docs/\"\nif ! git diff --cached --name-only --no-renames | while IFS= read -r p; do\n  case \"${p}\" in \"${swarm_board}\"stories/*|\"${swarm_board}\"epics/*|\"${swarm_board}\"hld/*|\"${swarm_board}\"Board.base|\"${swarm_board}\".obsidian/*|\"${swarm_board}\"retros/*.md) ;; *) exit 1 ;; esac\ndone; then\n  if make -n check \u003e/dev/null 2\u003e\u00261; then make check || exit 1\n  else echo \"pre-commit: make has no check target, so nothing was checked; add one to the Makefile\" \u003e\u00262; fi\nfi\n",
+     "mode": 511
+    }
+   }
+  },
+  {
+   "name": "commit: after a first run",
+   "stdout": "Commit what init wrote, so CI runs and the config travels with the repo: .gitignore .claude/swarm/config .github/workflows/ci.yml .github/swarm-board-only.sh docs/Board.base docs/stories/README.md\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "# .github/swarm-board-only.sh\n",
+     "mode": 420
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# .github/workflows/ci.yml\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "commit: after a commit",
+   "stdout": "",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "# .github/swarm-board-only.sh\n",
+     "mode": 420
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# .github/workflows/ci.yml\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "commit: with a changed file",
+   "stdout": "Commit what init wrote, so CI runs and the config travels with the repo: .gitignore\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "# .github/swarm-board-only.sh\n",
+     "mode": 420
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# .github/workflows/ci.yml\n",
+     "mode": 420
+    }
+   }
+  },
+  {
+   "name": "commit: board outside",
+   "stdout": "Commit what init wrote, so CI runs and the config travels with the repo: .gitignore .claude/swarm/config .github/workflows/ci.yml .github/swarm-board-only.sh\n",
+   "stderr": "",
+   "files": {
+    ".github/swarm-board-only.sh": {
+     "text": "# .github/swarm-board-only.sh\n",
+     "mode": 420
+    },
+    ".github/workflows/ci.yml": {
+     "text": "# .github/workflows/ci.yml\n",
+     "mode": 420
+    }
+   }
+  }
+ ]
+}

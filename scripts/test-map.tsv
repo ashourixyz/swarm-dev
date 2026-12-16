@@ -598,6 +598,9 @@ internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/data
 # The package also holds board-pr's name rule, kinds and start, which no entry runs yet: go-checks runs
 # their tests, and the stories that add the rest of board-pr here are mapped by this row.
 internal/boardpr/** cmd/swarm/planless_stories*.go	tests/board_pr_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# init's root check, origin's default branch, CI, gate, hook and commit step in Go (internal/initproject's repo*.go), which
+# no entry runs yet: go-checks runs their tests, and the Go row's tests are its floor.
+internal/initproject/repo*.go internal/initproject/testdata/repo/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # sign_blocked's _sign-blocked entry and the probe it runs (internal/signing): agent_liveness_test.sh drives
 # wait --stall through it over stub signers, and nopy_test.sh runs fx_sign_blocked_body with python3
 # stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -677,6 +680,10 @@ internal/reportwindow/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh 
 # internal/status, status's sections in Go, has no caller yet: CI's go-checks job runs its Go tests, which hold
 # it to the bash's recorded outputs. A story that wires a caller adds that caller's tests here.
 internal/status/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/initproject's board and Claude Code steps, init's rules in Go, have no caller yet: CI's go-checks job
+# runs their Go tests, which replay the cases testdata/board/record.sh ran through lifecycle.sh. A story that
+# wires a caller adds that caller's tests here.
+internal/initproject/doc.go internal/initproject/board*.go internal/initproject/claude*.go internal/initproject/testdata/board/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/stable, swarm.sh stable's rules in Go, which the stable entry (cmd/swarm/stable.go) runs: CI's
 # go-checks job runs its Go tests, whose contract test reads scripts/build.sh --list.
 internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
