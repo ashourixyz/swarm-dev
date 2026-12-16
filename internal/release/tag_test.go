@@ -21,9 +21,6 @@ const tagJSON = "testdata/tag.json"
 // shas.tsv there, for the recording run: it then checks nothing.
 const tagFixtureEnv = "TAG_FIXTURE"
 
-// tagMissing is a SHA no fixture object has.
-const tagMissing = "0123456789abcdef0123456789abcdef01234567"
-
 type tagCase struct {
 	Name     string `json:"name"`
 	NoOrigin bool   `json:"no_origin,omitempty"` // run in the repo whose origin cannot be read
