@@ -707,6 +707,9 @@ cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/
 # The _lead-starts bridge's funcs (lead_starts.go), which nothing runs yet: their Go tests run the arm, and
 # lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# boundEnv (bound_env.go), which reads a SWARM_*_WAIT as bash's within reads its seconds: its Go tests,
+# which go-checks runs, hold it to perl's reading. No caller runs it yet. The Go row's tests are its floor.
+cmd/swarm/bound_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # swarm.sh stable's reads (stable_reads.go) and the store's two methods for them (stable_store.go), which
 # the stable entry runs: their Go tests, which go-checks runs, drive each read through a fake gh, git and store,
 # and the contract through a stub script and the tree's scripts/build.sh. The Go row's tests are its floor.
