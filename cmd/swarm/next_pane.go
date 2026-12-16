@@ -24,15 +24,18 @@ func init() {
 // nextPaneRun is _next-pane <project> <state-dir> <lead-dir> <sep> <panes-per-tab> <pane-workspace>
 // <tab> <cwd> [name]: nextpane.NextPane's pane on stdout, and exit 0. The lead's start
 // (nextpane.LeadStarts) and HERDR_WORKSPACE_ID come from the environment, as bash read them. With no
-// pane it dies with 1 and the reason, as next_pane's die did. Wrong arguments die with exitUsage.
+// pane it dies with 1 and the reason, as next_pane's die did. Started from a background job (SIGINT
+// ignored), it ignores SIGQUIT too (signalsQuitLikeInt), so its herdr runs as bash's did. Wrong arguments die with exitUsage.
 func nextPaneRun(c *call, h herdr.Runner, repo iface.Repo) int {
+	signalsQuitLikeInt()
 	if len(c.args) != 8 && len(c.args) != 9 {
 		return c.die(exitUsage, fmt.Sprintf("%s, and was given %d arguments", nextPaneUsage, len(c.args)))
 	}
 	a := append(c.args, "")
-	perTab, err := strconv.Atoi(a[4])
+	perTabArg := a[4] // outcome-scan: ok _next-pane's own <panes-per-tab> argument, read from no file
+	perTab, err := strconv.Atoi(perTabArg)
 	if err != nil || perTab < 1 {
-		return c.die(exitUsage, "_next-pane: <panes-per-tab> must be a whole number above 0, not "+strconv.Quote(a[4]))
+		return c.die(exitUsage, "_next-pane: <panes-per-tab> must be a whole number above 0, not "+strconv.Quote(perTabArg))
 	}
 	r := nextpane.Request{Project: a[0], StateDir: a[1], LeadDir: a[2], Sep: a[3], PerTab: perTab,
 		PaneWorkspace: a[5], HerdrWorkspace: os.Getenv("HERDR_WORKSPACE_ID"), Tab: a[6], Cwd: a[7], Name: a[8]}

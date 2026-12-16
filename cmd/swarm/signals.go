@@ -23,6 +23,9 @@ import (
 // did: a reader that stops after the step's first line leaves next exiting 0. status runs it too, so
 // its report still removes its files.
 //
+// And signalsQuitLikeInt, which _next-pane (next_pane.go) runs first, so a herdr it starts from a background
+// job ignores SIGQUIT as bash's did.
+//
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 //
 // And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
@@ -153,6 +156,16 @@ func signalsKillGroup(pgid int) error {
 // gone fails with an error the writer drops, where Go would end the program with the signal.
 func signalsIgnorePipe() {
 	signal.Ignore(syscall.SIGPIPE)
+}
+
+// signalsQuitLikeInt ignores SIGQUIT for the rest of the run when the binary started with SIGINT ignored, as
+// bash and sh start each `&` job with both ignored. Go keeps an inherited SIGINT ignore but handles SIGQUIT
+// itself, so without this a program the binary starts (_next-pane's herdr) would get SIGQUIT back at its
+// default, where the bash it replaced ran that program with both still ignored.
+func signalsQuitLikeInt() {
+	if signal.Ignored(syscall.SIGINT) {
+		signal.Ignore(syscall.SIGQUIT)
+	}
 }
 
 // signalsStopNumbers are the numbers of the signals whose default action stops a process (STOP, TSTP,
