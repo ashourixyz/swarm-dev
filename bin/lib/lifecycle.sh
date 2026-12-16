@@ -367,12 +367,27 @@ board_pr() {
   esac
 }
 
+# PULL_WAIT and PULL_LOCAL_WAIT: how long, in seconds, each git call of pull_board_repo and its helpers
+# (keys_only, key_moves, keys_meet_base, keys_to_state, blob_of, put_back) may run (within). PULL_WAIT
+# is the fetch's, the one call that reaches origin; PULL_LOCAL_WAIT is every local call's (show,
+# hash-object, cat-file, checkout, merge-base, log, diff, status, rev-parse, ls-files and merge
+# --ff-only), longer since a kill mid-write can leave index.lock and a half-updated main checkout.
+# SWARM_PULL_WAIT and SWARM_PULL_LOCAL_WAIT set others, a whole number above 0 (any other value is
+# ignored). A call killed there fails as one that fails does: the same PULL_WHY and incident, and on a
+# refused merge every change put back. A read key_moves or keys_meet_base checks keys with stops the
+# pull instead when killed, as its failure would pass the check (keys_meet_base says so). Each runs
+# in a process group of its own, so an ssh passphrase prompt on the terminal stops until the bound.
+PULL_WAIT=60
+PULL_LOCAL_WAIT=600
+[[ ! "${SWARM_PULL_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || PULL_WAIT="${SWARM_PULL_WAIT}"
+[[ ! "${SWARM_PULL_LOCAL_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || PULL_LOCAL_WAIT="${SWARM_PULL_LOCAL_WAIT}"
+
 # keys_only <path> — true when the edit to the tracked file <path> changes only SET_FM_KEYS lines of
 # its front matter (an older swarm.sh wrote its keys there).
 keys_only() {
   # shellcheck disable=SC2016 # $0 is awk's
   local rest='/^---$/ { n++ } n == 1 && match($0, /^[a-z_]+:/) && index(keys, " " substr($0, 1, RLENGTH - 1) " ") { next } { print }'
-  cmp -s <(git -C "${PROJECT_DIR}" show "HEAD:$1" | awk -v keys=" ${SET_FM_KEYS} " "${rest}") \
+  cmp -s <(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show "HEAD:$1" | awk -v keys=" ${SET_FM_KEYS} " "${rest}") \
     <(awk -v keys=" ${SET_FM_KEYS} " "${rest}" "${PROJECT_DIR}/$1")
 }
 
@@ -384,10 +399,14 @@ keys_only() {
 # two whose uncommitted value in the file the checkout drops for a different incoming one, as
 # <key><tab><value><tab><incoming value>, an empty one as (none); none when the incoming status is
 # done over a review, building or held status, the finish an older swarm.sh's status write waited on.
+# It fails when it cannot read HEAD's file, or its read of the upstream's is cut at PULL_LOCAL_WAIT
+# (status over 128), so no caller moves keys it has not checked; an upstream with no such file is none.
 key_moves() {
-  local f="${PROJECT_DIR}/$1" head up="" k v u skip=""
-  head="$(git -C "${PROJECT_DIR}" show "HEAD:$1")"
-  if up="$(git -C "${PROJECT_DIR}" show "@{upstream}:$1" 2>/dev/null)"; then
+  local f="${PROJECT_DIR}/$1" head up="" k v u skip="" rc=0
+  head="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show "HEAD:$1")" || return 1
+  up="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show "@{upstream}:$1" 2>/dev/null)" || rc=$?
+  [[ ${rc} -le 128 ]] || return 1
+  if [[ ${rc} -eq 0 ]]; then
     for k in status prs; do
       [[ "$(get_fm - "${k}" <<< "${up}")" == "$(get_fm - "${k}" <<< "${head}")" ]] || skip=" status prs "
     done
@@ -411,16 +430,22 @@ key_moves() {
 # keys_meet_base <path> — true when the incoming commits keep the story or epic <path> and change its
 # depends_on, or set a key key_moves would move (never status or prs, which give way) to another value
 # than the one moved: moved to its state, the old values would read over the new ones (a status
-# flipped to ready over a new dependency). The same value on both sides goes through.
+# flipped to ready over a new dependency). The same value on both sides goes through. It returns 2
+# when it cannot tell: a read of HEAD's file fails, or one of the upstream's is cut at PULL_LOCAL_WAIT
+# (status over 128), as a cut read would otherwise pass the check.
 keys_meet_base() {
-  local k v u head up
-  up="$(git -C "${PROJECT_DIR}" show "@{upstream}:$1" 2>/dev/null)" || return 1
-  head="$(git -C "${PROJECT_DIR}" show "HEAD:$1")"
+  local k v u head up moves rc=0
+  up="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show "@{upstream}:$1" 2>/dev/null)" || rc=$?
+  [[ ${rc} -le 128 ]] || return 2
+  [[ ${rc} -eq 0 ]] || return 1
+  head="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show "HEAD:$1")" || return 2
   [[ "$(get_fm - depends_on <<< "${up}")" == "$(get_fm - depends_on <<< "${head}")" ]] || return 0
+  moves="$(key_moves "$1")" || return 2
   while IFS=$'\t' read -r k v; do
+    [[ -n "${k}" ]] || continue
     u="$(get_fm - "${k}" <<< "${up}")"
     [[ "${u}" == "$(get_fm - "${k}" <<< "${head}")" || "${u}" == "${v}" ]] || return 0
-  done < <(key_moves "$1")
+  done <<< "${moves}"
   return 1
 }
 
@@ -428,9 +453,10 @@ keys_meet_base() {
 # key_moves value into its state, with HEAD's value as its base, and check the file out, so fm reads it
 # as before. Fails when a step does; the caller puts the file and its state back.
 keys_to_state() {
-  local f="${PROJECT_DIR}/$1" k v pairs=()
-  while IFS=$'\t' read -r k v; do pairs+=("${k}" "${v}"); done < <(key_moves "$1")
-  git -C "${PROJECT_DIR}" checkout -q -- "$1" || return 1
+  local f="${PROJECT_DIR}/$1" k v moves pairs=()
+  moves="$(key_moves "$1")" || return 1
+  while IFS=$'\t' read -r k v; do [[ -z "${k}" ]] || pairs+=("${k}" "${v}"); done <<< "${moves}"
+  within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" checkout -q -- "$1" || return 1
   [[ ${#pairs[@]} -eq 0 ]] || (state_set "${f}" "${pairs[@]}") || return 1
   if [[ ${#pairs[@]} -gt 0 ]]; then
     echo "reconcile: $1 changed only swarm.sh's own keys; they are in its board state now, and the file is checked out"
@@ -444,13 +470,18 @@ keys_to_state() {
 PULL_STOP="${PROJECT_DIR}/.swarm/pull-failed"
 
 # blob_of <file> — the id of <file>'s bytes, written to git's object store, or - when there is no file.
-blob_of() { if [[ -f "$1" ]]; then git -C "${PROJECT_DIR}" hash-object -w --no-filters -- "$1"; else echo -; fi; }
+blob_of() { if [[ -f "$1" ]]; then within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" hash-object -w --no-filters -- "$1"; else echo -; fi; }
 
 # put_back <file> <blob>... — write each <file> back from its <blob> in git's object store, or remove it
-# for -: what pull_board_repo changed before a pull that failed.
+# for -: what pull_board_repo changed before a pull that failed. A <file> it cannot write back (its
+# cat-file fails, or is cut at PULL_LOCAL_WAIT) it names on stderr, with the blob that still holds it.
 put_back() {
   while [[ $# -gt 1 ]]; do
-    if [[ "$2" == - ]]; then rm -f "$1"; else git -C "${PROJECT_DIR}" cat-file blob "$2" > "$1"; fi
+    if [[ "$2" == - ]]; then
+      rm -f "$1"
+    elif ! within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" cat-file blob "$2" > "$1"; then
+      echo "reconcile: cannot put $1 back; git's blob $2 holds it: git cat-file blob $2 > $1" >&2
+    fi
     shift 2
   done
 }
@@ -482,28 +513,32 @@ board_story() {
 # before reconcile runs again.
 PULL_WHY=""
 pull_board_repo() {
-  local incoming line p b o k v u stop="" meet="" given="" board other out keys=() undo=()
-  git -C "${PROJECT_DIR}" fetch -q || { PULL_WHY="cannot fetch; pull it by hand"; return 1; }
-  ! git -C "${PROJECT_DIR}" merge-base --is-ancestor '@{upstream}' HEAD || return 0
-  if ! git -C "${PROJECT_DIR}" merge-base --is-ancestor HEAD '@{upstream}'; then
-    PULL_WHY="it has commits the base does not ($(git -C "${PROJECT_DIR}" log --format=%h '@{upstream}..HEAD' | paste -sd' ' -)), so it cannot fast-forward; pull it by hand"
+  local incoming line p b o k v u rc stop="" meet="" given="" board other out keys=() undo=()
+  within "${PULL_WAIT}" git -C "${PROJECT_DIR}" fetch -q || { PULL_WHY="cannot fetch; pull it by hand"; return 1; }
+  ! within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" merge-base --is-ancestor '@{upstream}' HEAD || return 0
+  if ! within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" merge-base --is-ancestor HEAD '@{upstream}'; then
+    PULL_WHY="it has commits the base does not ($(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" log --format=%h '@{upstream}..HEAD' | paste -sd' ' -)), so it cannot fast-forward; pull it by hand"
     return 1
   fi
-  incoming="$(git -C "${PROJECT_DIR}" diff --name-only --no-renames HEAD '@{upstream}')"
+  incoming="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" diff --name-only --no-renames HEAD '@{upstream}')"
   while IFS= read -r line; do
     p="${line:3}"
     grep -qxF -- "${p}" <<< "${incoming}" || continue   # the pull leaves it alone
     if [[ "${line:0:2}" == " M" && ( "${PROJECT_DIR}/${p}" == "${BOARD}/stories/"* || "${PROJECT_DIR}/${p}" == "${BOARD}/epics/"* ) ]] \
       && keys_only "${p}"; then
-      if keys_meet_base "${p}"; then
+      rc=0; keys_meet_base "${p}" || rc=$?
+      if [[ ${rc} -eq 0 ]]; then
         meet+="${meet:+ }${p}"
-      else
+      elif [[ ${rc} -eq 1 ]]; then
         keys+=("${p}"); given+="$(key_moves "${p}" given | sed "s|^|${p}"$'\t'"|")"$'\n'
+      else
+        PULL_WHY="cannot read ${p} at HEAD and upstream to check its keys, so every edit stays; pull it by hand"
+        return 1
       fi
     else
       stop+="${stop:+$'\n'}${p}"
     fi
-  done < <(git -C "${PROJECT_DIR}" status --porcelain --untracked-files=no)
+  done < <(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" status --porcelain --untracked-files=no)
   if [[ -n "${stop}${meet}" ]]; then
     o="pull-failed: $(paste -sd' ' - <<< "${stop}")${stop:+${meet:+ }}${meet}"
     if [[ "$(cat "${PULL_STOP}" 2>/dev/null)" != "${o}" ]]; then
@@ -532,12 +567,12 @@ pull_board_repo() {
     fi
   done
   while IFS= read -r p; do
-    b="$(git -C "${PROJECT_DIR}" rev-parse -q --verify "@{upstream}:${p}")" || continue
-    git -C "${PROJECT_DIR}" cat-file blob "${b}" | cmp -s - "${PROJECT_DIR}/${p}" || continue
+    b="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" rev-parse -q --verify "@{upstream}:${p}")" || continue
+    within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" cat-file blob "${b}" | cmp -s - "${PROJECT_DIR}/${p}" || continue
     undo+=("${PROJECT_DIR}/${p}" "${b}"); rm "${PROJECT_DIR}/${p}"
-  done < <(git -C "${PROJECT_DIR}" ls-files --others --exclude-standard -- "${BOARD}")
+  done < <(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" ls-files --others --exclude-standard -- "${BOARD}")
   # Fast-forward to the upstream fetched above, which every check here read: a pull would fetch again.
-  if ! out="$(git -C "${PROJECT_DIR}" merge -q --ff-only '@{upstream}' 2>&1)"; then
+  if ! out="$(within "${PULL_LOCAL_WAIT}" git -C "${PROJECT_DIR}" merge -q --ff-only '@{upstream}' 2>&1)"; then
     put_back "${undo[@]+"${undo[@]}"}"
     # shellcheck disable=SC2034 # PULL_WHY is read in another file
     PULL_WHY="git refused the pull ($(tr '\t' ' ' <<< "${out}" | paste -sd' ' -)); fix what it names"
