@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -123,6 +124,12 @@ func (leadStopHerdr) ReadPane(string, time.Duration) (string, bool, error) {
 }
 func (leadStopHerdr) Events(string, time.Time) (iface.EventStream, error) {
 	panic("lead-stop reads no events")
+}
+func (leadStopHerdr) Sleep(context.Context, string) error {
+	panic("lead-stop sleeps through no runner")
+}
+func (leadStopHerdr) ClaudeAgents(context.Context) ([]byte, error) {
+	panic("lead-stop lists no Claude agents")
 }
 
 // leadStopWrite writes data to path, making its folder.

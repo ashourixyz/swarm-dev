@@ -213,7 +213,11 @@ board_pr() {
         split="${PROJECT_DIR}/.swarm/${name#scope-}"
         [[ "$(json "isinstance(d.get('findings'), list)" 2>/dev/null < "${split}/split-critic.json")" == True ]] \
           || die "board-pr: ${name#scope-} is split, but .swarm/${name#scope-}/split-critic.json holds no {findings:[...]}; start the split critic first"
-        [[ "${split}/split-critic.json" -nt "${wt}/.git" ]] \
+        # Newer means a later whole second of mtime, on every bash: perl's stat gives whole seconds,
+        # as bash 3.2's -nt read them (5.1 and later read nanoseconds). As -nt did, a missing .git
+        # counts as older.
+        perl -e 'my @c = stat $ARGV[0] or exit 1; my @g = stat $ARGV[1] or exit 0; exit($c[9] > $g[9] ? 0 : 1)' \
+          "${split}/split-critic.json" "${wt}/.git" \
           || die "board-pr: ${name#scope-} is split, but .swarm/${name#scope-}/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again"
       fi
       url="$(git -C "${PROJECT_DIR}" remote get-url origin)"

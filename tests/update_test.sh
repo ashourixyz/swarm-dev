@@ -26,10 +26,18 @@
 #     the inner command, in a process group of its own, is gone too. Also when that command ignores TERM
 #     and only the inner binary_within's KILL, after its own grace, stops it.
 # And from a swarm-dev@swarm-dev-pre copy, an entry for swarm-dev@swarm-dev alone counts as none.
+# Then this copy's own binary, with SWARMDEV_BIN unset and the gh stub of tests/binary_fetch_stubs.sh:
+#   A -pre copy with no binary, no Go source to build from and a download that fails: the `binary: `
+#     line, then a warning naming the claude plugin marketplace update and claude plugin update to run,
+#     and no claude call.
+#   A copy whose binary is there: the new copy's swarm.sh version runs with SWARMDEV_BIN still unset, so
+#     it fetches its own binary, not this copy's.
 # Every case exits 0.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
+# shellcheck source=tests/binary_fetch_stubs.sh
+source "$(dirname "${BASH_SOURCE[0]}")/binary_fetch_stubs.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -z "${SWARMDEV_BIN:-}" || ! -x "${SWARMDEV_BIN}" ]]; then
@@ -80,14 +88,15 @@ copy() {
   cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "${REPO}/cmd" "${REPO}/internal" "$1/"
   cp "${REPO}/scripts/build.sh" "$1/scripts/"
 }
-# update <plugin root> — <root>'s swarm.sh update; sets rc, and log: the claude stub's calls, then each
-# new copy's run, joined by |. It removes installed_plugins.json first, then moves ${ROOT}/now.json there
-# when there is one (installs), so only that and the stub's update write one.
+# update <plugin root> [NAME=value...] — <root>'s swarm.sh update, with each NAME=value after the default
+# PATH; sets rc, and log: the claude stub's calls, then each new copy's run, joined by |. It removes
+# installed_plugins.json first, then moves ${ROOT}/now.json there when there is one (installs), so only
+# that and the stub's update write one.
 update() {
   rm -f "${ROOT}/claude.log" "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; rc=0
   [[ ! -f "${ROOT}/now.json" ]] || { mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"; mv "${ROOT}/now.json" "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; }
   (cd "${W}" || exit 1
-   env -u HERDR_ENV -u SWARM_PROJECT PATH="${TOOLS}:${PATH}" bash "$1/bin/swarm.sh" update) \
+   env -u HERDR_ENV -u SWARM_PROJECT PATH="${TOOLS}:${PATH}" "${@:2}" bash "$1/bin/swarm.sh" update) \
     < /dev/null > "${ROOT}/out" 2>&1 || rc=$?
   log="$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null || true)"
 }
@@ -248,6 +257,39 @@ one_line "nested binary_within, TERM ignored"
 check "nested binary_within, TERM ignored: the inner command ran and is gone once update returns" gone \
   "$(pid_state "${ROOT}/inner-deaf.pid")"
 rm -f "${ROOT}/next.json"
+
+# --- This copy's own binary, with SWARMDEV_BIN unset: make test's binary is only the fake release.
+case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) OS="" ;; esac
+case "$(uname -m)" in x86_64) ARCH=amd64 ;; arm64|aarch64) ARCH=arm64 ;; *) ARCH="" ;; esac
+[[ -n "${OS}" && -n "${ARCH}" ]] || { echo "FAIL this test runs on darwin or linux, amd64 or arm64"; exit 1; }
+VERSION="$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${REPO}/.claude-plugin/plugin.json")"
+F="${ROOT}/fetch"; fetch_stubs "${F}" "${VERSION}" || exit 1
+fetch_release "${F}" "swarm-${OS}-${ARCH}" SHA256SUMS || exit 1
+BIN="${SWARMDEV_BIN}"; unset SWARMDEV_BIN
+
+# No binary, no Go source (bin/, .claude-plugin/ and scripts/build.sh alone) and a download that fails.
+printf 'stub: could not reach github.com\n' > "${F}/stub/download.stderr"
+NB="${CACHE}/swarm-dev-pre/swarm-dev/no-binary"; mkdir -p "${NB}/scripts"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${NB}/"; cp "${REPO}/scripts/build.sh" "${NB}/scripts/"
+update "${NB}" PATH="${F}/bin:${TOOLS}:${PATH}"
+check "no binary: exits 0" 0 "${rc}"
+check "no binary: no claude call" "" "${log}"
+check "no binary: the download was tried" yes "$(grep -q ' release download ' "${F}/log/gh" 2>/dev/null && echo yes || echo no)"
+check "no binary: the binary: line, then the warning, and nothing else" \
+  "binary: |warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update swarm-dev-pre, then claude plugin update swarm-dev@swarm-dev-pre|2" \
+  "$(sed -n 1p "${ROOT}/out" | cut -c1-8)|$(sed -n 2p "${ROOT}/out")|$(grep -c '' "${ROOT}/out")"
+rm -f "${F}/stub/download.stderr"
+
+# Its binary there: binary_ensure exports SWARMDEV_BIN for this copy alone, never to the new copy's run.
+H="${CACHE}/swarm-dev/swarm-dev/has-binary"; copy "${H}"; cp "${BIN}" "${H}/swarm"
+E="${ROOT}/env-copy/swarm-dev/6.0.0"; mkdir -p "${E}/bin"
+# shellcheck disable=SC2016 # SWARMDEV_BIN is the stub's own, expanded when it runs
+printf '#!/bin/sh\necho "new copy: SWARMDEV_BIN=${SWARMDEV_BIN-unset}" >> "%s/claude.log"\n' "${ROOT}" > "${E}/bin/swarm.sh"
+entries swarm-dev@swarm-dev "${E}"; update "${H}"
+check "binary there: the new copy's swarm.sh version runs with SWARMDEV_BIN unset" \
+  "${STABLE}|new copy: SWARMDEV_BIN=unset" "${log}"
+rm -f "${ROOT}/next.json"
+export SWARMDEV_BIN="${BIN}"
 
 echo
 if [[ ${fails} -eq 0 ]]; then echo "all update tests passed"; else echo "${fails} update test(s) failed"; exit 1; fi

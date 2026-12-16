@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # finish_test.sh — on a board outside the project's repo, swarm.sh finish keeps the finished item's
-# record: delete_item runs the binary's _finish-safe, which moves the file to done/<slug>.md beside it
+# record: delete_item runs the binary's _state-drop --item, which moves the file to done/<slug>.md beside it
 # with `status: done` and every other line as it was, and prints `moved: <old> -> <new>`. next and unblock still read the epic as
 # finished, since every board reader skips done/. When the board folder is a git checkout and git has
 # not committed the file's edits, the moved: line says so, and the edits are in the moved file. A
@@ -106,10 +106,10 @@ check "outside, a symlink: the link stays, and nothing is in done/ for it" link_
 check "outside, a symlink: it says why" grep -qF "${B}/epics/eta.md is a symlink" "${ROOT}/sw.err"
 rm "${B}/epics/eta.md"
 
-# --- _finish-safe takes only a story, epic or HLD file of the board: any other file stays.
+# --- _state-drop --item takes only a story, epic or HLD file of the board: any other file stays.
 echo notes > "${B}/notes.md"
-sw "${Q}" _finish-safe "${B}/notes.md"
-is "outside: _finish-safe refuses a file outside stories/, epics/ and hld/, exit 1" 1 "${rc}"
+sw "${Q}" _state-drop --item "${B}/notes.md"
+is "outside: _state-drop --item refuses a file outside stories/, epics/ and hld/, exit 1" 1 "${rc}"
 check "outside: that file stays" test -f "${B}/notes.md"
 
 # --- A board outside the repo that is a git checkout of its own, alpha committed, then edited and not

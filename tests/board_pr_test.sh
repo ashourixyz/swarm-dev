@@ -306,14 +306,12 @@ refused "a name with .." "not a name" "${before}"
 
 # --- /plan-epic's large-epic path: the board PR that splits big (scope-big, big at status: split) opens
 # only once the split critic wrote .swarm/big/split-critic.json; a medium epic's board PR needs none.
-# The worktree's start is backdated, so a critic answer written in the same second still counts as newer.
 # big is on main before its split, as a /plan-epic split finds it, so its children's parent: counts.
 git clone -q "${ROOT}/origin.git" "${ROOT}/big-base"; mkdir -p "${ROOT}/big-base/board/epics"
 printf -- '---\nstatus: active\nagreed: 2026-01-01\n---\n\n# big\n' > "${ROOT}/big-base/board/epics/big.md"
 git -C "${ROOT}/big-base" add -A && git -C "${ROOT}/big-base" commit -qm "add big" && git -C "${ROOT}/big-base" push -q origin HEAD:main
 git -C "${P}" fetch -q origin
 rm -f "${ROOT}/prs"; bpr start scope-big; SB="${ROOT}/proj-wt/_board-scope-big/board/epics"; mkdir -p "${SB}"
-touch -t 202101010000 "${ROOT}/proj-wt/_board-scope-big/.git"
 printf -- '---\nstatus: split\ndepends_on: []\n---\n\n# big\n' > "${SB}/big.md"
 printf -- '---\nstatus: active\nparent: big\ndepends_on: []\n---\n\n# big-a\n' > "${SB}/big-a.md"
 before="$(snap)"; reset_log; bpr open scope-big "Split big" "${ROOT}/body.md"
@@ -326,9 +324,20 @@ refused "a split's board PR whose split-critic.json has no findings list" "start
 echo '{"findings": []}' > "${P}/.swarm/big/split-critic.json"; touch -t 202001010000 "${P}/.swarm/big/split-critic.json"
 reset_log; bpr open scope-big "Split big" "${ROOT}/body.md"
 refused "a split's board PR whose split-critic.json is older than its worktree" "older than this board PR's worktree" "${before}"
-echo '{"findings": [{"kind": "split-gap", "why": "w", "fix": "f"}]}' > "${P}/.swarm/big/split-critic.json"
+# Newer means a later whole second of mtime, on every bash: a critic with .git's exact mtime is
+# refused, and so is one later within the same second; one a second later passes.
+# mtime <seconds> <file> — set <file>'s mtime (and atime) to <seconds>, a fraction allowed.
+mtime() { perl -MTime::HiRes=utime -e 'utime($ARGV[0], $ARGV[0], $ARGV[1]) or exit 1' "$1" "$2"; }
+mtime 1609459200.25 "${ROOT}/proj-wt/_board-scope-big/.git"; mtime 1609459200.25 "${P}/.swarm/big/split-critic.json"
 reset_log; bpr open scope-big "Split big" "${ROOT}/body.md"
-is "a split's board PR opens once the split critic answered" "0 ${URL}" "${rc} $(cat "${ROOT}/out")"
+refused "a split's board PR whose split-critic.json has its worktree's exact mtime" "older than this board PR's worktree" "${before}"
+mtime 1609459200.75 "${P}/.swarm/big/split-critic.json"
+reset_log; bpr open scope-big "Split big" "${ROOT}/body.md"
+refused "a split's board PR whose split-critic.json is later than its worktree in the same second" "older than this board PR's worktree" "${before}"
+echo '{"findings": [{"kind": "split-gap", "why": "w", "fix": "f"}]}' > "${P}/.swarm/big/split-critic.json"
+mtime 1609459201.25 "${P}/.swarm/big/split-critic.json"
+reset_log; bpr open scope-big "Split big" "${ROOT}/body.md"
+is "a split's board PR opens once the split critic answered a second after its worktree" "0 ${URL}" "${rc} $(cat "${ROOT}/out")"
 is "the split's board PR is recorded for flow, with its day" "$(date +%F)	${URL}" "$(cat "${P}/.swarm/big/split-pr")"
 echo "2026-01-01	${URL}" > "${P}/.swarm/big/split-pr"; bpr open scope-big "Split big" "${ROOT}/body.md"
 is "a second open of the split's PR keeps its first day" "2026-01-01	${URL}" "$(cat "${P}/.swarm/big/split-pr")"

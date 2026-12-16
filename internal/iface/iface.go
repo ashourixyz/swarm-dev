@@ -56,6 +56,14 @@ type AgentRunner interface {
 	// Events dials herdr's unix socket at socket, giving up at deadline. The error is for a socket that
 	// could not be reached by then.
 	Events(socket string, deadline time.Time) (EventStream, error)
+	// Sleep runs sleep from PATH with arg as given, such as 20 or 0.600, as bash's pauses do, so a
+	// test's stub sleep logs and steers each pause. sleep is killed when ctx ends. The error is for a
+	// sleep that could not start, that failed, or that ctx cut short.
+	Sleep(ctx context.Context, arg string) error
+	// ClaudeAgents runs claude agents --json from PATH and gives its stdout, killing claude when ctx
+	// ends, so the caller's deadline bounds it. The error is for a claude that could not start, that
+	// failed, or that ctx cut short.
+	ClaudeAgents(ctx context.Context) ([]byte, error)
 }
 
 // EventStream is one connection to herdr's socket, which reads and writes one line at a time.

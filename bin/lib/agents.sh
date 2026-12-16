@@ -1256,7 +1256,7 @@ IDLE_NUDGES=3
 # nudge_reason <name> — when <name> builds a ready code, docs or chore story that has no open or
 # merged PR (a closed one is an earlier attempt's, closed by a counted close), print why a nudge is
 # sent and succeed. A name with no story (a conductor, hld, a planner) is never nudged, and a repo
-# that cannot be resolved, or a gh or git call that fails, counts as having a PR.
+# that cannot be resolved, or a gh or git call that fails (gh cut at WAIT_GH_SECONDS), counts as having a PR.
 nudge_reason() {
   local slug f src url n
   slug="$(stall_py story "$1")"; [[ -n "${slug}" ]] || return 1
@@ -1265,7 +1265,8 @@ nudge_reason() {
   [[ "$(fm "${f}" status)" == ready ]] || return 1   # a story being built stays ready until review
   src="$(repo_dir "$(fm "${f}" repo)")" || return 1
   url="$(git -C "${src}" remote get-url origin 2>/dev/null)" || return 1
-  n="$(gh pr list -R "${url}" --head "story/${slug}" --state all --json state -q '[.[] | select(.state != "CLOSED")] | length' 2>/dev/null)" || return 1
+  n="$(wait_bound "${WAIT_GH_SECONDS}" gh pr list -R "${url}" --head "story/${slug}" --state all --json state \
+    -q '[.[] | select(.state != "CLOSED")] | length' </dev/null 2>/dev/null)" || return 1
   [[ "${n}" == 0 ]] || return 1
   echo "you are idle and story/${slug} has no PR"
 }
@@ -1275,8 +1276,26 @@ nudge_reason() {
 API_RESUMES=3
 API_RESUME_MSG="Your last turn stopped on an API error; carry on where you stopped."
 
-# pane_text <target> — the recent text of the agent's pane, or nothing when herdr cannot read it.
-pane_text() { herdr agent read "$1" --source recent-unwrapped 2>/dev/null || true; }
+# WAIT_HERDR_SECONDS, WAIT_GH_SECONDS, WAIT_GIT_SECONDS: how long each herdr, gh and git call on wait's
+# path may run (wait_bound, within) before it is killed and read as the failure its caller already handles; a
+# herdr agent wait gets WAIT_HERDR_SECONDS on top of its own --timeout. So a call that never answers
+# ends the wait's pass, not the conductor or review agent waiting on it.
+WAIT_HERDR_SECONDS=10
+WAIT_GH_SECONDS=30
+WAIT_GIT_SECONDS=10
+
+# wait_bound <seconds> <program> <args>... — <program> within <seconds>; or, when the caller has made
+# <program> a function of its own (report_wrappers' herdr and gh, under a report's deadline;
+# herdr_from's; bound_herdr's), that function, which keeps its own deadline and answers: within runs the
+# program, past it, as upgrade_herdr says.
+wait_bound() {
+  local s="$1"; shift
+  if declare -F "$1" >/dev/null; then "$@"; else within "${s}" "$@"; fi
+}
+
+# pane_text <target> — the recent text of the agent's pane, or nothing when herdr cannot read it
+# within WAIT_HERDR_SECONDS.
+pane_text() { wait_bound "${WAIT_HERDR_SECONDS}" herdr agent read "$1" --source recent-unwrapped </dev/null 2>/dev/null || true; }
 
 # pane_sum <target> — the checksum of pane_text, as pane_check takes it.
 pane_sum() { printf '%s' "$(pane_text "$1")" | cksum; }
@@ -1508,11 +1527,12 @@ sign_blocked() { ( binary_run _sign-blocked "$1" ); }
 # suite can run for hours). The binary's _test-running entry (cmd/swarm/test_running.go, internal/testrun)
 # answers, over herdr's process info for the pane and one `ps -A -o pid=,ppid=,etime=,command=` read: a
 # test suite is make with a test or check argument, a shell running scripts/test.sh, or the script itself,
-# and a ppid walk goes up from it to herdr's shell_pid. Info or ps that cannot be read is no run. Never
+# and a ppid walk goes up from it to herdr's shell_pid. Info or ps that cannot be read (herdr's info within
+# WAIT_HERDR_SECONDS) is no run. Never
 # prints a command. binary_run runs in a subshell of its own: with no binary, or a build that fails, it
 # dies, and that ends the subshell alone, so the pane reads as running no test suite.
 test_running() {
-  ( binary_run _test-running "$(herdr pane process-info --pane "$1" 2>/dev/null || true)" )
+  ( binary_run _test-running "$(wait_bound "${WAIT_HERDR_SECONDS}" herdr pane process-info --pane "$1" </dev/null 2>/dev/null || true)" )
 }
 
 # usage_state <target> — print `dialog <option>` or `waiting` and succeed when the agent's pane is on
@@ -1556,13 +1576,13 @@ STALL_PATHS=300
 # story_work_time <slug> — the epoch time a story's worktree last showed work: the newer of its last
 # commit and the newest mtime among its changed and untracked files (git status, the first
 # STALL_PATHS of them), so a builder holding its diff uncommitted is not stalled; empty when it has
-# neither (not started, or its repo is not here).
+# neither (not started, or its repo is not here). Each git read past WAIT_GIT_SECONDS is cut and gives nothing.
 story_work_time() {
   local src wt ct
   src="$(repo_dir "$(fm "${BOARD}/stories/$1.md" repo 2>/dev/null)")" || return 0
   wt="$(worktree_for "${src}" "$1")"
-  ct="$(git -C "${wt}" log -1 --format=%ct 2>/dev/null || true)"
-  { GIT_OPTIONAL_LOCKS=0 git -C "${wt}" status --porcelain -z --untracked-files=all 2>/dev/null || true; } \
+  ct="$(within "${WAIT_GIT_SECONDS}" git -C "${wt}" log -1 --format=%ct </dev/null 2>/dev/null || true)"
+  { GIT_OPTIONAL_LOCKS=0 within "${WAIT_GIT_SECONDS}" git -C "${wt}" status --porcelain -z --untracked-files=all </dev/null 2>/dev/null || true; } \
     | python3 -c '
 import os, sys
 wt, cap, best = sys.argv[1], int(sys.argv[2]), [float(sys.argv[3])] if sys.argv[3] else []
@@ -1616,14 +1636,15 @@ session_mtime() {
 # `longest-running: pid <PID>, <N> min: <program> (under <its parents>)`, program names only, or
 # `longest-running: none named (<why>)`: a codex builder (agents.tsv), whose commands are not traced,
 # no Bash tool call running a command, none started since its last own work, or a process list that
-# could not be read. With no binary, binary_run's die ends only the $(...), and the fallback line
+# could not be read (herdr's within WAIT_HERDR_SECONDS). With no binary, binary_run's die ends only the $(...), and the fallback line
 # names none.
 longest_child() {
   local out
   if [[ "$(awk -F'\t' -v n="$1" '$3 == n { h = $4 } END { print h }' "${AGENTS_LOG}" 2>/dev/null)" == codex ]]; then
     echo "longest-running: none named (a codex builder)"; return
   fi
-  out="$(binary_run _longest-child "$(herdr pane process-info --pane "$2" 2>/dev/null)" "$(session_mtime "$1")")" || true
+  out="$(binary_run _longest-child "$(wait_bound "${WAIT_HERDR_SECONDS}" herdr pane process-info --pane "$2" </dev/null 2>/dev/null)" \
+    "$(session_mtime "$1")")" || true
   echo "${out:-longest-running: none named (its processes could not be read)}"
 }
 
@@ -1634,7 +1655,7 @@ longest_child() {
 # looks stalled is pane <target> asked whether it runs a test suite (test_running, at any age), and its
 # transcript whether it waits on a background task of its own (bg_running, one whose process still runs,
 # launched less than TEST_RUN_STALLS times stall_minutes ago): either is work, so no stall. Only then are its PRs asked
-# for their updatedAt, so gh is rarely called. Last, with no PR update either, its worktree is asked
+# for their updatedAt, so gh is rarely called; a read that fails or runs past WAIT_GH_SECONDS gives none. Last, with no PR update either, its worktree is asked
 # whether its signer can sign its uncommitted work (sign_held): a builder that cannot, whose own last
 # sign of life (the wait's start left out) is less than TEST_RUN_STALLS times stall_minutes old, waits
 # on a person, so no stall.
@@ -1651,7 +1672,7 @@ agent_stalled() {
   ! test_running "$3" || return 1
   ! bg_running "$1" "${CFG_stall_minutes}" || return 1
   for url in $(fm "${BOARD}/stories/${slug}.md" prs | grep -o 'https://github.com/[^] ,"]*/pull/[0-9]*'); do
-    prs+=("$(gh pr view "${url}" --json updatedAt -q .updatedAt 2>/dev/null || true)")
+    prs+=("$(wait_bound "${WAIT_GH_SECONDS}" gh pr view "${url}" --json updatedAt -q .updatedAt </dev/null 2>/dev/null || true)")
   done
   age="$(stall_py age "${slug}" "$1" "$2" "${ct}" "${sl}" "${prs[@]+"${prs[@]}"}")"
   [[ -n "${age}" && "${age}" -ge "${CFG_stall_minutes}" ]] || return 1
@@ -1833,8 +1854,9 @@ poll_loop() {
 
 # herdr_step <target> <ms> <err> — one step of herdr_wait: herdr's event stream (herdr_events) for
 # <ms>, or, when it has no stream or fails any other way, herdr agent wait for what is left of the
-# step, its stderr in <err>. Prints the agent's state and succeeds; fails with 1 when the step timed
-# out, and 2 when herdr failed or answered with no agent status.
+# step, its stderr in <err>, cut WAIT_HERDR_SECONDS past that. Prints the agent's state and succeeds;
+# fails with 1 when the step timed out, and 2 when herdr failed (a cut wait too) or answered with no
+# agent status.
 herdr_step() {
   local target="$1" ms="$(($2 > 1 ? $2 : 1))" err="$3" out rc=0
   : > "${err}"
@@ -1844,7 +1866,7 @@ herdr_step() {
     3) return 1 ;;
   esac
   [[ ! "${out}" =~ ^[0-9]+$ ]] || ms="${out}"   # what _herdr-events left of the step
-  if out="$(herdr agent wait "${target}" --timeout "${ms}" 2>"${err}")"; then
+  if out="$(wait_bound $(((ms + 999) / 1000 + WAIT_HERDR_SECONDS)) herdr agent wait "${target}" --timeout "${ms}" </dev/null 2>"${err}")"; then
     json "d['result']['agent']['agent_status']" <<< "${out}" && return 0
     return 2
   fi
@@ -1872,7 +1894,8 @@ PAST_GH_MIN=5
 # past_pushed <end-ms> — on a wait --past, print the worktree's HEAD and succeed once the builder has
 # pushed past PAST_SHA: HEAD is another commit, the worktree is clean (git status --porcelain prints
 # nothing, as review_at_head requires) and the PR's head (gh pr view --json headRefOid) is HEAD, with
-# HEAD and the clean worktree read again once gh has answered. git reads the worktree on every call;
+# HEAD and the clean worktree read again once gh has answered (each git status cut at WAIT_GIT_SECONDS,
+# read as not clean). git reads the worktree on every call;
 # gh is asked only once HEAD has moved and the worktree is clean, so a poll with nothing new costs no
 # GitHub call. That call may take PAST_GH_WAIT, or what is left until <end-ms> (the wait's deadline, as
 # now_ms) when that is less, but never under PAST_GH_MIN, so a slow GitHub cannot hold the wait long
@@ -1883,7 +1906,7 @@ past_pushed() {
   [[ -n "${PAST_SHA}" ]] || return 1
   at="$(git -C "${PAST_WT}" rev-parse HEAD 2>/dev/null)" || return 1
   [[ "${at}" =~ ^[0-9a-f]{40}$ && "${at}" != "${PAST_SHA}" ]] || return 1
-  st="$(git -C "${PAST_WT}" status --porcelain 2>/dev/null)" || return 1
+  st="$(within "${WAIT_GIT_SECONDS}" git -C "${PAST_WT}" status --porcelain </dev/null 2>/dev/null)" || return 1
   [[ -z "${st}" ]] || return 1
   secs=$((($1 - $(now_ms) + 999) / 1000))
   [[ ${secs} -le ${PAST_GH_WAIT} ]] || secs=${PAST_GH_WAIT}
@@ -1893,7 +1916,7 @@ past_pushed() {
   [[ "${pr}" == "${at}" ]] || return 1
   # The builder may have committed or edited while gh answered: HEAD and a clean worktree are read again.
   [[ "$(git -C "${PAST_WT}" rev-parse HEAD 2>/dev/null)" == "${at}" ]] || return 1
-  st="$(git -C "${PAST_WT}" status --porcelain 2>/dev/null)" && [[ -z "${st}" ]] || return 1
+  st="$(within "${WAIT_GIT_SECONDS}" git -C "${PAST_WT}" status --porcelain </dev/null 2>/dev/null)" && [[ -z "${st}" ]] || return 1
   echo "${at}"
 }
 
@@ -1960,7 +1983,8 @@ poll_while() {
 # herdr is only the wake-up, in STALL_POLL_MS slices (poll_loop, else herdr's agent wait), and its
 # status is never parsed: poll_loop runs on through each slice no pass would end on, and returns at a slice's end.
 # The session is read before the first wake and right after each; every decision is taken on that
-# read. Settled, it returns at once. A herdr wait that fails other than by timing out fails the wait.
+# read. Settled, it returns at once. A herdr wait that fails other than by timing out, or runs
+# WAIT_HERDR_SECONDS past its --timeout, fails the wait.
 # A busy agent whose pane is on the usage limit (usage_state) ends it with "usage-limit <usage_state>",
 # before any other pane check. Each other busy read also reads the pane once (pane_check, past the
 # caller's resumed_sum): a turn that stopped on an API error ends it with "api error", one that stopped
@@ -1999,7 +2023,8 @@ settle() {
       if ms="$(poll_loop "${target}" "${name}" $((end - t0)) "${deadline}" "${since}")"; then read -r pane_seen crc len <<< "${ms}"
       else
         read -r ms pane_seen crc len <<< "${ms}"
-        herdr agent wait "${target}" --timeout "${ms}" >/dev/null 2>"${err}" || timed_out "${err}" || rc=1
+        wait_bound $(((ms + 999) / 1000 + WAIT_HERDR_SECONDS)) herdr agent wait "${target}" --timeout "${ms}" </dev/null >/dev/null 2>"${err}" \
+          || timed_out "${err}" || rc=1
       fi
       pane_sum="${crc:+${crc} ${len}}"
     fi
@@ -2070,7 +2095,7 @@ settle() {
 # An agent whose pane is on Claude Code's usage limit (settle's "usage-limit", or idle or waiting and
 # usage_state; an idle session under the waiting line is idle) is neither a stop nor a stall: on its
 # dialog wait sends the option "Wait here, then continue automatically" (the user's standing choice)
-# once (a send herdr failed is tried again a pass later), not again while that dialog stands, taking
+# once (a send herdr failed, or that ran past WAIT_HERDR_SECONDS, is tried again a pass later), not again while that dialog stands, taking
 # settle's read when settle ended on it, logs one usage-limit event for that limit
 # (usage_event), counts no nudge or resume, and waits on, a slice at a time, never past its timeout,
 # where it prints usage-limit and fails. A pane that already waits after that choice is the same,
@@ -2140,7 +2165,7 @@ wait_agent() {
     if [[ -n "${lim}" ]]; then
       if [[ "${lim}" != dialog* ]]; then answered=""
       elif [[ -z "${answered}" ]]; then   # answered only once herdr took the key; a failed send is tried again
-        if herdr pane send-keys "${target}" "${lim#dialog }" >/dev/null 2>&1; then answered=1
+        if wait_bound "${WAIT_HERDR_SECONDS}" herdr pane send-keys "${target}" "${lim#dialog }" </dev/null >/dev/null 2>&1; then answered=1
         else echo "swarm: ${name}: could not answer its usage-limit dialog; trying again" >&2; fi
       fi
       [[ -n "${limited}" ]] || { usage_event "${name}"; echo "swarm: ${name}: on the usage limit; it continues by itself once the limit resets" >&2; }

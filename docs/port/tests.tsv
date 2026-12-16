@@ -27,6 +27,7 @@ internal/merge/protected_bash_test.go	text	rewrite-from-outside	retired-with: po
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/policy/policy_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/release/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
+internal/release/files_bash_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/reportwindow/bash_compare_test.go	text	rewrite-from-outside	retired-with: port-status	port-status
 internal/touchesrows/idle_compare_test.go	py	rewrite-from-outside		port-next
 tests/agent_liveness_test.sh	lib,py	rewrite-from-outside		helpers-shared
@@ -185,6 +186,7 @@ tests/unsent_brief_test.sh	py,python3-stub	rewrite-from-outside		helpers-panes
 tests/update_test.sh	lib	rewrite-from-outside		bash-retired
 tests/upgrade_merge_hold_test.sh	lib	rewrite-from-outside		port-merge
 tests/usage_estimate_test.sh	py	rewrite-from-outside		helpers-panes
+tests/wait_locks_mixed_test.sh	lib	rewrite-from-outside		port-wait-agent
 tests/wait_pr_cache_test.sh	py,python3-stub	rewrite-from-outside		helpers-ci-gate
 tests/wait_pr_deadline_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/wait_pr_expected_test.sh	py	rewrite-from-outside		helpers-ci-gate

@@ -1,0 +1,12 @@
+# case	fixture	remaining	limit	reset	after
+missing	-	10	5000	1700000300	keep-missing
+rest-only	rest-only	10	5000	1700000300	keep-rest-only
+replaced	gql-healthy	10	5000	1700000300	keep-replaced
+unchanged	rest-and-gql	10	5000	1700000300	keep-unchanged
+gql-only	gql-only	11	5000	1700000300	keep-gql-only
+gql-first	gql-first	11	5000	1700000300	keep-gql-first
+bad-word	rest-only	x	5000	1700000300	keep-bad-word
+bad-empty	rest-only	-	5000	1700000300	keep-bad-empty
+bad-missing	-	10	-	1700000300	-
+bad-thirteen	rest-only	1234567890123	5000	1700000300	keep-bad-thirteen
+leading-zero	rest-and-gql	010	5000	1700000300	keep-leading-zero

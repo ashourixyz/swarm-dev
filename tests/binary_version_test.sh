@@ -9,7 +9,9 @@
 #     exits 0, and <copy>/swarm is executable and cmp-equal to the fake release.
 #   The gh stub failing the download: the version line, then one stderr line starting `binary: ` that
 #     names the download, and nothing else; exit 0, and no <copy>/swarm.
-#   The same with a newer version published: the warning still follows the binary line.
+#   The same with a newer version published: still those two lines alone, with no WARNING, as version
+#     looks for no newer version without its binary. The copy that fetched its binary, as the control:
+#     the WARNING.
 #   An older version's gh-shim folder first on PATH, a stub that logs and fails: the fetch runs past it,
 #     so its log stays empty while the gh stub's is not, and <copy>/swarm is installed.
 # No case checks the exact gh call list, so each holds whether a failed download stops or falls back to
@@ -118,12 +120,16 @@ check "download fails: the version line, then that line, and nothing else" "swar
   "$(sed -n 1p <<< "${both}")|$(sed -n 2p <<< "${both}")|$(printf '%s\n' "${both}" | grep -c '')"
 check "download fails: no <copy>/swarm" "none" "$(installed "${C2}")"
 
-# --- The same, with a newer version published: the newer-version check still runs.
+# --- The same, with a newer version published: with no binary, version looks for none.
 echo '{"version": "99.0.0"}' > "${ROOT}/latest.json"
 ver "${C2}" SWARM_LATEST_URL="file://${ROOT}/latest.json"
-check "download fails, newer out: exit 0, the binary line, then the warning" \
-  "0|swarm-dev ${VERSION}|binary: |WARNING: swarm-dev 99.0.0 is out; this is ${VERSION}. To update, run:" \
-  "${rc}|$(sed -n 1p <<< "${both}")|$(sed -n 2p <<< "${both}" | cut -c1-8)|$(sed -n 3p <<< "${both}")"
+check "download fails, newer out: exit 0, the version line, then the binary line, and no WARNING" \
+  "0|swarm-dev ${VERSION}|binary: |2" \
+  "${rc}|$(sed -n 1p <<< "${both}")|$(sed -n 2p <<< "${both}" | cut -c1-8)|$(printf '%s\n' "${both}" | grep -c '')"
+# The control: the copy that has its binary warns of that same 99.0.0.
+ver "${C1}" SWARM_LATEST_URL="file://${ROOT}/latest.json"
+check "newer out, binary there (control): the WARNING follows the version line" \
+  "0|WARNING: swarm-dev 99.0.0 is out; this is ${VERSION}. To update, run:" "${rc}|$(sed -n 2p <<< "${both}")"
 rm -f "${F}/stub/download.stderr"
 
 # --- An older version's gh-shim folder first on PATH: the fetch never runs it.

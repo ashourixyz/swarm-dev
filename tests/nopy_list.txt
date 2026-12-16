@@ -139,6 +139,7 @@ flow_cost_body python3
 config_body python3 awk sed perl
 reader_graph_body python3 awk sed perl
 state_body python3 awk sed perl mkdir rmdir mktemp mv rm
+state_drop_body python3 awk sed perl rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
 open_story_prs_body python3 awk sed perl curl
