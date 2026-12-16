@@ -44,7 +44,7 @@ type Paths struct {
 	VersionsDir string
 	// PluginJSON is the installed plugin's .claude-plugin/plugin.json.
 	PluginJSON string
-	// Wait is how long the lock take waits: bash's ${SWARM_LOCK_WAIT:-${STATE_LOCK_WAIT}}.
+	// Wait is how long the lock take waits, as long as bash's state_lock waits.
 	Wait time.Duration
 }
 
