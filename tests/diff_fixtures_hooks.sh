@@ -77,6 +77,14 @@ hook_agent() {
 fx_hook_state_working() { hook_agent; hook_run agent-state.sh "$(hook_event UserPromptSubmit)" working; }
 fx_hook_state_idle() { hook_agent; hook_run agent-state.sh "$(hook_event Stop)" idle; }
 
-# user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's.
-fx_hook_caught_lead() { hook_project; hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"; }
+# user-caught-reminder.sh prints its line in the lead's session and nothing in an agent's. In a tree with
+# _lead-project's marker the lead's fixture first runs binary_path, as hook_lead does: lead-session.sh's
+# lead_project asks the binary, a git checkout's <tree>/swarm or the SWARMDEV_BIN diff_run.sh passes on.
+fx_hook_caught_lead() {
+  hook_project
+  if [[ -f "${TREE}/bin/ported/_lead-project" ]]; then
+    ( [[ ! -e "${TREE}/.git" ]] || unset SWARMDEV_BIN; bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" ) > /dev/null
+  fi
+  hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"
+}
 fx_hook_caught_agent() { hook_project; FX_ENV=(SWARM_AGENT=builder-a-story); hook_run user-caught-reminder.sh "$(hook_event UserPromptSubmit)"; }

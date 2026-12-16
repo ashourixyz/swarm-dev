@@ -428,6 +428,19 @@ func (Files) WriteFile(path string, data []byte) error {
 	return os.WriteFile(path, data, writeMode)
 }
 
+// Chmod sets path's permission bits to mode, following a symlink, as chmod(1) with an octal mode
+// does: the umask plays no part. It returns the os error.
+func (Files) Chmod(path string, mode fs.FileMode) error {
+	return os.Chmod(path, mode)
+}
+
+// MkdirTemp makes a new folder at 0700 in dir, named pattern with its last * taken by a random
+// string, and returns its path, as mktemp -d does. An empty dir is os.TempDir: $TMPDIR, or /tmp
+// when that is unset or empty, as ${TMPDIR:-/tmp} gives. It returns the os error.
+func (Files) MkdirTemp(dir, pattern string) (string, error) {
+	return os.MkdirTemp(dir, pattern)
+}
+
 // KeepMeta gives dest src's permission bits and times, as handover's copy (internal/handover) does after its write:
 // os.chmod(dest, st.st_mode & 0o777), then os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns)), with
 // st from os.stat(src). All three follow symlinks. The times are kept to the nanosecond where dest's

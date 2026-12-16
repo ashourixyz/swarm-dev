@@ -14,12 +14,13 @@ type Plugin interface {
 	// process's own, in a process group of its own. Once ctx ends it stops that group as call.Grace
 	// says and reaps claude before it returns. It reads no other field of call.
 	Claude(ctx context.Context, call StartCall) StartResult
-	// Script runs bash -- call.Path call.Args with call.Env added to this process's environment, in a
-	// process group of its own. Its stdin is this process's own when call.Stdin is set, else /dev/null,
-	// and its output goes where call.Output says. Kept output is read to its end, as bash's $( ) reads
-	// it, however long a process the script started holds it. Once ctx ends it stops that group as
-	// call.Grace says and reaps bash before it returns, and the result is a cut or a stop, even when
-	// bash had exited and only the read was left. An empty Path starts nothing and sets NoStart.
+	// Script runs bash -- call.Path call.Args with call.Env added to this process's environment, less
+	// each name that starts with call.UnsetPrefix when it is set, in a process group of its own. Its
+	// stdin is this process's own when call.Stdin is set, else /dev/null, and its output goes where
+	// call.Output says. Kept output is read to its end, as bash's $( ) reads it, however long a process
+	// the script started holds it. Once ctx ends it stops that group as call.Grace says and reaps bash
+	// before it returns, and the result is a cut or a stop, even when bash had exited and only the read
+	// was left. An empty Path starts nothing and sets NoStart.
 	Script(ctx context.Context, call StartCall) StartResult
 	// Fetch reads url as curl -fsSL does: a GET that follows redirects to http and https URLs and
 	// fails on a status of 400 or more, giving the body, with ctx bounding the whole read. A file://
@@ -37,6 +38,9 @@ type StartCall struct {
 	Stdin  bool          // Script reads this process's stdin when set, /dev/null when not; its own group reading a terminal is stopped (SIGTTIN)
 	Output Output        // where Script's stdout and stderr go
 	Grace  time.Duration // once ctx ends, how long the group has after a TERM before a KILL; 0 KILLs it at once
+	// UnsetPrefix, when set, drops from the environment Script's child gets each name of this process's
+	// that starts with it, as env -u drops one; Env is added after, so a pair in it is kept.
+	UnsetPrefix string
 }
 
 // Output is where Plugin.Script sends the script's stdout and stderr.

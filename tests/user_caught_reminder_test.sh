@@ -73,6 +73,21 @@ check "the session folder counts before the shell's: the lead's shell elsewhere 
 run "${cache}"
 check "a shell in the plugin cache with no session folder gets nothing" [ "${out}|${rc}" = "|0" ]
 
+# With no binary found (SWARMDEV_BIN unset, and a plugin copy holding no swarm), lead_project fails, so the
+# lead's prompt gets nothing. The copy is a source tree (go.mod, cmd/swarm/) that can also fetch
+# (scripts/build.sh), and a go and a gh that log their calls go first on PATH, so a wrapper that built or
+# fetched a binary shows here.
+copy="${root}/plugin"
+mkdir -p "${copy}/hooks" "${copy}/bin/lib" "${copy}/cmd/swarm" "${copy}/scripts" "${root}/nobin-stubs"; : > "${copy}/go.mod"
+cp "${HOOK}" "${REPO}/hooks/lead-session.sh" "${copy}/hooks/"; cp "${REPO}/bin/lib/binary.sh" "${copy}/bin/lib/"
+cp "${REPO}/scripts/build.sh" "${copy}/scripts/"
+for s in gh go; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "${s}" "${root}/nobin-calls" > "${root}/nobin-stubs/${s}"; done
+chmod +x "${root}/nobin-stubs/gh" "${root}/nobin-stubs/go"
+rc=0
+out="$(cd "${project}" && printf '{"cwd":"%s"}' "${project}" | env -u SWARMDEV_BIN PATH="${root}/nobin-stubs:${PATH}" "${copy}/hooks/user-caught-reminder.sh")" || rc=$?
+check "with no binary found the lead's prompt gets nothing" [ "${out}|${rc}" = "|0" ]
+check "and no binary is built or fetched for it" [ ! -e "${root}/nobin-calls" -a ! -e "${copy}/swarm" ]
+
 # hooks.json's UserPromptSubmit commands, run as Claude Code would (through sh, under
 # CLAUDE_PLUGIN_ROOT), on an input naming the project, from outside it: agent-state.sh prints
 # nothing, so the reminder is all.

@@ -3,6 +3,7 @@
 # own opens, `<repo> #<n> <branch> opened`, except a lead story's, a fix-main story's or one whose head
 # a review agent has reviewed or started on; the lead's bare watch never says it. gh is a stub on PATH
 # answering from prlist.json; every check run is still running, so a watch with nothing to say polls on.
+# It also drives the bridge arms the Go runs for rules other epics own: _ladder-step, _story-env, _review-on-head.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -274,6 +275,42 @@ check "watch --epic warns of a code story's repo with no clone, naming it, and w
   "warning: watch: nosvc has no clone at ${ROOT}/repos/nosvc (story bn names it), so watch leaves it out|polling|3+|0" \
   "$(watch_for --epic brd)|$(svc_lists)"
 rm -f "${p}/docs/stories/bc.md" "${p}/docs/stories/bn.md" "${p}/docs/epics/brd.md"
+
+# The bridge arms the Go runs for rules other epics own (_ladder-step, _story-env, _review-on-head): each
+# exits as its function returns and prints what it prints, and none is logged. They run in a project of
+# their own, q, outside herdr: story s1's build started on sonnet.
+q="${ROOT}/arms"
+mkdir -p "${q}/.claude/swarm" "${q}/docs/stories" "${q}/.swarm/reviews"
+printf '2026-10-01\tcode-sonnet\ts1\tclaude\tsonnet\thigh\tsess-1\n' > "${q}/.swarm/agents.tsv"
+printf '2026-10-01T00:00:00Z\tstory\ts1\t-\tok\n' > "${q}/.swarm/events.tsv"
+# arm <args...> — swarm.sh <args> in q: what it printed (stdout and stderr), a |, then its exit code.
+arm() {
+  local out rc=0
+  out="$(cd "${q}" && env -u HERDR_ENV -u SWARM_PROJECT ARMS_VAR=set PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1)" || rc=$?
+  printf '%s|%s' "${out}" "${rc}"
+}
+: > "${q}/.claude/swarm/config"
+check "_ladder-step with the ladder off: nothing due, no output, exit 1" "|1" "$(arm _ladder-step s1 stalled)"
+echo "escalate_ladder = sonnet,opus" > "${q}/.claude/swarm/config"
+# Due, it runs _step-up, which refuses outside herdr: its refusal and exit are the arm's.
+check "_ladder-step with a step-up due runs _step-up and exits as it does" \
+  "swarm: not running inside a herdr pane (HERDR_ENV != 1)|1" "$(arm _ladder-step s1 stalled)"
+# Another step-up holds the lock (a live pid, this test's): STEP_UP_BUSY, 5.
+mkdir -p "${q}/.swarm/locks/step-up-s1"; echo "$$" > "${q}/.swarm/locks/step-up-s1/pid"
+check "_ladder-step with the story's lock held exits STEP_UP_BUSY" "|5" "$(arm _ladder-step s1 stalled)"
+rm -rf "${q}/.swarm/locks/step-up-s1"
+printf -- '---\nstatus: ready\nkind: code\nenv: [ARMS_VAR]\n---\n' > "${q}/docs/stories/e1.md"
+printf -- '---\nstatus: ready\nkind: code\n---\n' > "${q}/docs/stories/e2.md"
+printf -- '---\nstatus: ready\nkind: code\nenv: [ARMS_UNSET]\n---\n' > "${q}/docs/stories/e3.md"
+check "_story-env prints a story's env: names and exits 0" "ARMS_VAR|0" "$(arm _story-env "${q}/docs/stories/e1.md")"
+check "_story-env of a story with no env: prints nothing and exits 0" "|0" "$(arm _story-env "${q}/docs/stories/e2.md")"
+got="$(arm _story-env "${q}/docs/stories/e3.md")"
+check "_story-env refuses a name not set here, saying why, and exits 1" "${q}/docs/stories/e3.md: env: ARMS_UNSET is not set here|1" \
+  "${got%%, so its builder*}|${got##*|}"
+printf 'head: h1\n## Findings\nNone.\n' > "${q}/.swarm/reviews/r1.md"
+check "_review-on-head of a reviewed head exits 0" "|0" "$(arm _review-on-head r1 h1)"
+check "_review-on-head of an unreviewed head exits 1" "|1" "$(arm _review-on-head r1 h2)"
+check "no bridge arm logs a line" "1" "$(wc -l < "${q}/.swarm/events.tsv" | tr -d ' ')"
 
 if [[ ${fails} -gt 0 ]]; then echo "${fails} check(s) failed"; exit 1; fi
 echo "all passed"

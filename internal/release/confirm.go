@@ -76,6 +76,9 @@ type ConfirmIn struct {
 	// its stdout, and false when it did not exit 0.
 	Build string
 	List  func() (stdout string, ok bool)
+	// Stop, when set, is a stop: each gh read is cut once it ends, and the poll it ends in is the last,
+	// so Confirmed returns not ok with no sleep. nil reads to the end of the wait.
+	Stop context.Context
 }
 
 // Unmet is what the last poll found unmet, as RELEASE_UNMET says it: Kind is one of the Unmet kinds,
@@ -130,6 +133,9 @@ func (d Deps) Confirmed(in ConfirmIn) (unmet Unmet, ok bool, err error) {
 		return Unmet{Kind: UnmetTag}, false, err
 	}
 	end := d.Clock().Add(wait)
+	if in.Stop != nil {
+		d.Host = confirmStopHost{CodeHost: d.Host, stop: in.Stop}
+	}
 	var seen string
 	var good bool
 	for {
@@ -150,7 +156,7 @@ func (d Deps) Confirmed(in ConfirmIn) (unmet Unmet, ok bool, err error) {
 				return unmet, true, nil
 			}
 		}
-		if !d.Clock().Before(end) {
+		if !d.Clock().Before(end) || in.Stop != nil && in.Stop.Err() != nil {
 			return unmet, false, nil
 		}
 		gap, err := confirmPollOf(in.Poll)
@@ -344,6 +350,22 @@ func (d Deps) confirmRead(repo, path string, end time.Time) iface.GhResult {
 	ctx, cancel := context.WithTimeout(context.Background(), left)
 	defer cancel()
 	return d.Host.Run(ctx, "api", "repos/"+repo+"/"+path)
+}
+
+// confirmStopHost is a CodeHost whose every read is also cut once stop ends.
+type confirmStopHost struct {
+	iface.CodeHost
+	stop context.Context
+}
+
+func (h confirmStopHost) Run(ctx context.Context, args ...string) iface.GhResult {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if h.stop.Err() != nil {
+		cancel() // at once, where AfterFunc's own goroutine could let gh start first
+	}
+	defer context.AfterFunc(h.stop, cancel)()
+	return h.CodeHost.Run(ctx, args...)
 }
 
 // confirmObject is json.load(sys.stdin) on gh's stdout, as the json helper reads it, when it gives an

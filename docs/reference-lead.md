@@ -1272,6 +1272,7 @@ list in /swarm-dev:swarm; an unknown one fails and lists them.` It runs only in 
 found as the lead's Stop hook finds it (`hooks/lead-session.sh`): no `SWARM_AGENT` or
 `SWARM_GH_CALLER` in its environment (every agent has one), a session folder outside any worktree, and a swarm
 project. Anywhere else it prints nothing. It never blocks a message.
+Both hooks ask the swarm binary (`_lead-project`) whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
 ## Commands
 
@@ -1329,6 +1330,10 @@ It refuses a change outside the board, and never touches the main checkout.
 A story with no `kind:` counts too, since it is built as code.
 No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.
 The warning skips a `fix: true` story and one whose body links the GitHub issue it was filed from.
+Each git or gh call it makes stops after 60 seconds when it reaches origin or GitHub (`SWARM_BOARD_PR_WAIT`), or after 600 when it is local, the signed commit included (`SWARM_BOARD_PR_LOCAL_WAIT`), and then fails as a failed call does, except where that would pass a check: there it stops with `cannot tell`.
+A call whose failure has no message of its own, such as `git worktree prune` in `done`, ends the command with exit 142 and no message when it runs out of time.
+Its read and fetch of origin's base branch keep a limit of their own, 5 minutes a call, and so do the reads of `open`'s epic checks, 30 seconds a call.
+Each call runs in a process group of its own, so an ssh passphrase or signer prompt on the terminal hangs until that limit: use ssh-agent, and a gpg agent or a GUI pinentry.
 The lead runs it for each board edit.
 
 **`swarm.sh finish <slug>`, `swarm.sh drop <slug> <reason>`**
@@ -1337,6 +1342,7 @@ Take a merged story or epic (or, with `drop`, an escalated story) off the board.
 It takes that one off in place, as a retired fix-main story goes: git ignores fix-main stories in the main checkout, so no board PR could delete one.
 On a board in the repo it deletes any other file in the board PR `finish-<slug>` (or `drop-<slug>`), never in the main checkout, and prints the `swarm.sh merge --board <url>` that lands it.
 Each git call it makes there to delete the file, or to clear away a board PR that failed, stops after 60 seconds (`SWARM_REMOVE_WAIT`), and then counts as a call that failed.
+The board PR's own start and open take `swarm.sh board-pr`'s limits.
 On a board outside the repo it moves the file to `done/<slug>.md` in its folder (`epics/done/`, `stories/done/` or `hld/done/`) and prints `moved: <old> -> <new>`.
 The project's git does not keep that board's files, so the moved file is the item's record. No board reader looks in `done/`.
 The moved file says `status: done` in its front matter, in place of its old `status:` line or as a new one, and every other line is as it was.

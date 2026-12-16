@@ -832,6 +832,11 @@ dispatch() {
     tell)   require_herdr; tell_agent "${1:?slug}" "${2:-}" "${3:-}" ;;
     # _review-red-scan: wait-pr's, on a red head, under its deadline (review_red_scan); not logged
     _review-red-scan) review_red_scan "${1:?repo}" "${2:?head}" "${3:-}" "${4:-}" ;;
+    # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
+    # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
+    _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
+    _story-env) story_env "${1:?story file}" || exit $? ;;
+    _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
               [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
@@ -845,9 +850,7 @@ dispatch() {
     hold)   hold "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
-    reset)  reset_story "${1:-}" "${*:2}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
-    dialog) dialog_answered "${1:-}" "${2:-}" ;;
     plan-unasked) plan_unasked "$@" ;;
     review) mark_review "$@" ;;
     reconcile) reconcile ;;

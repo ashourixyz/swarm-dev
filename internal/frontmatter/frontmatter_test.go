@@ -295,6 +295,8 @@ func (failing) PythonVersion(time.Duration) (string, error) { return "", errFail
 func (failing) MachineLoad(time.Duration) (string, string)  { return "", "" }
 func (failing) KeepMeta(string, string) error               { return errFailing }
 func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFailing }
+func (failing) Chmod(string, fs.FileMode) error             { return errFailing }
+func (failing) MkdirTemp(string, string) (string, error)    { return "", errFailing }
 
 // The session reads fail too.
 func (failing) ReadTail(string, int64) ([]byte, int64, error) { return nil, 0, errFailing }

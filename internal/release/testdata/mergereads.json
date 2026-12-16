@@ -1,0 +1,605 @@
+{
+ "commits": {
+  "a": "0ccb79d7a54f31c3878be8d57e7eaee8f63ade12",
+  "b": "d0dd6eaae6a753bcf331d3417572f92ff6cb049b",
+  "c": "bf7d1e9e78c9cddbb27d2a7a82511607882d6854",
+  "d": "47af6ae8fbc6905c641a61bd17f177141556dbfa"
+ },
+ "cases": [
+  {
+   "name": "base: fetched",
+   "read": "base",
+   "fetch": "real",
+   "base": "main",
+   "want": "47af6ae8fbc6905c641a61bd17f177141556dbfa",
+   "want_ok": true,
+   "want_gh": null,
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "base: the fetch failing",
+   "read": "base",
+   "fetch": "fail",
+   "base": "main",
+   "want": "",
+   "want_gh": null,
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "base: rev-parse failing",
+   "read": "base",
+   "fetch": "ok",
+   "base": "nope",
+   "want": "",
+   "want_gh": null,
+   "want_fetch": [
+    "nope"
+   ]
+  },
+  {
+   "name": "queue: empty",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 0, \"nodes\": []}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: holding only the PR",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 1, \"nodes\": [{\"pullRequest\": {\"number\": 5}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: holding two others",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 3, \"nodes\": [{\"pullRequest\": {\"number\": 7}}, {\"pullRequest\": {\"number\": 5}}, {\"pullRequest\": {\"number\": 9}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: the merge queue on main holds #7, #9, so #5 was not enqueued: a PR queued with the release could land in its push and take its tag; run swarm.sh merge --release https://github.com/o/r/pull/5 again once they have landed",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: 101 entries",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 101, \"nodes\": [{\"pullRequest\": {\"number\": 1}}, {\"pullRequest\": {\"number\": 2}}, {\"pullRequest\": {\"number\": 3}}, {\"pullRequest\": {\"number\": 4}}, {\"pullRequest\": {\"number\": 5}}, {\"pullRequest\": {\"number\": 6}}, {\"pullRequest\": {\"number\": 7}}, {\"pullRequest\": {\"number\": 8}}, {\"pullRequest\": {\"number\": 9}}, {\"pullRequest\": {\"number\": 10}}, {\"pullRequest\": {\"number\": 11}}, {\"pullRequest\": {\"number\": 12}}, {\"pullRequest\": {\"number\": 13}}, {\"pullRequest\": {\"number\": 14}}, {\"pullRequest\": {\"number\": 15}}, {\"pullRequest\": {\"number\": 16}}, {\"pullRequest\": {\"number\": 17}}, {\"pullRequest\": {\"number\": 18}}, {\"pullRequest\": {\"number\": 19}}, {\"pullRequest\": {\"number\": 20}}, {\"pullRequest\": {\"number\": 21}}, {\"pullRequest\": {\"number\": 22}}, {\"pullRequest\": {\"number\": 23}}, {\"pullRequest\": {\"number\": 24}}, {\"pullRequest\": {\"number\": 25}}, {\"pullRequest\": {\"number\": 26}}, {\"pullRequest\": {\"number\": 27}}, {\"pullRequest\": {\"number\": 28}}, {\"pullRequest\": {\"number\": 29}}, {\"pullRequest\": {\"number\": 30}}, {\"pullRequest\": {\"number\": 31}}, {\"pullRequest\": {\"number\": 32}}, {\"pullRequest\": {\"number\": 33}}, {\"pullRequest\": {\"number\": 34}}, {\"pullRequest\": {\"number\": 35}}, {\"pullRequest\": {\"number\": 36}}, {\"pullRequest\": {\"number\": 37}}, {\"pullRequest\": {\"number\": 38}}, {\"pullRequest\": {\"number\": 39}}, {\"pullRequest\": {\"number\": 40}}, {\"pullRequest\": {\"number\": 41}}, {\"pullRequest\": {\"number\": 42}}, {\"pullRequest\": {\"number\": 43}}, {\"pullRequest\": {\"number\": 44}}, {\"pullRequest\": {\"number\": 45}}, {\"pullRequest\": {\"number\": 46}}, {\"pullRequest\": {\"number\": 47}}, {\"pullRequest\": {\"number\": 48}}, {\"pullRequest\": {\"number\": 49}}, {\"pullRequest\": {\"number\": 50}}, {\"pullRequest\": {\"number\": 51}}, {\"pullRequest\": {\"number\": 52}}, {\"pullRequest\": {\"number\": 53}}, {\"pullRequest\": {\"number\": 54}}, {\"pullRequest\": {\"number\": 55}}, {\"pullRequest\": {\"number\": 56}}, {\"pullRequest\": {\"number\": 57}}, {\"pullRequest\": {\"number\": 58}}, {\"pullRequest\": {\"number\": 59}}, {\"pullRequest\": {\"number\": 60}}, {\"pullRequest\": {\"number\": 61}}, {\"pullRequest\": {\"number\": 62}}, {\"pullRequest\": {\"number\": 63}}, {\"pullRequest\": {\"number\": 64}}, {\"pullRequest\": {\"number\": 65}}, {\"pullRequest\": {\"number\": 66}}, {\"pullRequest\": {\"number\": 67}}, {\"pullRequest\": {\"number\": 68}}, {\"pullRequest\": {\"number\": 69}}, {\"pullRequest\": {\"number\": 70}}, {\"pullRequest\": {\"number\": 71}}, {\"pullRequest\": {\"number\": 72}}, {\"pullRequest\": {\"number\": 73}}, {\"pullRequest\": {\"number\": 74}}, {\"pullRequest\": {\"number\": 75}}, {\"pullRequest\": {\"number\": 76}}, {\"pullRequest\": {\"number\": 77}}, {\"pullRequest\": {\"number\": 78}}, {\"pullRequest\": {\"number\": 79}}, {\"pullRequest\": {\"number\": 80}}, {\"pullRequest\": {\"number\": 81}}, {\"pullRequest\": {\"number\": 82}}, {\"pullRequest\": {\"number\": 83}}, {\"pullRequest\": {\"number\": 84}}, {\"pullRequest\": {\"number\": 85}}, {\"pullRequest\": {\"number\": 86}}, {\"pullRequest\": {\"number\": 87}}, {\"pullRequest\": {\"number\": 88}}, {\"pullRequest\": {\"number\": 89}}, {\"pullRequest\": {\"number\": 90}}, {\"pullRequest\": {\"number\": 91}}, {\"pullRequest\": {\"number\": 92}}, {\"pullRequest\": {\"number\": 93}}, {\"pullRequest\": {\"number\": 94}}, {\"pullRequest\": {\"number\": 95}}, {\"pullRequest\": {\"number\": 96}}, {\"pullRequest\": {\"number\": 97}}, {\"pullRequest\": {\"number\": 98}}, {\"pullRequest\": {\"number\": 99}}, {\"pullRequest\": {\"number\": 100}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: the merge queue on main holds #1, #2, #3, #4, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22, #23, #24, #25, #26, #27, #28, #29, #30, #31, #32, #33, #34, #35, #36, #37, #38, #39, #40, #41, #42, #43, #44, #45, #46, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, 1 more, so #5 was not enqueued: a PR queued with the release could land in its push and take its tag; run swarm.sh merge --release https://github.com/o/r/pull/5 again once they have landed",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: 101 entries, the PR past the first 100",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "101",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 101, \"nodes\": [{\"pullRequest\": {\"number\": 1}}, {\"pullRequest\": {\"number\": 2}}, {\"pullRequest\": {\"number\": 3}}, {\"pullRequest\": {\"number\": 4}}, {\"pullRequest\": {\"number\": 5}}, {\"pullRequest\": {\"number\": 6}}, {\"pullRequest\": {\"number\": 7}}, {\"pullRequest\": {\"number\": 8}}, {\"pullRequest\": {\"number\": 9}}, {\"pullRequest\": {\"number\": 10}}, {\"pullRequest\": {\"number\": 11}}, {\"pullRequest\": {\"number\": 12}}, {\"pullRequest\": {\"number\": 13}}, {\"pullRequest\": {\"number\": 14}}, {\"pullRequest\": {\"number\": 15}}, {\"pullRequest\": {\"number\": 16}}, {\"pullRequest\": {\"number\": 17}}, {\"pullRequest\": {\"number\": 18}}, {\"pullRequest\": {\"number\": 19}}, {\"pullRequest\": {\"number\": 20}}, {\"pullRequest\": {\"number\": 21}}, {\"pullRequest\": {\"number\": 22}}, {\"pullRequest\": {\"number\": 23}}, {\"pullRequest\": {\"number\": 24}}, {\"pullRequest\": {\"number\": 25}}, {\"pullRequest\": {\"number\": 26}}, {\"pullRequest\": {\"number\": 27}}, {\"pullRequest\": {\"number\": 28}}, {\"pullRequest\": {\"number\": 29}}, {\"pullRequest\": {\"number\": 30}}, {\"pullRequest\": {\"number\": 31}}, {\"pullRequest\": {\"number\": 32}}, {\"pullRequest\": {\"number\": 33}}, {\"pullRequest\": {\"number\": 34}}, {\"pullRequest\": {\"number\": 35}}, {\"pullRequest\": {\"number\": 36}}, {\"pullRequest\": {\"number\": 37}}, {\"pullRequest\": {\"number\": 38}}, {\"pullRequest\": {\"number\": 39}}, {\"pullRequest\": {\"number\": 40}}, {\"pullRequest\": {\"number\": 41}}, {\"pullRequest\": {\"number\": 42}}, {\"pullRequest\": {\"number\": 43}}, {\"pullRequest\": {\"number\": 44}}, {\"pullRequest\": {\"number\": 45}}, {\"pullRequest\": {\"number\": 46}}, {\"pullRequest\": {\"number\": 47}}, {\"pullRequest\": {\"number\": 48}}, {\"pullRequest\": {\"number\": 49}}, {\"pullRequest\": {\"number\": 50}}, {\"pullRequest\": {\"number\": 51}}, {\"pullRequest\": {\"number\": 52}}, {\"pullRequest\": {\"number\": 53}}, {\"pullRequest\": {\"number\": 54}}, {\"pullRequest\": {\"number\": 55}}, {\"pullRequest\": {\"number\": 56}}, {\"pullRequest\": {\"number\": 57}}, {\"pullRequest\": {\"number\": 58}}, {\"pullRequest\": {\"number\": 59}}, {\"pullRequest\": {\"number\": 60}}, {\"pullRequest\": {\"number\": 61}}, {\"pullRequest\": {\"number\": 62}}, {\"pullRequest\": {\"number\": 63}}, {\"pullRequest\": {\"number\": 64}}, {\"pullRequest\": {\"number\": 65}}, {\"pullRequest\": {\"number\": 66}}, {\"pullRequest\": {\"number\": 67}}, {\"pullRequest\": {\"number\": 68}}, {\"pullRequest\": {\"number\": 69}}, {\"pullRequest\": {\"number\": 70}}, {\"pullRequest\": {\"number\": 71}}, {\"pullRequest\": {\"number\": 72}}, {\"pullRequest\": {\"number\": 73}}, {\"pullRequest\": {\"number\": 74}}, {\"pullRequest\": {\"number\": 75}}, {\"pullRequest\": {\"number\": 76}}, {\"pullRequest\": {\"number\": 77}}, {\"pullRequest\": {\"number\": 78}}, {\"pullRequest\": {\"number\": 79}}, {\"pullRequest\": {\"number\": 80}}, {\"pullRequest\": {\"number\": 81}}, {\"pullRequest\": {\"number\": 82}}, {\"pullRequest\": {\"number\": 83}}, {\"pullRequest\": {\"number\": 84}}, {\"pullRequest\": {\"number\": 85}}, {\"pullRequest\": {\"number\": 86}}, {\"pullRequest\": {\"number\": 87}}, {\"pullRequest\": {\"number\": 88}}, {\"pullRequest\": {\"number\": 89}}, {\"pullRequest\": {\"number\": 90}}, {\"pullRequest\": {\"number\": 91}}, {\"pullRequest\": {\"number\": 92}}, {\"pullRequest\": {\"number\": 93}}, {\"pullRequest\": {\"number\": 94}}, {\"pullRequest\": {\"number\": 95}}, {\"pullRequest\": {\"number\": 96}}, {\"pullRequest\": {\"number\": 97}}, {\"pullRequest\": {\"number\": 98}}, {\"pullRequest\": {\"number\": 99}}, {\"pullRequest\": {\"number\": 100}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: the merge queue on main holds #1, #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #14, #15, #16, #17, #18, #19, #20, #21, #22, #23, #24, #25, #26, #27, #28, #29, #30, #31, #32, #33, #34, #35, #36, #37, #38, #39, #40, #41, #42, #43, #44, #45, #46, #47, #48, #49, #50, #51, #52, #53, #54, #55, #56, #57, #58, #59, #60, #61, #62, #63, #64, #65, #66, #67, #68, #69, #70, #71, #72, #73, #74, #75, #76, #77, #78, #79, #80, #81, #82, #83, #84, #85, #86, #87, #88, #89, #90, #91, #92, #93, #94, #95, #96, #97, #98, #99, #100, 1 more, so #101 was not enqueued: a PR queued with the release could land in its push and take its tag; run swarm.sh merge --release https://github.com/o/r/pull/5 again once they have landed",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: no queue on the base",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": null}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: an error body with no data",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"errors\": [{\"message\": \"x\"}]}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: gh failing with a body on stdout and an error on stderr",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"errors\": [{\"message\": \"x\"}]}\n",
+   "stderr": "warning: first line\ngh: Could not resolve to a Repository with the name 'o/r'.\n",
+   "exit": 1,
+   "want": "--release: cannot read the merge queue on main (gh: Could not resolve to a Repository with the name 'o/r'.), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: gh failing with a body on stdout only",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"message\":\"Bad credentials\"}\n",
+   "stderr": "",
+   "exit": 1,
+   "want": "--release: cannot read the merge queue on main ({\"message\":\"Bad credentials\"}), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: gh failing with nothing",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "",
+   "stderr": "",
+   "exit": 1,
+   "want": "--release: cannot read the merge queue on main (), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: gh exiting 0 with a stderr warning",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 0, \"nodes\": []}}}}}\n",
+   "stderr": "warning: a stderr line\n",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: gh exiting 0 with a blank line on stderr",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 0, \"nodes\": []}}}}}\n",
+   "stderr": "\n",
+   "exit": 0,
+   "want": "",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: a number that is no int",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 1, \"nodes\": [{\"pullRequest\": {\"number\": \"7\"}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: a bool number reads as 1",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "1",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 1, \"nodes\": [{\"pullRequest\": {\"number\": true}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: a totalCount that is no int",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "5",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": \"0\", \"nodes\": []}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #5 was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "queue: a PR number that is no int",
+   "read": "queue",
+   "repo": "o/r",
+   "base": "main",
+   "pr": "x",
+   "command": "swarm.sh merge --release https://github.com/o/r/pull/5",
+   "stdout": "{\"data\": {\"repository\": {\"mergeQueue\": {\"entries\": {\"totalCount\": 1, \"nodes\": [{\"pullRequest\": {\"number\": 7}}]}}}}}",
+   "stderr": "",
+   "exit": 0,
+   "want": "--release: cannot read the merge queue on main (an answer with no queue entries), so #x was not enqueued: run swarm.sh merge --release https://github.com/o/r/pull/5 again",
+   "want_gh": [
+    "api",
+    "graphql",
+    "-f",
+    "o=o",
+    "-f",
+    "r=r",
+    "-f",
+    "b=main",
+    "-f",
+    "query=query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "parent: equal",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"@b@\"}]}",
+   "exit": 0,
+   "want": "",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "parent: another commit, named",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"@d@\"}, {\"sha\": \"@a@\"}]}",
+   "exit": 0,
+   "want": "9f8e7d6's first parent is 47af6ae, not d0dd6ea, the base the release check read, so it ships 47af6ae bf7d1e9 unchecked",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "parent: the fetch failing, git still names them",
+   "read": "parent",
+   "fetch": "fail",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"@d@\"}]}",
+   "exit": 0,
+   "want": "9f8e7d6's first parent is 47af6ae, not d0dd6ea, the base the release check read, so it ships 47af6ae bf7d1e9 unchecked",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "parent: behind the base, git log names none",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"@a@\"}]}",
+   "exit": 0,
+   "want": "9f8e7d6's first parent is 0ccb79d, not d0dd6ea, the base the release check read, so it ships d0dd6ea..0ccb79d unchecked",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "parent: git log failing, a commit git lacks",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"0123456789abcdef0123456789abcdef01234567\"}]}",
+   "exit": 0,
+   "want": "9f8e7d6's first parent is 0123456, not d0dd6ea, the base the release check read, so it ships d0dd6ea..0123456 unchecked",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": [
+    "main"
+   ]
+  },
+  {
+   "name": "parent: unreadable, gh failing with a body",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"@d@\"}]}",
+   "exit": 1,
+   "want": "gh cannot read the first parent of 9f8e7d6, so whether it ships commits the release check never read is unknown",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "parent: unreadable, no parents",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": []}",
+   "exit": 0,
+   "want": "gh cannot read the first parent of 9f8e7d6, so whether it ships commits the release check never read is unknown",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "parent: unreadable, not JSON",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "not json",
+   "exit": 0,
+   "want": "gh cannot read the first parent of 9f8e7d6, so whether it ships commits the release check never read is unknown",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": null
+  },
+  {
+   "name": "parent: unreadable, no 40-hex SHA",
+   "read": "parent",
+   "fetch": "real",
+   "repo": "o/r",
+   "base": "main",
+   "merge": "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+   "checked": "b",
+   "stdout": "{\"sha\": \"9f8e7d6c5b4a39281706f5e4d3c2b1a098765432\", \"parents\": [{\"sha\": \"abc\"}]}",
+   "exit": 0,
+   "want": "gh cannot read the first parent of 9f8e7d6, so whether it ships commits the release check never read is unknown",
+   "want_gh": [
+    "api",
+    "repos/o/r/commits/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432"
+   ],
+   "want_fetch": null
+  }
+ ]
+}
