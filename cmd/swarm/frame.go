@@ -48,6 +48,27 @@ const (
 	frameEnvBacklogConductor = "SWARMDEV_BACKLOG_CONDUCTOR" // build.sh's conductor_name backlog
 )
 
+// The paths and limits an agent start reads, as bash holds them, so the Go derives none of them. binary_run
+// sets each on every run, empty values included; read each through its accessor, which fails when the name
+// is unset, as only a run of the binary outside binary_run leaves it.
+const (
+	frameEnvStateDir            = "SWARMDEV_STATE_DIR"              // bin/swarm.sh's STATE_DIR
+	frameEnvPaneDir             = "SWARMDEV_PANE_DIR"               // bin/lib/agents.sh's PANE_DIR
+	frameEnvLeadDir             = "SWARMDEV_LEAD_DIR"               // bin/lib/lifecycle.sh's LEAD_DIR
+	frameEnvResumeDir           = "SWARMDEV_RESUME_DIR"             // agents.sh's RESUME_DIR, under CLAUDE_CONFIG_DIR
+	frameEnvVersionsDir         = "SWARMDEV_VERSIONS_DIR"           // agents.sh's VERSIONS_DIR
+	frameEnvRetiredLog          = "SWARMDEV_RETIRED_LOG"            // agents.sh's RETIRED_LOG
+	frameEnvPanesPerTab         = "SWARMDEV_PANES_PER_TAB"          // swarm.sh's PANES_PER_TAB
+	frameEnvHerdrStartMs        = "SWARMDEV_HERDR_START_MS"         // agents.sh's HERDR_START_MS
+	frameEnvEnvReadyMs          = "SWARMDEV_ENV_READY_MS"           // agents.sh's ENV_READY_MS
+	frameEnvPromptTimeoutMs     = "SWARMDEV_PROMPT_TIMEOUT_MS"      // agents.sh's PROMPT_TIMEOUT_MS
+	frameEnvSlowPromptTimeoutMs = "SWARMDEV_SLOW_PROMPT_TIMEOUT_MS" // agents.sh's SLOW_PROMPT_TIMEOUT_MS
+	frameEnvSettleReads         = "SWARMDEV_SETTLE_READS"           // agents.sh's DEFAULT_SETTLE_READS, SETTLE_READS' default
+	frameEnvPromptTimeoutSet    = "SWARMDEV_PROMPT_TIMEOUT_SET"     // agents.sh's PROMPT_TIMEOUT_SET: 1 or 0
+	frameEnvAgentShell          = "SWARMDEV_AGENT_SHELL"            // agents.sh's AGENT_SHELL
+	frameEnvClaudeJSON          = "SWARMDEV_CLAUDE_JSON"            // the .claude.json require_trusted reads
+)
+
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
 // into _.
 const fieldSpace = " \t\n\v\f\r"
@@ -68,8 +89,9 @@ type frame struct {
 	claudeProjects, agentsLog, eventsLog, sessionsDir, findingsLog string
 	findingReviewers, builderRoles, agentKinds, noAgentStarts      string
 	agentNameMax, ghCache                                          string
-	backlog                                                        string // read it through backlogConductor
-	backlogSet                                                     bool   // binary_run set SWARMDEV_BACKLOG_CONDUCTOR, even empty
+	backlog                                                        string            // read it through backlogConductor
+	backlogSet                                                     bool              // binary_run set SWARMDEV_BACKLOG_CONDUCTOR, even empty
+	env                                                            map[string]string // the environment, which the start fields' accessors read
 }
 
 // backlogConductor is the backlog conductor's agent name, as bash's conductor_name backlog gives it.
@@ -82,6 +104,39 @@ func (f frame) backlogConductor() (string, error) {
 		return "", errors.New(frameEnvBacklogConductor + " is unset: bin/lib/binary.sh's binary_run sets it only for the entries BINARY_BACKLOG_ENTRIES names, so add this entry there")
 	}
 	return f.backlog, nil
+}
+
+// frameStartField is the start field name as binary_run set it, empty included, or an error when it is unset.
+func (f frame) frameStartField(name string) (string, error) {
+	v, ok := f.env[name]
+	if !ok {
+		return "", errors.New(name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh")
+	}
+	return v, nil
+}
+
+// Each start field's accessor: its value as bash holds it, or an error when binary_run did not set it.
+func (f frame) stateDir() (string, error)        { return f.frameStartField(frameEnvStateDir) }
+func (f frame) paneDir() (string, error)         { return f.frameStartField(frameEnvPaneDir) }
+func (f frame) leadDir() (string, error)         { return f.frameStartField(frameEnvLeadDir) }
+func (f frame) resumeDir() (string, error)       { return f.frameStartField(frameEnvResumeDir) }
+func (f frame) versionsDir() (string, error)     { return f.frameStartField(frameEnvVersionsDir) }
+func (f frame) retiredLog() (string, error)      { return f.frameStartField(frameEnvRetiredLog) }
+func (f frame) panesPerTab() (string, error)     { return f.frameStartField(frameEnvPanesPerTab) }
+func (f frame) herdrStartMs() (string, error)    { return f.frameStartField(frameEnvHerdrStartMs) }
+func (f frame) envReadyMs() (string, error)      { return f.frameStartField(frameEnvEnvReadyMs) }
+func (f frame) promptTimeoutMs() (string, error) { return f.frameStartField(frameEnvPromptTimeoutMs) }
+func (f frame) slowPromptTimeoutMs() (string, error) {
+	return f.frameStartField(frameEnvSlowPromptTimeoutMs)
+}
+func (f frame) settleReads() (string, error) { return f.frameStartField(frameEnvSettleReads) }
+func (f frame) agentShell() (string, error)  { return f.frameStartField(frameEnvAgentShell) }
+func (f frame) claudeJSON() (string, error)  { return f.frameStartField(frameEnvClaudeJSON) }
+
+// promptTimeoutSet is whether the user set the prompt timeout's setting, not empty (prompt.Timeouts' Set).
+func (f frame) promptTimeoutSet() (bool, error) {
+	v, err := f.frameStartField(frameEnvPromptTimeoutSet)
+	return v == "1", err
 }
 
 // readFrame reads the frame from environ, a list of name=value strings as os.Environ gives.
@@ -101,7 +156,7 @@ func readFrame(environ []string) frame {
 		findingsLog: env[frameEnvFindingsLog], findingReviewers: env[frameEnvFindingReviewers],
 		builderRoles: env[frameEnvBuilderRoles], agentKinds: env[frameEnvAgentKinds],
 		noAgentStarts: env[frameEnvNoAgentStarts], agentNameMax: env[frameEnvAgentNameMax],
-		ghCache: env[frameEnvGhCache],
+		ghCache: env[frameEnvGhCache], env: env,
 	}
 	f.backlog, f.backlogSet = env[frameEnvBacklogConductor]
 	for k, v := range env {
@@ -209,8 +264,12 @@ func init() {
 // leaves in bash.
 var fixtureBashForms = []string{"name", "board-rel"}
 
+// fixtureStartForm is wrapper-fixture's first argument that prints the start fields alone (fixtureStartFields).
+const fixtureStartForm = "start-fields"
+
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
-// form in bash (bridge). Otherwise it is the Go form: it prints the frame's project, board and home,
+// form in bash (bridge), and with fixtureStartForm it prints the start fields alone (fixtureStartFields).
+// Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
 // argument, each line of stdin and each setting with its source, one per line in that order.
@@ -222,6 +281,9 @@ var fixtureBashForms = []string{"name", "board-rel"}
 func wrapperFixture(c *call) int {
 	if len(c.args) > 0 && slices.Contains(fixtureBashForms, c.args[0]) {
 		return c.bridge(c.args[0], c.args[1:]...)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureStartForm {
+		return fixtureStartFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -253,6 +315,35 @@ func wrapperFixture(c *call) int {
 	}
 	_, _ = fmt.Fprintln(c.stdout, strings.Join(out, "\n"))
 	return fixtureActs(c)
+}
+
+// fixtureStartFields prints each start field through its accessor, one `<name> = <value>` line each in
+// binary_run's order, or `<name> unset` where the accessor fails; prompt_timeout_set prints as 1 or 0.
+func fixtureStartFields(c *call) int {
+	f := c.frame
+	set, err := f.promptTimeoutSet()
+	fields := []struct {
+		name string
+		get  func() (string, error)
+	}{
+		{"state_dir", f.stateDir}, {"pane_dir", f.paneDir}, {"lead_dir", f.leadDir},
+		{"resume_dir", f.resumeDir}, {"versions_dir", f.versionsDir}, {"retired_log", f.retiredLog},
+		{"panes_per_tab", f.panesPerTab}, {"herdr_start_ms", f.herdrStartMs}, {"env_ready_ms", f.envReadyMs},
+		{"prompt_timeout_ms", f.promptTimeoutMs}, {"slow_prompt_timeout_ms", f.slowPromptTimeoutMs},
+		{"settle_reads", f.settleReads},
+		{"prompt_timeout_set", func() (string, error) { return boolBit(set), err }},
+		{"agent_shell", f.agentShell}, {"claude_json", f.claudeJSON},
+	}
+	out := make([]string, 0, len(fields))
+	for _, fd := range fields {
+		if v, err := fd.get(); err != nil {
+			out = append(out, fd.name+" unset")
+		} else {
+			out = append(out, fd.name+" = "+v)
+		}
+	}
+	_, _ = fmt.Fprintln(c.stdout, strings.Join(out, "\n"))
+	return 0
 }
 
 // fixtureActs does what wrapper-fixture's arguments tell it to, and returns its exit code.
