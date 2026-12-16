@@ -556,7 +556,7 @@ start_phase() {
 # belongs to (found from this script, not the cwd), into the run's own directory. It exports
 # SWARMDEV_BIN, naming the binary, to every test. The name has no SWARM_ prefix, so neither the unset
 # at the top nor tests/test_helpers.sh drops it, and an agent start does (AGENT_ENV in
-# bin/lib/agents.sh). Beside it, TEST_SH_BIN_TREE names the tree and TEST_SH_BIN_RUN the run that
+# internal/agentenv/lists.txt). Beside it, TEST_SH_BIN_TREE names the tree and TEST_SH_BIN_RUN the run that
 # built it (its PID and start time, as TEST_SH_RUN holds them).
 # A run of the same tree started while that run is still going reuses the binary and builds nothing.
 # That is every nested run, and the top-level ones a test starts with TEST_SH_RUN unset: many tests

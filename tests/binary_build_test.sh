@@ -58,7 +58,7 @@ main_go() {
 checkout() {
   local d="$1"
   mkdir -p "${d}/cmd/swarm" "${d}/internal/stub" "${d}/docs" "${d}/.swarm"
-  cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/.gitignore" "${REPO}/go.mod" "${d}/"
+  cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/.gitignore" "${REPO}/go.mod" "${d}/"; copy_lists "${REPO}" "${d}"
   mkdir -p "${d}/bin/ported"; : > "${d}/bin/ported/config"
   main_go "${d}" "$2"
   printf 'package stub\n' > "${d}/internal/stub/stub.go"

@@ -74,7 +74,7 @@ printf '#!/bin/sh\necho "start $1" >> "%s/wrap"\nexec "%s" "$@"\n' "${LOGS}" "${
 # marker .hidden, which a name holding / or a leading . would reach were it not refused.
 T="${ROOT}/tree"; mkdir -p "${T}"
 # hooks/ too: lead-session.sh's lead_project is what lets a command label the lead's workspace.
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${T}/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${T}/"; copy_lists "${REPO}" "${T}"
 mkdir -p "${T}/bin/ported/sub"
 : > "${T}/bin/ported/wrapper-fixture"; : > "${T}/bin/ported/sub/wrapper-fixture"; : > "${T}/bin/ported/.hidden"
 : > "${T}/bin/ported/_wrapper-fixture"

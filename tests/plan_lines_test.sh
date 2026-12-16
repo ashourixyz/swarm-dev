@@ -215,7 +215,7 @@ check "a plan-<hld> record with its plan PR opened gives no planned: line" test 
 # would end 0, print that line and write the queue without the planned: line. The good poll after it prints
 # the held: line.
 FAILP="${ROOT}/plugin-fail"; mkdir -p "${FAILP}"
-cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${FAILP}/"
+cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${FAILP}/"; copy_lists "${SWARM%/bin/swarm.sh}" "${FAILP}"
 # shellcheck disable=SC2016 # the appended bash expands its own $1 and $@
 printf '\neval "real_$(declare -f lead_bridge_reads)"\nlead_bridge_reads() { [[ "${1:-}" != label-record ]] || die "_lead-reads label-record: made to fail"; real_lead_bridge_reads "$@"; }\n' \
   >> "${FAILP}/bin/lib/lifecycle.sh"

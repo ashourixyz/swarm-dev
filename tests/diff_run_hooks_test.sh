@@ -40,9 +40,11 @@ COPY=(bin hooks templates .claude-plugin)
 
 # Two copies at paths of different lengths, of what the fixtures run and the harness with its fixtures.
 A="${ROOT}/a" B="${ROOT}/copies/b"
+# internal/agentenv/lists.txt too, which bin/lib/agents.sh reads when lead-stop's step runs swarm.sh; the
+# tags below predate it and keep their lists in agents.sh.
 for t in "${A}" "${B}"; do
   mkdir -p "${t}/tests"
-  (cd "${REPO}" && tar -cf - "${COPY[@]}" tests/diff_run.sh tests/swarm_commands.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
+  (cd "${REPO}" && tar -cf - "${COPY[@]}" internal/agentenv/lists.txt tests/diff_run.sh tests/swarm_commands.sh tests/diff_fixtures_*.sh) | tar -C "${t}" -xf -
 done
 
 # run <rc> [diff_run args...] — run a's diff_run.sh, its output in ${ROOT}/out, and check its exit.

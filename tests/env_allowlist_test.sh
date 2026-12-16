@@ -433,5 +433,39 @@ names="$(cd "${p}" && env -u ANTHROPIC_DEFAULT_SONNET_MODEL -u ANTHROPIC_DEFAULT
 check "agent_env naming AWS_BEARER_TOKEN_BEDROCK with the flag on returns it once, beside the model pin" "1|1" \
   "$(tr ' ' '\n' <<< "${names}" | grep -cx AWS_BEARER_TOKEN_BEDROCK)|$(tr ' ' '\n' <<< "${names}" | grep -cx ANTHROPIC_DEFAULT_OPUS_MODEL)"
 
+# --- The closed list: every name an agent may get, written here, not read from lists.txt. The lead's
+# environment is env -i's: each listed name, and decoys no agent may get (a codex session's CODEX_SANDBOX
+# and CODEX_THREAD_ID, which make test refuses under; a secret; the lead's own session's names; the
+# handoff names; Bedrock's and Foundry's with their flags off), and every name lists.txt's AGENT_ENV
+# holds, so a name added there shows here. swarm.sh exports its own: SWARM_GH_LOG and SWARM_WORKFLOW_CACHE
+# on every run, SWARM_RESUME for an agent start. The agent's env must be the list exactly, less the names its
+# shells set themselves (PWD, OLDPWD, SHLVL and _). GPG_TTY is set only from a terminal, which the stub's
+# pane lacks, and HERDR_TAB_ID and HERDR_BIN_PATH only when the pane has them, which the stub's lacks.
+LISTS="${SWARM%/bin/swarm.sh}/internal/agentenv/lists.txt"
+CLOSED=(ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL ANTHROPIC_VERTEX_PROJECT_ID AWS_PROFILE AWS_REGION CLAUDE_CODE_USE_BEDROCK
+  CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_VERTEX CLAUDE_CONFIG_DIR CLAUDE_PROJECTS_DIR CLOUD_ML_REGION CODEX_HOME
+  DBUS_SESSION_BUS_ADDRESS GH_CONFIG_DIR GIT_CONFIG_GLOBAL GIT_SSH_COMMAND GNUPGHOME HOME HTTPS_PROXY HTTP_PROXY LANG LOGNAME
+  NODE_EXTRA_CA_CERTS NO_PROXY PATH SSH_AUTH_SOCK SSL_CERT_FILE TERM TMPDIR USER http_proxy https_proxy no_proxy
+  LC_ALL XDG_CACHE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_RUNTIME_DIR XDG_STATE_HOME SWARM_AGENT_SHELL SWARM_MERGE_CI_SECONDS
+  SHELL ZDOTDIR SWARM_GH_CALLER SWARM_GH_LOG SWARM_RESUME SWARM_WORKFLOW_CACHE HERDR_ENV HERDR_PANE_ID HERDR_SOCKET_PATH
+  HERDR_WORKSPACE_ID)
+LEAD=(PATH="${LEAD_PATH}" HOME="${TEST_HOME}" TERM=xterm-test USER=lead LOGNAME=lead TMPDIR="${TMPDIR:-/tmp}" LANG=C
+  CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR}" CLAUDE_PROJECTS_DIR="${CLAUDE_PROJECTS_DIR}" CODEX_HOME="${ROOT}/codex"
+  GH_CONFIG_DIR="${ROOT}/gh" GIT_CONFIG_GLOBAL="${ROOT}/gitconfig" SSH_AUTH_SOCK="${ROOT}/ssh-agent" "${NET[@]}" "${DESK[@]}"
+  "${PROVIDER[@]}" CLAUDE_CODE_USE_BEDROCK=0 LC_ALL=C XDG_CONFIG_HOME="${ROOT}/xdg" SWARM_AGENT_SHELL=/bin/sh
+  SWARM_MERGE_CI_SECONDS=7 HERDR_ENV=1 HERDR_WORKSPACE_ID=w)
+DECOYS=(CODEX_SANDBOX=seatbelt CODEX_THREAD_ID=thread-1 FAKE_SECRET=lead-secret AWS_SECRET_ACCESS_KEY=aws-secret
+  GPG_TTY=/dev/lead-tty CLAUDECODE=1 HERDR_TAB_ID=lead-tab SWARM_RUN_TIMED=1 SWARM_GH_VIA=lead "${HANDOFF[@]}"
+  AWS_BEARER_TOKEN_BEDROCK=bkey ANTHROPIC_DEFAULT_OPUS_MODEL=op ANTHROPIC_FOUNDRY_API_KEY=fkey)
+read -r -a listed <<< "$(sed -n 's/^AGENT_ENV=//p' "${LISTS}")"
+# ${listed[@]+...}: an empty list (no lists.txt, as in a tree from before it) under set -u would end the
+# file in bash 3.2, which then exits with its EXIT trap's status, 0, and so passes unseen.
+for n in ${listed[@]+"${listed[@]}"}; do [[ " ${CLOSED[*]} " == *" ${n} "* ]] || DECOYS+=("${n}=listed"); done
+(cd "${p}" && env -i "${LEAD[@]}" "${DECOYS[@]}" bash "${SWARM}" agent t9 closed "${p}" hld "${ROOT}/brief.md" >/dev/null 2>&1) || true
+got="$(sed -n 's/=.*//p' "${ROOT}/agent-env-closed" 2>&1 | grep -vxE 'PWD|OLDPWD|SHLVL|_' | LC_ALL=C sort -u)"
+want="$(printf '%s\n' "${CLOSED[@]}" | LC_ALL=C sort -u)"
+check "an agent's environment is the closed list exactly: no decoy reaches it, CODEX_HOME and LC_ALL do" "extra: |missing: " \
+  "extra: $(LC_ALL=C comm -13 <(echo "${want}") <(echo "${got}") | paste -sd' ' -)|missing: $(LC_ALL=C comm -23 <(echo "${want}") <(echo "${got}") | paste -sd' ' -)"
+
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

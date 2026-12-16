@@ -193,7 +193,7 @@ retag; commit internal/x.go
 release_pr; merge --release "${URL}"
 is "--release in o/r with only internal/x.go changed: exits 0" 0 "${rc}"
 # A copy of the plugin whose plugin.json names no repository.
-mkdir -p "${ROOT}/norepo"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${ROOT}/norepo/"
+mkdir -p "${ROOT}/norepo"; cp -R "${REPO}/bin" "${REPO}/hooks" "${REPO}/.claude-plugin" "${ROOT}/norepo/"; copy_lists "${REPO}" "${ROOT}/norepo"
 python3 -c 'import json, sys; d = json.load(sys.stdin); d.pop("repository"); print(json.dumps(d))' \
   < "${REPO}/.claude-plugin/plugin.json" > "${ROOT}/norepo/.claude-plugin/plugin.json"
 release_pr; SWARM="${ROOT}/norepo/bin/swarm.sh" merge --release "${URL}"
