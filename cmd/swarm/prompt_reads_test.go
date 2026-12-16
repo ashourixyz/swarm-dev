@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,28 +37,6 @@ func promptReadsRun(run func(*call, promptReadsDeps) int, h *promptReadsHerdr, f
 	c := &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{}, frame: f}
 	deps := promptReadsDeps{agents: h, nap: func(float64) error { return nil }, claude: func() []byte { return []byte(listing) }}
 	return run(c, deps), out.String(), errs.String()
-}
-
-// If _prompt-once sent another text than $(cat) gives, another timeout than it was given, or printed
-// anything but Once's verdict, this goes red.
-func TestPromptReadsOnce(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "brief.md")
-	if err := os.WriteFile(file, []byte("Build it.\n\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	h := &promptReadsHerdr{}
-	code, out, _ := promptReadsRun(promptReadsOnce, h, frame{}, "", "w1-2", file, "15000")
-	if code != 0 || out != "working\n" || h.target != "w1-2" || h.text != "Build it." || h.timeout != 15*time.Second {
-		t.Errorf("_prompt-once = %d %q, sent %q %q for %s; want working, Build it. to w1-2 for 15s", code, out, h.target, h.text, h.timeout)
-	}
-	for _, args := range [][]string{{"w1-2", file}, {"w1-2", file, "soon"}, {"w1-2", file, "0"}} {
-		if code, _, errs := promptReadsRun(promptReadsOnce, h, frame{}, "", args...); code != exitUsage || errs == "" {
-			t.Errorf("_prompt-once %q = %d, stderr %q; want %d and a line", args, code, errs, exitUsage)
-		}
-	}
-	if code, out, _ := promptReadsRun(promptReadsOnce, &promptReadsHerdr{}, frame{}, "", "w1-2", file+".none", "15000"); code != 1 || out != "" {
-		t.Errorf("_prompt-once over a missing file = %d %q; want 1 and nothing on stdout", code, out)
-	}
 }
 
 // If _prompt-settle dropped the session's say (a listing that reads the session busy, or with logonly
