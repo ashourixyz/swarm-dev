@@ -64,10 +64,10 @@ SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
-SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh
+SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh internal/waitpr/args.go
 SWARM_MERGE_LOCK_PIDLESS	seam	bin/lib/merge.sh
 SWARM_MERGE_LOCK_WAIT	setting	bin/lib/merge.sh
-SWARM_MERGE_POLL	setting	bin/lib/merge.sh
+SWARM_MERGE_POLL	setting	bin/lib/merge.sh internal/waitpr/args.go
 SWARM_MERGE_POLL_MAX	setting	bin/lib/merge.sh
 SWARM_MERGE_READ_WAIT	seam	bin/lib/merge.sh
 SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go
@@ -131,9 +131,9 @@ SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
-SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh
-SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh
-SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh
+SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh internal/waitpr/args.go
+SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh internal/waitpr/args.go
+SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh internal/waitpr/args.go
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
 SWARM_WAIT_STARTED	seam	bin/lib/agents.sh
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go
