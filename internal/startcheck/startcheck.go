@@ -116,10 +116,21 @@ func firstLine(s string) string {
 	return line
 }
 
+// versionCut is the die line for a <program> --version that ran past versionBound: its version is not
+// known, so the line says so and asks for no update. bash's read had no bound, so it has no such line.
+func versionCut(program string) error {
+	return errors.New(program + " --version did not answer within " + versionBound.String() +
+		", so its version is not known. Check that " + program + " runs here, then try again.")
+}
+
 // RequireHerdrVersion is require_herdr_version: herdr --version (`herdr 0.9.5`), past its "herdr "
 // prefix, must name MinHerdr or later; one that names no version fails too.
 func RequireHerdrVersion(v iface.Versions) error {
-	have := output(v.HerdrVersion(versionBound))
+	out, err := v.HerdrVersion(versionBound)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return versionCut("herdr")
+	}
+	have := output(out, err)
 	if AtLeast(strings.TrimPrefix(have, "herdr "), MinHerdr) {
 		return nil
 	}
@@ -138,6 +149,9 @@ func RequireClaude(r Runner, min, pane string) error {
 	out, err := r.ClaudeVersion(versionBound)
 	if errors.Is(err, iface.ErrNotOnPath) {
 		return errors.New("Claude Code (claude) is not on PATH; swarm.sh needs " + min + " or later.")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return versionCut("claude")
 	}
 	if have := output(out, err); !AtLeast(have, min) {
 		return errors.New("swarm.sh needs Claude Code " + min + " or later, and claude --version says '" +

@@ -72,6 +72,10 @@ func TestRequireHerdrVersion(t *testing.T) {
 	if err == nil || err.Error() != want {
 		t.Errorf("herdr 0.9.1: %v; want %q", err, want)
 	}
+	cut := "herdr --version did not answer within 30s, so its version is not known. Check that herdr runs here, then try again."
+	if err := RequireHerdrVersion(&fake{herdrErr: context.DeadlineExceeded}); err == nil || err.Error() != cut {
+		t.Errorf("a herdr cut at its bound: %v; want %q", err, cut)
+	}
 	if err := RequireHerdrVersion(&fake{herdr: "herdr 0.9.5\n", herdrErr: errors.New("exit 1")}); err == nil || !strings.Contains(err.Error(), "says ''") {
 		t.Errorf("a failed herdr: %v; want its output dropped, as bash's || have=\"\"", err)
 	}
@@ -96,6 +100,8 @@ func TestRequireClaude(t *testing.T) {
 			want: "swarm.sh needs Claude Code 2.1.145 or later, and claude --version says '2.1.144 (Claude Code)'. Update it (claude update), then try again."},
 		{name: "warning first", f: fake{claude: "(node:42) Warning 9.9.9\n2.1.200\n"},
 			want: "swarm.sh needs Claude Code 2.1.145 or later, and claude --version says '(node:42) Warning 9.9.9'. Update it (claude update), then try again."},
+		{name: "version cut", f: fake{cErr: context.DeadlineExceeded},
+			want: "claude --version did not answer within 30s, so its version is not known. Check that claude runs here, then try again."},
 		{name: "no session", pane: "w:9", f: fake{claude: okClaude, agents: paneList}},
 		{name: "herdr fails", pane: "w:0", f: fake{claude: okClaude, agents: paneList, agentsErr: errors.New("x")}},
 		{name: "listed", pane: "w:0", listed: 1, f: fake{claude: okClaude, agents: paneList, list: iface.HerdrCall{Stdout: `[{"sessionId":"s1"}]` + "\n"}}},

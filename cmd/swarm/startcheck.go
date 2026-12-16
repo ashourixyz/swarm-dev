@@ -13,11 +13,17 @@ const startcheckPaneVar = "HERDR_PANE_ID"
 
 func init() {
 	// bash's require_claude and require_herdr_version (bin/lib/agents.sh) run them, and keep
-	// CLAUDE_CHECKED and HERDR_CHECKED themselves, so a run checks once.
+	// CLAUDE_CHECKED and HERDR_CHECKED themselves, so a run checks once. Each runs signalsJobQuit
+	// first, so the herdr and claude it starts from a background job (review_agent's start, say) hold
+	// SIGINT and SIGQUIT ignored, as bash's checks left them.
 	register("_require-claude", entry{run: func(c *call) int {
+		signalsJobQuit()
 		return startcheckClaude(c, herdr.Runner{}, os.Getenv(startcheckPaneVar))
 	}})
-	register("_require-herdr-version", entry{run: func(c *call) int { return startcheckHerdr(c, herdr.Runner{}) }})
+	register("_require-herdr-version", entry{run: func(c *call) int {
+		signalsJobQuit()
+		return startcheckHerdr(c, herdr.Runner{})
+	}})
 }
 
 // startcheckClaude is the _require-claude entry, which require_claude runs as

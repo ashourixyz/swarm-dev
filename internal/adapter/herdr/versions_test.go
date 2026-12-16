@@ -29,6 +29,27 @@ func TestVersionsReadStdoutAlone(t *testing.T) {
 	}
 }
 
+// If HerdrVersion or ClaudeVersion ran without its bound, a program that never answers would hang every
+// agent start; the cut must read as context.DeadlineExceeded, so the check can say so.
+func TestVersionsCutAtBound(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		read func() (string, error)
+	}{
+		{"herdr", func() (string, error) { return Runner{}.HerdrVersion(cutBound) }},
+		{"claude", func() (string, error) { return Runner{}.ClaudeVersion(cutBound) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			stub(t, c.name, "exec sleep "+sleepSecs)
+			timed(t, c.name+" --version", func() {
+				if _, err := c.read(); !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("%s --version past its bound: %v; want a cut", c.name, err)
+				}
+			})
+		})
+	}
+}
+
 // If ClaudeVersion ran with no claude on PATH, require_claude could not tell a missing Claude Code
 // from a failed one, and would say the wrong thing.
 func TestVersionsClaudeNotOnPath(t *testing.T) {
