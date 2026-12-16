@@ -287,6 +287,10 @@ internal/agentenv/**	tests/agent_lists_test.sh tests/env_allowlist_test.sh tests
 # retries, restart_test.sh and upgrade_test.sh the restarts through it (upgrade's keep), and nopy_test.sh and
 # diff_run_test.sh run fx_clean_env_body. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/startenv/** cmd/swarm/clean_env*.go tests/diff_fixtures_clean_env.sh	tests/env_allowlist_test.sh tests/start_cold_shell_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# restart_resume's and upgrade_one's start and report, the _resume-start entry (internal/resumestart): restart_test.sh
+# and upgrade_test.sh drive both through swarm.sh, resume_report_test.sh holds upgrade's report, and nopy_test.sh
+# runs fx_resume_start_body with python3, awk, sed and perl stubbed.
+internal/resumestart/** cmd/swarm/resume_start*.go tests/diff_fixtures_resume_start.sh	tests/restart_test.sh tests/upgrade_test.sh tests/resume_report_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The guard's rule on an agent's merge of another story's branch, and its record (_stack-allow): merge_guard_test.sh
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
