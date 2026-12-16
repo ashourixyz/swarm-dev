@@ -190,6 +190,11 @@ internal/unblock/** cmd/swarm/unblock.go cmd/swarm/unblock_test.go cmd/swarm/rea
 # swarm.sh and checks its events.tsv line, and nopy_test.sh runs fx_dialog_body with python3, awk, sed
 # and perl barred. The Go row's tests are its floor.
 internal/dialog/** cmd/swarm/dialog.go	tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# intervene's Go (internal/intervene) and the binary's intervene entry: intervene_test.sh drives it through
+# swarm.sh and reads its kinds and causes from its refusals, incidents_test.sh, retro_incidents_test.sh and
+# escalate_triggers_test.sh count its lines, and nopy_test.sh runs fx_intervene_body with the programs the
+# bash started barred. The Go row's tests are its floor.
+internal/intervene/** cmd/swarm/intervene.go	tests/intervene_test.sh tests/incidents_test.sh tests/retro_incidents_test.sh tests/escalate_triggers_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The parent-branch _reader form that stack_start runs for a stacked story's parents takes the unblock row's
 # tests. It comes before the _reader row, which would take reader_open_pr.go.
 cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
