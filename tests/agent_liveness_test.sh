@@ -2,7 +2,9 @@
 # agent_liveness_test.sh — `swarm.sh status` reads each agent's pane once (pane_check): a pane whose
 # last turn ended on an `API Error:` line or an auto mode denial logs one api-error or auto-denied
 # incident, once per occurrence, and the time its pane last changed lands in .swarm/panes. herdr and gh are stubs on PATH: herdr lists this project's agents (and
-# another project's) and prints ${ROOT}/pane-<pane> for `agent read`. Then flow counts both kinds per
+# another project's) and prints ${ROOT}/pane-<pane> for `agent read`. Then `swarm.sh wait`, with goal on,
+# reads the same way through stops a status run does not meet (scrolls, resumes, eight waits at once).
+# Then flow counts both kinds per
 # epic. Then deliver_prompt reads an agent's own status when the prompt's reply can't be read, and
 # sends the brief again only to an agent idle or done there. Last, the signer probe, with the signer
 # stubbed, reached only through wait --stall on stall_scene's builder (tests/diff_fixtures_stall_scene.sh).
@@ -102,58 +104,99 @@ check "a stop after a resume, with the same lines above it, logs again" test "$(
 printf '%s\n' "${deny[@]:1}" '> carry on' > "${ROOT}/pane-w:2"
 status
 check "a line added under a stop, scrolling the pane, logs nothing more" test "$(incidents | grep -c 's-deny')" = 1
-# pane_check alone, on a pane text file: pc <name> <file> reads it once (herdr says the turn ended).
-L="${ROOT}/lib"; mkdir -p "${L}"
-pc() { PROJECT_DIR="${L}" PANE_FILE="$2" bash -c 'source "$1/../bin/lib/agents.sh"; pane_text() { cat "${PANE_FILE}"; }
-  turn_ended() { :; }; pane_check "$2" w:1 > /dev/null' _ "${HERE}" "$1"; }
-stops() { grep -c $'^[^\t]*\tincident\t'"$1"$'\t' "${L}/.swarm/events.tsv" || true; }
-ev() { printf '%s\t%s\t%s\tw:me\tok\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >> "${L}/.swarm/events.tsv"; }
-# wait resumes a stopped agent (an ok resume line) that never takes it up: wait's idle read of the
-# same pane, with no resumed checksum, logs nothing more.
-printf '%s\n' '⏺ Running.' '⏺ API Error: 500' > "${ROOT}/t-idle"
-pc l-idle "${ROOT}/t-idle"; ev resume l-idle; pc l-idle "${ROOT}/t-idle"
-check "wait's idle read after a resume not taken up logs nothing more" test "$(stops l-idle)" = 1
+# The pane_check checks drive swarm.sh wait from outside, on project WP with goal on: there a builder
+# is never resumed, so each wait reads its pane once (pane_check), logs the stop it sees and ends
+# `stuck: api error` (exit 4), or `idle` (exit 0) on a pane with no stop. herdr (WB) lists the one
+# agent W_NAME, idle in pane w:1, prints the file W_PANE for `agent read` and takes each `agent prompt`
+# (a resume) without the pane changing; with W_DELAY set, its `agent list` takes that many seconds, so
+# concurrent waits hold their reads open. claude says the agent's session is idle.
+WP="${ROOT}/waitp"; WB="${ROOT}/wait-bin"
+mkdir -p "${WP}/.claude/swarm" "${WP}/.swarm/state" "${WP}/docs/stories" "${WB}" "${ROOT}/wait-projects"
+printf 'goal = 3\n' > "${WP}/.claude/swarm/config"; touch "${WP}/docs/stories/README.md"; git -C "${WP}" init -q
+cp "${HERE}/claude_stub.sh" "${WB}/claude"; printf '#!/bin/sh\nexit 1\n' > "${WB}/gh"
+cat > "${WB}/herdr" <<'STUB'
+#!/bin/sh
+case "$1 $2" in
+  "agent list") sleep "${W_DELAY:-0}"; echo '{"result":{"agents":[{"name":"'"${W_NAME}"'","agent_status":"idle","pane_id":"w:1"}]}}' ;;
+  "pane list") echo '{"result":{"panes":[{"pane_id":"w:1"}]}}' ;;
+  "agent read") cat "${W_PANE}" ;;
+  "agent wait") echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
+  "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  *) exit 1 ;;
+esac
+STUB
+chmod +x "${WB}/"*
+# builder <name> [<role>] — record the agent <name> in pane w:1 (once), its session idle, its role
+# <role> (default code, a builder).
+builder() {
+  [ ! -f "${WP}/.swarm/state/$1" ] || return 0
+  printf 'w:1 %s\n' "$1" > "${WP}/.swarm/state/$1"
+  printf '2026-12-16\t%s\t%s\tclaude\topus\thigh\tsess-%s\n' "${2:-code}" "$1" "$1" >> "${WP}/.swarm/agents.tsv"
+  printf '[{"sessionId":"sess-%s","status":"idle"}]' "$1" > "${ROOT}/wait-$1.json"
+}
+# wt <name> <file> <ending> — one swarm.sh wait on the agent <name> (a builder unless builder named
+# another role first), its pane the file <file>, its settle slices a second long; an ending other than
+# <ending> (`<stdout>|<exit>`) lands in odd-<name>.
+wt() {
+  local out rc=0
+  builder "$1"
+  out="$(cd "${WP}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me SWARM_STALL_POLL_MS=1000 W_NAME="$1" W_PANE="$2" \
+    CLAUDE_STUB_AGENTS="${ROOT}/wait-$1.json" CLAUDE_PROJECTS_DIR="${ROOT}/wait-projects" PATH="${WB}:${PATH}" \
+    bash "${SWARM}" wait "$1" 20000 2> /dev/null)" || rc=$?
+  [ "${out}|${rc}" = "$3" ] || echo "${out}|${rc}" >> "${ROOT}/odd-$1"
+}
+stuck='stuck: api error|4'
+stops() { grep -c $'^[^\t]*\tincident\t'"$1"$'\t' "${WP}/.swarm/events.tsv" || true; }
+# logged <name> <n> — <name>'s waits logged <n> incidents and each ended as it should.
+logged() { [ "$(stops "$1")" = "$2" ] && [ ! -e "${ROOT}/odd-$1" ]; }
+ev() { printf '%s\t%s\t%s\tw:me\tok\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >> "${WP}/.swarm/events.tsv"; }
+# wait resumes a stopped agent that is no builder (goal holds back only a builder's resume), which
+# never takes it up: wait's idle read of the same pane logs nothing more, and wait ends stuck after
+# that one resume.
+printf '%s\n' '⏺ Running.' '⏺ API Error: 500' > "${ROOT}/t-idle"; builder l-idle critic
+wt l-idle "${ROOT}/t-idle" "${stuck}"
+once() { logged l-idle 1 && [ "$(grep -c $'\tresume\tl-idle\t' "${WP}/.swarm/events.tsv")" = 1 ]; }
+check "wait's idle read after a resume not taken up logs nothing more" once
 # A tell to a long slug is logged under the slug, not the agent's name. The agent replies, then stops
-# again with the same lines above the stop: a new stop.
+# again with the same lines above the stop, all before the next wait reads it: a new stop, told from
+# the first by its turn alone.
 stop2=('  a' '  b' '⏺ Running.' '⏺ API Error: 529 overloaded')
 printf '%s\n' "${stop2[@]}" > "${ROOT}/t-tell"
-pc l-tell "${ROOT}/t-tell"; ev tell:findings l-tell-with-a-very-long-slug-past-the-name-cut
-printf '%s\n' '> From the conductor: findings' '⏺ Fixing them.' >> "${ROOT}/t-tell"; pc l-tell "${ROOT}/t-tell"
-printf '%s\n' "${stop2[@]}" >> "${ROOT}/t-tell"; pc l-tell "${ROOT}/t-tell"
-check "after a tell to a long slug, a new stop with the same lines above it logs again" test "$(stops l-tell)" = 2
+wt l-tell "${ROOT}/t-tell" "${stuck}"; ev tell:findings l-tell-with-a-very-long-slug-past-the-name-cut
+printf '%s\n' '> From the conductor: findings' '⏺ Fixing them.' "${stop2[@]}" >> "${ROOT}/t-tell"; wt l-tell "${ROOT}/t-tell" "${stuck}"
+check "after a tell to a long slug, a new stop with the same lines above it logs again" logged l-tell 2
 # A stop in the window's top lines, scrolled up by lines under it, is the same stop.
-printf '%s\n' '⏺ Running.' '⏺ API Error: 500' '> ' > "${ROOT}/t-top"; pc l-top "${ROOT}/t-top"
-printf '%s\n' '⏺ API Error: 500' '> ' '' > "${ROOT}/t-top"; pc l-top "${ROOT}/t-top"
-check "a stop near the window's top that scrolls logs nothing more" test "$(stops l-top)" = 1
+printf '%s\n' '⏺ Running.' '⏺ API Error: 500' '> ' > "${ROOT}/t-top"; wt l-top "${ROOT}/t-top" "${stuck}"
+printf '%s\n' '⏺ API Error: 500' '> ' '' > "${ROOT}/t-top"; wt l-top "${ROOT}/t-top" "${stuck}"
+check "a stop near the window's top that scrolls logs nothing more" logged l-top 1
 # A resume and a second API error both land before the next read: the second stop follows a new
 # prompt, so it is logged too.
-printf '%s\n' '⏺ API Error: first' > "${ROOT}/t-two"; pc l-two "${ROOT}/t-two"
-printf '%s\n' '⏺ API Error: first' '> carry on' '⏺ API Error: second' > "${ROOT}/t-two"; pc l-two "${ROOT}/t-two"
+printf '%s\n' '⏺ API Error: first' > "${ROOT}/t-two"; wt l-two "${ROOT}/t-two" "${stuck}"
+printf '%s\n' '⏺ API Error: first' '> carry on' '⏺ API Error: second' > "${ROOT}/t-two"; wt l-two "${ROOT}/t-two" "${stuck}"
 check "a resume and a second API error before the next read log both stops" \
-  test "$(grep $'\tl-two\t' "${L}/.swarm/events.tsv" | cut -f5)" = "$(printf '%s\n' 'api-error: API Error: first' 'api-error: API Error: second')"
+  test "$(grep $'\tl-two\t' "${WP}/.swarm/events.tsv" | cut -f5 | sed 's/ ~~ .*//')$(cat "${ROOT}/odd-l-two" 2> /dev/null)" \
+  = "$(printf '%s\n' 'api-error: API Error: first' 'api-error: API Error: second')"
 # A stop whose prompt scrolls out of the window is the same stop.
-printf '%s\n' '> go' '⏺ Running.' '⏺ API Error: 500' > "${ROOT}/t-off"; pc l-off "${ROOT}/t-off"
-printf '%s\n' '⏺ Running.' '⏺ API Error: 500' '' > "${ROOT}/t-off"; pc l-off "${ROOT}/t-off"
-check "a stop whose prompt scrolls out of the window logs nothing more" test "$(stops l-off)" = 1
+printf '%s\n' '> go' '⏺ Running.' '⏺ API Error: 500' > "${ROOT}/t-off"; wt l-off "${ROOT}/t-off" "${stuck}"
+printf '%s\n' '⏺ Running.' '⏺ API Error: 500' '' > "${ROOT}/t-off"; wt l-off "${ROOT}/t-off" "${stuck}"
+check "a stop whose prompt scrolls out of the window logs nothing more" logged l-off 1
 # Two stops with no prompt in the window either time, a reply between them: two incidents.
-printf '%s\n' '⏺ API Error: first' > "${ROOT}/t-np"; pc l-np "${ROOT}/t-np"
-printf '%s\n' '⏺ API Error: first' '⏺ Retrying.' '⏺ API Error: second' > "${ROOT}/t-np"; pc l-np "${ROOT}/t-np"
-check "two stops with no prompt in the window, a reply between them, log two incidents" test "$(stops l-np)" = 2
+printf '%s\n' '⏺ API Error: first' > "${ROOT}/t-np"; wt l-np "${ROOT}/t-np" "${stuck}"
+printf '%s\n' '⏺ API Error: first' '⏺ Retrying.' '⏺ API Error: second' > "${ROOT}/t-np"; wt l-np "${ROOT}/t-np" "${stuck}"
+check "two stops with no prompt in the window, a reply between them, log two incidents" logged l-np 2
 # A tool the agent ran printed an API error (its result, ⎿, ends the turn): no stop.
-printf '%s\n' '⏺ Bash(curl -s localhost:8080/health)' '  ⎿  API Error: 500 upstream' '> ' > "${ROOT}/t-tool"; pc l-tool "${ROOT}/t-tool"
-check "a turn ending on a tool result reading API Error: logs nothing" test "$(stops l-tool)" = 0
+printf '%s\n' '⏺ Bash(curl -s localhost:8080/health)' '  ⎿  API Error: 500 upstream' '> ' > "${ROOT}/t-tool"
+wt l-tool "${ROOT}/t-tool" 'idle|0'
+check "a turn ending on a tool result reading API Error: logs nothing" logged l-tool 0
 # A turn that ends on a tool result quoting the denial phrase (a grep over the docs) is no denial.
 printf '%s\n' '⏺ Bash(grep -n classifier docs/reference.md)' \
   '  ⎿  706:saying "denied by the Claude Code auto mode classifier", it writes api-error or' '> ' > "${ROOT}/t-quote"
-pc l-quote "${ROOT}/t-quote"
-check "a tool result quoting the denial phrase logs nothing" test "$(stops l-quote)" = 0
-# Eight reads of one stopped pane at once (status and a background wait, say) log it once.
-R="${ROOT}/race"; mkdir -p "${R}"
-n="$(PROJECT_DIR="${R}" bash -c 'source "$1/../bin/lib/agents.sh"
-  pane_text() { printf "%s\n" "⏺ API Error: Connection reset"; }; turn_ended() { :; }
-  for i in 1 2 3 4 5 6 7 8; do pane_check s-race w:1 > /dev/null & done; wait
-  wc -l < "${EVENTS_LOG}"' _ "${HERE}")"
-check "eight reads of one stop at once log one event" test "${n// /}" = 1
+wt l-quote "${ROOT}/t-quote" 'idle|0'
+check "a tool result quoting the denial phrase logs nothing" logged l-quote 0
+# Eight waits on one stopped pane at once log it once: each holds its read open W_DELAY seconds.
+printf '%s\n' '⏺ API Error: Connection reset' > "${ROOT}/t-race"; builder s-race
+for i in 1 2 3 4 5 6 7 8; do W_DELAY=1 wt s-race "${ROOT}/t-race" "${stuck}" & done; wait
+check "eight reads of one stop at once log one event" logged s-race 1
 
 # flow counts the stops per epic: s-err is e1's builder (its outcomes row), conduct-e1 its conductor,
 # conduct-e2 a conductor that stopped before any builder of e2 started, s-err-done s-err retired.
