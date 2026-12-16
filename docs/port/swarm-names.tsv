@@ -12,7 +12,7 @@
 SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh
 SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
-SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
+SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
 SWARM_ANY	handoff	bin/lib/agents.sh
 SWARM_BACKLOG_CONDUCTOR	handoff	cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
 SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh

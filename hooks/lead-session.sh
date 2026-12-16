@@ -5,7 +5,7 @@
 # lead_project <dir> — print the swarm project whose lead's session runs in <dir> (session_dir's folder),
 # or fail. The swarm binary decides (`_lead-project`, internal/leadsession): the lead is no agent (an
 # agent's environment has SWARM_AGENT, a Claude agent's and a `claude -p` it runs, or SWARM_GH_CALLER,
-# every agent's, launch_file's); it runs outside any linked worktree, so the user's own worktree
+# every agent's, clean_env's); it runs outside any linked worktree, so the user's own worktree
 # sessions are not the lead either; and it is in a swarm project, $SWARM_PROJECT, else the nearest folder
 # at or above <dir> with .claude/swarm/config, as find_project looks. This wrapper hands the binary those
 # three values, so the binary reads none of them. It finds the binary with bin/lib/binary.sh's
