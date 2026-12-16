@@ -22,12 +22,12 @@ wf_agent() {
   perl -pi -e "s{\\.swarm/panes/s\\b}{.swarm/panes/$1}g" "${ROOT}/run.sh"
 }
 
-# wf_after_wait <script> — run <script> (its text, as sh) once, at herdr's first agent wait, after that
-# wait has slept out its slice: so the first slice ends as the stub stood, and every later read sees
-# what <script> changed.
+# wf_after_wait <script> — run <script> (its text, as sh) once, at herdr's second agent wait, after that
+# wait has slept out its slice: so the first slice and the second's first read see the stub as it
+# stood, and every later read sees what <script> changed. H/waits counts the agent waits.
 wf_after_wait() {
   printf '#!/bin/sh\n%s\n' "$1" > "${H}/then"; chmod +x "${H}/then"
-  perl -pi -e 's/^  "agent wait"\) /  "agent wait") [ ! -x "\$H\/then" ] || { "\$H\/then"; rm -f "\$H\/then"; }; /' "${ROOT}/herdr-stub"
+  perl -pi -e 's/^  "agent wait"\) /  "agent wait") echo >> "\$H\/waits"; [ "\$(wc -l < "\$H\/waits")" -lt 2 ] || [ ! -x "\$H\/then" ] || { "\$H\/then"; rm -f "\$H\/then"; }; /' "${ROOT}/herdr-stub"
 }
 
 # The --past refusals, each before any herdr call: a sha that is not 40 hex characters.
@@ -131,5 +131,11 @@ fx_wait_past_lead() { wa_project idle '⏺ Done.'; wa_wait --past "${WF_SHA}" s 
 # --stall with --lead after it: wait_body takes --lead for an agent's name, and finds no such agent.
 fx_wait_stall_lead() { wa_project idle '⏺ Done.'; wa_wait --stall --lead; FX_CALLS=("herdr agent list"); }
 
-# No name: bash's ${1:?name} line, with its file and line.
-fx_wait_no_name() { wa_project idle '⏺ Done.'; wa_wait; FX_CALLS=(); }
+# No name: bash's ${1:?name} line, with its file and its line number made <n>, since any change to
+# bin/lib/lifecycle.sh above it moves the number and the stage run compares with a tag.
+fx_wait_no_name() {
+  wa_project idle '⏺ Done.'; wa_wait
+  # shellcheck disable=SC2016 # the wrapper expands them when it runs
+  FX_CMD=(bash -c '{ "$@" 2>&1 1>&3 3>&- | perl -pe "s/: line [0-9]+: /: line <n>: /" >&2; exit "${PIPESTATUS[0]}"; } 3>&1' _ "${FX_CMD[@]}") # vacuous-test: ok, a shell block, not JSON
+  FX_CALLS=()
+}
