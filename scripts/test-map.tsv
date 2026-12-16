@@ -438,6 +438,10 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# reconcile's key rules for its pull, in Go (internal/boardpull's keys.go): nothing runs them yet, so their Go test (keys_test.go,
+# over testdata/keys/ recorded from the bash), which go-checks runs, holds the bash's answers, so the floor is the
+# tests that read every Go file by a glob.
+internal/boardpull/doc.go internal/boardpull/keys*.go internal/boardpull/testdata/keys/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # status's question: rows in Go (internal/questionwaits), which nothing runs yet: its Go test (questions_test.go,
 # over testdata/ that record.sh recorded from the bash), which go-checks runs, holds the bash's answers, so the
 # floor is the tests that read every Go file by a glob.
