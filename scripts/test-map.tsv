@@ -596,6 +596,12 @@ internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go int
 # events_test.sh holds _pane read-only, and nopy_test.sh runs fx_next_pane_body with python3, awk, sed and
 # perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/nextpane/** cmd/swarm/next_pane*.go	tests/workspace_labels_test.sh tests/epic_layout_test.sh tests/agent_start_retry_test.sh tests/swarms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# read_state's, free_agent_name's and retire_agent's _read-state, _free-agent-name and _retire-agent entries
+# (internal/agentnames' free.go, iface.Names and herdr's RenameAgent): close_test.sh, conductor_close_test.sh,
+# fallback_reviewer_test.sh, review_test.sh and agent_liveness_test.sh retire and free names through them, and
+# nopy_test.sh runs fx_retire_body with python3, awk, sed and perl stubbed. It comes before the agentnames row,
+# whose internal/agentnames/** would take these paths; that row's tests are this one's floor.
+internal/agentnames/free*.go cmd/swarm/free_name*.go internal/iface/names.go internal/adapter/herdr/names*.go tests/diff_fixtures_retire.sh	tests/close_test.sh tests/conductor_close_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/agent_liveness_test.sh tests/agent_state_test.sh tests/plan_names_test.sh tests/review_agent_test.sh tests/no_agent_test.sh tests/conduct_backlog_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # own_panes', agent_field's, list_field's and name_clash's _own-panes, _agent-field and _name-clash entries
 # (internal/agentnames, with agent_name's Cut): plan_names_test.sh and review_agent_test.sh hold name_clash's refusal,
 # review_test.sh, no_agent_test.sh and conduct_backlog_test.sh free_agent_name's reads, escalate_ladder_test.sh and
