@@ -187,3 +187,67 @@ The lead runs the script, starts the agent, writes the re-read board PR and runs
 A story whose bash is gone is dropped, and the PR says why.
 A story whose lines or callers moved is re-scoped to where they are now.
 A changed story the carve-out covers is listed again for the user's go, then set by step 6 of its gate.
+
+## Order walk after readers-exit
+
+Run 2026-12-16 by order-walk-after-exit on main at f5cdfc9b (readers-exit finished in #2228), with live status from .swarm/board-state, on a copy of the board (order-board's scripts from #2145, `swarm.sh unblock` 0.48.1 per step, no `swarm.sh next`).
+
+- The cycle walk finds no cycle (549 items, 3988 edges).
+- On the live board, and at every one of 48 walk steps while port-merge's file is there and after, no code, docs or chore story under the Go rewrite HLD is ready outside port-merge's closure, groups 1 to 4 and port-board-pr, and none is ready with an open depends_on. No `hold --lead` was needed.
+- Every depends_on line order-board added is on main: port-merge on port-step-up and port-lead-wait, port-merge on all 18 port-conduct stories, and reread-<epic> on all 22 gated epics.
+
+```
+cycle walk: nodes=549 edges=3988 cycle: none
+live board before step 1: ready outside port-merge's closure: none ; ready with an open depends_on: none
+step 1: 0 ready {} gates=[] outside=none open=none
+step 2: 68 ready {'port-agent-starts': 11, 'port-release': 16, 'port-board-pr': 11, 'port-wait-pr': 16, 'stage3-order': 1, 'port-wait-agent': 13} gates=['reread-port-board-writers'] outside=none open=none
+step 3: 36 ready {'port-agent-starts': 11, 'port-board-pr': 3, 'port-board-writers': 8, 'port-wait-pr': 4, 'port-release': 6, 'port-wait-agent': 4} gates=[] outside=none open=none
+step 4: 12 ready {'port-board-pr': 3, 'port-board-writers': 3, 'port-release': 2, 'port-agent-starts': 1, 'port-wait-agent': 1, 'port-wait-pr': 2} gates=[] outside=none open=none
+step 5: 4 ready {'port-agent-starts': 1, 'port-release': 2, 'stage3-order': 1} gates=['reread-port-merge-base'] outside=none open=none
+step 6: 16 ready {'port-merge-base': 12, 'port-release': 1, 'stage3-order': 3} gates=['reread-port-close', 'reread-port-story', 'reread-port-tell'] outside=none open=none
+step 7: 52 ready {'port-merge-base': 5, 'port-tell': 13, 'port-story': 15, 'port-close': 19} gates=[] outside=none open=none
+step 8: 19 ready {'port-merge-base': 4, 'port-story': 8, 'port-tell': 4, 'port-close': 1, 'port-wait-agent': 2} gates=[] outside=none open=none
+step 9: 10 ready {'port-merge-base': 3, 'port-story': 1, 'port-close': 3, 'port-board-pr': 1, 'port-tell': 1, 'port-wait-agent': 1} gates=[] outside=none open=none
+step 10: 4 ready {'port-board-pr': 1, 'port-close': 2, 'port-tell': 1} gates=[] outside=none open=none
+step 11: 4 ready {'port-close': 3, 'stage3-order': 1} gates=['reread-port-reconcile'] outside=none open=none
+step 12: 20 ready {'port-reconcile': 18, 'port-close': 2} gates=[] outside=none open=none
+step 13: 4 ready {'port-reconcile': 4} gates=[] outside=none open=none
+step 14: 3 ready {'port-reconcile': 2, 'port-board-pr': 1} gates=[] outside=none open=none
+step 15: 1 ready {'port-board-pr': 1} gates=[] outside=none open=none
+step 16: 1 ready {'port-board-writers': 1} gates=[] outside=none open=none
+step 17: 1 ready {'port-board-writers': 1} gates=[] outside=none open=none
+step 18: 1 ready {'port-story': 1} gates=[] outside=none open=none
+step 19: 1 ready {'port-story': 1} gates=[] outside=none open=none
+step 20: 2 ready {'-': 1, 'stage3-order': 1} gates=['reread-port-conduct', 'reread-port-review-agent'] outside=none open=none
+step 21: 16 ready {'port-conduct': 1, 'port-review-agent': 15} gates=[] outside=none open=none
+step 22: 3 ready {'port-review-agent': 2, 'port-reconcile': 1} gates=[] outside=none open=none
+step 23: 4 ready {'port-review-agent': 1, 'port-reconcile': 2, 'port-wait-agent': 1} gates=[] outside=none open=none
+step 24: 3 ready {'port-review-agent': 2, 'port-reconcile': 1} gates=[] outside=none open=none
+step 25: 1 ready {'port-reconcile': 1} gates=[] outside=none open=none
+step 26: 1 ready {'stage3-order': 1} gates=['reread-port-merge'] outside=none open=none
+step 27: 19 ready {'port-merge': 19} gates=[] outside=none open=none
+step 28: 2 ready {'port-merge': 2} gates=[] outside=none open=none
+step 29: 2 ready {'port-merge': 2} gates=[] outside=none open=none
+step 30: 12 ready {'port-conduct': 11, '-': 1} gates=['reread-port-step-up'] outside=none open=none
+step 31: 24 ready {'port-step-up': 21, 'port-conduct': 3} gates=[] outside=none open=none
+step 32: 12 ready {'port-conduct': 1, 'port-step-up': 10, 'port-wait-agent': 1} gates=[] outside=none open=none
+step 33: 6 ready {'port-step-up': 5, 'port-wait-agent': 1} gates=[] outside=none open=none
+step 34: 4 ready {'port-conduct': 1, '-': 1, 'port-step-up': 2} gates=['reread-port-lead-wait'] outside=none open=none
+step 35: 13 ready {'port-conduct': 1, 'port-lead-wait': 11, 'port-step-up': 1} gates=[] outside=none open=none
+step 36: 3 ready {'port-conduct': 1, 'port-lead-wait': 2} gates=[] outside=none open=none
+step 37: 1 ready {'port-lead-wait': 1} gates=[] outside=none open=none
+step 38: 2 ready {'port-lead-wait': 2} gates=[] outside=none open=none
+step 39: 2 ready {'-': 2} gates=['reread-lead-wait-fixes', 'reread-port-upgrade'] outside=none open=none
+step 40: 22 ready {'lead-wait-fixes': 3, 'port-upgrade': 19} gates=[] outside=none open=none
+step 41: 5 ready {'lead-wait-fixes': 1, 'port-upgrade': 4} gates=[] outside=none open=none
+step 42: 3 ready {'lead-wait-fixes': 1, 'port-upgrade': 2} gates=[] outside=none open=none
+step 43: 1 ready {'-': 1} gates=['reread-port-guard'] outside=none open=none
+step 44: 10 ready {'port-guard': 10} gates=[] outside=none open=none
+step 45: 5 ready {'port-guard': 5} gates=[] outside=none open=none
+step 46: 1 ready {'port-guard': 1} gates=[] outside=none open=none
+step 47: 1 ready {'port-guard': 1} gates=[] outside=none open=none
+step 48: 0 ready {} gates=[] outside=none open=none
+check finds a story ready outside port-merge's closure at any step: False
+order-board's lines on main: port-merge on 2 epics, port-merge on 18 of 18 port-conduct stories (left the board: none), reread-<epic> on 22 gated epics
+missing: none
+```
