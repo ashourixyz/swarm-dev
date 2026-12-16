@@ -182,7 +182,7 @@ git grep -l 'status: done' origin/main -- <board>/stories/ || true
 grep -l 'status: done' .swarm/board-state/stories/* || true
 ```
 
-8. Read each story's epic from `origin/main` first (`git show origin/main:<board>/epics/<epic>.md`), as a retained story's epic must be, and as `release_grant` overlays it on the historical one. Only when `origin/main` no longer has the epic, because a finished epic's file is deleted too, read the epic, and each `parent:` above it, the same way until one has `hld:`:
+8. Read each story's epic from `origin/main` first (`git show origin/main:<board>/epics/<epic>.md`), as a retained story's epic must be, and as `merge --release`'s grant check overlays it on the historical one. Only when `origin/main` no longer has the epic, because a finished epic's file is deleted too, read the epic, and each `parent:` above it, the same way until one has `hld:`:
 
 ```bash
 git show <commit>^:<board>/epics/<epic>.md
