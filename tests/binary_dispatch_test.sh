@@ -37,6 +37,10 @@
 # PATH shows that none of them starts cksum. With the stand-in's _path-hash failing, outcomes stops on
 # binary_run's line and never runs. swarm.sh _path-hash <dir> prints the six digits and no newline, read
 # from its raw stdout, and logs no events.tsv line.
+# The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
+# own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
+# and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
+# as they are. A die before the exec still runs that trap: wait-pr with no binary exits 2.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -52,7 +56,7 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 # A Unix socket path has a short limit (104 bytes on macOS), so herdr's stand-in socket gets a short dir.
 sock_dir="$(mktemp -d /tmp/swarm-bd.XXXXXX)" || { echo "mktemp -d failed" >&2; rm -rf "${ROOT}"; exit 1; }
-trap 'rm -rf "${ROOT}" "${sock_dir}"' EXIT
+trap 'stop_groups "${ROOT}/groups"; stop_test_group; rm -rf "${ROOT}" "${sock_dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test file
 
 fails=0
@@ -404,6 +408,58 @@ raw=same; cmp -s "${ROOT}/want-hash" "${ROOT}/out" || raw="$(od -An -c "${ROOT}/
 check "_path-hash: prints cksum's hash of the path and no newline, exits 0 and says nothing on stderr" "same|0|" "${raw}|${rc}|${err}"
 check "_path-hash: logs no events.tsv line" "${e}" "$(events)"
 rm -f "${STUBS}/cksum"
+
+# The exec in place (binary_exec, EXEC_PORTED): with a marker, wait-pr and watch run a stand-in binary
+# that writes its pid, then waits until INT, TERM or HUP ends it with 71, 72 or 73. Every other entry
+# (load_settings' _settings-load) goes on to make test's binary. swarm.sh runs as the leader of a group of
+# its own (in_new_group), so its pid is the group's id.
+EXEC_BIN="${ROOT}/wrap/exec"; EXEC_PID="${ROOT}/exec.pid"
+# shellcheck disable=SC2016 # the $ names are the stand-in script's own
+printf '#!/bin/sh\ncase "$1" in wait-pr|watch) exec perl -e '"'"'$SIG{INT} = sub { exit 71 }; $SIG{TERM} = sub { exit 72 }; $SIG{HUP} = sub { exit 73 }; open(my $h, ">", "$ARGV[0].tmp") or exit 9; print $h "$$\\n"; close $h; rename "$ARGV[0].tmp", $ARGV[0]; select(undef, undef, undef, 0.1) for 1 .. 600; exit 9'"'"' "%s" ;; esac\nexec "%s" "$@"\n' \
+  "${EXEC_PID}" "${REAL_BIN}" > "${EXEC_BIN}"; chmod +x "${EXEC_BIN}"
+: > "${T}/bin/ported/wait-pr"; : > "${T}/bin/ported/watch"
+# exec_start <command> — start swarm.sh <command> in the background as a group leader, and wait until the
+# stand-in has written its pid. Sets epid (swarm.sh's pid and group) and spid (the stand-in's).
+exec_start() {
+  rm -f "${EXEC_PID}"
+  (cd "${P}" || exit 1
+   in_new_group env -u HERDR_ENV -u SWARM_PROJECT PATH="${STUBS}:${PATH}" SWARMDEV_BIN="${EXEC_BIN}" \
+     "${BASH}" "${T}/bin/swarm.sh" "$1" > "${ROOT}/out" 2> "${ROOT}/err") < /dev/null &
+  epid=$!
+  group_record "${epid}" "${ROOT}/groups"
+  for _ in $(seq 1 100); do [[ ! -s "${EXEC_PID}" ]] || break; sleep 0.1; done
+  spid="$(cat "${EXEC_PID}" 2>/dev/null || echo none)"
+}
+# exec_end — wait for swarm.sh and set rc; stop its group, whatever is left in it.
+exec_end() {
+  rc=0; wait "${epid}" || rc=$?
+  stop_group "${epid}" "${ROOT}/groups" || true
+}
+for c in wait-pr watch; do
+  exec_start "${c}"
+  check "exec in place: ${c}'s stand-in runs in swarm.sh's own process" "${epid}" "${spid}"
+  kill -TERM "${epid}" 2>/dev/null || true
+  rc=0; wait "${epid}" || rc=$?
+  left="$(pgrep -g "${epid}" | paste -sd ' ' - || true)"
+  [[ "${spid}" == none ]] || ! kill -0 "${spid}" 2>/dev/null || left="${left} ${spid}"
+  check "exec in place: a TERM to ${c}'s swarm.sh pid leaves no process of the run alive, and exits with the stand-in's 72" "72|" "${rc}|${left}"
+  stop_group "${epid}" "${ROOT}/groups" || true
+done
+for target in pid group; do
+  for sc in INT:71 TERM:72 HUP:73; do
+    exec_start wait-pr
+    if [[ "${target}" == pid ]]; then kill "-${sc%%:*}" "${epid}" 2>/dev/null || true
+    else kill "-${sc%%:*}" -- "-${epid}" 2>/dev/null || true; fi
+    exec_end
+    check "exec in place: ${sc%%:*} to wait-pr's swarm.sh ${target} gives the stand-in's own exit code" "${sc#*:}" "${rc}"
+  done
+done
+rm -f "${T}/bin/ported/watch"
+# A frame die before the exec still runs wait-pr's EXIT trap: with no binary, it exits 2.
+sw "${T}" "SWARMDEV_BIN=${ROOT}/none" -- wait-pr
+check "exec in place: wait-pr with a missing SWARMDEV_BIN exits 2, not 1, on binary_find's line" \
+  "2|swarm: binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" "${rc}|${err}"
+rm -f "${T}/bin/ported/wait-pr"
 
 # Every run above had only the stubs for gh and go.
 for s in gh go; do
