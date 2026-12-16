@@ -195,7 +195,7 @@ func TestCIGateReadsPagesThroughThePollCache(t *testing.T) {
 		t.Setenv(pollCacheVar, filepath.Join(dir, "poll-cache"))
 		t.Setenv(pollSecondsVar, c.secs)
 		t.Setenv(pollAgeVar, filepath.Join(dir, "age"))
-		d := Deps{Store: store.Files{}, Pid: os.Getpid(), Sleep: func(time.Duration) { t.Fatalf("%s: paused with no lock held", c.name) }}
+		d := Deps{Store: store.Files{}, Getenv: os.Getenv, Pid: os.Getpid(), Sleep: func(time.Duration) { t.Fatalf("%s: paused with no lock held", c.name) }}
 		first, h1 := hdRun(t, d, answers, "main", "12", "1")
 		second, h2 := hdRun(t, d, answers, "main", "12", "1")
 		if first != second || first.code != headWaiting || len(h1.calls) != 13 || len(h2.calls) != c.second ||

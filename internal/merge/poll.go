@@ -116,7 +116,7 @@ func pollGQLMode(d Deps, repo string, args []string) (int, error) {
 	}
 	p := pollGQLCall{repo: repo, n: a[pollArgN], head: a[pollArgHead], want: a[pollArgWant], memo: a[pollArgMemo],
 		base: a[pollArgBase], changed: a[pollArgChanged]} // outcome-scan: ok poll's <base> argument; this line reads no file's column
-	ctx, h := context.Background(), hostCalls{d.Host}
+	ctx, h := cigateContext(d), hostCalls{d.Host}
 	got, err := h.pollGQLRead(ctx, p)
 	if done, code, err := pollGQLFailed(d, err); done {
 		return code, err

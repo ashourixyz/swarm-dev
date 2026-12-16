@@ -438,7 +438,7 @@ func baseMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	v, _, err := hostCalls{d.Host}.checks(context.Background(), checkCall{repo: repo, sha: args[0], noRunNeeded: true})
+	v, _, err := hostCalls{d.Host}.checks(cigateContext(d), checkCall{repo: repo, sha: args[0], noRunNeeded: true})
 	if err != nil {
 		return 0, err
 	}
@@ -465,7 +465,7 @@ func requiredMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	req, why, err := hostCalls{d.Host}.required(context.Background(), repo, args[0])
+	req, why, err := hostCalls{d.Host}.required(cigateContext(d), repo, args[0])
 	switch {
 	case err != nil:
 		return 0, err
@@ -496,7 +496,7 @@ func ageMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	v, done, err := hostCalls{d.Host}.checks(context.Background(), checkCall{repo: repo, sha: args[0]})
+	v, done, err := hostCalls{d.Host}.checks(cigateContext(d), checkCall{repo: repo, sha: args[0]})
 	if err != nil {
 		return 0, err
 	}

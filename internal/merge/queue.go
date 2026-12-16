@@ -91,7 +91,7 @@ func hasQueue(d Deps, repo, base string, wait float64) (bool, error) {
 	}
 	h := hostCalls{d.Host}
 	for i := 0; ; i++ {
-		read, err := h.graphql(context.Background(), mergeQueueQuery, strVar("o", owner), strVar("r", name), strVar("b", base))
+		read, err := h.graphql(cigateContext(d), mergeQueueQuery, strVar("o", owner), strVar("r", name), strVar("b", base))
 		if err == nil {
 			queue, ok := read["mergeQueue"]
 			if ok {
@@ -125,7 +125,7 @@ func pushed(d Deps, repo, base, oid string, wait float64) (any, error) {
 	}
 	h := hostCalls{d.Host}
 	for i := 0; i < readTries; i++ {
-		head, holds, err := h.holds(repo, b, oid)
+		head, holds, err := h.holds(cigateContext(d), repo, b, oid)
 		switch {
 		case err != nil:
 			return nil, err
@@ -143,8 +143,8 @@ func pushed(d Deps, repo, base, oid string, wait float64) (any, error) {
 
 // holds is one of pushed's reads: the head of branch b (quoted), and whether it holds oid. A read
 // pushed's try catches is false with no error.
-func (h hostCalls) holds(repo, b, oid string) (any, bool, error) {
-	branch, ok, err := h.restField(fmt.Sprintf("repos/%s/branches/%s", repo, b), "commit")
+func (h hostCalls) holds(ctx context.Context, repo, b, oid string) (any, bool, error) {
+	branch, ok, err := h.restField(ctx, fmt.Sprintf("repos/%s/branches/%s", repo, b), "commit")
 	if !ok {
 		return nil, false, err
 	}
@@ -155,7 +155,7 @@ func (h hostCalls) holds(repo, b, oid string) (any, bool, error) {
 	case isStr(head, oid):
 		return head, true, nil
 	}
-	status, ok, err := h.restField(fmt.Sprintf("repos/%s/compare/%s...%s", repo, oid, Str(head)), "status")
+	status, ok, err := h.restField(ctx, fmt.Sprintf("repos/%s/compare/%s...%s", repo, oid, Str(head)), "status")
 	if !ok {
 		return nil, false, err
 	}
@@ -166,8 +166,8 @@ func (h hostCalls) holds(repo, b, oid string) (any, bool, error) {
 // try catches the failure: an Err, output that is not UTF-8 or not JSON, or an answer field refuses.
 // Any other failure, such as a gh that cannot start or JSON nested past Python's recursion limit, is
 // false with its error.
-func (h hostCalls) restField(path, key string) (any, bool, error) {
-	out, err := h.gh(context.Background(), "api", path)
+func (h hostCalls) restField(ctx context.Context, path, key string) (any, bool, error) {
+	out, err := h.gh(ctx, "api", path)
 	var failed *Err
 	var bad *notText
 	switch {

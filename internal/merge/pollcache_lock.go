@@ -1,14 +1,13 @@
 package merge
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io/fs"
-	"os"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The poll cache's lock and its read through the cache, as the Python poll cache's lock, owner,
@@ -46,13 +45,17 @@ type pollRead struct {
 	fetch func() (string, error)
 }
 
-// newPollOn is the cache the call's environment asks for, as the Python poll cache's settings() gives it:
-// on when pollCacheVar names a folder and pollSecondsVar is ASCII digits for a number above 0, off
-// otherwise. Python's isdigit also takes other scripts' digits, which no caller sets; digits past
-// an int's range are off here. pid is the process's own, which a rules package may not read, and
-// pause must sleep unscaled, as Python's time.sleep does: the wiring passes both.
-func newPollOn(st iface.Store, pid int, pause func(time.Duration)) pollOn {
-	dir, secs := os.Getenv(pollCacheVar), os.Getenv(pollSecondsVar)
+// newPollOn is the cache d.Getenv asks for, as the Python poll cache's settings() gives it: on when
+// pollCacheVar names a folder and pollSecondsVar is ASCII digits for a number above 0, off otherwise,
+// and off when d has no Getenv. Python's isdigit also takes other scripts' digits, which no caller
+// sets; digits past an int's range are off here. The cache works through d.Store, its locks hold
+// d.Pid, the process's own, which a rules package may not read, and its waits pause with d.Sleep,
+// which must sleep unscaled, as Python's time.sleep does: the wiring passes all three.
+func newPollOn(d Deps) pollOn {
+	if d.Getenv == nil {
+		return pollOn{}
+	}
+	dir, secs := d.Getenv(pollCacheVar), d.Getenv(pollSecondsVar)
 	for i := 0; i < len(secs); i++ {
 		if !isDigit(secs[i]) {
 			return pollOn{}
@@ -62,7 +65,7 @@ func newPollOn(st iface.Store, pid int, pause func(time.Duration)) pollOn {
 	if dir == "" || err != nil || age <= 0 {
 		return pollOn{}
 	}
-	return pollOn{c: newPollCache(st, dir), maxAge: age, pause: pause, pid: pid}
+	return pollOn{c: newPollCache(d.Store, dir, d.Getenv), maxAge: age, pause: d.Sleep, pid: d.Pid}
 }
 
 // pollThrough returns accept of gh's output for r, as the Python poll cache's through does. With on off,
@@ -72,8 +75,10 @@ func newPollOn(st iface.Store, pid int, pause func(time.Duration)) pollOn {
 // pollLockPause steps for the reader that holds it to keep its entry. A lock whose pid has exited,
 // or one on.maxAge old or more, is released and taken. After waiting on.maxAge, or when the lock
 // cannot be made, the reader reads for itself. Only the taker releases its lock. An error from fetch
-// or accept is returned, and nothing is kept then.
-func pollThrough[T any](on pollOn, r pollRead, accept func(string) (T, error)) (T, error) {
+// or accept is returned, and nothing is kept then. Once ctx ends, the next look returns an error that
+// says the read was cut short and wraps ctx's cause, and reads nothing: a caller's deadline ends a
+// wait on another reader's lock within one pollLockPause.
+func pollThrough[T any](ctx context.Context, on pollOn, r pollRead, accept func(string) (T, error)) (T, error) {
 	if on.c == nil {
 		return fetchAccept(r, accept)
 	}
@@ -85,6 +90,10 @@ func pollThrough[T any](on pollOn, r pollRead, accept func(string) (T, error)) (
 	}
 	held, end := lockOther, epochSeconds(c.now())+float64(on.maxAge)
 	for {
+		if ctx.Err() != nil {
+			var none T
+			return none, fmt.Errorf("gh %s: cut short: %w", strings.Join(r.argv, " "), context.Cause(ctx))
+		}
 		if out, ok := c.entry(form, on.maxAge); ok {
 			return accept(out)
 		}

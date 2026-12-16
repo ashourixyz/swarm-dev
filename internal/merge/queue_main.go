@@ -287,7 +287,7 @@ func queueMainMode(d Deps, repo string, args []string) (int, error) {
 	if _, err := sleepLength(c.poll); err != nil {
 		return 0, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), span)
+	ctx, cancel := context.WithTimeout(cigateContext(d), span)
 	defer cancel()
 	end := epochSeconds(d.Now()) + c.secs
 	h := hostCalls{d.Host}

@@ -47,6 +47,10 @@ const compareFiles = 300
 // letters, digits and the underscore, in any script.
 var transient = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (?:408|429|50[0234]))(?:[^\p{L}\p{N}_]|$)`)
 
+// Transient reports whether s, gh's own words, is a gh error worth retrying: the transient pattern,
+// unchanged, so wait-pr's loop holds no second copy of it.
+func Transient(s string) bool { return transient.MatchString(s) }
+
 // runID finds an Actions run's id in a check's URL (RUN_ID).
 var runID = regexp.MustCompile(`https://github\.com/[^ ;]+/actions/runs/([0-9]+)`)
 

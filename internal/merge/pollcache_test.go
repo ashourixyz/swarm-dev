@@ -274,7 +274,7 @@ func TestNewPollCacheTakesTheAgeFileAndTheRealClock(t *testing.T) {
 	t.Setenv(pollAgeVar, "/w/age")
 	t.Setenv("SWARM_DASH_NOW", "1")
 	before := time.Now()
-	c := newPollCache(store.Files{}, "/w/poll-cache")
+	c := newPollCache(store.Files{}, "/w/poll-cache", os.Getenv)
 	got := c.now()
 	if c.ageFile != "/w/age" || c.dir != "/w/poll-cache" {
 		t.Errorf("newPollCache: ageFile %q, dir %q; want /w/age, /w/poll-cache", c.ageFile, c.dir)

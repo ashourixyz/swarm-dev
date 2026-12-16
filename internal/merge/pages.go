@@ -2,10 +2,14 @@ package merge
 
 // The Python ci_gate's pages reads gh's answer for a path through the poll cache when the call sets one up
 // (the Python ci_gate's lines 46-66). This is that read, with the page rules left to the caller's accept.
-// pages (reads.go) reads through it when its host is a pollHost, which CIGate makes when the call's
-// environment sets the cache up. The binary's _ci-gate entry runs it.
+// pages (reads.go) reads through it when its host is a pollHost, which CIGate makes when Deps.Getenv
+// sets the cache up. The binary's _ci-gate entry runs it.
 
-import "github.com/redscaresu/swarm-dev/internal/iface"
+import (
+	"context"
+
+	"github.com/redscaresu/swarm-dev/internal/iface"
+)
 
 // pollHost is a code host whose pages reads go through the poll cache on. Its gh calls are its
 // CodeHost's.
@@ -15,7 +19,7 @@ type pollHost struct {
 }
 
 // pageSource is where pages' reads come from: gh, which runs one gh call and gives its stdout, and the
-// poll cache, off when the call's environment does not set one up (newPollOn).
+// poll cache, off when Deps.Getenv does not set one up (newPollOn).
 type pageSource struct {
 	gh func(args ...string) (string, error)
 	on pollOn
@@ -26,9 +30,9 @@ type pageSource struct {
 // through(argv, "", ...) has it, so a Go reader and a Python one share each other's entries: a kept
 // read under the max age stands in for gh's, and a read accept takes is kept for the next reader.
 // With src.on off, gh reads every time. gh's and accept's errors reach the caller, and nothing is
-// kept then.
-func pagesThrough(src pageSource, path string, accept func(string) ([]*Object, error)) ([]*Object, error) {
+// kept then. ctx ends a wait on another reader's lock (pollThrough), as it ends src.gh's read.
+func pagesThrough(ctx context.Context, src pageSource, path string, accept func(string) ([]*Object, error)) ([]*Object, error) {
 	argv := []string{"api", "--paginate", path}
 	read := pollRead{argv: argv, fetch: func() (string, error) { return src.gh(argv...) }}
-	return pollThrough(src.on, read, accept)
+	return pollThrough(ctx, src.on, read, accept)
 }

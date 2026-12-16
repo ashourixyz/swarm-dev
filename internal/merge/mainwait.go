@@ -115,7 +115,7 @@ type mainLeft struct {
 // waited on and each required check with no run. Between reads it sleeps nextPoll's gap, or the time
 // left when that is shorter.
 func (m *mainCI) wait(shared *sharedWait) (int, string, error) {
-	ctx := context.Background()
+	ctx := cigateContext(m.d)
 	start := m.now()
 	end := start + m.secs
 	req, why, err := m.h.required(ctx, m.repo, m.base)

@@ -77,7 +77,7 @@ func filesMode(status bool) Mode {
 			}
 			c.held = true
 		}
-		items, known, err := hostCalls{d.Host}.prFiles(context.Background(), c)
+		items, known, err := hostCalls{d.Host}.prFiles(cigateContext(d), c)
 		if err != nil {
 			return 0, err
 		}

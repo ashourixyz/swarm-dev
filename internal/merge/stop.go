@@ -54,14 +54,15 @@ var queueStops = []queueStop{
 
 // stopMode is the Python ci_gate's stop arm, `stop <owner/repo> <pr>`: stopPR on the PR, its line printed,
 // exit 0. Python reads <pr> before stop_pr ignores the signals, so a missing one fails with its
-// IndexError's text while they are still caught.
+// IndexError's text while they are still caught. The stop runs on context.WithoutCancel of
+// Deps.Context, so the caller's deadline does not cut it short either, and it runs to the end.
 func stopMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New("list index out of range")
 	}
 	var line string
 	var err error
-	d.IgnoreStops(func() { line, err = hostCalls{d.Host}.stopPR(context.Background(), repo, args[0]) })
+	d.IgnoreStops(func() { line, err = hostCalls{d.Host}.stopPR(context.WithoutCancel(cigateContext(d)), repo, args[0]) })
 	if err != nil {
 		return 0, err
 	}

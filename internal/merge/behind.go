@@ -76,7 +76,7 @@ func behindMode(d Deps, repo string, args []string) (int, error) {
 			c.board = append(c.board, b)
 		}
 	}
-	n, off, err := hostCalls{d.Host}.behind(context.Background(), c)
+	n, off, err := hostCalls{d.Host}.behind(cigateContext(d), c)
 	var unlisted *Unlisted
 	switch {
 	case errors.As(err, &unlisted):
@@ -262,7 +262,7 @@ func mergedMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) < mergedWords {
 		return 0, errors.New(indexOut)
 	}
-	extra, err := hostCalls{d.Host}.merged(context.Background(), mergedCall{repo: repo, head: args[0], new: args[1], second: args[2]})
+	extra, err := hostCalls{d.Host}.merged(cigateContext(d), mergedCall{repo: repo, head: args[0], new: args[1], second: args[2]})
 	if err != nil {
 		return 0, err
 	}
