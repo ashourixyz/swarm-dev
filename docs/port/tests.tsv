@@ -22,6 +22,7 @@ internal/boardpr/done_test.go	lib,text	rewrite-from-outside	retired-with: port-b
 internal/boardpr/kind_test.go	lib	rewrite-from-outside		port-board-pr
 internal/boardpr/publish_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
 internal/boardpr/start_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
+internal/boardpull/pull_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
 internal/boardstate/epic_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/boardstate/story_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/config/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
