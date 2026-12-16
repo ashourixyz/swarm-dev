@@ -1052,13 +1052,13 @@ review_agent() {
 # herdr name: every check on that name would then read the other agent's state as this one's.
 # [pane-name] (default <name>) is the full name the start records for its pane (its tab record), which
 # pane_name_of reads back for the holder. When neither name runs past the limit nothing was cut, so
-# the start goes on as before, and free_agent_name decides.
+# the start goes on as before, and free_agent_name decides. The binary's _name-clash entry
+# (cmd/swarm/agentnames.go, internal/agentnames' NameClash) decides over herdr's list, which bash reads
+# as agent_field does, and prints the die line.
 name_clash() {
-  local name holder full="${3:-$2}"
-  name="$(agent_name "$2")"; holder="$(pane_name_of "${name}")"
-  [[ -z "${holder}" || "${holder}" == "${full}" ]] && return 0
-  (( ${#2} > AGENT_NAME_MAX || ${#holder} > AGENT_NAME_MAX )) || return 0
-  die "$1: ${full} would run as ${name}, its first ${AGENT_NAME_MAX} characters (herdr's limit on an agent name), and ${holder} already runs under that name; nothing was started: herdr cannot tell the two apart, so ${full} cannot start while ${holder} runs. Close ${holder} once it is done, or give one of them a name that differs within its first ${AGENT_NAME_MAX} characters"
+  local list
+  list="$(herdr agent list 2>/dev/null)" || true
+  binary_run _name-clash "${STATE_DIR}" "$@" <<< "${list}" || exit 1
 }
 
 # STARTS_PER_REVIEW: how many starts review_agent makes of review-<slug>, and build_story of a

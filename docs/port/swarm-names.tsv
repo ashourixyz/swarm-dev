@@ -13,7 +13,6 @@ SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/li
 SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
-SWARM_ANY	handoff	bin/lib/agents.sh
 SWARM_BACKLOG_CONDUCTOR	handoff	cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
 SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh
 SWARM_BOARD	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_holds.go internal/sections/flow_idle_slots.go internal/sections/flow_reviewers.go
@@ -33,7 +32,6 @@ SWARM_DROPPED_FETCH_WAIT	seam	bin/lib/merge.sh
 SWARM_ESCALATE_MODEL	handoff	cmd/swarm/outcomesrows.go
 SWARM_FALLBACK_MIN_SECONDS	seam	bin/swarm.sh
 SWARM_FEATURES	setting	internal/flow/context.go internal/flow/flow.go
-SWARM_FIELD	handoff	bin/lib/agents.sh
 SWARM_FINDING_REVIEWERS	handoff	bin/lib/report.py bin/lib/reports.sh cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/report/findings.go internal/sections/flow_model_fit.go internal/sections/retro.go
 SWARM_FIX_MAIN_LOG_SECONDS	setting	bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go

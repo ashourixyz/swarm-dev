@@ -138,13 +138,24 @@ func (known Slugs) OwnPanes(st iface.Store, swarm string) (map[string]bool, erro
 		if err != nil {
 			return nil, fmt.Errorf("handover: reading a pane record: %w", err)
 		}
-		for _, line := range pytext.Lines(pytext.Text(data, pytext.DecodeReplace)) {
-			if m := PaneRecord.FindStringSubmatch(line); m != nil {
-				panes[m[1]] = true
-			}
+		for _, p := range RecordPanes(data) {
+			panes[p] = true
 		}
 	}
 	return panes, nil
+}
+
+// RecordPanes is the pane of each line of data, a pane record file's bytes, that PaneRecord matches,
+// in the file's order, repeats kept. data is read as Python's text mode reads it (see the file's
+// header).
+func RecordPanes(data []byte) []string {
+	var panes []string
+	for _, line := range pytext.Lines(pytext.Text(data, pytext.DecodeReplace)) {
+		if m := PaneRecord.FindStringSubmatch(line); m != nil {
+			panes = append(panes, m[1])
+		}
+	}
+	return panes
 }
 
 // pyJoin is os.path.join(dir, name) for a relative name: no cleaning, so the os resolves each .. after
