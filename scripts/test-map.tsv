@@ -148,6 +148,9 @@ internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tes
 # wait-pr's pass loop and first-green (internal/waitpr's loop.go and green.go): nothing runs them yet, so the
 # Go row's tests are their floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitpr/loop*.go internal/waitpr/green*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait-pr's arguments, settings and head read (internal/waitpr's args.go and head.go): nothing runs them yet,
+# so the Go row's tests are their floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/waitpr/head*.go internal/waitpr/args*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
 # (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder, and its nopy bodies.
 # It comes before the Go module row, which would take it.
@@ -204,6 +207,11 @@ internal/dialog/** cmd/swarm/dialog.go	tests/events_test.sh tests/nopy_test.sh t
 # escalate_triggers_test.sh count its lines, and nopy_test.sh runs fx_intervene_body with the programs the
 # bash started barred. The Go row's tests are its floor.
 internal/intervene/** cmd/swarm/intervene.go	tests/intervene_test.sh tests/incidents_test.sh tests/retro_incidents_test.sh tests/escalate_triggers_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# log-finding's Go (internal/logfinding) and the binary's log-finding and _finding-flags entries:
+# log_finding_test.sh drives it through swarm.sh, events_test.sh checks main's events line from
+# _finding-flags, fallback_reviewer_test.sh, review_agent_test.sh and retro_findings_test.sh log through it,
+# and nopy_test.sh runs fx_log_finding_body with the programs the bash started barred.
+internal/logfinding/** cmd/swarm/logfinding.go	tests/log_finding_test.sh tests/events_test.sh tests/fallback_reviewer_test.sh tests/review_agent_test.sh tests/retro_findings_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The parent-branch _reader form that stack_start runs for a stacked story's parents takes the unblock row's
 # tests. It comes before the _reader row, which would take reader_open_pr.go.
 cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -591,6 +599,12 @@ internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go int
 # events_test.sh holds _pane read-only, and nopy_test.sh runs fx_next_pane_body with python3, awk, sed and
 # perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/nextpane/** cmd/swarm/next_pane*.go	tests/workspace_labels_test.sh tests/epic_layout_test.sh tests/agent_start_retry_test.sh tests/swarms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# read_state's, free_agent_name's and retire_agent's _read-state, _free-agent-name and _retire-agent entries
+# (internal/agentnames' free.go, iface.Names and herdr's RenameAgent): close_test.sh, conductor_close_test.sh,
+# fallback_reviewer_test.sh, review_test.sh and agent_liveness_test.sh retire and free names through them, and
+# nopy_test.sh runs fx_retire_body with python3, awk, sed and perl stubbed. It comes before the agentnames row,
+# whose internal/agentnames/** would take these paths; that row's tests are this one's floor.
+internal/agentnames/free*.go cmd/swarm/free_name*.go internal/iface/names.go internal/adapter/herdr/names*.go tests/diff_fixtures_retire.sh	tests/close_test.sh tests/conductor_close_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/agent_liveness_test.sh tests/agent_state_test.sh tests/plan_names_test.sh tests/review_agent_test.sh tests/no_agent_test.sh tests/conduct_backlog_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # own_panes', agent_field's, list_field's and name_clash's _own-panes, _agent-field and _name-clash entries
 # (internal/agentnames, with agent_name's Cut): plan_names_test.sh and review_agent_test.sh hold name_clash's refusal,
 # review_test.sh, no_agent_test.sh and conduct_backlog_test.sh free_agent_name's reads, escalate_ladder_test.sh and

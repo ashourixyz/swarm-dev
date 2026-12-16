@@ -1715,7 +1715,8 @@ review_held_drop() { ( binary_run _review-held --drop "$1" ) || true; }
 # when the board does too, so no pane closes under a merge. From any other pane (the lead's, a
 # conductor's), outside herdr, or with herdr unable to list its agents, it closes nothing. The story is
 # already in review, so it asks herdr nothing unless the pane's tab record names review-<slug>
-# (pane_review_name), and each herdr call it makes, retire_agent's too, is bounded (bound_herdr): a
+# (pane_review_name), and each herdr call it makes is bounded (bound_herdr; retire_agent's binary
+# bounds its own at 30 s): a
 # herdr that hangs leaves the pane open, and review still exits. It never fails the review: a retire or
 # close that fails is said, with the command that closes the pane then.
 handed_review() {
