@@ -6,11 +6,12 @@
 # on the tree's own binary (reader_plugin_bin, diff_fixtures_plugin.sh), so a tag run against an older
 # release prints the same version line. They read the newest version from a file:// URL
 # (SWARM_LATEST_URL), never the network: a served plugin.json, or a missing file for the failed lookup.
-# The update fixtures run the tree under test, a checkout, with a claude
-# stub first on PATH that logs each call to ${ROOT}/claude.log; the checkout reads its install from
-# CLAUDE_CONFIG_DIR's installed_plugins.json (plugin_installed), and the stub's plugin update writes the
-# record ${ROOT}/next.json holds there, naming a stub new copy whose swarm.sh logs its arguments to
-# ${ROOT}/new-copy.log. Each update fixture's command first checks that `command -v claude` names that
+# The update fixtures run the tree under test, a checkout, with a claude stub first on PATH that logs
+# each call to ${ROOT}/claude.log. The checkout reads its install from CLAUDE_CONFIG_DIR's
+# installed_plugins.json (plugin_installed), at ${ROOT}/claude-config, as diff_run.sh and speed_run.sh
+# set it for the command; the fixture names that path itself, as speed_run.sh's build exports none.
+# The stub's plugin update writes the record ${ROOT}/next.json holds there, naming a stub new copy whose
+# swarm.sh logs its arguments to ${ROOT}/new-copy.log. Each update fixture's command first checks that `command -v claude` names that
 # stub, and exits 1 before swarm.sh runs when it does not, so a stub left off PATH never runs a real
 # claude plugin update. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
@@ -80,7 +81,7 @@ plugin_cmds_new_copy() {
 # plugin marketplace update exits with ${ROOT}/marketplace-rc's code when there is one; its plugin update
 # copies ${ROOT}/next.json, when there is one, over installed_plugins.json.
 update_installed() {
-  local id plugins="${CLAUDE_CONFIG_DIR}/plugins"
+  local id plugins="${ROOT}/claude-config/plugins"
   plugin_cmds_setup
   if [[ $# -gt 0 ]]; then
     mkdir -p "${plugins}"
@@ -101,7 +102,7 @@ fi
 exit 0
 STUB
   chmod +x "${ROOT}/bin/claude"
-  FX_ENV=("PATH=${ROOT}/bin:${PATH}")
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_CONFIG_DIR=${ROOT}/claude-config")
   # The fail-closed check runs in the command's own environment, as the PATH it checks is that one.
   # shellcheck disable=SC2016 # the inner bash expands $1, $2 and got
   FX_CMD=(bash -c 'got="$(command -v claude)" || got=""
