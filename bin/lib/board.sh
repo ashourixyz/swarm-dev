@@ -292,13 +292,12 @@ state_name() {
 }
 
 # state_drop <item-file> — delete the item's state file and its lock (state_name), and a story's
-# escalated block (escalated_file), so a later item with its slug starts with no state. During a report
-# it ends the board's snapshot first (board_snap_written), as state_set does.
+# escalated block (escalated_file), so a later item with its slug starts with no state: the binary's
+# _state-drop (cmd/swarm/state_drop.go, internal/frontmatter's Drop). During a report it ends the board's
+# snapshot first (board_snap_written), as state_set does. A drop that fails stops the shell, as die does.
 state_drop() {
   board_snap_written
-  state_name "$1"
-  [[ -z "${STATE_PATH}" ]] || rm -rf "${STATE_PATH}" "${STATE_PATH}.lock"
-  [[ "${STATE_PATH}" != "${BOARD_STATE_DIR}/stories/"* ]] || rm -f "$(escalated_file "${STATE_PATH##*/}")"
+  binary_run _state-drop "$1" || exit 1
 }
 
 # state_value <item-file> <key> — print <key>'s value from the item's state file (state_path; nothing
@@ -1328,17 +1327,17 @@ clash_parent() { binary_run _reader clash-parent "$1"; }
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" && !($2 == "hold" && (outcome($5) == "released" || outcome($5) ~ /^lead \(.*\)$/)) { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
 # delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
-# file (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's,
-# on a board outside the repo. There the binary's _finish-safe (cmd/swarm/finish_safe.go) moves the
-# file to done/<slug>.md beside it, where no board reader looks, and prints `moved: <old> -> <new>`,
-# saying when git had not committed its edits: the project's git does not keep that board's files. A
-# file that does not move stops it before the state goes. finish-port (port-board-writers) carries the
-# rest into Go. On a board in the repo (reconcile's file git does not track) it deletes the file and
-# prints `deleted:`.
+# (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's, and
+# retire_fixes'. The binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's
+# DeleteItem) does it. On a board outside the repo it moves the file to done/<slug>.md beside it (internal/finishsafe),
+# where no board reader looks, and prints `moved: <old> -> <new>`, saying when git had not committed its
+# edits: the project's git does not keep that board's files. A file that does not move stops it before
+# the state goes. On a board in the repo (reconcile's file git does not track) it deletes the file and
+# prints `deleted:`. A file not right under the board's stories/, epics/ or hld/ is refused. A delete
+# that fails stops the shell, as die does.
 delete_item() {
-  if [[ ${BOARD_IN_REPO} == 1 ]]; then state_drop "$1"; rm "$1"; echo "deleted: $1"; return; fi
-  binary_run _finish-safe "$1" || exit 1
-  state_drop "$1"
+  board_snap_written
+  binary_run _state-drop --item "$1" || exit 1
 }
 
 # finish <slug> — take a merged story or epic off the board, or a finished HLD (<board>/hld/<slug>.md,
