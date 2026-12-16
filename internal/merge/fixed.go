@@ -62,7 +62,7 @@ func fixedMode(d Deps, repo string, args []string) (int, error) {
 			c.board = append(c.board, b)
 		}
 	}
-	why, err := hostCalls{d.Host}.fixed(context.Background(), c)
+	why, err := hostCalls{d.Host}.fixed(cigateContext(d), c)
 	switch {
 	case err != nil:
 		return 0, err
@@ -311,7 +311,7 @@ func adminMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) < adminWords {
 		return 0, errors.New(indexOut)
 	}
-	why, err := hostCalls{d.Host}.admin(context.Background(), adminCall{repo: repo, base: args[0], sha: args[1], method: args[2]})
+	why, err := hostCalls{d.Host}.admin(cigateContext(d), adminCall{repo: repo, base: args[0], sha: args[1], method: args[2]})
 	switch {
 	case err != nil:
 		return 0, err

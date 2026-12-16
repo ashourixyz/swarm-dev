@@ -41,7 +41,7 @@ func headMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) == 0 {
 		return 0, errors.New(indexOut)
 	}
-	ctx, h, sha := context.Background(), hostCalls{d.Host}, args[0]
+	ctx, h, sha := cigateContext(d), hostCalls{d.Host}, args[0]
 	v, _, err := h.checks(ctx, checkCall{repo: repo, sha: sha})
 	if err != nil {
 		return 0, err

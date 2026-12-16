@@ -224,8 +224,8 @@ func TestTransientMatchesAsPythonDoes(t *testing.T) {
 		"—EOF—":                          true,
 	}
 	for s, want := range cases {
-		if got := transient.MatchString(s); got != want {
-			t.Errorf("transient on %q = %v, want %v", s, got, want)
+		if got := Transient(s); got != want {
+			t.Errorf("Transient(%q) = %v, want %v", s, got, want)
 		}
 	}
 }

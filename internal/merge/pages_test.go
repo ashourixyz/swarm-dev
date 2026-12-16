@@ -57,12 +57,12 @@ func readPagesTwice(t *testing.T, dir, secs string) [][]string {
 			}
 		}
 	}
-	on := newPollOn(store.Files{}, lockPid, func(time.Duration) { t.Error("a read with no other reader paused") })
+	on := newPollOn(Deps{Store: store.Files{}, Getenv: os.Getenv, Pid: lockPid, Sleep: func(time.Duration) { t.Error("a read with no other reader paused") }})
 	host := &stubHost{}
 	src := pageSource{gh: host.gh, on: on}
 	path := pollKeyRows[0].argv[2]
 	for i := 1; i <= 2; i++ {
-		runs, err := pagesThrough(src, path, checkRuns)
+		runs, err := pagesThrough(t.Context(), src, path, checkRuns)
 		if err != nil {
 			t.Fatalf("read %d: %v", i, err)
 		}

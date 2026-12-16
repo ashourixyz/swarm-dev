@@ -1,12 +1,14 @@
 package merge
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,7 +107,7 @@ func (r *lockRig) read(during func()) pollRead {
 
 // through is pollThrough with an accept that marks what it accepted.
 func (r *lockRig) through(read pollRead) (string, error) {
-	return pollThrough(r.on, read, func(s string) (string, error) { return "accepted " + s, nil })
+	return pollThrough(r.t.Context(), r.on, read, func(s string) (string, error) { return "accepted " + s, nil })
 }
 
 // holdLock writes another reader's lock holding text, made ago before the rig's clock.
@@ -239,7 +241,7 @@ func TestPollThroughKeepsASlowReadWithItsStartTime(t *testing.T) {
 func TestPollThroughKeepsNoReadAcceptOrFetchRefused(t *testing.T) {
 	refused := errors.New("unreadable answer")
 	r := newLockRig(t)
-	_, err := pollThrough(r.on, r.read(nil), func(string) (int, error) { return 0, refused })
+	_, err := pollThrough(t.Context(), r.on, r.read(nil), func(string) (int, error) { return 0, refused })
 	if !errors.Is(err, refused) || r.kept() != "" || r.lockText() != "" {
 		t.Errorf("a refused read: through = %v, kept %q, lock %q; want accept's error, nothing kept, no lock", err, r.kept(), r.lockText())
 	}
@@ -334,8 +336,8 @@ func TestNewPollOnCachesOnlyWithBothSettings(t *testing.T) {
 		}
 		calls := 0
 		read := pollRead{argv: pollKeyRows[0].argv, fetch: func() (string, error) { calls++; return "from gh", nil }}
-		on := newPollOn(store.Files{}, lockPid, func(time.Duration) { t.Fatalf("%s: paused with no lock held", row.name) })
-		got, err := pollThrough(on, read, func(s string) (string, error) { return s, nil })
+		on := newPollOn(Deps{Store: store.Files{}, Getenv: os.Getenv, Pid: lockPid, Sleep: func(time.Duration) { t.Fatalf("%s: paused with no lock held", row.name) }})
+		got, err := pollThrough(t.Context(), on, read, func(s string) (string, error) { return s, nil })
 		want, wantCalls := "from gh", 1
 		if row.want {
 			want, wantCalls = "kept", 0
@@ -349,5 +351,27 @@ func TestNewPollOnCachesOnlyWithBothSettings(t *testing.T) {
 		if row.want && (on.pid != lockPid || on.maxAge <= 0) {
 			t.Errorf("%s: newPollOn's pid %d and max age %d; want %d and the setting", row.name, on.pid, on.maxAge, lockPid)
 		}
+	}
+}
+
+// If pollThrough's wait on another reader's lock ignored the caller's context, a call whose deadline
+// passed would wait out the max age, 10 s, and then read gh for itself anyway: this goes red at 2 s.
+// The clock and the pause are real here, as the cut is a wall-clock bound.
+func TestPollThroughLockWaitEndsWithTheContext(t *testing.T) {
+	r := newLockRig(t)
+	r.clk.t = time.Now()
+	r.on.c.now, r.on.pause = time.Now, time.Sleep
+	r.holdLock(strconv.Itoa(holderPid), 0)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := pollThrough(ctx, r.on, r.read(nil), func(s string) (string, error) { return s, nil })
+	took := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "cut short") {
+		t.Errorf("through behind a held lock gave %v; want a cut short read, its context's deadline as its cause", err)
+	}
+	if took >= 2*time.Second || r.fetches != 0 || r.lockText() != strconv.Itoa(holderPid) {
+		t.Errorf("through returned after %s with %d fetches and the lock holding %q; want under 2 s, no fetch, the holder's lock as it was",
+			took, r.fetches, r.lockText())
 	}
 }

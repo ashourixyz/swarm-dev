@@ -65,7 +65,7 @@ func (h hostCalls) pages(ctx context.Context, path, key string) ([]*Object, erro
 	if p, ok := h.host.(pollHost); ok {
 		src.on = p.on
 	}
-	return pagesThrough(src, path, func(s string) ([]*Object, error) { return pageItems(path, key, s) })
+	return pagesThrough(ctx, src, path, func(s string) ([]*Object, error) { return pageItems(path, key, s) })
 }
 
 // pageItems is the Python ci_gate's accept: the items under key on each page of s, what gh printed for path.

@@ -5,7 +5,6 @@ package merge
 // The binary's _ci-gate entry runs it, and merge_pr (bin/lib/merge.sh) calls it.
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -66,7 +65,7 @@ func methodsMode(d Deps, repo string, args []string) (int, error) {
 	if len(args) != 0 {
 		return 0, errors.New("methods takes <owner/repo> alone")
 	}
-	ctx, h := context.Background(), hostCalls{d.Host}
+	ctx, h := cigateContext(d), hostCalls{d.Host}
 	for try := 1; ; try++ {
 		out, err := h.gh(ctx, "repo", "view", repo, "--json", methodsFields)
 		if err == nil {

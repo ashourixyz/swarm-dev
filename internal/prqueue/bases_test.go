@@ -101,10 +101,6 @@ type basesTestWorld struct {
 
 func basesTestNew(t *testing.T, table, now string) *basesTestWorld {
 	t.Helper()
-	// merge.CIGate reads the poll cache's settings from the process's own environment: a run with
-	// them set would share answers between cases, and write outside the temp folder.
-	t.Setenv("SWARM_POLL_CACHE", "")
-	t.Setenv("SWARM_POLL_CACHE_SECONDS", "")
 	root := t.TempDir()
 	proj, repos := filepath.Join(root, "proj"), filepath.Join(root, "repos")
 	for _, d := range []string{proj, repos + "/svc", repos + "/other", repos + "/noorigin"} {

@@ -323,7 +323,7 @@ func TestHeadsGateLockWaitEnds(t *testing.T) {
 	d := HeadsDeps{Host: headsTestHost{answers: headsTestAnswers(t), calls: &strings.Builder{}},
 		Store: headsTestLockedStore{}, Now: func() time.Time { return pin }, Wait: headsTestWait,
 		Green: filepath.Join(t.TempDir(), "green"),
-		Gate:  merge.Deps{Getenv: func(string) string { return "" }, Now: func() time.Time { return pin }, Sleep: headsTestPause}}
+		Gate:  merge.Deps{Getenv: os.Getenv, Now: func() time.Time { return pin }, Sleep: headsTestPause}}
 	done := make(chan HeadsResult, 1)
 	go func() { done <- HeadsGreen(d, []string{"https://github.com/o/r/pull/1"}, nil) }()
 	bound, cancel := context.WithTimeout(context.Background(), headsTestBound)

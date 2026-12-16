@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -72,10 +73,12 @@ func PollCache(d PollCmd, args []string) int {
 	argv := args[3:]
 	on := pollOn{}
 	if age > 0 {
-		on = pollOn{c: newPollCache(d.Store, args[0]), maxAge: age, pause: d.Pause, pid: d.Pid}
+		// The command form has no Deps: its age file is the process's, as the Python poll cache's is.
+		on = pollOn{c: newPollCache(d.Store, args[0], os.Getenv), maxAge: age, pause: d.Pause, pid: d.Pid}
 	}
 	read := pollRead{argv: argv, fetch: func() (string, error) { return pollRun(d, argv[1:]) }}
-	out, err := pollThrough(on, read, func(s string) (string, error) { return s, nil })
+	// context.Background never ends, so no wait or read is cut short, as Python's run has no bound.
+	out, err := pollThrough(context.Background(), on, read, func(s string) (string, error) { return s, nil })
 	if err != nil {
 		// pollRun's *pollFailed is the one error a read gives here, as the accept above gives none.
 		f := err.(*pollFailed)

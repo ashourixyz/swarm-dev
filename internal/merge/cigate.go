@@ -45,6 +45,11 @@ type Deps struct {
 	// IgnoreStops runs f with TERM, HUP and INT ignored, and they stay ignored until the process
 	// exits, as stop_pr never undoes its SIG_IGN. stop runs inside it.
 	IgnoreStops func(f func())
+	// Context bounds the call: every gh call a mode makes derives its context from it, a wait on another
+	// reader's poll cache lock ends with it, and so does each Sleep between reads (cigateSleep), so a
+	// caller's deadline or stop ends the whole call. nil is context.Background, which never ends
+	// (cigateContext).
+	Context context.Context
 }
 
 // Mode is one ci_gate subcommand. It runs on repo, the <owner/repo> argument, with the arguments
@@ -67,15 +72,43 @@ func registerMode(name string, m Mode) {
 
 // CIGate runs the Python ci_gate's command line, <mode> <owner/repo> [<arg>...], through the registry, and
 // returns its exit code. When d.Getenv names a workflow-file cache (wfCacheWrap), workflow reads at a
-// commit go through it. When the call's environment sets the poll cache up (newPollOn), every mode's
+// commit go through it. When d.Getenv sets the poll cache up (newPollOn), every mode's
 // pages reads go through it, as the Python ci_gate's pages reads do: the host becomes a pollHost. The
-// pollHost goes outside, so pages still finds it.
+// pollHost goes outside, so pages still finds it. With d.Context set, each sleep ends with it.
 func CIGate(d Deps, args []string) int {
+	if d.Context != nil && d.Sleep != nil {
+		d.Sleep = cigateSleep(d.Context, d.Sleep)
+	}
 	d.Host = wfCacheWrap(d)
-	if on := newPollOn(d.Store, d.Pid, d.Sleep); on.c != nil {
+	if on := newPollOn(d); on.c != nil {
 		d.Host = pollHost{CodeHost: d.Host, on: on}
 	}
 	return runMode(modes, d, args)
+}
+
+// cigateContext is d.Context, or context.Background when d has none.
+func cigateContext(d Deps) context.Context {
+	if d.Context == nil {
+		return context.Background()
+	}
+	return d.Context
+}
+
+// cigateSleep is sleep cut short by ctx, as queued's nap cuts its own: sleep runs in the background,
+// and the returned sleep returns at whichever ends first, sleep or ctx. The read after a sleep that
+// ctx ended is then cut short too, so the mode ends.
+func cigateSleep(ctx context.Context, sleep func(time.Duration)) func(time.Duration) {
+	return func(d time.Duration) {
+		slept := make(chan struct{})
+		go func() {
+			sleep(d)
+			close(slept)
+		}()
+		select {
+		case <-slept:
+		case <-ctx.Done():
+		}
+	}
 }
 
 // runMode runs args[0]'s mode of reg, or reg's main mode when args[0] has none. With fewer than two

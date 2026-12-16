@@ -114,7 +114,7 @@ func requeueMode(d Deps, repo string, args []string) (int, error) {
 			w.board = append(w.board, b)
 		}
 	}
-	flakes, word, why, err := w.judge(context.Background())
+	flakes, word, why, err := w.judge(cigateContext(d))
 	if err != nil {
 		return 0, err
 	}

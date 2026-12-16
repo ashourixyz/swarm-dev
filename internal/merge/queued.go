@@ -7,7 +7,7 @@ package merge
 // Python's Stopped can land anywhere in queued's try, until queued returns. Here the first TERM, HUP or
 // INT cancels the context the wait runs under (Deps.StopContext), which cuts a gh call short and ends
 // a sleep, and a wait that returns once that context has ended is the stop, exit 7, whatever it
-// returns.
+// returns. Deps.Context is that context's parent, so its end stops the PR as a signal does.
 
 import (
 	"context"
@@ -102,11 +102,12 @@ func queuedMode(d Deps, repo string, args []string) (int, error) {
 	return w.run()
 }
 
-// run waits for the PR to merge and prints the line that says how the wait ended. A signal before
-// the wait returns stops the PR (exit 7), whatever the wait made of its last read, as a gh call can
-// end on its own as the signal comes. It stops it with every step, since the last read may be behind,
-// on a context no signal ends: the signal left TERM, HUP and INT ignored, so that stop runs to the
-// end. With no read yet there is no id to stop the PR by, so stopPR reads it first.
+// run waits for the PR to merge and prints the line that says how the wait ended. A signal, or the
+// end of Deps.Context, before the wait returns stops the PR (exit 7), whatever the wait made of its
+// last read, as a gh call can end on its own as the signal comes. It stops it with every step, since
+// the last read may be behind, on a context neither ends (context.WithoutCancel of Deps.Context): the
+// signal left TERM, HUP and INT ignored, so that stop runs to the end. With no read yet there is no id
+// to stop the PR by, so stopPR reads it first.
 func (w *queuedWait) run() (int, error) {
 	owner, name, err := ownerAndName(w.repo)
 	if err != nil {
@@ -117,7 +118,7 @@ func (w *queuedWait) run() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	ctx, release := w.d.StopContext(context.Background())
+	ctx, release := w.d.StopContext(cigateContext(w.d))
 	// Released once the line is printed, so a signal after the wait's end is ignored rather than the
 	// end of the run before it says how the wait ended.
 	defer release()
@@ -125,9 +126,9 @@ func (w *queuedWait) run() (int, error) {
 	if stopped := stoppedBy(ctx); stopped != nil {
 		var line string
 		if pyTruthy(w.pr) {
-			line, err = w.h.stop(context.Background(), w.pr, true)
+			line, err = w.h.stop(context.WithoutCancel(cigateContext(w.d)), w.pr, true)
 		} else {
-			line, err = w.h.stopPR(context.Background(), w.repo, w.n)
+			line, err = w.h.stopPR(context.WithoutCancel(cigateContext(w.d)), w.repo, w.n)
 		}
 		code, msg = queuedStopped, "stopped by "+stopped.Error()+"\n"+line
 	}

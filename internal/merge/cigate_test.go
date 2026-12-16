@@ -2,11 +2,20 @@ package merge
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // ran is what a fake mode was called with.
@@ -148,4 +157,145 @@ func TestRegisterModePanicsOnAHeldName(t *testing.T) {
 // sameRun reports whether a and b are the same call.
 func sameRun(a, b ran) bool {
 	return a.name == b.name && a.repo == b.repo && slices.Equal(a.args, b.args)
+}
+
+// If CIGate's poll cache took its settings from the process's environment in place of Deps.Getenv, a
+// caller that sets the cache up for one call through Getenv, as wait-pr's overlay does, would read gh
+// on every poll and never learn the age it took: this goes red. The process's environment holds none
+// of the three settings, so only Getenv can turn the cache on.
+func TestCIGateTakesThePollCacheFromGetenv(t *testing.T) {
+	for _, k := range []string{pollCacheVar, pollSecondsVar, pollAgeVar} {
+		t.Setenv(k, "")
+		if err := os.Unsetenv(k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	age := filepath.Join(dir, "age")
+	d := Deps{Store: store.Files{}, Pid: os.Getpid(), Sleep: func(time.Duration) { t.Fatal("paused with no lock held") },
+		Getenv: wfcEnv(map[string]string{pollCacheVar: filepath.Join(dir, "poll-cache"), pollSecondsVar: "60", pollAgeVar: age})}
+	answers := slices.Concat(hdGreen, exPR(false), []recorded{{args: hdRuns, result: answered(`{"total_count": 0, "workflow_runs": []}`)}})
+	pages := func(h *seqHost) int {
+		return len(slices.DeleteFunc(slices.Clone(h.calls), func(a []string) bool { return !slices.Equal(a[:2], []string{"api", "--paginate"}) }))
+	}
+	_, h1 := hdRun(t, d, answers, "main", "12", "1")
+	_, h2 := hdRun(t, d, answers, "main", "12", "1")
+	if pages(h1) == 0 || pages(h2) != 0 {
+		t.Errorf("head read gh's pages %d times, then %d; want some, then none from the cache Getenv set up", pages(h1), pages(h2))
+	}
+	b, err := os.ReadFile(age)
+	n, numErr := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil || numErr != nil || n < 0 || n >= 60 {
+		t.Errorf("the age note Getenv names holds %q, %v; want the age of the entry taken, under 60", b, err)
+	}
+}
+
+// ctxMark is the key of the value TestEveryModeRunsGhUnderDepsContext puts in Deps.Context.
+type ctxMark struct{}
+
+// ctxMarkHost answers every gh call with a 404, and counts the calls and those whose context does not
+// carry Deps.Context's mark. lastCut says whether the last call's context had ended.
+type ctxMarkHost struct {
+	calls, unmarked int
+	lastCut         bool
+}
+
+func (h *ctxMarkHost) Run(ctx context.Context, _ ...string) iface.GhResult {
+	h.calls++
+	if ctx.Value(ctxMark{}) == nil {
+		h.unmarked++
+	}
+	h.lastCut = ctx.Err() != nil
+	return failed(1, "HTTP 404: Not Found\n")
+}
+
+// ctxMarkDeps is a run's Deps on host, under ctx with Deps.Context's mark: no cache, the real clock, no
+// pause, and a StopContext no signal cancels.
+func ctxMarkDeps(ctx context.Context, host iface.CodeHost) Deps {
+	return Deps{Context: context.WithValue(ctx, ctxMark{}, true), Host: host, Store: store.Files{},
+		Getenv: func(string) string { return "" }, Now: time.Now, Sleep: func(time.Duration) {}, Pid: 1,
+		Stdout: io.Discard, Stderr: io.Discard, StopContext: func(p context.Context) (context.Context, context.CancelFunc) { return context.WithCancel(p) },
+		IgnoreStops: func(f func()) { f() }}
+}
+
+// If a mode ran gh on a context of its own in place of one from Deps.Context, a caller's deadline or
+// stop would not reach that read: this goes red. Each mode in the registry runs, so a mode added
+// without a row here fails too. A 404 ends most modes at their first read, which shows the context
+// each mode starts from; the reads past it take theirs from that one.
+func TestEveryModeRunsGhUnderDepsContext(t *testing.T) {
+	sha := strings.Repeat("4", 40)
+	args := map[string][]string{
+		"admin": {"main", sha, "squash"}, "age": {"abc1234"}, "base": {"abc1234"},
+		"behind": {sha, "main", "board/", "0"}, "files": {"12", "2"}, "files-status": {"12", "2"},
+		"fixed": {sha, "main", sha, "board/", "test"}, "head": {"abc1234def"},
+		mainMode: {sha, "main", "7", "1", "600", "0", "0", "0", filepath.Join(t.TempDir(), "waits")},
+		"merged": {sha, sha, sha}, "methods": {}, "poll": {"7", "abc1234def5678", "-", "-"},
+		"pushed": {"main", sha, "0"}, "queue": {"main", "0"}, "queue-main": {sha, "main", "1", "0"},
+		"queued": {"12", sha, "main", "1796466030", "600", "0"}, "required": {"main"},
+		"requeue": {"12", sha, "main", "dequeued (failed_checks): test (failure) https://github.com/o/r/actions/runs/900/job/11", "board/"}, "stop": {"12"},
+	}
+	for name := range modes {
+		a, ok := args[name]
+		if !ok {
+			t.Errorf("%s: no arguments here, so nothing checks its gh calls run under Deps.Context", name)
+			continue
+		}
+		host := &ctxMarkHost{}
+		CIGate(ctxMarkDeps(t.Context(), host), append([]string{name, "o/r"}, a...))
+		if host.calls == 0 || host.unmarked != 0 {
+			t.Errorf("%s ran gh %d times, %d of them on a context without Deps.Context's value; want some, all with it", name, host.calls, host.unmarked)
+		}
+	}
+}
+
+// If queued's stop, or the stop mode, ran on Deps.Context itself, a caller whose deadline had passed
+// would leave the PR queued with auto-merge on, every mutation cut short; if it ran on a context of its
+// own, the caller's values would not reach it: this goes red. With Deps.Context ended before the run,
+// queued's wait makes its one read cut short and stops the PR; each stop's read, the last gh call,
+// runs under Deps.Context's values, uncut.
+func TestStopsRunPastDepsContext(t *testing.T) {
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, args := range [][]string{
+		{"queued", "o/r", "12", strings.Repeat("4", 40), "main", "1796466030", "600", "0"},
+		{"stop", "o/r", "12"},
+	} {
+		host := &ctxMarkHost{}
+		code := CIGate(ctxMarkDeps(ended, host), args)
+		if host.calls == 0 || host.unmarked != 0 || host.lastCut || (args[0] == "queued" && code != queuedStopped) {
+			t.Errorf("%s under an ended Deps.Context exited %d after %d gh calls, %d without its value, the last cut short %v; "+
+				"want some calls, each with its value, the stop's last uncut, and queued's exit %d", args[0], code, host.calls, host.unmarked, host.lastCut, queuedStopped)
+		}
+	}
+}
+
+// ctxCutHost answers every gh call with a 502, an Err a mode reads again on, and cuts a call short once
+// its context has ended, as gh.Host does. It counts the calls.
+type ctxCutHost struct{ calls int }
+
+func (h *ctxCutHost) Run(ctx context.Context, _ ...string) iface.GhResult {
+	h.calls++
+	if ctx.Err() != nil {
+		return iface.GhResult{Exit: -1, CutShort: true}
+	}
+	return failed(1, "HTTP 502: Bad Gateway\n")
+}
+
+// If a mode's sleep between reads ran on past Deps.Context's end, a caller whose deadline passed would
+// wait out the whole sleep, 10 s here, before its next read noticed: this goes red at 2 s. queue reads
+// again 10 s after a failed read; with the context ended at 1 s, the sleep ends then, and the read after
+// it is cut short, which ends the run in error. The sleep is real, as the cut is a wall-clock bound.
+func TestCIGateSleepEndsWithDepsContext(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	host := &ctxCutHost{}
+	var stdout bytes.Buffer
+	d := Deps{Context: ctx, Host: host, Getenv: func(string) string { return "" }, Sleep: time.Sleep, Stdout: &stdout, Stderr: io.Discard}
+	start := time.Now()
+	code := CIGate(d, []string{"queue", "o/r", "main", "10"})
+	took := time.Since(start)
+	if took >= 2*time.Second || code != ciError || host.calls != 2 || !strings.Contains(stdout.String(), "cut short") {
+		t.Errorf("queue under a 1 s context returned after %s, exit %d, %d gh calls, printing %q; want under 2 s, exit %d, "+
+			"the read after the sleep cut short", took, code, host.calls, stdout.String(), ciError)
+	}
 }

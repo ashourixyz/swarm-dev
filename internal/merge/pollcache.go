@@ -3,7 +3,6 @@ package merge
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -43,9 +42,9 @@ type pollCache struct {
 	oldest int
 }
 
-// newPollCache is the poll cache in dir, through st, with its age file from the environment.
-func newPollCache(st iface.Store, dir string) *pollCache {
-	return &pollCache{st: st, dir: dir, now: clock.Real, ageFile: os.Getenv(pollAgeVar)}
+// newPollCache is the poll cache in dir, through st, with its age file as getenv names it.
+func newPollCache(st iface.Store, dir string, getenv func(string) string) *pollCache {
+	return &pollCache{st: st, dir: dir, now: clock.Real, ageFile: getenv(pollAgeVar)}
 }
 
 // pollForm is the text json.dumps gives a read's form, [argv, filt]: gh's argv and its output
