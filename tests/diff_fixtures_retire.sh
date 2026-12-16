@@ -5,7 +5,8 @@
 # entry's marker (bin/ported/_retire-agent) runs its binary straight, as `<binary> _retire-agent s`,
 # never through swarm.sh, whose own start runs awk; the frame's paths it reads (STATE_DIR, PANE_DIR,
 # RETIRED_LOG, AGENTS_LOG, AGENT_NAME_MAX) are set as binary_run sets them. An older tree runs its own
-# retire_agent, sourced from that tree's bin/lib/agents.sh with the frame bash gives it.
+# retire_agent, sourced from that tree's bin/lib/agents.sh with the frame bash gives it, and swarm.sh's json
+# helper, which list_field ran before it moved to the binary (the tag run's tree, v0.47.2).
 # The project: tab t's record names lead (w:1), s (w:9) and the retired s-done (w:3); a codex brief
 # beside it names w:9 and s in its prose; s's pane record; and herdr's list also holds s-done2 in a pane
 # no record names (another project's). So s retires as s-done3, the first suffix free in any project:
@@ -46,6 +47,7 @@ fx_retire_body() {
   # shellcheck disable=SC2016 # the inner bash expands its own names
   FX_CMD=(env "PROJECT_DIR=${p}" "BOARD=${p}/docs" "SWARM_HOME=${TREE}" "STATE_DIR=${p}/.swarm/state" bash -c '
     die() { echo "swarm: $*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
+    json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
     source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
     DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     retire_agent s' _ "${TREE}")
