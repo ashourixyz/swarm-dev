@@ -245,6 +245,12 @@ check "closing the agent removes its ZDOTDIR" "no" "$([[ -e "${p}/.swarm/zdotdir
 scr="${ROOT}/screen-$(pane_of typed-once)"
 check "a pane run that typed its line and then failed is retried with its own marker, and the wait is for that one" "2|yes" \
   "$(grep '^swarm: agent environment ready' "${scr}" | sort -u | wc -l | tr -d ' ')|$(has "--match $(grep '^swarm: agent environment ready' "${scr}" | tail -1) --timeout" "$(cat "${ROOT}/herdr.log")")"
+# A second start of the same name, with a stray file and a folder planted in its ZDOTDIR (made 0755 here).
+mkdir -p "${p}/.swarm/zdotdir/typed-once/stray-dir"; : > "${p}/.swarm/zdotdir/typed-once/stray-dir/x"
+echo "export PLANTED=1" > "${p}/.swarm/zdotdir/typed-once/.zshrc"
+run agent t4b typed-once "${p}" conduct "${ROOT}/brief.md" >/dev/null
+check "a second start of the same name leaves its ZDOTDIR 0700 with only .zshenv and .zprofile: a stray file and folder are gone" \
+  "${ZDOT_FILES}" "$(zdot typed-once)"
 
 # --- swarm.sh story starts its builder again, in the same process, when a start ran nothing (#688): up to
 # 3 starts, each retried failure a story event ending (try N of 3). One whose brief may have gone is not.

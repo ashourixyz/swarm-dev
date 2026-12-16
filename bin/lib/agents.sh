@@ -310,7 +310,7 @@ next_pane() {
 # Vertex, Foundry), whose credentials come from the provider's own login or profile files. Settings
 # and paths, not secrets (a proxy URL with a password in it passes too). Any other variable reaches
 # an agent only by name, through a story's env: (story_env) or agent_env (agent_env_names). AGENT_SET are the ones swarm.sh sets for
-# every agent itself (launch_file).
+# every agent itself (clean_env).
 # HERDR_PANE_ENV: herdr's variables for a pane, which the agent's swarm.sh and herdr's hooks read.
 # Only the new pane's shell has its values, so the launch line names them and that shell expands them.
 # The four lists, and ZDOT_ENV and ZDOT_PROFILE, live once, in internal/agentenv/lists.txt, which the
@@ -320,9 +320,8 @@ next_pane() {
 # ZDOT_PROFILE from <file>'s NAME=value lines, # lines and blank lines skipped, with builtins only, so
 # sourcing starts no process. A file it cannot read, a key missing, doubled, empty or unknown, or a
 # list (any key but the two ZDOT_ ones) that is not names with one space between each prints why,
-# naming the file, and returns 1: launch_file joins AGENT_PREFIXES into a grep -E alternation, where
-# an empty prefix (from an empty value, or a space too many) or a regex character would pass every
-# variable on.
+# naming the file, and returns 1, as internal/agentenv's Load refuses the same file, so bash and the
+# binary never read two different lists.
 agent_lists() {
   local keys="AGENT_ENV AGENT_PREFIXES AGENT_SET HERDR_PANE_ENV ZDOT_ENV ZDOT_PROFILE" seen=" " line k n=0 why=""
   local names='^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*$'
@@ -345,12 +344,12 @@ agent_lists() {
 agent_lists "${BASH_SOURCE[0]%/*}/../../internal/agentenv/lists.txt" || exit 1
 # AGENT_SHELL: what the pane runs once its environment is clean, and (its first word) the agent's
 # SHELL. No rc file, which could export a secret again. SWARM_AGENT_SHELL overrides it, for tests.
+# resume_file reads it; clean_env's binary reads the same override (internal/startenv's DefaultShell).
 # ponytail: zsh as the spike ran it; a Linux pane with no /bin/zsh needs another shell here.
 AGENT_SHELL="${SWARM_AGENT_SHELL:-/bin/zsh -f}"
-ENV_READY="swarm: agent environment ready"
-# ENV_READY_MS: how long clean_env waits for a pane's shell to print ENV_READY. A cold shell took 14 s
-# when measured (#688); what saves a start whose shell never prints it is start_agent's one retry in a
-# fresh pane, not a longer wait.
+# ENV_READY_MS: how long clean_env waits for a pane's shell to print its marker, which PLAN_START_GRACE
+# counts: internal/startenv's EnvReadyWait, which the binary waits, so the two stay equal.
+# shellcheck disable=SC2034 # read in another file
 ENV_READY_MS=60000
 # HERDR_START_MS: how long each of start_agent's herdr agent start tries waits for the agent.
 HERDR_START_MS=60000
@@ -446,80 +445,31 @@ agent_env_names() {
   printf '%s' "${out# }"
 }
 
-# launch_file <file> <names> <marker> <zdotdir> — write clean_env's wrapper: it deletes itself,
-# exports AGENT_ENV, AGENT_PREFIXES' variables and <names> with swarm.sh's values, sets AGENT_SET
-# (GPG_TTY to the pane's own terminal, so pinentry asks there, never in the lead's), unsets the
-# HERDR_PANE_ENV variables the pane left empty (so a ${NAME-default} applies), prints <marker>, and
-# execs AGENT_SHELL. SHELL is AGENT_SHELL's zsh and ZDOTDIR <zdotdir>
-# (clean_env's, empty), so every shell the agent starts later (Claude Code's Bash tool, codex's
-# commands) is that zsh, and it reads its user startup files, and Claude Code its snapshot's .zshrc,
-# from there: never ~/.bashrc, ~/.bash_profile or HOME's zsh files, which could export a secret
-# again. 0600, made by its owner alone.
-launch_file() {
-  local exported n v
-  exported=" $(compgen -e | tr '\n' ' ') "
-  mkdir -p "${1%/*}"; rm -f "$1"
-  (umask 077; {
-    printf '/bin/rm -f -- %q\n' "$1"
-    for n in ${AGENT_ENV} $(compgen -e | grep -E "^(${AGENT_PREFIXES// /|})" || true) $2; do   # loose-match: ok AGENT_PREFIXES are env name prefixes, a regex alternation
-      [[ "${exported}" == *" ${n} "* ]] || continue
-      v="${!n}"; [[ "${n}" != SWARM_PROJECT ]] || v="${PROJECT_DIR}"   # resolved, so a relative one holds from any cwd
-      printf 'export %s=%q\n' "${n}" "${v}"
-    done
-    printf 'export SHELL=%q ZDOTDIR=%q\n' "${AGENT_SHELL%% *}" "$4"
-    # The agent's name (its ZDOTDIR's): gh-shim logs its calls under it, and not as the starting
-    # command's (its SWARM_GH_VIA, which only swarm.sh's own calls carry). Nor does the agent keep a
-    # timed run's SWARM_RUN_TIMED (next starts conductors), so its own status and next log rows.
-    printf 'export SWARM_GH_CALLER=%q\nunset SWARM_GH_VIA SWARM_RUN_TIMED\n' "${4##*/}"
-    # shellcheck disable=SC2016 # the wrapper's own bash expands them
-    printf '%s\n' 't="$(tty 2>/dev/null)" && export GPG_TTY="${t}"' \
-      "for n in ${HERDR_PANE_ENV}; do [ -n \"\${!n}\" ] || unset \"\${n}\"; done"
-    printf 'echo %q\nexec %s\n' "$3" "${AGENT_SHELL}"
-  } > "$1")
-}
-
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
 # again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
 # internal/agentenv/lists.txt.
 
 # clean_env <pane> <name> <names> [keep|try] — before an agent starts in <pane>, its shell swaps itself through
-# env -i for launch_file's wrapper. herdr passes no env and the agent inherits the pane's shell, which
-# holds the user's whole environment. The wrapper is a 0600 file under .swarm/launch, so no value
-# reaches argv, herdr's typed line or the scrollback. story_env has checked <names>. A shell that
-# never takes it (no ENV_READY marker within ENV_READY_MS, or herdr refused both runs) closes the
-# pane and dies; keep (upgrade's restart, where the pane is the agent's own) leaves the pane. try
-# (start_agent's retry) neither closes it nor dies: it sets CLEAN_ENV_ERR to why and returns 0, so
-# its caller decides, with errexit still on inside it (a condition would turn it off).
+# env -i for a launch wrapper: the binary's _clean-env (cmd/swarm/clean_env.go, internal/startenv), the
+# wrapper's text internal/agentenv's LaunchText. herdr passes no env and the agent inherits the pane's
+# shell, which holds the user's whole environment. The wrapper is a 0600 file under .swarm/launch, so
+# no value reaches argv, herdr's typed line or the scrollback. It exports AGENT_ENV, AGENT_PREFIXES'
+# variables and <names> with swarm.sh's values (SWARM_PROJECT as PROJECT_DIR), sets AGENT_SET (SHELL
+# and ZDOTDIR the agent's own, made afresh at 0700 under .swarm/zdotdir) and SWARM_GH_CALLER to the
+# agent's name, so gh-shim logs its calls under it, and unsets SWARM_GH_VIA and SWARM_RUN_TIMED, the
+# starting command's, so the agent's own status and next log their rows. story_env has checked
+# <names>. A shell that never takes it (no marker within ENV_READY_MS, or herdr refused both runs)
+# closes the pane and dies; keep (upgrade's restart, where the pane is the agent's own) leaves the
+# pane. try (start_agent's retry) neither closes it nor dies: it sets CLEAN_ENV_ERR to why and returns
+# 0, so its caller decides. A die of the binary's exits here, as die does; try's runs in a $(...), so
+# it writes no die file, as a failed write in bash's own clean_env wrote none.
 clean_env() {
-  local pane="$1" base="${PROJECT_DIR}/.swarm/launch/$2" zdot="${PROJECT_DIR}/.swarm/zdotdir/$2" n line out try marker typed=""
   CLEAN_ENV_ERR=""
-  # The agent's own ZDOTDIR, made afresh and 0700, so nothing an earlier agent wrote there runs. A
-  # login shell runs /etc/zprofile between .zshenv and .zprofile, and its path_helper (macOS) puts
-  # /usr/bin and /bin ahead of the lead's own git, python3 and bash: .zshenv keeps the PATH the shell
-  # was given, and .zprofile puts it back. Neither holds a value, and a shell that is not a login one
-  # keeps its PATH as it came.
-  rm -rf "${zdot}"
-  (umask 077; mkdir -p "${zdot}"; printf '%s\n' "${ZDOT_ENV}" > "${zdot}/.zshenv"; printf '%s\n' "${ZDOT_PROFILE}" > "${zdot}/.zprofile")
-  # A freshly split pane is not always ready (as for agent start): retry a failed run once. A failed
-  # run may still have typed its line, so each try has its own wrapper and marker, and the wait is for
-  # the last one's: two typed lines run both wrappers in turn, and the second leaves the clean shell.
-  for try in 1 2; do
-    marker="${ENV_READY} $$.${try}"
-    launch_file "${base}.${try}" "$3" "${marker}" "${zdot}"
-    line="exec /usr/bin/env -i HERDR_ENV=1"
-    for n in ${HERDR_PANE_ENV}; do line+=" ${n}=\"\$${n}\""; done
-    line+=" /bin/bash $(printf '%q' "${base}.${try}")"
-    if out="$(herdr pane run "${pane}" "${line}" 2>&1)"; then typed=1; break; fi
-    [[ ${try} -eq 2 ]] || nap 3
-  done
-  if [[ -z "${typed}" ]] || ! out="$(herdr pane wait-output "${pane}" --match "${marker}" --timeout "${ENV_READY_MS}" 2>&1)"; then
-    rm -f "${base}.1" "${base}.2"
-    out="$2: the pane's shell did not take the agent's environment: ${out}"
-    [[ "${4:-}" != try ]] || { CLEAN_ENV_ERR="${out}"; return 0; }
-    [[ "${4:-}" == keep ]] || herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-    die "${out}"
+  if [[ "${4:-}" == try ]]; then
+    CLEAN_ENV_ERR="$(binary_run _clean-env "$$" "$1" "$2" "$3" try)" || exit 1
+  else
+    binary_run _clean-env "$$" "$1" "$2" "$3" ${4:+"$4"} || exit 1
   fi
-  rm -f "${base}.1" "${base}.2"   # gone already, unless a shell never ran one
 }
 
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
@@ -550,9 +500,9 @@ RESUME_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/swarm-dev/resume"
 # <wrapper> claude --resume ...). A restored pane's shell holds the user's whole environment, so the
 # wrapper keeps only the variables clean_env's agent starts with (AGENT_ENV, AGENT_PREFIXES', herdr's
 # and <names>), with the restored pane's own values, so no value is written down or put on a command
-# line; sets AGENT_SET as launch_file does, with SWARM_PROJECT, SWARM_RESUME and gh-shim's
+# line; sets AGENT_SET as clean_env's wrapper does, with SWARM_PROJECT, SWARM_RESUME and gh-shim's
 # SWARM_GH_LOG and SWARM_GH_CALLER (its folder first on PATH, so the agent's gh calls log; no
-# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as launch_file); and execs its arguments. Python, not bash, so neither a BASH_ENV nor an exported
+# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as clean_env's wrapper); and execs its arguments. Python, not bash, so neither a BASH_ENV nor an exported
 # function in that environment runs before the scrub or changes it, as none can on a first start through env -i. It also makes the
 # session's own ZDOTDIR (<session>.zdotdir) afresh at 0700 with clean_env's two files, so nothing
 # written there since runs in the restored agent's shells; it empties the folder rather than
