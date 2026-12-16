@@ -298,6 +298,10 @@ func (failing) ReadDir(string) ([]fs.DirEntry, error)       { return nil, errFai
 func (failing) Chmod(string, fs.FileMode) error             { return errFailing }
 func (failing) MkdirTemp(string, string) (string, error)    { return "", errFailing }
 
+// init's writes fail too, and its make check says no.
+func (failing) WriteFilePerm(string, []byte, fs.FileMode) error  { return errFailing }
+func (failing) HasMakeTarget(string, string, time.Duration) bool { return false }
+
 // The session reads fail too.
 func (failing) ReadTail(string, int64) ([]byte, int64, error) { return nil, 0, errFailing }
 func (failing) ReadFrom(string, int64) ([]byte, error)        { return nil, errFailing }
