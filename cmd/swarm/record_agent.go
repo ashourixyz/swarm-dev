@@ -40,7 +40,7 @@ func recordAgent(c *call) int {
 	}
 	wait, waitErr := stateLockWait()
 	p := agentrecord.Paths{Log: c.args[0], VersionsDir: c.args[1], PluginJSON: c.frame.home + recordAgentPluginJSON, Wait: wait}
-	a := agentrecord.Agent{Role: c.args[2], Name: c.args[3], Kind: c.args[4], Model: c.args[5], Effort: c.args[6], Session: c.args[7]}
+	a := agentrecord.Agent{Role: c.args[2], Name: c.args[3], Kind: c.args[4], Model: c.args[5], Effort: c.args[6], Session: c.args[7]} // outcome-scan: ok the entry's arguments; this line reads no file's columns
 	d := agentrecord.Deps{Store: c.store, Lock: agentrecord.Lock(c.stateLockAs(waitErr, "")), Now: clock.Real}
 	err := agentrecord.Record(d, p, a)
 	lock := p.Log + agentrecord.LockSuffix
