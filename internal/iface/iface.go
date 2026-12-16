@@ -237,6 +237,13 @@ type Store interface {
 	// and set to 0700. It makes no parent: it fails with the os error when the parent is missing, and
 	// with an error wrapping fs.ErrExist when a file or symlink is at path.
 	MakePrivateDir(path string) error
+	// Chmod sets path's permission bits to mode, as chmod(1) with an octal mode does, following a
+	// symlink, returning the os error.
+	Chmod(path string, mode fs.FileMode) error
+	// MkdirTemp makes a new folder at 0700 in dir, named pattern with its last * taken by a random
+	// string, as mktemp -d does, and returns its path. An empty dir is $TMPDIR, or /tmp when that is
+	// unset or empty, as ${TMPDIR:-/tmp} gives.
+	MkdirTemp(dir, pattern string) (string, error)
 	// WritePrivate makes path hold data at mode 0600 whatever the umask: it removes the file or
 	// symlink at path, then makes path afresh with O_CREAT|O_EXCL and a chmod. So an old file's mode,
 	// a symlink's target and a hard link's other name are never written through.

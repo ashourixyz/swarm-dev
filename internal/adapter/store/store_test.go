@@ -946,3 +946,50 @@ func TestAccessTimeFailsAStatWithNoAccessTime(t *testing.T) {
 		t.Errorf("accessTime of a stat with no Sys = %v, %v; want the zero time and errNoAccessTime", got, err)
 	}
 }
+
+// If Chmod took the umask from the mode, or left a folder's bits as they were, handover's out folder
+// would stay open to other users: this goes red. It runs under umask 022, the usual one.
+func TestChmodSets0700UnderUmask022(t *testing.T) {
+	privateUmask(t, privateFixtureMask)
+	for _, from := range []fs.FileMode{0o755, 0o500} {
+		dir := filepath.Join(t.TempDir(), "out")
+		if err := os.Mkdir(dir, from); err != nil {
+			t.Fatal(err)
+		}
+		if err := (Files{}).Chmod(dir, 0o700); err != nil {
+			t.Fatalf("Chmod(%s, 0700) from %v = %v, want nil", dir, from, err)
+		}
+		if got := privatePerm(t, dir); got != 0o700 {
+			t.Errorf("Chmod(%s, 0700) from %v left %v, want 0700", dir, from, got)
+		}
+	}
+	if err := (Files{}).Chmod(filepath.Join(t.TempDir(), "missing"), 0o700); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Chmod of a missing path = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
+
+// If MkdirTemp gave the same folder twice, or one outside dir, two handovers at once would share
+// their throwaway index; if an empty dir were not $TMPDIR, the temp folder would land where
+// ${TMPDIR:-/tmp} does not put it: this goes red.
+func TestMkdirTempMakesANewFolderEachCall(t *testing.T) {
+	dir := t.TempDir()
+	seen := map[string]bool{}
+	for range 3 {
+		p, err := (Files{}).MkdirTemp(dir, "handover.*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(p)
+		if err != nil || !info.IsDir() || filepath.Dir(p) != dir || !strings.HasPrefix(filepath.Base(p), "handover.") || seen[p] {
+			t.Errorf("MkdirTemp(%s, handover.*) = %s (%v), want a new folder handover.<random> in it", dir, p, err)
+		}
+		seen[p] = true
+	}
+	t.Setenv("TMPDIR", dir)
+	if p, err := (Files{}).MkdirTemp("", "handover.*"); err != nil || filepath.Dir(p) != dir {
+		t.Errorf("MkdirTemp(\"\", handover.*) with TMPDIR=%s = %s, %v; want a folder in TMPDIR", dir, p, err)
+	}
+	if _, err := (Files{}).MkdirTemp(filepath.Join(dir, "missing"), "handover.*"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("MkdirTemp in a missing folder = %v, want an error wrapping fs.ErrNotExist", err)
+	}
+}
