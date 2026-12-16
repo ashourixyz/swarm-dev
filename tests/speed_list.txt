@@ -56,6 +56,7 @@ outcomes
 plan_unasked
 policy_roles
 prompt_lines
+rate_backoff
 resend_box
 resend_delivery
 reset

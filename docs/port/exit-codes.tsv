@@ -107,6 +107,8 @@ _prompt-once	1	the prompt file cannot be read; says so and sends nothing	cmd/swa
 _prompt-once	2	not three arguments, or a timeout that is no whole number of ms over 0; says so	cmd/swarm/prompt_reads.go:promptReadsOnce	cmd/swarm/prompt_reads_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
+_rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
+_rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _ref-in	0	the ref's head is in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	1	the ref's head is not in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	2	git cannot tell: a ref that does not resolve, a merge-base cut at its bound, or a git that did not start	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
