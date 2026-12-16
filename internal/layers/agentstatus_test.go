@@ -37,7 +37,7 @@ var statusAllowed = []statusPlace{
 	{"internal/leadqueue", "const herdrKeyStatus", "status's and next's lead-bottleneck: line: herdr's idle or done counts the agents that sit idle; events.tsv and the lead's session log decide whether the lead is busy"},
 	{"internal/resend", "statusOf", "resend_pass: herdr's idle picks whose pane to read; the session log decides"},
 	{"internal/stuckrows", "listedStatus", "prompt_lines: herdr's blocked, idle or done picks whose pane to read; the pane decides"},
-	{"internal/prompt", "const keyStatus", "deliver_prompt's taken-up gate: herdr's working or blocked in prompt_once's reply, and agent_info's read before a prompt and after one herdr named no status for (prompt_settle)"},
+	{"internal/prompt", "const keyStatus", "deliver_prompt's taken-up gate (Deliver): herdr's working or blocked in a prompt's reply (Once), and its read before a prompt and after one herdr named no status for (Info, Settle)"},
 	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
 	{"internal/stalls", "type herdrList", "stalls' idle: and review-idle: lines: herdr's idle or done says a story's conductor, or its review agent, has ended its turn; a review agent's session log decides how long ago"},
 	{"internal/agentnames", "const FieldStatus", "agent_field's and list_field's port: the field a bash caller names, agent_status among them, as bin/lib/agents.sh's agent_status read it; each bash caller decides"},

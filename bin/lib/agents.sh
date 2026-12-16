@@ -854,131 +854,45 @@ PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
 # shellcheck disable=SC2034 # read in another file
 { PROMPT_TIMEOUT_SET=0; [[ -z "${SWARM_PROMPT_TIMEOUT_MS:-}" ]] || PROMPT_TIMEOUT_SET=1; }
 # HERDR_BLOCKED_UNSENT: deliver_prompt's words when herdr refused a prompt before sending anything
-# because it reads the agent blocked (agent_blocked); tell_deliver matches them to clear that.
+# because it reads the agent blocked (agent_blocked); tell_deliver matches them to clear that. The binary
+# says them (internal/prompt's HerdrBlockedUnsent): change both or neither.
 HERDR_BLOCKED_UNSENT="herdr did not send it the brief: it is blocked on a question (agent_blocked)"
 SLOW_PROMPT_TIMEOUT_MS=300000
-
-# deliver_baseline <name> <target> <prompt-file> — deliver_prompt's baseline, taken before a send:
-# herdr's status and completion seq (status, before), and Claude Code's own view, for an agent started
-# with a Claude session on record (AGENTS_LOG): the session to read (sess, mark, line). Read idle before
-# the send, its busy or waiting is the prompt's work, and the prompt may go again when nothing shows
-# (resend). Not listed yet (a new agent), busy, waiting or unreadable before, only its log can say
-# (logonly): a new session can be busy on its own start-up, not the prompt. Sets deliver_prompt's locals.
-deliver_baseline() {
-  local was
-  read -r status before <<< "$(agent_info "$2")"
-  sess="" mark="" line="" resend="" logonly=""
-  if awk -F'\t' -v n="$1" 'NF == 7 && $3 == n && $4 == "claude" { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    was="$(session_state "$1")"
-    if mark="$(session_mark "$1")"; then
-      sess="$1" line="${DELIVER_LINE:-$(awk 'NF { print; exit }' "$3")}"
-      if [[ "${was}" == idle ]]; then resend=yes; else logonly=yes; fi
-    fi
-  fi
-}
 
 # deliver_prompt <name> <prompt-file> [<pane>] [once] — submit the brief and confirm the agent acted on it.
 # `agent start` returns once the agent is ready, but a slow starter (Fable at xhigh) could
 # still drop a prompt sent at once, leaving it idle at an empty prompt while every later
 # `wait` returned immediately. So the submission waits until herdr sees the agent working
 # (or blocked on a question), and fails loudly rather than reporting success. It reports the
-# prompt taken on evidence: herdr's reply, or prompt_settle (working, blocked, a turn finished since,
-# or, for an agent with a Claude session on record, that session showing it: busy or waiting when it
-# read idle before the send, else only the prompt in its log since: DELIVER_LINE, else the file's
-# first non-blank line). herdr reading it idle or `unclear` does not outweigh that session: a new
-# review agent reads so through the turn it is on. It sends it
-# again only on evidence it was not taken: prompt_settle found the agent idle or done with no turn
+# prompt taken on evidence: herdr's reply, or the settle's reads (working, blocked, a turn finished
+# since, or, for an agent with a Claude session on record, that session showing it: busy or waiting
+# when it read idle before the send, else only the prompt in its log since: DELIVER_LINE, else the
+# file's first non-blank line). herdr reading it idle or `unclear` does not outweigh that session: a
+# new review agent reads so through the turn it is on. It sends it
+# again only on evidence it was not taken: the settle found the agent idle or done with no turn
 # finished since, and, if herdr sent it, that Claude session, read idle before, showed no sign of it. herdr's screen can
 # read idle through a whole turn (plan-hld-command's four findings tells on 2026-10-24, each sent
 # twice), so a prompt herdr sent to any other agent (codex, or a session Claude Code does not list
-# yet, or reads busy, waiting or not at all) is never sent again: when prompt_settle finds it idle or
+# yet, or reads busy, waiting or not at all) is never sent again: when the settle finds it idle or
 # done with no turn finished since, it succeeds with a warning that herdr sent it the brief and did
 # not show the turn start. A
 # prompt herdr refused before sending fails at once, naming herdr's code; a start's brief refused as
-# agent_not_found or pane_not_found is sent again first, up to BRIEF_RETRIES times. Anything else (no read
-# before the prompt, no status) fails saying it may or may not have it.
+# agent_not_found or pane_not_found is sent again first, up to BRIEF_RETRIES times, START_BACKOFF s
+# longer each time. Anything else (no read before the prompt, no status) fails saying it may or may
+# not have it (sent_note's words, which start_unclear matches, in internal/prompt's SentNote).
 # With once, it is sent a single time and the caller confirms it: a /goal sent again would reset
 # a goal that set, and whether it set is in the session log, not in herdr's status.
+# The binary's _deliver-prompt entry (cmd/swarm/deliver_prompt.go, internal/prompt's Deliver) does it
+# all, with the pane (<pane>, else TELL_PANE, else own_target's, whose die stops it under set -e as
+# before) and the caller's DELIVER_LINE, SETTLE_READS and BRIEF_RETRIES passed on. Its failure exits
+# as die did, its line on stderr and in the die file.
 deliver_prompt() {
-  local name="$1" prompt_file="$2" target="${3:-}" reply verdict status before try sent=0 unread=0 sess="" mark="" line="" resend="" logonly=""
-  [[ -n "${target}" ]] || target="${TELL_PANE:-$(own_target "${name}")}"
-  if [[ "${4:-}" == once ]]; then
-    herdr agent prompt "${target}" "$(cat "${prompt_file}")" >/dev/null 2>&1 \
-      || die "${name}: herdr could not send it the prompt; see herdr agent read ${name}"
-    return
-  fi
-  deliver_baseline "${name}" "${target}" "${prompt_file}"
-  local nf=0
-  for try in 1 2; do
-    reply="$(prompt_once "${target}" "${prompt_file}")"
-    # A start's brief that herdr refused because it found no agent or pane yet, with nothing sent so
-    # far: up to BRIEF_RETRIES more sends, each after a longer nap, from a fresh baseline taken after
-    # the nap, herdr's and the session's: what the agent did during it is not the brief's work. Said
-    # in words that hold none of herdr's codes (start_agent's loop).
-    while [[ ${nf} -lt ${BRIEF_RETRIES} && $((sent + unread)) -eq 0 && ( "${reply}" == agent_not_found || "${reply}" == pane_not_found ) ]]; do
-      nf=$((nf + 1))
-      echo "swarm: ${name}: herdr found no agent to send the brief to, and sent nothing; sending it again in $((START_BACKOFF * nf)) s (retry ${nf} of ${BRIEF_RETRIES})" >&2
-      nap $((START_BACKOFF * nf))
-      deliver_baseline "${name}" "${target}" "${prompt_file}"
-      reply="$(prompt_once "${target}" "${prompt_file}")"
-    done
-    case "${reply}" in
-      working|blocked) return 0 ;;
-      sent) sent=$((sent + 1)) ;;
-      unread) unread=$((unread + 1)) ;;
-      agent_blocked) [[ ${sent} -eq 0 ]] || return 0   # blocked on a question about the one herdr sent
-        [[ ${unread} -eq 0 ]] || die "${name}: it may or may not have the brief: $(sent_note 0 "${unread}"), then herdr refused the next: it is blocked on a question (agent_blocked); it was not sent again, see herdr agent read ${name}"
-        die "${name}: ${HERDR_BLOCKED_UNSENT}; answer it, see herdr agent read ${name}" ;;
-      *) [[ $((sent + unread)) -gt 0 ]] || die "${name}: herdr did not send it the brief (${reply}); see herdr agent read ${name}"
-         die "${name}: $(sent_note "${sent}" "${unread}"), then could not send it again (${reply}); see herdr agent read ${name}" ;;
-    esac
-    verdict="$(prompt_settle "${target}" "${status}" "${before}" "${sess}" "${mark}" "${line}" "${logonly}")"
-    case "${verdict}" in
-      taken) return 0 ;;
-      again\ *) if [[ ${sent} -gt 0 && -z "${resend}" ]]; then
-          echo "warning: ${name}: $(sent_note "${sent}" "${unread}"), and herdr did not show the turn start (it reads it ${verdict#again } with no turn finished since); it was not sent again, see herdr agent read ${name}" >&2
-          return 0
-        fi ;;
-      *) die "${name}: it may or may not have the brief: $(sent_note "${sent}" "${unread}"), then ${verdict#unsure }; it was not sent again, see herdr agent read ${name}" ;;
-    esac
-  done
-  die "${name}: the brief was not taken up: $(sent_note "${sent}" "${unread}"), and herdr reads it ${verdict#again } with no turn finished since; see herdr agent read ${name}"
+  local target="${3:-}"
+  [[ -n "${target}" ]] || target="${TELL_PANE:-$(own_target "$1")}"
+  binary_run _deliver-prompt "$1" "$2" "${target}" "${4:-}" "${DELIVER_LINE:-}" "${SETTLE_READS}" "${BRIEF_RETRIES}" "${START_BACKOFF}" || exit 1
 }
 
-# count_word <n> — once or twice.
-count_word() { if [[ "$1" -eq 1 ]]; then echo once; else echo twice; fi; }
-
-# sent_note <sent> <unread> — what deliver_prompt knows went out: the prompts herdr sent, and those
-# whose reply could not be read (sent or not, no one knows).
-sent_note() {
-  if [[ "$1" -gt 0 && "$2" -gt 0 ]]; then echo "herdr sent it the brief once, and its reply to the other try could not be read"
-  elif [[ "$1" -gt 0 ]]; then echo "herdr sent it the brief $(count_word "$1")"
-  elif [[ "$2" -gt 0 ]]; then echo "herdr's reply to the brief could not be read $(count_word "$2")"
-  else echo "herdr sent it nothing"; fi
-}
-
-# prompt_once <target> <prompt-file> — submit the prompt once, wait for it to be taken up, and print
-# what came of it: working or blocked; herdr's code when it refused before sending anything
-# (agent_blocked, agent_not_found, pane_not_found, or server_unavailable: no herdr to send it); sent,
-# for any other error (timeout, agent_prompt_stalled, agent_prompt_failed or a code a newer herdr adds:
-# herdr may have sent it) or a reply with no status; unread, when herdr failed with no error it could
-# read (it may be down: whether it sent anything is unknown).
-# The binary's _prompt-once entry (cmd/swarm/prompt_reads.go, internal/prompt's Once) sends it and
-# reads herdr's reply: its last JSON line, so a line herdr adds (warning:, server_binary_stale:) is
-# skipped. herdr is killed a margin past PROMPT_TIMEOUT_MS, so its own timeout ends it first.
-prompt_once() {
-  binary_run _prompt-once "$1" "$2" "${PROMPT_TIMEOUT_MS}"
-}
-
-# agent_info <target> — "<status> <completion_seq>" from herdr agent get, either one - when herdr gives
-# none (so read keeps them apart). herdr 0.9.5 gives completion_seq only to a done agent, equal to its
-# state_change_seq when the turn completed; any other status has no such key. The binary's _agent-info
-# entry (cmd/swarm/prompt_reads.go, internal/prompt's Info) reads it.
-agent_info() {
-  binary_run _agent-info "$1"
-}
-
-# SETTLE_READS: how many times prompt_settle reads an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
+# SETTLE_READS: how many times deliver_prompt and prompt_settle read an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
 # as a prompt has to be taken up, so a slow starter still idle after herdr's 5 s is not sent it again.
 # DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, as start_agent and rung_late
 # hold a SETTLE_READS of their own.
@@ -986,9 +900,9 @@ DEFAULT_SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 
 SETTLE_READS="${DEFAULT_SETTLE_READS}"
 
 # prompt_settle <target> <status-before> <completion-before> [<name> <mark> <line> [logonly]] — after a prompt
-# that went out (or may have) with no status in herdr's reply, read the agent (agent_info) until it
-# shows it took it, and print what came of it, against agent_info's read before the prompt (a status
-# of - or unknown there is no baseline). taken: working, blocked, a completion_seq that was not there
+# that went out (or may have) with no status in herdr's reply, read the agent (herdr agent get) until it
+# shows it took it, and print what came of it, against herdr's read before the prompt (a status
+# of - or unknown there is no baseline). rung_late calls it; deliver_prompt's binary settles as it does. taken: working, blocked, a completion_seq that was not there
 # before (a turn finished since), or, given <name>, its Claude session showing it took the prompt
 # (session_took past <mark>, for <line>; with logonly, its log alone), so a turn herdr's screen misses
 # or reads as unclear, or a short one between two reads, counts. "again <status>": no turn ran: idle before and on the last read with no
@@ -997,14 +911,6 @@ SETTLE_READS="${DEFAULT_SETTLE_READS}"
 # (cmd/swarm/prompt_reads.go, internal/prompt's Settle) reads, each read after a scaled 5 s nap.
 prompt_settle() {
   binary_run _prompt-settle "$1" "$2" "$3" "${SETTLE_READS}" "${@:4}"
-}
-
-# session_mark <name> — the byte size of <name>'s own Claude session log (its agents.tsv session id,
-# report.SessionLog's main log), 0 when it has none yet, for session_took to read past. The binary's
-# _session-mark entry (cmd/swarm/session_took.go) reads it; it fails, printing nothing on stdout, when
-# it finds a log it cannot stat, or when there is no binary (binary_run's die line, on stderr).
-session_mark() {
-  binary_run _session-mark "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"
 }
 
 # session_took <name> <mark> <line> [logonly] — succeed when <name>'s Claude session shows it took a

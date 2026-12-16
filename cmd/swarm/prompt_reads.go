@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
@@ -13,10 +11,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 )
 
-// The argument counts of _prompt-once and _agent-info, and the least and most of _prompt-settle:
-// <target> <status> <completion> <reads>, then [<name> <mark> <line> [<logonly>]].
+// The least and most arguments of _prompt-settle: <target> <status> <completion> <reads>, then
+// [<name> <mark> <line> [<logonly>]].
 const (
-	promptReadsOnceArgs    = 3
 	promptReadsSettleLeast = 4
 	promptReadsSettleMost  = 8
 )
@@ -31,8 +28,9 @@ type promptReadsDeps struct {
 }
 
 func init() {
-	// bash's prompt_once, prompt_settle and agent_info (bin/lib/agents.sh) run them in place of their
-	// own herdr calls and Python; deliver_prompt still calls those three.
+	// bash's prompt_settle (bin/lib/agents.sh), which rung_late calls, runs _prompt-settle in place of
+	// its own herdr calls and Python. _agent-info has no bash caller left: deliver_prompt's binary
+	// (deliver_prompt.go) reads herdr itself.
 	real := func(run func(*call, promptReadsDeps) int) func(*call) int {
 		return func(c *call) int {
 			signalsKeepBackground()
@@ -42,33 +40,8 @@ func init() {
 			}})
 		}
 	}
-	register("_prompt-once", entry{needsFrame: true, run: real(promptReadsOnce)})
 	register("_prompt-settle", entry{needsFrame: true, run: real(promptReadsSettle)})
 	register("_agent-info", entry{needsFrame: true, run: real(promptReadsInfo)})
-}
-
-// promptReadsOnce is the _prompt-once entry, which bash's prompt_once runs as `binary_run _prompt-once
-// <target> <prompt-file> <timeout-ms>`. It sends <target> the file's text, its trailing newlines
-// dropped as $(cat) drops them, through herdr agent prompt --wait --until working --until blocked
-// --timeout <timeout-ms>, prints prompt.Once's verdict on herdr's reply and exits 0. A file it cannot
-// read ends it with exit 1 and one line, sending nothing. Other arguments exit exitUsage with one line.
-func promptReadsOnce(c *call, d promptReadsDeps) int {
-	if len(c.args) != promptReadsOnceArgs {
-		return c.die(exitUsage, "_prompt-once takes <target> <prompt-file> <timeout-ms>, and was given "+
-			strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	ms, err := strconv.Atoi(c.args[2])
-	if err != nil || ms <= 0 {
-		return c.die(exitUsage, "_prompt-once: the timeout "+c.args[2]+" is not a whole number of ms over 0")
-	}
-	data, err := c.store.ReadFile(c.args[1])
-	if err != nil {
-		return c.die(1, "_prompt-once: reading the prompt: "+err.Error())
-	}
-	// bash's $(cat) drops a NUL with a warning, and herdr's argv could not hold one.
-	text := strings.TrimRight(strings.ReplaceAll(string(data), "\x00", ""), "\n")
-	_, _ = fmt.Fprintln(c.stdout, prompt.Once(d.agents.AgentPrompt(c.args[0], text, time.Duration(ms)*time.Millisecond)))
-	return 0
 }
 
 // promptReadsSettle is the _prompt-settle entry, which bash's prompt_settle runs as `binary_run
@@ -106,7 +79,7 @@ func promptReadsSettle(c *call, d promptReadsDeps) int {
 	return 0
 }
 
-// promptReadsInfo is the _agent-info entry, which bash's agent_info runs as `binary_run _agent-info
+// promptReadsInfo is the _agent-info entry, which bash's agent_info ran as `binary_run _agent-info
 // <target>`. It prints "<status> <completion_seq>" from herdr agent get (prompt.Info), either one -
 // when herdr gives none, and exits 0. Other arguments exit exitUsage with one line.
 func promptReadsInfo(c *call, d promptReadsDeps) int {
