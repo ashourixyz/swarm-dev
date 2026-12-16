@@ -161,7 +161,7 @@ fx_release_parent_unread_gh() { rc_project; rm "${FX}/commit.${M}"; }
 
 # The queue read fails, with a body on stdout and an error on stderr: the refusal names the last line.
 fx_release_queue_read_fails() {
-  rc_queue; echo '{"data":' > "${FX}/entries"; echo "gh: HTTP 502" > "${FX}/entries.err"; echo 1 > "${FX}/entries.rc"
+  rc_queue; echo '{"data":' > "${FX}/entries"; echo "gh: HTTP 502" > "${FX}/entries.err"; echo 1 > "${FX}/entries.rc" # vacuous-test: ok, a body cut short on purpose
 }
 # gh exits 0 with a warning on stderr beside the JSON: the merged text is not JSON.
 fx_release_queue_warning() { rc_queue; echo "warning: gh is out of date" > "${FX}/entries.err"; }
