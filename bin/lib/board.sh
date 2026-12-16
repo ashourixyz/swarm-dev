@@ -725,24 +725,6 @@ note_group() { binary_run _next-form note-group "$1" "${2:-}"; }
 # plan-epic step; next's idle epic lines read them all.
 plannable_epics() { binary_run _next-form plannable-epics; }
 
-# plan_unasked [--declined] <epic> — swarm.sh plan-unasked: the lead records, before it starts the
-# /plan-epic next offered unasked, that the later epic has had its plan (unasked_plan: <date>, in board
-# state), so next offers it no more and the gate says what to do with it; with --declined, that the
-# user declined it (unasked_plan: declined <date>), which the gate says instead.
-plan_unasked() {
-  local v="" e="" a f usage="swarm.sh plan-unasked [--declined] <epic>"
-  for a in "$@"; do
-    case "${a}" in
-      --declined) v="declined " ;;
-      *) [[ -z "${e}" ]] || die "plan-unasked: one epic only: ${usage}"; e="${a}" ;;
-    esac
-  done
-  f="${BOARD}/epics/${e}.md"
-  [[ "${e}" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || die "plan-unasked: no epic ${f}: ${usage}"
-  [[ "$(fm "${f}" status)" == later ]] || die "plan-unasked: ${e} is not a later epic"
-  set_fm "${f}" unasked_plan "${v}$(date +%F)"
-  echo "plan-unasked: ${e}, ${v:-planned unasked }on $(date +%F)"
-}
 
 
 # board_excludes — the :(exclude) pathspecs, one a line, that leave the board's files out of a git
