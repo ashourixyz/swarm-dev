@@ -1,0 +1,7 @@
+  the rest of a reply that scrolled up
+⏺ API Error (claude-opus-5-5): 529 overloaded
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

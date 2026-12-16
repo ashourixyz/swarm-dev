@@ -1,7 +1,7 @@
 // Package screen reads what an agent's pane shows: Claude Code's usage-limit dialog, its input box, a
 // brief pasted into the box and left unsent, and what a stuck pane is stuck on. It ports bin/lib/panes.py's
-// usage_limit, box_borders, input_box, unsent_brief, turn_lines and stuck_kind, as pure rules over the
-// pane's text.
+// usage_limit, box_borders, input_box, unsent_brief, turn_lines and stuck_kind, and (stop.go)
+// bin/lib/agents.sh's pane_stop, stop_id and pane_sum, as pure rules over the pane's text.
 //
 // Each pattern reads text as Python's re does on a str: \s is Python's whitespace (pySpace below), \d
 // any Unicode decimal digit, and re.match anchors at the start of the line. A screen splits into lines

@@ -1,0 +1,8 @@
+❯ Run the tests.
+⏺ Running the tests.
+⏺ API Error (claude-opus-5-5): 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
