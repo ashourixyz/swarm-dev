@@ -25,9 +25,9 @@ func init() {
 // <tab> <cwd> [name]: nextpane.NextPane's pane on stdout, and exit 0. The lead's start
 // (nextpane.LeadStarts) and HERDR_WORKSPACE_ID come from the environment, as bash read them. With no
 // pane it dies with 1 and the reason, as next_pane's die did. Started from a background job (SIGINT
-// ignored), it ignores SIGQUIT too (signalsQuitLikeInt), so its herdr runs as bash's did. Wrong arguments die with exitUsage.
+// ignored), it ignores SIGQUIT too (signalsJobQuit), so its herdr runs as bash's did. Wrong arguments die with exitUsage.
 func nextPaneRun(c *call, h herdr.Runner, repo iface.Repo) int {
-	signalsQuitLikeInt()
+	signalsJobQuit()
 	if len(c.args) != 8 && len(c.args) != 9 {
 		return c.die(exitUsage, fmt.Sprintf("%s, and was given %d arguments", nextPaneUsage, len(c.args)))
 	}
