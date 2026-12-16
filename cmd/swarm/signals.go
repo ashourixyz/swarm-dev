@@ -25,6 +25,7 @@ import (
 //
 // And signalsJobQuit, which _clean-env (clean_env.go) runs, so the herdr it starts in a background job
 // holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
+// _next-pane (next_pane.go) runs it too, for the herdr next_pane starts.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 //
@@ -165,6 +166,8 @@ func signalsIgnorePipe() {
 // ignored, as it did when bash's clean_env started it. ponytail: SIGINT stands in for SIGQUIT, which
 // Go gives no way to read once its handler is in; a caller whose trap ignores SIGINT alone gets
 // SIGQUIT ignored too, and none of clean_env's callers does.
+// _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
+// callers ignores SIGINT alone either.
 func signalsJobQuit() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)

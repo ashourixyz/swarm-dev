@@ -31,7 +31,7 @@ const (
 )
 
 // swarmsSep is bash's WORKSPACE_SEP (bin/lib/build.sh), between a project's label and the rest of a
-// workspace label, and swarmsRecord its LEAD_AGENTS_RECORD (bin/lib/agents.sh), the file under a
+// workspace label, and swarmsRecord internal/nextpane's record (bash's LEAD_AGENTS_RECORD), the file under a
 // project's .swarm/lead that names the lead agents' workspace.
 const (
 	swarmsSep    = " · "

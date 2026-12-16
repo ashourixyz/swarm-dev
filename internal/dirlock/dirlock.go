@@ -1,8 +1,8 @@
 // Package dirlock is the perl-mkdir lock (docs/port/locks.tsv): a folder made with one mkdir(2), so of
 // two takers at once exactly one makes it, and removed to let go. Nothing is written inside it. bash
 // takes it with `perl -e 'mkdir shift or exit 1'` every 0.1 s until its wait runs out, and may clear one
-// a killed holder left: lead_agents_lock and note_lock (bin/lib/agents.sh) remove a lock older than a
-// minute with `find <lock> -maxdepth 0 -mmin +1 -exec rmdir {} \;` before the next try. This is the
+// a killed holder left: note_lock (bin/lib/agents.sh), and lead_agents_lock before internal/nextpane took
+// it over, remove a lock older than a minute with `find <lock> -maxdepth 0 -mmin +1 -exec rmdir {} \;` before the next try. This is the
 // one Go copy of that protocol. Its waits and its clock come from the caller, as internal/clock's.
 // Unlike bash's find, the Go removes a stale lock under a folder of its own (StaleSuffix), so two Go
 // takers never both hold the lock; a bash taker of the same lock still clears it without one.

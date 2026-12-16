@@ -14,8 +14,7 @@
 #lock	protocol	stale	file	function	expr	n
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	agent_stalled	sign_held "$1" "${slug}" "${own}"	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	herdr_wait	pane_check "${name}" "${target}"	1
-.swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	lead_agents_lock	"$1.lock"	1
-.swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	lead_agents_workspace	lead_agents_lock "${rec}"	1
+.swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 20 s	internal/nextpane/lead_agents.go	agentsWorkspace	dirlock.Take(dirlock.Deps{Store: d.Store, Now: d.Now, Sleep: d.Sleep}, dirlock.Lock{Path: lock, Wait: lockWait, StaleAfter: lockStale})	1
 <caller's path>.lock	perl-mkdir	older than a minute (find -mmin +1): removed; the take fails after 5 s	bin/lib/agents.sh	note_lock	"$1.lock"	1
 .swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake	note_wake_later "$1" "$2"	1
 .swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake_later	"${later}"	1

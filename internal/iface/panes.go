@@ -2,10 +2,10 @@ package iface
 
 import "time"
 
-// Panes opens, names and closes herdr's tabs and panes, as next_pane and lead_agents_workspace do in
-// bin/lib/agents.sh. It sits in its own file, so AgentRunner in iface.go is unchanged until a start
+// Panes opens, names and closes herdr's tabs and panes, as internal/nextpane does for bash's next_pane
+// (bin/lib/agents.sh). It sits in its own file, so AgentRunner in iface.go is unchanged until a start
 // story embeds it. herdr.Runner is its one implementation (internal/adapter/herdr). Each method but
-// PaneClose kills herdr once a short fixed bound passes (bash's LEAD_AGENTS_HERDR_WAIT, 5 s).
+// PaneClose kills herdr once a short fixed bound passes (internal/nextpane's herdrWait, 5 s, once bash's LEAD_AGENTS_HERDR_WAIT).
 type Panes interface {
 	// TabCreate runs herdr tab create --workspace workspace --cwd cwd --label label --no-focus and
 	// gives the new tab's root pane, read from its stdout's result.root_pane.pane_id, or "" when that

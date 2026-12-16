@@ -2733,9 +2733,12 @@ EOF
 
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "
+# LEAD_AGENTS_LABEL: the label after `<project> · ` of the workspace the lead's own agents open in (next_pane),
+# a name conduct refuses for an epic; internal/nextpane's Label holds it for the binary.
+LEAD_AGENTS_LABEL="lead-agents"
 
 # WORKSPACE_WAIT: seconds each herdr call of herdr_workspaces, project_label and epic_workspace may take.
-# A caller that bounds its herdr calls tighter sets it for its own (next_pane, lead_rename).
+# A caller that bounds its herdr calls tighter sets it for its own (lead_rename).
 WORKSPACE_WAIT=30
 
 # herdr_workspaces — herdr's workspaces, one "<id>\t<label>\t<cwd>\t<others>" line each. A workspace has no cwd
@@ -2851,7 +2854,7 @@ start_conductor() {
     [[ -f "${epic_file}" ]] || die "no epic ${epic_file}"
     label="$(fm_list "${epic_file}" parent)"; label="${label:-${epic}}"
     [[ "${label}" =~ ^[a-z0-9-]+$ ]] || die "${epic}: bad parent '${label}'"
-    # Its workspace would be the lead's own agents' (next_pane's lead_agents_workspace).
+    # Its workspace would be the lead's own agents' (internal/nextpane's, which next_pane opens a lead start in).
     [[ "${label}" != "${LEAD_AGENTS_LABEL}" ]] \
       || die "conduct: ${epic} would take the lead's agents' workspace, <project>${WORKSPACE_SEP}${LEAD_AGENTS_LABEL}; rename the epic, or its parent:"
   fi

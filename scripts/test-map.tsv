@@ -571,6 +571,12 @@ internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/
 # nopy_test.sh runs fx_workspaces_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go internal/adapter/herdr/workspaces*.go	tests/workspace_labels_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/swarms_test.sh tests/herdr_big_lists_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# next_pane's _next-pane entry (internal/nextpane, with its lead-agents workspace and the dirlock it takes):
+# workspace_labels_test.sh drives the lead-agents workspace through swarm.sh agent and _pane, epic_layout_test.sh
+# the tab layout, agent_start_retry_test.sh a start's fresh pane, swarms_test.sh reads the lead-agents record,
+# events_test.sh holds _pane read-only, and nopy_test.sh runs fx_next_pane_body with python3, awk, sed and
+# perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/nextpane/** cmd/swarm/next_pane*.go	tests/workspace_labels_test.sh tests/epic_layout_test.sh tests/agent_start_retry_test.sh tests/swarms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # load_hold's _load-hold entry (internal/loadhold): backlog_test.sh runs story --strict through it with
 # uptime and getconf stubbed, wait_lead_drive_test.sh runs the drive's load check through it, and
 # events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor, since a path takes this
@@ -635,9 +641,9 @@ internal/outcomes/**	tests/outcomes_test.sh tests/flow_test.sh tests/dataset_tes
 # herdr's socket, and wait_stall_test.sh holds the wait's exit lines. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_test.sh tests/wait_stall_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/dirlock, the perl-mkdir lock in Go, has no caller yet: CI's go-checks job runs its Go tests, and
-# port_locks_test.sh holds its take site's row. A story that wires a caller adds that caller's tests here.
-internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/dirlock, the perl-mkdir lock in Go: CI's go-checks job runs its Go tests, internal/nextpane takes it for the
+# lead-agents workspace, which workspace_labels_test.sh drives, and port_locks_test.sh holds its take site's row.
+internal/dirlock/**	tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/ghrate, the rules for GitHub's rate budgets in Go (budget.go's Read and Check, ghrate.go's port of
 # merge.sh's rate_ functions), has no caller yet: CI's go-checks job runs its Go tests, over a stub gh and
 # testdata the bash recorded. A story that wires a caller adds that caller's tests here.
