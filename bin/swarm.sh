@@ -852,7 +852,6 @@ dispatch() {
     finish) finish_item "${1:?slug}" ;;
     reset)  reset_story "${1:-}" "${*:2}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
-    dialog) dialog_answered "${1:-}" "${2:-}" ;;
     plan-unasked) plan_unasked "$@" ;;
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
