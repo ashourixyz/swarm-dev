@@ -406,7 +406,7 @@ load_settings
 # Keys an older swarm-dev read: a config that sets one still loads, with a warning, whatever its value.
 REMOVED_KEYS="pr_per finished review_bot keep_panes"
 
-# A finding kind, as log-finding takes it (record_finding) and demote_kinds lists them: short kebab-case.
+# A finding kind, as log-finding takes it (internal/logfinding, through the frame) and demote_kinds lists them: short kebab-case.
 FINDING_KIND_RE='^[a-z0-9]+(-[a-z0-9]+)*$'
 FINDING_KIND_MAX=32
 
@@ -732,8 +732,6 @@ dispatch() {
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     handover) handover_report "$@" ;;
-    log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
-            record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
@@ -1413,8 +1411,8 @@ main() {
   case "${EV_CMD}" in
     agent) [[ -z "${3:-}" ]] || EV_TARGET="$(agent_name "$3")" ;;
     # A decline is logged as log-finding:declined (a filed one as log-finding:filed), so its target stays <kind> <pr>, as for a fix; the
-    # flags are skipped as dispatch skips them (finding_flags).
-    log-finding) finding_flags "${@:2}"
+    # flags are skipped as the binary's log-finding skips them (its _finding-flags prints the outcome and the words they took).
+    log-finding) read -r FINDING_OUTCOME FINDING_SKIP <<< "$(binary_run _finding-flags "${@:2}")"
                  [[ "${FINDING_OUTCOME}" == fixed ]] || EV_CMD="log-finding:${FINDING_OUTCOME}"
                  EV_TARGET="${*:$((FINDING_SKIP + 2)):2}" ;;
     reconcile|unblock) EV_TARGET=+ ;;

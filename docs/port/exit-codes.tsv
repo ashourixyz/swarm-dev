@@ -239,8 +239,8 @@ intervene	0	the intervention was logged as an incident	cmd/swarm/intervene.go:in
 intervene	1	unknown kind or cause, empty line, or events log unwritable	cmd/swarm/intervene.go:interveneRun	tests/intervene_test.sh
 lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
 lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
-log-finding	0	the finding was appended to findings.tsv	bin/swarm.sh:main	tests/log_finding_test.sh
-log-finding	1	bad flag, reason, round, reviewer, kind or PR; says which	bin/lib/reports.sh:record_finding	none
+log-finding	0	the finding was appended to findings.tsv	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
+log-finding	1	bad flag, reason, round, reviewer, kind or PR, says which; or findings.tsv unwritable	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
 merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	bin/swarm.sh:main	tests/merge_note_test.sh
 merge	1	merged, but reconcile failed, base CI was not green, or the queue merged another head	bin/lib/merge.sh:merge_pr	tests/merge_note_test.sh
 next	0	the next step was printed	cmd/swarm/next.go:nextCmd	tests/next_test.sh
