@@ -281,12 +281,13 @@ plugin_version() {
 # fetches this version's binary or builds it from source; then, when a newer one is published, a warning
 # and how to update. Neither failure is an error, so /swarm-dev:swarm still runs: when binary_ensure
 # fails, what it printed stays on stderr (one `binary: ` line, then Go's error after a failed build) and
-# version goes on, and a failed lookup (offline) prints nothing.
+# version stops there, exit 0, with no newer-version lookup (no curl, no python3), as the Go port runs
+# from the binary; a failed lookup (offline) prints nothing.
 show_version() {
   local have latest
   have="$(plugin_version < "${SWARM_HOME}/.claude-plugin/plugin.json")"
   echo "swarm-dev ${have}"
-  binary_ensure "${SWARM_HOME}" || true
+  binary_ensure "${SWARM_HOME}" || return 0
   latest="$(curl -fsSL --max-time 5 "${LATEST_URL}" 2>/dev/null | plugin_version 2>/dev/null)" || return 0
   python3 -c "import sys; v=lambda s: tuple(int(x) for x in s.split('.')); sys.exit(v(sys.argv[2]) <= v(sys.argv[1]))" \
     "${have}" "${latest}" || return 0
@@ -333,8 +334,9 @@ print(p)' "$1" "$2" 2>/dev/null)" && { printf '%s\n' "${out}"; return 0; }
 # Code loads next (installed_path) once: its swarm.sh version
 # fetches or builds that copy's binary, within UPDATE_WAIT seconds, its output shown. When that copy cannot
 # be found, or its run fails or passes the bound, one line says why and that swarm.sh version after the
-# restart fetches it; update still exits 0. This copy fetches nothing for itself. Claude Code loads the new
-# version on its next start.
+# restart fetches it; update still exits 0. The update arm has fetched this copy's binary before it runs
+# (binary_ensure); update_plugin fetches nothing for this copy. Claude Code loads the new version on its
+# next start.
 update_plugin() {
   local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" path why="" rc=0
   plugin_installed || { echo "warning: the plugin was not updated: ${PLUGIN_WHY}"; return 0; }
@@ -357,15 +359,23 @@ update_plugin() {
   echo "Restart Claude Code to load the new version."
 }
 
-# The binary's lib comes first: binary_ensure, below and in show_version, runs before a project is looked
-# for. It starts no process when sourced, so update pays nothing for it.
+# The binary's lib comes first: binary_ensure, below, in the update arm and in show_version, runs before a
+# project is looked for. It starts no process when sourced.
 # shellcheck source=bin/lib/binary.sh
 source "${SWARM_HOME}/bin/lib/binary.sh"
 
-# Neither needs a project: they run before one is looked for.
+# Neither needs a project: they run before one is looked for. update needs this copy's binary, as every
+# other call does: with none, after binary_ensure's line, it names the two claude commands to run, runs
+# neither and exits 0. binary_ensure runs in a subshell, so the SWARMDEV_BIN it exports never reaches the
+# new copy's swarm.sh version, which must fetch that copy's own binary.
 case "${1:-}" in
   version) show_version; exit ;;
-  update)  update_plugin; exit ;;
+  update)
+    (binary_ensure "${SWARM_HOME}") || {
+      echo "warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update ${MARKETPLACE}, then claude plugin update ${PLUGIN}"
+      exit 0
+    }
+    update_plugin; exit ;;
 esac
 
 # Every other call, inside a project or not, first makes sure an installed copy has its checked binary
