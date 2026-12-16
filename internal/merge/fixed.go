@@ -127,7 +127,7 @@ func (h hostCalls) fixed(ctx context.Context, c fixedCall) (string, error) {
 }
 
 // fixedBack is fixed's walk: from c.sha back by first parent over each commit whose every file is on
-// the board's paths (onBoard), at most fixedWalk commits. It gives the first commit that is not
+// the board's paths (OnBoard), at most fixedWalk commits. It gives the first commit that is not
 // board-only, or with no board paths the head, or a why: a board-only commit whose first parent is
 // not a full sha, or fixedWalk board-only commits in a row.
 func (h hostCalls) fixedBack(ctx context.Context, c fixedCall) (sha, why string, err error) {
@@ -210,13 +210,13 @@ func fixedBoardOnly(files []any, board []string) (bool, error) {
 	return true, nil
 }
 
-// fixedOnBoard is on_board on a filename f, which onBoard reads when it is a string. Any other f is
+// fixedOnBoard is on_board on a filename f, which OnBoard reads when it is a string. Any other f is
 // what json.loads gave, and on_board's entries meet it in order: a folder's startswith fails on it, a
 // file's == is false, and a glob's len() fails on any f but a list or an object, whose startswith then
 // fails once it is long enough.
 func fixedOnBoard(f any, board []string) (bool, error) {
 	if s, ok := f.(string); ok {
-		return onBoard(s, board), nil
+		return OnBoard(s, board), nil
 	}
 	noStart := fmt.Errorf("'%s' object has no attribute 'startswith'", pyTypeName(f))
 	for _, b := range board {
