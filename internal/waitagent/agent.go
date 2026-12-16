@@ -173,7 +173,7 @@ func Agent(d AgentDeps, name string, timeout int64, stall bool) int {
 	w.target = target
 	if stall {
 		if line, held := d.Claim(name); held {
-			fmt.Fprintln(d.Out, line)
+			w.say(line)
 			return AgentHeld
 		}
 		w.story = d.StoryOf(name)
@@ -188,7 +188,7 @@ func (w *agentWait) loop() int {
 		t0 := d.NowMs()
 		status, rc := d.Settle(w.settleArgs())
 		if strings.HasPrefix(status, agentPushed) {
-			fmt.Fprintln(d.Out, status)
+			w.say(status)
 			return 0
 		}
 		if w.stall && rc == 0 && agentSettled.MatchString(status) {
@@ -197,25 +197,25 @@ func (w *agentWait) loop() int {
 			}
 		}
 		if strings.HasPrefix(status, stall.WaitEndsPrefix) {
-			fmt.Fprintln(d.Out, status)
+			w.say(status)
 			return AgentEnded
 		}
 		if strings.HasPrefix(status, agentStalledLine) {
 			return w.stalled(status)
 		}
 		if strings.HasPrefix(status, agentStuckLine) {
-			fmt.Fprintln(d.Out, status)
+			w.say(status)
 			return AgentStuck
 		}
 		if rc != 0 {
 			w.timedOut(status, t0)
-			fmt.Fprintln(d.Out, status)
+			w.say(status)
 			return rc
 		}
 		if code, done, again := w.pass(status); done {
 			return code
 		} else if !again {
-			fmt.Fprintln(d.Out, status)
+			w.say(status)
 			return 0
 		}
 	}
@@ -229,9 +229,9 @@ func (w *agentWait) pass(status string) (code int, done, again bool) {
 	}
 	w.limited, w.answered = false, false
 	if (status == agentIdle || status == agentAPIError || strings.HasPrefix(status, agentModelError)) && w.d.LoginExpired(w.name) {
-		fmt.Fprintf(w.d.Err, "swarm: %s: its login expired (Login expired · Please run /login); only your /login clears it\n", w.name)
+		w.warn("swarm: %s: its login expired (Login expired · Please run /login); only your /login clears it\n", w.name)
 		w.d.LoginIncident(w.name)
-		fmt.Fprintln(w.d.Out, agentAuth)
+		w.say(agentAuth)
 		return 0, true, false
 	}
 	kind, line := "", ""
@@ -242,7 +242,7 @@ func (w *agentWait) pass(status string) (code int, done, again bool) {
 		kind, line = agentKindModel, strings.TrimPrefix(strings.TrimPrefix(status, agentModelError), " ")
 	}
 	if kind == agentKindModel {
-		fmt.Fprintln(w.d.Out, w.d.ModelStuck(line))
+		w.say(w.d.ModelStuck(line))
 		return AgentStuck, true, false
 	}
 	if status == agentAPIError || kind == agentKindAPI {
@@ -281,14 +281,14 @@ func (w *agentWait) stalled(status string) int {
 		out = "stepping up: " + story + ": another step-up or a restart of it is running; wait on its builder again"
 	}
 	if rc != 0 && rc != agentStepUpPartway && rc != agentStepUpBusy {
-		fmt.Fprintln(d.Out, status)
+		w.say(status)
 		return AgentStalled
 	}
-	fmt.Fprintln(d.Out, out)
+	w.say(out)
 	if rc != agentStepUpBusy && strings.HasPrefix(hung, agentHungPID) {
-		fmt.Fprintln(d.Out, hung+"; read before the step-up closed its pane, so the PID may be gone: check it with ps first")
+		w.say(hung + "; read before the step-up closed its pane, so the PID may be gone: check it with ps first")
 	} else {
-		fmt.Fprintln(d.Out, hung)
+		w.say(hung)
 	}
 	if rc == agentStepUpPartway {
 		return 1
@@ -344,17 +344,17 @@ func (w *agentWait) limitWait(lim string) (int, bool, bool) {
 		if d.SendKeys(w.target, strings.TrimPrefix(lim, agentDialog+" ")) {
 			w.answered = true
 		} else {
-			fmt.Fprintf(d.Err, "swarm: %s: could not answer its usage-limit dialog; trying again\n", w.name)
+			w.warn("swarm: %s: could not answer its usage-limit dialog; trying again\n", w.name)
 		}
 	}
 	if !w.limited {
 		d.UsageEvent(w.name)
-		fmt.Fprintf(d.Err, "swarm: %s: on the usage limit; it continues by itself once the limit resets\n", w.name)
+		w.warn("swarm: %s: on the usage limit; it continues by itself once the limit resets\n", w.name)
 	}
 	w.limited = true
 	left := w.deadline - d.NowMs()
 	if left <= 0 {
-		fmt.Fprintln(d.Out, agentUsageLimit)
+		w.say(agentUsageLimit)
 		return 1, true, false
 	}
 	d.Sleep(min(left, d.StallPollMs))
@@ -367,18 +367,18 @@ func (w *agentWait) resume() (int, bool, bool) {
 	d := w.d
 	sum := d.PaneSum(w.target)
 	if w.resumed != "" && sum == w.resumed {
-		fmt.Fprintln(d.Out, agentStuckAPI)
+		w.say(agentStuckAPI)
 		return AgentStuck, true, false
 	}
 	w.resumed = d.PaneSum(w.target)
 	if (d.Goal != agentGoalOff && d.IsBuilder(w.name)) || w.resumes >= AgentAPIResumes || !d.Deliver(w.name, w.target, AgentResumeMsg) {
-		fmt.Fprintln(d.Out, agentStuckAPI)
+		w.say(agentStuckAPI)
 		return AgentStuck, true, false
 	}
 	w.resumes++
 	w.wake = true
 	d.Event("resume", w.name)
-	fmt.Fprintf(d.Err, "swarm: %s: its turn stopped on an API error; told it to carry on (%d/%d)\n", w.name, w.resumes, AgentAPIResumes)
+	w.warn("swarm: %s: its turn stopped on an API error; told it to carry on (%d/%d)\n", w.name, w.resumes, AgentAPIResumes)
 	return 0, false, true
 }
 
@@ -398,12 +398,18 @@ func (w *agentWait) nudge(status string) bool {
 	}
 	msg := "From swarm: " + reason + ". Carry on from where you stopped and finish the story, or say what blocks you."
 	if !d.Prompt(w.target, msg) {
-		fmt.Fprintf(d.Err, "swarm: %s: %s, but the nudge could not be delivered; returning %s\n", w.name, reason, status)
+		w.warn("swarm: %s: %s, but the nudge could not be delivered; returning %s\n", w.name, reason, status)
 		return false
 	}
 	w.nudges++
 	w.wake = true
 	d.Event("nudge", w.name)
-	fmt.Fprintf(d.Err, "swarm: %s: %s; told it to carry on (%d/%d)\n", w.name, reason, w.nudges, AgentIdleNudges)
+	w.warn("swarm: %s: %s; told it to carry on (%d/%d)\n", w.name, reason, w.nudges, AgentIdleNudges)
 	return true
 }
+
+// say prints a line on stdout, as bash's echo; a failed write is no reason to stop the wait.
+func (w *agentWait) say(line string) { _, _ = fmt.Fprintln(w.d.Out, line) }
+
+// warn prints a line on stderr, as bash's echo >&2.
+func (w *agentWait) warn(format string, a ...any) { _, _ = fmt.Fprintf(w.d.Err, format, a...) }
