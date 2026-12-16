@@ -1204,12 +1204,8 @@ base_ci() {
 # base into <slug>'s PR, or any story's PR when <slug> is empty (dropped_lines) (merge_base_update's
 # `merge <slug> base-merged <sha> from <head>`; `base-merged <sha>` alone before it named the head):
 # merge waits for its CI and merges it itself, and its only new content is the base's, so it is no new
-# work for a review. It reads the outcome without its key=value tail (EVENT_OUTCOME_AWK).
-base_merged() {
-  awk -F'\t' -v t="$1" -v o="base-merged $2" "${EVENT_OUTCOME_AWK}"'
-    $2 == "merge" && (t == "" || $3 == t) { oc = outcome($5); if (oc == o || index(oc, o " from ") == 1) { f = 1; exit } }
-    END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
+# work for a review. The binary's _base-merged (cmd/swarm/red_scan.go, internal/eventreads' BaseMerged).
+base_merged() { binary_run _base-merged "$1" "$2"; }
 
 # base_merged_from <slug> <sha> — the head events.tsv records <sha> as made from by merging the base
 # into <slug>'s PR (`base-merged <sha> from <head>`, read without its key=value tail), or nothing.
@@ -3715,7 +3711,7 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # then; still another head WAIT_PR_GRACE after the first read that found one ends it, naming both.
 # That read also takes the PR's mergeable state: CONFLICTING ends it at once (exit 2, naming the base),
 # and UNKNOWN on an open PR (GitHub still computing it) is read again every poll, beside the checks,
-# and its head branch: on red, before it exits 1, review_red_scan (run as _review-red-scan, a swarm.sh of
+# and its head branch: on red, before it exits 1, the binary's _review-red-scan (cmd/swarm/red_scan.go, a swarm.sh of
 # its own under the deadline's time left) counts the head toward the ladder's ci-red trigger when the
 # wait runs in that story's review pane.
 wait_pr() {
@@ -3839,7 +3835,7 @@ wait_pr() {
       1) echo "red: ${why}"
          # shellcheck disable=SC2034 # read by swarm.sh's EXIT trap
          WAIT_PR_RED=1
-         # The ladder's scan (review_red_scan), in a swarm.sh of its own under the deadline's time left, as
+         # The ladder's scan (_review-red-scan), in a swarm.sh of its own under the deadline's time left, as
          # every read here: a step-up it runs is killed with it at the deadline, and the lead's exit is
          # then step-up --resume, as for any step-up killed partway. Set first, so exit 1 stands whatever
          # the scan does.
@@ -4642,7 +4638,7 @@ queued_sent() {
 # lead, named with what it waits for. Each head is reported once, and each agent's wait once, until a
 # poll finds that agent no longer waiting (state in .swarm/state). With escalate_ladder set, a watch
 # with --epic or --backlog steps up a story of its own whose PR went red on STEP_UP_RED_HEADS heads of
-# its build (ci_red_scan); the lead's bare watch leaves that to the story's conductor.
+# its build (_ci-red-scan); the lead's bare watch leaves that to the story's conductor.
 # Each repo's poll reads by one GraphQL query (pr_poll_graphql open) while GitHub's GraphQL budget allows:
 # the open-PR list, each PR's mergeable state and its head's check run counts, which stand in for the
 # REST reads below, and for those alone; queued_line's and the ladder's reads stay as they are. A GraphQL
@@ -4658,7 +4654,7 @@ queued_sent() {
 # a new conflict.
 # Those reads, the mergeable one too, are conditional (WATCH_ETAG, bin/gh-shim/gh's SWARM_GH_ETAG): a
 # read GitHub finds unchanged since the last is its 304, which costs no rate limit, and gives the answer
-# a plain read would, so it is never stale. The ladder's reads (ci_red_scan) stay plain.
+# a plain read would, so it is never stale. The ladder's reads (_ci-red-scan) stay plain.
 # Their replies leave GitHub's REST budget in GH_RATE (SWARM_GH_RATE), and a GraphQL poll's reply its
 # GraphQL budget; each pause between polls reads the budget the poll spent, GraphQL's when every repo
 # read by GraphQL (rate_backoff): low, the poll is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long; nearly
@@ -4684,7 +4680,7 @@ watch_prs() {
   WATCH_SHARE="$(watch_share)"
   local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
   # homes: "<slug>=<owner/repo>" for each of these stories, its own repo (repo:, or the project), so a
-  # red head on another repo's story/<slug> PR is never this <slug>'s (ci_red_scan).
+  # red head on another repo's story/<slug> PR is never this <slug>'s (_ci-red-scan).
   local homes="" home h f
   if [[ -n "${CFG_escalate_ladder:-}" && -n "${heads}" ]]; then
     for h in ${heads#-}; do
@@ -4743,7 +4739,7 @@ watch_prs() {
         # the story's own repo: a step-up tried is said, and the watch returns. A head merge made by
         # merging the base in is not the builder's: merge handles its red, so it never counts.
         if [[ " ${homes} " == *" ${br#story/}=${repo} "* ]] && ! base_merged "${br#story/}" "${sha}" \
-          && ci_red_scan "${repo}" "${sha}" "${br#story/}"; then return 0; fi
+          && binary_run _ci-red-scan "${repo}" "${sha}" "${br#story/}"; then return 0; fi
         if grep -qx "done ${sha}" "${seen}"; then
           # Its finished checks are reported: once, a head left green with no review is queued.
           if ! grep -qx "queued ${sha:0:7}" "${seen}" && { [[ -n "${mergeable}" ]] || watch_mergeable; } && [[ "${mergeable}" == MERGEABLE ]]; then
@@ -4973,99 +4969,6 @@ watch_mergeable() {
   mergeable=UNKNOWN
   [[ -n "${warned}" ]] || echo "swarm: watch: gh cannot read ${repo} #${n}'s mergeable state; reading it as UNKNOWN this poll" >&2
   warned=1
-}
-
-# RED_HEADS: `<slug> <sha> <time> <seen|red|green|cancelled|refused>`: each PR head a scan saw (a
-# conductor's watch, or wait-pr from the story's review pane), ci_gate's verdict on it once it gave one
-# (cancelled: not green, with no check failed or timed out), and a step-up that closed nothing while it
-# was the PR's head. A seen line's time is the head's commit time (the committer date GitHub holds; the
-# scan's own time when that read fails), so the build it counts against is the one that pushed it,
-# however late a scan first sees it; the other lines carry the scan's time. Only appended to, one short
-# line at a time, so two scans at once lose none.
-RED_HEADS="${PROJECT_DIR}/.swarm/red-heads.tsv"
-
-# ci_red_scan <owner/repo> <head> <slug> — watch's and review_red_scan's, with escalate_ladder set: note <head> as seen, the first
-# time any scan sees it, at its commit time, then judge with ci_gate head every head committed in this
-# build (build_started) and not judged yet, the current one or one replaced since; red, green or cancelled
-# is final, and pending or a failed read is judged again next scan. A head committed before the
-# build is not this build's, however late it is first seen. With STEP_UP_RED_HEADS distinct red heads or more, <head> not green,
-# the story's builder open (a PR whose builder was closed is the lead's) and idle (one mid-turn is
-# tried again next poll), and no step-up refused on this head, step it up (ladder_step ci-red-<N>)
-# and succeed unless that closed nothing, which is noted (refused) so this head is not tried again;
-# else fail.
-# ponytail: ci_gate reads a head still running on each poll; skip it there if watch's gh calls matter.
-ci_red_scan() {
-  local since now h rc v n out at
-  since="$(build_started "$3")"; now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  mkdir -p "${RED_HEADS%/*}"; touch "${RED_HEADS}"
-  # A head is noted once, the first time any scan sees it, at its commit time: one committed before the
-  # build is never this build's, even when a review pane's wait-pr first sees it after a step-up. The
-  # scan's own time stands in when the read fails. mine: heads committed this build, judged: those with a verdict.
-  if ! awk -v s="$3" -v h="$2" '$1 == s && $2 == h { f = 1 } END { exit !f }' "${RED_HEADS}"; then
-    at="$(gh api "repos/$1/commits/$2" --jq .commit.committer.date 2>/dev/null)" || at=""
-    [[ "${at}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || at="${now}"
-    printf '%s %s %s seen\n' "$3" "$2" "${at}" >> "${RED_HEADS}"
-  fi
-  while read -r h; do
-    rc=0; out="$(ci_gate head "$1" "${h}" 2>/dev/null)" || rc=$?
-    # Red only for a check that failed or timed out: one cancelled (a newer push, cancel-in-progress)
-    # or otherwise not green failed nothing.
-    case "${rc}" in
-      0) v=green ;;
-      1) if grep -qE '\((failure|timed_out)\)' <<< "${out}"; then v=red; else v=cancelled; fi ;;
-      *) continue ;;
-    esac
-    printf '%s %s %s %s\n' "$3" "${h}" "${now}" "${v}" >> "${RED_HEADS}"
-  done < <(awk -v s="$3" -v t="${since}" '$1 == s && $3 >= t { if ($4 == "seen") mine[$2] = 1; else if ($4 == "red" || $4 == "green" || $4 == "cancelled") judged[$2] = 1 }
-      END { for (h in mine) if (!(h in judged)) print h }' "${RED_HEADS}")
-  # Distinct heads: two watches can both judge one head.
-  n="$(awk -v s="$3" -v t="${since}" '$1 == s && $3 >= t && $4 == "red" && !red[$2]++ { n++ } END { print n + 0 }' "${RED_HEADS}")"
-  (( n >= STEP_UP_RED_HEADS )) && [[ -n "$(agent_field "$(agent_name "$3")" pane_id)" ]] || return 1
-  # Not while the PR's head is green: a builder whose fix passed is left be. A head still running counts
-  # (an idle builder that pushed it waits on it), as the builder fixing a red one is busy at every poll.
-  ! awk -v s="$3" -v h="$2" -v t="${since}" '$1 == s && $2 == h && $3 >= t && $4 == "green" { f = 1 } END { exit !f }' "${RED_HEADS}" || return 1
-  ! awk -v s="$3" -v h="$2" -v t="${since}" '$1 == s && $2 == h && $3 >= t && $4 == "refused" { f = 1 } END { exit !f }' "${RED_HEADS}" || return 1
-  # Only an idle builder, as tell needs: one mid-turn (an edit, a rebase) is left to finish, and the
-  # step-up is tried again on a later poll.
-  case "$(read_state "$(agent_name "$3")")" in idle|herdr:idle|herdr:done) ;; *) return 1 ;; esac
-  rc=0; ladder_step "$3" "ci-red-${STEP_UP_RED_HEADS}" || rc=$?
-  [[ ${rc} == 0 || ${rc} == "${STEP_UP_PARTWAY}" ]] && return 0
-  [[ ${rc} != "${STEP_UP_BUSY}" ]] || return 1   # another step-up is running: not a refusal of this head
-  printf '%s %s %s refused\n' "$3" "$2" "${now}" >> "${RED_HEADS}"; return 1
-}
-
-# review_red_scan <owner/repo> <head> <head branch> <pr> — wait-pr's, on a red <head> (as _review-red-scan,
-# a swarm.sh of its own that wait-pr runs under its deadline's time left): with escalate_ladder
-# set, when the PR's head branch is story/<slug>, the pane running this is review-<slug>'s by the
-# record merge and tell go by (review_pane) and the PR is in the story's own repo, run
-# ci_red_scan for <slug>, as a conductor's watch --epic or --backlog does. The ladder's red heads are
-# then counted with no watch running; a builder's or the lead's wait-pr counts nothing. A story whose
-# repo cannot be read counts nothing either, and wait-pr says so on stderr. Nor does a head the PR has
-# moved past since wait-pr read it (read again here: the PR's head may be green now), nor a story with
-# env: names, which the review agent lacks (start_agent gives them to builders): a step-up from here
-# would be refused before the close and the head noted refused, which would stop a watch with the
-# names from stepping up on it, so such a story is left to the watch. A watch
-# scanning too is safe: RED_HEADS counts distinct heads, and ladder_step holds the story's lock.
-review_red_scan() {
-  local slug="${3#story/}" f home
-  f="${BOARD}/stories/${slug}.md"
-  [[ -n "${CFG_escalate_ladder:-}" && "$3" == story/* && "${slug}" =~ ^[a-z0-9-]+$ && -f "${f}" && -n "${HERDR_PANE_ID:-}" ]] || return 1
-  # A head merge made by merging the base in is not the builder's: merge handles its red (base_ci).
-  ! base_merged "${slug}" "$2" || return 1
-  # One answer to "is this pane review-<slug>'s", merge's and tell's: its tab record, its agents.tsv
-  # role and herdr's list (review_pane); a builder's pane or the lead's never counts.
-  [[ "$(review_pane "$(herdr agent list 2>/dev/null)")" == "${slug}" ]] || return 1
-  # wait-pr read the head once, at its start, and may have waited half an hour: a newer head the
-  # builder pushed since is the PR's now, and a red on the old one is not this scan's.
-  [[ "$(gh pr view "$4" --repo "$1" --json headRefOid -q .headRefOid 2>/dev/null)" == "$2" ]] || return 1
-  # The story's env: names are not set in a review pane, so step_up would refuse before the close
-  # (story_env) and the head would be noted refused for the watch too: left to the watch.
-  story_env "${f}" >/dev/null || return 1
-  # GitHub's owner/name, read from the story's repo, against the URL's, whose case may differ.
-  home="$(repo_slug "$(fm "${f}" repo)" 2>/dev/null)" \
-    || { echo "swarm: wait-pr: ${slug}'s repo cannot be read (${home}), so this red head is not counted toward the ladder" >&2; return 1; }
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "${home}")" == "$(tr '[:upper:]' '[:lower:]' <<< "$1")" ]] || return 1
-  ci_red_scan "$1" "$2" "${slug}"
 }
 
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
