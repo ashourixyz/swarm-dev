@@ -64,7 +64,7 @@ func readerReleaseConfirm(c *call) int {
 func readerReleaseConfirmRun(c *call, d release.Deps, run iface.Plugin, stop context.Context, args []string) int {
 	build := c.frame.home + readerReleaseConfirmBuild
 	in := release.ConfirmIn{
-		Repo: args[0], Merge: args[1], Version: args[2], Base: args[3], Exact: args[4], Wait: args[5], Poll: args[6],
+		Repo: args[0], Merge: args[1], Version: args[2], Base: args[3], Exact: args[4], Wait: args[5], Poll: args[6], // outcome-scan: ok args is the form's own argv from release_reader, no events.tsv row
 		// The poll is already scaled, so the real clock's Sleep, not Nap, which would scale it again.
 		Sleep: readerReleaseConfirmSleep(stop, clock.Sleep),
 		Build: build,
