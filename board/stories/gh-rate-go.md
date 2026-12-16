@@ -3,7 +3,7 @@ kind: code
 status: blocked
 epic: port-wait-pr
 port: true
-depends_on: [readers-exit]
+depends_on: [readers-exit, ghrate-budget-read]
 needs: the epics this one waits on (readers-exit): this epic is planned ahead of them, so every story waits until they land
 touches: [internal/ghrate/ghrate.go, internal/ghrate/ghrate_test.go, internal/ghrate/testdata, scripts/test-map.tsv:internal/ghrate row]
 estimate_lines: 290
