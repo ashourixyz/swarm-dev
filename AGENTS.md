@@ -55,7 +55,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
 - Never accept the trust prompt for the user: if `swarm.sh` says "Claude Code does not trust <folder> yet", ask them to run `claude` there and accept the prompt. Never accept it for them, and never edit `~/.claude.json`.
 - If `swarm.sh` is missing, the user runs `claude plugin marketplace add ashourixyz/swarm-dev` and `claude plugin install swarm-dev@swarm-dev`, then restarts Claude Code.
-- Agents start with an allowlisted environment (`AGENT_ENV` in bin/lib/agents.sh, plus `LC_*`, `SWARM_*` and `XDG_*`): a variable you exported reaches an agent only when its story names it under `env:` or the board's config lists it in `agent_env`.
+- Agents start with an allowlisted environment (`AGENT_ENV` in internal/agentenv/lists.txt, plus `LC_*`, `SWARM_*` and `XDG_*`): a variable you exported reaches an agent only when its story names it under `env:` or the board's config lists it in `agent_env`.
 - With Foundry on (`CLAUDE_CODE_USE_FOUNDRY`), the session's `ANTHROPIC_FOUNDRY_*` and `ANTHROPIC_DEFAULT_<MODEL>_MODEL` settings pass to every agent too.
 - With Bedrock on (`CLAUDE_CODE_USE_BEDROCK`), so do `AWS_BEARER_TOKEN_BEDROCK` and the model settings.
 - On a Claude subscription nothing extra passes: the login lives under `CLAUDE_CONFIG_DIR` (or `~/.claude`), which every agent already gets.

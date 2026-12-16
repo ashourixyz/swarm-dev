@@ -19,7 +19,7 @@ dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 trap 'rm -rf "${dir}"' EXIT
 export CLAUDE_CONFIG_DIR="${dir}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 mkdir -p "${dir}/plugin" "${dir}/repo/.swarm"
-cp -R "${REPO}/bin" "${REPO}/docs" "${dir}/plugin/"
+cp -R "${REPO}/bin" "${REPO}/docs" "${dir}/plugin/"; copy_lists "${REPO}" "${dir}/plugin"
 git -C "${dir}/repo" init -q
 markers="${dir}/plugin/bin/sections/flow"
 : > "${markers}/fixture"

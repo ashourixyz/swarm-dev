@@ -4,8 +4,10 @@
 # refusal before a stub test runs: the stub's marker is absent, and there is no "run" line, no line
 # in TEST_RUNS_LOG and no test-runs.d beside it. With neither set, the same stub runs and the log gets
 # its start and end lines, so the looks above can fail. Neither variable is one an agent starts with
-# (AGENT_ENV, AGENT_SET or an AGENT_PREFIXES prefix), so the refusal never stops a builder. The inner
-# make runs without the outer make's MAKEFLAGS, so `make test SHARD=i/N` does not shard the stub away.
+# (on internal/agentenv/lists.txt's AGENT_ENV or AGENT_SET line, or under an AGENT_PREFIXES prefix), so
+# the refusal never stops a builder; tests/env_allowlist_test.sh's closed list holds that for a started
+# agent. The inner make runs without the outer make's MAKEFLAGS, so `make test SHARD=i/N` does not
+# shard the stub away.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -55,16 +57,19 @@ for how in script make; do
     "$(run_stub "${how}")" "$(printf 'exit 0\nno refusal\nrun line\nstub ran\nlog: start end \ntest-runs.d')"
 done
 
-# reaches_agent <name> — yes when every agent starts with <name>: named in AGENT_ENV or AGENT_SET, or
-# under an AGENT_PREFIXES prefix.
-reaches_agent() {
-  bash -c 'source "$1/bin/lib/agents.sh"
-    [[ " ${AGENT_ENV} ${AGENT_SET} " != *" $2 "* ]] || { echo yes; exit; }
-    for p in ${AGENT_PREFIXES}; do [[ "$2" != "${p}"* ]] || { echo yes; exit; }; done
-    echo no' _ "${REPO}" "$1"
+# listed <name> — yes when lists.txt gives every agent <name>: named on its AGENT_ENV or AGENT_SET line,
+# or under a prefix on its AGENT_PREFIXES line.
+LISTS="${REPO}/internal/agentenv/lists.txt"
+listed() {
+  local p prefixes
+  [[ " $(sed -n 's/^AGENT_ENV=//p; s/^AGENT_SET=//p' "${LISTS}" | tr '\n' ' ') " != *" $1 "* ]] || { echo yes; return; }
+  read -r -a prefixes <<< "$(sed -n 's/^AGENT_PREFIXES=//p' "${LISTS}")"
+  # ${prefixes[@]+...}: an empty list under set -u would end the file in bash 3.2 with its EXIT trap's status, 0.
+  for p in ${prefixes[@]+"${prefixes[@]}"}; do [[ "$1" != "${p}"* ]] || { echo yes; return; }; done
+  echo no
 }
 check "no agent starts with CODEX_SANDBOX or CODEX_THREAD_ID, while CODEX_HOME and LC_ALL reach every agent" \
-  "$(reaches_agent CODEX_SANDBOX) $(reaches_agent CODEX_THREAD_ID) $(reaches_agent CODEX_HOME) $(reaches_agent LC_ALL)" "no no yes yes"
+  "$(listed CODEX_SANDBOX) $(listed CODEX_THREAD_ID) $(listed CODEX_HOME) $(listed LC_ALL)" "no no yes yes"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

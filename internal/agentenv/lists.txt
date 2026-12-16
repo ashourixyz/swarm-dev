@@ -1,0 +1,15 @@
+# The agents' environment lists: one NAME=value line each, the value as written to the line's end.
+# bin/lib/agents.sh reads this file when it is sourced, and internal/agentenv embeds it (Load), so each
+# list has this one copy. Both readers skip # lines and blank lines, and stop on a key missing, doubled,
+# empty or unknown, or a list (all but the two ZDOT_ lines) that is not names with one space between each.
+# AGENT_ENV: the variables every agent starts with, each with swarm.sh's value when it has one.
+# AGENT_PREFIXES: a variable whose name starts with one of these reaches every agent too.
+# AGENT_SET: the ones swarm.sh sets for every agent itself, which a story cannot name.
+# HERDR_PANE_ENV: herdr's variables for a pane, which the new pane's own shell expands.
+# ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR.
+AGENT_ENV=PATH HOME TERM USER LOGNAME TMPDIR LANG CLAUDE_CONFIG_DIR CLAUDE_PROJECTS_DIR CODEX_HOME GH_CONFIG_DIR GIT_CONFIG_GLOBAL GNUPGHOME DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH_COMMAND HTTPS_PROXY HTTP_PROXY NO_PROXY https_proxy http_proxy no_proxy SSL_CERT_FILE NODE_EXTRA_CA_CERTS CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL AWS_REGION AWS_PROFILE CLOUD_ML_REGION ANTHROPIC_VERTEX_PROJECT_ID
+AGENT_PREFIXES=LC_ SWARM_ XDG_
+AGENT_SET=SHELL ZDOTDIR GPG_TTY
+HERDR_PANE_ENV=HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID HERDR_SOCKET_PATH HERDR_BIN_PATH
+ZDOT_ENV=__swarm_path="${PATH}"
+ZDOT_PROFILE=[[ -z "${__swarm_path}" ]] || export PATH="${__swarm_path}"

@@ -97,6 +97,8 @@ rc_bin() {
 rc_copy() {
   mkdir -p "$1/.claude-plugin"
   cp -R "${TREE}/bin" "$1/"
+  # bin/lib/agents.sh reads the agents' environment lists from beside bin/; an older tree keeps them in agents.sh.
+  [[ ! -f "${TREE}/internal/agentenv/lists.txt" ]] || { mkdir -p "$1/internal/agentenv"; cp "${TREE}/internal/agentenv/lists.txt" "$1/internal/agentenv/"; }
   [[ $# -lt 2 ]] || printf '%s\n' "$2" > "$1/.claude-plugin/plugin.json"
 }
 

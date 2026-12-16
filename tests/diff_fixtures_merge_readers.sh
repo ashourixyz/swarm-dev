@@ -62,6 +62,8 @@ fx_merge_readers_plugin_dir() { readers_own .claude-plugin/plugin.json "merge_pr
 fx_merge_readers_norepo() {
   local copy="${ROOT}/norepo"
   mkdir -p "${copy}/.claude-plugin"; cp -R "${TREE}/bin" "${copy}/"
+  # bin/lib/agents.sh reads the agents' environment lists from beside bin/; an older tree keeps them in agents.sh.
+  [[ ! -f "${TREE}/internal/agentenv/lists.txt" ]] || { mkdir -p "${copy}/internal/agentenv"; cp "${TREE}/internal/agentenv/lists.txt" "${copy}/internal/agentenv/"; }
   python3 -c 'import json, sys; d = json.load(sys.stdin); d.pop("repository", None); print(json.dumps(d))' \
     < "${TREE}/.claude-plugin/plugin.json" > "${copy}/.claude-plugin/plugin.json"
   readers_protected internal/merge/x.go

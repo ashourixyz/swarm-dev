@@ -125,7 +125,7 @@ check "no retro run above made a gh call" "$(cat "${GH_CALLS}")" ""
 
 # A copy of bin/ and .claude-plugin/ at the top of a git checkout of its own names that checkout's commit.
 G="${ROOT}/plugin-git"; mkdir -p "${G}"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${G}/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${G}/"; copy_lists "${REPO}" "${G}"
 git init -q "${G}"; git -C "${G}" add -A; git -C "${G}" commit -q -m plugin
 check "run from a checkout it names the checkout's short commit" \
   "$(cd "${P}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${G}/bin/swarm.sh" retro --memory "${M}" | sed -n 2p)" \
@@ -136,7 +136,7 @@ check "run from a checkout it names the checkout's short commit" \
 # section runs through the binary make test sets.
 [[ -n "${SWARMDEV_BIN:-}" && -x "${SWARMDEV_BIN}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this under make test"; exit 1; }
 C="${ROOT}/plugin"; mkdir -p "${C}"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${C}/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${C}/"; copy_lists "${REPO}" "${C}"
 mkdir -p "${C}/bin/sections/retro"
 : > "${C}/bin/sections/retro/fixture"
 echo 3 > "${M}/fixture-exit"

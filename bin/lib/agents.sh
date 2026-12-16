@@ -311,12 +311,38 @@ next_pane() {
 # and paths, not secrets (a proxy URL with a password in it passes too). Any other variable reaches
 # an agent only by name, through a story's env: (story_env) or agent_env (agent_env_names). AGENT_SET are the ones swarm.sh sets for
 # every agent itself (launch_file).
-AGENT_ENV="PATH HOME TERM USER LOGNAME TMPDIR LANG CLAUDE_CONFIG_DIR CLAUDE_PROJECTS_DIR CODEX_HOME GH_CONFIG_DIR GIT_CONFIG_GLOBAL GNUPGHOME DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GIT_SSH_COMMAND HTTPS_PROXY HTTP_PROXY NO_PROXY https_proxy http_proxy no_proxy SSL_CERT_FILE NODE_EXTRA_CA_CERTS CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY ANTHROPIC_MODEL ANTHROPIC_SMALL_FAST_MODEL AWS_REGION AWS_PROFILE CLOUD_ML_REGION ANTHROPIC_VERTEX_PROJECT_ID"
-AGENT_PREFIXES="LC_ SWARM_ XDG_"
-AGENT_SET="SHELL ZDOTDIR GPG_TTY"
 # HERDR_PANE_ENV: herdr's variables for a pane, which the agent's swarm.sh and herdr's hooks read.
 # Only the new pane's shell has its values, so the launch line names them and that shell expands them.
-HERDR_PANE_ENV="HERDR_PANE_ID HERDR_TAB_ID HERDR_WORKSPACE_ID HERDR_SOCKET_PATH HERDR_BIN_PATH"
+# The four lists, and ZDOT_ENV and ZDOT_PROFILE, live once, in internal/agentenv/lists.txt, which the
+# Go embeds (agentenv.Load). agent_lists reads it below, once, when this file is sourced.
+
+# agent_lists <file> — set AGENT_ENV, AGENT_PREFIXES, AGENT_SET, HERDR_PANE_ENV, ZDOT_ENV and
+# ZDOT_PROFILE from <file>'s NAME=value lines, # lines and blank lines skipped, with builtins only, so
+# sourcing starts no process. A file it cannot read, a key missing, doubled, empty or unknown, or a
+# list (any key but the two ZDOT_ ones) that is not names with one space between each prints why,
+# naming the file, and returns 1: launch_file joins AGENT_PREFIXES into a grep -E alternation, where
+# an empty prefix (from an empty value, or a space too many) or a regex character would pass every
+# variable on.
+agent_lists() {
+  local keys="AGENT_ENV AGENT_PREFIXES AGENT_SET HERDR_PANE_ENV ZDOT_ENV ZDOT_PROFILE" seen=" " line k n=0 why=""
+  local names='^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*$'
+  [[ -f "$1" && -r "$1" ]] || { echo "swarm: $1: it cannot be read" >&2; return 1; }
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    n=$((n + 1)); k="${line%%=*}"
+    [[ -n "${line}" && "${line}" != "#"* ]] || continue
+    if [[ "${line}" != *=* || "${k}" == *[![:upper:]_]* || " ${keys} " != *" ${k} "* ]]; then
+      why=":${n}: not one of ${keys}=<value>: ${line}"; break
+    elif [[ "${seen}" == *" ${k} "* ]]; then why=":${n}: ${k} is set twice"; break
+    elif [[ -z "${line#*=}" ]]; then why=":${n}: ${k} is empty"; break
+    elif [[ "${k}" != ZDOT_* && ! "${line#*=}" =~ ${names} ]]; then   # loose-match: ok names is a fixed regex
+      why=":${n}: ${k} is not names with one space between each: ${line#*=}"; break
+    fi
+    printf -v "${k}" '%s' "${line#*=}"; seen+="${k} "
+  done < "$1"
+  for k in ${keys}; do [[ -n "${why}" || "${seen}" == *" ${k} "* ]] || why=": ${k} is missing"; done
+  [[ -z "${why}" ]] || { echo "swarm: $1${why}" >&2; return 1; }
+}
+agent_lists "${BASH_SOURCE[0]%/*}/../../internal/agentenv/lists.txt" || exit 1
 # AGENT_SHELL: what the pane runs once its environment is clean, and (its first word) the agent's
 # SHELL. No rc file, which could export a secret again. SWARM_AGENT_SHELL overrides it, for tests.
 # ponytail: zsh as the spike ran it; a Linux pane with no /bin/zsh needs another shell here.
@@ -453,9 +479,8 @@ launch_file() {
 }
 
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
-# again whenever a restart restores the agent (resume_file's wrapper).
-# shellcheck disable=SC2016 # the agent's zsh expands them
-ZDOT_ENV='__swarm_path="${PATH}"' ZDOT_PROFILE='[[ -z "${__swarm_path}" ]] || export PATH="${__swarm_path}"'
+# again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
+# internal/agentenv/lists.txt.
 
 # clean_env <pane> <name> <names> [keep|try] — before an agent starts in <pane>, its shell swaps itself through
 # env -i for launch_file's wrapper. herdr passes no env and the agent inherits the pane's shell, which

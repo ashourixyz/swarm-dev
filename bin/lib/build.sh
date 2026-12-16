@@ -972,7 +972,7 @@ build_story() {
 review_agent() {
   local slug="$1" pr="$2" story="${BOARD}/stories/$1.md" src wt base prompt out epic head moved errf err round
   local stop try msg rc line tries first="${SWARM_START_TRY:-1}"
-  # Unset once read, so the agent it starts never inherits it (AGENT_ENV passes SWARM_* on).
+  # Unset once read, so the agent it starts never inherits it (internal/agentenv/lists.txt's AGENT_PREFIXES passes SWARM_* on).
   unset SWARM_START_TRY
   [[ "${first}" =~ ^[1-9][0-9]*$ && ${first} -le ${STARTS_PER_REVIEW} ]] \
     || die "review-agent: SWARM_START_TRY is '${first}', not a try from 1 to ${STARTS_PER_REVIEW}; nothing was started"

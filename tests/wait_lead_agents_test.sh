@@ -255,7 +255,7 @@ check "the timeout: line is no queue item: not in seen, not logged" no_exit_line
 # ends on that poll with lead_queue's own status and one wait-failed: line on stdout, never as a timeout,
 # and seen keeps the last good read, not the failed read's line.
 QF="${ROOT}/plugin-qf"; mkdir -p "${QF}"
-cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${QF}/"
+cp -R "${SWARM%/bin/swarm.sh}/bin" "${SWARM%/bin/swarm.sh}/.claude-plugin" "${QF}/"; copy_lists "${SWARM%/bin/swarm.sh}" "${QF}"
 printf '\nlead_queue() { echo "held: qf (a partial read)"; return 7; }\n' >> "${QF}/bin/lib/lifecycle.sh"
 fresh; lead 0; cp "${P}/.swarm/lead/seen" "${ROOT}/seen.before"; again
 t0=${SECONDS}

@@ -114,7 +114,7 @@ INSTALLS="${ROOT}/plugins/cache/swarm-dev/swarm-dev"
 # scripts/build.sh, .claude-plugin/, go.mod, and a cmd/swarm/main.go that prints WORD.
 copy() {
   mkdir -p "$1/scripts" "$1/cmd/swarm"
-  cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "$1/"
+  cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/go.mod" "$1/"; copy_lists "${REPO}" "$1"
   cp "${REPO}/scripts/build.sh" "$1/scripts/"
   mkdir -p "$1/bin/ported"; : > "$1/bin/ported/config"
   stub_main_go "${WORD}" "${SWARMDEV_BIN}" > "$1/cmd/swarm/main.go"

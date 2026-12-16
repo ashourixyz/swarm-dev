@@ -313,7 +313,7 @@ check "load_config's case arms are the check: code keys" "$(sort <<< "${code_key
 # --- A setting added as a file of its own, in a copy of the plugin: swarm.sh lists it where its
 # number puts it, two files with one number go in their keys' order, and its check: is applied. The
 # files take 999, the last number there is, so a setting added later still comes before them.
-H="${ROOT}/home"; mkdir -p "${H}"; cp -R "${REPO}/bin" "${H}/bin"
+H="${ROOT}/home"; mkdir -p "${H}"; cp -R "${REPO}/bin" "${H}/bin"; copy_lists "${REPO}" "${H}"
 # shellcheck disable=SC2016 # the backticks are the row's
 printf '%s\n' 'default: b' 'check: one of a b' 'row: | `zz_new` | `b` | a new setting |' > "${H}/bin/settings/999-zz_new"
 # shellcheck disable=SC2016 # the backticks are the row's

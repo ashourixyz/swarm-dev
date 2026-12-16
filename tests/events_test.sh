@@ -206,7 +206,7 @@ REPO="${SWARM%/bin/swarm.sh}"
 check "READ_ONLY_COMMANDS and bin/readonly/ are exactly RO_EXPECTED and tests/readonly/" ro_same "${REPO}"
 # A copy of the plugin (hooks/ for lead-session.sh, as binary_dispatch_test.sh's), with the test folder.
 RT="${ROOT}/ro-tree"; mkdir -p "${RT}/tests"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${RT}/"; cp -R "${REPO}/tests/readonly" "${RT}/tests/"
+cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${REPO}/hooks" "${RT}/"; cp -R "${REPO}/tests/readonly" "${RT}/tests/"; copy_lists "${REPO}" "${RT}"
 echo "writes nothing" > "${RT}/bin/readonly/ro-fixture"
 ro_differs() { ! ro_same "$@"; }
 check "a command declared read-only in bin/readonly/ alone, with no tests/readonly/ file, is caught" ro_differs "${RT}"
@@ -435,7 +435,7 @@ intervene() { local rc=0; (cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me bash "$1"
 check "version cases: a logged command's line has version= equal to plugin.json's" \
   same "$(intervene "${SWARM}")" "0 lead-hand: a line${SEP}cause=other version=${V}"
 # A copy of the plugin whose plugin.json is a directory, which no read can parse.
-mkdir -p "${ROOT}/badhome/.claude-plugin/plugin.json"; cp -R "${HOME_SRC}/bin" "${ROOT}/badhome/bin"
+mkdir -p "${ROOT}/badhome/.claude-plugin/plugin.json"; cp -R "${HOME_SRC}/bin" "${ROOT}/badhome/bin"; copy_lists "${HOME_SRC}" "${ROOT}/badhome"
 check "version cases: with plugin.json unreadable the line has no version= and the command still succeeds" \
   same "$(intervene "${ROOT}/badhome/bin/swarm.sh")" "0 lead-hand: a line${SEP}cause=other"
 
