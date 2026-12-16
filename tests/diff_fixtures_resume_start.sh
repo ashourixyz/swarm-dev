@@ -64,11 +64,13 @@ upgrade() { "${b}" _resume-start upgrade "$1" "$2" S 60000 "${a}"; }
 '"${RS_LOOP}" _ "${bin}" "${r}/S.argv")
     return 0
   fi
-  sed -n '/^restart_resume() {/,/^}/p; /^upgrade_one() {/,/^}/p' "${TREE}/bin/lib/lifecycle.sh" > "${ROOT}/old.sh"
+  # The tree's own nap, so its retry sleeps as long as the binary's does, and speed.yml compares like with like.
+  { sed -n '/^restart_resume() {/,/^}/p; /^upgrade_one() {/,/^}/p' "${TREE}/bin/lib/lifecycle.sh"
+    sed -n '/^scaled() {/p; /^nap() {/p' "${TREE}/bin/lib/agents.sh"; } > "${ROOT}/old.sh"
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'RESUME_DIR="$2" PANE_DIR="$3" UPGRADE_DIR="" UPGRADE_HALT="" UPGRADE_HINT=""; source "$1"
 die() { echo "swarm: $*" >&2; exit 1; }
-nap() { :; }; agent_name() { echo "$1"; }; require_trusted() { :; }; require_claude() { :; }; require_herdr_version() { :; }
+agent_name() { echo "$1"; }; require_trusted() { :; }; require_claude() { :; }; require_herdr_version() { :; }
 next_pane() { echo "${PANE}"; }; agent_env_names() { :; }; clean_env() { :; }
 mktemp() { echo /dev/null; }; restart_run() { exit 0; }
 agent_version() { echo 0.48.0; }; upgrade_idle() { :; }; session_for_pane() { echo S; }; resume_refusal() { return 1; }
