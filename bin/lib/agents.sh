@@ -965,44 +965,19 @@ sent_note() {
 # for any other error (timeout, agent_prompt_stalled, agent_prompt_failed or a code a newer herdr adds:
 # herdr may have sent it) or a reply with no status; unread, when herdr failed with no error it could
 # read (it may be down: whether it sent anything is unknown).
-# herdr's reply (stdout) or error (stderr) is the last JSON line of the two read together: no temp
-# file for a TERM to leave behind, and a line herdr adds (warning:, server_binary_stale:) is skipped.
+# The binary's _prompt-once entry (cmd/swarm/prompt_reads.go, internal/prompt's Once) sends it and
+# reads herdr's reply: its last JSON line, so a line herdr adds (warning:, server_binary_stale:) is
+# skipped. herdr is killed a margin past PROMPT_TIMEOUT_MS, so its own timeout ends it first.
 prompt_once() {
-  local all r rc=0
-  all="$(herdr agent prompt "$1" "$(cat "$2")" --wait --until working --until blocked \
-    --timeout "${PROMPT_TIMEOUT_MS}" 2>&1)" || rc=$?
-  r="$(last_json "${all}")"
-  case "${r}" in
-    working:*|blocked:*) echo "${r%%:*}" ;;
-    *:agent_blocked|*:agent_not_found|*:pane_not_found|*:server_unavailable) echo "${r#*:}" ;;
-    :) if [[ ${rc} -eq 0 ]]; then echo sent; else echo unread; fi ;;
-    *) echo sent ;;
-  esac
-}
-
-# last_json <text> — "<agent_status>:<error code>" from the last line of <text> that is a JSON object,
-# either part empty when it has none.
-last_json() {
-  python3 -I -c 'import json, sys
-r = {}
-for line in sys.argv[1].splitlines():
-    try:
-        o = json.loads(line)
-    except ValueError:
-        continue
-    if isinstance(o, dict):
-        r = o
-a, e = r.get("result") or {}, r.get("error") or {}
-print("%s:%s" % ((a.get("agent") or {}).get("agent_status") or "", e.get("code") or ""))' "$1" 2>/dev/null || echo :
+  binary_run _prompt-once "$1" "$2" "${PROMPT_TIMEOUT_MS}"
 }
 
 # agent_info <target> — "<status> <completion_seq>" from herdr agent get, either one - when herdr gives
 # none (so read keeps them apart). herdr 0.9.5 gives completion_seq only to a done agent, equal to its
-# state_change_seq when the turn completed; any other status has no such key.
+# state_change_seq when the turn completed; any other status has no such key. The binary's _agent-info
+# entry (cmd/swarm/prompt_reads.go, internal/prompt's Info) reads it.
 agent_info() {
-  local s seq
-  read -r s seq <<< "$(herdr agent get "$1" 2>/dev/null | json "'%s %s' % (d['result']['agent'].get('agent_status') or '-', d['result']['agent'].get('completion_seq', '-'))" 2>/dev/null)"
-  echo "${s:--} ${seq:--}"
+  binary_run _agent-info "$1"
 }
 
 # SETTLE_READS: how many times prompt_settle reads an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
@@ -1017,25 +992,10 @@ SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 : 1))
 # (session_took past <mark>, for <line>; with logonly, its log alone), so a turn herdr's screen misses
 # or reads as unclear, or a short one between two reads, counts. "again <status>": no turn ran: idle before and on the last read with no
 # completion_seq, or done with the same completion_seq. Else "unsure <why>": two failed reads in a
-# row (herdr down), no baseline, or anything else.
+# row (herdr down), no baseline, or anything else. The binary's _prompt-settle entry
+# (cmd/swarm/prompt_reads.go, internal/prompt's Settle) reads, each read after a scaled 5 s nap.
 prompt_settle() {
-  local s="-" c="-" i misses=0 known=yes
-  case "$2" in idle|done|working|blocked) ;; *) known="" ;; esac
-  for ((i = 1; i <= SETTLE_READS; i++)); do
-    nap 5
-    read -r s c <<< "$(agent_info "$1")"
-    case "${s}" in
-      working|blocked) echo taken; return ;;
-      -) misses=$((misses + 1)); if [[ ${misses} -ge 2 ]]; then break; fi; continue ;;
-    esac
-    misses=0
-    if [[ -n "${known}" && "${c}" != - && "${c}" != "$3" ]]; then echo taken; return; fi
-    if [[ -n "${4:-}" ]] && session_took "$4" "$5" "$6" "${7:-}"; then echo taken; return; fi
-  done
-  if [[ -n "${known}" && "${c}" == "$3" ]] && [[ ( "${s}" == idle && "$2" == idle ) || ( "${s}" == "done" && "${c}" != - ) ]]; then echo "again ${s}"
-  elif [[ "${s}" == - ]]; then echo "unsure herdr gave no status for it"
-  elif [[ -z "${known}" ]]; then echo "unsure herdr reads it ${s}, with nothing from before the prompt to compare it with"
-  else echo "unsure herdr reads it ${s} with no turn finished since"; fi
+  binary_run _prompt-settle "$1" "$2" "$3" "${SETTLE_READS}" "${@:4}"
 }
 
 # session_mark <name> — the byte size of <name>'s own Claude session log (its agents.tsv session id,

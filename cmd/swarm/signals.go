@@ -244,3 +244,14 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 		cancel(nil)
 	}
 }
+
+// signalsKeepBackground ignores SIGQUIT again when the process started with SIGINT ignored, as bash and
+// sh start each `&` job with both ignored and Go takes SIGQUIT back for its goroutine dump. A program
+// the entry then starts begins with both ignored, as it did when the bash the entry replaces started
+// it from a background job (a resume tell, say), so tests/diff_run.sh still places its calls in that
+// job's step. The prompt entries (prompt_reads.go) run it before they start herdr.
+func signalsKeepBackground() {
+	if signal.Ignored(syscall.SIGINT) {
+		signal.Ignore(syscall.SIGQUIT)
+	}
+}

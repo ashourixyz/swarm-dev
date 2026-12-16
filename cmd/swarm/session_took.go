@@ -69,29 +69,47 @@ func sessionTook(c *call) int {
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	agents, name, projects, mark, line, logonly := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok c.args[4] is the <line> argument; this line reads no file's column
-	sid := sessions.Sessions{Store: c.store}.SessionID(agents, name)
+	var listing func() ([]byte, error)
 	if logonly == "" {
-		listing, err := io.ReadAll(c.stdin)
-		if err != nil {
-			return tookNot // the Python failed on a stdin it could not read
-		}
-		if sessions.Listed(sid, string(listing)) {
-			return 0
-		}
+		listing = func() ([]byte, error) { return io.ReadAll(c.stdin) }
 	}
-	from, err := strconv.ParseInt(mark, 10, 64)
-	path := sessionPath(c, sid, projects)
-	if err != nil || from < 0 || path == "" {
-		return tookNot
-	}
-	data, err := c.store.ReadFrom(path, from)
-	if err != nil {
-		return tookNot
-	}
-	if took, err := sessions.PromptHolds(data, line); err != nil || !took {
+	if !sessionTookFor(c, sessionTookAsk{agents: agents, name: name, projects: projects, mark: mark, line: line}, listing) {
 		return tookNot
 	}
 	return 0
+}
+
+// sessionTookAsk is what session_took asks of a session: the agents.tsv and projects folder that
+// find it, the agent's name, and the log's mark and the prompt's line.
+type sessionTookAsk struct {
+	agents, name, projects, mark, line string
+}
+
+// sessionTookFor is _session-took's decision: true when listing (nil for logonly, which reads none)
+// shows a's session busy or waiting, or its main log past a.mark holds a user prompt with a.line. A
+// listing that fails reads as not taken, as the Python failed on a stdin it could not read.
+func sessionTookFor(c *call, a sessionTookAsk, listing func() ([]byte, error)) bool {
+	sid := sessions.Sessions{Store: c.store}.SessionID(a.agents, a.name)
+	if listing != nil {
+		data, err := listing()
+		if err != nil {
+			return false
+		}
+		if sessions.Listed(sid, string(data)) {
+			return true
+		}
+	}
+	from, err := strconv.ParseInt(a.mark, 10, 64)
+	path := sessionPath(c, sid, a.projects)
+	if err != nil || from < 0 || path == "" {
+		return false
+	}
+	data, err := c.store.ReadFrom(path, from)
+	if err != nil {
+		return false
+	}
+	took, err := sessions.PromptHolds(data, a.line)
+	return err == nil && took
 }
 
 // sessionPath is the main log of session sid (SessionID's), as the inline Python found it:
