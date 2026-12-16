@@ -1,0 +1,21 @@
+# expected.tsv: record.sh's rows, from the bash before the port. One row a case: <case>, then the exit
+# code and Go-quoted stdout of herdr_workspaces, project_label, project_label <herdr_workspaces' lines>
+# and epic_workspace <label>, then epic_workspace's herdr calls, Go-quoted, one a line.
+two_apps	0	w1\tapp · e1\t/w/a/app\t1\n	0	app-45c5e8	0	app-45c5e8	0	w9\tapp-45c5e8 · e1\tw9:t0\n	workspace list\npane list\nworkspace create --label app-45c5e8 · e1 --cwd /w/b/app --no-focus\n
+two_apps_own	0	w1\tapp · e1\t/w/a/app\t1\nw2\tapp-45c5e8 · e1\t/w/b/app\t0\n	0	app-45c5e8	0	app-45c5e8	0	w2\tapp-45c5e8 · e1\t\n	workspace list\npane list\n
+two_apps_utf8	0	w1\tapp · e1\t/w/a/app\t1\n	0	app-3352f1	0	app-3352f1	0	w9\tapp-3352f1 · e1\tw9:t0\n	workspace list\npane list\nworkspace create --label app-3352f1 · e1 --cwd /w/zoë/app --no-focus\n
+two_apps_space	0	w1\tapp · backlog\t/w/a/app\t1\n	0	app-5e6c28	0	app-5e6c28	0	w9\tapp-5e6c28 · backlog\tw9:t0\n	workspace list\npane list\nworkspace create --label app-5e6c28 · backlog --cwd /w/x y/app --no-focus\n
+bare_other_pane	0	w1\te1\t/w/b/app\t1\n	0	app	0	app	0	w9\tapp · e1\tw9:t0\n	workspace list\npane list\nworkspace create --label app · e1 --cwd /w/b/app --no-focus\n
+bare_own	0	w1\te1\t/w/b/app\t0\n	0	app	0	app	0	w1\te1\t\n	workspace list\npane list\n
+no_cwd	0	w1\tapp · e1\t/w/b/app\t0\n	0	app	0	app	0	w1\tapp · e1\t\n	workspace list\npane list\n
+placeholder_only	0	w1\tapp · e1\t/w/b/app\t0\n	0	app	0	app	0	w1\tapp · e1\t\n	workspace list\npane list\n
+placeholder_none	0	w1\tapp · e1\t\t0\n	0	app	0	app	0	w9\tapp · e1\tw9:t0\n	workspace list\npane list\nworkspace create --label app · e1 --cwd /w/b/app --no-focus\n
+other_worktree	0	w1\tapp · e1\t/w/b/app\t0\n	0	app	0	app	0	w1\tapp · e1\t\n	workspace list\npane list\n
+no_workspaces	0		0	app	0	app	0	w9\tapp · e1\tw9:t0\n	workspace list\nworkspace create --label app · e1 --cwd /w/b/app --no-focus\n
+no_workspace_list	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\n
+no_pane_list	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
+create_fails	0		0	app	0	app	1	conduct: herdr could not create the workspace app · e1\n	workspace list\nworkspace create --label app · e1 --cwd /w/b/app --no-focus\n
+label_no_hash	0	w1\tapp · e1\t/w/b/app\t0\nw2\tweb · e1\t/w/c/web\t1\n	0	app	0	app	0	w1\tapp · e1\t\n	workspace list\npane list\n
+no_workspaces_key	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
+no_panes_key	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n
+error_answer	1		1		0	app	1	conduct: herdr gave no workspace or pane list, so the workspace for e1 could not be found\n	workspace list\npane list\n

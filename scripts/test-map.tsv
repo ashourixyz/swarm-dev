@@ -527,11 +527,18 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 internal/fixmain/** cmd/swarm/fix_main_slug*.go	tests/epic_overlap_test.sh tests/board_pr_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # path_hash's _path-hash entry (internal/pathhash): binary_dispatch_test.sh counts its runs for the backlog
 # conductor's name and checks its raw output, workspace_labels_test.sh, incidents_test.sh and
-# review_handoff_gaps_test.sh reach it through project_label, epic_workspace and conductor_name, nopy_test.sh
+# review_handoff_gaps_test.sh reach it through conductor_name and internal/workspaces' labels, nopy_test.sh
 # runs fx_path_hash_body with python3, awk, sed, perl and cksum stubbed, events_test.sh checks its
 # bin/readonly/ file, and wait_lead_drive_test.sh runs the drive, whose backlog conductor name it hashes.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/workspace_labels_test.sh tests/wait_lead_drive_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# herdr_workspaces, project_label and epic_workspace's entries (internal/workspaces, its herdr adapter and
+# interface): workspace_labels_test.sh drives all three through conduct, lead_rename and next_pane, incidents_test.sh
+# and review_handoff_gaps_test.sh start conductors through epic_workspace, swarms_test.sh reads the same lists,
+# herdr_big_lists_test.sh runs lead_rename's herdr_workspaces on a pane list past ARG_MAX, and
+# nopy_test.sh runs fx_workspaces_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor,
+# since a path takes this row and not that one.
+internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go internal/adapter/herdr/workspaces*.go	tests/workspace_labels_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/swarms_test.sh tests/herdr_big_lists_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # load_hold's _load-hold entry (internal/loadhold): backlog_test.sh runs story --strict through it with
 # uptime and getconf stubbed, wait_lead_drive_test.sh runs the drive's load check through it, and
 # events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor, since a path takes this

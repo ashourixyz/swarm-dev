@@ -3108,9 +3108,9 @@ lead_rename() {
   declare -F lead_project > /dev/null || return 0
   if own="$(SWARM_PROJECT="" lead_project "${PWD}")"; then [[ "${own}" == "${PROJECT_DIR}" ]] || return 0
   else lead_caller || return 0; fi
-  # A subshell, so the bounded herdr ends with it.
-  # shellcheck disable=SC2329 # called by name, by herdr_workspaces and lead_label
-  ( herdr() { within "${LEAD_HERDR_WAIT}" herdr "$@"; }; lead_label "${ws}" "${kept}" )
+  # A subshell, so the bounded herdr ends with it; the binary's herdr lists take the same bound.
+  # shellcheck disable=SC2329 # called by name, by lead_label
+  ( herdr() { within "${LEAD_HERDR_WAIT}" herdr "$@"; }; WORKSPACE_WAIT="${LEAD_HERDR_WAIT}" lead_label "${ws}" "${kept}" )
 }
 
 # lead_label <workspace> <record lines> — lead_rename's herdr part. With no workspace or pane list,
