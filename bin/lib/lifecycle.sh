@@ -2704,11 +2704,21 @@ close_idle_wait() {
   [[ "$(cat "${CLOSING_DIR}/${name}.pid" 2>/dev/null)" != "$$" ]] || rm -f "${CLOSING_DIR}/${name}.pid"
 }
 
+# INIT_WAIT: how long, in seconds, each of init's local git reads and its make -n check may run
+# (within): init_check's rev-parse, origin_head's symbolic-ref and config read, init_hook's rev-parse
+# and config reads, init_commit_step's ls-files and diff, and init_hook's make. SWARM_INIT_WAIT sets
+# another, a whole number above 0 (any other value is ignored). A call killed there fails as one that
+# fails does: init_check dies, make counts as no check target, and a commit-step read counts the file
+# as not committed. init_hook writes no hook when its core.hooksPath read fails (init_hook says why).
+# origin_head's ls-remote keeps ORIGIN_ASK_SECONDS.
+INIT_WAIT=60
+[[ ! "${SWARM_INIT_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || INIT_WAIT="${SWARM_INIT_WAIT}"
+
 # init_check — refuse init anywhere but the project's git root. main runs it before logging, since a
 # project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
 init_check() {
   local top
-  top="$(git rev-parse --show-toplevel 2>/dev/null)" || die "init: not in a git repo; run it from your project's root"
+  top="$(within "${INIT_WAIT}" git rev-parse --show-toplevel 2>/dev/null)" || die "init: not in a git repo; run it from your project's root"
   [[ "$(pwd -P)" == "${top}" ]] || die "init: run it from the root of the git repo, ${top}"
   [[ "${PROJECT_DIR}" == "${top}" ]] || die "init: the project is ${PROJECT_DIR}; run init there"
 }
@@ -2727,8 +2737,8 @@ ORIGIN_ASK_SECONDS="${SWARM_ORIGIN_ASK_SECONDS:-15}"   # how long init waits on 
 # there is still no telling.
 origin_head() {
   local env=(GIT_TERMINAL_PROMPT=0)
-  git symbolic-ref -q --short refs/remotes/origin/HEAD && return
-  [[ -n "${GIT_SSH_COMMAND:-}" || -n "$(git config core.sshCommand || true)" ]] || env+=("GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+  within "${INIT_WAIT}" git symbolic-ref -q --short refs/remotes/origin/HEAD && return
+  [[ -n "${GIT_SSH_COMMAND:-}" || -n "$(within "${INIT_WAIT}" git config core.sshCommand || true)" ]] || env+=("GIT_SSH_COMMAND=ssh -o BatchMode=yes")
   env "${env[@]}" python3 -c '
 import os, signal, subprocess, sys
 p = subprocess.Popen(["git", "ls-remote", "--symref", "origin", "HEAD"], stdin=subprocess.DEVNULL,
@@ -2789,13 +2799,17 @@ init_gate() {
 # make check, unless the commit changes only the board's own files. A hook that exists is left as it
 # is, and none is written while core.hooksPath is set: a repo's own is tracked, so init prints the
 # lines to add (to husky's own file, not the one it regenerates under .husky/_/), and a global one runs
-# in every repo, so init says to add them nowhere there.
+# in every repo, so init says to add them nowhere there. A core.hooksPath read that fails other than
+# as unset (git config's exit 1), a kill at INIT_WAIT included, writes no hook either: the setting is
+# unknown, and the hook path may then be a global one.
 init_hook() {
-  local hook t why="" hooks_path
+  local hook t why="" hooks_path rc=0
   t="$(fill "$(cat "${SWARM_HOME}/templates/pre-commit")" @BOARD@ "$1")"
-  hook="$(git rev-parse --git-path hooks/pre-commit)"
-  hooks_path="$(git config core.hooksPath || true)"
-  if [[ -n "${hooks_path}" && -z "$(git config --local core.hooksPath)" ]]; then
+  hook="$(within "${INIT_WAIT}" git rev-parse --git-path hooks/pre-commit)"
+  hooks_path="$(within "${INIT_WAIT}" git config core.hooksPath)" || rc=$?
+  if (( rc > 1 )); then
+    echo "wrote no hook: cannot read core.hooksPath (git config exited ${rc}); run init again"
+  elif [[ -n "${hooks_path}" && -z "$(within "${INIT_WAIT}" git config --local core.hooksPath)" ]]; then
     echo "left   ${hook} (core.hooksPath is ${hooks_path}, set outside this repo): wrote no hook, since one there runs in every repo; this repo's checks belong in none of them"
   elif [[ -z "${hooks_path}" && -f "${hook}" && "$(cat "${hook}")" == "${t}" ]]; then echo "left   ${hook} (swarm-dev wrote it)"
   elif [[ -n "${hooks_path}" || -e "${hook}" ]]; then
@@ -2807,7 +2821,7 @@ init_hook() {
     mkdir -p "$(dirname "${hook}")" && printf '%s\n' "${t}" > "${hook}" && chmod +x "${hook}"
     echo "wrote  ${hook} (it runs make check$([[ "$1" == / ]] || echo ", unless a commit is board-only"))"
   fi
-  make -n check >/dev/null 2>&1 \
+  within "${INIT_WAIT}" make -n check >/dev/null 2>&1 \
     || echo "make has no check target: add one to the Makefile; until then CI fails every change that is not board-only, and the hook checks nothing"
 }
 
@@ -2822,7 +2836,8 @@ init_commit_step() {
   # from the index and HEAD, so no status.showUntrackedFiles setting can hide it).
   for f in "${wrote[@]}"; do
     [[ -e "${f}" ]] || continue
-    if ! git ls-files --error-unmatch -- "${f}" >/dev/null 2>&1 || ! git diff --quiet HEAD -- "${f}" 2>/dev/null; then
+    if ! within "${INIT_WAIT}" git ls-files --error-unmatch -- "${f}" >/dev/null 2>&1 \
+       || ! within "${INIT_WAIT}" git diff --quiet HEAD -- "${f}" 2>/dev/null; then
       untracked+=" ${f}"
     fi
   done
