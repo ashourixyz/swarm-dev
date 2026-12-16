@@ -170,19 +170,19 @@ git log --first-parent --diff-filter=D --name-only --format=%H v<was>..origin/ma
 git show <commit>^:<board>/stories/<slug>.md
 ```
 
-7. A story file that stays on `origin/main` with `status: done` (or `done` in `.swarm/board-state/stories/<slug>`) counts too when its PR merged since the tag. List them, find each PR, and check it merged after the tag's commit date. Treat each as a story to check below, and one you cannot place as not covered:
+7. A story file that stays on `origin/main` with `status: done` (or `done` in `.swarm/board-state/stories/<slug>`) counts too when its PR merged since the tag. List them, find each PR, and check by ancestry that its merge commit is on `origin/main` and not in the tag: `git merge-base --is-ancestor <merge commit> origin/main` exits 0 and `git merge-base --is-ancestor <merge commit> v<was>` exits 1. Treat each as a story to check below, and one you cannot place as not covered:
 
 ```bash
 git grep -l 'status: done' origin/main -- <board>/stories/ || true
 ```
 
-   Then list the ones marked done only in the state overlay:
+   Then list the ones marked done only in the state overlay (a value there overrides the file's own):
 
 ```bash
-grep -lx done .swarm/board-state/stories/* || true
+grep -l 'status: done' .swarm/board-state/stories/* || true
 ```
 
-8. A finished epic's file may be deleted too. Read the epic, and each `parent:` above it, the same way until one has `hld:`:
+8. Read each story's epic from `origin/main` first (`git show origin/main:<board>/epics/<epic>.md`), as a retained story's epic must be, and as `release_grant` overlays it on the historical one. Only when `origin/main` no longer has the epic, because a finished epic's file is deleted too, read the epic, and each `parent:` above it, the same way until one has `hld:`:
 
 ```bash
 git show <commit>^:<board>/epics/<epic>.md
@@ -206,7 +206,11 @@ swarm.sh grants <hld>
 swarm.sh wait-pr --head <sha> <PR URL>
 ```
 
-11. Ask the user to merge the version-bump PR on GitHub. A merge from a session is refused by the guard.
+11. Ask the user to merge the version-bump PR on GitHub. A merge from a session is refused by the guard. Tell them the head SHA you waited on, and have them check on the PR page that it is still the head before they merge; if it moved, run `wait-pr` again on the new head. Note `git rev-parse origin/main` right after the fetch in step 1. Before the user merges, fetch again and compare. If another PR landed, repeat the gates above on the new `origin/main`. After the merge, check that the bump's parent is that commit, and update nothing while the release holds a change no gate read:
+
+```bash
+git fetch origin main && git rev-parse origin/main
+```
 12. Wait for `release.yml` to finish, then check that CI on the merge commit on `main` is green. Never update the plugin or agents onto a release whose `main` is red:
 
 ```bash
@@ -223,7 +227,7 @@ gh run list --branch main --commit <merge commit> --json name,conclusion
 gh api repos/ashourixyz/swarm-dev/git/ref/tags/v<version>
 ```
 
-14. Check that the GitHub release is published and that every file `scripts/build.sh --list` names is in state `uploaded`:
+14. Check that the GitHub release is published and that every file the `asset` and `checksums` lines of `scripts/build.sh --list` name is in state `uploaded` (the `signer` line is a workflow, not an asset):
 
 ```bash
 gh release view v<version> --json isDraft,assets
@@ -247,7 +251,13 @@ swarm.sh update
 claude plugin marketplace update <marketplace> && claude plugin update swarm-dev@<marketplace>
 ```
 
-17. In each project with agents, run the new copy's upgrade:
+17. Check that the installed copy is the new version. A stable-marketplace install gets a release only once `stable` moves, so on stable during a prerelease stage stop here: the new copy does not exist for you yet. Otherwise:
+
+```bash
+<new copy>/bin/swarm.sh version
+```
+
+    Then, in each project with agents, run the new copy's upgrade:
 
 ```bash
 <new copy>/bin/swarm.sh upgrade
