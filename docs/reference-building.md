@@ -609,6 +609,9 @@ With no socket, on `wait --past`, or when the stream fails, herdr's `agent wait`
 A session Claude Code gives no state for (`unknown`, or the list call failed)
 is waited on, said once on stderr. At the timeout `wait` prints the last state and exits 1, and so
 it does at once when herdr's wait fails other than by timing out and the session has not settled.
+`wait`'s pane reads, herdr's `agent wait`, the usage-limit keypress, the pane process-info reads, the gh reads (the nudge's PR count, a stalled builder's PR updates, `--past`'s PR head) and the `git log` and `git status` reads of the worktree each have a time bound, so a call that never answers cannot hang the wait or the agent waiting on it.
+A herdr read or send gets 10 seconds, herdr's `agent wait` 10 seconds past its own `--timeout`, a gh read 30 seconds at most and a git read 10 seconds.
+A call cut there counts as one that failed: an empty pane read, no PR update, a push not seen yet, or a herdr wait that failed.
 A conductor is idle whenever it waits on its own builders, so `wait` on one holds until its report
 exists, its session is waiting or gone, or its login expired. `wait --until-report`, which
 `/swarm-dev:swarm` runs, does that with no timeout: an epic that takes more than an hour is not cut
