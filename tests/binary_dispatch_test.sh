@@ -41,6 +41,9 @@
 # holds it (a test arm _frame-start prints bash's), the prompt timeout and its reads as
 # SWARM_PROMPT_TIMEOUT_MS sets them, the resume dir and the .claude.json under CLAUDE_CONFIG_DIR, or HOME
 # with it empty, and SETTLE_READS' default under a caller's own (a test arm _frame-local); never a caller's.
+# The writers' fields: wrapper-fixture writer-fields prints board_paths' lines for a board at the root, in
+# docs/ and outside the repo (none), and the finding kind rule, as bash holds them; never a caller's, and
+# the board's paths unset where board_paths is not defined (a test arm _frame-nopaths).
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -179,7 +182,24 @@ for case in root subdir outside; do
   check "board ${case}: exits 0" 0 "${rc}"
   check "board ${case}: board_rel and board_in_repo reach the binary" "board_rel = ${want_rel}|board_in_repo = ${want_in}" \
     "$(grep '^board_rel = ' <<< "${out}")|$(grep '^board_in_repo = ' <<< "${out}")"
+  # The writers' fields: board_paths' lines, none outside the repo, and the finding kind rule.
+  want_paths=""
+  [[ "${want_in}" == 0 ]] || want_paths="${want_rel}stories/|${want_rel}epics/|${want_rel}hld/|${want_rel}Board.base|${want_rel}.obsidian/|${want_rel}retros/*.md"
+  sw "${T}" -- wrapper-fixture writer-fields
+  check "board ${case}: the writers' fields reach the binary as bash holds them" \
+    "0|board_paths = ${want_paths}|finding_kind_re = ^[a-z0-9]+(-[a-z0-9]+)*\$|finding_kind_max = 32" "${rc}|$(paste -sd '|' - <<< "${out}")"
 done
+sw "${T}" SWARMDEV_BOARD_PATHS=stale SWARMDEV_FINDING_KIND_MAX=stale -- wrapper-fixture writer-fields
+check "writer fields: a caller's SWARMDEV_BOARD_PATHS and SWARMDEV_FINDING_KIND_MAX never reach the binary (the board is outside git)" \
+  "board_paths = |finding_kind_max = 32" "$(grep -E '^(board_paths|finding_kind_max) = ' <<< "${out}" | paste -sd '|' -)"
+# Where board_paths is not defined, as in a run before merge.sh is sourced, the board's paths reach the
+# binary unset, never a caller's: a test arm _frame-nopaths runs wrapper-fixture writer-fields with it undefined.
+ARM='    _frame-nopaths) unset -f board_paths; binary_run wrapper-fixture writer-fields ;;' \
+  perl -0pi -e 's/^(    _conductor\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+check "the copy's dispatch has the _frame-nopaths test arm" 1 "$(grep -c '^    _frame-nopaths) ' "${T}/bin/swarm.sh" || true)"
+sw "${T}" SWARMDEV_BOARD_PATHS=stale -- _frame-nopaths
+check "writer fields: with board_paths undefined, the binary gets the board's paths unset, not a caller's" \
+  "0|board_paths unset" "${rc}|$(grep '^board_paths' <<< "${out}" || true)"
 P="${P_KEEP}"
 
 # SWARM_FORBID_PROJECT naming the project: refused before the binary starts.

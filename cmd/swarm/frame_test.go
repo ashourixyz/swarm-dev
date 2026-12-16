@@ -72,6 +72,8 @@ func handoff(dieFile, fieldsFile string) []string {
 		"SWARMDEV_PANES_PER_TAB=4", "SWARMDEV_HERDR_START_MS=60001", "SWARMDEV_ENV_READY_MS=60002",
 		"SWARMDEV_PROMPT_TIMEOUT_MS=60003", "SWARMDEV_SLOW_PROMPT_TIMEOUT_MS=300000", "SWARMDEV_SETTLE_READS=12",
 		"SWARMDEV_PROMPT_TIMEOUT_SET=1", "SWARMDEV_AGENT_SHELL=/bin/zsh -f", "SWARMDEV_CLAUDE_JSON=/claude/.claude.json",
+		"SWARMDEV_BOARD_PATHS=docs/stories/\ndocs/epics/\ndocs/retros/*.md",
+		"SWARMDEV_FINDING_KIND_RE=^[a-z0-9]+(-[a-z0-9]+)*$", "SWARMDEV_FINDING_KIND_MAX=32",
 	}
 }
 
@@ -386,5 +388,58 @@ func TestFixturePrintsTheStartFields(t *testing.T) {
 	r = runFixture(t, frameWithout(frameEnvRetiredLog), "", "wrapper-fixture", fixtureStartForm)
 	if !slices.Contains(strings.Split(r.stdout, "\n"), "retired_log unset") {
 		t.Errorf("wrapper-fixture %s with the retired log unset: stdout %q; want a line %q", fixtureStartForm, r.stdout, "retired_log unset")
+	}
+}
+
+// If an accessor reads another field, drops a value, splits the board's paths anywhere but at a newline, or
+// reads an empty field as unset, this goes red.
+func TestFrameReadsTheWriterFields(t *testing.T) {
+	f := readFrame(handoff("", ""))
+	if got, err := f.boardPaths(); err != nil || !slices.Equal(got, []string{"docs/stories/", "docs/epics/", "docs/retros/*.md"}) {
+		t.Errorf("boardPaths() = %q, %v; want the three entries, no error", got, err)
+	}
+	if got, err := f.findingKindRE(); err != nil || got != "^[a-z0-9]+(-[a-z0-9]+)*$" {
+		t.Errorf("findingKindRE() = %q, %v; want handoff's pattern, no error", got, err)
+	}
+	if got, err := f.findingKindMax(); err != nil || got != "32" {
+		t.Errorf("findingKindMax() = %q, %v; want 32, no error", got, err)
+	}
+	// A board outside the repo has no paths, which is no failure.
+	if got, err := readFrame(append(frameWithout(frameEnvBoardPaths), frameEnvBoardPaths+"=")).boardPaths(); err != nil || got != nil {
+		t.Errorf("boardPaths() set empty = %q, %v; want none, no error", got, err)
+	}
+}
+
+// If any writer field's accessor stops failing on its field unset, handover or log-finding run outside
+// binary_run reads no board paths or no kind rule and goes on: this goes red.
+func TestFrameWriterFieldsFailUnset(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		read func(frame) (string, error)
+	}{
+		{frameEnvBoardPaths, func(f frame) (string, error) { p, err := f.boardPaths(); return strings.Join(p, "|"), err }},
+		{frameEnvFindingKindRE, frame.findingKindRE},
+		{frameEnvFindingKindMax, frame.findingKindMax},
+	} {
+		got, err := tc.read(readFrame(frameWithout(tc.name)))
+		want := tc.name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		if err == nil || err.Error() != want || got != "" {
+			t.Errorf("the accessor for %s with it unset = %q, %v; want nothing and %q", tc.name, got, err, want)
+		}
+	}
+}
+
+// If wrapper-fixture's writer-fields form drops a field or prints an unset one as empty, the dispatch check
+// reads the wrong lines: this goes red.
+func TestFixturePrintsTheWriterFields(t *testing.T) {
+	r := runFixture(t, handoff("", ""), "", "wrapper-fixture", fixtureWriterForm)
+	want := "board_paths = docs/stories/|docs/epics/|docs/retros/*.md\n" +
+		"finding_kind_re = ^[a-z0-9]+(-[a-z0-9]+)*$\nfinding_kind_max = 32\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureWriterForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameWithout(frameEnvBoardPaths), "", "wrapper-fixture", fixtureWriterForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "board_paths unset") {
+		t.Errorf("wrapper-fixture %s with the board's paths unset: stdout %q; want a line %q", fixtureWriterForm, r.stdout, "board_paths unset")
 	}
 }
