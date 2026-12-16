@@ -745,8 +745,9 @@ board_excludes() {
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
 # SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
-# and returns its exit code. release_changes calls it with --failed-line. When the code is then not 0 and the
-# last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
+# and returns its exit code. release_changes and release_queue_empty call it with --failed-line.
+# When the code is then not 0 and the last line is not `failed: <why>` (binary_run died, as with no
+# binary, or the binary crashed), it adds
 # `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
 # Without --failed-line it adds no line, so a caller that reads its words gets nothing from a binary
 # that fails.

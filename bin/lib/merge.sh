@@ -36,7 +36,6 @@ PLUGIN_UPDATE_WAIT=300  # how long each claude plugin update a release runs may 
 HERDR_LIST_WAIT=30      # how long a release's read of herdr's agent list may take
 UPGRADE_START_WAIT=120  # how long the new version's swarm.sh upgrade may take to start its worker (SWARM_UPGRADE_START_WAIT)
 RELEASE_READ_FLOOR=15   # the least time a release read gets, even past RELEASE_WAIT's deadline
-PARENT_READ_WAIT=30     # how long a release's read of its merge commit's first parent may take (release_parent)
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
@@ -4142,8 +4141,9 @@ for a in json.load(sys.stdin)["result"]["agents"]:
   printf '%s' "${out}"
 }
 
-# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it.
-release_base() { fetch_branch "${PROJECT_DIR}" "$1" && git -C "${PROJECT_DIR}" rev-parse --verify -q "origin/$1^{commit}"; }
+# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it: the
+# binary's _reader release-base (internal/release's Base), through release_reader.
+release_base() { local c; c="$(release_reader release-base "$1")" || return 1; printf '%s\n' "${c}"; }
 
 # release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
 # since release_check read RELEASE_BASE, a story may have landed that no grant covers, so release_check
@@ -4159,36 +4159,32 @@ release_moved() {
 # release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
 # under merge's lock and just before it enqueues <pr>. It refuses, enqueuing nothing, while the queue
 # holds any PR but <pr> (naming each, and how many more past the first 100), saying to run <command>
-# again once they have landed. It refuses too when the read fails, or finds no queue on <base>.
+# again once they have landed. It refuses too when the read fails, or finds no queue on <base>. The
+# binary's _reader release-queue-empty (internal/release's QueueEmpty) reads it, through release_reader;
+# its failed: line is the refusal. A binary that dies gives no such line, and the read is refused too.
 release_queue_empty() {
-  local out others query
-  # The PRs in the queue (GraphQL repository.mergeQueue(branch:).entries).
-  # shellcheck disable=SC2016 # GraphQL variables, not shell ones
-  query='query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }'
-  out="$(gh api graphql -f o="${1%%/*}" -f r="${1#*/}" -f b="$2" -f query="${query}" 2>&1)" \
-    || merge_fail "--release: cannot read the merge queue on $2 (${out##*$'\n'}), so #$3 was not enqueued: run ${4} again"
-  others="$(N="$3" json "(lambda q, n: ', '.join(['#%d' % x['pullRequest']['number'] for x in q['nodes'] if x['pullRequest']['number'] != n] + ['%d more' % (q['totalCount'] - len(q['nodes']))] * (q['totalCount'] > len(q['nodes']))))(d['data']['repository']['mergeQueue']['entries'], int(e['N']))" <<< "${out}" 2>/dev/null)" \
-    || merge_fail "--release: cannot read the merge queue on $2 (an answer with no queue entries), so #$3 was not enqueued: run ${4} again"
-  [[ -z "${others}" ]] \
-    || merge_fail "--release: the merge queue on $2 holds ${others}, so #$3 was not enqueued: a PR queued with the release could land in its push and take its tag; run ${4} again once they have landed"
+  local why
+  why="$(release_reader --failed-line release-queue-empty "$@")" && return 0
+  why="${why##*$'\n'}"; why="${why#failed: }"
+  [[ "${why}" == "--release: "* ]] || why="--release: cannot read the merge queue on $2 (${why}), so #$3 was not enqueued: run ${4} again"
+  merge_fail "${why}"
 }
 
-# release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent, read
-# within PARENT_READ_WAIT, is RELEASE_BASE, the base release_check last read; else log and print a
-# warning naming the commits between the two, which the release ships unchecked, and fail.
+# release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent is
+# RELEASE_BASE, the base release_check last read; else log and print a warning naming the commits
+# between the two, which the release ships unchecked, and fail. The binary's _reader release-parent
+# (internal/release's Parent) reads it, through release_reader, and gives the why as its failed: line.
+# A binary that dies gives none, so the why says it exited and that what the release ships is unknown.
+# It runs once the PR has merged, so it never merge_fails.
 # ponytail: a rebase of a release PR with several commits reads its own commit as the parent and
 # refuses; read <merge commit>~<its commits> (as merge --board's prev) if a release ever has more.
 release_parent() {
-  local p log why
-  p="$(within "${PARENT_READ_WAIT}" gh api "repos/$1/commits/$2" 2>/dev/null </dev/null | json "d['parents'][0]['sha']" 2>/dev/null)" || p=""
-  [[ "${p}" != "${RELEASE_BASE}" ]] || return 0
-  if [[ "${p}" =~ ^[0-9a-f]{40}$ ]]; then
-    fetch_branch "${PROJECT_DIR}" "$3" || true
-    log="$(git -C "${PROJECT_DIR}" log --format=%h "${RELEASE_BASE}..${p}" 2>/dev/null | paste -sd' ' -)" || log=""
-    why="${2:0:7}'s first parent is ${p:0:7}, not ${RELEASE_BASE:0:7}, the base the release check read, so it ships ${log:-${RELEASE_BASE:0:7}..${p:0:7}} unchecked"
-  else
-    why="gh cannot read the first parent of ${2:0:7}, so whether it ships commits the release check never read is unknown"
-  fi
+  local why rc=0
+  why="$(release_reader release-parent "$@" "${RELEASE_BASE}")" || rc=$?
+  [[ ${rc} -ne 0 ]] || return 0
+  why="${why##*$'\n'}"
+  if [[ "${why}" == "failed: "* ]]; then why="${why#failed: }"
+  else why="the swarm binary exited ${rc}, so whether it ships commits the release check never read is unknown"; fi
   record_event merge "${MERGE_TARGET}" "unchecked: ${why}"
   echo "warning: ${why}"
   return 1
