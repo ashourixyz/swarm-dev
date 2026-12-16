@@ -128,3 +128,146 @@ combined into #<n>
 5. What reconcile does next is in [reconcile](reference-lead.md#commands).
 
 **Issue.** [#1615](https://github.com/ashourixyz/swarm-dev/issues/1615).
+
+## Cutting a release by hand
+
+**Symptom.** `swarm.sh merge --release <PR URL>` refuses or fails in a way you cannot fix soon, and the version-bump PR should still ship.
+**Step.** Check the three gates `merge --release` enforces, then ship the PR yourself.
+1. Refresh what the gates read. Fetch `origin` and its tags, then take `v<was>`, the last release, from `origin`'s tag list, never a local-only tag:
+
+```bash
+git fetch --force origin main 'refs/tags/*:refs/tags/*'
+```
+
+2. Check the retro gate. For a patch, `swarm.sh next` must print `release`:
+
+```bash
+swarm.sh next
+```
+
+3. For a minor, `<board>/retros/v<new>.md` must be on `origin/main` with a `done: YYYY-MM-DD` line and a `covers: v<from>..v<new>` line. The range ends at the new version and starts no later than the previous tag. The file has no `status` field:
+
+```bash
+git show origin/main:<board>/retros/v<new>.md
+```
+
+4. Check the docs gate. At least one of README.md, AGENTS.md or `docs/` must have changed since the last tag:
+
+```bash
+git diff --name-only v<was> origin/main -- README.md AGENTS.md docs ':!<board>/stories' ':!<board>/epics' ':!<board>/hld' ':!<board>/Board.base' ':!<board>/.obsidian' ':!<board>/retros/*.md'
+```
+
+   Leave out the board's own files, as the command does: a deleted story file is no documentation. With no output, the PR body needs a `Docs: none — <reason>` line.
+5. Under `merge = human`, check that each story merged since the tag is under an agreed HLD that grants `release`. A merged story's file is already deleted, so read each one at the commit before its deletion. List the deletions on `origin/main` since the tag:
+
+```bash
+git log --first-parent --diff-filter=D --name-only --format=%H v<was>..origin/main -- <board>/stories/
+```
+
+6. For each story listed, read it at its deleting commit's parent and note its `epic:`:
+
+```bash
+git show <commit>^:<board>/stories/<slug>.md
+```
+
+7. A story file that stays on `origin/main` with `status: done` (or `done` in `.swarm/board-state/stories/<slug>`) counts too when its PR merged since the tag. List them, find each PR, and check by ancestry that its merge commit is on `origin/main` and not in the tag: `git merge-base --is-ancestor <merge commit> origin/main` exits 0 and `git merge-base --is-ancestor <merge commit> v<was>` exits 1. Treat each as a story to check below, and one you cannot place as not covered:
+
+```bash
+git grep -l 'status: done' origin/main -- <board>/stories/ || true
+```
+
+   Then list the ones marked done only in the state overlay (a value there overrides the file's own):
+
+```bash
+grep -l 'status: done' .swarm/board-state/stories/* || true
+```
+
+8. Read each story's epic from `origin/main` first (`git show origin/main:<board>/epics/<epic>.md`), as a retained story's epic must be, and as `release_grant` overlays it on the historical one. Only when `origin/main` no longer has the epic, because a finished epic's file is deleted too, read the epic, and each `parent:` above it, the same way until one has `hld:`:
+
+```bash
+git show <commit>^:<board>/epics/<epic>.md
+```
+
+9. Read that HLD on `origin/main`, not your local board, which a fetch does not update. It must have `status: agreed` and `release` under `grants:`:
+
+```bash
+git show origin/main:<board>/hld/<hld>.md
+```
+
+   `swarm.sh grants <hld>` prints the same list from your local board. Use it only when your checkout is at `origin/main`:
+
+```bash
+swarm.sh grants <hld>
+```
+
+10. Check that the version-bump PR's head is green, and merge only then:
+
+```bash
+swarm.sh wait-pr --head <sha> <PR URL>
+```
+
+11. Ask the user to merge the version-bump PR on GitHub. A merge from a session is refused by the guard. Tell them the head SHA you waited on, and have them check on the PR page that it is still the head before they merge; if it moved, run `wait-pr` again on the new head. Note `git rev-parse origin/main` right after the fetch in step 1. Before the user merges, fetch again and compare. If another PR landed, repeat the gates above on the new `origin/main`. After the merge, check that the bump's parent is that commit, and update nothing while the release holds a change no gate read:
+
+```bash
+git fetch origin main && git rev-parse origin/main
+```
+12. Wait for `release.yml` to finish, then check that CI on the merge commit on `main` is green. Never update the plugin or agents onto a release whose `main` is red:
+
+```bash
+gh run list --workflow release.yml --limit 1
+```
+
+```bash
+gh run list --branch main --commit <merge commit> --json name,conclusion
+```
+
+13. Check that the tag `v<version>` is on the merge commit:
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/tags/v<version>
+```
+
+14. Check that the GitHub release is published and that every file the `asset` and `checksums` lines of `scripts/build.sh --list` name is in state `uploaded` (the `signer` line is a workflow, not an asset):
+
+```bash
+gh release view v<version> --json isDraft,assets
+```
+
+15. Check that `prerelease` is at the tag's commit:
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/heads/prerelease
+```
+
+16. Update the plugin:
+
+```bash
+swarm.sh update
+```
+
+    Or run the two commands it runs, with the marketplace you have installed (`swarm-dev` on stable, `swarm-dev-pre` on the prerelease; `claude plugin list` shows which):
+
+```bash
+claude plugin marketplace update <marketplace> && claude plugin update swarm-dev@<marketplace>
+```
+
+17. Check that the installed copy is the new version. A stable-marketplace install gets a release only once `stable` moves, so on stable during a prerelease stage stop here: the new copy does not exist for you yet. Otherwise:
+
+```bash
+<new copy>/bin/swarm.sh version
+```
+
+    Then, in each project with agents, run the new copy's upgrade:
+
+```bash
+<new copy>/bin/swarm.sh upgrade
+```
+
+18. Restart the lead session.
+19. Check that `stable` and `prerelease` each still point at their own tag. `stable` moves only when a stage ends ([Moving stable](#moving-stable)):
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/heads/stable
+```
+
+**Issue.** None filed yet.
