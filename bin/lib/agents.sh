@@ -438,25 +438,15 @@ start_agent() {
 # the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
 # the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
 # mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
-# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start.
-plan_mark() {
-  local dir
-  dir="$(codex_out_dir "$1")"
-  [[ -n "${dir}" && -n "$2" && "$2" != */* && "$2" != .* ]] || return 0
-  mkdir -p "${dir}/started" 2>/dev/null && touch "${dir}/started/$2" 2>/dev/null \
-    || echo "swarm: could not write ${dir}/started/$2, so wait --lead will not say if $2 ends without its output" >&2
-}
+# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start. The
+# binary's _plan-mark entry (cmd/swarm/codexstart.go, internal/codexstart's Mark) writes it.
+plan_mark() { binary_run _plan-mark "${PROJECT_DIR}" "$1" "$2"; }
 
 # codex_distrusts <root> — true when codex's own config marks <root> untrusted
-# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone.
-codex_distrusts() {
-  local cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  [[ -f "${cfg}" ]] || return 1
-  awk -v want="[projects.\"$1\"]" '
-    /^[[:space:]]*\[/ { sec = $0; sub(/^[[:space:]]+/, "", sec); sub(/[[:space:]]+$/, "", sec); next }
-    sec == want && /^[[:space:]]*trust_level[[:space:]]*=[[:space:]]*"untrusted"/ { found = 1 }
-    END { exit !found }' "${cfg}"
-}
+# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone: the
+# binary's _codex-distrusts entry (cmd/swarm/codexstart.go, internal/codexstart's Distrusts) reads
+# config.toml (CODEX_HOME, else ~/.codex). False when there is no such file.
+codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/config.toml" "$1"; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
@@ -470,13 +460,9 @@ codex_web_search() {
 }
 
 # codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab.
-codex_out_dir() {
-  case "$1" in
-    scope-?*) echo "${PROJECT_DIR}/.swarm/${1#scope-}" ;;
-    plan-?*) echo "${PROJECT_DIR}/.swarm/${1#plan-}" ;;
-  esac
-}
+# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab. The binary's _codex-out-dir entry
+# (cmd/swarm/codexstart.go, internal/codexstart's OutDir) prints it.
+codex_out_dir() { binary_run _codex-out-dir "${PROJECT_DIR}" "$1"; }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
 # and wait's login_expired.
