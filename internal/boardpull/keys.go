@@ -73,9 +73,9 @@ const (
 // keysSpace is the characters [[:space:]] matches in the C locale.
 const keysSpace = " \t\n\v\f\r"
 
-// keysErrRead is the rules' failure: a read of HEAD's item that failed, or one of the upstream's cut
+// errKeysRead is the rules' failure: a read of HEAD's item that failed, or one of the upstream's cut
 // at Bound or killed, so the caller moves no key it has not checked.
-var keysErrRead = errors.New("boardpull: cannot read the item at HEAD and upstream to check its keys")
+var errKeysRead = errors.New("boardpull: cannot read the item at HEAD and upstream to check its keys")
 
 // KeysOnly is keys_only: whether HEAD's p and the file Project/p read the same once each line of their
 // front matter that sets a SET_FM_KEYS key is dropped (an older swarm.sh wrote its keys there). The
@@ -107,11 +107,11 @@ func (k Keys) KeysOnly(p string) bool {
 func (k Keys) KeyMoves(p string, given bool) ([]KeyMove, error) {
 	head, rc := k.keysShow(keysHead, p)
 	if rc != 0 {
-		return nil, keysErrRead
+		return nil, errKeysRead
 	}
 	up, rc := k.keysShow(keysUpstream, p)
 	if rc > keysSignal {
-		return nil, keysErrRead
+		return nil, errKeysRead
 	}
 	changed := rc == 0 && (keysFM(up, keysStatus) != keysFM(head, keysStatus) || keysFM(up, keysPRs) != keysFM(head, keysPRs))
 	file := k.Project + "/" + p
@@ -163,14 +163,14 @@ func keysGiven(file, head, up string, changed bool) []KeyMove {
 func (k Keys) KeysMeetBase(p string) (bool, error) {
 	up, rc := k.keysShow(keysUpstream, p)
 	if rc > keysSignal {
-		return false, keysErrRead
+		return false, errKeysRead
 	}
 	if rc != 0 {
 		return false, nil
 	}
 	head, rc := k.keysShow(keysHead, p)
 	if rc != 0 {
-		return false, keysErrRead
+		return false, errKeysRead
 	}
 	if keysFM(up, keysDependsOn) != keysFM(head, keysDependsOn) {
 		return true, nil
