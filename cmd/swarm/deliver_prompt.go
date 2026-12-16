@@ -60,7 +60,7 @@ func deliverPrompt(c *call, d deliverPromptDeps) int {
 		return c.die(exitUsage, "_deliver-prompt takes <name> <prompt-file> <pane> <once> <line> <reads> <retries> <backoff>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	name, target, line := c.args[0], c.args[2], c.args[4]
+	name, target, line := c.args[0], c.args[2], c.args[4] // outcome-scan: ok c.args[4] is the <line> argument; this line reads no file's column
 	data, err := c.store.ReadFile(c.args[1])
 	if err != nil {
 		return c.die(1, "_deliver-prompt: reading the prompt: "+err.Error())

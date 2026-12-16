@@ -12,7 +12,8 @@
 # binary straight, with the frame set here, never through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar python3, awk, sed and perl for it; the claude stub runs none of them
 # either. An older tree runs its own bash deliver_prompt, sourced from bin/lib/agents.sh and
-# bin/lib/binary.sh, with the stand-ins tests/agent_liveness_test.sh gives it. Once the entry is on
+# bin/lib/binary.sh, with the stand-ins tests/agent_liveness_test.sh gives it and bin/swarm.sh's json
+# line, which a tree whose agent_info read herdr in Python (v0.47.2, the stage's from tag) calls. Once the entry is on
 # main every base has the marker, so that side runs only on the PR that ported it. diff_run.sh
 # sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
 # fixture sets.
@@ -79,10 +80,11 @@ STUB
 '"${DELIVER_LOOP}" _ "${bin}" "${ROOT}/brief.md")
     return 0
   fi
+  sed -n '/^json() {/p' "${TREE}/bin/swarm.sh" > "${ROOT}/json.sh"
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"; f="$3"
-source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"
+source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$4"
 die() { echo "swarm: $*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 send() { ( deliver_prompt "$1" "${f}" "$2" ); }
-'"${DELIVER_LOOP}" _ "${TREE}" "${p}" "${ROOT}/brief.md")
+'"${DELIVER_LOOP}" _ "${TREE}" "${p}" "${ROOT}/brief.md" "${ROOT}/json.sh")
 }
