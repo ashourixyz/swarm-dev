@@ -47,6 +47,7 @@ reader_plugin_own_body python3 awk sed perl curl tr
 reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
 reader_hld_body python3 awk sed perl
 reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
+reader_release_docs_body python3 awk sed perl curl tr grep
 reader_retro_body python3 awk sed perl curl
 grants_body python3 awk sed perl
 findings_body python3 awk sed perl
