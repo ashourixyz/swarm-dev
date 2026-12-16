@@ -191,9 +191,8 @@ func errorCode(reply any) (string, error) {
 	return s, nil
 }
 
-// agentStatus is the agent's status now (agent.get), or Gone when herdr finds no pane. A status that
-// is not a string is "", which ends no wait.
-func agentStatus(w waiter) (string, error) {
+// get is the agent's status now (agent.get), as agentStatus reads its reply.
+func (w waiter) get() (string, error) {
 	req := pyjson.Object{
 		{Key: "id", Value: getID}, {Key: "method", Value: "agent.get"},
 		{Key: "params", Value: pyjson.Object{{Key: "target", Value: w.pane}}},
@@ -203,6 +202,13 @@ func agentStatus(w waiter) (string, error) {
 		return "", err
 	}
 	_ = s.Close() // the reply is read; a failed close loses nothing
+	return agentStatus(reply)
+}
+
+// agentStatus is the agent status in reply, decoded from agent.get's reply or herdr agent wait's
+// (AgentWaitStatus), or Gone when herdr finds no pane. A status that is not a string is "", which ends
+// no wait.
+func agentStatus(reply any) (string, error) {
 	code, err := errorCode(reply)
 	if err != nil {
 		return "", err
@@ -298,7 +304,7 @@ func (w waiter) watch() (string, error) {
 	if _, err := field(ack, "result"); err != nil {
 		return "", fmt.Errorf("herdr refused the subscription: %w", err)
 	}
-	now, err := agentStatus(w)
+	now, err := w.get()
 	if err != nil {
 		return "", err
 	}
@@ -332,7 +338,7 @@ func (w waiter) watch() (string, error) {
 			nextCheck = clock.Real()
 		}
 		if said != "" && !clock.Real().Before(nextCheck) {
-			got, err := agentStatus(w)
+			got, err := w.get()
 			if now, err = byDeadline(w.deadline, said, got, err); err != nil {
 				return "", err
 			}
