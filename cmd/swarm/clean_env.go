@@ -32,19 +32,19 @@ func init() {
 }
 
 // cleanEnvCmd is the _clean-env entry, which bash's clean_env runs as `binary_run _clean-env <pid>
-// <pane> <name> <names> [keep|try]`: startenv.CleanEnv for the frame's project, with environ as
-// swarm.sh's environment and cleanEnvShell's shell as the agent's. It exits 0 once the pane's shell took the environment. In try mode, a shell that did
-// not take it prints the reason on stdout and exits 0, so its caller decides; otherwise any failure
-// dies with exit 1. An argument it cannot take (a pid that is not a number, a name that is not one
-// path element, a mode other than keep, try or empty, or another number of arguments) dies with exitUsage
-// before anything is made.
+// <pane> <name> <names> [keep|try]`: startenv.CleanEnv for the frame's project, under signalsJobQuit,
+// with environ as swarm.sh's environment and cleanEnvShell's shell as the agent's. It exits 0 once the
+// pane's shell took the environment. In try mode, a shell that did not take it prints the reason on
+// stdout and exits 0, so its caller decides; otherwise any failure dies with exit 1. An argument it
+// cannot take (a pid that is not a number, a name that is not one path element, a mode other than
+// keep, try or empty, or another number of arguments) dies with exitUsage before anything is made.
 func cleanEnvCmd(c *call, d startenv.Deps, environ []string) int {
 	if n := len(c.args); n != 4 && n != 5 {
 		return c.die(exitUsage, cleanEnvUsage+", and was given "+strconv.Itoa(n)+" argument(s)")
 	}
 	s := startenv.Start{Pid: c.args[0], Pane: c.args[1], Name: c.args[2], Names: c.args[3], Project: c.frame.project, Env: environ}
 	if len(c.args) == 5 {
-		s.Mode = c.args[4]
+		s.Mode = c.args[4] // outcome-scan: ok the entry's arguments; this line reads no file's columns
 	}
 	switch {
 	case !cleanEnvPid.MatchString(s.Pid):
@@ -55,6 +55,7 @@ func cleanEnvCmd(c *call, d startenv.Deps, environ []string) int {
 		return c.die(exitUsage, cleanEnvUsage+": the mode "+strconv.Quote(s.Mode)+" is neither keep nor try")
 	}
 	s.Shell = cleanEnvShell(environ)
+	signalsJobQuit()
 	reason, err := startenv.CleanEnv(d, s)
 	if err != nil {
 		return c.die(1, err.Error())
