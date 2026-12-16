@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # diff_fixtures_release_docs.sh — tests/diff_run.sh's fixtures for merge --release's docs gate
-# (release_docs, bin/lib/merge.sh) and its Docs: none line (docs_none): code changed with no doc in a
-# foreign repo, a change to the commands' own text alone, a board path that is no doc, a plugin.json
-# that names no repository, a minor whose tag is read only once docs_none fails, and the lines docs_none
-# takes and refuses. Each is the same swarm.sh merge --release <url> on both trees, a minor (1.2.0 to
-# 1.3.0, with its retro) under merge = agent, so the grant does not run, on diff_fixtures_release_gates.sh's
+# (release_docs, bin/lib/merge.sh, which runs the binary's _reader release-docs) and its Docs: none line:
+# code changed with no doc in a foreign repo, a change to the commands' own text alone, a board path that
+# is no doc, a plugin.json that names no repository, a minor whose tag is read only once no Docs: none
+# line passes, and the lines the gate takes and refuses. Each but the body (at the end) is the same
+# swarm.sh merge --release <url> on both trees, a minor (1.2.0 to 1.3.0, with its retro) under merge =
+# agent, so the grant does not run, on diff_fixtures_release_gates.sh's
 # project (diff_gate_release_project, diff_gate_main, diff_gate_release), which this file edits none of.
 # A refusal stops there; a gate that passes stops at the head's one red check, which merge reads next,
 # as fx_gate_release_go_docs does. diff_run.sh sources this file, and every other
@@ -58,12 +59,12 @@ fx_release_docs_no_repo() {
 # A minor, whose retro gate reads no tag, with origin's v1.2.0 gone and no Docs: none line: release_docs
 # reads the tag itself, and its refusal carries the Docs: none hint.
 fx_release_docs_no_tag() { diff_docs_minor bin/x; git -C "${ROOT}/origin.git" tag -d v1.2.0 > /dev/null; }
-# The same with a Docs: none line: docs_none passes first, so no tag is read and the gate passes.
+# The same with a Docs: none line: the line passes first, so no tag is read and the gate passes.
 fx_release_docs_no_tag_line() {
   fx_release_docs_no_tag; diff_docs_body 'Docs: none — only the scripts changed'
 }
 
-# --- docs_none: each on bin/x, which a line it takes lets through and any other leaves refused.
+# --- The Docs: none line: each on bin/x, which a line the gate takes lets through and any other leaves refused.
 
 fx_release_docs_line_plain() { diff_docs_line $'Summary\n\nDocs: none — only the scripts changed'; }
 fx_release_docs_line_dash() { diff_docs_line '- Docs: none - only the scripts changed'; }
@@ -75,3 +76,37 @@ fx_release_docs_line_fence() { diff_docs_line $'```\nDocs: none — only the scr
 fx_release_docs_line_quote() { diff_docs_line '> Docs: none — only the scripts changed'; }
 fx_release_docs_line_placeholder() { diff_docs_line 'Docs: none — <why no doc changes>'; }
 fx_release_docs_line_one_letter() { diff_docs_line 'Docs: none — x'; }
+
+# --- The body: the docs gate's and the tag read's _reader forms on the tree's binary alone.
+
+# The body: _reader release-tag and _reader release-docs on the tree's binary, with the SWARMDEV_ frame
+# set here (the board's paths among it) and never through swarm.sh, whose frame starts awk. On the
+# release project, a commit on main since v1.2.0 changes bin/x and docs/stories/z.md, a board path. So
+# release-tag prints the tag's commit, and for v9.9.9, which origin lacks, its failed: line with the
+# hint; release-docs, with no tag given, reads the tag and refuses, naming bin/x alone, as no doc
+# changed; with a Docs: none line it passes and prints nothing. The command checks each answer itself
+# and prints nothing, so the trees match; a wrong answer exits 1, which differs. A tree with no
+# cmd/swarm/reader_release_docs.go runs true.
+fx_reader_release_docs_body() {
+  local p own sha tag
+  diff_gate_release_project
+  sha="$(diff_gate_main "change" bin/x docs/stories/z.md)"
+  FX_GH=""; FX_CALLS=(); FX_ENV=()
+  if [[ ! -f "${TREE}/cmd/swarm/reader_release_docs.go" ]]; then FX_CMD=(true); return 0; fi
+  own="$(diff_gate_own)"; tag="$(git -C "${P}" rev-parse 'v1.2.0^{commit}')"
+  p="$(cd "${P}" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1
+    "SWARMDEV_BOARD_PATHS=$(printf '%s\n' docs/stories/ docs/epics/ docs/hld/ docs/Board.base docs/.obsidian/ 'docs/retros/*.md')")
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'x="$1" own="$2" sha="$3" tag="$4" untagged="$5" refused="$6" ex=":(exclude)docs/"
+    out="$("${x}" _reader release-tag "" - 30 main 1.2.0 "" "${sha}" -- "${ex}" 2> /dev/null)" && [[ "${out}" == "${tag}" ]] || exit 1
+    out="$("${x}" _reader release-tag "" - 30 main 9.9.9 ", or not" "${sha}" -- "${ex}" 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 1 && "${out}" == "${untagged}" ]] || exit 1
+    out="$("${x}" _reader release-docs "" - 30 "${own}" main 1.2.0 "" "${sha}" -- "${ex}" < /dev/null 2> /dev/null)"; rc=$?
+    [[ ${rc} -eq 1 && "${out}" == "${refused}"* ]] || exit 1
+    out="$("${x}" _reader release-docs "" - 30 "${own}" main 1.2.0 "${tag}" "${sha}" -- "${ex}" 2> /dev/null <<< "Docs: none — only the scripts changed")" &&
+      [[ -z "${out}" ]]' \
+    _ "$(reader_plugin_bin)" "${own}" "${sha}" "${tag}" \
+    "failed: no v9.9.9 tag on origin to compare against: tag main's last release v9.9.9, or not" \
+    "failed: bin/x changed since v1.2.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line ")
+}
