@@ -1,10 +1,17 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // stubSwarm is a bin/swarm.sh that records what it was given, one line each: every argument in
@@ -90,5 +97,111 @@ func TestBridgeRefusesWithNoHome(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cwd, "bin", "record")); err == nil {
 		t.Errorf("no home: the cwd's bin/swarm.sh ran")
+	}
+}
+
+// bridgeSleepy is a bin/swarm.sh that starts a child that sleeps a minute, writes the child's pid to
+// child and then its own to pid, beside it under bin/, and sleeps a minute itself. Run as _deaf, it
+// and its child ignore TERM, so the group TERM bridgeWithin sends first ends neither: only its KILL does.
+const bridgeSleepy = `#!/usr/bin/env bash
+[[ "$1" != _deaf ]] || trap '' TERM
+d="$(dirname "$0")"
+sleep 60 &
+echo "$!" > "$d/child"
+echo "$$" > "$d/pid"
+sleep 60
+`
+
+// bridgeCall is a call whose frame names home as the plugin root, with stdout out and stderr dropped.
+func bridgeCall(home string, out io.Writer) *call {
+	return &call{stdin: strings.NewReader(""), stdout: out, stderr: io.Discard, frame: frame{home: home, project: "/proj"}}
+}
+
+// bridgeAlive reports whether process pid still runs: a signal 0 that does not find it gone.
+func bridgeAlive(pid int) bool {
+	return !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
+}
+
+// bridgeSleepyRun runs bridgeSleepy's form through bridgeFor with left, and gives its exit code, how
+// long bridgeFor took, and the pids the stub wrote: its own, then its child's. A pid still running when
+// the test ends is killed then, so a failed run leaves no sleep behind.
+func bridgeSleepyRun(t *testing.T, form string, left time.Duration) (int, time.Duration, map[string]int) {
+	t.Helper()
+	home := stubHome(t)
+	if err := os.WriteFile(filepath.Join(home, "bin", "swarm.sh"), []byte(bridgeSleepy), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out := &bytes.Buffer{}
+	start := time.Now()
+	code := bridgeCall(home, out).bridgeFor(left, out, form)
+	took := time.Since(start)
+	pids := map[string]int{}
+	for _, f := range []string{"pid", "child"} {
+		data, err := os.ReadFile(filepath.Join(home, "bin", f))
+		if err != nil {
+			t.Fatalf("the stub wrote no %s before its bound of %v: %v", f, left, err)
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+		if err != nil {
+			t.Fatalf("the stub's %s: %v", f, err)
+		}
+		pids[f] = pid
+		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	}
+	return code, took, pids
+}
+
+// If bridgeFor kills bash alone at its bound, sends the group no KILL after its TERM, or kills
+// nothing, the child bash started lives on, and this goes red; so it does when the run is not cut (an
+// exit other than bridgeCutExit).
+func TestBridgeForKillsTheGroupAtTheBound(t *testing.T) {
+	code, _, pids := bridgeSleepyRun(t, "_deaf", bridgeFloor)
+	if code != bridgeCutExit {
+		t.Errorf("the sleeping form exited %d; want %d, cut at its bound", code, bridgeCutExit)
+	}
+	// A child the kill orphaned is reaped by init, which may take a moment.
+	until := time.Now().Add(3 * time.Second)
+	for _, f := range []string{"pid", "child"} {
+		for bridgeAlive(pids[f]) && time.Now().Before(until) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if bridgeAlive(pids[f]) {
+			t.Errorf("the stub's %s (pid %d) still runs after the bound", f, pids[f])
+		}
+	}
+}
+
+// If bridgeFor cuts a run with under a second left before that second has passed, or gives no cut,
+// this goes red.
+func TestBridgeForGivesASecondAtLeast(t *testing.T) {
+	code, took, _ := bridgeSleepyRun(t, "_sleepy", 400*time.Millisecond)
+	if code != bridgeCutExit || took < bridgeFloor {
+		t.Errorf("0.4 s left: exit %d after %v; want %d after %v at least", code, took, bridgeCutExit, bridgeFloor)
+	}
+}
+
+// If bridgeFor starts bash with no time left, or under a context of the call's that has already ended,
+// the stub writes its record, and this goes red.
+func TestBridgeForStartsNothingPastTheBound(t *testing.T) {
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, tc := range map[string]struct {
+		left time.Duration
+		ctx  context.Context
+	}{
+		"no time left":            {left: 0},
+		"a bound already past":    {left: -time.Second},
+		"the call's context over": {left: time.Hour, ctx: ended},
+	} {
+		home := stubHome(t)
+		out := &bytes.Buffer{}
+		c := bridgeCall(home, out)
+		c.ctx = tc.ctx
+		if code := c.bridgeFor(tc.left, out, "_board-rel"); code != bridgeCutExit || out.Len() != 0 {
+			t.Errorf("%s: exit %d, stdout %q; want %d and nothing", name, code, out, bridgeCutExit)
+		}
+		if _, err := os.Stat(filepath.Join(home, "bin", "record")); err == nil {
+			t.Errorf("%s: the stub ran", name)
+		}
 	}
 }

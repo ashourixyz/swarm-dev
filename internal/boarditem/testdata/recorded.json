@@ -1,0 +1,334 @@
+{
+ "recorded": "bash 3.2.57(1)-release's finish_item and drop_story from bin/swarm.sh, with TestBoardItemRecord's stubs for the caller's steps",
+ "cases": [
+  {
+   "name": "finish a story on a board outside the repo",
+   "rc": 0,
+   "stdout": "deleted: \u003croot\u003e/board/stories/s.md\n",
+   "stderr": "",
+   "calls": [
+    "delete_item \u003croot\u003e/board/stories/s.md"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "finish an epic on a board outside the repo",
+   "rc": 0,
+   "stdout": "deleted: \u003croot\u003e/board/epics/e.md\n",
+   "stderr": "",
+   "calls": [
+    "finish_open_prs e",
+    "delete_item \u003croot\u003e/board/epics/e.md"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an epic outside the repo with an open story PR",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: epic e still has an open story PR: https://github.com/o/r/pull/3\n",
+   "calls": [
+    "finish_open_prs e"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "finish a finished HLD on a board outside the repo",
+   "rc": 0,
+   "stdout": "deleted: \u003croot\u003e/board/hld/h.md\n",
+   "stderr": "",
+   "calls": [
+    "delete_item \u003croot\u003e/board/hld/h.md"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD that is a draft",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: the HLD h is a draft, the user's; run /hld h\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD that is superseded",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: the HLD h is superseded: another HLD replaced it, and the user removes it\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD never planned",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: the HLD h has no planned:, so it was never planned; run /plan-hld h\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD with epics left",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: the HLD h still has epics on the board: e\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an earlier run's finish worktree unstarted",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: the HLD h is a draft, the user's; run /hld h; board/finish-h and its worktree are removed (an open PR on it closes)\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "a file not on origin's base",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: docs/stories/s.md is not on origin/main (is it in a board PR that has not merged?), so no board PR can delete it; merge that first\n",
+   "calls": [
+    "board_pr start finish-s",
+    "base_for"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD gone from origin's base",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: docs/hld/h.md is already gone from origin/main; board/finish-h and its worktree are removed\n",
+   "calls": [
+    "base_for"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an HLD unfinished on origin's base",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: on origin/main, the HLD h still has epics on the board: e; board/finish-h and its worktree are removed (an open PR on it closes), pull first\n",
+   "calls": [
+    "base_for"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "git rm failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "fatal: Unable to create '\u003croot\u003e/project/.git/worktrees/_board-finish-s/index.lock': File exists.\n\nAnother git process seems to be running in this repository, or the lock file may be stale\nswarm: finish: git rm docs/stories/s.md failed in \u003croot\u003e/project-wt/_board-finish-s\n",
+   "calls": [
+    "board_pr start finish-s"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "Open failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: gh pr create failed for board/finish-s\nswarm: finish: cannot open the board PR finish-s\n",
+   "calls": [
+    "board_pr start finish-s",
+    "board_pr open finish-s | Finish s | Takes s off the board (`swarm.sh finish s`). | \u003croot\u003e/tmp swarm-finish"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "finish a story through a board PR",
+   "rc": 0,
+   "stdout": "deleted: docs/stories/s.md in the board PR https://github.com/o/r/pull/7\nland it: swarm.sh merge --board https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "calls": [
+    "board_pr start finish-s",
+    "board_pr open finish-s | Finish s | Takes s off the board (`swarm.sh finish s`). | \u003croot\u003e/tmp swarm-finish"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "staged: D  docs/stories/s.md",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "finish a finished HLD through a board PR",
+   "rc": 0,
+   "stdout": "deleted: docs/hld/h.md in the board PR https://github.com/o/r/pull/7\nland it: swarm.sh merge --board https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "calls": [
+    "board_pr start finish-h",
+    "base_for",
+    "board_pr open finish-h | Finish h | Takes h off the board (`swarm.sh finish h`). | \u003croot\u003e/tmp swarm-finish"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "staged: D  docs/hld/h.md",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an earlier run's worktree goes on to its PR",
+   "rc": 0,
+   "stdout": "deleted: docs/stories/s.md in the board PR https://github.com/o/r/pull/7\nland it: swarm.sh merge --board https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "calls": [
+    "board_pr open finish-s | Finish s | Takes s off the board (`swarm.sh finish s`). | \u003croot\u003e/tmp swarm-finish"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "staged: D  docs/stories/s.md",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "an epic in the repo with an open story PR",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: finish: epic e still has an open story PR: https://github.com/o/r/pull/3\n",
+   "calls": [
+    "board_pr start finish-e",
+    "finish_open_prs e \u003croot\u003e/project-wt/_board-finish-e/docs/stories"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "drop an escalated story",
+   "rc": 0,
+   "stdout": "deleted: docs/stories/s.md in the board PR https://github.com/o/r/pull/7\nland it: swarm.sh merge --board https://github.com/o/r/pull/7\ndropped: s\n",
+   "stderr": "",
+   "calls": [
+    "board_pr start drop-s",
+    "board_pr open drop-s | Drop s: too big to build | Takes s off the board (`swarm.sh drop s too big to build`). | \u003croot\u003e/tmp swarm-drop"
+   ],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "staged: D  docs/stories/s.md",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "drop a plain story refused",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: drop: s is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "drop an unbuilt fix-main story",
+   "rc": 0,
+   "stdout": "deleted: \u003croot\u003e/project/docs/stories/fix-main-abc1234.md\ndropped: fix-main-abc1234\n",
+   "stderr": "",
+   "calls": [
+    "fix_unbuilt fix-main-abc1234",
+    "delete_item \u003croot\u003e/project/docs/stories/fix-main-abc1234.md"
+   ],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  },
+  {
+   "name": "drop with no reason",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: drop: \u003creason\u003e is missing: swarm.sh drop s \u003creason\u003e\n",
+   "calls": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false",
+    "bodies: 0"
+   ]
+  }
+ ]
+}

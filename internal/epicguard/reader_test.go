@@ -387,6 +387,7 @@ PROJECT_DIR="${d}/project"
 # shellcheck source=/dev/null
 source "${root}/bin/lib/merge.sh"
 eval "$(sed -n '/^board_read() {/,/^}/p' "${root}/bin/lib/lifecycle.sh")"
+eval "$(grep '^BOARD_PR_LOCAL_WAIT=' "${root}/bin/lib/lifecycle.sh")"
 wt="${d}/wt"; base="$(cat "${d}/base")"; changes="$(cat "${d}/changes")"
 repo=o/r; n=7; head="$(cat "${d}/head")"; only="$(cat "${d}/only")"; flist="${d}/flist"; : > "${flist}"
 SWARM_BASE_MOVED_WAIT="$(cat "${d}/wait")"; SWARM_MERGE_READ_WAIT=0

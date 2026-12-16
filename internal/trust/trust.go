@@ -1,5 +1,6 @@
 // Package trust decides whether Claude Code trusts a folder, from the bytes of its .claude.json, as
-// require_trusted's Python helper decided it before the port deleted it. cmd/swarm's _require-trusted
+// require_trusted's Python helper decided it before the port deleted it, and finds the folder that
+// trust is keyed on (Root), as bash's require_trusted found it. cmd/swarm's _require-trusted
 // entry calls it, and bash's require_trusted (bin/lib/agents.sh) runs that entry.
 package trust
 
