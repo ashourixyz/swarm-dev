@@ -1,0 +1,11 @@
+# case	fixture	said	due	said after	stderr
+missing	-	0	1	0	
+missing-said	-	1	1	0	
+healthy	gql-healthy	1	1	0	
+spent	rest-and-gql	0	0	1	swarm: loop: GitHub's GraphQL budget is nearly spent (10 of 5000 points left), so polls read by REST until it resets at 2023-11-14T22:18:20Z
+spent-said	rest-and-gql	1	0	1	
+gql-only	gql-only	0	0	1	swarm: loop: GitHub's GraphQL budget is nearly spent (10 of 5000 points left), so polls read by REST until it resets at 2023-11-14T22:18:20Z
+passed	gql-passed	1	1	0	
+at-2	gql-at-2	0	1	0	
+rest-only	rest-only	1	1	0	
+gql-first	gql-first	0	0	1	swarm: loop: GitHub's GraphQL budget is nearly spent (10 of 5000 points left), so polls read by REST until it resets at 2023-11-14T22:18:20Z

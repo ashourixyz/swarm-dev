@@ -1,0 +1,36 @@
+# case	fixture	via	said	times	wait	said after	stderr
+missing	-	-	-	1	0	-	
+unparsable	unparsable	-	-	1	0	-	
+reset-passed	passed	-	-	1	0	-	
+healthy	healthy	-	-	1	0	-	
+at-20	at-20	-	-	1	0	-	
+under-20	under-20	-	-	2	0	-	
+at-10	at-10	-	-	2	0	-	
+under-10	under-10	-	-	4	0	-	
+at-2	at-2	-	-	4	0	-	
+under-2	under-2	-	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+under-2-said	under-2	-	1700000600	1	605	1700000600	
+under-2-said-other	under-2	-	1700000300	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+reset-now	reset-now	-	-	1	0	-	
+limit-0	limit-0	-	-	1	0	-	
+leading-zeros	leading-zeros	-	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+extra-field	extra-field	-	-	1	0	-	
+crlf	crlf	-	-	1	0	-	
+tabs	tabs	-	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+no-newline	no-newline	-	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+thirteen-digits	thirteen-digits	-	-	1	0	-	
+gql-sooner	gql-sooner	graphql	-	1	305	1700000300	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:18:20Z, when GraphQL's resets (50 of 5000 REST calls and 10 of 5000 GraphQL points left)
+gql-sooner-said	gql-sooner	graphql	1700000300	1	305	1700000300	
+gql-later	gql-later	graphql	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls and 10 of 5000 GraphQL points left)
+gql-sooner-rest	gql-sooner	rest	-	1	305	1700000300	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:18:20Z, when GraphQL's resets (50 of 5000 REST calls and 10 of 5000 GraphQL points left)
+gql-sooner-lead	gql-sooner	-	-	1	605	1700000600	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:23:20Z, when it resets (50 of 5000 REST calls left)
+gql-low	gql-low	graphql	-	4	0	-	
+gql-low-rest	gql-low	rest	-	1	0	-	
+gql-spent-rest-ok	gql-spent-rest-ok	graphql	-	1	0	-	
+gql-only	gql-only	graphql	-	1	0	-	
+gql-first	gql-first	graphql	-	1	0	-	
+gql-first-lead	gql-first	-	-	1	0	-	
+both-slow	both-slow	both	-	4	0	-	
+both-spent	both-spent	both	-	1	305	1700000300	swarm: loop: waiting for GitHub's API budget until 2023-11-14T22:18:20Z, when GraphQL's resets (50 of 5000 REST calls and 50 of 5000 GraphQL points left)
+both-healthy	gql-low	both	-	4	0	-	
+both-missing	-	both	-	1	0	-	
