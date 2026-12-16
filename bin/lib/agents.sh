@@ -256,14 +256,14 @@ workspace_dir() {
 next_pane() {
   local label="$1" cwd="$2" name="${3:-}" n=1 state panes count pane ws="${PANE_WORKSPACE:-${HERDR_WORKSPACE_ID:-}}" placeholder="" keep="" out dir
   if [[ -z "${PANE_WORKSPACE}" ]] && lead_starts_pane; then
-    # shellcheck disable=SC2329 # herdr is called inside lead_agents_workspace and workspace_dir
-    if out="$(herdr() { within "${LEAD_AGENTS_HERDR_WAIT}" herdr "$@"; }; lead_agents_workspace)"; then
+    # The binary's herdr calls in lead_agents_workspace take the same bound, through WORKSPACE_WAIT.
+    if out="$(WORKSPACE_WAIT="${LEAD_AGENTS_HERDR_WAIT}" lead_agents_workspace)"; then
       IFS=$'\t' read -r ws _ placeholder <<< "${out}"
       if ! project_pane "${cwd}"; then
         keep=1
         if [[ -n "${placeholder}" ]]; then
           within "${LEAD_AGENTS_HERDR_WAIT}" herdr tab rename "${placeholder}" "${LEAD_AGENTS_LABEL}" >/dev/null 2>&1 </dev/null || true
-        elif ! dir="$(herdr() { within "${LEAD_AGENTS_HERDR_WAIT}" herdr "$@"; }; workspace_dir "${ws}")"; then
+        elif ! dir="$(WORKSPACE_WAIT="${LEAD_AGENTS_HERDR_WAIT}" workspace_dir "${ws}")"; then
           echo "swarm: herdr gave no workspace or pane list, so the lead-agents workspace's first pane could not be read ahead of this one, outside the project; the agent opens in this workspace instead" >&2
           ws="${HERDR_WORKSPACE_ID:-}"; keep=""
         elif [[ -n "${dir}" && "${dir}" != "${PROJECT_DIR}" ]]; then

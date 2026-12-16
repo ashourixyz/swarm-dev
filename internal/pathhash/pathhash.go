@@ -1,8 +1,8 @@
 // Package pathhash holds the path hash bash's path_hash (bin/lib/build.sh) printed: six hex digits
 // of POSIX cksum's CRC of a project's path. They tell two project dirs of one name apart, in the
 // backlog conductor's agent name and in a project's herdr workspace labels. The binary's _path-hash
-// entry runs it for bash's path_hash, internal/drive's BacklogConductor runs it too, and the binary's
-// swarms entry hands it to internal/swarms.
+// entry runs it for bash's path_hash, internal/drive's BacklogConductor and internal/workspaces run it
+// too, and the binary's swarms entry hands it to internal/swarms.
 package pathhash
 
 import "fmt"

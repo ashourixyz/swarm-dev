@@ -163,6 +163,7 @@ project of its name takes the plain label too; and a project's workspace with on
 left (in `<project>-wt/<slug>`) has no directory for another project, which makes the plain label
 as well. Each still reuses only its own workspace. A workspace left with only other repos' builders
 has no directory, so the next conductor makes a second one.
+Each herdr call `conduct` makes to find or make its workspace is cut off after 30 seconds, and a list cut off counts as none: `conduct` stops and says herdr gave no workspace or pane list.
 `close` and `tidy` find tabs and panes from `.swarm/state`, not from labels, so a relabelled
 workspace closes as before.
 

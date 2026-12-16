@@ -2734,6 +2734,10 @@ EOF
 # WORKSPACE_SEP: between the project's label and the rest of a workspace label (`app · <epic>`).
 WORKSPACE_SEP=" · "
 
+# WORKSPACE_WAIT: seconds each herdr call of herdr_workspaces, project_label and epic_workspace may take.
+# A caller that bounds its herdr calls tighter sets it for its own (next_pane, lead_rename).
+WORKSPACE_WAIT=30
+
 # herdr_workspaces — herdr's workspaces, one "<id>\t<label>\t<cwd>\t<others>" line each. A workspace has no cwd
 # of its own in herdr, so it is the cwd of its first pane in herdr's pane list: the conductor's, a
 # review agent's, a lead agent's or the pane at PROJECT_DIR next_pane keeps ahead of a lead agent's
@@ -2742,49 +2746,20 @@ WORKSPACE_SEP=" · "
 # conductor pane has gone is still its own; one in any other story worktree (<repo>-wt/<slug>, whose
 # project it does not say) is skipped. With no pane left, empty. <others> is 1 when any pane not
 # skipped is in a dir other than the project's (another project's), else 0. Fails when herdr gives no
-# workspace list, or no pane list while it has a workspace.
-herdr_workspaces() {
-  local ws panes='{"result":{"panes":[]}}'
-  ws="$(herdr workspace list 2>/dev/null)" || return 1
-  if [[ "$(json "len(d['result']['workspaces'])" <<< "${ws}")" != 0 ]]; then
-    panes="$(herdr pane list 2>/dev/null)" || return 1
-  fi
-  # The two lists go on stdin with a NUL between them, never as variables: Linux refuses one past
-  # 131,072 bytes, and this runs before every command.
-  python3 -I -c '
-import json, os, sys
-ws, panes = sys.stdin.buffer.read().decode("utf-8", "surrogateescape").split("\0")
-cwd, others = {}, set()
-for p in json.loads(panes)["result"]["panes"]:
-    d = (p.get("cwd") or "").rstrip("/"); parent = os.path.dirname(d)
-    if parent == sys.argv[1] + "-wt":
-        d = sys.argv[1]
-    elif d != sys.argv[1] and parent.endswith("-wt"):
-        continue
-    if d:
-        w = p.get("workspace_id") or p.get("pane_id", "").split(":")[0]
-        cwd.setdefault(w, d)
-        if d != sys.argv[1]:
-            others.add(w)
-for w in json.loads(ws)["result"]["workspaces"]:
-    i = w["workspace_id"]
-    print("%s\t%s\t%s\t%d" % (i, w.get("label") or "", cwd.get(i, ""), i in others))' "${PROJECT_DIR}" \
-    < <(printf '%s\0%s' "${ws}" "${panes}")
-}
+# workspace list, or no pane list while it has a workspace. The binary's _herdr-workspaces works it out
+# (internal/workspaces), each herdr list cut at WORKSPACE_WAIT seconds.
+herdr_workspaces() { binary_run _herdr-workspaces "${PROJECT_DIR}" "${WORKSPACE_WAIT}"; }
 
 # project_label [<herdr_workspaces lines>] — this project's part of its workspace labels: its dir's
 # name, with -<path_hash> after it only when herdr has a workspace labelled `<that name> · ...` whose
-# cwd is another dir (/a/app's is app, then /b/app's is app-<hash>). It returns 1, printing nothing, when
-# herdr gives no list or the hash it needs cannot be worked out.
+# cwd is another dir (/a/app's is app, then /b/app's is app-<hash>). The binary's _project-label works it
+# out, from the lines given on its stdin, or else from herdr's. It returns 1, printing nothing, when
+# herdr gives no list.
 project_label() {
-  local base list="${1-}" h
-  base="$(basename "${PROJECT_DIR}")"
-  [[ $# -gt 0 ]] || list="$(herdr_workspaces)" || return 1
-  if P="${base}${WORKSPACE_SEP}" D="${PROJECT_DIR}" awk -F'\t' 'index($2, ENVIRON["P"]) == 1 && $3 != "" && $3 != ENVIRON["D"] { f = 1 } END { exit !f }' <<< "${list}"; then
-    h="$(path_hash)" || return 1
-    printf '%s-%s' "${base}" "${h}"
+  if [[ $# -gt 0 ]]; then
+    binary_run _project-label "${PROJECT_DIR}" "${WORKSPACE_SEP}" - <<< "$1"
   else
-    printf '%s' "${base}"
+    binary_run _project-label "${PROJECT_DIR}" "${WORKSPACE_SEP}" "${WORKSPACE_WAIT}"
   fi
 }
 
@@ -2796,29 +2771,12 @@ project_label() {
 # <label> an older swarm.sh gave it, and then only with no other project's pane in it (an older
 # swarm.sh put every project's backlog, and each project's same-named epic, in one). A new workspace's placeholder tab is closed once the caller has
 # added its own; a found one has none. Refused, with the reason printed and 1 returned, when herdr
-# gives no list or no new workspace, or the project's path hash cannot be worked out.
-epic_workspace() {
-  local label="$1" list base own h want ws tab no_hash
-  list="$(herdr_workspaces)" || { echo "conduct: herdr gave no workspace or pane list, so the workspace for ${label} could not be found"; return 1; }
-  base="$(basename "${PROJECT_DIR}")"
-  # With the list given, project_label fails only on the hash.
-  no_hash="conduct: the binary could not work out this project's path hash, so the workspace for ${label} could not be found"
-  h="$(path_hash)" || { echo "${no_hash}"; return 1; }
-  own="$(project_label "${list}")" || { echo "${no_hash}"; return 1; }
-  own+="${WORKSPACE_SEP}${label}"
-  for want in "${own}" "${base}${WORKSPACE_SEP}${label}" "${base}-${h}${WORKSPACE_SEP}${label}" "${label}"; do
-    ws="$(W="${want}" D="${PROJECT_DIR}" B="${label}" awk -F'\t' '$2 == ENVIRON["W"] && $3 == ENVIRON["D"] && ($2 != ENVIRON["B"] || $4 == 0) { print $1; exit }' <<< "${list}")"
-    [[ -z "${ws}" ]] || { printf '%s\t%s\t\n' "${ws}" "${want}"; return; }
-  done
-  read -r ws tab <<< "$(herdr workspace create --label "${own}" --cwd "${PROJECT_DIR}" --no-focus \
-    | json "d['result']['workspace']['workspace_id']+' '+d['result']['tab']['tab_id']")"
-  [[ -n "${ws}" ]] || { echo "conduct: herdr could not create the workspace ${own}"; return 1; }
-  printf '%s\t%s\t%s\n' "${ws}" "${own}" "${tab}"
-}
+# gives no list or no new workspace. The binary's _epic-workspace works it out (internal/workspaces).
+epic_workspace() { binary_run _epic-workspace "${PROJECT_DIR}" "${WORKSPACE_SEP}" "${WORKSPACE_WAIT}" "$1"; }
 
 # path_hash — 6 hex characters of a checksum of the project's path, which tell two dirs of one name apart,
 # and no newline. The binary's _path-hash works them out (internal/pathhash, POSIX cksum's CRC mod 2^24),
-# as the binary's own backlog conductor name and its swarms entry do. A failed run prints nothing and
+# as the binary's own backlog conductor name, its swarms entry and its _project-label do. A failed run prints nothing and
 # returns its code.
 path_hash() { binary_run _path-hash "${PROJECT_DIR}"; }
 

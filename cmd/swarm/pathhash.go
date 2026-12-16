@@ -11,7 +11,7 @@ import (
 const pathHashArgs = 1
 
 func init() {
-	// bash's path_hash (bin/lib/build.sh) runs it, for project_label, epic_workspace and conductor_name.
+	// bash's path_hash (bin/lib/build.sh) runs it, for conductor_name.
 	// It needs no frame: it reads nothing but its argument.
 	register("_path-hash", entry{run: pathHash})
 }
