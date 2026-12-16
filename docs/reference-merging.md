@@ -281,7 +281,8 @@ hooks, MCP servers and command paths there run code. The new version must be MAJ
 greater than the base's. When `bin/`, `commands/` or `hooks/` changed between the tag
 `v<base version>` and the base but README.md, AGENTS.md and `docs/` did not, it refuses and names
 the changed paths, unless the PR body has a `Docs: none — <reason>` line. That line may be a `- `
-or `* ` list item and may use `-` or `--` for the dash. The reason must be at least two characters,
+or `* ` list item and may use `-` or `--` for the dash. The reason must be longer than one byte, so one
+ASCII letter is too short and one accented letter such as `é` is enough,
 and a placeholder such as `<reason>` does not count, nor does a line inside a ```` ``` ```` fence or
 a `>` quote. A change to `commands/*.md` is the text a user reads, so it covers itself when nothing
 else in the code changed; next to a `bin/` or `hooks/` change it does not.

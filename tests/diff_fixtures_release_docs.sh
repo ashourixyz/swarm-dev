@@ -70,7 +70,8 @@ fx_release_docs_line_plain() { diff_docs_line $'Summary\n\nDocs: none — only t
 fx_release_docs_line_dash() { diff_docs_line '- Docs: none - only the scripts changed'; }
 fx_release_docs_line_star() { diff_docs_line '* Docs: none -- only the scripts changed'; }
 fx_release_docs_line_crlf() { diff_docs_line $'Summary\r\nDocs: none — only the scripts changed\r\n'; }
-# é is one letter in two bytes, so awk's length > 1 takes it in the C locale the command runs in.
+# é is one letter in two bytes. The binary counts bytes, as macOS's awk did, so it takes the line; the
+# diff-run job's gawk counted characters in its UTF-8 locale and refused it (scripts/allow/stage-3/release-docs-switch.md).
 fx_release_docs_line_e_acute() { diff_docs_line 'Docs: none — é'; }
 fx_release_docs_line_fence() { diff_docs_line $'```\nDocs: none — only the scripts changed\n```'; }
 fx_release_docs_line_quote() { diff_docs_line '> Docs: none — only the scripts changed'; }
