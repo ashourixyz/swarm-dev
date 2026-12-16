@@ -43,8 +43,9 @@ func readerReleaseGrantForm(c *call) int {
 	}
 	board := readerHLDReader(c)
 	why := d.Grant(release.GrantIn{
-		Repo: args[0], Base: args[1], Version: args[2], Tag: args[3], Checked: args[4],
-		Status: func(view, file string) string { return readerReleaseGrantStatus(c, view, file) },
+		Repo: args[0], Base: args[1], Version: args[2], Tag: args[3],
+		Checked: args[4], // outcome-scan: ok the form's own <checked> argument, RELEASE_BASE's commit, read from no file
+		Status:  func(view, file string) string { return readerReleaseGrantStatus(c, view, file) },
 		ItemHLD: func(item, epicsDir, hldDir string) string {
 			h, err := hld.ItemHLD(board, item, epicsDir, hldDir)
 			readerReleaseGrantWarn(c, err)
