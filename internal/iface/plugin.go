@@ -22,9 +22,10 @@ type Plugin interface {
 	// bash had exited and only the read was left. An empty Path starts nothing and sets NoStart.
 	Script(ctx context.Context, call StartCall) StartResult
 	// Fetch reads url as curl -fsSL does: a GET that follows redirects to http and https URLs and
-	// fails on a status of 400 or more, giving the body. A file:// URL reads the local file, and a
-	// missing one fails, as does one on a host but localhost or 127.0.0.1. ctx bounds the whole read, a file's too. The error is also for a url it
-	// cannot read, and for one ctx cut short.
+	// fails on a status of 400 or more, giving the body, with ctx bounding the whole read. A file://
+	// URL reads a local regular file. It fails on a missing one, on a FIFO or a device, and on a URL
+	// that names a host but localhost or 127.0.0.1. The error is also for a url it cannot read, and
+	// for one ctx cut short or ended before the read.
 	Fetch(ctx context.Context, url string) ([]byte, error)
 }
 

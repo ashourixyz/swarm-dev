@@ -213,8 +213,8 @@ func pluginExited(state *os.ProcessState, err error) iface.StartResult {
 }
 
 // Fetch GETs addr as curl -fsSL does and gives the body: redirects followed, up to Go's ten, a status
-// of 400 or more an error, and a file:// URL read from the local file (pluginReadFile), a missing one,
-// or one on a host pluginFileHosts does not name, an error. The http client has no file transport, so a server's redirect to a file:// URL fails and
+// of 400 or more an error, and a file:// URL read from a local regular file (pluginReadFile), a
+// missing one, a FIFO, a device, or one on a host pluginFileHosts does not name, an error. The http client has no file transport, so a server's redirect to a file:// URL fails and
 // never reads a local file, as curl's -L refuses one. ctx bounds the whole read, the body's included.
 func (r Runner) Fetch(ctx context.Context, addr string) ([]byte, error) {
 	u, err := url.Parse(addr)
@@ -242,26 +242,36 @@ func (r Runner) Fetch(ctx context.Context, addr string) ([]byte, error) {
 	return io.ReadAll(resp.Body)
 }
 
-// pluginReadFile reads the file at path, giving ctx's error once ctx has ended, before the read or
-// during it. A read that blocks, such as the open of a FIFO with no writer, then goes on in the
-// background until the file answers or the process exits.
+// pluginReadFile reads the regular file at path, with ctx checked before each read of it
+// (pluginCtxReader), so a read ctx ends before, during or at its end fails with ctx's error. It
+// opens path with O_NONBLOCK, so the open of a FIFO never waits for a writer, then refuses anything
+// that is not a regular file, such as a FIFO or a device, whose read could wait or run for ever. A
+// regular file's read ends at its end, so nothing goes on in the background.
 func pluginReadFile(ctx context.Context, path string) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
 		return nil, err
 	}
-	type read struct {
-		body []byte
-		err  error
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
 	}
-	got := make(chan read, 1) // buffered, so a read ctx cut short still ends once the file answers
-	go func() {
-		body, err := os.ReadFile(path)
-		got <- read{body, err}
-	}()
-	select {
-	case r := <-got:
-		return r.body, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is no regular file (%s), so it is not read", path, info.Mode().Type())
 	}
+	return io.ReadAll(pluginCtxReader{ctx: ctx, r: f})
+}
+
+// pluginCtxReader reads r, giving ctx's error in place of a read once ctx has ended.
+type pluginCtxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c pluginCtxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
 }

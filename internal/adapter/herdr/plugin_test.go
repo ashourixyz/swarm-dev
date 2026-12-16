@@ -3,6 +3,7 @@ package herdr
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,8 +280,8 @@ func pluginServer(t *testing.T, file string) *httptest.Server {
 
 // If Fetch reads a 404 or a missing file as a body, a lookup reads an error page as the published
 // version; if it follows no redirect, a moved URL never answers; if it outlives its ctx, over http or
-// file://, version waits past curl's --max-time; if it follows a redirect to file://, a server reads
-// a local file: this goes red.
+// file://, version waits past curl's --max-time; if it reads a FIFO or a device, a read can wait or
+// run on for ever; if it follows a redirect to file://, a server reads a local file: this goes red.
 func TestPluginFetch(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "plugin.json")
 	if err := os.WriteFile(file, []byte(`{"version":"9.9.9"}`), 0o644); err != nil {
@@ -290,11 +291,6 @@ func TestPluginFetch(t *testing.T) {
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { // a writer's open and close end the read Fetch left blocked on the FIFO
-		if w, err := os.OpenFile(fifo, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
-			_ = w.Close()
-		}
-	})
 	srv := pluginServer(t, file)
 	for _, c := range []struct {
 		name, url, want string
@@ -311,6 +307,7 @@ func TestPluginFetch(t *testing.T) {
 		{"a file:// URL on another host", "file://example.com" + file, "", runBound},
 		{"a file:// URL under an ended ctx", "file://" + file, "", 0},
 		{"a file:// FIFO no writer opens", "file://" + fifo, "", cutBound},
+		{"a file:// device", "file:///dev/null", "", runBound},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), c.bound)
@@ -342,5 +339,27 @@ func TestPluginFetch(t *testing.T) {
 				t.Errorf("Fetch(%s) = %q, %v; want %q, nil", c.url, body, err, c.want)
 			}
 		})
+	}
+}
+
+// pluginCancelOnRead cancels its ctx at its first read, then reads r.
+type pluginCancelOnRead struct {
+	r      io.Reader
+	cancel context.CancelFunc
+}
+
+func (c pluginCancelOnRead) Read(p []byte) (int, error) {
+	c.cancel()
+	return c.r.Read(p)
+}
+
+// If a file:// read keeps reading once its ctx ends mid-read, Fetch hands on a large or slow file
+// past its bound as a success: this goes red.
+func TestPluginCtxReaderStopsWhenCtxEndsMidRead(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	body, err := io.ReadAll(pluginCtxReader{ctx: ctx, r: pluginCancelOnRead{r: strings.NewReader("part"), cancel: cancel}})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("a read whose ctx ended after its first chunk gave %q, %v; want context.Canceled", body, err)
 	}
 }
