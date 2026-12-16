@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/intervene"
 	"github.com/redscaresu/swarm-dev/internal/pyfmt"
 	"github.com/redscaresu/swarm-dev/internal/pytext"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -23,10 +24,6 @@ const incidentsName = "incidents"
 func init() {
 	Register(RetroRunner, incidentsName, Section{Run: incidents})
 }
-
-// incidentsKinds are bin/swarm.sh's INTERVENE_KINDS: the kinds `swarm.sh intervene` logs, which the
-// section lists in full.
-var incidentsKinds = []string{"lead-hand", "user-caught"}
 
 // The parts of an events.tsv line the section reads.
 const (
@@ -88,7 +85,7 @@ func incidents(in Input) int {
 		if !ok {
 			continue
 		}
-		if slices.Contains(incidentsKinds, row.kind) {
+		if slices.Contains(intervene.Kinds, row.kind) { // the kinds `swarm.sh intervene` logs, listed in full
 			steppedIn = append(steppedIn, row)
 			continue
 		}
