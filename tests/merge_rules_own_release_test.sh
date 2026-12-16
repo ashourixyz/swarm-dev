@@ -326,4 +326,44 @@ check "--release of another repo: says why" said "o/r is not this plugin's repo 
 fresh; echo '{"squashMergeAllowed":false,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' > "${FX}/repo"; merge "${URL}"
 check "squash off, merge commits on: --merge" grep -qxF "pr merge 7 --repo o/r --merge --match-head-commit ${H1}" "${ROOT}/gh.log"
 
+# own_gate <owner/repo> [binary] — release_retro's pass line for a fix-only patch, v1.2.0 to v1.2.1, in
+# <owner/repo>, with SWARMDEV_BIN naming [binary] (make test's when not given), over this checkout's
+# plugin.json. The libs are sourced, as swarm.sh does, so the missing binary is plugin_own's alone: a
+# whole merge with it would fail at its first binary read. The two reads before the line, origin's tag
+# and the patch gate, are stubbed to a pass, so the line is plugin_own's answer.
+own_gate() (
+  PROJECT_DIR="${P}"; SWARM_HOME="${REPO}"; BOARD="${P}/docs"; AGENT_NAME_MAX=32; REPORT_SECONDS=0
+  # shellcheck source=bin/lib/agents.sh
+  source "${REPO}/bin/lib/agents.sh"
+  # shellcheck source=bin/lib/board.sh
+  source "${REPO}/bin/lib/board.sh"
+  # Not followed: merge.sh's own fails would shadow this test's for shellcheck.
+  # shellcheck source=/dev/null
+  source "${REPO}/bin/lib/merge.sh"
+  # shellcheck source=bin/lib/binary.sh
+  source "${REPO}/bin/lib/binary.sh"
+  # The sourced libs call these and read RELEASE_BASE, in place of swarm.sh's.
+  # shellcheck disable=SC2329
+  die() { echo "$*" >&2; exit 1; }
+  # shellcheck disable=SC2329
+  board_rel() { echo docs/; }
+  # shellcheck disable=SC2329
+  release_tag() { echo "${TIP}"; }
+  # shellcheck disable=SC2329
+  release_changes() { :; }
+  # shellcheck disable=SC2034
+  RELEASE_BASE=main
+  DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
+  [[ -z "${2:-}" ]] || export SWARMDEV_BIN="$2"
+  release_retro "$1" "$1" 1.2.0 1.2.1 2> /dev/null
+)
+OWN_LINE="retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
+FOREIGN_LINE="retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true story, a fix-main build or a dependency bot's version bump"
+is "the retro gate's patch line in the plugin's own repo, its owner in upper case: the own-repo line" "${OWN_LINE}" "$(own_gate "$(tr '[:lower:]' '[:upper:]' <<< "${OWN_REPO%%/*}")/${OWN_REPO#*/}")"
+# The binary answers foreign and exits 0, so a plugin_own that read its exit code would call it own.
+is "the retro gate's patch line in another repo: the foreign line" "${FOREIGN_LINE}" "$(own_gate o/r)"
+# No binary prints no own line: the own repo's patch fails closed to the line every repo gets.
+is "the retro gate's patch line in the plugin's own repo, with SWARMDEV_BIN naming a missing file: the foreign line" \
+  "${FOREIGN_LINE}" "$(own_gate "${OWN_REPO}" "${ROOT}/no-such-binary")"
+
 finish "merge-rules own release"
