@@ -168,7 +168,7 @@ later_tag() {
   echo '{"status":"ahead"}' > "${FX}/compare.${M}"
 }
 own_queue_release; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; later_tag; merge --release "${OWN}" < /dev/null
-is "exact-tag pair, direct: exits 0, merged directly" "0|no" "${rc}|$(said 'through the merge queue' && echo yes || echo no)"
+is "exact-tag pair, direct: exits 0, merged directly" "0|no" "${rc}|$(said 'merged: #7 through the merge queue' && echo yes || echo no)"
 is "exact-tag pair, direct: the later tag passes, and the plugin is updated" "plugin marketplace update swarm-dev|plugin update swarm-dev@swarm-dev" "$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"
 own_queue_release; later_tag; merge --release "${OWN}" < /dev/null
 is "exact-tag pair, queue: exits 0, merged through the queue" "0|yes" "${rc}|$(said 'merged: #7 through the merge queue' && echo yes)"
