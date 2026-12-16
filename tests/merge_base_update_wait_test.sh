@@ -18,8 +18,16 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 trap 'stop_groups "${ROOT}/groups"; stop_test_group; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
+# The fixture reads no bin/lib for its events reader (FIXTURE_OWN_EVENTS): this test has its own.
+# shellcheck disable=SC2034 # merge_fixture.sh reads it
+FIXTURE_OWN_EVENTS=1
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
+# events — each events.tsv line's command, target and outcome, the outcome without its key=value tail
+# (the fifth field cut at its first " ~~ ", where the key=value tail starts). It replaces the fixture's,
+# which reads the outcome through bin/lib/agents.sh's EVENT_OUTCOME_AWK; the fixture's readers
+# (merge_lines, logged) run this one.
+events() { awk -F'\t' '{ o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $2 " " $3 " " o }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
 # Merging the base in waits for the new head's CI, whose first read also reads its workflows: 60 s for it.
 # shellcheck disable=SC2034 # merge_fixture.sh's merge reads it
 MERGE_CI=60
