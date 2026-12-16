@@ -42,7 +42,7 @@ type In struct {
 	Home string
 	// Sep is WORKSPACE_SEP, between a project's label and the rest of a workspace label (" · ").
 	Sep string
-	// Record is LEAD_AGENTS_RECORD: the file under a project's .swarm/lead that holds the lead
+	// Record is internal/nextpane's record (bash's LEAD_AGENTS_RECORD): the file under a project's .swarm/lead that holds the lead
 	// agents' workspace as "<id>\t<label>" lines.
 	Record string
 	// Hash is a dir's path hash, as project_label puts it after the dir's name.
