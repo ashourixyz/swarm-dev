@@ -534,6 +534,10 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 - Later on 2026-12-15 the user changed this: "move stable to 48". The lead ran `swarm.sh stable v0.48.0` (its checks passed), turned the `locked` ruleset off, pushed stable from v0.47.3 (c23820c) to v0.48.0 (b96c164) as a fast-forward, and turned `locked` back on. Stable and prerelease are both on v0.48.0, so other machines on stable get it.
 - order-board: patch 1 waits as the plan has it (its step 3); both readings in its step 6 are agreed; the 18-deep chain in its step 8 is accepted. The lead merges its PR with `swarm.sh merge --board` once its cycle and order proofs pass, its codex review is clean and CI is green.
 
+2026-12-16, the user going away for a few hours ("can i approve them in advanced? I want you to crack on by urself"):
+
+- The lead approves, without asking, every carve-out story the stage-3 re-read gates list (reread-port-*, reread-bash-retired, reread-lead-wait-fixes), and lands each gate. This approves the stories to build. It does not merge their PRs: `merge_protected` still holds a PR touching a protected path for the user's own merge.
+
 ## Open questions
 
 The user answered the design's questions on 2026-12-13. These are for the plan, each with who answers it and when.
