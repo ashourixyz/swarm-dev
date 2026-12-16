@@ -170,6 +170,10 @@ internal/merge/prhld*.go internal/merge/planpr*.go internal/merge/held*.go	tests
 # patch gate's cache. It comes before the _reader row, which would take reader_nonfix.go, reader_stage.go and
 # reader_retro.go. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/release/** cmd/swarm/release_reads*.go cmd/swarm/reader_nonfix*.go cmd/swarm/reader_stage*.go cmd/swarm/reader_retro*.go	tests/next_test.sh tests/merge_rules_test.sh tests/non_fix_cache_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# find_project's walk in Go (internal/project), which release_upgrade's agent_projects will run on each
+# agent's cwd: merge_rules_own_release_test.sh drives the upgrade in each project herdr runs an agent in.
+# It comes before the Go module row, which would take it, and that row's tests are its floor.
+internal/project/**	tests/merge_rules_own_release_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # unblock's Go (internal/unblock), the binary's unblock entry and the open-pr, build-exists and
 # clash-parent _reader forms that bash's open_pr, build_exists and clash_parent run: the stacked, backlog,
 # board-state and review tests drive unblock and its readers through swarm.sh, board_lock_test.sh and

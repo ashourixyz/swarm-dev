@@ -1,0 +1,254 @@
+{
+ "projects": ["p2", "it's", "say\"hi\"", "back\\slash", "bell\u0007", "octA27", "o\u0100", "unk\\d\\8", "caf\u00e9", "hexABC", "n\u2022"],
+ "dirs": ["p2/sub", "plain"],
+ "wrappers": [
+  {"session": "w-single", "text": "env.update(SWARM_PROJECT='{root}/p1', SHELL='/bin/zsh')\n"},
+  {"session": "w-double", "text": "env.update(SWARM_PROJECT=\"{root}/p2\", SHELL=\"/bin/zsh\")\n"},
+  {"session": "w-escquote-single", "text": "env.update(SWARM_PROJECT='{root}/it\\'s')\n"},
+  {"session": "w-escquote-double", "text": "env.update(SWARM_PROJECT=\"{root}/say\\\"hi\\\"\")\n"},
+  {"session": "w-backslash", "text": "env.update(SWARM_PROJECT='{root}/back\\\\slash')\n"},
+  {"session": "w-newline", "text": "env.update(SWARM_PROJECT='{root}/p1\\ncwd\\t{root}/p2/sub')\n"},
+  {"session": "w-bell", "text": "env.update(SWARM_PROJECT='{root}/bell\\a')\n"},
+  {"session": "w-octal", "text": "env.update(SWARM_PROJECT='{root}/oct\\101\\0627')\n"},
+  {"session": "w-octal-big", "text": "env.update(SWARM_PROJECT='{root}/o\\400')\n"},
+  {"session": "w-unknown", "text": "env.update(SWARM_PROJECT='{root}/unk\\d\\8')\n"},
+  {"session": "w-utf8", "text": "env.update(SWARM_PROJECT='{root}/caf\u00e9')\n"},
+  {"session": "w-hex", "text": "env.update(SWARM_PROJECT='{root}/hex\\x41\\u0042\\U00000043')\n"},
+  {"session": "w-cut-hex", "text": "env.update(SWARM_PROJECT='{root}/bad\\x4')\n"},
+  {"session": "a.b", "text": "env.update(SWARM_PROJECT='{root}/p1')\n"},
+  {"session": "w-skip-first", "text": "SWARM_PROJECT=os.environ.get('X')\nenv.update(SWARM_PROJECT='{root}/p2')\n"},
+  {"session": "w-surrogate", "text": "env.update(SWARM_PROJECT='{root}/s\\ud800')\n"},
+  {"session": "w-cr", "text": "env.update(SWARM_PROJECT='{root}/p1\r')\n"},
+  {"session": "w-latin1", "text": "env.update(SWARM_PROJECT='{root}/p1')\n# \u00ff\n", "latin1": true},
+  {"session": "w-big-u", "text": "env.update(SWARM_PROJECT='{root}/u\\U00110000')\n"},
+  {"session": "w-raw-nul", "text": "env.update(SWARM_PROJECT='{root}/p1\u0000')\n"},
+  {"session": "w-nul", "text": "env.update(SWARM_PROJECT='{root}/p\\x001')\n"},
+  {"session": "w-tabs", "text": "env.update(SWARM_PROJECT='\\t{root}/p1\\t')\n"},
+  {"session": "w-plain", "text": "env.update(SWARM_PROJECT='{root}/plain')\n"},
+  {"session": "w-name", "text": "env.update(SWARM_PROJECT='{root}/n\\N{BULLET}')\n"},
+  {"session": "42", "text": "env.update(SWARM_PROJECT='{root}/p2')\n"}
+ ],
+ "cases": [
+  {
+   "name": "a single-quoted SWARM_PROJECT names the project, and the agent's cwd is not read",
+   "agents": [{"agent_session": {"value": "w-single"}, "cwd": "{root}/plain"}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "a double-quoted SWARM_PROJECT names the project",
+   "agents": [{"agent_session": {"value": "w-double"}, "cwd": "{root}/plain"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "an escaped quote, in either quote form, is the quote",
+   "agents": [{"agent_session": {"value": "w-escquote-single"}}, {"agent_session": {"value": "w-escquote-double"}}],
+   "want": ["{root}/it's", "{root}/say\"hi\""]
+  },
+  {
+   "name": "an escaped backslash is one backslash",
+   "agents": [{"agent_session": {"value": "w-backslash"}}],
+   "want": ["{root}/back\\slash"]
+  },
+  {
+   "name": "a \\n ends the row, and bash reads what follows as a row of its own",
+   "agents": [{"agent_session": {"value": "w-newline"}}],
+   "want": ["{root}/p1", "{root}/p2"]
+  },
+  {
+   "name": "a \\a is the bell character",
+   "agents": [{"agent_session": {"value": "w-bell"}}],
+   "want": ["{root}/bell\u0007"]
+  },
+  {
+   "name": "an octal escape takes one to three digits, past \\377 too",
+   "agents": [{"agent_session": {"value": "w-octal"}}, {"agent_session": {"value": "w-octal-big"}}],
+   "want": ["{root}/octA27", "{root}/o\u0100"]
+  },
+  {
+   "name": "an unknown escape keeps its backslash",
+   "agents": [{"agent_session": {"value": "w-unknown"}}],
+   "want": ["{root}/unk\\d\\8"]
+  },
+  {
+   "name": "a character past ASCII is kept as it is",
+   "agents": [{"agent_session": {"value": "w-utf8"}}],
+   "want": ["{root}/caf\u00e9"]
+  },
+  {
+   "name": "\\x, \\u and \\U escapes give their character",
+   "agents": [{"agent_session": {"value": "w-hex"}}],
+   "want": ["{root}/hexABC"]
+  },
+  {
+   "name": "a cut-short \\x ends the read: the agent before it counts, the ones after it do not",
+   "agents": [{"agent_session": {"value": "w-single"}}, {"agent_session": {"value": "w-cut-hex"}}, {"agent_session": {"value": "w-double"}}, {"cwd": "{root}/hexABC"}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "a cut-short \\x first leaves no project, and the warning says the list could not be read",
+   "agents": [{"agent_session": {"value": "w-cut-hex"}}, {"agent_session": {"value": "w-single"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a session id with a dot names no wrapper, so the cwd counts",
+   "agents": [{"agent_session": {"value": "a.b"}, "cwd": "{root}/p2"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a missing wrapper is no match, so the cwd counts",
+   "agents": [{"agent_session": {"value": "missing"}, "cwd": "{root}/p2/sub"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "an agent_session of null reads no wrapper, so the cwd counts",
+   "agents": [{"agent_session": null, "cwd": "{root}/p2"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a cwd in a project's subdir counts as the project",
+   "agents": [{"cwd": "{root}/p1/sub/deep"}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "a cwd in no project counts for none: a plain folder, a repo with no config, a missing folder",
+   "agents": [{"cwd": "{root}/plain"}, {"cwd": "{root}/gitonly/sub"}, {"cwd": "{root}/nowhere"}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr lists no agent in a swarm project, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a cwd in a worktree counts as its main checkout",
+   "agents": [{"cwd": "{root}/p1-wt/sub"}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "a cwd behind a symlink counts as the project it resolves into",
+   "agents": [{"cwd": "{root}/link"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "each project counts once, in herdr's order",
+   "agents": [{"agent_session": {"value": "w-single"}}, {"cwd": "{root}/p1/sub"}, {"cwd": "{root}/p1-wt"}, {"agent_session": {"value": "w-double"}}, {"cwd": "{root}/link"}, {"cwd": "{root}/p2"}],
+   "want": ["{root}/p1", "{root}/p2"]
+  },
+  {
+   "name": "herdr failing leaves this project, and the warning says so",
+   "fail": true,
+   "want": ["{root}/self"],
+   "warning": "warning: herdr agent list failed or took over 30s, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "JSON with no result could not be read",
+   "list": "{\"agents\": []}\n",
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "text that is not JSON could not be read",
+   "list": "herdr: not running\n",
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "agents of null could not be read",
+   "list": "{\"result\": {\"agents\": null}}",
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "agents of {} has no agent",
+   "list": "{\"result\": {\"agents\": {}}}",
+   "want": ["{root}/self"],
+   "warning": "warning: herdr lists no agent in a swarm project, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a project with no config does not count, from a wrapper or a cwd",
+   "agents": [{"agent_session": {"value": "w-plain"}}, {"cwd": "{root}/gitonly/sub"}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr lists no agent in a swarm project, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a SWARM_PROJECT= with no quoted literal after it is passed over for the next one",
+   "agents": [{"agent_session": {"value": "w-skip-first"}}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a \\u surrogate ends the read, as print cannot encode it",
+   "agents": [{"agent_session": {"value": "w-single"}}, {"agent_session": {"value": "w-surrogate"}}, {"agent_session": {"value": "w-double"}}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "a raw CR in the literal reads as a newline, which ends the literal short",
+   "agents": [{"agent_session": {"value": "w-cr"}}, {"agent_session": {"value": "w-single"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a wrapper that is not UTF-8 ends the read",
+   "agents": [{"agent_session": {"value": "w-latin1"}}, {"agent_session": {"value": "w-double"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a \\U past U+10FFFF ends the read",
+   "agents": [{"agent_session": {"value": "w-big-u"}}, {"agent_session": {"value": "w-double"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a raw NUL in the literal ends the read",
+   "agents": [{"agent_session": {"value": "w-raw-nul"}}, {"agent_session": {"value": "w-double"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a NUL from \\x00 is dropped by bash's command substitution",
+   "agents": [{"agent_session": {"value": "w-nul"}}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "tabs at a row's ends are trimmed by bash's read",
+   "agents": [{"agent_session": {"value": "w-tabs"}}, {"cwd": "\t{root}/p2/sub\t"}],
+   "want": ["{root}/p1", "{root}/p2"]
+  },
+  {
+   "name": "a newline in a cwd ends the row, and bash reads what follows as a row of its own",
+   "agents": [{"cwd": "{root}/plain\nproject\t{root}/p2"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "a numeric session value names its wrapper as str() writes it",
+   "agents": [{"agent_session": {"value": 42}, "cwd": "{root}/plain"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "an empty session value reads no wrapper, so the cwd counts",
+   "agents": [{"agent_session": {"value": ""}, "cwd": "{root}/p2"}],
+   "want": ["{root}/p2"]
+  },
+  {
+   "name": "an agent that is no object ends the read",
+   "agents": [{"cwd": "{root}/p1"}, "x", {"cwd": "{root}/p2"}],
+   "want": ["{root}/p1"]
+  },
+  {
+   "name": "an agent_session that is no object ends the read",
+   "agents": [{"agent_session": "x", "cwd": "{root}/p1"}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "a cwd that is no string ends the read",
+   "agents": [{"cwd": 5}, {"cwd": "{root}/p1"}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n"
+  },
+  {
+   "name": "any \\N escape ends the read",
+   "agents": [{"agent_session": {"value": "w-name"}}],
+   "want": ["{root}/self"],
+   "warning": "warning: herdr's agent list could not be read, so only {root}/self counts as running agents\n",
+   "contradiction": "Python decodes \\N{BULLET} and counts {root}/n\u2022; the Go holds no Unicode name table (the port-release epic's contradiction)"
+  }
+ ]
+}
