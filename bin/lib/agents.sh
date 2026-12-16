@@ -216,80 +216,16 @@ OUTER_START_RETRY=""
 # CLEAN_ENV_ERR: why clean_env's try mode found the pane's shell had not taken the environment, or empty.
 CLEAN_ENV_ERR=""
 
-# story_env <story> — the names under its env:, a one-line [A, B] list (quotes, commas and a trailing
-# # comment gone). A story holds names, never values. Refused, with the reason printed and 1
-# returned: any other form (a block list, a list over several lines, a bare name), which would read
-# as no names or the wrong ones; a name that is not [A-Z_][A-Z0-9_]*; a reserved one (reserved_env);
-# and one swarm.sh's environment does not have, without which the builder would fail later and burn
-# an attempt. A conductor has only the names its stories had when it started, so that refusal says
-# how one picks up a story's new name.
-story_env() {
-  local v n words out="" exported list='^\[[^][]*\]$' epic
-  v="$(get_fm "$1" env)"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-  # An empty env: is no names, unless - items follow it (a block list, at any indent).
-  if { [[ -n "${v}" ]] && [[ ! "${v}" =~ ${list} ]]; } ||   # loose-match: ok list is a fixed regex
-      { [[ -z "${v}" ]] && awk '/^---$/ && ++n == 2 { exit }
-      n == 1 && bare && /^[ \t]*-([ \t]|$)/ { f = 1; exit } n == 1 { bare = /^env:[ \t]*(#.*)?$/ } END { exit !f }' "$1"; }; then
-    echo "$1: env: is not a one-line list; write it as env: [NAME, ...]"; return 1
-  fi
-  v="${v#\[}"; v="${v%\]}"; v="${v//,/ }"; v="${v//\"/}"; v="${v//\'/}"
-  read -r -a words <<< "${v}"   # read, not a bare word list, so a * is never globbed
-  exported=" $(compgen -e | tr '\n' ' ') "   # the environment only, never swarm.sh's own variables
-  for n in ${words[@]+"${words[@]}"}; do
-    [[ "${n}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { echo "$1: env: '${n}' is not a variable name ([A-Z_][A-Z0-9_]*)"; return 1; }
-    ! reserved_env "${n}" \
-      || { echo "$1: env: ${n} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code, so a story cannot name it"; return 1; }
-    [[ "${exported}" != *" ${n} "* ]] || { out+=" ${n}"; continue; }
-    epic="$(fm "$1" epic)"
-    echo "$1: env: ${n} is not set here, so its builder would start without it. Export it in the session that runs swarm.sh, then try again. A conductor has only the names its stories had when it started: if one runs this, the lead restarts it with \`swarm.sh conduct ${epic:---backlog}\` so it picks the name up"
-    return 1
-  done
-  printf '%s' "${out# }"
-}
+# story_env <story> — the names under its env:, a one-line [A, B] list, on one line; refused, with the
+# reason printed on stdout and 1 returned, for any other form, a name that is no variable name or is
+# reserved, and one swarm.sh's environment lacks. The binary's _story-env entry (cmd/swarm/story_env.go,
+# internal/agentenv's StoryEnv and Reserved) decides; its header says how.
+story_env() { binary_run _story-env "$1"; }
 
-# reserved_env <name> — true for a name a story cannot add: one every agent gets already (AGENT_ENV,
-# AGENT_SET, AGENT_PREFIXES), herdr's (HERDR_*), the lead's own Claude Code session's (CLAUDECODE,
-# CLAUDE_CODE_*, CLAUDE_PID), and one that loads code into what the agent runs (BASH_ENV, ENV, DYLD_*,
-# LD_*).
-reserved_env() {
-  local p
-  [[ " ${AGENT_ENV} ${AGENT_SET} " != *" $1 "* ]] || return 0
-  for p in ${AGENT_PREFIXES}; do [[ "$1" != "${p}"* ]] || return 0; done   # loose-match: ok AGENT_PREFIXES are prefixes by design
-  case "$1" in HERDR_*|CLAUDECODE|CLAUDE_CODE_*|CLAUDE_PID|BASH_ENV|ENV|DYLD_*|LD_*) return 0 ;; esac
-  return 1
-}
-
-# agent_env_names — agent_env's names that this session has, for every agent of every role. load_config
-# and reserved_env have checked them. One it lacks is skipped with a warning, not refused, so a board
-# set up for a provider (Foundry's key, say) still runs from a session without it. With
-# CLAUDE_CODE_USE_FOUNDRY on (1 or true), the session's ANTHROPIC_FOUNDRY_* and ANTHROPIC_DEFAULT_*_MODEL
-# names are added unasked: Foundry's endpoint and key live only in the environment, so without them
-# every agent stops at its first request, and the session has already chosen to use them. With
-# CLAUDE_CODE_USE_BEDROCK on (1 or true), the session's AWS_BEARER_TOKEN_BEDROCK (Bedrock's API key) and
-# ANTHROPIC_DEFAULT_*_MODEL names are added the same way: without them an agent hangs at its first
-# request. AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN are not: profile and SSO
-# logins reach agents through HOME and AWS_PROFILE, and an exported secret stays opt-in through agent_env.
-agent_env_names() {
-  local n exported out=""
-  exported=" $(compgen -e | tr '\n' ' ') "   # the environment only, never swarm.sh's own variables
-  # shellcheck disable=SC2154 # assigned in another file
-  for n in ${CFG_agent_env}; do
-    if [[ "${exported}" == *" ${n} "* ]]; then out+=" ${n}"; else echo "swarm: warning: agent_env: ${n} is not set here, so the agent starts without it" >&2; fi
-  done
-  if [[ "${CLAUDE_CODE_USE_FOUNDRY:-}" == 1 || "${CLAUDE_CODE_USE_FOUNDRY:-}" == true ]]; then
-    for n in ${exported}; do
-      [[ "${n}" =~ ^ANTHROPIC_FOUNDRY_[A-Z0-9_]+$ || "${n}" =~ ^ANTHROPIC_DEFAULT_[A-Z0-9]+_MODEL$ ]] || continue
-      [[ "${out} " == *" ${n} "* ]] || out+=" ${n}"
-    done
-  fi
-  if [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; then
-    for n in ${exported}; do
-      [[ "${n}" == AWS_BEARER_TOKEN_BEDROCK || "${n}" =~ ^ANTHROPIC_DEFAULT_[A-Z0-9]+_MODEL$ ]] || continue
-      [[ "${out} " == *" ${n} "* ]] || out+=" ${n}"
-    done
-  fi
-  printf '%s' "${out# }"
-}
+# agent_env_names — agent_env's names that this session has, for every agent of every role, with a
+# warning on stderr for each it lacks, and the Foundry and Bedrock names their flags add unasked. The
+# binary's _agent-env-names entry (cmd/swarm/story_env.go, internal/agentenv's AgentEnvNames) decides.
+agent_env_names() { binary_run _agent-env-names; }
 
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
 # again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
