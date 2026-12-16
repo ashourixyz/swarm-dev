@@ -19,12 +19,51 @@ brief_trailers() {
   } | awk '!seen[$0]++'
 }
 
+# BOARD_PR_WAIT, BOARD_PR_LOCAL_WAIT: how long, in seconds, each git and gh call of board_pr, origin_has,
+# board_read and board_changes may run (within): BOARD_PR_WAIT for one that reaches origin or GitHub (the
+# ls-remotes, the pushes, gh pr list and gh pr create), BOARD_PR_LOCAL_WAIT for every local git call, the
+# signed commit included, since a kill mid-write can leave index.lock and a signer may wait on the user.
+# SWARM_BOARD_PR_WAIT and SWARM_BOARD_PR_LOCAL_WAIT set others, a whole number above 0 (any other value
+# is ignored). A call killed there fails as one that fails does: the same die where one follows it, and
+# exit 142 (within's) where it runs bare under set -e. A read whose failure would pass a check dies with
+# "cannot tell" when killed instead (local_has, board_ancestor, open's check for staged changes, and
+# done's reads of the branch's tip, the worktree's status and its git dir), so no guard passes on a kill.
+# Nor on a Ctrl-C: within catches INT, kills the call's group and exits 130 where git would have died of
+# the signal, and bash then carries on; each of those reads takes a status over 128 as a stop.
+# Each runs in a process group of its own, so an ssh passphrase or signer prompt on the terminal stops
+# until the bound. base_for's calls are its own.
+BOARD_PR_WAIT=60
+BOARD_PR_LOCAL_WAIT=600
+[[ ! "${SWARM_BOARD_PR_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || BOARD_PR_WAIT="${SWARM_BOARD_PR_WAIT}"
+[[ ! "${SWARM_BOARD_PR_LOCAL_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || BOARD_PR_LOCAL_WAIT="${SWARM_BOARD_PR_LOCAL_WAIT}"
+
 # origin_has <branch> — true when the project's origin has <branch>, false when it has not (ls-remote
-# exits 2); dies when it cannot tell, so a step never goes on from a guess.
+# exits 2); dies when it cannot tell (an ls-remote past BOARD_PR_WAIT too), so a step never goes on from
+# a guess.
 origin_has() {
   local rc=0
-  git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/heads/$1" >/dev/null 2>&1 || rc=$?
+  within "${BOARD_PR_WAIT}" git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/heads/$1" >/dev/null 2>&1 || rc=$?
   [[ ${rc} -eq 0 || ${rc} -eq 2 ]] || die "board-pr: cannot tell whether origin has $1"
+  return "${rc}"
+}
+
+# local_has <branch> — true when the project's repo has <branch> here, false when it has not (show-ref
+# exits 1); dies when it cannot tell (a show-ref past BOARD_PR_LOCAL_WAIT too).
+local_has() {
+  local rc=0
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" show-ref -q --verify "refs/heads/$1" || rc=$?
+  [[ ${rc} -le 1 ]] || die "board-pr: cannot tell whether $1 is here"
+  return "${rc}"
+}
+
+# board_ancestor <commit> <rev> — true when <commit> is an ancestor of <rev> in board_pr's worktree <wt>,
+# false when it is not or git cannot read it (a PR head this clone never fetched, exit 128); dies, naming
+# board_pr's branch <b>, when the read is killed at BOARD_PR_LOCAL_WAIT or by a signal (a status over 128),
+# as open would otherwise decide its merged-or-closed check on a guess.
+board_ancestor() {
+  local rc=0
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" merge-base --is-ancestor "$1" "$2" 2>/dev/null || rc=$?
+  [[ ${rc} -le 128 ]] || die "board-pr: cannot tell whether the PR on ${b} has merged or closed"
   return "${rc}"
 }
 
@@ -40,9 +79,9 @@ board_read() {
   elif [[ "$1" == ref ]]; then
     echo "origin/${base}"
   elif [[ "$1" == base ]]; then
-    t="$(git -C "${wt}" ls-tree --name-only "origin/${base}" -- "$2")" || return 2
+    t="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" ls-tree --name-only "origin/${base}" -- "$2")" || return 2
     [[ -n "${t}" ]] || return 1
-    git -C "${wt}" show "origin/${base}:$2" || return 2
+    within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" show "origin/${base}:$2" || return 2
   else
     [[ -e "${wt}/$2" || -L "${wt}/$2" ]] || return 1
     cat -- "${wt}/$2" 2>/dev/null || return 2
@@ -61,11 +100,11 @@ board_changes() (
   # Not local: the EXIT trap runs once the locals are gone.
   tmp="$(mktemp -d)" || exit 1
   trap 'rm -rf "${tmp}"' EXIT
-  git -C "${wt}" ls-files -s -z > "${tmp}/entries" || exit 1
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" ls-files -s -z > "${tmp}/entries" || exit 1
   export GIT_INDEX_FILE="${tmp}/index"
-  git -C "${wt}" update-index -z --index-info < "${tmp}/entries" || exit 1
-  git -C "${wt}" add -A -N . || exit 1
-  git -C "${wt}" -c core.quotepath=off diff --no-color -M --name-status "$1"
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" update-index -z --index-info < "${tmp}/entries" || exit 1
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" add -A -N . || exit 1
+  within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" -c core.quotepath=off diff --no-color -M --name-status "$1"
 )
 
 # board_pr_kind <name> <board> — the kind of the board PR <name>: plan (plan-<hld>, scope-<epic>),
@@ -120,9 +159,9 @@ board_pr_kind_line() {
 # no PR, when the branch has no commit past the base; for a plan PR that closed unmerged, it also
 # removes .swarm/<hld or epic>/critic.json when that is no newer than the branch's tip commit, and
 # names it. It checks everything before removing anything. main logs each as board-pr:<step> <name>, with a refusal's
-# reason.
+# reason. Each git and gh call runs within BOARD_PR_WAIT or BOARD_PR_LOCAL_WAIT.
 board_pr() {
-  local step="${1:-}" name="${2:-}" wt b base dir real url rel where changes files f msg prs tip rtip why critic ct split="" sign=() stories=()
+  local step="${1:-}" name="${2:-}" wt b base dir real url remote rel where changes files f msg prs tip rtip why critic ct rc split="" sign=() stories=()
   [[ "${step}" == start || "${step}" == open || "${step}" == "done" ]] \
     || die "usage: swarm.sh board-pr start <name> | open <name> \"<title>\" <body-file> | done <name>"
   [[ "${name}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "board-pr: '${name}' is not a name (a-z, 0-9 and -)"
@@ -137,16 +176,16 @@ board_pr() {
       [[ "${real}" != "${PROJECT_DIR}" && "${real}" != "${PROJECT_DIR}/"* ]] \
         || die "board-pr: ${wt} resolves to ${real}, in the main checkout"
       [[ ! -e "${wt}" && ! -L "${wt}" ]] || die "board-pr: ${wt} exists"
-      ! git -C "${PROJECT_DIR}" show-ref -q --verify "refs/heads/${b}" || die "board-pr: the branch ${b} exists"
+      ! local_has "${b}" || die "board-pr: the branch ${b} exists"
       ! origin_has "${b}" || die "board-pr: origin has ${b}; run swarm.sh board-pr done ${name}, or delete it there"
       base="$(base_for "${PROJECT_DIR}")"
-      git -C "${PROJECT_DIR}" worktree add -q -b "${b}" "${wt}" "origin/${base}" >&2 \
+      within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" worktree add -q -b "${b}" "${wt}" "origin/${base}" >&2 \
         || die "board-pr: git worktree add failed for ${wt} from origin/${base}"
       echo "${wt}" ;;
     open)
       [[ $# -eq 4 && -n "$3" ]] || die "usage: swarm.sh board-pr open <name> \"<title>\" <body-file>"
       [[ -f "$4" && -r "$4" ]] || die "board-pr: no body file at $4"
-      [[ "$(git -C "${wt}" symbolic-ref -q --short HEAD 2>/dev/null)" == "${b}" ]] \
+      [[ "$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" symbolic-ref -q --short HEAD 2>/dev/null)" == "${b}" ]] \
         || die "board-pr: ${wt} is not a worktree on ${b}; run swarm.sh board-pr start ${name}"
       # base_for fetches origin/<base>, with the tags on it, so the epic checks read it as it is now (an
       # HLD superseded since the start counts, and so does a tag pushed since).
@@ -154,14 +193,14 @@ board_pr() {
       rel="$(board_rel)"
       # Committed and uncommitted changes since the base, new files too: each changed path, a rename's
       # old path included (a copy's source is unchanged, so not that).
-      changes="$(board_changes "$(git -C "${wt}" merge-base HEAD "origin/${base}")")" || die "board-pr: cannot list the changes in ${wt}"
+      changes="$(board_changes "$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" merge-base HEAD "origin/${base}")")" || die "board-pr: cannot list the changes in ${wt}"
       # A story here named fix-main-* is a planner's (swarm.sh writes its own in the main checkout), and
       # git ignores the name, so neither the list above nor the add below would see it. One the base
       # already tracks is left alone. Checked before the empty check, which it would otherwise read as
       # a PR that changes nothing.
       for f in "${wt}/${rel}stories/"fix-main-*.md; do
         [[ -e "${f}" ]] || continue
-        ! git -C "${wt}" cat-file -e "origin/${base}:${rel}stories/${f##*/}" 2>/dev/null || continue
+        ! within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" cat-file -e "origin/${base}:${rel}stories/${f##*/}" 2>/dev/null || continue
         die "board-pr: $(fix_main_slug_why "$(basename "${f}" .md)")"
       done
       files="$(awk -F'\t' '{ print ($1 ~ /^C/ ? $3 : $2) } $1 ~ /^R/ { print $3 }' <<< "${changes}")"
@@ -209,7 +248,7 @@ board_pr() {
       # new split, and neither is any other board PR: they start no critic.
       f="${wt}/${rel}epics/${name#scope-}.md"
       if [[ "${name}" == scope-?* && -f "${f}" && "$(fm "${f}" status)" == split ]] \
-        && [[ "$(git -C "${wt}" show "origin/${base}:${rel}epics/${name#scope-}.md" 2>/dev/null | sed -n 's/^status: *//p' | head -1)" != split ]]; then
+        && [[ "$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" show "origin/${base}:${rel}epics/${name#scope-}.md" 2>/dev/null | sed -n 's/^status: *//p' | head -1)" != split ]]; then
         split="${PROJECT_DIR}/.swarm/${name#scope-}"
         [[ "$(json "isinstance(d.get('findings'), list)" 2>/dev/null < "${split}/split-critic.json")" == True ]] \
           || die "board-pr: ${name#scope-} is split, but .swarm/${name#scope-}/split-critic.json holds no {findings:[...]}; start the split critic first"
@@ -220,30 +259,32 @@ board_pr() {
           "${split}/split-critic.json" "${wt}/.git" \
           || die "board-pr: ${name#scope-} is split, but .swarm/${name#scope-}/split-critic.json is older than this board PR's worktree (an earlier draft's); start the split critic again"
       fi
-      url="$(git -C "${PROJECT_DIR}" remote get-url origin)"
-      prs="$(gh pr list -R "${url}" --head "${b}" --state all --json state,url,headRefOid)" || die "board-pr: gh cannot list the PRs on ${b}"
+      remote="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" remote get-url origin)"
+      prs="$(within "${BOARD_PR_WAIT}" gh pr list -R "${remote}" --head "${b}" --state all --json state,url,headRefOid)" || die "board-pr: gh cannot list the PRs on ${b}"
       # A second open pushes more edits to the PR the first one opened. Once that PR merged or closed,
       # the branch still holds its commits: a new PR would apply them again (squashed) or mix them in.
       # A PR is this branch's when its head came after the branch's start (its reflog's first entry;
       # origin/<base> when that is gone): an earlier use of the name merged before it.
       url="$(json "next((p['url'] for p in d if p['state'] == 'OPEN'), '')" <<< "${prs}")"
       if [[ -z "${url}" ]]; then
-        tip="$(git -C "${wt}" reflog --format=%H "refs/heads/${b}" 2>/dev/null | tail -1)"
+        tip="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" reflog --format=%H "refs/heads/${b}" 2>/dev/null | tail -1)"
         for f in $(json "' '.join(p['headRefOid'] for p in d)" <<< "${prs}"); do
-          if git -C "${wt}" merge-base --is-ancestor "${f}" HEAD 2>/dev/null && ! git -C "${wt}" merge-base --is-ancestor "${f}" "${tip:-origin/${base}}"; then
+          if board_ancestor "${f}" HEAD && ! board_ancestor "${f}" "${tip:-origin/${base}}"; then
             die "board-pr: the PR on ${b} has merged or closed; run swarm.sh board-pr done ${name}, then start again"
           fi
         done
       fi
-      git -C "${wt}" add -A
-      if ! git -C "${wt}" diff --cached --quiet; then
+      within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" add -A
+      rc=0; within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" diff --cached --quiet || rc=$?
+      [[ ${rc} -le 1 ]] || die "board-pr: cannot tell whether ${wt} has changes to commit"
+      if [[ ${rc} -eq 1 ]]; then
         msg="$3"; f="$(brief_trailers)"; [[ -z "${f}" ]] || msg+=$'\n\n'"${f}"
         # shellcheck disable=SC2154 # assigned in another file
         [[ "${CFG_sign_commits}" != true ]] || sign=(-S)
-        git -C "${wt}" commit -q ${sign[@]+"${sign[@]}"} -m "${msg}" || die "board-pr: the commit failed in ${wt}"
+        within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" commit -q ${sign[@]+"${sign[@]}"} -m "${msg}" || die "board-pr: the commit failed in ${wt}"
       fi
-      git -C "${wt}" push -q -u origin "${b}" || die "board-pr: cannot push ${b}"
-      [[ -n "${url}" ]] || url="$(gh pr create -R "$(git -C "${PROJECT_DIR}" remote get-url origin)" --base "${base}" --head "${b}" --title "$3" --body-file "$4")" \
+      within "${BOARD_PR_WAIT}" git -C "${wt}" push -q -u origin "${b}" || die "board-pr: cannot push ${b}"
+      [[ -n "${url}" ]] || url="$(within "${BOARD_PR_WAIT}" gh pr create -R "${remote}" --base "${base}" --head "${b}" --title "$3" --body-file "$4")" \
         || die "board-pr: gh pr create failed for ${b}"
       url="${url##*$'\n'}"
       # A split's board PR, its day and URL, so flow's split block shows every split, a clean one too.
@@ -257,10 +298,13 @@ board_pr() {
       board_pr_kind_line "${name}" "${wt}${rel:+/${rel%/}}" >&2
       echo "${url}" ;;
     done)
-      url="$(git -C "${PROJECT_DIR}" remote get-url origin)" || die "board-pr: ${PROJECT_DIR} has no origin"
-      tip="$(git -C "${PROJECT_DIR}" rev-parse -q --verify "refs/heads/${b}" || true)"
+      url="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" remote get-url origin)" || die "board-pr: ${PROJECT_DIR} has no origin"
+      # No branch here (exit 1) reads as none; any other failure dies, as done would otherwise take
+      # origin's tip for it and delete a branch whose commits it never compared.
+      rc=0; tip="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" rev-parse -q --verify "refs/heads/${b}")" || rc=$?
+      [[ ${rc} -le 1 ]] || die "board-pr: cannot tell whether ${b} is here"
       # origin's tip, or nothing when origin has no such branch; one that moved past ours is not ours to drop.
-      rtip="$(git -C "${PROJECT_DIR}" ls-remote origin "refs/heads/${b}")" || die "board-pr: cannot tell whether origin has ${b}"
+      rtip="$(within "${BOARD_PR_WAIT}" git -C "${PROJECT_DIR}" ls-remote origin "refs/heads/${b}")" || die "board-pr: cannot tell whether origin has ${b}"
       rtip="${rtip%%[[:space:]]*}"
       [[ -z "${rtip}" || -z "${tip}" || "${rtip}" == "${tip}" ]] \
         || die "board-pr: origin's ${b} is at ${rtip:0:7}, not ${tip:0:7} here; pull it into the worktree, or delete it there"
@@ -268,23 +312,26 @@ board_pr() {
       [[ -n "${tip}" ]] || die "board-pr: there is no ${b} here or on origin"
       # Any open PR on the branch stops it. Of the rest, only a PR on the branch's tip counts: an
       # earlier use of the name leaves its merged PR behind.
-      prs="$(gh pr list -R "${url}" --head "${b}" --state all --json state,headRefOid \
+      prs="$(within "${BOARD_PR_WAIT}" gh pr list -R "${url}" --head "${b}" --state all --json state,headRefOid \
         | SWARM_TIP="${tip}" json "'OPEN' if any(p['state'] == 'OPEN' for p in d) else ' '.join(p['state'] for p in d if p['headRefOid'] == e['SWARM_TIP'])")" \
         || die "board-pr: gh cannot list the PRs on ${b}"
       [[ "${prs}" != OPEN ]] || die "board-pr: the PR on ${b} is still open"
       # With no PR, only a branch with nothing past the base goes (a start that was abandoned).
       if [[ -z "${prs}" ]]; then
         base="$(base_for "${PROJECT_DIR}")"
-        [[ -z "$(git -C "${PROJECT_DIR}" rev-list "origin/${base}..${tip}" 2>/dev/null || echo unknown)" ]] \
+        [[ -z "$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" rev-list "origin/${base}..${tip}" 2>/dev/null || echo unknown)" ]] \
           || die "board-pr: no PR on ${b} has its tip ${tip:0:7}, and it has commits past origin/${base}; open it first"
       fi
       if [[ -e "${wt}" ]]; then
-        [[ "$(git -C "${wt}" symbolic-ref -q --short HEAD 2>/dev/null)" == "${b}" ]] || die "board-pr: ${wt} is not a worktree on ${b}; it is left alone"
-        [[ -z "$(git -C "${wt}" status --porcelain --untracked-files=all)" ]] || die "board-pr: ${wt} has uncommitted changes"
-        [[ ! -e "$(git -C "${wt}" rev-parse --absolute-git-dir)/locked" ]] || die "board-pr: ${wt} is locked; git worktree unlock it first"
+        [[ "$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" symbolic-ref -q --short HEAD 2>/dev/null)" == "${b}" ]] || die "board-pr: ${wt} is not a worktree on ${b}; it is left alone"
+        # A status or git dir that cannot be read stops it, since origin's branch goes before the worktree.
+        f="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" status --porcelain --untracked-files=all)" || die "board-pr: cannot tell whether ${wt} has uncommitted changes"
+        [[ -z "${f}" ]] || die "board-pr: ${wt} has uncommitted changes"
+        f="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${wt}" rev-parse --absolute-git-dir)" || die "board-pr: cannot tell whether ${wt} is locked"
+        [[ ! -e "${f}/locked" ]] || die "board-pr: ${wt} is locked; git worktree unlock it first"
       fi
       # branch -D fails on a branch checked out anywhere: the main checkout, or another worktree.
-      f="$(git -C "${PROJECT_DIR}" worktree list --porcelain \
+      f="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" worktree list --porcelain \
         | awk -v b="branch refs/heads/${b}" -v w="${wt}" '/^worktree / { p = substr($0, 10) } $0 == b && p != w { print p; exit }')"
       [[ -z "${f}" ]] || die "board-pr: ${b} is checked out at ${f}; switch that checkout off it first"
       # A plan PR that closed unmerged leaves its critic's answer behind, which lead-stop's plan check
@@ -297,20 +344,20 @@ board_pr() {
         dir="${BOARD}"; [[ ! -d "${wt}" ]] || dir="${wt}${rel:+/${rel%/}}"
         if [[ "$(board_pr_kind "${name}" "${dir}")" == plan ]]; then
           critic="${PROJECT_DIR}/.swarm/${name#*-}/critic.json"
-          ct="$(git -C "${PROJECT_DIR}" log -1 --format=%ct "${tip}" 2>/dev/null)" && [[ -f "${critic}" ]] \
+          ct="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" log -1 --format=%ct "${tip}" 2>/dev/null)" && [[ -f "${critic}" ]] \
             && python3 -I -c 'import os, sys; sys.exit(int(os.path.getmtime(sys.argv[1])) > int(sys.argv[2]))' "${critic}" "${ct}" \
             || critic=""
         fi
       fi
       # origin first: its delete can fail (the lease, a protected branch), and the local state must
       # then stay for the next run.
-      [[ -z "${rtip}" ]] || git -C "${PROJECT_DIR}" push -q --force-with-lease="refs/heads/${b}:${rtip}" origin --delete "${b}" \
+      [[ -z "${rtip}" ]] || within "${BOARD_PR_WAIT}" git -C "${PROJECT_DIR}" push -q --force-with-lease="refs/heads/${b}:${rtip}" origin --delete "${b}" \
         || die "board-pr: cannot delete ${b} on origin"
       if [[ -e "${wt}" ]]; then
-        why="$(git -C "${PROJECT_DIR}" worktree remove "${wt}" 2>&1)" || die "board-pr: cannot remove ${wt}: ${why%%$'\n'*}"
+        why="$(within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" worktree remove "${wt}" 2>&1)" || die "board-pr: cannot remove ${wt}: ${why%%$'\n'*}"
       fi
-      git -C "${PROJECT_DIR}" worktree prune
-      ! git -C "${PROJECT_DIR}" show-ref -q --verify "refs/heads/${b}" || git -C "${PROJECT_DIR}" branch -q -D "${b}"
+      within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" worktree prune
+      ! local_has "${b}" || within "${BOARD_PR_LOCAL_WAIT}" git -C "${PROJECT_DIR}" branch -q -D "${b}"
       if [[ -n "${critic}" ]]; then
         rm -f "${critic}"
         echo "removed ${wt}, ${b} and .swarm/${name#*-}/critic.json"
