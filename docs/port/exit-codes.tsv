@@ -114,6 +114,9 @@ _ref-in	1	the ref's head is not in the branch	internal/base/refs.go:RefIn	cmd/sw
 _ref-in	2	git cannot tell: a ref that does not resolve, a merge-base cut at its bound, or a git that did not start	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	2	not three arguments, an empty dir, or a ref or branch starting with -; says so	cmd/swarm/refs.go:refsRefIn	cmd/swarm/refs_test.go
 _ref-in	130	an INT (129 a HUP, 143 a TERM) stopped the read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
+_release-upgrade	0	the release's plugin update and agent move ran, or a line said which step it skipped and why, a failed claude or upgrade among them	cmd/swarm/release_upgrade.go:releaseUpgrade	tests/merge_rules_own_release_test.sh tests/merge_release_queue_test.sh
+_release-upgrade	2	the binary's entry run with other than eighteen arguments, which release_upgrade never passes; says so	cmd/swarm/release_upgrade.go:releaseUpgrade	cmd/swarm/release_upgrade_test.go
+_release-upgrade	143	a TERM (129 a HUP, 130 an INT) stopped the child it ran (claude, build.sh, a gh read, herdr's list or a project's upgrade), and that child's group is gone	cmd/swarm/refs.go:refsStopped	cmd/swarm/release_upgrade_test.go
 _reported-lines	0	printed the reported: lines	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
 _reported-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	none
 _reported-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go

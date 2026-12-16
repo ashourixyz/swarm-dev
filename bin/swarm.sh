@@ -145,8 +145,7 @@ SWARM_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # <marketplace> must be exactly plugins, then cache, and PLUGIN_CACHED is then set. Any other path (a
 # git checkout, a test's tree) leaves swarm-dev@swarm-dev and swarm-dev, and PLUGIN_CACHED empty: an
 # update or a release's upgrade reads the install from Claude Code's record then (plugin.Installed in
-# the update entry, plugin_installed in release_upgrade). It uses parameter expansion alone, as every
-# call pays for it.
+# the update and _release-upgrade entries). It uses parameter expansion alone, as every call pays for it.
 PLUGIN=swarm-dev@swarm-dev
 MARKETPLACE=swarm-dev
 PLUGIN_CACHED=""
@@ -158,45 +157,6 @@ plugin_id() {
   PLUGIN="${plugin}@${market}"; MARKETPLACE="${market}"; PLUGIN_CACHED=1
 }
 plugin_id "${SWARM_HOME}"
-
-# plugin_installed — for a copy outside the plugin cache (PLUGIN_CACHED empty: plugin_id), such as a git
-# checkout, set PLUGIN and MARKETPLACE to the one install of this plugin (the name in PLUGIN) that has a
-# user entry in Claude Code's installed_plugins.json, under CLAUDE_CONFIG_DIR or ~/.claude. With none
-# (or no file), more than one, or a file it cannot read, it changes neither, sets PLUGIN_WHY to why,
-# ending with the claude plugin update to run for each install it found, and returns 1. A copy in the
-# cache returns 0 at once and reads nothing. Only release_upgrade calls it: the read is a process start.
-PLUGIN_WHY=""
-plugin_installed() {
-  local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" out
-  PLUGIN_WHY=""
-  [[ -z "${PLUGIN_CACHED}" ]] || return 0
-  if out="$(python3 -I -c '
-import json, sys
-f, name = sys.argv[1], sys.argv[2]
-run = "run claude plugin update %s@<marketplace> for the install you mean" % name
-try:
-    with open(f) as fh:
-        d = json.load(fh)
-    ids = sorted(k for k, es in d["plugins"].items()
-                 if k.partition("@")[0] == name and k.partition("@")[2] and isinstance(es, list)
-                 and any(isinstance(e, dict) and e.get("scope") == "user" for e in es))
-except FileNotFoundError:
-    ids = []
-except Exception:
-    print("%s could not be read: %s" % (f, run)); sys.exit(1)
-if len(ids) == 1:
-    print(ids[0]); sys.exit(0)
-if not ids:
-    print("%s records no user install of %s: %s" % (f, name, run))
-else:
-    print("%s records %d user installs of %s (%s): run %s" % (f, len(ids), name, ", ".join(ids),
-          " or ".join("claude plugin update " + i for i in ids)))
-sys.exit(1)' "${file}" "${PLUGIN%@*}" 2>/dev/null)"; then
-    PLUGIN="${out}"; MARKETPLACE="${out#*@}"; return 0
-  fi
-  PLUGIN_WHY="${out:-python3 could not read ${file}}"
-  return 1
-}
 
 # plugin_version — the top-level "version" string of the plugin.json on stdin, as python3's json.load
 # reads it, in bash builtins alone: each process start counts in the speed job. It scans the text,

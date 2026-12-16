@@ -56,7 +56,7 @@ released_but() {
   for a in ${FIVE}; do [[ "${a}" == "$1" ]] || l+=("${a}:uploaded"); done
   shift; released "${l[@]}" "$@"
 }
-# preref <sha> — RELEASE_BRANCH's ref at <sha>, in the shape the copy's read gave (gh api
+# preref <sha> — prerelease's ref at <sha>, in the shape the copy's read gave (gh api
 # repos/redscaresu/swarm-dev-release-spike/git/ref/heads/prerelease, read 2026-11-22).
 preref() {
   printf '{"ref":"refs/heads/prerelease","node_id":"REF_x","url":"https://api.github.com/repos/o/r/git/refs/heads/prerelease","object":{"sha":"%s","type":"commit","url":"https://api.github.com/repos/o/r/git/commits/%s"}}' "$1" "$1" > "${FX}/preref"
@@ -109,6 +109,28 @@ is "--release with a failed upgrade in one project: exits 0" 0 "${rc}"
 check "--release with a failed upgrade in one project: warns, naming the new version's upgrade" said "warning: swarm.sh upgrade in ${P} failed (exit 1): run SWARM_PROJECT=${P} ${NEW} upgrade"
 is "--release with a failed upgrade in one project: moves on to the next" "${P} upgrade|${ROOT}/proj2 upgrade|${ROOT}/proj3 upgrade" "$(upgraded)"
 check "--release with a failed upgrade in one project: still asks for the restart" said "Restart the lead session in ${P}, ${ROOT}/proj2, ${ROOT}/proj3 ("
+# The post-merge failure case: after the merge, the binary's _release-upgrade fails, or binary_run
+# dies before it runs. SWARMDEV_BIN names a wrapper that runs the real binary for every other entry.
+# Either way merge --release still logs its merge ok, exits 0 and warns, with no claude call and no
+# agent moved. The die needs release_upgrade's subshell: without it, it would end the merge with 1.
+# For the die, the wrapper makes itself unrunnable once the CI wait on main returns, so the next
+# binary_run (release_upgrade's) dies in binary_exe, and refuses _merge-waiter claim, so the merge
+# holds no claim and its end runs no binary to let one go.
+UPGRADE_HINT="run swarm.sh update, then ${CLAUDE_CONFIG_DIR}/plugins/cache/<marketplace>/swarm-dev/1.3.0/bin/swarm.sh upgrade in each project with agents"
+# shellcheck disable=SC2016 # expanded when the wrapper runs
+printf '#!/bin/sh\n[ "$1" != _release-upgrade ] || exit 2\nexec %q "$@"\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-exits"
+# shellcheck disable=SC2016 # expanded when the wrapper runs
+printf '#!/bin/sh\n[ "$1 $2" != "_merge-waiter claim" ] || exit 1\n%q "$@"; rc=$?\n[ "$1 $2" != "_ci-gate main" ] || chmod a-x "$0"\nexit $rc\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-dies"
+for how in exits dies; do
+  chmod +x "${ROOT}/upgrade-${how}"
+  own_release; merge SWARMDEV_BIN="${ROOT}/upgrade-${how}" --release --upgrade "${OWN}"
+  code=2; [[ "${how}" == exits ]] || code=1
+  is "--release whose _release-upgrade ${how}: exits 0, merge and main-ci ok" "0|merge ${OWN} ok|main-ci ${OWN} ok" "${rc}|$(events | paste -sd'|' -)"
+  check "--release whose _release-upgrade ${how}: warns that the update may be part done" \
+    said "warning: the plugin update after the merge stopped (the swarm binary exited ${code}), so it may be part done: ${UPGRADE_HINT}"
+  check "--release whose _release-upgrade ${how}: no claude call, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
+done
+check "--release whose binary_run dies: says why on stderr" said "binary: SWARMDEV_BIN names '${ROOT}/upgrade-dies', which is not executable"
 # Without --upgrade, merge --release asks before it moves the agents: with no terminal it moves none,
 # saying what to run, and still updates the plugin and asks for the restarts.
 own_release; merge --release "${OWN}" < /dev/null
@@ -130,7 +152,7 @@ is "--release from the swarm-dev-pre copy: updates marketplace swarm-dev-pre, th
 is "--release from the swarm-dev-pre copy: the swarm-dev-pre 1.3.0 upgrade, once in each project with agents" "pre ${P} upgrade|pre ${ROOT}/proj2 upgrade|pre ${ROOT}/proj3 upgrade" "$(upgraded)"
 check "--release from the swarm-dev-pre copy: asks for the lead's restart in each project" said "Restart the lead session in ${P}, ${ROOT}/proj2, ${ROOT}/proj3 (/exit, then claude --continue)"
 # The release run from this checkout, which names no install in its path: it takes the one install
-# Claude Code records (plugin_installed). Only swarm-dev@swarm-dev-pre recorded: that marketplace and ID,
+# Claude Code records (internal/plugin's Installed). Only swarm-dev@swarm-dev-pre recorded: that marketplace and ID,
 # and the swarm-dev-pre 1.3.0 upgrade. Two recorded, or none: a warning naming them and what to run, no
 # claude call and no upgrade. Then the fixture's one swarm-dev@swarm-dev install again.
 INSTALLED="${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"; cp "${INSTALLED}" "${ROOT}/installed.keep"
