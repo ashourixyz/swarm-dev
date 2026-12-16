@@ -66,3 +66,18 @@ Step 8: stable moved from v0.45.0 (8387ed8) to v0.47.2 (751121b) as a fast-forwa
 Step 10, read on 2026-12-13 before the finish PR: .swarm/events.tsv has no unblock line for any of the 444 stories of the 21 stage-3 epics (those whose depends_on names readers-exit). Each is still blocked, except lead-stop-wakes, parked as later on 2026-12-13 when network-stop-screen was dropped.
 
 Step 9 waits on the user: update the second Mac on stable, then run `swarm.sh version` and `swarm.sh status`.
+
+## Step 9, 2026-12-16
+
+The user ran step 9 on the second Mac, which was on the stable marketplace, and reported it on 2026-12-16:
+
+1. `claude plugin marketplace update swarm-dev` exited 0 ("Successfully updated marketplace: swarm-dev").
+2. `claude plugin update swarm-dev@swarm-dev` exited 0 and updated swarm-dev from 0.48.0 to 0.48.1, with no other step.
+3. `swarm.sh version`, run from 0.48.1, printed `swarm-dev 0.48.1` with no warning.
+4. `swarm.sh status` exited 0 and ran cleanly. Its only new lines were `old version: <agent> on 0.48.0 (installed 0.48.1), exit: swarm.sh upgrade`, one for each agent still running.
+
+The user then ran `swarm.sh upgrade`, which moved the running agents with nothing failing. The update worked, so no fix story is needed. Two notes from its output: it found no "What every project gets on upgrade" section on https://github.com/ashourixyz/swarm-dev/pull/2221 (the release PR used another heading) and pointed at the release page instead; and its lead-notes check kept one CLAUDE.md line on purpose, since it is a different rule from the lead-bottleneck line it matched.
+
+Stable moved twice since step 8, each on the user's go of 2026-12-15, by `swarm.sh stable <tag>` with the `locked` ruleset turned off for one fast-forward push and turned back on: v0.47.2 (751121b) to v0.48.0 (b96c164), then v0.48.0 to v0.48.1 (7a8b707). `git ls-remote origin stable prerelease` shows both on 7a8b70720cc4f4b5a21498de3c08030978e59a57, so step 9's update ran on the tag stable is on.
+
+Step 10, read again on 2026-12-16 before the finish PR: .swarm/events.tsv has no unblock line for any of the 445 stories of the 21 stage-3 epics (those whose depends_on names readers-exit). Each is still blocked, except lead-stop-wakes, parked as later on 2026-12-13. The five reread-* gates that unblock readied on 2026-12-15 (port-agent-starts, port-board-pr, port-release, port-wait-agent, port-wait-pr) have no epic, so they are not stage-3 epic stories.
