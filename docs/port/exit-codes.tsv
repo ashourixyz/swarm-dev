@@ -199,8 +199,10 @@ grants	0	the grants were printed	cmd/swarm/grants.go:grantsRun	tests/grants_test
 grants	1	wrong argument count, or no item, PR or HLD to read grants from	cmd/swarm/grants.go:grantsRun	tests/pr_contents_test.sh,cmd/swarm/grants_test.go
 handover	0	the handover folder was written	bin/swarm.sh:main	tests/handover_test.sh
 handover	1	bad argument, no usable out folder, board not in a git repo or a copy failed	bin/lib/handover.sh:handover_report	tests/handover_test.sh
-hold	0	the hold was logged for the ready story	bin/swarm.sh:main	tests/events_tail_merge_test.sh,tests/hold_test.sh
-hold	1	bad slug, story not ready, PR closed unmerged, no reason, or log unwritable	bin/swarm.sh:hold	tests/hold_test.sh
+hold	0	the hold, the lead's hold or its release was logged	cmd/swarm/hold.go:holdPublicCmd	tests/events_tail_merge_test.sh,tests/hold_test.sh
+hold	1	bad slug, story not ready, PR closed unmerged, no reason, events.tsv unreadable or unwritable, or --release with other than one slug	internal/hold/hold.go:Hold	tests/hold_test.sh,internal/hold/hold_test.go
+hold	3	--lead: bad slug, no such story or no reason; --lead or --release: events.tsv unreadable or unwritable	cmd/swarm/hold.go:holdLeadForm cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
+hold	4	--release: the slug is under no lead hold	cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
 hooks/agent-state.sh	0	the hook ran; it never blocks Claude Code	hooks/agent-state.sh:(top level)	tests/resume_report_test.sh
 hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	hooks/lead-stop.sh:(top level)	tests/live_logs_test.sh,tests/lead_stop_test.sh
 hooks/merge-guard.sh	0	the tool call is allowed	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh

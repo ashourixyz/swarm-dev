@@ -753,27 +753,6 @@ intervene() {
   echo "logged: ${kind}: ${line} (cause=${cause})"
 }
 
-# hold <slug> <why> — log that a conductor held a ready story back: a hold line, target the slug, outcome
-# ok (<why>). Its only line, as intervene's (target !), so a slug that is not a ready story logs nothing.
-# A story whose last event is reconcile's reopen is refused: a hold line after it would drop the
-# (its PR <url> was closed unmerged) mark unblock --startable reads from that event.
-# hold --lead <slug> <why> and hold --release <slug> are the lead's hold, which the binary's _hold
-# (cmd/swarm/hold.go) logs and reads; last_event skips its lines, so they drop no reopen mark.
-hold() {
-  case "${1:-}" in
-    --lead) binary_run _hold --lead "${2:-}" "${*:3}"; return ;;
-    --release) [[ $# -eq 2 ]] || die "hold --release: takes one slug (swarm.sh hold --release <slug>)"
-      binary_run _hold --release "$2"; return ;;
-  esac
-  set -- "${1:-}" "${*:2}"
-  [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "hold: bad slug '$1': swarm.sh hold <slug> <why>"
-  [[ -f "${BOARD}/stories/$1.md" && "$(get_fm "${BOARD}/stories/$1.md" status)" == ready ]] || die "hold: $1 is not a ready story on the board"
-  [[ "$(last_event "$1")" != $'reconcile\tok (reopened)' ]] || die "hold: $1's PR was closed unmerged; it is the lead's: list it in your report"
-  [[ -n "${2//[[:space:]]/}" ]] || die "hold: say why: swarm.sh hold $1 '<why>'"
-  append_event hold "$1" "ok ($2)" || die "hold: could not write ${EVENTS_LOG}; nothing was logged"
-  echo "logged: hold $1: $2"
-}
-
 # under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
 # LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
 # cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
@@ -847,7 +826,6 @@ dispatch() {
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
     intervene) intervene "$@" ;;
-    hold)   hold "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     reset)  reset_story "${1:-}" "${*:2}" ;;

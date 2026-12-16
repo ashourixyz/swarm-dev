@@ -6,13 +6,16 @@ import (
 	"io/fs"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/hold"
 )
 
-// The forms of _hold. bash's hold (bin/swarm.sh) runs the first two for swarm.sh hold --lead and
-// --release; its lead_held, unblock_startable and next run the other three.
+// The forms of _hold. The hold entry runs the first two for swarm.sh hold --lead and --release (from
+// holdPublicCmd). bash's under_lead_hold and fix_movable run --why; --slugs and --list are the forms
+// of the reads Go's next now makes in process.
 const (
 	holdLead    = "--lead"    // --lead <slug> <why>: log a lead hold
 	holdRelease = "--release" // --release <slug>: log its release
@@ -23,6 +26,10 @@ const (
 
 // holdUsage is _hold's usage line, the user's two forms.
 const holdUsage = "usage: swarm.sh hold --lead <slug> <why> | swarm.sh hold --release <slug>"
+
+// holdRefused is the hold entry's exit when a conductor's hold, or a --release with no one slug, is
+// refused, the 1 of the die bash's hold ran.
+const holdRefused = 1
 
 // The exit codes of _hold past 0. holdNotHeld is --why's and --release's for a slug under no lead
 // hold, apart from 1, a die of bash's binary_run when there is no binary, so lead_held never takes that
@@ -35,6 +42,53 @@ const (
 
 func init() {
 	register("_hold", entry{needsFrame: true, run: holdCmd})
+	register("hold", entry{needsFrame: true, run: holdPublicCmd})
+}
+
+// holdPublicCmd is the hold entry, swarm.sh hold. --lead <slug> <why> and --release <slug> are the
+// lead's, run as _hold runs them; <slug> <why> is a conductor's (hold.Conductor). The words after the
+// slug are the why, joined by spaces. A --release with other than one slug, and a conductor's hold a
+// check refuses or that events.tsv does not take, exit holdRefused and log nothing.
+func holdPublicCmd(c *call) int {
+	arg := func(i int) string {
+		if i < len(c.args) {
+			return c.args[i]
+		}
+		return ""
+	}
+	rest := func(from int) string {
+		if from < len(c.args) {
+			return strings.Join(c.args[from:], " ")
+		}
+		return ""
+	}
+	switch arg(0) {
+	case holdLead:
+		return c.holdLeadForm(arg(1), rest(2))
+	case holdRelease:
+		if len(c.args) != 2 {
+			return c.die(holdRefused, "hold --release: takes one slug (swarm.sh hold --release <slug>)")
+		}
+		return c.holdReleaseForm(arg(1))
+	}
+	line, err := c.holdConductor().Hold(arg(0), rest(1))
+	if err != nil {
+		return c.die(holdRefused, err.Error())
+	}
+	return c.holdPrint(line)
+}
+
+// holdConductor is hold.Conductor over this project's board and events.tsv.
+func (c *call) holdConductor() hold.Conductor {
+	appender := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
+	return hold.Conductor{
+		Reader:    frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
+		EventsLog: c.frame.eventsLog,
+		LastEvent: func(slug string) (string, error) { return boardstate.LastEvent(c.store, c.frame.eventsLog, slug) },
+		Append: func(target, outcome string) error {
+			return appender.Append(clock.Real(), hold.Command, target, outcome)
+		},
+	}
 }
 
 // holdCmd is the _hold entry. --lead checks the slug names a story on the board and the why is not

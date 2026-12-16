@@ -38,6 +38,7 @@ grants_paths
 flow_gh_calls
 handover
 herdr_events_idle
+hold
 hook_idle
 hook_stop
 hook_stop_agent
