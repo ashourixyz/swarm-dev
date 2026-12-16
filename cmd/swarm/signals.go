@@ -23,8 +23,9 @@ import (
 // did: a reader that stops after the step's first line leaves next exiting 0. status runs it too, so
 // its report still removes its files.
 //
-// And signalsJobQuit, which _clean-env (clean_env.go) and _next-pane (next_pane.go) run, so the herdr each
-// starts in a background job holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
+// And signalsJobQuit, which _clean-env (clean_env.go) runs, so the herdr it starts in a background job
+// holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
+// _next-pane (next_pane.go) runs it too, for the herdr next_pane starts.
 //
 // And signalsStopNumbers, the numbers of the signals _kill-check (kill_check.go) refuses a kill to send.
 //
@@ -161,10 +162,12 @@ func signalsIgnorePipe() {
 // signalsJobQuit ignores SIGQUIT for the rest of the run when the run started with SIGINT ignored, as
 // bash and sh start each `&` job with both ignored. Go keeps an inherited ignore of SIGINT, but puts
 // its own SIGQUIT handler in place whatever it inherited, so a program the run starts would get
-// SIGQUIT back at its default: herdr, started by _clean-env or _next-pane inside a background job, then
-// holds both ignored, as it did when bash's clean_env or next_pane started it. ponytail: SIGINT stands in for SIGQUIT, which
+// SIGQUIT back at its default: herdr, started by _clean-env inside a background job, then holds both
+// ignored, as it did when bash's clean_env started it. ponytail: SIGINT stands in for SIGQUIT, which
 // Go gives no way to read once its handler is in; a caller whose trap ignores SIGINT alone gets
-// SIGQUIT ignored too, and none of clean_env's or next_pane's callers does.
+// SIGQUIT ignored too, and none of clean_env's callers does.
+// _next-pane runs it too, so its herdr holds both as bash's next_pane left them; none of next_pane's
+// callers ignores SIGINT alone either.
 func signalsJobQuit() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)
