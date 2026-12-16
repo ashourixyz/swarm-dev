@@ -34,6 +34,8 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-16), on main f5cdfc9b:** by order-reread-method's script, every one of the 24 stories still ports bash that is on main: no function it names is gone, so none is dropped. 22 are re-scoped: their bash citations moved as bin/lib/agents.sh, build.sh, lifecycle.sh and bin/swarm.sh changed since 2026-12-06, and each now cites the same line by its text on main, or the enclosing function's range where the line itself changed. resume-report-outside and start-caller-fixtures cite no bash line and are kept unchanged. Four citations could not be placed on main and are left as written, for the builder to find: agentenv-go's agents.sh:58-66, clean-env-go's agents.sh:525-563, restore-wrapper-go's merge.sh:3583-3590 (agent_projects' literal_eval read, now near merge.sh:4170) and workspaces-go's bare :6785. Five re-scoped stories touch internal/agentenv, so the carve-out covers them and they are written `later` until the user's go: agent-args-go, agentenv-go, clean-env-go, restore-wrapper-go and story-env-go.
+
 **Decided by the user (2026-12-06):**
 - One chain may run 4 deep (workspaces-go, then next-pane, then start-agent-go, then name-clash-all-starts), rather than merge two stories into one of about 600 lines.
 - The restore wrapper stays Python text that Go writes. Making it a binary entry changes the command herdr stores, so it is its own story: restore-wrapper-binary (later).
