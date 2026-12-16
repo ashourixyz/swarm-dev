@@ -25,32 +25,43 @@ func init() {
 	register("_session-took", entry{needsFrame: true, run: sessionTook})
 }
 
-// sessionMark is the _session-mark entry, which bash's session_mark runs as
+// sessionMark is the _session-mark entry, which bash's session_mark ran as
 // `binary_run _session-mark <agents.tsv> <name> <projects>`. It prints the byte size of the main log
 // (report.Logs.SessionLog under <projects>) of <name>'s session (sessions.SessionID in <agents.tsv>),
 // or 0 when it has no session or no log, and exits 0. A log it finds and cannot stat prints nothing
 // and exits 1 with one line on stderr, as the inline Python's traceback failed it, and writes no die
-// file: deliver_baseline carries on without the mark. It writes nothing. With any other number of
-// arguments it exits exitUsage with one line.
+// file. It writes nothing. With any other number of
+// arguments it exits exitUsage with one line. bash's session_mark is gone: _deliver-prompt reads the
+// mark itself (sessionTookMark) and carries on without it on that failure.
 func sessionMark(c *call) int {
 	if len(c.args) != sessionMarkArgs {
 		return c.die(exitUsage, "_session-mark takes <agents.tsv> <name> <projects>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	path := sessionPath(c, sessions.Sessions{Store: c.store}.SessionID(c.args[0], c.args[1]), c.args[2])
-	size := int64(0)
-	if path != "" {
-		info, err := c.store.Stat(path)
-		if err != nil {
-			_, _ = fmt.Fprintln(c.stderr, "swarm: _session-mark: "+err.Error())
-			return 1
-		}
-		size = info.Size()
+	size, err := sessionTookMark(c, c.args[0], c.args[1], c.args[2])
+	if err != nil {
+		_, _ = fmt.Fprintln(c.stderr, "swarm: _session-mark: "+err.Error())
+		return 1
 	}
 	// A stdout that fails to take the line leaves bash an empty mark, which session_took reads as no
 	// number and so as not taken, as a failed python3 left it.
 	_, _ = fmt.Fprintln(c.stdout, size)
 	return 0
+}
+
+// sessionTookMark is _session-mark's read, which _deliver-prompt makes too: the byte size of the main
+// log of <name>'s session in <agents>, under <projects>, 0 when it has no session or no log, or the
+// error of a log it finds and cannot stat.
+func sessionTookMark(c *call, agents, name, projects string) (int64, error) {
+	path := sessionPath(c, sessions.Sessions{Store: c.store}.SessionID(agents, name), projects)
+	if path == "" {
+		return 0, nil
+	}
+	info, err := c.store.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
 }
 
 // sessionTook is the _session-took entry, which bash's session_took runs as
