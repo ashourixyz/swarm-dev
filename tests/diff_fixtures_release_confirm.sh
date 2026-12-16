@@ -86,6 +86,10 @@ fx_release_confirm_later_tag() { rc_project; rc_tag "${H2}"; rc_pre "${H2}"; }
 fx_release_confirm_off_base() {
   rc_project; rc_tag "${H2}"; rc_pre "${H2}"; echo '{"status":"diverged"}' > "${FX}/compare.${M}"
 }
+# The tag is after the merge commit (compare: ahead) but off the base (compare with main: diverged).
+fx_release_confirm_ahead_off_base() {
+  rc_project; rc_tag "${H2}"; rc_pre "${H2}"; echo '{"status":"diverged"}' > "${FX}/compare.main"
+}
 
 # rc_queue — rc_project on a base with a merge queue: the queue's entries (the one read of them,
 # release_queue_empty's) come from the wrapper ${ROOT}/qgh, which prints ${FX}/entries on stdout and
