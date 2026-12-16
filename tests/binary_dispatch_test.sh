@@ -25,7 +25,7 @@
 # The installed copy: with SWARMDEV_BIN unset, the copy's own <copy>/swarm (BINARY_BUILD_PATH), a wrapper
 # that logs its arguments and then runs make test's binary, is what binary_ensure exports. swarm.sh
 # _trusted <plain folder>, a command with no marker, then starts the binary once per call as
-# `_require-trusted <folder> <CLAUDE_CONFIG_DIR>/.claude.json ''` (require_trusted's helper entry), after
+# `_require-trusted <folder> <CLAUDE_CONFIG_DIR>/.claude.json` (require_trusted's helper entry), after
 # its one `_settings-load <copy>/bin/settings`, and
 # prints trusted for a folder .claude.json trusts and require_trusted's die line for one it does not.
 # The report constants and log paths: wrapper-fixture prints each as bash holds it (a test arm
@@ -315,8 +315,8 @@ installed "${PLAIN}"
 check "the installed copy, an untrusted folder: require_trusted's die line, exit 1" \
   "|1|swarm: Claude Code does not trust ${PLAIN} yet, so the agent would stall on its trust prompt. Run claude in ${PLAIN} once, accept the prompt, then try again." \
   "${out}|${rc}|${err}"
-check "the installed copy: per call, one _settings-load of its own settings, then one _require-trusted start with the folder, the config and an empty third argument" \
-  "[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]|[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}][]" \
+check "the installed copy: per call, one _settings-load of its own settings, then one _require-trusted start with the folder and the config" \
+  "[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}]|[_settings-load][${T}/bin/settings]|[_require-trusted][${PLAIN}][${TRUST_CFG}]" \
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 
