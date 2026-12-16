@@ -35,6 +35,7 @@ dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
 version_body python3 awk sed perl curl
+update_body python3 awk sed perl curl
 reader_protected_body python3 awk sed perl
 reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl

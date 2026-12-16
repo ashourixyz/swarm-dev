@@ -132,8 +132,9 @@ BINARY_WITHIN_GRACE=3   # seconds binary_within gives a TERMed group to end befo
 # stops the command too and exits 128+N: in a group of its own, the command would run on with no alarm.
 # To stop the group, perl TERMs it, waits up to BINARY_WITHIN_GRACE seconds for every process in it to
 # end, then KILLs what is left. The TERM comes first for a binary_within inside the command, such as
-# swarm.sh update's run of a new copy's swarm.sh version, whose fetch bounds gh with one: that inner perl,
-# TERMed, stops its own group, where a KILL would leave it running with no alarm. The wait is for the
+# a new copy's swarm.sh version, whose fetch bounds gh with one: that inner perl, TERMed, stops its own
+# group, where a KILL would leave it running with no alarm. The update entry (cmd/swarm/update.go) stops
+# the swarm.sh version it runs the same way, TERM first, then KILL after the same grace. The wait is for the
 # whole group, not only the command: the bash that ran the inner perl dies on the TERM at once, and a KILL
 # then would reach the inner perl before it had stopped its group. The command is reaped, by the wait or
 # by a waitpid after the KILL, so it is gone when binary_within returns, not a zombie left for init. It is

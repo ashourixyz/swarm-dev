@@ -275,7 +275,10 @@ tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
 unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
 unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
-update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not	bin/swarm.sh:(early case)	tests/update_test.sh
+update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not; or a warning, with no binary or no one install recorded	cmd/swarm/update.go:updateRun	tests/update_test.sh cmd/swarm/update_test.go
+update	2	the binary's entry run with other than four arguments, which bin/swarm.sh never passes	cmd/swarm/update.go:updateCmd	cmd/swarm/update_test.go
+update	127	claude could not start	cmd/swarm/update.go:updateExit	none
+update	143	a TERM (129 a HUP, 130 an INT) stopped the claude or the new copy it ran, and that child's group is gone	cmd/swarm/refs.go:refsStopped	cmd/swarm/update_test.go
 upgrade	0	every agent moved to the new version	bin/swarm.sh:main	tests/upgrade_test.sh
 upgrade	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 upgrade	1	bad argument, unknown epic, or an agent was left on the old version	bin/lib/lifecycle.sh:upgrade_agents	tests/upgrade_test.sh

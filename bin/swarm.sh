@@ -144,8 +144,9 @@ SWARM_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # plugins/cache/swarm-dev-pre/swarm-dev/<version>. Only whole path segments count: the two above
 # <marketplace> must be exactly plugins, then cache, and PLUGIN_CACHED is then set. Any other path (a
 # git checkout, a test's tree) leaves swarm-dev@swarm-dev and swarm-dev, and PLUGIN_CACHED empty: an
-# update reads the install from Claude Code's record then (plugin_installed). It uses parameter
-# expansion alone, as every call pays for it.
+# update or a release's upgrade reads the install from Claude Code's record then (plugin.Installed in
+# the update entry, plugin_installed in release_upgrade). It uses parameter expansion alone, as every
+# call pays for it.
 PLUGIN=swarm-dev@swarm-dev
 MARKETPLACE=swarm-dev
 PLUGIN_CACHED=""
@@ -163,7 +164,7 @@ plugin_id "${SWARM_HOME}"
 # user entry in Claude Code's installed_plugins.json, under CLAUDE_CONFIG_DIR or ~/.claude. With none
 # (or no file), more than one, or a file it cannot read, it changes neither, sets PLUGIN_WHY to why,
 # ending with the claude plugin update to run for each install it found, and returns 1. A copy in the
-# cache returns 0 at once and reads nothing. Only an update calls it: the read is a process start.
+# cache returns 0 at once and reads nothing. Only release_upgrade calls it: the read is a process start.
 PLUGIN_WHY=""
 plugin_installed() {
   local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" out
@@ -270,76 +271,15 @@ plugin_version() {
   printf '%s\n' "${ver}"
 }
 
-UPDATE_WAIT=300   # seconds update gives the new copy's swarm.sh version, which can build Go from source
-# SWARM_UPDATE_WAIT overrides it, for tests, when it is a whole number of seconds; anything else is ignored.
-[[ ! "${SWARM_UPDATE_WAIT:-}" =~ ^[1-9][0-9]*$ ]] || UPDATE_WAIT="${SWARM_UPDATE_WAIT}"
-
-# installed_path <file> <plugin ID> — print the installPath of the one entry with scope user under
-# plugins[<plugin ID>] in <file>, Claude Code's installed_plugins.json, and return 0. The ID matches
-# exactly, and no version folder is guessed: after a rollback the entry names the older one. Otherwise
-# print why not (an unreadable file, no such entry, more than one, no installPath) and return 1.
-installed_path() {
-  local out
-  out="$(python3 -I -c '
-import json, sys
-f, pid = sys.argv[1], sys.argv[2]
-try:
-    with open(f) as fh:
-        d = json.load(fh)
-    es = d["plugins"][pid] if pid in d["plugins"] else []
-    es = [e for e in es if isinstance(e, dict) and e.get("scope") == "user"]
-except Exception:
-    print("%s could not be read" % f); sys.exit(1)
-if len(es) != 1:
-    print("%s has %s user entries for %s" % (f, len(es) or "no", pid)); sys.exit(1)
-p = es[0].get("installPath")
-if not isinstance(p, str) or not p:
-    print("the user entry for %s in %s has no installPath" % (pid, f)); sys.exit(1)
-print(p)' "$1" "$2" 2>/dev/null)" && { printf '%s\n' "${out}"; return 0; }
-  printf '%s\n' "${out:-python3 could not read $1}"
-  return 1
-}
-
-# update_plugin — fetch the newest version of the plugin this copy is installed as (MARKETPLACE, then
-# PLUGIN: plugin_id, or from a copy outside the cache plugin_installed, which with no one install prints
-# a warning: line naming why and what to run, updates nothing and exits 0), then run the copy Claude
-# Code loads next (installed_path) once: its swarm.sh version
-# fetches or builds that copy's binary, within UPDATE_WAIT seconds, its output shown. When that copy cannot
-# be found, or its run fails or passes the bound, one line says why and that swarm.sh version after the
-# restart fetches it; update still exits 0. The update arm has fetched this copy's binary before it runs
-# (binary_ensure); update_plugin fetches nothing for this copy. Claude Code loads the new version on its
-# next start.
-update_plugin() {
-  local file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/installed_plugins.json" path why="" rc=0
-  plugin_installed || { echo "warning: the plugin was not updated: ${PLUGIN_WHY}"; return 0; }
-  claude plugin marketplace update "${MARKETPLACE}"
-  claude plugin update "${PLUGIN}"
-  if ! path="$(installed_path "${file}" "${PLUGIN}")"; then
-    why="${path}"
-  elif [[ ! -f "${path}/bin/swarm.sh" ]]; then
-    why="${path}/bin/swarm.sh does not exist"
-  else
-    binary_within "${UPDATE_WAIT}" bash "${path}/bin/swarm.sh" version < /dev/null || rc=$?
-    if [[ "${rc}" -eq 142 ]]; then
-      why="its swarm.sh version did not finish within ${UPDATE_WAIT} s"
-    elif [[ "${rc}" -ne 0 ]]; then
-      why="its swarm.sh version exited ${rc}"
-    fi
-  fi
-  [[ -z "${why}" ]] \
-    || echo "The new version's binary was not fetched (${why}): run swarm.sh version after the restart, which fetches it."
-  echo "Restart Claude Code to load the new version."
-}
-
 # The binary's lib comes first: binary_ensure, below, in the version and update arms, runs before a
 # project is looked for. It starts no process when sourced.
 # shellcheck source=bin/lib/binary.sh
 source "${SWARM_HOME}/bin/lib/binary.sh"
 
-# Neither needs a project: they run before one is looked for. update needs this copy's binary, as every
-# other call does: with none, after binary_ensure's line, it names the two claude commands to run, runs
-# neither and exits 0. binary_ensure runs in a subshell, so the SWARMDEV_BIN it exports never reaches the
-# new copy's swarm.sh version, which must fetch that copy's own binary.
+# Neither needs a project: they run before one is looked for. update runs in this copy's binary, as
+# every other ported call does: with none, after binary_ensure's or binary_exe's line, it names the two
+# claude commands to run, runs neither and exits 0. binary_ensure runs in a subshell, so the SWARMDEV_BIN
+# it exports never reaches the new copy's swarm.sh version, which must fetch that copy's own binary.
 case "${1:-}" in
   # version prints the installed version; then, in an installed copy with no binary, binary_ensure fetches
   # this version's binary or builds it from source; then the binary's version entry (cmd/swarm/version.go)
@@ -353,12 +293,15 @@ case "${1:-}" in
     binary_ensure "${SWARM_HOME}" || exit 0
     version_bin="$(binary_exe)" || exit 0
     "${version_bin}" version "${SWARM_HOME}" "${MARKETPLACE}" "${SWARM_LATEST_URL:-}"; exit ;;
+  # update execs the binary's update entry (cmd/swarm/update.go) with no frame, so a TERM, HUP or INT to
+  # swarm.sh reaches the binary, which stops the claude or new copy it runs. It passes the plugin ID and
+  # marketplace plugin_id set, whether the copy is in the plugin cache, and SWARM_UPDATE_WAIT's raw value.
   update)
-    (binary_ensure "${SWARM_HOME}") || {
+    if ! (binary_ensure "${SWARM_HOME}") || ! update_bin="$(binary_exe)"; then
       echo "warning: the plugin was not updated: this copy has no swarm binary to run the update; run claude plugin marketplace update ${MARKETPLACE}, then claude plugin update ${PLUGIN}"
       exit 0
-    }
-    update_plugin; exit ;;
+    fi
+    exec "${update_bin}" update "${PLUGIN}" "${MARKETPLACE}" "${PLUGIN_CACHED}" "${SWARM_UPDATE_WAIT:-}" ;;
 esac
 
 # Every other call, inside a project or not, first makes sure an installed copy has its checked binary
