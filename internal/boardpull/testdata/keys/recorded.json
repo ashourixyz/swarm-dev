@@ -1,0 +1,174 @@
+{
+ "recorded": "bash 3.2.57(1)-release's keys_only, key_moves, keys_meet_base and board_story from bin/swarm.sh, over TestKeysRecord's fixtures",
+ "runs": [
+  {
+   "name": "a keys-only edit to a story",
+   "keys_only": 0,
+   "key_moves": "status\tbuilding\nprs\thttps://github.com/o/r/pull/1\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a keys-only edit to an epic",
+   "keys_only": 0,
+   "key_moves": "held_by\tlead\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "an edit to the body",
+   "keys_only": 1,
+   "key_moves": "status\tbuilding\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a key line after the front matter",
+   "keys_only": 1,
+   "key_moves": "",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a value in state newer than the file's",
+   "keys_only": 0,
+   "key_moves": "status\treview\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "the upstream changing status, prs and depends_on",
+   "keys_only": 0,
+   "key_moves": "held_by\tlead\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "status\treview\tbuilding\nprs\thttps://github.com/o/r/pull/1\thttps://github.com/o/r/pull/2\n",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 0
+  },
+  {
+   "name": "a moved key set upstream to the same value",
+   "keys_only": 0,
+   "key_moves": "held_by\tlead\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a moved key set upstream to another value",
+   "keys_only": 0,
+   "key_moves": "held_by\tlead\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 0
+  },
+  {
+   "name": "given with done over review",
+   "keys_only": 0,
+   "key_moves": "",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "given with done over ready",
+   "keys_only": 0,
+   "key_moves": "",
+   "key_moves_rc": 0,
+   "key_moves_given": "status\tready\tdone\nprs\thttps://github.com/o/r/pull/1\thttps://github.com/o/r/pull/2\n",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "an empty value in the file",
+   "keys_only": 0,
+   "key_moves": "",
+   "key_moves_rc": 0,
+   "key_moves_given": "prs\t(none)\thttps://github.com/o/r/pull/2\n",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "an empty value upstream",
+   "keys_only": 0,
+   "key_moves": "",
+   "key_moves_rc": 0,
+   "key_moves_given": "prs\thttps://github.com/o/r/pull/2\t(none)\n",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "the upstream removing the file",
+   "keys_only": 0,
+   "key_moves": "status\tbuilding\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a last line without its newline",
+   "keys_only": 0,
+   "key_moves": "status\tbuilding\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  },
+  {
+   "name": "a moved value with a tab",
+   "keys_only": 0,
+   "key_moves": "held_by\t\tlead\n",
+   "key_moves_rc": 0,
+   "key_moves_given": "",
+   "key_moves_given_rc": 0,
+   "keys_meet_base": 1
+  }
+ ],
+ "stories": [
+  {
+   "path": "board/stories/s.md",
+   "slug": "s"
+  },
+  {
+   "path": "board/epics/e.md",
+   "slug": ""
+  },
+  {
+   "path": "board/stories/README.md",
+   "slug": ""
+  },
+  {
+   "path": "board/stories/sub/s.md",
+   "slug": ""
+  },
+  {
+   "path": "board/stories/a b.md",
+   "slug": ""
+  },
+  {
+   "path": "board/stories/s.md board/stories/t.md",
+   "slug": ""
+  },
+  {
+   "path": "docs/s.md",
+   "slug": ""
+  },
+  {
+   "path": "board/stories/s.txt",
+   "slug": ""
+  }
+ ]
+}
