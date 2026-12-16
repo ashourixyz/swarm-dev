@@ -37,6 +37,10 @@
 # PATH shows that none of them starts cksum. With the stand-in's _path-hash failing, outcomes stops on
 # binary_run's line and never runs. swarm.sh _path-hash <dir> prints the six digits and no newline, read
 # from its raw stdout, and logs no events.tsv line.
+# The start fields: wrapper-fixture start-fields prints each path and limit an agent start reads as bash
+# holds it (a test arm _frame-start prints bash's), the prompt timeout and its reads as
+# SWARM_PROMPT_TIMEOUT_MS sets them, the resume dir and the .claude.json under CLAUDE_CONFIG_DIR, or HOME
+# with it empty, and SETTLE_READS' default under a caller's own (a test arm _frame-local); never a caller's.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -353,6 +357,52 @@ check "report fields: with SWARM_GH_CACHE set empty, the gh cache reaches the bi
 sw "${T}" SWARMDEV_EVENTS_LOG=stale SWARMDEV_BACKLOG_CONDUCTOR=stale -- wrapper-fixture t-stale
 check "report fields: a caller's SWARMDEV_EVENTS_LOG and SWARMDEV_BACKLOG_CONDUCTOR never reach the binary" \
   "events_log = ${EVENTS}|backlog_conductor unset" "$(grep -E '^(events_log = |backlog_conductor)' <<< "${out}" | paste -sd '|' -)"
+
+# The start fields: the paths and limits an agent start reads. Two more test arms go into the copy's
+# dispatch: _frame-start prints each bash holds, and _frame-local runs binary_run wrapper-fixture
+# start-fields from a function holding a SETTLE_READS of its own, as start_agent and rung_late do.
+cat > "${ROOT}/start-arms" <<'ARMS'
+    _frame-start) printf '%s\n' "state_dir = ${STATE_DIR}" "pane_dir = ${PANE_DIR}" "lead_dir = ${LEAD_DIR}" \
+      "resume_dir = ${RESUME_DIR}" "versions_dir = ${VERSIONS_DIR}" "retired_log = ${RETIRED_LOG}" \
+      "panes_per_tab = ${PANES_PER_TAB}" "herdr_start_ms = ${HERDR_START_MS}" "env_ready_ms = ${ENV_READY_MS}" \
+      "prompt_timeout_ms = ${PROMPT_TIMEOUT_MS}" "slow_prompt_timeout_ms = ${SLOW_PROMPT_TIMEOUT_MS}" \
+      "settle_reads = ${SETTLE_READS}" "prompt_timeout_set = ${PROMPT_TIMEOUT_SET}" "agent_shell = ${AGENT_SHELL}" ;;
+    _frame-local) frame_local() { local SETTLE_READS=99; binary_run wrapper-fixture start-fields; }; frame_local ;;
+ARMS
+ARMS="$(cat "${ROOT}/start-arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+check "the copy's dispatch has the two start test arms" 2 "$(grep -cE '^    _frame-(start|local)\) ' "${T}/bin/swarm.sh" || true)"
+# START_RE: the start fields' lines that bash holds as variables; claude_json is worked out at each run.
+START_RE='^(state_dir|pane_dir|lead_dir|resume_dir|versions_dir|retired_log|panes_per_tab|herdr_start_ms|env_ready_ms|prompt_timeout_ms|slow_prompt_timeout_ms|settle_reads|prompt_timeout_set|agent_shell) = '
+sw "${T}" -- _frame-start; bash_start="${out}"
+check "_frame-start: bash holds all fourteen, none of them empty" "14|0|0" \
+  "$(grep -cE "${START_RE}" <<< "${bash_start}" || true)|$(grep -c ' = $' <<< "${bash_start}" || true)|${rc}"
+check "_frame-start: the paths are this project's and CLAUDE_CONFIG_DIR's, the limits their defaults" \
+  "state_dir = ${P}/.swarm/state|resume_dir = ${CLAUDE_CONFIG_DIR}/swarm-dev/resume|prompt_timeout_ms = 60000|settle_reads = 12|prompt_timeout_set = 0" \
+  "$(grep -E '^(state_dir|resume_dir|prompt_timeout_ms|settle_reads|prompt_timeout_set) = ' <<< "${bash_start}" | paste -sd '|' -)"
+sw "${T}" -- wrapper-fixture start-fields
+check "start fields: wrapper-fixture exits 0" 0 "${rc}"
+check "start fields: each reaches the binary as bash holds it" "${bash_start}" "$(grep -E "${START_RE}" <<< "${out}" || true)"
+check "start fields: the .claude.json is require_trusted's, under CLAUDE_CONFIG_DIR" \
+  "claude_json = ${CLAUDE_CONFIG_DIR}/.claude.json" "$(grep '^claude_json' <<< "${out}" || true)"
+sw "${T}" SWARM_PROMPT_TIMEOUT_MS=10000 -- wrapper-fixture start-fields
+check "start fields: with SWARM_PROMPT_TIMEOUT_MS=10000, the binary gets its timeout, its reads and that it was set" \
+  "prompt_timeout_ms = 10000|settle_reads = 2|prompt_timeout_set = 1" \
+  "$(grep -E '^(prompt_timeout_ms|settle_reads|prompt_timeout_set) = ' <<< "${out}" | paste -sd '|' -)"
+sw "${T}" "CLAUDE_CONFIG_DIR=${ROOT}/other-config" -- wrapper-fixture start-fields
+check "start fields: the resume dir and the .claude.json follow CLAUDE_CONFIG_DIR" \
+  "resume_dir = ${ROOT}/other-config/swarm-dev/resume|claude_json = ${ROOT}/other-config/.claude.json" \
+  "$(grep -E '^(resume_dir|claude_json) = ' <<< "${out}" | paste -sd '|' -)"
+sw "${T}" CLAUDE_CONFIG_DIR= -- wrapper-fixture start-fields
+check "start fields: with CLAUDE_CONFIG_DIR empty, both are under HOME" \
+  "resume_dir = ${HOME}/.claude/swarm-dev/resume|claude_json = ${HOME}/.claude.json" \
+  "$(grep -E '^(resume_dir|claude_json) = ' <<< "${out}" | paste -sd '|' -)"
+sw "${T}" -- _frame-local
+check "start fields: a caller's own SETTLE_READS leaves the binary the default" "0|settle_reads = 12" \
+  "${rc}|$(grep '^settle_reads' <<< "${out}" || true)"
+sw "${T}" SWARMDEV_STATE_DIR=stale SWARMDEV_CLAUDE_JSON=stale -- wrapper-fixture start-fields
+check "start fields: a caller's SWARMDEV_STATE_DIR and SWARMDEV_CLAUDE_JSON never reach the binary" \
+  "state_dir = ${P}/.swarm/state|claude_json = ${CLAUDE_CONFIG_DIR}/.claude.json" \
+  "$(grep -E '^(state_dir|claude_json) = ' <<< "${out}" | paste -sd '|' -)"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
 # the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum

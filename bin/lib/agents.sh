@@ -855,6 +855,10 @@ story_text() { binary_run _story-text "$1"; }
 # since fable at xhigh can take over 60 s to show it is working (SWARM_PROMPT_TIMEOUT_MS overrides
 # it), and how long start_rung reads a new rung again before closing it (rung_late).
 PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
+# PROMPT_TIMEOUT_SET: 1 when SWARM_PROMPT_TIMEOUT_MS is set and not empty, which keeps a fable brief on
+# SETTLE_READS (start_agent), else 0. binary_run hands it to the binary.
+# shellcheck disable=SC2034 # read in another file
+{ PROMPT_TIMEOUT_SET=0; [[ -z "${SWARM_PROMPT_TIMEOUT_MS:-}" ]] || PROMPT_TIMEOUT_SET=1; }
 # HERDR_BLOCKED_UNSENT: deliver_prompt's words when herdr refused a prompt before sending anything
 # because it reads the agent blocked (agent_blocked); tell_deliver matches them to clear that.
 HERDR_BLOCKED_UNSENT="herdr did not send it the brief: it is blocked on a question (agent_blocked)"
@@ -982,7 +986,10 @@ agent_info() {
 
 # SETTLE_READS: how many times prompt_settle reads an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
 # as a prompt has to be taken up, so a slow starter still idle after herdr's 5 s is not sent it again.
-SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 : 1))
+# DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, as start_agent and rung_late
+# hold a SETTLE_READS of their own.
+DEFAULT_SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 : 1))
+SETTLE_READS="${DEFAULT_SETTLE_READS}"
 
 # prompt_settle <target> <status-before> <completion-before> [<name> <mark> <line> [logonly]] — after a prompt
 # that went out (or may have) with no status in herdr's reply, read the agent (agent_info) until it

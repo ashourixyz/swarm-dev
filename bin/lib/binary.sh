@@ -424,7 +424,11 @@ BINARY_RELAY_ENTRIES="status"
 # file pass only at the command's own level, as die() and event_fields keep them. It hands over the
 # report constants and log paths too, each as SWARMDEV_<its name>: CLAUDE_PROJECTS, AGENTS_LOG,
 # EVENTS_LOG, SESSIONS_DIR, FINDINGS_LOG (<project>/.swarm/<FINDINGS_LOG_NAME>), FINDING_REVIEWERS,
-# BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. Each is empty where bash
+# BUILDER_ROLES, AGENT_KINDS, NO_AGENT_STARTS, AGENT_NAME_MAX and GH_CACHE. So too the paths and limits an
+# agent start reads: STATE_DIR, PANE_DIR, LEAD_DIR, RESUME_DIR, VERSIONS_DIR, RETIRED_LOG, PANES_PER_TAB,
+# HERDR_START_MS, ENV_READY_MS, PROMPT_TIMEOUT_MS, SLOW_PROMPT_TIMEOUT_MS, SETTLE_READS (its default,
+# DEFAULT_SETTLE_READS, whatever SETTLE_READS a caller holds), PROMPT_TIMEOUT_SET and AGENT_SHELL, and as
+# SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
 # swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BACKLOG_CONDUCTOR
@@ -484,6 +488,13 @@ binary_frame_exec() {
     SWARMDEV_FINDING_REVIEWERS="${FINDING_REVIEWERS-}" SWARMDEV_BUILDER_ROLES="${BUILDER_ROLES-}" \
     SWARMDEV_AGENT_KINDS="${AGENT_KINDS-}" SWARMDEV_NO_AGENT_STARTS="${NO_AGENT_STARTS-}" \
     SWARMDEV_AGENT_NAME_MAX="${AGENT_NAME_MAX-}" SWARMDEV_GH_CACHE="${GH_CACHE-}"
+  export SWARMDEV_STATE_DIR="${STATE_DIR-}" SWARMDEV_PANE_DIR="${PANE_DIR-}" SWARMDEV_LEAD_DIR="${LEAD_DIR-}" \
+    SWARMDEV_RESUME_DIR="${RESUME_DIR-}" SWARMDEV_VERSIONS_DIR="${VERSIONS_DIR-}" \
+    SWARMDEV_RETIRED_LOG="${RETIRED_LOG-}" SWARMDEV_PANES_PER_TAB="${PANES_PER_TAB-}" \
+    SWARMDEV_HERDR_START_MS="${HERDR_START_MS-}" SWARMDEV_ENV_READY_MS="${ENV_READY_MS-}" \
+    SWARMDEV_PROMPT_TIMEOUT_MS="${PROMPT_TIMEOUT_MS-}" SWARMDEV_SLOW_PROMPT_TIMEOUT_MS="${SLOW_PROMPT_TIMEOUT_MS-}" \
+    SWARMDEV_SETTLE_READS="${DEFAULT_SETTLE_READS-}" SWARMDEV_PROMPT_TIMEOUT_SET="${PROMPT_TIMEOUT_SET-}" \
+    SWARMDEV_AGENT_SHELL="${AGENT_SHELL-}" SWARMDEV_CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-${HOME-}}/.claude.json"
   unset SWARMDEV_BACKLOG_CONDUCTOR
   [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
   for key in ${CONFIG_KEYS}; do

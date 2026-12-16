@@ -66,6 +66,12 @@ func handoff(dieFile, fieldsFile string) []string {
 		"SWARMDEV_BUILDER_ROLES=code docs verify", "SWARMDEV_AGENT_KINDS=code docs chore",
 		"SWARMDEV_NO_AGENT_STARTS=story agent", "SWARMDEV_AGENT_NAME_MAX=32",
 		"SWARMDEV_GH_CACHE=/proj/.swarm/gh-cache", "SWARMDEV_BACKLOG_CONDUCTOR=conduct-backlog-proj-abc123",
+		"SWARMDEV_STATE_DIR=/proj/.swarm/state", "SWARMDEV_PANE_DIR=/proj/.swarm/panes",
+		"SWARMDEV_LEAD_DIR=/proj/.swarm/lead", "SWARMDEV_RESUME_DIR=/claude/swarm-dev/resume",
+		"SWARMDEV_VERSIONS_DIR=/proj/.swarm/versions", "SWARMDEV_RETIRED_LOG=/proj/.swarm/retired.tsv",
+		"SWARMDEV_PANES_PER_TAB=4", "SWARMDEV_HERDR_START_MS=60001", "SWARMDEV_ENV_READY_MS=60002",
+		"SWARMDEV_PROMPT_TIMEOUT_MS=60003", "SWARMDEV_SLOW_PROMPT_TIMEOUT_MS=300000", "SWARMDEV_SETTLE_READS=12",
+		"SWARMDEV_PROMPT_TIMEOUT_SET=1", "SWARMDEV_AGENT_SHELL=/bin/zsh -f", "SWARMDEV_CLAUDE_JSON=/claude/.claude.json",
 	}
 }
 
@@ -295,5 +301,90 @@ func TestFrameBacklogConductorFailsUnset(t *testing.T) {
 	r := runFixture(t, env, "", "wrapper-fixture")
 	if r.code != 0 || !slices.Contains(strings.Split(r.stdout, "\n"), "backlog_conductor unset") {
 		t.Errorf("wrapper-fixture with the name unset: code %d, stdout %q; want 0 and a line %q", r.code, r.stdout, "backlog_conductor unset")
+	}
+}
+
+// frameStartFieldReads are the start fields' string accessors, each with the name it reads and handoff's value.
+var frameStartFieldReads = []struct {
+	name string
+	read func(frame) (string, error)
+	want string
+}{
+	{frameEnvStateDir, frame.stateDir, "/proj/.swarm/state"},
+	{frameEnvPaneDir, frame.paneDir, "/proj/.swarm/panes"},
+	{frameEnvLeadDir, frame.leadDir, "/proj/.swarm/lead"},
+	{frameEnvResumeDir, frame.resumeDir, "/claude/swarm-dev/resume"},
+	{frameEnvVersionsDir, frame.versionsDir, "/proj/.swarm/versions"},
+	{frameEnvRetiredLog, frame.retiredLog, "/proj/.swarm/retired.tsv"},
+	{frameEnvPanesPerTab, frame.panesPerTab, "4"},
+	{frameEnvHerdrStartMs, frame.herdrStartMs, "60001"},
+	{frameEnvEnvReadyMs, frame.envReadyMs, "60002"},
+	{frameEnvPromptTimeoutMs, frame.promptTimeoutMs, "60003"},
+	{frameEnvSlowPromptTimeoutMs, frame.slowPromptTimeoutMs, "300000"},
+	{frameEnvSettleReads, frame.settleReads, "12"},
+	{frameEnvAgentShell, frame.agentShell, "/bin/zsh -f"},
+	{frameEnvClaudeJSON, frame.claudeJSON, "/claude/.claude.json"},
+}
+
+// frameWithout is handoff with name taken out, as a run outside binary_run leaves it.
+func frameWithout(name string) []string {
+	return slices.DeleteFunc(handoff("", ""), func(kv string) bool { return strings.HasPrefix(kv, name+"=") })
+}
+
+// If an accessor reads another field, drops its value, or reads an empty one as unset, this goes red.
+func TestFrameReadsTheStartFields(t *testing.T) {
+	f := readFrame(handoff("", ""))
+	for _, r := range frameStartFieldReads {
+		if got, err := r.read(f); err != nil || got != r.want {
+			t.Errorf("the accessor for %s = %q, %v; want %q, no error", r.name, got, err, r.want)
+		}
+		empty := append(frameWithout(r.name), r.name+"=")
+		if got, err := r.read(readFrame(empty)); err != nil || got != "" {
+			t.Errorf("the accessor for %s set empty = %q, %v; want empty, no error", r.name, got, err)
+		}
+	}
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"1", true}, {"0", false}, {"", false}} {
+		env := append(frameWithout(frameEnvPromptTimeoutSet), frameEnvPromptTimeoutSet+"="+tc.value)
+		if got, err := readFrame(env).promptTimeoutSet(); err != nil || got != tc.want {
+			t.Errorf("promptTimeoutSet() with %q = %v, %v; want %v, no error", tc.value, got, err, tc.want)
+		}
+	}
+}
+
+// If any accessor stops failing on its field unset, an entry run outside binary_run reads an empty path or
+// limit and goes on: this goes red.
+func TestFrameStartFieldsFailUnset(t *testing.T) {
+	for _, r := range frameStartFieldReads {
+		got, err := r.read(readFrame(frameWithout(r.name)))
+		want := r.name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+		if err == nil || err.Error() != want || got != "" {
+			t.Errorf("the accessor for %s with it unset = %q, %v; want nothing and %q", r.name, got, err, want)
+		}
+	}
+	if got, err := readFrame(frameWithout(frameEnvPromptTimeoutSet)).promptTimeoutSet(); err == nil || got {
+		t.Errorf("promptTimeoutSet() with it unset = %v, %v; want false and an error", got, err)
+	}
+}
+
+// If wrapper-fixture's start-fields form drops a field, prints it out of binary_run's order, or prints an
+// unset one as empty, the dispatch check reads the wrong lines: this goes red.
+func TestFixturePrintsTheStartFields(t *testing.T) {
+	r := runFixture(t, handoff("", ""), "", "wrapper-fixture", fixtureStartForm)
+	want := strings.Join([]string{
+		"state_dir = /proj/.swarm/state", "pane_dir = /proj/.swarm/panes", "lead_dir = /proj/.swarm/lead",
+		"resume_dir = /claude/swarm-dev/resume", "versions_dir = /proj/.swarm/versions",
+		"retired_log = /proj/.swarm/retired.tsv", "panes_per_tab = 4", "herdr_start_ms = 60001",
+		"env_ready_ms = 60002", "prompt_timeout_ms = 60003", "slow_prompt_timeout_ms = 300000",
+		"settle_reads = 12", "prompt_timeout_set = 1", "agent_shell = /bin/zsh -f",
+		"claude_json = /claude/.claude.json"}, "\n") + "\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureStartForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameWithout(frameEnvRetiredLog), "", "wrapper-fixture", fixtureStartForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "retired_log unset") {
+		t.Errorf("wrapper-fixture %s with the retired log unset: stdout %q; want a line %q", fixtureStartForm, r.stdout, "retired_log unset")
 	}
 }
