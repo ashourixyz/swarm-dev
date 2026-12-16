@@ -1,0 +1,352 @@
+=== seen-commit-time
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== seen-failed-read
+rc=1
+--- red-heads
+s h1 2026-12-16T12:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== seen-failed-read-with-date
+rc=1
+--- red-heads
+s h1 2026-12-16T12:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== seen-malformed-date
+rc=1
+--- red-heads
+s h1 2026-12-16T12:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== seen-once
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+--- stderr
+--- calls
+ci_gate head o/r h1
+=== old-head
+rc=1
+--- red-heads
+s h1 2026-12-16T08:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+=== judged-green
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+s h1 2026-12-16T12:00:00Z green
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== judged-red
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+s h1 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== judged-timed-out
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+s h1 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== judged-cancelled
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+s h1 2026-12-16T12:00:00Z cancelled
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== judged-pending
+rc=1
+--- red-heads
+s h1 2026-12-16T10:00:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h1 --jq .commit.committer.date
+ci_gate head o/r h1
+=== judged-final
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z green
+--- stderr
+--- calls
+=== judged-replaced
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h2 2026-12-16T10:00:00Z seen
+s h1 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+gh api repos/o/r/commits/h2 --jq .commit.committer.date
+ci_gate head o/r h1
+ci_gate head o/r h2
+=== two-watches-one-head
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h1 2026-12-16T10:00:01Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+gh api repos/o/r/commits/h2 --jq .commit.committer.date
+ci_gate head o/r h2
+=== red-before-build
+rc=1
+--- red-heads
+s h1 2026-12-16T08:30:00Z seen
+s h1 2026-12-16T08:40:00Z red
+t h3 2026-12-16T09:30:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+gh api repos/o/r/commits/h2 --jq .commit.committer.date
+ci_gate head o/r h2
+=== reached-idle
+rc=0
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+ci_gate head o/r h2
+ladder_step s ci-red-2
+=== reached-herdr-idle
+rc=0
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+ci_gate head o/r h2
+ladder_step s ci-red-2
+=== reached-herdr-done
+rc=0
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+ci_gate head o/r h2
+ladder_step s ci-red-2
+=== reached-busy
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+ci_gate head o/r h2
+=== reached-closed
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+ci_gate head o/r h2
+=== green-head
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T11:00:00Z red
+s h3 2026-12-16T11:30:00Z seen
+s h3 2026-12-16T12:00:00Z green
+--- stderr
+--- calls
+ci_gate head o/r h3
+=== refused-head
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T11:00:00Z red
+s h2 2026-12-16T11:10:00Z refused
+--- stderr
+--- calls
+=== ladder-partway
+rc=0
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T11:00:00Z red
+--- stderr
+--- calls
+ladder_step s ci-red-2
+=== ladder-busy
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T11:00:00Z red
+--- stderr
+--- calls
+ladder_step s ci-red-2
+=== ladder-refused
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T11:00:00Z red
+s h2 2026-12-16T12:00:00Z refused
+--- stderr
+--- calls
+ladder_step s ci-red-2
+=== gate-ladder-off
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+=== gate-branch
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+=== gate-slug-form
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+=== gate-story-file
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+=== gate-pane-id
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+=== gate-base-merged
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+base_merged s h2
+=== gate-review-pane
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+base_merged s h2
+=== gate-pr-head
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+base_merged s h2
+gh pr view https://github.com/o/r/pull/7 --repo o/r --json headRefOid -q .headRefOid
+=== gate-story-env
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+base_merged s h2
+gh pr view https://github.com/o/r/pull/7 --repo o/r --json headRefOid -q .headRefOid
+=== gate-repo-unread
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+swarm: wait-pr: s's repo cannot be read (no GitHub origin for /x), so this red head is not counted toward the ladder
+--- calls
+base_merged s h2
+gh pr view https://github.com/o/r/pull/7 --repo o/r --json headRefOid -q .headRefOid
+repo_slug x
+=== gate-repo-other
+rc=1
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+--- stderr
+--- calls
+base_merged s h2
+gh pr view https://github.com/o/r/pull/7 --repo o/r --json headRefOid -q .headRefOid
+repo_slug x
+=== gate-repo-case
+rc=0
+--- red-heads
+s h1 2026-12-16T09:30:00Z seen
+s h1 2026-12-16T10:00:00Z red
+s h2 2026-12-16T10:30:00Z seen
+s h2 2026-12-16T12:00:00Z red
+--- stderr
+--- calls
+base_merged s h2
+gh pr view https://github.com/o/r/pull/7 --repo o/r --json headRefOid -q .headRefOid
+repo_slug x
+ci_gate head o/r h2
+ladder_step s ci-red-2
