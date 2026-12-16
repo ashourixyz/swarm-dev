@@ -1227,7 +1227,9 @@ shell function in that pane never runs. It also makes the session's own `ZDOTDIR
 first start makes the agent's, so nothing written there since runs in the restored agent's shells,
 and restoring one session never touches another's. herdr refuses a resume command over 64 arguments or 8 KiB
 (joined), or with an apostrophe or a control character in it, so swarm.sh checks those before a pane
-opens and stops the start, saying which. It also stops on a herdr older than 0.9.2, which takes the
+opens and stops the start, saying which.
+A check that itself fails stops the start too, saying swarm.sh could not check it.
+It also stops on a herdr older than 0.9.2, which takes the
 command and drops it. If herdr refuses the report itself, the agent has not had its brief yet, so
 swarm.sh closes the pane and fails the start.
 

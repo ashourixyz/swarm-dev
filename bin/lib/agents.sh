@@ -188,8 +188,10 @@ agent_lists() {
 agent_lists "${BASH_SOURCE[0]%/*}/../../internal/agentenv/lists.txt" || exit 1
 # AGENT_SHELL: what the pane runs once its environment is clean, and (its first word) the agent's
 # SHELL. No rc file, which could export a secret again. SWARM_AGENT_SHELL overrides it, for tests.
-# resume_file reads it; clean_env's binary reads the same override (internal/startenv's DefaultShell).
+# resume_file's binary reads it through binary_run's frame; clean_env's binary reads the same override
+# (internal/startenv's DefaultShell).
 # ponytail: zsh as the spike ran it; a Linux pane with no /bin/zsh needs another shell here.
+# shellcheck disable=SC2034 # read in another file
 AGENT_SHELL="${SWARM_AGENT_SHELL:-/bin/zsh -f}"
 # ENV_READY_MS: how long clean_env waits for a pane's shell to print its marker, which PLAN_START_GRACE
 # counts: internal/startenv's EnvReadyWait, which the binary waits, so the two stay equal.
@@ -319,18 +321,19 @@ clean_env() {
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
 # succeed: more than 64 arguments or 8 KiB (the command joined, a separator between arguments), or
 # an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
-# plain command name).
+# plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
+# when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
+# both callers run it in a $(...), where a die would end only that subshell and their && would go on to
+# start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
+# Its own subshell keeps a die of binary_run's from ending the caller's $(...) with 1 the same way.
 resume_refusal() {
-  local a opt="" bytes
-  [[ $# -le 64 ]] || { echo "$# arguments, more than 64"; return 0; }
-  bytes="$(printf '%s' "$*" | LC_ALL=C wc -c | tr -d ' ')"
-  [[ ${bytes} -le 8192 ]] || { echo "${bytes} bytes, more than 8 KiB"; return 0; }
-  for a in "$@"; do
-    [[ "${a}" != --* ]] || opt="${a}"
-    [[ "${a}" != *"'"* ]] || { echo "${opt:-$1} ${a} has an apostrophe"; return 0; }
-    [[ "${a}" != *[[:cntrl:]]* ]] || { echo "${opt:-$1} has a control character"; return 0; }
-  done
-  return 1
+  local rc=0
+  ( binary_run _resume-refusal "$@" ) || rc=$?
+  case "${rc}" in
+    3) return 0 ;;
+    0) return 1 ;;
+    *) echo "swarm.sh could not check it, as _resume-refusal exited ${rc}"; return 0 ;;
+  esac
 }
 
 # RESUME_DIR: resume_file's files, one pair per Claude session. Outside the project, so its path,
@@ -353,63 +356,11 @@ RESUME_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/swarm-dev/resume"
 # removing it, so two restores at once both finish, and a folder that is not this user's, or holds
 # anything else once made, stops the restore before claude starts. Both files 0600,
 # and like that folder a session's own, so a later agent of the same name, or its restore, never
-# changes them.
+# changes them. The binary's _resume-file writes both (cmd/swarm/restore.go), the wrapper's text
+# internal/agentenv's RestoreText, each 0600 whatever the umask; the wrapper is still Python that the
+# restore runs. A file it cannot write dies, naming the agent and RESUME_DIR.
 resume_file() {
-  local name="$1" session="$2" names="$3"
-  shift 3
-  mkdir -p "${RESUME_DIR}"
-  (umask 077
-    printf '%s\n' "$@" > "${RESUME_DIR}/${session}.argv"
-    python3 -I - "${RESUME_DIR}/${session}.py" "HERDR_ENV ${HERDR_PANE_ENV} ${AGENT_ENV} ${names}" "${AGENT_PREFIXES}" \
-      "${HERDR_PANE_ENV}" "${PROJECT_DIR}" "${RESUME_DIR}/${session}.argv" "${AGENT_SHELL%% *}" "${RESUME_DIR}/${session}.zdotdir" \
-      "${ZDOT_ENV}" "${ZDOT_PROFILE}" "${name}" "${SWARM_GH_LOG:-}" "${SWARM_HOME}/bin/gh-shim" <<'PY'
-import sys
-path, keep, prefixes, pane, project, resume, shell, zdotdir, zshenv, zprofile, name, gh_log, gh_shim = sys.argv[1:]
-open(path, "w").write(f"""# swarm.sh's restore wrapper (resume_file): the session's ZDOTDIR made afresh, as clean_env makes an
-# agent's, and its allowlisted environment, then its arguments.
-import os, shutil, stat, sys
-z = {zdotdir!r}
-old = os.umask(0o077)
-try:
-    os.mkdir(z, 0o700)
-except FileExistsError:
-    pass
-st = os.lstat(z)
-if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
-    sys.exit("swarm: " + z + " is not a folder of this user's, so the agent is not restored")
-os.chmod(z, 0o700)
-for e in os.listdir(z):
-    p = os.path.join(z, e)
-    if os.path.isdir(p) and not os.path.islink(p):
-        shutil.rmtree(p, ignore_errors=True)
-    else:
-        try:
-            os.unlink(p)
-        except FileNotFoundError:
-            pass
-for f, text in ((".zshenv", {zshenv!r}), (".zprofile", {zprofile!r})):
-    with os.fdopen(os.open(os.path.join(z, f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as out:
-        out.write(text + "\\n")
-if set(os.listdir(z)) - {{".zprofile", ".zshenv"}}:
-    sys.exit("swarm: " + z + " holds more than its two files, so the agent is not restored")
-os.umask(old)
-keep = {sorted(set(keep.split()))!r}
-env = {{k: v for k, v in os.environ.items() if k in keep or k.startswith({tuple(prefixes.split())!r})}}
-env.update(SWARM_PROJECT={project!r}, SWARM_RESUME={resume!r}, SHELL={shell!r}, ZDOTDIR={zdotdir!r},
-           SWARM_GH_LOG={gh_log!r}, SWARM_GH_CALLER={name!r}, PATH=":".join(p for p in ({gh_shim!r}, env.get("PATH", "")) if p))
-env.pop("SWARM_GH_VIA", None)
-env.pop("SWARM_RUN_TIMED", None)
-try:
-    env["GPG_TTY"] = os.ttyname(0)
-except OSError:
-    pass
-for n in {pane.split()!r}:
-    if not env.get(n):
-        env.pop(n, None)
-os.execvpe(sys.argv[1], sys.argv[1:], env)
-""")
-PY
-  ) || die "${name}: could not write its restore wrapper in ${RESUME_DIR}"
+  binary_run _resume-file "$1" "$2" "$3" "${SWARM_GH_LOG:-}" "${@:4}" || exit 1
 }
 
 # agent_cmd <tab> <name> <cwd> <role> <prompt-file> [pane-name] — `swarm.sh agent`: start_agent, with
