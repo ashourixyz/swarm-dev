@@ -67,10 +67,10 @@ lib() {
     die() { echo "swarm: $*" >&2; exit 1; }
     event_fields() { :; }   # bin/swarm.sh'"'"'s, which this harness does not source
     agent_name() { printf "%s" "$1"; }
-    pane_name_of() { :; }   # bin/swarm.sh'"'"'s too: no other agent holds a name here (name_clash)
     board_rel() { echo docs/; }   # bin/swarm.sh'"'"'s too: binary_run hands it to the binary, which item_file runs
     story_items() { sed -n "/^\*\*$2:\*\*/,/^\$/p" "$1"; }
     for f in agents reports build board merge lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
+    name_clash() { :; }   # build.sh'"'"'s, whose binary reads herdr: no other agent holds a name here
     gh() { echo "${HB}"; }
     repo_dir() { echo "${SRC}"; }
     worktree_for() { echo "${WT}"; }

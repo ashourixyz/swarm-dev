@@ -584,6 +584,12 @@ internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go int
 # events_test.sh holds _pane read-only, and nopy_test.sh runs fx_next_pane_body with python3, awk, sed and
 # perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/nextpane/** cmd/swarm/next_pane*.go	tests/workspace_labels_test.sh tests/epic_layout_test.sh tests/agent_start_retry_test.sh tests/swarms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# own_panes', agent_field's, list_field's and name_clash's _own-panes, _agent-field and _name-clash entries
+# (internal/agentnames, with agent_name's Cut): plan_names_test.sh and review_agent_test.sh hold name_clash's refusal,
+# review_test.sh, no_agent_test.sh and conduct_backlog_test.sh free_agent_name's reads, escalate_ladder_test.sh and
+# incidents_test.sh own_target, lead_stop_test.sh the hook's Cut, and nopy_test.sh runs fx_agentnames_body with
+# python3, awk, sed and perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/agentnames/** cmd/swarm/agentnames*.go	tests/plan_names_test.sh tests/review_agent_test.sh tests/review_test.sh tests/no_agent_test.sh tests/conduct_backlog_test.sh tests/escalate_ladder_test.sh tests/incidents_test.sh tests/lead_stop_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # load_hold's _load-hold entry (internal/loadhold): backlog_test.sh runs story --strict through it with
 # uptime and getconf stubbed, wait_lead_drive_test.sh runs the drive's load check through it, and
 # events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor, since a path takes this

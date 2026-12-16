@@ -78,10 +78,13 @@ check "a new stop on the same line logs one more event" test "$(incidents | grep
 # Retired (retire_agent renames it s-err-done and moves its pane record), the same stopped pane logs
 # nothing more, the tell to s-err notwithstanding. Then a new agent in the same pane
 # id logs its own stop there.
-(cd "${P}" && PROJECT_DIR="${P}" STATE_DIR="${P}/.swarm/state" PATH="${ROOT}/bin:${PATH}" bash -c '
+# agent_field runs the binary's _agent-field, so the run gets binary_run's frame.
+(cd "${P}" && PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${HERE}/.." STATE_DIR="${P}/.swarm/state" PATH="${ROOT}/bin:${PATH}" bash -c '
   die() { echo "$*" >&2; exit 1; }; agent_name() { printf "%s" "$1"; }
   json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-  source "$1/../bin/lib/agents.sh"; retire_agent s-err > /dev/null' _ "${HERE}")
+  source "$1/../bin/lib/agents.sh"; source "$1/../bin/lib/binary.sh"
+  DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
+  retire_agent s-err > /dev/null' _ "${HERE}")
 check "a retired agent's pane record goes with it" test -s "${P}/.swarm/panes/s-err-done" -a ! -e "${P}/.swarm/panes/s-err"
 ERR_NAME=s-err-done status
 check "a retired agent's stop is not logged again" test "$(incidents | grep -c 's-err')" = 2
