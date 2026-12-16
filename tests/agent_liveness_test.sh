@@ -404,43 +404,50 @@ check "a Task subagent's 5-minute-old tool call is a sign of life" test "${rc}:$
 # "<before> <after>": the status Claude Code lists for its session (sess-a) on the first listing, before
 # the prompt goes, then on every later one (busy, idle, or gone: not listed). SLOG=1 has the prompt
 # appear in the session's log when it is sent.
+# dp's herdr and claude are stubs on PATH, so the binary's _prompt-once, _agent-info and _prompt-settle
+# (prompt_once, agent_info and prompt_settle) reach them as bash does. nth <n> <words> is the nth word,
+# the last from then on.
+DPBIN="${ROOT}/dpbin"; mkdir -p "${DPBIN}"
+cat > "${DPBIN}/herdr" <<'EOF'
+#!/bin/sh
+D="${PROJECT_DIR}"
+nth() { echo $2 | awk -v n="$1" '{ print (n <= NF ? $n : $NF) }'; }
+case "$1 $2" in
+  "agent prompt") echo x >> "${D}/prompts"
+    [ -z "${SLOG:-}" ] || echo '{"type":"user","message":{"content":"brief"}}' >> "${D}/projects/p/sess-a.jsonl"
+    w="$(nth "$(wc -l < "${D}/prompts")" "${PROMPT_REPLY}")"
+    case "${w}" in warn:*) echo "warning: server_binary_stale" >&2; w="${w#warn:}" ;; esac
+    case "${w}" in
+      junk) echo "not json" ;;
+      fail) echo "connection refused" >&2; exit 1 ;;
+      err:*) echo "{\"error\":{\"code\":\"${w#err:}\"}}" >&2; exit 1 ;;
+      *) echo "{\"result\":{\"agent\":{\"agent_status\":\"${w}\"}}}" ;;
+    esac ;;
+  "agent get") echo x >> "${D}/gets"; n="$(wc -l < "${D}/gets" | tr -d " ")"; w="$(nth "${n}" "${OWN}")"
+    case "${w}" in
+      -) exit 1 ;;
+      done@*) echo "{\"result\":{\"agent\":{\"agent_status\":\"done\",\"state_change_seq\":${w#done@},\"completion_seq\":${w#done@}}}}" ;;
+      *) echo "{\"result\":{\"agent\":{\"agent_status\":\"${w}\",\"state_change_seq\":${n}00}}}" ;;   # vacuous-test: ok, the shell fills in the seq
+    esac ;;
+  *) exit 1 ;;
+esac
+EOF
+cat > "${DPBIN}/claude" <<'EOF'
+#!/bin/sh
+echo x >> "${PROJECT_DIR}/lists"; n="$(wc -l < "${PROJECT_DIR}/lists" | tr -d " ")"
+w="$(echo ${SESS} | awk -v n="${n}" '{ print (n <= NF ? $n : $NF) }')"
+if [ "${w}" = gone ]; then echo "[]"; else echo "[{\"sessionId\":\"sess-a\",\"status\":\"${w}\"}]"; fi
+EOF
+chmod +x "${DPBIN}/herdr" "${DPBIN}/claude"
 dp() {
   local D="${ROOT}/dp"; rm -rf "${D}"; mkdir -p "${D}"; : > "${D}/prompts"; : > "${D}/gets"; : > "${D}/lists"
   if [[ -n "${SESS:-}" ]]; then
     mkdir -p "${D}/.swarm" "${D}/projects/p"; : > "${D}/projects/p/sess-a.jsonl"
     printf '2026-10-25\treview\ta\tclaude\topus\thigh\tsess-a\n' > "${D}/.swarm/agents.tsv"
   fi
-  PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
+  PATH="${DPBIN}:${PATH}" PROJECT_DIR="${D}" BOARD="${D}/docs" SWARM_HOME="${HERE}/.." CLAUDE_PROJECTS_DIR="${D}/projects" SWARM_SLEEP_SCALE=0.01 SWARM_PROMPT_TIMEOUT_MS="${PTO:-15000}" bash -c 'source "$1/../bin/lib/agents.sh"
     source "$1/../bin/lib/binary.sh"   # binary_run, which a session read that runs the binary needs
     die() { echo "$*" > "${PROJECT_DIR}/died"; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-    json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-    nth() { echo $2 | awk -v n="$1" "{ print (n <= NF ? \$n : \$NF) }"; }
-    claude() {
-      local n w; echo x >> "${PROJECT_DIR}/lists"; n="$(wc -l < "${PROJECT_DIR}/lists" | tr -d " ")"; w="$(nth "${n}" "${SESS}")"
-      if [[ "${w}" == gone ]]; then echo "[]"; else echo "[{\"sessionId\":\"sess-a\",\"status\":\"${w}\"}]"; fi
-    }
-    herdr() {
-      local w n
-      case "$1 $2" in
-        "agent prompt") echo x >> "${PROJECT_DIR}/prompts"
-          [[ -z "${SLOG:-}" ]] || echo "{\"type\":\"user\",\"message\":{\"content\":\"brief\"}}" >> "${PROJECT_DIR}/projects/p/sess-a.jsonl"
-          w="$(nth "$(wc -l < "${PROJECT_DIR}/prompts")" "${PROMPT_REPLY}")"
-          if [[ "${w}" == warn:* ]]; then echo "warning: server_binary_stale" >&2; w="${w#warn:}"; fi
-          case "${w}" in
-            junk) echo "not json" ;;
-            fail) echo "connection refused" >&2; return 1 ;;
-            err:*) echo "{\"error\":{\"code\":\"${w#err:}\"}}" >&2; return 1 ;;
-            *) echo "{\"result\":{\"agent\":{\"agent_status\":\"${w}\"}}}" ;;
-          esac ;;
-        "agent get") echo x >> "${PROJECT_DIR}/gets"; n="$(wc -l < "${PROJECT_DIR}/gets" | tr -d " ")"; w="$(nth "${n}" "${OWN}")"
-          case "${w}" in
-            -) return 1 ;;
-            done@*) echo "{\"result\":{\"agent\":{\"agent_status\":\"done\",\"state_change_seq\":${w#done@},\"completion_seq\":${w#done@}}}}" ;;
-            *) echo "{\"result\":{\"agent\":{\"agent_status\":\"${w}\",\"state_change_seq\":${n}00}}}" ;;
-          esac ;;
-        *) return 1 ;;
-      esac
-    }
     [[ -z "${POSIX:-}" ]] || set -o posix
     echo brief > "${PROJECT_DIR}/brief"; deliver_prompt a "${PROJECT_DIR}/brief" w:1' _ "${HERE}" 2> "${D}/err" && rc=0 || rc=$?
   echo "${rc}|$(wc -l < "${D}/prompts" | tr -d ' ')|$(wc -l < "${D}/gets" | tr -d ' ')|$(cat "${D}/died" 2>/dev/null)"
@@ -453,6 +460,10 @@ notagain="it was not sent again, ${see}"
 nobase="with nothing from before the prompt to compare it with; ${notagain}"
 idle2="a: the brief was not taken up: herdr's reply to the brief could not be read twice, and herdr reads it idle with no turn finished since; ${see}"
 unseen="warning: a: herdr sent it the brief once, and herdr did not show the turn start (it reads it"
+# deliver_baseline reads its baseline through agent_info, now the binary's _agent-info: with the
+# shim, an agent done@3 before and after the prompt is read as no turn since (a warning, not unsure).
+check "deliver_prompt's baseline comes through the _agent-info shim: done@3 before, done@3 after is no turn since" \
+  test "$(PROMPT_REPLY=junk OWN=done@3 dp)|$(grep -c "it reads it done with no turn finished since" "${ROOT}/dp/err")" = "0|1|4||1"
 check "a prompt reply of working sends one prompt and reads no own status after it" test "$(PROMPT_REPLY=working OWN=idle dp)" = "0|1|1|"
 check "an unreadable prompt reply from an agent working on its own read is one prompt, and success" \
   test "$(PROMPT_REPLY=junk OWN='idle working' dp)" = "0|1|2|"

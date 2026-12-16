@@ -44,7 +44,9 @@ check "every tests/*_test.sh exports HOME or CLAUDE_CONFIG_DIR under its own mkt
 # each call in herdr.log, and the sleep stub logs each sleep's seconds in sleeps before it sleeps them.
 # With N in startnf, the next N `agent start` calls fail as pane_not_found. With silent present,
 # `agent prompt` exits 0 and prints nothing, so the agent's brief goes out with no status and
-# deliver_prompt waits a scaled 5 s before it reads the agent.
+# deliver_prompt waits a scaled 5 s before it reads the agent. That wait is the binary's (_prompt-settle,
+# through internal/clock's Nap), which runs no sleep, so the stub logs the time of each `agent prompt` and
+# `agent get` in times, and waited reads the wait from it.
 A="$(cd "${ROOT}" && pwd -P)/agent"; AP="${A}/proj"; AB="${A}/stub-bin"
 mkdir -p "${AB}" "${AP}/.claude/swarm" "${A}/home"; : > "${AP}/.claude/swarm/config"; git -C "${AP}" init -q
 cp "${REPO}/tests/claude_stub.sh" "${AB}/claude"
@@ -54,6 +56,7 @@ printf '#!/bin/sh\nH="%s"\n' "${A}" > "${AB}/herdr"
 cat >> "${AB}/herdr" <<'EOF'
 echo "$*" >> "$H/herdr.log"
 take() { k=$(cat "$H/$1" 2>/dev/null || echo 0); [ "$k" -gt 0 ] || return 1; echo $((k - 1)) > "$H/$1"; }
+stamp() { echo "$1 $(perl -MTime::HiRes=time -e 'printf "%.3f", time')" >> "$H/times"; }
 case "$1 $2" in
   "--version ") echo "herdr 0.9.5" ;;
   "workspace list") echo '{"result":{"workspaces":[]}}' ;;
@@ -61,8 +64,8 @@ case "$1 $2" in
   "tab create") echo '{"result":{"root_pane":{"pane_id":"w:1"}}}' ;;
   "pane split") echo '{"result":{"pane":{"pane_id":"w:2"}}}' ;;
   "agent start") if take startnf; then echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; fi ;;
-  "agent prompt") [ -e "$H/silent" ] || echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
-  "agent get") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent prompt") stamp prompt; [ -e "$H/silent" ] || echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent get") stamp get; echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "tab list") echo '{"result":{"tabs":[]}}' ;;
   "pane list") echo '{"result":{"panes":[]}}' ;;
   "agent list") echo '{"result":{"agents":[]}}' ;;
@@ -75,7 +78,7 @@ echo brief > "${A}/brief.md"
 # seconds it slept>".
 start() {
   local name="$1" scale="$2" rc=0; shift 2
-  rm -f "${A}/startnf" "${A}/silent"; : > "${A}/sleeps"; : > "${A}/herdr.log"
+  rm -f "${A}/startnf" "${A}/silent"; : > "${A}/sleeps"; : > "${A}/herdr.log"; : > "${A}/times"
   while [[ $# -gt 1 ]]; do echo "$2" > "${A}/$1"; shift 2; done
   (cd "${AP}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${AB}:${PATH}" HOME="${A}/home" \
     CLAUDE_PROJECTS_DIR="${A}/projects" SWARM_SLEEP_SCALE="${scale}" \
@@ -84,10 +87,16 @@ start() {
 }
 check "start_agent's retries are scaled: two pane_not_found refusals at SWARM_SLEEP_SCALE=0.1 nap 0.3 s and 0.6 s (3 s and 6 s unscaled), then the third start takes" \
   "0|3|0.300 0.600" "$(start retry 0.1 startnf 2)"
+# waited <least> — yes when the first `agent get` after the last start's prompt came at least <least> s,
+# and under the 5 s unscaled, after it; else the gap.
+waited() {
+  awk -v least="$1" '$1 == "prompt" { p = $2 } $1 == "get" && p != "" { g = $2 - p; exit }
+    END { if (g != "" && g >= least && g < 5) print "yes"; else print "no: " g }' "${A}/times"
+}
 check "deliver_prompt's wait is scaled: a brief herdr sends with no status at SWARM_SLEEP_SCALE=0.1 waits 0.5 s (5 s unscaled) before the agent is read" \
-  "0|1|0.500" "$(start deliver 0.1 silent 1)"
+  "0|1||yes" "$(start deliver 0.1 silent 1)|$(waited 0.5)"
 check "a scaled sleep holds to a tenth of a second: that 5 s wait at SWARM_SLEEP_SCALE=0.001 sleeps 0.1 s, not 0.005 s" \
-  "0|1|0.100" "$(start floor 0.001 silent 1)"
+  "0|1||yes" "$(start floor 0.001 silent 1)|$(waited 0.1)"
 # scale <value> — taken or refused: swarm.sh run outside any project, so a scale it takes stops it next,
 # at the project lookup.
 scale() {
