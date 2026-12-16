@@ -1,6 +1,7 @@
-// Package prompt holds deliver_prompt's reads from bin/lib/agents.sh: prompt_once's verdict on
-// herdr's reply (Once, with last_json's reader LastJSON), agent_info's read of herdr agent get (Info),
-// prompt_settle's reads after a prompt (Settle) and start_agent's fable rule (FableReads).
+// Package prompt holds deliver_prompt from bin/lib/agents.sh (Deliver, in deliver.go) and its reads:
+// prompt_once's verdict on herdr's reply (Once, with last_json's reader LastJSON), agent_info's read of
+// herdr agent get (Info), prompt_settle's reads after a prompt (Settle) and start_agent's fable rule
+// (FableReads).
 package prompt
 
 import (

@@ -38,6 +38,9 @@ _close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
 _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
+_deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
+_deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
+_deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the branch: a failed read, one cut at its bound or the report's deadline, or one never started for want of time	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
@@ -102,9 +105,6 @@ _plan-lines	1	stdin could not be read, or its label_record read (_lead-reads lab
 _plan-lines	2	no --start-grace <seconds>, another argument, or a grace that is not a whole number; says so	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
 _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a bridge read that failed hands the stop to a person and says so on stderr	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
-_prompt-once	0	sent the prompt and printed what came of it (working, blocked, herdr's refusal code, sent or unread)	cmd/swarm/prompt_reads.go:promptReadsOnce	cmd/swarm/prompt_reads_test.go
-_prompt-once	1	the prompt file cannot be read; says so and sends nothing	cmd/swarm/prompt_reads.go:promptReadsOnce	cmd/swarm/prompt_reads_test.go
-_prompt-once	2	not three arguments, or a timeout that is no whole number of ms over 0; says so	cmd/swarm/prompt_reads.go:promptReadsOnce	cmd/swarm/prompt_reads_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
@@ -239,8 +239,8 @@ intervene	0	the intervention was logged as an incident	cmd/swarm/intervene.go:in
 intervene	1	unknown kind or cause, empty line, or events log unwritable	cmd/swarm/intervene.go:interveneRun	tests/intervene_test.sh
 lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
 lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
-log-finding	0	the finding was appended to findings.tsv	bin/swarm.sh:main	tests/log_finding_test.sh
-log-finding	1	bad flag, reason, round, reviewer, kind or PR; says which	bin/lib/reports.sh:record_finding	none
+log-finding	0	the finding was appended to findings.tsv	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
+log-finding	1	bad flag, reason, round, reviewer, kind or PR, says which; or findings.tsv unwritable	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
 merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	bin/swarm.sh:main	tests/merge_note_test.sh
 merge	1	merged, but reconcile failed, base CI was not green, or the queue merged another head	bin/lib/merge.sh:merge_pr	tests/merge_note_test.sh
 next	0	the next step was printed	cmd/swarm/next.go:nextCmd	tests/next_test.sh
