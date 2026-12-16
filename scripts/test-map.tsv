@@ -155,6 +155,7 @@ internal/graph/lists*.go internal/graph/testdata/lists/** cmd/swarm/reader_lists
 # merge's pinned grant, events_test.sh reaches item_file through review, and nopy_test.sh runs
 # fx_grants_body with python3, awk, sed and perl stubbed. It comes before the _reader row, which would
 # take reader_prhld.go and reader_itemfile.go.
+cmd/swarm/gh_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 cmd/swarm/grants*.go cmd/swarm/reader_prhld*.go cmd/swarm/reader_itemfile*.go	tests/grants_test.sh tests/pr_contents_test.sh tests/plan_hld_test.sh tests/grant_pinned_head_test.sh tests/merge_note_test.sh tests/review_agent_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # pr_hld's Go (internal/merge's Find, the plan-PR rules PlanRides runs, and Held, its reason for none):
 # grants_test.sh drives Find and PlanRides through swarm.sh grants, and grant_pinned_head_test.sh and

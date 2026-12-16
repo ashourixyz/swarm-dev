@@ -24,12 +24,15 @@ type Host struct {
 	// Group starts gh in a process group of its own, and the end of ctx kills that whole group, as
 	// bash's within does, so nothing gh started (the gh shim's real gh, a stub's sleep) runs on past it.
 	Group bool
+	// Env holds KEY=value pairs added to this process's environment for each run, a later one winning,
+	// as bash's env KEY=value gh ... has it. The zero Host adds none.
+	Env []string
 }
 
 var _ iface.CodeHost = Host{}
 
 // Run runs gh from PATH with args, in h.Dir when it is set, with stdin on /dev/null, as Python's stdin=subprocess.DEVNULL has
-// it, and every variable of this process's environment. It reads stdout and stderr to their end, as
+// it, and every variable of this process's environment, h.Env added. It reads stdout and stderr to their end, as
 // Python's subprocess.run does, so output a process gh started writes after gh ends is kept. When ctx
 // ends first, gh gets SIGKILL, as a Python subprocess.run timeout or a signal handler's exception
 // sends it, Run stops reading at once, even where a process gh started still holds the output, and
@@ -46,6 +49,9 @@ func (h Host) Run(ctx context.Context, args ...string) iface.GhResult {
 	}
 	cmd := exec.CommandContext(ctx, ghProgram, args...) // no-timeout: ctx is the caller's bound, as iface.CodeHost's Run says
 	cmd.Dir = h.Dir
+	if len(h.Env) > 0 {
+		cmd.Env = append(os.Environ(), h.Env...)
+	}
 	if h.Group {
 		ghGroupKill(cmd)
 	}
