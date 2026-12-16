@@ -29,6 +29,10 @@ ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 pids=()
 trap 'for p in "${pids[@]+"${pids[@]}"}"; do kill "${p}" 2>/dev/null || true; done; { wait; } 2>/dev/null; stop_test_group; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+# The runs build with go's cache under the real HOME, as tests/runner_binary_test.sh does. A run
+# whose ps cannot say the outer run is going builds ./cmd/swarm itself, and from an empty cache under
+# the HOME below that build alone can take most of the 30 s finish allows.
+GOCACHE="$(go env GOCACHE)"; export GOCACHE
 export HOME="${ROOT}/home"
 mkdir -p "${HOME}"
 fails=0 fin=""
