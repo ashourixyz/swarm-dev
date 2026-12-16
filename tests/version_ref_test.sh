@@ -3,15 +3,19 @@
 # follows (LATEST_URL in bin/swarm.sh): prerelease for an install from swarm-dev-pre, stable for any
 # other and for a checkout. main runs ahead of both refs, so a copy that read main's plugin.json was
 # warned about a version it could not install.
-# Each case runs swarm.sh version from a folder that is no project, with SWARM_LATEST_URL and
-# SWARM_PROJECT unset, SWARMDEV_BIN set (make test builds it) so no copy fetches, and a curl stub first
-# on PATH that logs its arguments, one line a call, and prints a plugin.json with the version in
-# SERVED.
+# Each case runs swarm.sh version from a folder that is no project, with SWARM_PROJECT unset and
+# SWARMDEV_BIN set (make test builds it) so no copy fetches.
+# Which ref each copy reads runs with SWARM_LATEST_URL unset and a curl stub first on PATH that logs its
+# arguments, one line a call, and prints a plugin.json with the version in ${ROOT}/served. No outside
+# check can see the default https URL offline, so these stay on the stub.
 #   A no-.git copy at <config>/plugins/cache/swarm-dev-pre/swarm-dev/1.0.0: one curl call, with
 #     --max-time 5 and the prerelease ref's plugin.json.
 #   A copy at <config>/plugins/cache/swarm-dev/swarm-dev/1.0.0, and the checkout: the stable ref's.
-#   A served 99.0.0 gives the WARNING and the `  swarm.sh update` line; the installed version, neither.
 #   SWARM_LATEST_URL set: curl gets that URL, and no other.
+# What the served version does runs with SWARM_LATEST_URL a file:// URL of a served plugin.json and the
+# stub off PATH, so these hold once curl is gone; the stub logs no call for them.
+#   A served 99.0.0 gives the WARNING and the `  swarm.sh update` line; the installed version, neither.
+#   A failed lookup (no file at the URL): the version line alone, exit 0.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -60,9 +64,24 @@ copy() {
 # serving <served version>; sets rc, out (its output), and log: the curl stub's calls joined by |.
 version() {
   local root="$1"; echo "$2" > "${ROOT}/served"; shift 2
+  run_version "${root}" "${TOOLS}:${PATH}" "$@"
+}
+# served <plugin root> <served version, or - for no file> — <root>'s swarm.sh version, with
+# SWARM_LATEST_URL a file:// URL of a plugin.json serving <served version> (or of a file that does not
+# exist) and the curl stub off PATH; sets rc, out and log as version does.
+served() {
+  local url="${ROOT}/served.json"
+  rm -f "${url}"
+  [[ "$2" == - ]] || printf '{"name": "swarm-dev", "version": "%s"}\n' "$2" > "${url}"
+  run_version "$1" "${PATH}" SWARM_LATEST_URL="file://${url}"
+}
+# run_version <plugin root> <PATH> [VAR=value...] — <root>'s swarm.sh version on <PATH>; sets rc, out
+# and log.
+run_version() {
+  local root="$1" path="$2"; shift 2
   rm -f "${ROOT}/curl.log"; rc=0
   (cd "${W}" || exit 1
-   env -u HERDR_ENV -u SWARM_PROJECT -u SWARM_LATEST_URL PATH="${TOOLS}:${PATH}" "$@" \
+   env -u HERDR_ENV -u SWARM_PROJECT -u SWARM_LATEST_URL PATH="${path}" "$@" \
      bash "${root}/bin/swarm.sh" version) < /dev/null > "${ROOT}/out" 2>&1 || rc=$?
   out="$(cat "${ROOT}/out")"
   log="$(paste -sd'|' - < "${ROOT}/curl.log" 2>/dev/null || true)"
@@ -79,9 +98,6 @@ version "${PRE}" 99.0.0
 check "swarm-dev-pre copy: exits 0" 0 "${rc}"
 check "swarm-dev-pre copy: one curl call, with --max-time 5 and the prerelease ref's plugin.json" \
   "-fsSL --max-time 5 ${PRE_URL}" "${log}"
-check "swarm-dev-pre copy, 99.0.0 served: the WARNING and the update command" yes "$(warned)"
-version "${PRE}" "${have}"
-check "swarm-dev-pre copy, its own version served: no WARNING" "swarm-dev ${have}" "${out}"
 
 # --- Installed from swarm-dev: the stable ref.
 STABLE="${CACHE}/swarm-dev/swarm-dev/1.0.0"; copy "${STABLE}"
@@ -89,21 +105,33 @@ version "${STABLE}" 99.0.0
 check "swarm-dev copy: exits 0" 0 "${rc}"
 check "swarm-dev copy: one curl call, with --max-time 5 and the stable ref's plugin.json" \
   "-fsSL --max-time 5 ${STABLE_URL}" "${log}"
-check "swarm-dev copy, 99.0.0 served: the WARNING and the update command" yes "$(warned)"
-version "${STABLE}" "${have}"
-check "swarm-dev copy, its own version served: no WARNING" "swarm-dev ${have}" "${out}"
 
 # --- The checkout: the stable ref.
 version "${REPO}" 99.0.0
 check "checkout: exits 0" 0 "${rc}"
 check "checkout: one curl call, with --max-time 5 and the stable ref's plugin.json" \
   "-fsSL --max-time 5 ${STABLE_URL}" "${log}"
-check "checkout, 99.0.0 served: the WARNING and the update command" yes "$(warned)"
 
 # --- SWARM_LATEST_URL overrides the ref's URL, in a -pre copy too.
 OVERRIDE="https://example.invalid/plugin.json"
 version "${PRE}" 99.0.0 SWARM_LATEST_URL="${OVERRIDE}"
 check "SWARM_LATEST_URL set: curl gets that URL and no other" "-fsSL --max-time 5 ${OVERRIDE}" "${log}"
+
+# --- What the served version does, from a file:// URL, the curl stub off PATH.
+for c in "swarm-dev-pre copy:${PRE}" "swarm-dev copy:${STABLE}" "checkout:${REPO}"; do
+  name="${c%%:*}"; root="${c#*:}"
+  served "${root}" 99.0.0
+  check "${name}, 99.0.0 served: exits 0" 0 "${rc}"
+  check "${name}, 99.0.0 served: the WARNING and the update command" yes "$(warned)"
+  check "${name}, 99.0.0 served: the curl stub logs no call" "" "${log}"
+  served "${root}" "${have}"
+  check "${name}, its own version served: no WARNING" "swarm-dev ${have}" "${out}"
+  check "${name}, its own version served: the curl stub logs no call" "" "${log}"
+done
+served "${REPO}" -
+check "failed lookup (no file at the URL): exits 0" 0 "${rc}"
+check "failed lookup (no file at the URL): the version line alone" "swarm-dev ${have}" "${out}"
+check "failed lookup (no file at the URL): the curl stub logs no call" "" "${log}"
 
 echo
 if [[ ${fails} -eq 0 ]]; then echo "all version ref tests passed"; else echo "${fails} version ref test(s) failed"; exit 1; fi
