@@ -37,6 +37,10 @@ _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
 _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
+_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	none
+_ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
+_ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
+_ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
@@ -102,6 +106,8 @@ _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
+_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
+_review-on-head	1	the head has no review	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
 _review-red-scan	0	the scan ran	bin/swarm.sh:main	none
 _review-red-scan	1	this red head does not count toward the ladder	bin/lib/merge.sh:review_red_scan	none
 _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
@@ -127,6 +133,8 @@ _step-up	4	step-up failed after it closed the old builder; only the auto path (_
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_story-env	0	printed the story's env: names on one line, nothing for none	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
+_story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here); prints why on stdout	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
