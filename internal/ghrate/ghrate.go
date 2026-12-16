@@ -22,11 +22,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The back-off's thresholds, as bin/lib/merge.sh's RATE_ settings: under ghrateSlowPercent of the
-// limit left a loop pauses ghrateSlowTimes its interval, under ghrateSlowerPercent ghrateSlowerTimes,
-// and under ghrateStopPercent it waits for the reset, ghrateResetSlack seconds past it, so the next
-// read meets the new budget. Under ghrateStopPercent a GraphQL budget is nearly spent, and polls read
-// by REST.
+// The back-off's thresholds, as bash's rate_backoff had them before it ran the binary's _rate-backoff:
+// under ghrateSlowPercent of the limit left a loop pauses ghrateSlowTimes its interval, under
+// ghrateSlowerPercent ghrateSlowerTimes, and under ghrateStopPercent it waits for the reset,
+// ghrateResetSlack seconds past it, so the next read meets the new budget. Under ghrateStopPercent a
+// GraphQL budget is nearly spent, and polls read by REST.
 const (
 	ghrateSlowPercent   = 20
 	ghrateSlowTimes     = 2

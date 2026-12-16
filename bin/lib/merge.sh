@@ -3401,12 +3401,7 @@ rate_reset() {
 # (pr_poll_graphql, rate_keep_graphql). Each writer keeps the other's line. The poll loops read it before
 # each pause (rate_backoff), and before each GraphQL poll (poll_graphql_due).
 GH_RATE="${PROJECT_DIR}/.swarm/gh-rate"
-RATE_SLOW_PERCENT=20     # under this share of the limit left, a poll loop pauses RATE_SLOW_TIMES its interval
-RATE_SLOW_TIMES=2
-RATE_SLOWER_PERCENT=10   # under this share, RATE_SLOWER_TIMES its interval
-RATE_SLOWER_TIMES=4
-RATE_STOP_PERCENT=2      # under this share, it waits until the budget resets; GraphQL's, its polls read by REST
-RATE_RESET_SLACK=5       # seconds past the reset that wait lasts, so the next read meets the new budget
+RATE_STOP_PERCENT=2      # under this share of the limit, GraphQL's budget is nearly spent and polls read by REST
 RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loop says each wait once
 POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (internal/merge's pollUnjudged, pollREST)
 POLL_REST=5
@@ -3448,56 +3443,24 @@ rate_utc() {
 
 # rate_backoff <loop> [graphql|rest|both] — a poll loop's read of GH_RATE before its pause (watch, wait-pr, wait
 # --lead, named by <loop>): sets RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0,
-# or to the seconds until RATE_RESET_SLACK past a reset. It judges the budget the loop's next poll spends.
-# That is REST's for wait --lead, which passes no second word, and for a loop whose last poll fell back to
-# REST (rest). For a loop whose last poll read by GraphQL (graphql) it is GraphQL's, unless that is nearly
-# spent (rate_spent): the next poll reads by REST then, so REST's budget sets the pause. A poll that read
-# by both (both: a watch over repos read each way, a GraphQL pass with a REST check read) pauses the longer
-# of the two.
-# Under RATE_STOP_PERCENT of the limit left it waits for the reset, said once a reset on stderr, `swarm:
-# <loop>: waiting for GitHub's API budget until <reset, UTC>, when it resets (<remaining> of <limit> REST
-# calls left)`. A GraphQL-polling loop whose GraphQL budget is nearly spent too waits only until that
-# resets, when it is sooner, said as `... until <reset, UTC>, when GraphQL's resets (<remaining> of <limit>
-# REST calls and <remaining> of <limit> GraphQL points left)`. Under RATE_SLOWER_PERCENT the pause is
-# RATE_SLOWER_TIMES intervals; under RATE_SLOW_PERCENT RATE_SLOW_TIMES. A reading that is missing, cannot
-# be read or does not parse, or whose reset has passed (a reading from an earlier hour), is one interval.
-# It reads the clock only for a budget under RATE_SLOW_PERCENT, so a normal poll starts no process.
-# Merges and one-off reads never call it: only the loops that repeat. wait --lead's own reads are plain,
-# so it goes by the readings watch's and wait-pr's conditional reads leave.
+# or to the seconds until a few seconds past a reset. The binary's _rate-backoff entry
+# (cmd/swarm/rate_backoff.go, internal/ghrate's Backoff) judges it and prints `<times> <wait> <said reset>`.
+# It judges the budget the loop's next poll spends: REST's for wait --lead, which passes no second word,
+# and for a loop whose last poll fell back to REST (rest); GraphQL's for one whose last poll read by
+# GraphQL (graphql), unless that is nearly spent; the longer pause of the two for one that read by both.
+# Under RATE_STOP_PERCENT of the limit left it waits for the reset, said on stderr once a reset: RATE_SAID
+# hands the entry the reset last said, and takes back the one it says, so each loop says a wait once.
+# A reading that is missing, cannot be read or does not parse, or whose reset has passed, is one
+# interval, and so is a run of the entry that fails. Merges and one-off reads never call it: only the
+# loops that repeat. wait --lead's own reads are plain, so it goes by the readings watch's and wait-pr's
+# conditional reads leave.
 rate_backoff() {
-  local left limit reset now at gql_reset="" gql_said="" why="when it resets" times wait judged
-  if [[ "${2:-}" == both ]]; then
-    # A poll that spent both budgets pauses the longer of what each alone would give.
-    rate_backoff "$1" graphql; times=${RATE_TIMES} wait=${RATE_WAIT}
-    rate_backoff "$1" rest
-    (( RATE_TIMES >= times )) || RATE_TIMES=${times}
-    (( RATE_WAIT >= wait )) || RATE_WAIT=${wait}
-    return 0
-  fi
+  local out times wait said
   RATE_TIMES=1 RATE_WAIT=0
-  rate_lines
-  if [[ -n "${2:-}" ]] && rate_spent "${RATE_GQL}"; then
-    gql_reset=${RATE_RESET}; gql_said=" and ${RATE_LEFT} of ${RATE_LIMIT} GraphQL points"
-  fi
-  # A GraphQL poll whose budget is not nearly spent: the next poll reads by GraphQL, and its budget decides.
-  judged="${RATE_REST}"
-  if [[ "${2:-}" == graphql && -z "${gql_reset}" ]]; then judged="${RATE_GQL}"; fi
-  rate_parse "${judged}" || return 0
-  left=${RATE_LEFT} limit=${RATE_LIMIT} reset=${RATE_RESET}
-  (( left * 100 < RATE_SLOW_PERCENT * limit )) || return 0
-  now="$(date +%s)"
-  (( now < reset )) || return 0
-  if (( left * 100 >= RATE_STOP_PERCENT * limit )); then
-    RATE_TIMES=${RATE_SLOW_TIMES}; (( left * 100 >= RATE_SLOWER_PERCENT * limit )) || RATE_TIMES=${RATE_SLOWER_TIMES}
-    return 0
-  fi
-  # REST is nearly spent too: the next poll waits for whichever budget resets first.
-  if [[ -n "${gql_reset}" ]] && (( gql_reset < reset )); then reset=${gql_reset}; why="when GraphQL's resets"; fi
-  RATE_WAIT=$((reset - now + RATE_RESET_SLACK))
-  [[ "${RATE_SAID}" != "${reset}" ]] || return 0
-  RATE_SAID="${reset}"
-  at="$(rate_utc "${reset}")"
-  echo "swarm: $1: waiting for GitHub's API budget until ${at}, ${why} (${left} of ${limit} REST calls${gql_said} left)" >&2
+  out="$(binary_run _rate-backoff "$1" "${2:-}" "${RATE_SAID}")" || return 0
+  read -r times wait said <<< "${out}"
+  [[ "${times}" =~ ^[0-9]+$ && "${wait}" =~ ^[0-9]+$ && "${said}" =~ ^[0-9]+$ ]] || return 0
+  RATE_TIMES=${times} RATE_WAIT=${wait} RATE_SAID=${said}
 }
 
 # rate_keep_graphql <remaining> <limit> <reset epoch> — write GraphQL's budget to GH_RATE as its graphql
@@ -3693,7 +3656,7 @@ wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
 # is cut to end that far before it, never under MERGE_POLL, so the wait still reads once more there.
 # Before each pending pause it reads GitHub's budget as its reads last left it (rate_backoff, GH_RATE),
 # GraphQL's after a GraphQL pass, else REST's:
-# low, the pause is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long, cut before the deadline as a back-off
+# low, the pause is twice or four times as long (_rate-backoff), cut before the deadline as a back-off
 # is; nearly spent, it lasts until just past the reset, said once on stderr, and moves the default
 # deadline and the graces as the spent budget's wait below does. Merge's own wait (WAIT_PR_FRESH) is
 # never slowed.
@@ -4657,7 +4620,7 @@ queued_sent() {
 # a plain read would, so it is never stale. The ladder's reads (_ci-red-scan) stay plain.
 # Their replies leave GitHub's REST budget in GH_RATE (SWARM_GH_RATE), and a GraphQL poll's reply its
 # GraphQL budget; each pause between polls reads the budget the poll spent, GraphQL's when every repo
-# read by GraphQL (rate_backoff): low, the poll is RATE_SLOW_TIMES or RATE_SLOWER_TIMES as long; nearly
+# read by GraphQL (rate_backoff): low, the poll is twice or four times as long; nearly
 # spent, the watch waits until just past the reset, said once on stderr.
 # A conductor's `watch --epic <slug>`, with no repos named, prints `epic-done: <slug> has no agent work
 # left` and exits 0 on a poll that lists every repo, finds no open PR of the epic's stories
