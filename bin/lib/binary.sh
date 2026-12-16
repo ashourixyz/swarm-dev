@@ -12,7 +12,7 @@
 # copy only binary_fetch and binary_build write it: binary_fetch calls binary_download into a folder of
 # its own, checks the build attestation with binary_attest, at the commit of the release's tag, then
 # renames the file over <root>/swarm.
-# binary_ensure, which swarm.sh runs on every call but update (version goes on when it fails), calls binary_fetch when that
+# binary_ensure, which swarm.sh runs on every call (version and update exit 0 when it fails), calls binary_fetch when that
 # file is missing, so the checks run once, at download. The one exception is macOS's quarantine mark
 # (binary_quarantined): binary_download checks the download for it, and binary_present checks the
 # installed binary (BINARY_BUILD_PATH) for it on every call, as a mark can be added after the download.
@@ -711,7 +711,7 @@ binary_copy_lists() {
 
 # binary_ensure <root> — make sure the plugin copy at <root> has its binary, and export SWARMDEV_BIN
 # naming it, so a ported command, and a helper entry that a command's bash calls, finds it. swarm.sh
-# runs it on every call but update, before it looks for a project; version prints its line and goes on.
+# runs it on every call, before it looks for a project; when it fails, version and update exit 0 after it.
 #   SWARMDEV_BIN set, even empty: nothing; binary_find runs that file.
 #   A source tree (binary_source_tree: a git checkout, or a copy of the source with no .git outside the
 #     plugin cache): nothing, and no download; binary_path builds from the tree for a ported command, and
