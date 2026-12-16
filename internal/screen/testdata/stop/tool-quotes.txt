@@ -1,0 +1,11 @@
+❯ Read the log.
+⏺ Bash(cat run.log)
+  ⎿  API Error: 500 Internal server error
+  ⎿  run.log:3: Error: Permission for this action was denied by the Claude Code auto mode classifier.
+     Error: Permission for this action was denied by the Claude Code auto mode classifier.
+  ⎿  ⏺ API Error: 529 overloaded
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

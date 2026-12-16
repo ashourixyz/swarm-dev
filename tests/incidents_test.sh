@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# incidents_test.sh — the incident events, their helpers stubbed: wait_agent's timeout writes one
-# wait-timeout line (not for an agent still working: a busy session, or herdr's route timing out with
-# nothing printed and read_state saying herdr:working; nor for a conductor's hour slice, nor for
-# herdr's wait failing early), with activity= naming the stall_reads that are 1 (or none) only when the
-# agent made no commit and wrote no own work to its session log during the wait; stall_reads' own
-# cases follow. An expired
-# login one login line however often it is waited on, and one more after a resume (matched through
-# agent_name, so a long slug's counts) or a new start, but not after a note, a failed tell or a stalled,
-# sign-blocked or sign-clear incident; a close
-# that ends a stuck builder's build with no open or merged PR one idle-no-pr line (its waits none), and
-# none for a stalled, paused, cleared-on-error or impossible close or a build with an open PR. The
-# close's and the login's lines carry the builder's slug= and role= (agent_fields, whose cases come
-# next: a review agent, a conductor, a retired -done2 name, a name with no agents.tsv line and one cut
-# at 32 characters). Then flow's incidents section over a fixture events.tsv holding six kinds on two
-# days prints the per-day count of each. Over the same fixture, with intervene lines of two causes and
-# stalled incidents added, it counts per kind and cause, lists each stalled incident's bg, test and sign
-# (- when not measured) and counts the false stalls.
+# incidents_test.sh — the incident events. swarm.sh wait runs for real, with herdr and claude stubs on
+# PATH: its timeout writes one wait-timeout line (not for an agent still working: a busy session, or
+# herdr's route timing out with nothing printed and herdr saying working; nor for a conductor's slice,
+# nor for herdr's wait failing early), with activity= naming the stall reads that are 1 (or none) only
+# when the agent made no commit and wrote no own work to its session log during the wait. An expired
+# login writes one login line however often it is waited on, and one more after an ok findings, nudge,
+# resume or bare tell (matched through agent_name, so a long slug's counts), or a start of the name (a
+# story, an agent, or a conduct or review-agent whose name cuts to it), but not after a note, a failed
+# tell or a stalled, sign-blocked or sign-clear incident; a wait --stall on a builder whose name is cut
+# at 32 characters logs its stalled incident with its story's whole slug. Then, with bin/lib sourced and
+# its helpers stubbed, stall_reads' cases; a close that ends a stuck builder's build with no open or
+# merged PR one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
+# impossible close or a build with an open PR. The close's and the login's lines carry the builder's
+# slug= and role= (agent_fields, whose cases come next: a review agent, a conductor, a retired -done2
+# name, a name with no agents.tsv line and one cut at 32 characters). Then flow's incidents section over
+# a fixture events.tsv holding six kinds on two days prints the per-day count of each. Over the same
+# fixture, with intervene lines of two causes and stalled incidents added, it counts per kind and cause,
+# lists each stalled incident's bg, test and sign (- when not measured) and counts the false stalls.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -41,11 +42,11 @@ lib_frame() {
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
-# sites <case> [status] — run one case in a fresh project, in a subshell with agents.sh and lifecycle.sh
+# sites <case> — run one close case in a fresh project, in a subshell with agents.sh and lifecycle.sh
 # sourced and their helpers stubbed, and print the incident lines' command, target and outcome (without
 # its tail). Agent a is a code builder in agents.tsv.
 sites() (
-  PROJECT_DIR="${ROOT}/p-$1${2:+-$2}"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  PROJECT_DIR="${ROOT}/p-$1"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2
   mkdir -p "${PROJECT_DIR}/.swarm"
   printf '2026-10-30\tcode\ta\tclaude\topus\thigh\t-\n' > "${PROJECT_DIR}/.swarm/agents.tsv"
   # shellcheck source=bin/lib/agents.sh
@@ -70,52 +71,8 @@ sites() (
   set_fm() { :; }
   stub_prs='[{"state":"CLOSED"}]'
   failed_build() { echo "${stub_prs}"; }
-  st="${2:-busy}"   # the status settle times out on
-  slow_timeout() { sleep 1; echo "${st}"; return 1; }
-  # act-*: a blocked builder with session sess-a, whose last commit (story_work_time) and last own work
-  # in its session log (session_mtime, read for real) are 10 minutes old; no stall read is true.
-  if [[ "$1" == act-* ]]; then
-    st=blocked; CLAUDE_PROJECTS="${PROJECT_DIR}/projects"; mkdir -p "${CLAUDE_PROJECTS}/p"
-    printf '2026-10-30\tcode\ta\tclaude\topus\thigh\tsess-a\n' > "${PROJECT_DIR}/.swarm/agents.tsv"
-    say() { printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}\n' \
-      "$(python3 -c 'import sys, time; print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(sys.argv[1]))))' "$1")" >> "${CLAUDE_PROJECTS}/p/sess-a.jsonl"; }
-    old=$(($(date +%s) - 600)); echo "${old}" > "${PROJECT_DIR}/ct"; say "${old}"
-    stall_py() { [[ "$1" != story ]] || echo a; }
-    story_work_time() { cat "${PROJECT_DIR}/ct"; }
-    bg_running() { return 1; }
-    test_running() { return 1; }
-    sign_held() { return 1; }
-  fi
   case "$1" in
-    timeout) settle() { slow_timeout; }; wait_agent a 1000 ;;
-    herdr-timeout) settle() { sleep 1; return 1; }; read_state() { echo "${st}"; }; wait_agent a 1000 ;;
-    slice) settle() { slow_timeout; }; SWARM_WAIT_SLICE=1 wait_agent conduct-e 1000 ;;
-    herdr-fails) settle() { echo "${st}"; return 1; }; wait_agent a 60000 ;;
-    act-none) settle() { slow_timeout; }; wait_agent a 1000 ;;
-    act-test) test_running() { [[ "$1" == w:1 ]]; }; settle() { slow_timeout; }; wait_agent a 1000 ;;
-    act-commit) settle() { sleep 1; date +%s > "${PROJECT_DIR}/ct"; slow_timeout; }; wait_agent a 1000 ;;
-    act-same) at="$(date +%s)"; settle() { echo "${at}" > "${PROJECT_DIR}/ct"; slow_timeout; }
-      SWARM_WAIT_STARTED="${at}" wait_agent a 1000 ;;
-    act-session) settle() { sleep 1; say "$(date +%s)"; slow_timeout; }; wait_agent a 1000 ;;
-    login) settle() { echo idle; }; login_expired() { return 0; }
-      wait_agent a 1000; wait_agent a 1000; record_event tell:resume a; wait_agent a 1000 ;;
     stuck) settle() { echo idle; }; wait_agent a 1000; wait_agent a 1000; close_agent a met ;;
-    login-long) settle() { echo idle; }; login_expired() { return 0; }; slug=Story-With-A-Name-Longer-Than-32-Chars
-      wait_agent "$(agent_name "${slug}")" 1000; record_event tell:resume "${slug}"; wait_agent "$(agent_name "${slug}")" 1000 ;;
-    login-no-prompt) settle() { echo idle; }; login_expired() { return 0; }
-      wait_agent a 1000; record_event tell:note a; record_event tell:resume a "tell: a is busy"; wait_agent a 1000 ;;
-    login-restart) settle() { echo idle; }; login_expired() { return 0; }
-      wait_agent a 1000; record_event story a; wait_agent a 1000 ;;
-    login-stalled) settle() { echo idle; }; login_expired() { return 0; }
-      wait_agent a 1000; record_event incident a "stalled: working 40 min; longest-running: pid 1, 40 min: sleep 9"; wait_agent a 1000 ;;
-    login-signing) settle() { echo idle; }; login_expired() { return 0; }
-      wait_agent a 1000; record_event incident a "sign-blocked: a (unsigned work since 2026-10-29T10:00:00Z)"
-      record_event incident a "sign-clear: a"; wait_agent a 1000 ;;
-    stalled-cut) long="story-with-a-name-longer-than-32-chars"; n="$(agent_name "${long}")"
-      printf '2026-10-30\tcode\t%s\tclaude\topus\thigh\t-\n' "${n}" >> "${AGENTS_LOG}"
-      story_rows() { printf '%s\t%s\tready\t-\n' "${long}" "${n}"; }   # the board's row, as board.sh reads it
-      settle() { echo "stalled: working 40 min with no commit"; }; longest_child() { :; }; ladder_step() { return 1; }
-      wait_agent "${n}" 1000 --stall ;;
     stalled|paused|cleared-on-error|impossible) close_agent a "$1" ;;
     open-pr) stub_prs='[{"state":"OPEN"}]'; close_agent a ;;
   esac >/dev/null 2>&1 || true
@@ -123,32 +80,183 @@ sites() (
 )
 # site_fields <case> — the fields() of each incident line sites <case> wrote, as `<outcome kind> <k=v>...`
 # (keys sorted), one line each.
-site_fields() {
-  python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
+site_fields() { incident_fields "${ROOT}/p-$1/.swarm/events.tsv"; }
+# incident_fields <events.tsv> [key...] — the same over any events.tsv, keeping only the keys named, else
+# every key but version= (the plugin's own version, on every line swarm.sh writes).
+incident_fields() {
+  python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1])
 from events_outcome import fields, outcome
+keep = sys.argv[3:]
 for line in open(sys.argv[2]):
     row = line.rstrip("\n").split("\t")
     if row[1] == "incident":
-        print(" ".join([outcome(row).split(":")[0]] + ["%s=%s" % kv for kv in sorted(fields(row).items())]))' \
-    "${REPO}/bin/lib" "${ROOT}/p-$1/.swarm/events.tsv"
+        kv = sorted((k, v) for k, v in fields(row).items() if (k in keep if keep else k != "version"))
+        print(" ".join([outcome(row).split(":")[0]] + ["%s=%s" % p for p in kv]))' \
+    "${REPO}/bin/lib" "$@"
 }
 
-check "wait_agent's timeout on a blocked agent writes one wait-timeout line" "$(sites timeout blocked)" $'incident\ta\twait-timeout: blocked'
-check "wait_agent's timeout on a busy agent writes none" "$(sites timeout busy)" ""
-check "herdr's wait timing out on an agent herdr says is working writes none" "$(sites herdr-timeout herdr:working)" ""
-check "herdr's wait timing out on an agent herdr says is blocked writes its state" "$(sites herdr-timeout herdr:blocked)" \
+# --- swarm.sh wait, driven from outside. herdr and claude (tests/claude_stub.sh) are stubs on PATH.
+# herdr lists each "<name> <pane>" line of W/agents with the status in W/hstatus (working by default);
+# its agent wait runs W/on-wait when it exists, then fails at once with W/waitfail, else times out after
+# its --timeout; its process-info prints W/pi when it exists; it reads every pane as empty.
+W="${ROOT}/w"; WB="${W}/bin"; mkdir -p "${WB}" "${W}/projects/p"
+cp "${REPO}/tests/claude_stub.sh" "${WB}/claude"
+printf '#!/bin/sh\nH="%s"\n' "${W}" > "${WB}/herdr"
+cat >> "${WB}/herdr" <<'STUB'
+echo "$*" >> "$H/herdr.log"
+case "$1 $2" in
+  "agent list") st=$(cat "$H/hstatus" 2>/dev/null || echo working)
+    awk -v s="$st" 'BEGIN { printf "{\"result\":{\"agents\":[" }
+      { printf "%s{\"name\":\"%s\",\"agent_status\":\"%s\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, s, $2 }
+      END { print "]}}" }' "$H/agents" ;;
+  "agent wait") [ -x "$H/on-wait" ] && "$H/on-wait"
+    [ -e "$H/waitfail" ] && { echo '{"error":{"code":"agent_not_found"}}' >&2; exit 1; }
+    ms=$(echo "$*" | sed -n 's/.*--timeout \([0-9]*\).*/\1/p')
+    sleep "$(awk -v m="${ms:-0}" 'BEGIN { printf "%.3f", m / 1000 }')"
+    echo '{"error":{"code":"timeout"}}' >&2; exit 1 ;;
+  "pane process-info") [ -e "$H/pi" ] && cat "$H/pi" ;;
+esac
+exit 0
+STUB
+chmod +x "${WB}/herdr"
+# ps, on PATH only for act-test: pane w:1's shell (100) runs claude, whose tool shell runs make test.
+PS_BIN="${W}/ps-bin"; mkdir -p "${PS_BIN}"
+printf '%s\n' '#!/bin/sh' "printf '%s\\n' '100 1 20:00 -zsh' '200 100 20:00 claude' '300 200 10:00 /bin/zsh -c make test' '310 300 10:00 make test'" > "${PS_BIN}/ps"
+chmod +x "${PS_BIN}/ps"
+GIT=(git -c user.name=t -c user.email=t@t -c init.defaultBranch=main -c commit.gpgsign=false)
+P="${W}/proj"; OLD=$(($(date +%s) - 7200))
+# scene <slug> <agent> <role> <session status|-> — a fresh project P: a git repo with ready code story
+# <slug> on its board, built in worktree P-wt/<slug> whose one commit is 2 hours old; agent <agent>, of
+# <role>, open in pane w:1. With a status, its Claude session sess-a is listed so, and its log holds one
+# tool call, 2 hours old; with -, it has no session and herdr answers for it.
+scene() {
+  rm -rf "${P}" "${P}-wt" "${W}/on-wait" "${W}/waitfail" "${W}/pi" "${W}/hstatus" "${W}/once" "${W}/projects/p" "${W}/claude.json"
+  mkdir -p "${W}/projects/p"
+  "${GIT[@]}" init -q "${P}"; mkdir -p "${P}/docs/stories" "${P}/.claude/swarm" "${P}/.swarm/state"
+  : > "${P}/.claude/swarm/config"
+  printf '%s\n' --- "status: ready" "kind: code" --- "" "# $1" > "${P}/docs/stories/$1.md"
+  "${GIT[@]}" -C "${P}" add -A; "${GIT[@]}" -C "${P}" commit -qm init
+  "${GIT[@]}" -C "${P}" worktree add -q -b "story/$1" "${P}-wt/$1"
+  echo work > "${P}-wt/$1/work.txt"; "${GIT[@]}" -C "${P}-wt/$1" add work.txt
+  GIT_COMMITTER_DATE="@${OLD}" "${GIT[@]}" -C "${P}-wt/$1" commit -qm work
+  echo "w:1 $2" > "${P}/.swarm/state/$1"; echo "$2 w:1" > "${W}/agents"; : > "${P}/.swarm/events.tsv"
+  if [[ "$4" == - ]]; then
+    printf '2026-10-30\t%s\t%s\tclaude\topus\thigh\t-\n' "$3" "$2" > "${P}/.swarm/agents.tsv"
+  else
+    printf '2026-10-30\t%s\t%s\tclaude\topus\thigh\tsess-a\n' "$3" "$2" > "${P}/.swarm/agents.tsv"
+    echo "[{\"sessionId\":\"sess-a\",\"status\":\"$4\"}]" > "${W}/claude.json"
+    say "${OLD}"
+  fi
+}
+# say <epoch> — a tool call at <epoch> in sess-a's log: its own work, a sign of life.
+say() {
+  printf '{"type":"assistant","timestamp":"%s","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}\n' \
+    "$(TZ=UTC date -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || TZ=UTC date -d "@$1" +%Y-%m-%dT%H:%M:%SZ)" >> "${W}/projects/p/sess-a.jsonl"
+}
+# on_wait <shell> — run <shell> in herdr's agent wait, the first time only.
+on_wait() { printf '#!/bin/sh\n%s\nrm -f "%s/on-wait"\n' "$1" "${W}" > "${W}/on-wait"; chmod +x "${W}/on-wait"; }
+# wait_on <args...> — swarm.sh wait <args> in P, its output dropped.
+wait_on() {
+  (cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 CLAUDE_PROJECTS_DIR="${W}/projects" CLAUDE_STUB_AGENTS="${W}/claude.json" \
+    PATH="${WB}:${PATH}" bash "${REPO}/bin/swarm.sh" wait "$@") >/dev/null 2>&1 || true
+}
+# incidents — P's incident lines: command, target and outcome (without its tail).
+incidents() { awk -F'\t' -v OFS='\t' '$2 == "incident" { sub(/ ~~ .*/, "", $5); print $2, $3, $5 }' "${P}/.swarm/events.tsv"; }
+# event <command> <target> [outcome] — an events.tsv line in P, as swarm.sh logs one (outcome ok).
+event() { printf '%s\t%s\t%s\tw:1\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-ok}" >> "${P}/.swarm/events.tsv"; }
+# timeout_scene <case> — one wait whose session (or herdr) never settles, by <case>, then its incidents.
+# Claude Code lists a status swarm.sh does not know (blocked) as unknown.
+timeout_scene() {
+  case "$1" in
+    blocked|busy) scene a a code "$1"; wait_on a 1000 ;;
+    herdr:*) scene a a code -; echo "${1#herdr:}" > "${W}/hstatus"; wait_on a 1000 ;;
+    slice) scene a conduct-e conduct blocked
+      # Its second slice's herdr wait finds the session gone, which ends the wait.
+      printf '#!/bin/sh\n[ -e "%s/once" ] && echo "[]" > "%s/claude.json"\ntouch "%s/once"\n' "${W}" "${W}" "${W}" > "${W}/on-wait"
+      chmod +x "${W}/on-wait"; SWARM_CONDUCTOR_SLICE_MS=1000 SWARM_CONDUCTOR_POLL=0 wait_on --until-report conduct-e ;;
+    herdr-fails) scene a a code blocked; touch "${W}/waitfail"; wait_on a 60000 ;;
+  esac
+  incidents
+}
+# act <case> — a timeout on builder a, unknown to Claude Code, whose worktree's last commit and last own
+# work in its log are 2 hours old, then its incidents' fields: act-test with make test in its pane,
+# act-commit with a commit made during the wait, act-same with one in the second the wait began,
+# act-session with a tool call in its log during the wait, act-none with none of these.
+act() {
+  local at
+  scene a a code blocked
+  case "$1" in
+    act-test) echo '{"result":{"process_info":{"pane_id":"w:1","shell_pid":100}}}' > "${W}/pi"; PATH="${PS_BIN}:${PATH}" wait_on a 1000 ;;
+    act-commit) on_wait "sleep 1; cd '${P}-wt/a' && echo more >> work.txt && git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam more"; wait_on a 1000 ;;
+    act-same) at="$(date +%s)"; echo same >> "${P}-wt/a/work.txt"
+      GIT_COMMITTER_DATE="@${at}" "${GIT[@]}" -C "${P}-wt/a" commit -qam same; SWARM_WAIT_STARTED="${at}" wait_on a 1000 ;;
+    act-session) on_wait "sleep 1; printf '{\"type\":\"assistant\",\"timestamp\":\"%s\",\"message\":{\"model\":\"m\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t2\",\"name\":\"Bash\"}]}}\\n' \"\$(date -u +%Y-%m-%dT%H:%M:%SZ)\" >> '${W}/projects/p/sess-a.jsonl'"
+      wait_on a 1000 ;;
+    act-none) wait_on a 1000 ;;
+  esac
+  incident_fields "${P}/.swarm/events.tsv"
+}
+# login <agent> <role> — a fresh scene whose agent <agent>, of <role>, is idle on an expired login
+# (tests/fixtures/login-expired.jsonl as its log), waited on once.
+login() {
+  scene a "$1" "$2" idle; cp "${REPO}/tests/fixtures/login-expired.jsonl" "${W}/projects/p/sess-a.jsonl"; wait_on "$1" 1000
+}
+# login_ends <command> <target> [<agent> <role>] — login's agent (builder a by default) waited on twice, then
+# an ok <command> <target> line logged, then waited on again; its incidents.
+login_ends() { login "${3:-a}" "${4:-code}"; wait_on "${3:-a}" 1000; event "$1" "$2"; wait_on "${3:-a}" 1000; incidents; }
+
+check "wait_agent's timeout on a blocked agent writes one wait-timeout line" "$(timeout_scene blocked)" $'incident\ta\twait-timeout: unknown'
+check "wait_agent's timeout on a busy agent writes none" "$(timeout_scene busy)" ""
+check "herdr's wait timing out on an agent herdr says is working writes none" "$(timeout_scene herdr:working)" ""
+check "herdr's wait timing out on an agent herdr says is blocked writes its state" "$(timeout_scene herdr:blocked)" \
   $'incident\ta\twait-timeout: herdr:blocked'
-check "a conductor's hour slice running out (SWARM_WAIT_SLICE) writes none" "$(sites slice blocked)" ""
-check "herdr's wait failing before the timeout writes none" "$(sites herdr-fails blocked)" ""
-check "a timeout with no commit or session write in the wait and a test run going logs activity=test" "$(sites act-test >/dev/null; site_fields act-test)" \
+check "a conductor's hour slice running out (SWARM_WAIT_SLICE) writes none" "$(timeout_scene slice)" ""
+check "herdr's wait failing before the timeout writes none" "$(timeout_scene herdr-fails)" ""
+check "a timeout with no commit or session write in the wait and a test run going logs activity=test" "$(act act-test)" \
   "wait-timeout activity=test role=code slug=a"
-check "a timeout with no commit or session write in the wait and nothing running logs activity=none" "$(sites act-none >/dev/null; site_fields act-none)" \
+check "a timeout with no commit or session write in the wait and nothing running logs activity=none" "$(act act-none)" \
   "wait-timeout activity=none role=code slug=a"
-check "a timeout after a commit made during the wait logs no activity=" "$(sites act-commit >/dev/null; site_fields act-commit)" "wait-timeout role=code slug=a"
-check "a timeout after a commit in the second the wait began logs no activity=" "$(sites act-same >/dev/null; site_fields act-same)" \
+check "a timeout after a commit made during the wait logs no activity=" "$(act act-commit)" "wait-timeout role=code slug=a"
+check "a timeout after a commit in the second the wait began logs no activity=" "$(act act-same)" \
   "wait-timeout role=code slug=a"
 check "a timeout after an own-work line in the session log during the wait, with no commit, logs no activity=" \
-  "$(sites act-session >/dev/null; site_fields act-session)" "wait-timeout role=code slug=a"
+  "$(act act-session)" "wait-timeout role=code slug=a"
+
+login2="$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tlogin: Login expired')"
+check "an expired login waited on twice writes one login line, and a resume then another" "$(login_ends tell:resume a)" "${login2}"
+check "each login line carries the builder's slug and role" "$(incident_fields "${P}/.swarm/events.tsv")" \
+  "$(printf '%s\n' 'login role=code slug=a' 'login role=code slug=a')"
+long="story-with-a-name-longer-than-32-chars"; cut="story-with-a-name-longer-than-32"
+check "a resume for a slug over 32 characters ends its agent's login episode" \
+  "$(login_ends tell:resume Story-With-A-Name-Longer-Than-32-Chars "${cut}" code)" \
+  "$(printf '%s\n' $'incident\tstory-with-a-name-longer-than-32\tlogin: Login expired' $'incident\tstory-with-a-name-longer-than-32\tlogin: Login expired')"
+check "a note or a failed tell does not end a login episode" \
+  "$(login a code; event tell:note a; event tell:resume a "tell: a is busy"; wait_on a 1000; incidents)" $'incident\ta\tlogin: Login expired'
+check "the agent's start line ends a login episode" "$(login_ends story a)" "${login2}"
+check "an ok findings tell ends a login episode" "$(login_ends tell:findings a)" "${login2}"
+check "an ok nudge tell ends a login episode" "$(login_ends tell:nudge a)" "${login2}"
+check "an ok bare tell (logged before tell had kinds) ends a login episode" "$(login_ends tell a)" "${login2}"
+check "an agent start of the name ends a login episode" "$(login_ends agent a)" "${login2}"
+c="conduct-an-epic-whose-name-runs-past-32-chars"
+check "a conduct start whose conductor name cuts to the agent's ends a login episode" \
+  "$(login_ends conduct "${c#conduct-}" "${c:0:32}" conduct)" \
+  "$(printf 'incident\t%s\tlogin: Login expired\n' "${c:0:32}" "${c:0:32}")"
+r="review-a-story-whose-name-runs-past-32-chars"
+check "a review-agent start whose name cuts to the agent's ends a login episode" \
+  "$(login_ends review-agent "${r#review-}" "${r:0:32}" review)" \
+  "$(printf 'incident\t%s\tlogin: Login expired\n' "${r:0:32}" "${r:0:32}")"
+check "a stalled incident between two waits does not end a login episode" \
+  "$(login a code; event incident a "stalled: working 40 min; longest-running: pid 1, 40 min: sleep 9"; wait_on a 1000; incidents)" \
+  "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tstalled: working 40 min; longest-running: pid 1, 40 min: sleep 9')"
+check "a sign-blocked then a sign-clear incident between two waits do not end a login episode" \
+  "$(login a code; event incident a "sign-blocked: a (unsigned work since 2026-10-29T10:00:00Z)"; event incident a "sign-clear: a"; wait_on a 1000; incidents)" \
+  "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tsign-blocked: a (unsigned work since 2026-10-29T10:00:00Z)' $'incident\ta\tsign-clear: a')"
+# A wait --stall on a builder whose name is cut at 32 characters, quiet since 40 minutes before the wait
+# began (SWARM_WAIT_STARTED) and its worktree's commit older still: stalled.
+scene "${long}" "${cut}" code -
+SWARM_WAIT_STARTED=$(($(date +%s) - 2400)) SWARM_STALL_POLL_MS=200 wait_on --stall "${cut}" 3000
+check "a stalled incident on a builder's name cut at 32 characters carries its story's whole slug, from the board" \
+  "$(incident_fields "${P}/.swarm/events.tsv" role slug)" "stalled role=code slug=story-with-a-name-longer-than-32-chars"
 
 # reads <on> — stall_reads for builder a in pane w:1, in a fresh subshell with agents.sh sourced: of
 # bg_running, test_running and sign_held, the one named <on> is stubbed true (when called with the
@@ -172,24 +280,9 @@ check "stall_reads with a test suite running reads test=1 only" "$(reads test)" 
 check "stall_reads with work its signer cannot sign reads sign=1 only" "$(reads sign)" "bg=0 test=0 sign=1"
 check "stall_reads with nothing running reads all 0" "$(reads none)" "bg=0 test=0 sign=0"
 
-check "an expired login waited on twice writes one login line, and a resume then another" "$(sites login)" \
-  "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tlogin: Login expired')"
 check "a stuck builder, waited on twice (nudged) and closed, writes one idle-no-pr line, the close's" "$(sites stuck)" \
   $'incident\ta\tidle-no-pr: closed (met) with no open or merged PR on story/a'
 check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(site_fields stuck)" "idle-no-pr role=code slug=a"
-check "a stalled incident on a builder's name cut at 32 characters carries its story's whole slug, from the board" \
-  "$(sites stalled-cut >/dev/null; site_fields stalled-cut)" "stalled role=code slug=story-with-a-name-longer-than-32-chars"
-check "each login line carries the builder's slug and role" "$(site_fields login)" "$(printf '%s\n' 'login role=code slug=a' 'login role=code slug=a')"
-login2="$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tlogin: Login expired')"
-check "a resume for a slug over 32 characters ends its agent's login episode" "$(sites login-long)" \
-  "$(printf '%s\n' $'incident\tstory-with-a-name-longer-than-32\tlogin: Login expired' $'incident\tstory-with-a-name-longer-than-32\tlogin: Login expired')"
-check "a note or a failed tell does not end a login episode" "$(sites login-no-prompt)" $'incident\ta\tlogin: Login expired'
-check "the agent's start line ends a login episode" "$(sites login-restart)" "${login2}"
-check "a stalled incident between two waits does not end a login episode" "$(sites login-stalled)" \
-  "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tstalled: working 40 min; longest-running: pid 1, 40 min: sleep 9')"
-check "a sign-blocked then a sign-clear incident between two waits do not end a login episode" "$(sites login-signing)" \
-  "$(printf '%s\n' $'incident\ta\tlogin: Login expired' $'incident\ta\tsign-blocked: a (unsigned work since 2026-10-29T10:00:00Z)' $'incident\ta\tsign-clear: a')"
-
 # fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
 # build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. Its
 # path_hash runs the binary's _path-hash, so it gets binary_run's frame.
