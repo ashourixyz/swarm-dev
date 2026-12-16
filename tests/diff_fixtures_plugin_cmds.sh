@@ -1,9 +1,12 @@
 # shellcheck shell=bash
 # diff_fixtures_plugin_cmds.sh — tests/diff_run.sh's fixtures for swarm.sh version and swarm.sh update
-# (show_version and update_plugin in bin/swarm.sh), run from the tree under test, a checkout, in a
-# folder that is no project (${ROOT}/work), with SWARM_PROJECT unset (diff_run.sh passes none on).
-# The version fixtures read the newest version from a file:// URL (SWARM_LATEST_URL), never the network:
-# a served plugin.json, or a missing file for the failed lookup. The update fixtures run with a claude
+# (show_version and update_plugin in bin/swarm.sh), each in a folder that is no project (${ROOT}/work),
+# with SWARM_PROJECT unset (diff_run.sh passes none on).
+# The version fixtures run a copy of the tree's bin/ beside a plugin.json of version PLUGIN_CMDS_VERSION,
+# on the tree's own binary (reader_plugin_bin, diff_fixtures_plugin.sh), so a tag run against an older
+# release prints the same version line. They read the newest version from a file:// URL
+# (SWARM_LATEST_URL), never the network: a served plugin.json, or a missing file for the failed lookup.
+# The update fixtures run the tree under test, a checkout, with a claude
 # stub first on PATH that logs each call to ${ROOT}/claude.log; the checkout reads its install from
 # CLAUDE_CONFIG_DIR's installed_plugins.json (plugin_installed), and the stub's plugin update writes the
 # record ${ROOT}/next.json holds there, naming a stub new copy whose swarm.sh logs its arguments to
@@ -14,41 +17,39 @@
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # plugin_cmds_setup — the folder the command runs in, and the tree's binary built here, where a git
-# checkout builds it, so the command does not spend its time on the build. Run in the fixture's build.
+# checkout builds it, so an update does not spend its time on the build. Run in the fixture's build.
 plugin_cmds_setup() {
   mkdir -p "${ROOT}/work" "${ROOT}/bin"
   FX_CWD="${ROOT}/work"
   bash -c 'source "$1/bin/lib/binary.sh" && binary_path "$1"' _ "${TREE}" > /dev/null 2>&1 || true
 }
 
-# plugin_cmds_have — the tree's own plugin version, from its .claude-plugin/plugin.json.
-plugin_cmds_have() {
-  sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "${TREE}/.claude-plugin/plugin.json"
-}
+PLUGIN_CMDS_VERSION=1.0.0   # the version fixtures' installed version, the same in every tree
 
-# version_served <version, or - for a missing file> — the tree's swarm.sh version, with
+# version_served <version, or - for a missing file> — swarm.sh version from a copy of the tree's bin/ at
+# ${ROOT}/plugin, beside a plugin.json of PLUGIN_CMDS_VERSION, on the tree's binary, with
 # SWARM_LATEST_URL a file:// URL of a plugin.json serving <version>, or of a file that does not exist.
 version_served() {
+  local home="${ROOT}/plugin"
   plugin_cmds_setup
+  mkdir -p "${home}/.claude-plugin"; cp -R "${TREE}/bin" "${home}/"
+  printf '{"name": "swarm-dev", "version": "%s"}\n' "${PLUGIN_CMDS_VERSION}" > "${home}/.claude-plugin/plugin.json"
   [[ "$1" == - ]] || printf '{"name": "swarm-dev", "version": "%s"}\n' "$1" > "${ROOT}/served.json"
-  FX_ENV=("SWARM_LATEST_URL=file://${ROOT}/served.json")
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" version)
+  FX_ENV=("SWARM_LATEST_URL=file://${ROOT}/served.json" "SWARMDEV_BIN=$(reader_plugin_bin)")
+  FX_CMD=(bash "${home}/bin/swarm.sh" version)
 }
 
 # A newer version served: the WARNING and the `  swarm.sh update` line.
 fx_version_newer() { version_served 99.0.0; }
-# The tree's own version served: the version line alone.
-fx_version_same() { version_served "$(plugin_cmds_have)"; }
+# The installed version served: the version line alone.
+fx_version_same() { version_served "${PLUGIN_CMDS_VERSION}"; }
 # The lookup fails (no file at the URL), as offline: the version line alone, exit 0.
 fx_version_offline() { version_served -; }
-# A fourth field on the tree's version: newer, as Python's tuple compare counts it (bin/swarm.sh's
+# A fourth field on the installed version: newer, as Python's tuple compare counts it (bin/swarm.sh's
 # show_version), so the WARNING.
-fx_version_four_fields() { version_served "$(plugin_cmds_have).1"; }
-# <major>.<minor> of the tree's version: older, as a shorter tuple with the same start is, so no WARNING.
-fx_version_short() {
-  local have; have="$(plugin_cmds_have)"
-  version_served "${have%.*}"
-}
+fx_version_four_fields() { version_served "${PLUGIN_CMDS_VERSION}.1"; }
+# <major>.<minor> of the installed version: older, as a shorter tuple with the same start is, so no WARNING.
+fx_version_short() { version_served "${PLUGIN_CMDS_VERSION%.*}"; }
 
 # plugin_cmds_record <file> <plugin ID> <scope>:<installPath>... — an installed_plugins.json at <file>
 # with one entry under <plugin ID> per <scope>:<installPath>, with the fields Claude Code writes.
