@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_plugin_cmds.sh — tests/diff_run.sh's fixtures for swarm.sh version and swarm.sh update
-# (the version arm, cmd/swarm/version.go and update_plugin in bin/swarm.sh), each in a folder that is no project (${ROOT}/work),
+# (the version arm, cmd/swarm/version.go, the update arm and cmd/swarm/update.go), each in a folder that is no project (${ROOT}/work),
 # with SWARM_PROJECT unset (diff_run.sh passes none on).
 # The version fixtures run a copy of the tree's bin/ beside a plugin.json of version PLUGIN_CMDS_VERSION,
 # on the tree's own binary (reader_plugin_bin, diff_fixtures_plugin.sh), so a tag run against an older
@@ -8,7 +8,7 @@
 # (SWARM_LATEST_URL), never the network: a served plugin.json, or a missing file for the failed lookup.
 # The update fixtures run the tree under test, a checkout, with a claude stub first on PATH that logs
 # each call to ${ROOT}/claude.log. The checkout reads its install from CLAUDE_CONFIG_DIR's
-# installed_plugins.json (plugin_installed), at ${ROOT}/claude-config, as diff_run.sh and speed_run.sh
+# installed_plugins.json (plugin.Installed in the update entry), at ${ROOT}/claude-config, as diff_run.sh and speed_run.sh
 # set it for the command; the fixture names that path itself, as speed_run.sh's build exports none.
 # The stub's plugin update writes the record ${ROOT}/next.json holds there, naming a stub new copy whose
 # swarm.sh logs its arguments to ${ROOT}/new-copy.log. Each update fixture's command first checks that `command -v claude` names that
@@ -166,4 +166,33 @@ fx_update_copy_fails() {
 fx_update_claude_fails() {
   update_installed swarm-dev@swarm-dev-pre
   echo 4 > "${ROOT}/marketplace-rc"
+}
+
+# The body: the update entry run as the tree's binary with no frame, never through swarm.sh, whose own
+# start runs awk, so tests/nopy_list.txt can bar every program for it. installed_plugins.json already
+# names a new copy at the one user entry of swarm-dev@swarm-dev-pre, which the entry reads as a copy
+# outside the plugin cache does, and the claude stub only exits 0, so the run writes no file. The
+# command checks the stub as the update fixtures do, drops the entry's stdout and stderr, and exits 1
+# unless the new copy's line, then the restart line, is all it printed. A tree with no
+# cmd/swarm/update.go runs nothing, so both trees match and the run shows only whether the entry starts a
+# program it must not. reader_plugin_bin (diff_fixtures_plugin.sh) finds the tree's binary.
+fx_update_body() {
+  local plugins="${ROOT}/claude-config/plugins" want
+  plugin_cmds_setup
+  if [[ ! -f "${TREE}/cmd/swarm/update.go" ]]; then FX_CMD=(true); return 0; fi
+  mkdir -p "${plugins}"
+  mkdir -p "${ROOT}/new/swarm-dev/2.0.0/bin"
+  # The new copy prints its line and logs nowhere, so the run writes no file.
+  # shellcheck disable=SC2016 # $* is the stub's own, expanded when it runs
+  printf '#!/bin/sh\necho "new copy ran: $*"\n' > "${ROOT}/new/swarm-dev/2.0.0/bin/swarm.sh"
+  plugin_cmds_record "${plugins}/installed_plugins.json" swarm-dev@swarm-dev-pre "user:${ROOT}/new/swarm-dev/2.0.0"
+  printf '#!/bin/sh\nexit 0\n' > "${ROOT}/bin/claude"; chmod +x "${ROOT}/bin/claude"
+  want="new copy ran: version
+Restart Claude Code to load the new version."
+  FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_CONFIG_DIR=${ROOT}/claude-config")
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3, got and out
+  FX_CMD=(bash -c 'got="$(command -v claude)" || got=""
+    [ "${got}" = "$1" ] || { echo "claude is ${got:-not on PATH}, not the stub $1: no update runs" >&2; exit 1; }
+    out="$("$2" update swarm-dev@swarm-dev swarm-dev "" "" 2> /dev/null)" && [ "${out}" = "$3" ]' _ \
+    "${ROOT}/bin/claude" "$(reader_plugin_bin)" "${want}")
 }

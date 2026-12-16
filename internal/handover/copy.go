@@ -78,7 +78,7 @@ func keep() []KeepEntry {
 	entries := []KeepEntry{
 		// The logs and records at the top: agent_log (agents.sh), append_event (agents.sh, hooks/),
 		// log-finding, bin/gh-shim/gh, RUN_TIMES_LOG (swarm.sh), scripts/test.sh, OUTCOMES_PRS_CACHE
-		// (reports.sh), RED_HEADS (merge.sh), RETIRED_LOG (agents.sh), GH_RATE (merge.sh, gh-shim),
+		// (reports.sh), red-heads.tsv (cmd/swarm/red_scan.go), RETIRED_LOG (agents.sh), GH_RATE (merge.sh, gh-shim),
 		// USAGE_READING and PULL_STOP (lifecycle.sh), release_memo and origin_repo (board.sh).
 		at(regexp.MustCompile(`\A(?:(agents|events|findings|gh-calls|run-times|test-runs|outcomes-prs|red-heads|retired)\.tsv)\z`)),
 		at(regexp.MustCompile(`\A(?:gh-rate|usage-reading|release-memo|origin-repo|pull-failed)\z`)),

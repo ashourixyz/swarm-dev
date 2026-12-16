@@ -1,6 +1,6 @@
 // Package redscan is the ladder's red scan, rule for rule from bash's ci_red_scan and review_red_scan
-// (bin/lib/merge.sh): a story whose PR goes red on enough heads of its build is stepped up. Nothing
-// runs it yet: red-scan-switch fills its Deps and gives it its entries.
+// (bin/lib/merge.sh), whose bash is gone: a story whose PR goes red on enough heads of its build is
+// stepped up. cmd/swarm/red_scan.go fills its Deps and runs it as _ci-red-scan and _review-red-scan.
 package redscan
 
 import (
@@ -34,7 +34,7 @@ var redscanCommitTime = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}
 var redscanFailed = regexp.MustCompile(`\((failure|timed_out)\)`)
 
 // Deps is what a scan reads and runs. The functions are the rules this package does not own; the
-// wiring (red-scan-switch) fills them.
+// wiring (cmd/swarm/red_scan.go's redScanDeps) fills them.
 type Deps struct {
 	Host  iface.CodeHost // gh: a head's commit time, and the PR's head read again
 	Store iface.Store    // RedHeads, and the story file's presence

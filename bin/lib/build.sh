@@ -1990,7 +1990,7 @@ it, never you."
   repo="$(fm "${story}" repo)"; [[ -n "${repo}" ]] || repo="$(basename "${PROJECT_DIR}")"
   agent="$(agent_name "$1")"   # the builder's herdr name, which herdr agent read takes
   cond="$(story_conductor "$1")"   # the conductor a stop is told to
-  # Only with the ladder on does a wait-pr from this pane step the build up (review_red_scan), or a
+  # Only with the ladder on does a wait-pr from this pane step the build up (_review-red-scan), or a
   # wait --stall step up a stalled build.
   [[ -z "${CFG_escalate_ladder:-}" ]] || ladder="
   When it also prints \`stepped up: $1\`, the build's red heads handed it to the next model on the

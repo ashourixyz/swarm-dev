@@ -38,7 +38,7 @@ check() { # <name> <test...>
 
 # with_lib — source bin/lib over the project in the cwd, as swarm.sh does. Run it in a subshell: the readers
 # below are each one, through same_output's $(...). Its agent_name is swarm.sh's with no forks, for the
-# lower-case names these rows hold: build_started calls it once a target.
+# lower-case names these rows hold: build_started calls it once a target. It gives binary_run its frame.
 with_lib() {
   PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/docs"; AGENT_NAME_MAX=32
   CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2; CFG_stall_minutes=30
@@ -53,6 +53,10 @@ with_lib() {
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
   agent_name() { local n="${1//[^a-z0-9_-]/-}"; [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
+  # build_started runs the binary's _build-started, so binary_run gets swarm.sh's die and settings.
+  # shellcheck source=bin/lib/binary.sh
+  source "${REPO}/bin/lib/binary.sh"
+  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
 
 # pair <name> <events file> — the projects ${ROOT}/plain/<name> and ${ROOT}/tailed/<name>, the second with the
@@ -326,11 +330,8 @@ chmod +x "${ROOT}/bin/herdr"
 
 # tell_resend — resend_pass for zzst, idle in w:p1 with a clear box; prints what it recorded in LEAD_RESENT.
 tell_resend() (
+  # resend_pass picks its rows through binary_run _resend-rows, with with_lib's frame.
   with_lib
-  # resend_pass picks its rows through binary_run _resend-rows, which needs swarm.sh's die and settings.
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   PATH="${ROOT}/bin:${PATH}"
   LEAD_AGENTS_OK=1; LEAD_AGENTS='{"result":{"agents":[{"name":"zzst","pane_id":"w:p1","agent_status":"idle"}]}}'
   own_panes() { echo w:p1; }; conductor_name() { echo conduct-backlog; }; resend_busy() { return 1; }

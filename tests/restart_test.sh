@@ -107,7 +107,9 @@ lifecycle() {
   # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
   PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c '
     agent_name() { printf "%s" "$1"; }
-    for f in agents board build lifecycle; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done 2>/dev/null
+    for f in agents board build lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done 2>/dev/null
+    # build_started runs the binary'"'"'s _build-started: binary_run'"'"'s frame, as swarm.sh sets it.
+    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; AGENT_NAME_MAX=32
     echo "$(build_started "$1") $(review_round "$1")"' _ "$1"
 }
 
