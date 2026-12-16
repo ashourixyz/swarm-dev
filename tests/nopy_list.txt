@@ -164,3 +164,4 @@ workspaces_body python3 awk sed perl
 hold_body python3 awk sed perl mkdir
 reset_body python3 awk sed perl rm mkdir rmdir mktemp mv
 dialog_body python3 awk sed perl
+plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv
