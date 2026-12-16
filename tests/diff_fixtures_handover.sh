@@ -124,9 +124,12 @@ handover_keep_project() {
 # handover_fx <gh pr list's answer: up|down> — the fixture's project and memory under ROOT, gh and herdr
 # stubs, and the command: handover into ROOT/h, a folder outside the project, with --memory. herdr
 # lists an agent in this project's panes, one in another's, and one only the token-named record names.
+# The board's folder holds an untracked file on none of its paths (docs/notes.md), which board.patch
+# leaves out: a patch that took the board's whole folder would take it.
 handover_fx() {
   local P="${ROOT}/proj"
   handover_keep_project "${P}" "${ROOT}/mem"
+  echo 'not the board' > "${P}/docs/notes.md"
   # shellcheck disable=SC2016 # each stub's own sh expands $1 and $2
   if [[ "$1" == up ]]; then
     printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "pr list" ] || exit 1' \
@@ -154,3 +157,90 @@ fx_handover() {
 }
 # gh's PR list fails: snapshot.md says so, and the copy is the same.
 fx_handover_gh_down() { handover_fx down; }
+
+# herdr's agent list fails inside a pane, and no --memory: snapshot.md says herdr gave no list, and the
+# handover has no memory/.
+fx_handover_herdr() {
+  handover_fx up
+  printf '%s\n' '#!/bin/sh' 'exit 1' > "${ROOT}/herdr-stub"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" handover "${ROOT}/h")
+}
+
+# swarm.sh run from another repository's folder, SWARM_PROJECT naming the project, outside a herdr pane:
+# gh runs in the project, so its PR list is the project's. The gh stub logs the folder it ran in to
+# ROOT/gh-dirs and titles its PR with that folder's name, so both land in the files compared.
+fx_handover_elsewhere() {
+  local o="${ROOT}/other"
+  handover_fx up
+  mkdir -p "${o}"
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -c init.defaultBranch=main -C "${o}" init -q
+  # shellcheck disable=SC2016 # the stub's own sh expands $1, $2 and PWD
+  printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "pr list" ] || exit 1' "pwd -P >> '${ROOT}/gh-dirs'" \
+    'echo "[{\"number\":7,\"title\":\"Add s1 in ${PWD##*/}\",\"headRefName\":\"story/s1\",\"isDraft\":false,\"url\":\"https://github.com/o/r/pull/7\"}]"' \
+    > "${ROOT}/gh-stub"
+  FX_CWD="${o}"
+  FX_ENV=("SWARM_PROJECT=${ROOT}/proj" "SWARM_DASH_NOW=${HANDOVER_NOW}")
+  FX_CALLS=("gh pr list")
+}
+
+# HANDOVER_REFUSALS: fx_handover_refusals' runs, each swarm.sh handover ($1) with its exit after it, $2 the
+# fixture root: the usage refusals (no folder, a flag, two folders, --memory with no folder), --memory
+# that is no folder, an out folder that is a file or holds one, one inside the project (made, then
+# removed), an empty one there already (kept), one in a worktree of the project's repo (made, then
+# removed), one in .swarm/'s real folder and one in the memory folder, and a project in no git repo.
+# shellcheck disable=SC2016 # the inner bash expands its own variables
+HANDOVER_REFUSALS='sw="$1"; r="$2"
+run() { bash "${sw}" handover "$@"; echo "exit $?"; }
+run
+run --bogus
+run "${r}/a" "${r}/b"
+run "${r}/h" --memory
+run "${r}/h" --memory "${r}/nomem"
+run "${r}/afile"
+run "${r}/full"
+run "${r}/proj/inside"
+run "${r}/proj/keep"
+run "${r}/wt/h"
+run "${r}/sw/h"
+run "${r}/mem/h" --memory "${r}/mem"
+SWARM_PROJECT="${r}/nogit" bash "${sw}" handover "${r}/h"; echo "exit $?"'
+
+# Each refusal before the copy, in one run: what each says and exits, which out folders it left, and the
+# events.tsv lines. The project's .swarm/ is a link to ROOT/sw, so a folder in .swarm/'s real folder is
+# outside the project; ROOT/wt is a worktree of the project's repo; ROOT/nogit is a project with no git.
+fx_handover_refusals() {
+  local P="${ROOT}/proj" n="${ROOT}/nogit"
+  handover_keep_project "${P}" "${ROOT}/mem"
+  mv "${P}/.swarm" "${ROOT}/sw"; ln -s "${ROOT}/sw" "${P}/.swarm"
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "${P}" worktree add -q --detach "${ROOT}/wt"
+  mkdir -p "${P}/keep" "${ROOT}/full" "${n}/.claude/swarm" "${n}/docs/stories"
+  : > "${ROOT}/afile"; : > "${ROOT}/full/x"; : > "${n}/.claude/swarm/config"
+  FX_CWD="${P}"
+  FX_CMD=(bash -c "${HANDOVER_REFUSALS}" _ "${TREE}/bin/swarm.sh" "${ROOT}")
+}
+
+# The body: fx_handover's run without swarm.sh, whose own start runs awk (bin/swarm.sh's
+# SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash handover started. A
+# tree with bin/ported/handover runs its binary's handover entry directly, with the frame binary_run
+# hands it (the board's paths as board_paths gives them for docs/); an older tree runs bash's
+# handover_report, sourced with merge.sh's within and board_paths, binary.sh's binary_run and swarm.sh's
+# main_checkout and board_rel. Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT
+# is fx_handover's.
+fx_handover_body() {
+  local p
+  handover_fx up
+  p="$(cd "${ROOT}/proj" && pwd -P)"
+  FX_EXPECT="handover: wrote <root>/h (swarm/, board.patch, snapshot.md, RESTORE.md, memory/); 2 session logs left out, 63 paths skipped"
+  if [[ ! -f "${TREE}/bin/ported/handover" ]]; then
+    # shellcheck disable=SC2016 # the inner bash expands its arguments
+    FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; BOARD_IN_REPO=1
+      die() { echo "swarm: $*" >&2; exit 1; }
+      eval "$(sed -n -e "/^main_checkout()/,/^}/p" -e "/^board_rel()/p" "$1/bin/swarm.sh")"
+      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/handover.sh" &&
+      handover_report "$3" --memory "$4"' _ "${TREE}" "${p}" "${ROOT}/h" "${ROOT}/mem")
+    return 0
+  fi
+  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs"
+    "SWARMDEV_BOARD_PATHS=$(printf '%s\n' docs/stories/ docs/epics/ docs/hld/ docs/Board.base docs/.obsidian/ 'docs/retros/*.md')")
+  FX_CMD=("$(reader_plugin_bin)" handover "${ROOT}/h" --memory "${ROOT}/mem")
+}

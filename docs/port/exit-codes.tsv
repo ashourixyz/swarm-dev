@@ -220,8 +220,8 @@ flow	0	the report printed	cmd/swarm/flow.go:flowCmd	tests/review_yield_test.sh
 flow	1	bad flag or date, outcomes failed, or a section raised an error; says why	internal/flow/flow.go:Report	tests/flow_sections_test.sh,cmd/swarm/flow_test.go
 grants	0	the grants were printed	cmd/swarm/grants.go:grantsRun	tests/grants_test.sh
 grants	1	wrong argument count, or no item, PR or HLD to read grants from	cmd/swarm/grants.go:grantsRun	tests/pr_contents_test.sh,cmd/swarm/grants_test.go
-handover	0	the handover folder was written	bin/swarm.sh:main	tests/handover_test.sh
-handover	1	bad argument, no usable out folder, board not in a git repo or a copy failed	bin/lib/handover.sh:handover_report	tests/handover_test.sh
+handover	0	the handover folder was written	cmd/swarm/handover.go:handoverCmd	tests/handover_test.sh cmd/swarm/handover_test.go
+handover	1	bad argument, no usable out folder, board not in a git repo, a copy failed, or no board paths in the frame	cmd/swarm/handover.go:handoverFail	tests/handover_test.sh cmd/swarm/handover_test.go
 hold	0	the hold, the lead's hold or its release was logged	cmd/swarm/hold.go:holdPublicCmd	tests/events_tail_merge_test.sh,tests/hold_test.sh
 hold	1	bad slug, story not ready, PR closed unmerged, no reason, events.tsv unreadable or unwritable, or --release with other than one slug	internal/hold/hold.go:Hold	tests/hold_test.sh,internal/hold/hold_test.go
 hold	3	--lead: bad slug, no such story or no reason; --lead or --release: events.tsv unreadable or unwritable	cmd/swarm/hold.go:holdLeadForm cmd/swarm/hold.go:holdReleaseForm	tests/lead_hold_test.sh
