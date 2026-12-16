@@ -1514,12 +1514,9 @@ builder_model() {
 }
 
 # build_started <slug> — when <slug>'s current build started: its newest ok story or escalate line,
-# or ok agent line (a builder started by hand, whose target is the agent name); empty with none.
-build_started() {
-  awk -F'\t' -v s="$1" -v n="$(agent_name "$1")" "${EVENT_OUTCOME_AWK}"'
-    outcome($5) ~ /^ok/ && ((($2 == "story" || $2 == "escalate") && $3 == s) || ($2 == "agent" && $3 == n)) { t = $1 }
-    END { print t }' "${EVENTS_LOG}" 2>/dev/null || true
-}
+# or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The
+# binary's _build-started (cmd/swarm/red_scan.go, internal/eventreads' BuildStarted).
+build_started() { binary_run _build-started "$1"; }
 
 # ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (close,
 # wait --stall, tell, watch, a review pane's wait-pr): 0 when it stepped up; STEP_UP_PARTWAY when it failed after closing the

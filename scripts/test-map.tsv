@@ -142,12 +142,10 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The ladder's red scan (internal/redscan): nothing runs it yet, so the Go row's tests are its floor,
-# and go test covers the package. It comes before the Go module row, which would take it.
-internal/redscan/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The red scan's events.tsv reads (internal/eventreads): nothing runs them yet, so the Go row's tests are their
-# floor, and go test covers the package. It comes before the Go module row, which would take it.
-internal/eventreads/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
+# (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder, and its nopy bodies.
+# It comes before the Go module row, which would take it.
+cmd/swarm/red_scan*.go internal/redscan/** internal/eventreads/**	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_up_slow_start_test.sh tests/merge_base_update_wait_test.sh tests/wait_pr_test.sh tests/watch_opened_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The board's HLD readers (internal/hld) and their _reader forms: grants_test.sh, merge_rules_test.sh,
 # merge_rules_who_test.sh and board_pr_test.sh drive item_hld and hld_grants through swarm.sh grants,
 # merge and board-pr; next_test.sh, plan_hld_test.sh and idle_epic_test.sh drive hld_due, epics_last and
@@ -215,6 +213,9 @@ internal/plugin/install*.go internal/plugin/paths*.go internal/plugin/testdata/i
 # The version entry and plugin.Newer, the Go of show_version's lookup and compare: version_ref_test.sh and
 # binary_version_test.sh run swarm.sh version on it, and nopy_test.sh runs fx_version_body. The Go row's tests are its floor.
 cmd/swarm/version*.go internal/plugin/newer*.go internal/plugin/testdata/newer.json	tests/version_ref_test.sh tests/binary_version_test.sh tests/config_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The update entry, the Go of update_plugin: update_test.sh runs swarm.sh update on it, and nopy_test.sh
+# runs fx_update_body. The Go row's tests are its floor.
+cmd/swarm/update*.go	tests/update_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The merge-rule check and its entry (merge_allowed's and merge_rule_stop's Go): nopy_test.sh runs
 # fx_merge_rule_body with python3, awk, sed, perl and curl stubbed. conduct_preflight_test.sh and
 # init_test.sh drive it through bash, and CI's full run covers them. The Go row's tests are its floor,
