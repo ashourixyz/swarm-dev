@@ -128,3 +128,88 @@ combined into #<n>
 5. What reconcile does next is in [reconcile](reference-lead.md#commands).
 
 **Issue.** [#1615](https://github.com/ashourixyz/swarm-dev/issues/1615).
+
+## Cutting a release by hand
+
+**Symptom.** `swarm.sh merge --release <PR URL>` refuses or fails in a way you cannot fix soon, and the version-bump PR should still ship.
+**Step.** Check the three gates `merge --release` enforces, then ship the PR yourself.
+1. Check the retro gate. For a patch, `swarm.sh next` must print `release`:
+
+```bash
+swarm.sh next
+```
+
+2. For a minor, `<board>/retros/v<new>.md` must be on `origin/main` with a `done: YYYY-MM-DD` line and a `covers: v<from>..v<new>` line. The range ends at the new version and starts no later than the previous tag. The file has no `status` field:
+
+```bash
+git show origin/main:<board>/retros/v<new>.md
+```
+
+3. Check the docs gate. Some of README.md, AGENTS.md or `docs/` must have changed since the last tag:
+
+```bash
+git diff --name-only v<was> origin/main -- README.md AGENTS.md docs
+```
+
+   With no output, the PR body needs a `Docs: none — <reason>` line.
+4. Under `merge = human`, check that each story merged since the tag is under an agreed HLD that grants `release`:
+
+```bash
+swarm.sh grants <PR URL>
+```
+
+5. Ask the user to merge the version-bump PR on GitHub. A merge from a session is refused by the guard.
+6. Wait for `release.yml` to finish, then check that CI on the merge commit on `main` is green. Never update the plugin or agents onto a release whose `main` is red:
+
+```bash
+gh run list --workflow release.yml --limit 1
+```
+
+```bash
+gh run list --branch main --commit <merge commit> --json name,conclusion
+```
+
+7. Check that the tag `v<version>` is on the merge commit:
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/tags/v<version>
+```
+
+8. Check that the GitHub release is published and that every file `scripts/build.sh --list` names is in state `uploaded`:
+
+```bash
+gh release view v<version> --json isDraft,assets
+```
+
+9. Check that `prerelease` is at the tag's commit:
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/heads/prerelease
+```
+
+10. Update the plugin:
+
+```bash
+swarm.sh update
+```
+
+    Or run the two commands it runs, with the marketplace you have installed (`swarm-dev` on stable, `swarm-dev-pre` on the prerelease; `claude plugin list` shows which):
+
+```bash
+claude plugin marketplace update <marketplace> && claude plugin update swarm-dev@<marketplace>
+```
+
+11. In each project with agents, run the new copy's upgrade:
+
+```bash
+<new copy>/bin/swarm.sh upgrade
+```
+
+12. Restart the lead session.
+13. Check that `stable` and `prerelease` each still point at their own tag. `stable` moves only when a stage ends ([Moving stable](#moving-stable)):
+
+```bash
+gh api repos/ashourixyz/swarm-dev/git/ref/heads/stable
+```
+
+**Issue.** None filed yet.
