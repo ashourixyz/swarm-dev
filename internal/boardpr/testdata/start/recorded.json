@@ -1,0 +1,345 @@
+{
+ "recorded": "bash 3.2.57(1)-release's board_pr start, board_pr_kind and board_pr_kind_line from bin/swarm.sh, over TestStartRecord's fixtures",
+ "kinds": [
+  {
+   "name": "plan-2026-10-25-big-plan",
+   "kind": "plan",
+   "line": "board-pr: plan-2026-10-25-big-plan is a plan PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "plan-hld-gaps",
+   "kind": "story-scope edit",
+   "line": "board-pr: plan-hld-gaps is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "scope-my-epic",
+   "kind": "plan",
+   "line": "board-pr: scope-my-epic is a plan PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "scope-creep",
+   "kind": "story-scope edit",
+   "line": "board-pr: scope-creep is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "agree-2026-10-25-big-plan",
+   "kind": "agreement",
+   "line": "board-pr: agree-2026-10-25-big-plan is a agreement PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "agree-my-epic",
+   "kind": "agreement",
+   "line": "board-pr: agree-my-epic is a agreement PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "agree-big-plan-v2",
+   "kind": "agreement",
+   "line": "board-pr: agree-big-plan-v2 is a agreement PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "plan-lead",
+   "kind": "plan",
+   "line": "board-pr: plan-lead is a plan PR: it needs one swarm.sh codex-review pass before it merges; skip it if you ran it"
+  },
+  {
+   "name": "retro-v0-48",
+   "kind": "retro file",
+   "line": "board-pr: retro-v0-48 is a retro file PR: no codex-review"
+  },
+  {
+   "name": "retro-goals-step",
+   "kind": "story-scope edit",
+   "line": "board-pr: retro-goals-step is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "finish-x",
+   "kind": "finish",
+   "line": "board-pr: finish-x is a finish PR: no codex-review"
+  },
+  {
+   "name": "drop-x",
+   "kind": "finish",
+   "line": "board-pr: drop-x is a finish PR: no codex-review"
+  },
+  {
+   "name": "hold-x",
+   "kind": "hold",
+   "line": "board-pr: hold-x is a hold PR: no codex-review"
+  },
+  {
+   "name": "agree-readme",
+   "kind": "story-scope edit",
+   "line": "board-pr: agree-readme is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "plan-notes",
+   "kind": "story-scope edit",
+   "line": "board-pr: plan-notes is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "plan-",
+   "kind": "story-scope edit",
+   "line": "board-pr: plan- is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "fix-thing",
+   "kind": "story-scope edit",
+   "line": "board-pr: fix-thing is a story-scope edit PR: no codex-review"
+  },
+  {
+   "name": "plan",
+   "kind": "story-scope edit",
+   "line": "board-pr: plan is a story-scope edit PR: no codex-review"
+  }
+ ],
+ "starts": [
+  {
+   "name": "a good name",
+   "rc": 0,
+   "stdout": "\u003croot\u003e/project-wt/_board-fix-docs\n",
+   "stderr": "",
+   "die": "",
+   "gh": [],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false",
+    "on: board/fix-docs"
+   ]
+  },
+  {
+   "name": "an empty name",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: '' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: '' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a name starting with -",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: '-x' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: '-x' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "an upper-case name",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'Fix' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'Fix' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a name with _",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'a_b' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'a_b' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a name with /",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'a/b' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'a/b' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a name with a space",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'a b' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'a b' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a name ending in a newline",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'x\n' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'x",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the board outside the repo",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the board is not in the project's repo\n",
+   "die": "board-pr: the board is not in the project's repo",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a bad name with the board outside the repo",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: 'Fix' is not a name (a-z, 0-9 and -)\n",
+   "die": "board-pr: 'Fix' is not a name (a-z, 0-9 and -)",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the path through a symlink into the main checkout",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs resolves to \u003croot\u003e/project/inside/_board-fix-docs, in the main checkout\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs resolves to \u003croot\u003e/project/inside/_board-fix-docs, in the main checkout",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the path there",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists",
+   "gh": [],
+   "after": [
+    "worktree: true",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the path a dangling symlink",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists",
+   "gh": [],
+   "after": [
+    "worktree: true",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the branch here",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the branch board/fix-docs exists\n",
+   "die": "board-pr: the branch board/fix-docs exists",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: true",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "the path there and the branch here",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists\n",
+   "die": "board-pr: \u003croot\u003e/project-wt/_board-fix-docs exists",
+   "gh": [],
+   "after": [
+    "worktree: true",
+    "branch: true",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "origin has the branch",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: origin has board/fix-docs; run swarm.sh board-pr done fix-docs, or delete it there\n",
+   "die": "board-pr: origin has board/fix-docs; run swarm.sh board-pr done fix-docs, or delete it there",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: true"
+   ]
+  },
+  {
+   "name": "ls-remote cannot tell",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: cannot tell whether origin has board/fix-docs\n",
+   "die": "board-pr: cannot tell whether origin has board/fix-docs",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "a base read that fails",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: \u003croot\u003e/project: origin has none of base_branches (nope)\n",
+   "die": "",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: false",
+    "origin: false"
+   ]
+  },
+  {
+   "name": "worktree add fails",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "fatal: could not create leading directories of '\u003croot\u003e/project-wt/_board-fix-docs/.git': Not a directory\nswarm: board-pr: git worktree add failed for \u003croot\u003e/project-wt/_board-fix-docs from origin/main\n",
+   "die": "board-pr: git worktree add failed for \u003croot\u003e/project-wt/_board-fix-docs from origin/main",
+   "gh": [],
+   "after": [
+    "worktree: false",
+    "branch: true",
+    "origin: false"
+   ]
+  }
+ ]
+}

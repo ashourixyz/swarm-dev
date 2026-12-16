@@ -1,7 +1,3 @@
-// Package boardpr holds board-pr open's warning for a code story that no plan wrote. A lead who
-// writes a build's stories by hand, outside /plan-epic, skips its survey, skeptics, codex pass and
-// critic, and nothing else notices. The warning never refuses the PR: filing a fix from an issue by
-// hand is normal. Each function takes what the caller read; none reads a file.
 package boardpr
 
 import (
