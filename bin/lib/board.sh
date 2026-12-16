@@ -1490,36 +1490,6 @@ unstart() {
 # is reset at most once.
 reset_at() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$2 == "reset" && $3 == s && index(outcome($5), "ok") == 1 { print $1; exit }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
-# reset <slug> <reason> — put a story the lead re-scoped back in the build queue: drop attempts:,
-# put kind back from escalated_from: (no kind: line for NO_KIND_LINE) while the story still says
-# kind: lead, so a kind the lead re-scoped stays, drop escalated_from:, and delete escalate_story's
-# block (escalated_file). A held story (held_for:, held_story) keeps attempts: and loses held_for:, and its reset is not
-# counted as the one. A story with
-# neither attempts: nor escalated_from: is refused, and so is a second reset (an ok reset line for the
-# slug in events.tsv): at most one per story. main logs the reason as the outcome.
-reset_story() {
-  local slug="$1" f from when put kind held
-  [[ -n "${slug}" ]] || die "reset: <slug> is missing: swarm.sh reset <slug> <reason>"
-  [[ -n "${2//[[:space:]]/}" ]] || die "reset: <reason> is missing: swarm.sh reset ${slug} <reason>"
-  [[ "${slug}" =~ ^[a-z0-9-]+$ ]] || die "reset: bad slug '${slug}'"
-  f="${BOARD}/stories/${slug}.md"
-  [[ -f "${f}" ]] || die "reset: no story ${f}"
-  from="$(get_fm "${f}" escalated_from)"
-  [[ -n "${from}$(get_fm "${f}" attempts)" ]] || die "reset: ${slug} has neither attempts: nor escalated_from:, so there is nothing to reset"
-  held="$(get_fm "${f}" held_for)"
-  when="$(reset_at "${slug}")"
-  [[ -n "${held}" || -z "${when}" ]] || die "reset: ${slug} was reset already, at ${when} (events.tsv); a story is reset at most once, so drop it: swarm.sh drop ${slug} <reason>"
-  put="${from}"; [[ "${from}" != "${NO_KIND_LINE}" ]] || put=""
-  [[ -z "${from}" || "$(get_fm "${f}" kind)" != lead ]] || set_fm "${f}" kind "${put}"
-  set_fm "${f}" escalated_from
-  set_fm "${f}" held_for
-  [[ -n "${held}" ]] || set_fm "${f}" attempts
-  rm -f "$(escalated_file "${slug}")"
-  kind="$(get_fm "${f}" kind)"
-  if [[ -n "${held}" ]]; then echo "reset: ${slug} (kind: ${kind:-none, so code}; the ${held} hold is lifted, attempts: as it was)"; return; fi
-  echo "reset: ${slug} (kind: ${kind:-none, so code}; no attempts:)"
-}
-
 # drop <slug> <reason> — the lead drops an escalated story (is_escalated): take it off the board as
 # finish does (in a board PR, on a board in the repo), so next stops naming it once that lands. It
 # drops a fix-main story swarm.sh wrote (fix_main_wrote) that no build has started (fix_unstarted) too,
