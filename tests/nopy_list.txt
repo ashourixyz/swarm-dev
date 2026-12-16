@@ -43,6 +43,7 @@ reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
 storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
+reader_plugin_own_body python3 awk sed perl curl tr
 reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
 reader_hld_body python3 awk sed perl
 reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
@@ -165,6 +166,8 @@ workspaces_body python3 awk sed perl
 hold_body python3 awk sed perl mkdir
 reset_body python3 awk sed perl rm mkdir rmdir mktemp mv
 dialog_body python3 awk sed perl
+next_pane_body python3 awk sed perl
+clean_env_body python3 awk sed perl
 ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv

@@ -201,6 +201,12 @@ internal/intervene/** cmd/swarm/intervene.go	tests/intervene_test.sh tests/incid
 # The parent-branch _reader form that stack_start runs for a stacked story's parents takes the unblock row's
 # tests. It comes before the _reader row, which would take reader_open_pr.go.
 cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# plugin_own's _reader form (release's Own over plugin_repo): merge_rules_own_release_test.sh drives release_retro's
+# patch line through it, its missing-binary case too, merge_rules_test.sh the own and foreign patch lines through
+# swarm.sh merge --release, next_test.sh the release arm, and nopy_test.sh runs fx_reader_plugin_own_body with
+# python3, awk, sed, perl, curl and tr stubbed. It comes before the _reader row, which would take reader_plugin_own.go.
+# The Go row's tests are its floor.
+cmd/swarm/reader_plugin_own*.go	tests/merge_rules_own_release_test.sh tests/next_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
@@ -265,6 +271,11 @@ internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_te
 # and its Go): agent_lists_test.sh checks the bash reader, env_allowlist_test.sh's closed list and test_refusal_test.sh
 # read what an agent gets; the rest are the Go floor.
 internal/agentenv/**	tests/agent_lists_test.sh tests/env_allowlist_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# clean_env's _clean-env entry and internal/startenv, whose wrapper's text is internal/agentenv's LaunchText:
+# env_allowlist_test.sh reads what each agent gets and its ZDOTDIR, start_cold_shell_test.sh the wait and the
+# retries, restart_test.sh and upgrade_test.sh the restarts through it (upgrade's keep), and nopy_test.sh and
+# diff_run_test.sh run fx_clean_env_body. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/startenv/** cmd/swarm/clean_env*.go tests/diff_fixtures_clean_env.sh	tests/env_allowlist_test.sh tests/start_cold_shell_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The guard's rule on an agent's merge of another story's branch, and its record (_stack-allow): merge_guard_test.sh
 # runs the hook as an agent, and stacked_test.sh and stacked_restack_test.sh find the record a stacked start and a
 # restack nudge write; the rest are the Go floor.
@@ -458,6 +469,10 @@ cmd/swarm/state_drop*.go internal/frontmatter/drop*.go tests/diff_fixtures_state
 # board_state_test.sh drives the writes through swarm.sh, and nopy_test.sh runs fx_state_body. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 cmd/swarm/state*.go internal/frontmatter/writer*.go	tests/state_lock_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# watch's rules for one PR and its watch-seen lines (internal/watch's heads.go): nothing runs them yet, so their
+# own Go test, which go-checks runs, holds the bash's answers, and the Go row's tests are its floor.
+# It comes before the internal/watch row, which would take it.
+internal/watch/heads*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # watch's merged line and its _watch-merged entry: watch_test.sh drives watch through it, and
 # diff_fixtures_watch_merged.sh runs it against the base. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -556,6 +571,12 @@ internal/pathhash/** cmd/swarm/pathhash*.go	tests/binary_dispatch_test.sh tests/
 # nopy_test.sh runs fx_workspaces_body with python3, awk, sed and perl stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.
 internal/workspaces/** cmd/swarm/workspaces*.go internal/iface/workspaces.go internal/adapter/herdr/workspaces*.go	tests/workspace_labels_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/swarms_test.sh tests/herdr_big_lists_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# next_pane's _next-pane entry (internal/nextpane, with its lead-agents workspace and the dirlock it takes):
+# workspace_labels_test.sh drives the lead-agents workspace through swarm.sh agent and _pane, epic_layout_test.sh
+# the tab layout, agent_start_retry_test.sh a start's fresh pane, swarms_test.sh reads the lead-agents record,
+# events_test.sh holds _pane read-only, and nopy_test.sh runs fx_next_pane_body with python3, awk, sed and
+# perl stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/nextpane/** cmd/swarm/next_pane*.go	tests/workspace_labels_test.sh tests/epic_layout_test.sh tests/agent_start_retry_test.sh tests/swarms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # load_hold's _load-hold entry (internal/loadhold): backlog_test.sh runs story --strict through it with
 # uptime and getconf stubbed, wait_lead_drive_test.sh runs the drive's load check through it, and
 # events_test.sh checks its bin/readonly/ file. The Go row's tests are its floor, since a path takes this
@@ -567,6 +588,8 @@ internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_le
 internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/dataset_test.sh tests/flow_test.sh tests/flow_sections_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # board_pr open's _planless-stories entry, the warning for a code story no plan wrote: board_pr_test.sh
 # drives board-pr open through it. The Go row's tests are its floor, since a path takes this row and not that one.
+# The package also holds board-pr's name rule, kinds and start, which no entry runs yet: go-checks runs
+# their tests, and the stories that add the rest of board-pr here are mapped by this row.
 internal/boardpr/** cmd/swarm/planless_stories*.go	tests/board_pr_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # sign_blocked's _sign-blocked entry and the probe it runs (internal/signing): agent_liveness_test.sh drives
 # wait --stall through it over stub signers, and nopy_test.sh runs fx_sign_blocked_body with python3
@@ -618,9 +641,9 @@ internal/outcomes/**	tests/outcomes_test.sh tests/flow_test.sh tests/dataset_tes
 # herdr's socket, and wait_stall_test.sh holds the wait's exit lines. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_test.sh tests/wait_stall_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/dirlock, the perl-mkdir lock in Go, has no caller yet: CI's go-checks job runs its Go tests, and
-# port_locks_test.sh holds its take site's row. A story that wires a caller adds that caller's tests here.
-internal/dirlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/dirlock, the perl-mkdir lock in Go: CI's go-checks job runs its Go tests, internal/nextpane takes it for the
+# lead-agents workspace, which workspace_labels_test.sh drives, and port_locks_test.sh holds its take site's row.
+internal/dirlock/**	tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # rate_backoff's Go (the _rate-backoff entry, internal/ghrate's Backoff) and its fixtures: watch, wait-pr and
 # wait --lead reach it, which the rate tests and wait_pr_test.sh drive, and nopy_test.sh runs fx_rate_backoff_body.
 # It comes before the internal/ghrate row, the Go module row and the fixtures row, which would take these paths.

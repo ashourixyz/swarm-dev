@@ -505,7 +505,7 @@ check "a recorded workspace under another label is not used: a new web · lead-a
   "web${SEP}lead-agents|yes|$((n + 1))|${hc#*|}${TAB}web${SEP}lead-agents|my scratch" \
   "${hc%|*}|$([[ "${hc#*|}" != "${cw}" ]] && echo yes || echo no)|$(creates)|$(cat "${C}/.swarm/lead/agents-workspace")|$(herdr_q "next(w['label'] for w in s['workspaces'] if w['workspace_id'] == '${cw}')")"
 
-# herdr hanging on its workspace list: the lookup is cut short (LEAD_AGENTS_HERDR_WAIT seconds), and
+# herdr hanging on its workspace list: the lookup is cut short (internal/nextpane's herdrWait, 5 s), and
 # the agent opens in the lead's own workspace instead, with the reason on stderr, so the start goes on.
 touch "${ROOT}/hang"; : > "${ROOT}/lead.err"
 t0=${SECONDS}; lead "${A}" "${la}" agent slow-a slow-a "${A}" survey "${ROOT}/brief.md" > /dev/null; dt=$((SECONDS - t0))

@@ -14,8 +14,8 @@ import (
 
 var _ iface.Panes = Runner{}
 
-// panesWait is the bound on each herdr call that has no --timeout of its own: bash's
-// LEAD_AGENTS_HERDR_WAIT, the 5 s its within gives each such call. A var, so a test can shorten it.
+// panesWait is the bound on each herdr call that has no --timeout of its own: internal/nextpane's
+// herdrWait, the 5 s bash's LEAD_AGENTS_HERDR_WAIT gave each such call through within. A var, so a test can shorten it.
 var panesWait = 5 * time.Second
 
 // TabCreate runs herdr tab create --workspace workspace --cwd cwd --label label --no-focus from PATH

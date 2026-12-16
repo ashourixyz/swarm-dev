@@ -137,167 +137,17 @@ else:
   esac
 }
 
-# prune_dead_panes <state> — drop the panes herdr no longer has (closed by hand), so the next split
-# targets a live pane. Left alone when herdr cannot list its panes.
-prune_dead_panes() {
-  local live
-  live=$(herdr pane list 2>/dev/null | json "' '.join(p['pane_id'] for p in d['result']['panes'])" 2>/dev/null) || return 0
-  awk -v live=" ${live} " 'index(live, " " $1 " ")' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
-}
-
-# LEAD_AGENTS_LABEL: the label after `<project> · ` of the workspace the lead's own agents open in (next_pane).
-LEAD_AGENTS_LABEL=lead-agents
-# LEAD_AGENTS_RECORD: the file under .swarm/lead (LEAD_DIR) that holds that workspace's "<id>\t<label>" (lead_agents_workspace).
-LEAD_AGENTS_RECORD="agents-workspace"
-# LEAD_AGENTS_HERDR_WAIT: seconds each herdr call that finds, makes, reads or trims that workspace may take (within), as lead_label's.
-LEAD_AGENTS_HERDR_WAIT=5
-# LEAD_AGENTS_LOCK_WAIT: seconds a start waits for the record's lock (lead_agents_lock): the three bounded herdr calls of the start holding it, and some.
-LEAD_AGENTS_LOCK_WAIT=20
 # PANE_WORKSPACE: the workspace next_pane opens in when its caller names one (start_conductor's), else empty.
 PANE_WORKSPACE=""
 
-# lead_starts_pane — true when next_pane opens a pane for the lead's own session (lead_caller), inside herdr
-# (HERDR_ENV and its socket, which the tests drop, as lead_rename).
-lead_starts_pane() { [[ "${HERDR_ENV:-}" == 1 && -S "${HERDR_SOCKET_PATH:-}" ]] && lead_caller; }
-
-# lead_agents_lock <record> — take <record>.lock (mkdir through perl, as note_lock), so two first agent
-# starts at once share one workspace: the second waits for the first's record. One a killed start left
-# over a minute ago is cleared; fails after LEAD_AGENTS_LOCK_WAIT seconds.
-lead_agents_lock() {
-  local i
-  mkdir -p "$(dirname "$1")" 2>/dev/null || return 1
-  for ((i = 0; i < LEAD_AGENTS_LOCK_WAIT * 10; i++)); do
-    perl -e 'mkdir shift or exit 1' "$1.lock" 2>/dev/null && return 0
-    find "$1.lock" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || true
-    sleep 0.1
-  done
-  return 1
-}
-
-# lead_agents_workspace — "<id>\t<workspace label>\t<placeholder tab>", as epic_workspace prints it, for
-# the workspace the lead's own agents open in: lead_agents_lookup, under the record's lock
-# (lead_agents_lock), so of two first starts at once the second finds the first's record rather than
-# making a workspace of its own. Fails as lead_agents_lookup does, or when the lock is not had in time,
-# with the reason printed.
-lead_agents_workspace() {
-  local rec="${LEAD_DIR}/${LEAD_AGENTS_RECORD}" rc=0
-  lead_agents_lock "${rec}" || { echo "another agent start has held the lead-agents workspace record (${rec}.lock) for ${LEAD_AGENTS_LOCK_WAIT} s"; return 1; }
-  lead_agents_lookup "${rec}" || rc=$?
-  rmdir "${rec}.lock" 2>/dev/null || true
-  return "${rc}"
-}
-
-# lead_agents_lookup <record> — the one <record> holds while herdr still lists it under the label
-# recorded with it (one relabelled, or an id herdr gave again, is dropped, as lead_rename drops a
-# workspace herdr no longer lists), else epic_workspace's `<project> · lead-agents`, found or made,
-# which it records. The record is what keeps the workspace once its panes are all in other repos'
-# worktrees, whose paths do not say whose they are (herdr_workspaces), where a conductor's would be
-# made again. Fails as epic_workspace does, with its reason printed, less the conductor's prefix.
-lead_agents_lookup() {
-  local rec="$1" id="" label="" out list
-  [[ ! -f "${rec}" ]] || IFS=$'\t' read -r id label < "${rec}" || true
-  if [[ -n "${id}" && -n "${label}" ]] && list="$(herdr_workspaces)" \
-    && [[ "$(I="${id}" awk -F'\t' '$1 == ENVIRON["I"] { print $2; exit }' <<< "${list}")" == "${label}" ]]; then
-    printf '%s\t%s\t\n' "${id}" "${label}"; return
-  fi
-  out="$(epic_workspace "${LEAD_AGENTS_LABEL}")" || { echo "${out#conduct: }"; return 1; }
-  IFS=$'\t' read -r id label _ <<< "${out}"
-  { mkdir -p "${LEAD_DIR}" && printf '%s\t%s\n' "${id}" "${label}" > "${rec}"; } 2>/dev/null || true
-  printf '%s\n' "${out}"
-}
-
-# project_pane <dir> — true when a pane in <dir> marks its workspace as this project's (herdr_workspaces):
-# the project dir, or a story worktree of it (<project>-wt/<slug>).
-project_pane() { local d="${1%/}"; [[ "${d}" == "${PROJECT_DIR}" || "$(dirname "${d}")" == "${PROJECT_DIR}-wt" ]]; }
-
-# workspace_dir <workspace> — <workspace>'s directory as herdr_workspaces reads it: the cwd of its first
-# pane herdr_workspaces does not skip (another repo's story worktree, or no cwd), PROJECT_DIR for one in
-# this project's own story worktree, empty with no such pane. Fails when herdr gives no list.
-workspace_dir() {
-  local list
-  list="$(herdr_workspaces)" || return 1
-  W="$1" awk -F'\t' '$1 == ENVIRON["W"] { print $3; exit }' <<< "${list}"
-}
-
-# next_pane <tab-label> <cwd> — a fresh shell pane in a tab with room, creating tabs as needed, in
-# PANE_WORKSPACE when set, else in this project's `<project> · lead-agents` (lead_agents_workspace) for
-# an agent the lead starts (lead_starts_pane), else in HERDR_WORKSPACE_ID, so a conductor's agents stay in
-# its workspace. A tab whose recorded panes are in another workspace (<workspace>:<pane>) has no room, so
-# a stale record in a workspace an older swarm.sh shared between projects is never split. A new
-# lead-agents workspace's placeholder tab is closed once the pane is open, or once herdr has refused it,
-# unless the pane's <cwd> is outside the project (project_pane): the workspace's directory is its first
-# pane's (herdr_workspaces, workspace_dir), and a pane outside the project ahead of every other would make
-# it another project's and hash this project's labels, so then the workspace's first pane must be at the
-# project: the placeholder (relabelled lead-agents), one already first, or, in a workspace with no pane
-# herdr_workspaces reads, one made at PROJECT_DIR. A pane made now goes after the others, so in a
-# workspace whose first pane is outside the project none can be put first, and the agent opens in
-# HERDR_WORKSPACE_ID. That happens once the panes at the project ahead of an outside one have all closed:
-# the kept pane, or a project agent's own pane that an earlier outside start found first (an HLD
-# co-author, a builder) and that closed when the agent retired. A project pane opened after the outside
-# one does not help, since it goes after it. Each herdr call that
-# finds, makes, reads or trims the lead-agents workspace is bounded (LEAD_AGENTS_HERDR_WAIT), and when the
-# lookup, the read of its first pane or the pane that must be made at PROJECT_DIR fails, the pane opens in
-# HERDR_WORKSPACE_ID as before, with the reason on stderr: a hung or failing herdr stops no start, and
-# never leaves the workspace's first pane outside the project.
+# next_pane <tab-label> <cwd> [name] — a fresh shell pane in a tab with room, creating tabs as needed, in
+# PANE_WORKSPACE when set, else in this project's `<project> · lead-agents` for an agent the lead starts,
+# else in HERDR_WORKSPACE_ID, so a conductor's agents stay in its workspace. The binary's _next-pane
+# (internal/nextpane) decides and opens it, pruning each tab record of the panes herdr no longer has,
+# and finding or making the lead-agents workspace under .swarm/lead/agents-workspace.lock; its header
+# says how. It prints the pane, or dies with why.
 next_pane() {
-  local label="$1" cwd="$2" name="${3:-}" n=1 state panes count pane ws="${PANE_WORKSPACE:-${HERDR_WORKSPACE_ID:-}}" placeholder="" keep="" out dir
-  if [[ -z "${PANE_WORKSPACE}" ]] && lead_starts_pane; then
-    # The binary's herdr calls in lead_agents_workspace take the same bound, through WORKSPACE_WAIT.
-    if out="$(WORKSPACE_WAIT="${LEAD_AGENTS_HERDR_WAIT}" lead_agents_workspace)"; then
-      IFS=$'\t' read -r ws _ placeholder <<< "${out}"
-      if ! project_pane "${cwd}"; then
-        keep=1
-        if [[ -n "${placeholder}" ]]; then
-          within "${LEAD_AGENTS_HERDR_WAIT}" herdr tab rename "${placeholder}" "${LEAD_AGENTS_LABEL}" >/dev/null 2>&1 </dev/null || true
-        elif ! dir="$(WORKSPACE_WAIT="${LEAD_AGENTS_HERDR_WAIT}" workspace_dir "${ws}")"; then
-          echo "swarm: herdr gave no workspace or pane list, so the lead-agents workspace's first pane could not be read ahead of this one, outside the project; the agent opens in this workspace instead" >&2
-          ws="${HERDR_WORKSPACE_ID:-}"; keep=""
-        elif [[ -n "${dir}" && "${dir}" != "${PROJECT_DIR}" ]]; then
-          echo "swarm: the lead-agents workspace's first pane is at ${dir}, outside the project, and a pane made at ${PROJECT_DIR} would go after it; the agent opens in this workspace instead" >&2
-          ws="${HERDR_WORKSPACE_ID:-}"; keep=""
-        elif [[ -z "${dir}" ]] && ! within "${LEAD_AGENTS_HERDR_WAIT}" herdr tab create --workspace "${ws}" --cwd "${PROJECT_DIR}" --label "${LEAD_AGENTS_LABEL}" --no-focus >/dev/null 2>&1 </dev/null; then
-          echo "swarm: herdr would not open a pane at ${PROJECT_DIR} in the lead-agents workspace ahead of this one, outside the project; the agent opens in this workspace instead" >&2
-          ws="${HERDR_WORKSPACE_ID:-}"; keep=""
-        fi
-      fi
-    else
-      echo "swarm: ${out}; the agent opens in this workspace instead" >&2
-    fi
-  fi
-  mkdir -p "${STATE_DIR}"
-  while :; do
-    local tab_label="${label}"; [[ ${n} -gt 1 ]] && tab_label="${label}-${n}"
-    state="${STATE_DIR}/${tab_label}"
-    [[ -f "${state}" ]] && prune_dead_panes "${state}"
-    count=0; [[ -f "${state}" ]] && count=$(wc -l < "${state}" | tr -d ' ')
-    if [[ -n "${ws}" && ${count} -gt 0 ]]; then
-      pane="$(awk 'NR == 1 { print $1 }' "${state}")"
-      [[ "${pane}" != *:* || "${pane%%:*}" == "${ws}" ]] || count=${PANES_PER_TAB}
-    fi
-    if [[ ${count} -lt ${PANES_PER_TAB} ]]; then
-      if [[ ${count} -eq 0 ]]; then
-        # A create herdr refuses leaves pane empty rather than ending next_pane under errexit (a direct
-        # call's; a command substitution drops it), so a new workspace's placeholder is closed before the die.
-        pane=$(herdr tab create --workspace "${ws}" --cwd "${cwd}" --label "${tab_label}" --no-focus \
-          | json "d['result']['root_pane']['pane_id']") || pane=""
-      else
-        # 2x2: 2nd splits the first to the right, 3rd splits the first down, 4th splits the second down.
-        read -r -a panes <<< "$(awk '{ print $1 }' "${state}" | tr '\n' ' ')"
-        case ${count} in
-          1) pane=$(herdr pane split "${panes[0]}" --direction right --cwd "${cwd}" --no-focus | json "d['result']['pane']['pane_id']") ;;
-          2) pane=$(herdr pane split "${panes[0]}" --direction down  --cwd "${cwd}" --no-focus | json "d['result']['pane']['pane_id']") ;;
-          3) pane=$(herdr pane split "${panes[1]}" --direction down  --cwd "${cwd}" --no-focus | json "d['result']['pane']['pane_id']") ;;
-        esac
-      fi
-      [[ -z "${placeholder}" || -n "${keep}" ]] || within "${LEAD_AGENTS_HERDR_WAIT}" herdr tab close "${placeholder}" >/dev/null 2>&1 </dev/null || true
-      [[ -n "${pane}" ]] || die "herdr could not open a pane in tab ${tab_label}"
-      [[ -z "${name}" ]] || herdr pane rename "${pane}" "${name}" >/dev/null 2>&1 || true
-      echo "${pane}${name:+ ${name}}" >> "${state}"
-      echo "${pane}"
-      return
-    fi
-    n=$((n + 1))
-  done
+  binary_run _next-pane "${PROJECT_DIR}" "${STATE_DIR}" "${LEAD_DIR}" "${WORKSPACE_SEP}" "${PANES_PER_TAB}" "${PANE_WORKSPACE}" "$@"
 }
 
 # AGENT_ENV: the variables every agent starts with besides those AGENT_PREFIXES name (the locale,
@@ -310,7 +160,7 @@ next_pane() {
 # Vertex, Foundry), whose credentials come from the provider's own login or profile files. Settings
 # and paths, not secrets (a proxy URL with a password in it passes too). Any other variable reaches
 # an agent only by name, through a story's env: (story_env) or agent_env (agent_env_names). AGENT_SET are the ones swarm.sh sets for
-# every agent itself (launch_file).
+# every agent itself (clean_env).
 # HERDR_PANE_ENV: herdr's variables for a pane, which the agent's swarm.sh and herdr's hooks read.
 # Only the new pane's shell has its values, so the launch line names them and that shell expands them.
 # The four lists, and ZDOT_ENV and ZDOT_PROFILE, live once, in internal/agentenv/lists.txt, which the
@@ -320,9 +170,8 @@ next_pane() {
 # ZDOT_PROFILE from <file>'s NAME=value lines, # lines and blank lines skipped, with builtins only, so
 # sourcing starts no process. A file it cannot read, a key missing, doubled, empty or unknown, or a
 # list (any key but the two ZDOT_ ones) that is not names with one space between each prints why,
-# naming the file, and returns 1: launch_file joins AGENT_PREFIXES into a grep -E alternation, where
-# an empty prefix (from an empty value, or a space too many) or a regex character would pass every
-# variable on.
+# naming the file, and returns 1, as internal/agentenv's Load refuses the same file, so bash and the
+# binary never read two different lists.
 agent_lists() {
   local keys="AGENT_ENV AGENT_PREFIXES AGENT_SET HERDR_PANE_ENV ZDOT_ENV ZDOT_PROFILE" seen=" " line k n=0 why=""
   local names='^[A-Za-z_][A-Za-z0-9_]*( [A-Za-z_][A-Za-z0-9_]*)*$'
@@ -345,12 +194,12 @@ agent_lists() {
 agent_lists "${BASH_SOURCE[0]%/*}/../../internal/agentenv/lists.txt" || exit 1
 # AGENT_SHELL: what the pane runs once its environment is clean, and (its first word) the agent's
 # SHELL. No rc file, which could export a secret again. SWARM_AGENT_SHELL overrides it, for tests.
+# resume_file reads it; clean_env's binary reads the same override (internal/startenv's DefaultShell).
 # ponytail: zsh as the spike ran it; a Linux pane with no /bin/zsh needs another shell here.
 AGENT_SHELL="${SWARM_AGENT_SHELL:-/bin/zsh -f}"
-ENV_READY="swarm: agent environment ready"
-# ENV_READY_MS: how long clean_env waits for a pane's shell to print ENV_READY. A cold shell took 14 s
-# when measured (#688); what saves a start whose shell never prints it is start_agent's one retry in a
-# fresh pane, not a longer wait.
+# ENV_READY_MS: how long clean_env waits for a pane's shell to print its marker, which PLAN_START_GRACE
+# counts: internal/startenv's EnvReadyWait, which the binary waits, so the two stay equal.
+# shellcheck disable=SC2034 # read in another file
 ENV_READY_MS=60000
 # HERDR_START_MS: how long each of start_agent's herdr agent start tries waits for the agent.
 HERDR_START_MS=60000
@@ -446,80 +295,31 @@ agent_env_names() {
   printf '%s' "${out# }"
 }
 
-# launch_file <file> <names> <marker> <zdotdir> — write clean_env's wrapper: it deletes itself,
-# exports AGENT_ENV, AGENT_PREFIXES' variables and <names> with swarm.sh's values, sets AGENT_SET
-# (GPG_TTY to the pane's own terminal, so pinentry asks there, never in the lead's), unsets the
-# HERDR_PANE_ENV variables the pane left empty (so a ${NAME-default} applies), prints <marker>, and
-# execs AGENT_SHELL. SHELL is AGENT_SHELL's zsh and ZDOTDIR <zdotdir>
-# (clean_env's, empty), so every shell the agent starts later (Claude Code's Bash tool, codex's
-# commands) is that zsh, and it reads its user startup files, and Claude Code its snapshot's .zshrc,
-# from there: never ~/.bashrc, ~/.bash_profile or HOME's zsh files, which could export a secret
-# again. 0600, made by its owner alone.
-launch_file() {
-  local exported n v
-  exported=" $(compgen -e | tr '\n' ' ') "
-  mkdir -p "${1%/*}"; rm -f "$1"
-  (umask 077; {
-    printf '/bin/rm -f -- %q\n' "$1"
-    for n in ${AGENT_ENV} $(compgen -e | grep -E "^(${AGENT_PREFIXES// /|})" || true) $2; do   # loose-match: ok AGENT_PREFIXES are env name prefixes, a regex alternation
-      [[ "${exported}" == *" ${n} "* ]] || continue
-      v="${!n}"; [[ "${n}" != SWARM_PROJECT ]] || v="${PROJECT_DIR}"   # resolved, so a relative one holds from any cwd
-      printf 'export %s=%q\n' "${n}" "${v}"
-    done
-    printf 'export SHELL=%q ZDOTDIR=%q\n' "${AGENT_SHELL%% *}" "$4"
-    # The agent's name (its ZDOTDIR's): gh-shim logs its calls under it, and not as the starting
-    # command's (its SWARM_GH_VIA, which only swarm.sh's own calls carry). Nor does the agent keep a
-    # timed run's SWARM_RUN_TIMED (next starts conductors), so its own status and next log rows.
-    printf 'export SWARM_GH_CALLER=%q\nunset SWARM_GH_VIA SWARM_RUN_TIMED\n' "${4##*/}"
-    # shellcheck disable=SC2016 # the wrapper's own bash expands them
-    printf '%s\n' 't="$(tty 2>/dev/null)" && export GPG_TTY="${t}"' \
-      "for n in ${HERDR_PANE_ENV}; do [ -n \"\${!n}\" ] || unset \"\${n}\"; done"
-    printf 'echo %q\nexec %s\n' "$3" "${AGENT_SHELL}"
-  } > "$1")
-}
-
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
 # again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
 # internal/agentenv/lists.txt.
 
 # clean_env <pane> <name> <names> [keep|try] — before an agent starts in <pane>, its shell swaps itself through
-# env -i for launch_file's wrapper. herdr passes no env and the agent inherits the pane's shell, which
-# holds the user's whole environment. The wrapper is a 0600 file under .swarm/launch, so no value
-# reaches argv, herdr's typed line or the scrollback. story_env has checked <names>. A shell that
-# never takes it (no ENV_READY marker within ENV_READY_MS, or herdr refused both runs) closes the
-# pane and dies; keep (upgrade's restart, where the pane is the agent's own) leaves the pane. try
-# (start_agent's retry) neither closes it nor dies: it sets CLEAN_ENV_ERR to why and returns 0, so
-# its caller decides, with errexit still on inside it (a condition would turn it off).
+# env -i for a launch wrapper: the binary's _clean-env (cmd/swarm/clean_env.go, internal/startenv), the
+# wrapper's text internal/agentenv's LaunchText. herdr passes no env and the agent inherits the pane's
+# shell, which holds the user's whole environment. The wrapper is a 0600 file under .swarm/launch, so
+# no value reaches argv, herdr's typed line or the scrollback. It exports AGENT_ENV, AGENT_PREFIXES'
+# variables and <names> with swarm.sh's values (SWARM_PROJECT as PROJECT_DIR), sets AGENT_SET (SHELL
+# and ZDOTDIR the agent's own, made afresh at 0700 under .swarm/zdotdir) and SWARM_GH_CALLER to the
+# agent's name, so gh-shim logs its calls under it, and unsets SWARM_GH_VIA and SWARM_RUN_TIMED, the
+# starting command's, so the agent's own status and next log their rows. story_env has checked
+# <names>. A shell that never takes it (no marker within ENV_READY_MS, or herdr refused both runs)
+# closes the pane and dies; keep (upgrade's restart, where the pane is the agent's own) leaves the
+# pane. try (start_agent's retry) neither closes it nor dies: it sets CLEAN_ENV_ERR to why and returns
+# 0, so its caller decides. A die of the binary's exits here, as die does; try's runs in a $(...), so
+# it writes no die file, as a failed write in bash's own clean_env wrote none.
 clean_env() {
-  local pane="$1" base="${PROJECT_DIR}/.swarm/launch/$2" zdot="${PROJECT_DIR}/.swarm/zdotdir/$2" n line out try marker typed=""
   CLEAN_ENV_ERR=""
-  # The agent's own ZDOTDIR, made afresh and 0700, so nothing an earlier agent wrote there runs. A
-  # login shell runs /etc/zprofile between .zshenv and .zprofile, and its path_helper (macOS) puts
-  # /usr/bin and /bin ahead of the lead's own git, python3 and bash: .zshenv keeps the PATH the shell
-  # was given, and .zprofile puts it back. Neither holds a value, and a shell that is not a login one
-  # keeps its PATH as it came.
-  rm -rf "${zdot}"
-  (umask 077; mkdir -p "${zdot}"; printf '%s\n' "${ZDOT_ENV}" > "${zdot}/.zshenv"; printf '%s\n' "${ZDOT_PROFILE}" > "${zdot}/.zprofile")
-  # A freshly split pane is not always ready (as for agent start): retry a failed run once. A failed
-  # run may still have typed its line, so each try has its own wrapper and marker, and the wait is for
-  # the last one's: two typed lines run both wrappers in turn, and the second leaves the clean shell.
-  for try in 1 2; do
-    marker="${ENV_READY} $$.${try}"
-    launch_file "${base}.${try}" "$3" "${marker}" "${zdot}"
-    line="exec /usr/bin/env -i HERDR_ENV=1"
-    for n in ${HERDR_PANE_ENV}; do line+=" ${n}=\"\$${n}\""; done
-    line+=" /bin/bash $(printf '%q' "${base}.${try}")"
-    if out="$(herdr pane run "${pane}" "${line}" 2>&1)"; then typed=1; break; fi
-    [[ ${try} -eq 2 ]] || nap 3
-  done
-  if [[ -z "${typed}" ]] || ! out="$(herdr pane wait-output "${pane}" --match "${marker}" --timeout "${ENV_READY_MS}" 2>&1)"; then
-    rm -f "${base}.1" "${base}.2"
-    out="$2: the pane's shell did not take the agent's environment: ${out}"
-    [[ "${4:-}" != try ]] || { CLEAN_ENV_ERR="${out}"; return 0; }
-    [[ "${4:-}" == keep ]] || herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-    die "${out}"
+  if [[ "${4:-}" == try ]]; then
+    CLEAN_ENV_ERR="$(binary_run _clean-env "$$" "$1" "$2" "$3" try)" || exit 1
+  else
+    binary_run _clean-env "$$" "$1" "$2" "$3" ${4:+"$4"} || exit 1
   fi
-  rm -f "${base}.1" "${base}.2"   # gone already, unless a shell never ran one
 }
 
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
@@ -550,9 +350,9 @@ RESUME_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/swarm-dev/resume"
 # <wrapper> claude --resume ...). A restored pane's shell holds the user's whole environment, so the
 # wrapper keeps only the variables clean_env's agent starts with (AGENT_ENV, AGENT_PREFIXES', herdr's
 # and <names>), with the restored pane's own values, so no value is written down or put on a command
-# line; sets AGENT_SET as launch_file does, with SWARM_PROJECT, SWARM_RESUME and gh-shim's
+# line; sets AGENT_SET as clean_env's wrapper does, with SWARM_PROJECT, SWARM_RESUME and gh-shim's
 # SWARM_GH_LOG and SWARM_GH_CALLER (its folder first on PATH, so the agent's gh calls log; no
-# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as launch_file); and execs its arguments. Python, not bash, so neither a BASH_ENV nor an exported
+# SWARM_GH_VIA, and no SWARM_RUN_TIMED, as clean_env's wrapper); and execs its arguments. Python, not bash, so neither a BASH_ENV nor an exported
 # function in that environment runs before the scrub or changes it, as none can on a first start through env -i. It also makes the
 # session's own ZDOTDIR (<session>.zdotdir) afresh at 0700 with clean_env's two files, so nothing
 # written there since runs in the restored agent's shells; it empties the folder rather than

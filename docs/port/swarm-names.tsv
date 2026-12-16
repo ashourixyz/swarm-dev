@@ -9,10 +9,10 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh
+SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh internal/nextpane/lead_agents.go
 SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
-SWARM_AGENT_SHELL	seam	bin/lib/agents.sh
+SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
 SWARM_ANY	handoff	bin/lib/agents.sh
 SWARM_BACKLOG_CONDUCTOR	handoff	cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
 SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh
@@ -39,7 +39,7 @@ SWARM_FIX_MAIN_LOG_SECONDS	setting	bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_FLOW_SECTIONS	handoff	internal/flow/flow.go
 SWARM_FORBID_PROJECT	seam	bin/swarm.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/events/events.go internal/leadstop/verdict.go
 SWARM_GH_CACHE	setting	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go cmd/swarm/release_reads.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
-SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go
+SWARM_GH_CALLER	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/lead-stop.sh internal/agentenv/names.go internal/nextpane/lead_agents.go
 SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go
 SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/merge.sh bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/flow/testdata/context.json
@@ -52,7 +52,7 @@ SWARM_GH_VIA	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh cmd/swarm/bri
 SWARM_GOAL	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_HANDOVER_WAIT	setting	bin/lib/handover.sh
 SWARM_HEAD	handoff	bin/lib/lifecycle.sh
-SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/next/testdata/idle/record.sh internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh
+SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/next/testdata/idle/record.sh internal/nextpane/lead_agents.go internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh
 SWARM_INIT_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LABEL	handoff	bin/swarm.sh
 SWARM_LADDER	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_review_loops.go
@@ -87,9 +87,11 @@ SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pol
 SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
+SWARM_PULL_LOCAL_WAIT	setting	bin/lib/lifecycle.sh
+SWARM_PULL_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh
 SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go

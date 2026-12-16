@@ -4002,12 +4002,11 @@ release_path() {
 plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
-# as release_docs compares them); false for any other repo, and when plugin_repo cannot answer, so a
-# rule for the own repo alone fails closed to the rule every repo has.
-plugin_own() {
-  local own
-  own="$(plugin_repo)" && [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]]
-}
+# as release_docs compares them): the binary's _reader plugin-own (cmd/swarm/reader_plugin_own.go,
+# internal/release's Own) prints own. It prints foreign for any other repo and when plugin_repo cannot
+# answer, and a binary that is missing or fails prints no own line, so a rule for the own repo alone
+# fails closed to the rule every repo has.
+plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
 
 # release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: its
 # tag is on <merge commit>, or on a later commit of <base> (a later push's release run can tag first:

@@ -352,12 +352,12 @@ if [[ -n "${SWARM_FORBID_PROJECT:-}" ]]; then
 fi
 CONFIG_FILE="${PROJECT_DIR}/.claude/swarm/config"
 
-# Every gh call this command makes, and every agent it starts (launch_file passes PATH and SWARM_*
+# Every gh call this command makes, and every agent it starts (clean_env's wrapper passes PATH and SWARM_*
 # on), goes through bin/gh-shim, which logs it to this project's .swarm/gh-calls.tsv for flow's
-# gh_calls section, with the agent that ran it (SWARM_GH_CALLER, which launch_file sets) and, for
+# gh_calls section, with the agent that ran it (SWARM_GH_CALLER, which clean_env's wrapper sets) and, for
 # this command's own calls, `swarm.sh <command>` as its via: the outermost command's, so what a
 # command runs through another swarm.sh (merge's wait) counts as the command
-# that caused it. launch_file drops the via, so an agent's own swarm.sh starts afresh.
+# that caused it. clean_env's wrapper drops the via, so an agent's own swarm.sh starts afresh.
 GH_VIA="${1:-}"
 # Set when another swarm.sh runs this one, which passes its SWARM_GH_VIA on (lead_rename reads it).
 NESTED_CALL="${SWARM_GH_VIA:+1}"
@@ -835,8 +835,8 @@ unset _ro
 # nothing. A run that fails before its end logs no row, nor does one with no .swarm/ to log in.
 # A clock (now_ms) or a write that fails is skipped, and never fails the run. A run under
 # a timed one is not
-# timed: SWARM_RUN_TIMED, exported by the first, marks it. An agent never inherits it (launch_file
-# unsets it), though next starts conductors.
+# timed: SWARM_RUN_TIMED, exported by the first, marks it. An agent never inherits it (clean_env's
+# wrapper unsets it), though next starts conductors.
 RUN_TIMES_LOG="${PROJECT_DIR}/.swarm/run-times.tsv"
 RUN_TIME=""
 timed() { run_time_start "$1"; shift; "$@"; run_time_end; }
