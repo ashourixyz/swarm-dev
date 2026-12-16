@@ -69,6 +69,16 @@ const (
 	frameEnvClaudeJSON          = "SWARMDEV_CLAUDE_JSON"            // the .claude.json require_trusted reads
 )
 
+// What the board's writers read, as bash holds it: handover reads the board's paths, and log-finding the
+// finding kind rule. binary_run sets the kind rule on every run, empty values included, and the board's
+// paths wherever bash's board_paths is defined; read each through its accessor, which fails when the name
+// is unset.
+const (
+	frameEnvBoardPaths     = "SWARMDEV_BOARD_PATHS"      // bin/lib/merge.sh's board_paths, its lines; empty for a board outside the repo
+	frameEnvFindingKindRE  = "SWARMDEV_FINDING_KIND_RE"  // bin/swarm.sh's FINDING_KIND_RE
+	frameEnvFindingKindMax = "SWARMDEV_FINDING_KIND_MAX" // swarm.sh's FINDING_KIND_MAX
+)
+
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
 // into _.
 const fieldSpace = " \t\n\v\f\r"
@@ -106,7 +116,7 @@ func (f frame) backlogConductor() (string, error) {
 	return f.backlog, nil
 }
 
-// frameStartField is the start field name as binary_run set it, empty included, or an error when it is unset.
+// frameStartField is the frame field name as binary_run set it, empty included, or an error when it is unset.
 func (f frame) frameStartField(name string) (string, error) {
 	v, ok := f.env[name]
 	if !ok {
@@ -132,6 +142,19 @@ func (f frame) slowPromptTimeoutMs() (string, error) {
 func (f frame) settleReads() (string, error) { return f.frameStartField(frameEnvSettleReads) }
 func (f frame) agentShell() (string, error)  { return f.frameStartField(frameEnvAgentShell) }
 func (f frame) claudeJSON() (string, error)  { return f.frameStartField(frameEnvClaudeJSON) }
+
+// boardPaths is board_paths' entries, one per line as bash prints them; none for a board outside the repo.
+func (f frame) boardPaths() ([]string, error) {
+	v, err := f.frameStartField(frameEnvBoardPaths)
+	if v == "" {
+		return nil, err
+	}
+	return strings.Split(v, "\n"), nil
+}
+
+// findingKindRE and findingKindMax are the finding kind rule: the pattern a kind matches and its most characters.
+func (f frame) findingKindRE() (string, error)  { return f.frameStartField(frameEnvFindingKindRE) }
+func (f frame) findingKindMax() (string, error) { return f.frameStartField(frameEnvFindingKindMax) }
 
 // promptTimeoutSet is whether the user set the prompt timeout's setting, not empty (prompt.Timeouts' Set).
 func (f frame) promptTimeoutSet() (bool, error) {
@@ -267,8 +290,12 @@ var fixtureBashForms = []string{"name", "board-rel"}
 // fixtureStartForm is wrapper-fixture's first argument that prints the start fields alone (fixtureStartFields).
 const fixtureStartForm = "start-fields"
 
+// fixtureWriterForm is wrapper-fixture's first argument that prints the writers' fields alone (fixtureWriterFields).
+const fixtureWriterForm = "writer-fields"
+
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
-// form in bash (bridge), and with fixtureStartForm it prints the start fields alone (fixtureStartFields).
+// form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
+// with fixtureWriterForm the writers' fields alone (fixtureWriterFields).
 // Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
@@ -284,6 +311,9 @@ func wrapperFixture(c *call) int {
 	}
 	if len(c.args) > 0 && c.args[0] == fixtureStartForm {
 		return fixtureStartFields(c)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureWriterForm {
+		return fixtureWriterFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -322,10 +352,7 @@ func wrapperFixture(c *call) int {
 func fixtureStartFields(c *call) int {
 	f := c.frame
 	set, err := f.promptTimeoutSet()
-	fields := []struct {
-		name string
-		get  func() (string, error)
-	}{
+	fields := []fixtureField{
 		{"state_dir", f.stateDir}, {"pane_dir", f.paneDir}, {"lead_dir", f.leadDir},
 		{"resume_dir", f.resumeDir}, {"versions_dir", f.versionsDir}, {"retired_log", f.retiredLog},
 		{"panes_per_tab", f.panesPerTab}, {"herdr_start_ms", f.herdrStartMs}, {"env_ready_ms", f.envReadyMs},
@@ -334,6 +361,29 @@ func fixtureStartFields(c *call) int {
 		{"prompt_timeout_set", func() (string, error) { return boolBit(set), err }},
 		{"agent_shell", f.agentShell}, {"claude_json", f.claudeJSON},
 	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureWriterFields prints the writers' fields through their accessors, one `<name> = <value>` line each,
+// or `<name> unset` where the accessor fails: board_paths' entries joined by |, then the kind rule.
+func fixtureWriterFields(c *call) int {
+	f := c.frame
+	fields := []fixtureField{
+		{"board_paths", func() (string, error) { p, err := f.boardPaths(); return strings.Join(p, "|"), err }},
+		{"finding_kind_re", f.findingKindRE}, {"finding_kind_max", f.findingKindMax},
+	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureField is one field a fixture form prints: its name and its accessor.
+type fixtureField struct {
+	name string
+	get  func() (string, error)
+}
+
+// fixturePrintFields prints each field, one `<name> = <value>` line each in order, or `<name> unset` where
+// its accessor fails, and returns 0.
+func fixturePrintFields(c *call, fields []fixtureField) int {
 	out := make([]string, 0, len(fields))
 	for _, fd := range fields {
 		if v, err := fd.get(); err != nil {

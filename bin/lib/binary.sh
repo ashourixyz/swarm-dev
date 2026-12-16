@@ -428,10 +428,14 @@ BINARY_RELAY_ENTRIES="status"
 # agent start reads: STATE_DIR, PANE_DIR, LEAD_DIR, RESUME_DIR, VERSIONS_DIR, RETIRED_LOG, PANES_PER_TAB,
 # HERDR_START_MS, ENV_READY_MS, PROMPT_TIMEOUT_MS, SLOW_PROMPT_TIMEOUT_MS, SETTLE_READS (its default,
 # DEFAULT_SETTLE_READS, whatever SETTLE_READS a caller holds), PROMPT_TIMEOUT_SET and AGENT_SHELL, and as
-# SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. Each is empty where bash
+# SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
+# the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
-# swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BACKLOG_CONDUCTOR
+# swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
+# board_paths' lines (bin/lib/merge.sh), which handover reads, empty for a board outside the repo; it is
+# unset where board_paths is not defined (a run before merge.sh is sourced, or a test that sources this
+# file alone), never a parent's. SWARMDEV_BACKLOG_CONDUCTOR
 # (conductor_name backlog) is set only for an entry BINARY_BACKLOG_ENTRIES names, and unset for every
 # other, so it never passes on from a parent either. Only swarm.sh calls it: its
 # dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
@@ -495,6 +499,9 @@ binary_frame_exec() {
     SWARMDEV_PROMPT_TIMEOUT_MS="${PROMPT_TIMEOUT_MS-}" SWARMDEV_SLOW_PROMPT_TIMEOUT_MS="${SLOW_PROMPT_TIMEOUT_MS-}" \
     SWARMDEV_SETTLE_READS="${DEFAULT_SETTLE_READS-}" SWARMDEV_PROMPT_TIMEOUT_SET="${PROMPT_TIMEOUT_SET-}" \
     SWARMDEV_AGENT_SHELL="${AGENT_SHELL-}" SWARMDEV_CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-${HOME-}}/.claude.json"
+  export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
+  unset SWARMDEV_BOARD_PATHS
+  if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
   unset SWARMDEV_BACKLOG_CONDUCTOR
   [[ -z "${backlog_set}" ]] || export SWARMDEV_BACKLOG_CONDUCTOR="${backlog}"
   for key in ${CONFIG_KEYS}; do
