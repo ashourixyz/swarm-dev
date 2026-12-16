@@ -35,7 +35,8 @@ import (
 var ErrReaderAbsent = fmt.Errorf("%w", errStageAbsent)
 
 const (
-	// readerGitBound is the longest one git call of BoardPRReader may run. The bash's calls have no bound.
+	// readerGitBound is the longest one git call of BoardPRReader may run. The bash's run within
+	// BOARD_PR_LOCAL_WAIT (bin/lib/lifecycle.sh), 600 s.
 	readerGitBound = 30 * time.Second
 	// readerOrigin starts the base's name in the project's clone.
 	readerOrigin = "origin/"
