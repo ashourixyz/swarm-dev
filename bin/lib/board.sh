@@ -571,13 +571,6 @@ epic_has_after() {
 # it asks herdr and ps nothing more.
 NO_AGENT_NOW=""
 
-# release_changes <owner/repo> <from> <ref> — the patch gate's lines for <from>..<ref> in <owner/repo>,
-# for merge.sh's release_retro, from the binary's `_reader non-fix-change` (internal/release's
-# NonFixChange, the one definition of a fix): nothing when every change is a fix, else one line per
-# change. When the gate fails, or the binary does, the last line is `failed: <why>` (release_reader
-# --failed-line) and it exits non-zero. It reads the gate's cache unless SWARM_GH_FRESH is set.
-release_changes() { release_reader --failed-line non-fix-change "$@"; }
-
 # next_lines — next's step and its lines, then its release-held: line when it has one, then the
 # lead-hold: lines: what status shows, from the binary's _next-form next-lines (cmd/swarm/next_forms.go,
 # internal/next's Lines), under status's deadline, given the no-agent lines status read.
@@ -744,8 +737,8 @@ board_excludes() {
 # SWARM_NON_FIX_WAIT (empty when unset), REPORT_END (- outside a report) and REPORT_SECONDS, which the
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
 # SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
-# /dev/null, unless --snap says the caller pipes its own in: board_snap_records, or release_docs' PR body. It prints what the form prints
-# and returns its exit code. release_changes, release_tag and release_docs call it with --failed-line. When the code is then not 0 and the
+# /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
+# and returns its exit code. release_check and release_moved call it with --failed-line. When the code is then not 0 and the
 # last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
 # `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
 # Without --failed-line it adds no line, so a caller that reads its words gets nothing from a binary
@@ -792,18 +785,6 @@ version_gt() {
   done
   return 1
 }
-
-# retro_done <ref> <version> <tag> — true when <board_rel>retros/v<version>.md at git <ref> is a done
-# retro covering <version>: its first front-matter block (from a --- on line 1 to the next ---) has
-# `done: YYYY-MM-DD` and `covers: v<a.b.c>..v<x.y.z>`, one line each, no quotes, nothing after the
-# value, with x.y.z equal to <version> and a.b.c at or before <tag>. It reads the file with one git
-# show at <ref> (next passes origin/<base>, merge --release RELEASE_BASE), never the checkout, and
-# gives that show 30 s: one cut there says `git show <ref>:<path> gave no answer within 30 s`. On a
-# pass it prints 'covers v<a.b.c>..v<x.y.z>, done <date>' on stdout; otherwise it prints why on one
-# line, also on stdout, and fails. A board outside the repo has no retro file at any ref, so it always
-# fails there. A file in retros/ with neither field is a note, and fails as one. The binary's _reader
-# retro-done reads it (cmd/swarm/reader_retro.go, the rules in internal/release/retro.go).
-retro_done() { binary_run _reader retro-done "$1" "$2" "$3"; }
 
 # is_escalated <story-file> — true for a story lead_block handed on: ready, kind: lead, with
 # escalated_from:. It is the lead's to decide (next's escalated step), never the user's, impossible
