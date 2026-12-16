@@ -114,7 +114,8 @@ EV_FIELDS_FILE=""
 
 # wait-pr's exit 1 means a check is red (WAIT_PR_RED), so anything else that stops it, a die (a bad
 # config line) or a set -e stop, exits 2; its temp files (WAIT_PR_TMP, its .expected memo and its .age
-# note) go either way.
+# note) go either way. Once a marker sends wait-pr to the binary, dispatch execs it (EXEC_PORTED), and
+# this trap covers only a die before the exec, such as no binary: the binary's exit code is final.
 WAIT_PR_RED=""; WAIT_PR_TMP=""
 if [[ "${1:-}" == wait-pr ]]; then
   trap 'rc=$?; rm -f "${WAIT_PR_TMP}" ${WAIT_PR_TMP:+"${WAIT_PR_TMP}.expected" "${WAIT_PR_TMP}.age"}; [[ ${rc} -eq 0 || -n "${WAIT_PR_RED}" ]] || exit 2' EXIT
@@ -731,27 +732,6 @@ for _key in ${CFG_agent_env}; do
   ! reserved_env "${_key}" \
     || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
 done
-# hold <slug> <why> — log that a conductor held a ready story back: a hold line, target the slug, outcome
-# ok (<why>). Its only line, as intervene's (target !, cmd/swarm/intervene.go), so a slug that is not a ready story logs nothing.
-# A story whose last event is reconcile's reopen is refused: a hold line after it would drop the
-# (its PR <url> was closed unmerged) mark unblock --startable reads from that event.
-# hold --lead <slug> <why> and hold --release <slug> are the lead's hold, which the binary's _hold
-# (cmd/swarm/hold.go) logs and reads; last_event skips its lines, so they drop no reopen mark.
-hold() {
-  case "${1:-}" in
-    --lead) binary_run _hold --lead "${2:-}" "${*:3}"; return ;;
-    --release) [[ $# -eq 2 ]] || die "hold --release: takes one slug (swarm.sh hold --release <slug>)"
-      binary_run _hold --release "$2"; return ;;
-  esac
-  set -- "${1:-}" "${*:2}"
-  [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "hold: bad slug '$1': swarm.sh hold <slug> <why>"
-  [[ -f "${BOARD}/stories/$1.md" && "$(get_fm "${BOARD}/stories/$1.md" status)" == ready ]] || die "hold: $1 is not a ready story on the board"
-  [[ "$(last_event "$1")" != $'reconcile\tok (reopened)' ]] || die "hold: $1's PR was closed unmerged; it is the lead's: list it in your report"
-  [[ -n "${2//[[:space:]]/}" ]] || die "hold: say why: swarm.sh hold $1 '<why>'"
-  append_event hold "$1" "ok ($2)" || die "hold: could not write ${EVENTS_LOG}; nothing was logged"
-  echo "logged: hold $1: $2"
-}
-
 # under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
 # LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
 # cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
@@ -764,12 +744,19 @@ under_lead_hold() {
   [[ ${rc} == 0 ]]
 }
 
+# EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
+# swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
+# binary, and its exit code is final: wait-pr's EXIT trap does not run after the exec. main runs them
+# with nothing after dispatch, so the exec skips nothing.
+EXEC_PORTED="wait-pr watch"
+
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
 # otherwise make it resume reading the new file mid-line.
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
-# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. Every other
+# settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). Every other
 # name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
@@ -782,7 +769,7 @@ dispatch() {
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
-      *) binary_run "${cmd}" "$@" ;;
+      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"; else binary_run "${cmd}" "$@"; fi ;;
     esac
     return
   fi
@@ -824,10 +811,8 @@ dispatch() {
     handover) handover_report "$@" ;;
     log-finding) finding_flags "$@"; shift "${FINDING_SKIP}"
             record_finding "${1:-}" "${2:-}" "${*:3}" "${FINDING_OUTCOME}" ${FINDING_REVIEWER+"${FINDING_REVIEWER}"} ;;
-    hold)   hold "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
-    reset)  reset_story "${1:-}" "${*:2}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
     plan-unasked) plan_unasked "$@" ;;
     review) mark_review "$@" ;;

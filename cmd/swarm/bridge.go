@@ -121,6 +121,26 @@ func (c *call) bridgeWithin(ctx context.Context, stdout io.Writer, name string, 
 	return bridgeCutExit
 }
 
+// bridgeFloor is the least time bridgeFor gives a run, as within's floor of a second (bin/lib/merge.sh).
+const bridgeFloor = time.Second
+
+// bridgeFor runs swarm.sh's command name as bridgeWithin does, bound to left from now, as `within
+// <seconds>` bounds a command: once left has passed, bash's whole group is killed, so a step-up that
+// wait-pr's red scan starts dies with it. A left of 0 or less starts nothing and gives bridgeCutExit, as
+// wait-pr skips its within once no time is left; one under bridgeFloor gets bridgeFloor, as within's
+// floor gives. The call's own context (readCtx), once it ends, cuts the run sooner. It catches no
+// signal: bash's group is out of reach of a TERM, HUP or INT to this process, so an entry that must
+// kill it on them, as within's perl does, sets its own catch (stopContext, signalsReportCatch) as the
+// call's ctx, as status does, and a catch here would cut that entry's own short.
+func (c *call) bridgeFor(left time.Duration, stdout io.Writer, name string, args ...string) int {
+	if left <= 0 {
+		return bridgeCutExit
+	}
+	ctx, cancel := context.WithTimeout(c.readCtx(), max(left, bridgeFloor))
+	defer cancel()
+	return c.bridgeWithin(ctx, stdout, name, args...)
+}
+
 // bridgeWire gives cmd the frame's project as SWARM_PROJECT, then the call's bridgeEnv, the call's
 // stdin and stderr, and stdout.
 func (c *call) bridgeWire(cmd *exec.Cmd, stdout io.Writer) {

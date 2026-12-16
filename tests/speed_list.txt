@@ -38,6 +38,7 @@ grants_paths
 flow_gh_calls
 handover
 herdr_events_idle
+hold
 hook_idle
 hook_stop
 hook_stop_agent
@@ -80,8 +81,10 @@ trusted_git
 turn_over_ended
 unblock_scan
 unblock
+update_checkout
 usage
 usage_estimate
+version_newer
 watch_waiting
 where
 flow_run_times

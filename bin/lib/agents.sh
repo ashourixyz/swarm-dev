@@ -55,22 +55,8 @@ require_herdr() { [[ "${HERDR_ENV:-}" == 1 ]] || die "not running inside a herdr
 # worktree is covered once its repo is trusted. Outside git, a trusted ancestor covers it. Trust
 # lives in ~/.claude.json, which every running session rewrites, so this only reads it; if the
 # file cannot be read, the start goes ahead. The binary's _require-trusted entry (cmd/swarm/trusted.go)
-# reads it and decides: one process start.
-require_trusted() {
-  local cwd="$1" in_git="" root gitdir common
-  if root=$(git -C "${cwd}" rev-parse --show-toplevel 2>/dev/null); then
-    in_git=git
-    # A linked worktree's git dir differs from the shared one: trust is keyed on the main checkout.
-    # A submodule's are the same (.git/modules/<name>), so it keeps its own top level.
-    gitdir=$(git -C "${cwd}" rev-parse --path-format=absolute --git-dir)
-    common=$(git -C "${cwd}" rev-parse --path-format=absolute --git-common-dir)
-    [[ "${gitdir}" == "${common}" ]] || root="$(dirname "${common}")"
-  else
-    root="$(cd "${cwd}" && pwd -P)"
-  fi
-  binary_run _require-trusted "${root}" "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" "${in_git}" \
-    || die "Claude Code does not trust ${root} yet, so the agent would stall on its trust prompt. Run claude in ${root} once, accept the prompt, then try again."
-}
+# finds the root (internal/trust/root.go), reads the file, decides and prints the die line: one process start.
+require_trusted() { binary_run _require-trusted "$1" "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" || exit 1; }
 
 # MIN_CLAUDE: the oldest Claude Code with both `--session-id` and `claude agents --json`, which every
 # Claude agent's state is read through (pinned by experiment; README's Requirements names it too).
@@ -949,7 +935,7 @@ EVENT_OUTCOME_AWK="function outcome(s,  i) { i = index(s, \"${EVENT_SEP}\"); ret
 EVENT_VERSION=""; EVENT_VERSION_READ=""
 
 # append_event <command> <target> [outcome] [key=value...] — record_event's append, failing when the
-# line was not written, for a command whose only output is that line (hold). The outcome loses
+# line was not written, for a caller that undoes its own step when it was not (first_green). The outcome loses
 # every EVENT_SEP it holds (each becomes a space) and a trailing EVENT_SEP without its last space,
 # which the tail's EVENT_SEP would complete, and then its trailing spaces; so the tail's EVENT_SEP
 # is the first. Fields follow it, space-separated. A pair whose key is not [a-z_]+, or whose value is

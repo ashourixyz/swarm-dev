@@ -349,7 +349,7 @@ binary_build() {
 #     and SWARMDEV_BIN, before binary_build runs. A failed build stops with
 #     binary_build's line and Go's error, and leaves the old binary as it was; the caller never runs
 #     the old one.
-# Only binary_exe calls it, for binary_run (a marked command, or a helper entry a command's bash runs:
+# Only binary_exe calls it, for binary_run and binary_exec (a marked command, or a helper entry a command's bash runs:
 # require_trusted runs _require-trusted) and for usage_line's _usage-estimate, so no other command starts a find. A
 # hook that needs the binary uses binary_find, which never builds.
 binary_path() {
@@ -432,13 +432,32 @@ BINARY_RELAY_ENTRIES="status"
 # dispatch for a marked command, and a command's bash for a helper entry (require_trusted in
 # bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
 # settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
-# names runs in a background job instead (binary_relay).
+# names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
 binary_run() {
   local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  binary_frame "${1-}"
+  if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
+  ( binary_frame_exec "${bin}" "$@" )
+}
+
+# binary_exec <name> [args] — binary_run with no subshell: the binary replaces the process that runs it,
+# swarm.sh's own for dispatch's EXEC_PORTED names (bin/swarm.sh), so a signal to swarm.sh's pid, or to
+# its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
+# A die before the exec (no binary) still runs the frame's EXIT trap. It never returns.
+binary_exec() {
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  binary_frame "${1-}"
+  binary_frame_exec "${bin}" "$@"
+}
+
+# binary_frame <name> — binary_run's and binary_exec's checks, before the binary starts: it sets their
+# locals bin (binary_exe's file, or a die with its line), rel, die_file, fields_file, backlog and
+# backlog_set, and dies when the backlog conductor's name cannot be worked out.
+binary_frame() {
   bin="$(binary_exe 2>&1)" || die "${bin}"
   rel="$(board_rel)"
   for v in ${BINARY_BACKLOG_ENTRIES}; do
-    [[ "${1-}" == "${v}" ]] || continue
+    [[ "${1}" == "${v}" ]] || continue
     backlog="$(conductor_name backlog)" || die "binary: could not work out the backlog conductor's name for $1"
     backlog_set=1
   done
@@ -446,14 +465,12 @@ binary_run() {
     die_file="${DIE_FILE}"
     [[ -z "${EV_FIELDS_FILE}" || "${DIE_FILE}" != "${EV_ERR}" ]] || fields_file="${EV_FIELDS_FILE}"
   fi
-  if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
-  ( binary_exec "${bin}" "$@" )
 }
 
-# binary_exec <binary> <name> [args] — binary_run's frame, exported, then exec <binary> <name> [args].
-# It replaces the process it runs in, binary_run's subshell or binary_relay's background job, and reads
-# binary_run's locals (rel, die_file, fields_file, backlog, backlog_set).
-binary_exec() {
+# binary_frame_exec <binary> <name> [args] — binary_run's frame, exported, then exec <binary> <name> [args].
+# It replaces the process it runs in, binary_run's subshell, binary_relay's background job or binary_exec's
+# caller, and reads binary_frame's locals (rel, die_file, fields_file, backlog, backlog_set).
+binary_frame_exec() {
   for n in $(compgen -e); do
     case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
   done
@@ -477,14 +494,14 @@ binary_exec() {
   exec "$@"
 }
 
-# binary_relay <binary> <name> [args] — binary_exec in the background, stdin kept, while this shell
+# binary_relay <binary> <name> [args] — binary_frame_exec in the background, stdin kept, while this shell
 # waits, each TERM, HUP or INT it gets sent on to the binary; the exit code is the binary's. A trapped
 # signal ends bash's wait at once, so it waits again while the binary runs: the exit code is then the
 # binary's own, 128+N from its catch. The three traps go back to their defaults after, as dispatch,
 # its one caller, sets none.
 binary_relay() {
   local pid rc=0
-  binary_exec "$@" <&0 &
+  binary_frame_exec "$@" <&0 &
   pid=$!
   # shellcheck disable=SC2064 # the pid is fixed when each trap is set
   trap "kill -TERM ${pid} 2>/dev/null || true" TERM

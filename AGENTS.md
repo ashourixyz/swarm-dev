@@ -383,6 +383,8 @@ Development rules for anyone, agent or person, working in this repository:
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.
   `signals.go` also gives the bridge's bounded form its process group and the kill of that group, so `_lead-stop` leaves no `swarm.sh _step` running past its deadline.
+  Its group functions are `signalsGroupAttr`, `signalsTermGroup`, `signalsGroupGone` and `signalsKillGroup`.
+  `bridge.go`'s `bridgeFor` runs the bounded form for a time left: none left starts nothing, as wait-pr's guard before its `within` does, and under a second left gets a second, as `within`'s floor gives.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
