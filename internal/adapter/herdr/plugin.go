@@ -34,9 +34,9 @@ const pluginDrain = time.Second
 // 127.0.0.1. Fetch refuses any other, where dropping it would read a local file the URL never named.
 var pluginFileHosts = []string{"", "localhost", "127.0.0.1"}
 
-// pluginErrNoPath is Script's NoStart for an empty Path: bash -- with no script would read commands
+// errPluginNoPath is Script's NoStart for an empty Path: bash -- with no script would read commands
 // from its stdin.
-var pluginErrNoPath = errors.New("no script path to run")
+var errPluginNoPath = errors.New("no script path to run")
 
 var _ iface.Plugin = Runner{}
 
@@ -52,7 +52,7 @@ func (r Runner) Claude(ctx context.Context, call iface.StartCall) iface.StartRes
 // call.Output says.
 func (r Runner) Script(ctx context.Context, call iface.StartCall) iface.StartResult {
 	if call.Path == "" {
-		return iface.StartResult{Exit: -1, NoStart: pluginErrNoPath}
+		return iface.StartResult{Exit: -1, NoStart: errPluginNoPath}
 	}
 	cmd := exec.Command("bash", append([]string{"--", call.Path}, call.Args...)...)
 	cmd.Env = append(os.Environ(), call.Env...)
