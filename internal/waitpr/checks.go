@@ -1,5 +1,3 @@
-// Package waitpr is wait-pr's rules, ported from bin/lib/merge.sh's wait_pr. Nothing runs it yet:
-// wait-pr-switch wires it into the binary's wait-pr entry.
 package waitpr
 
 // wait-pr's two reads of a head's checks: the check read, ci_gate head on the head (wait_pr's REST
