@@ -293,7 +293,11 @@ wait-pr	0	every check on the head is green	bin/swarm.sh:main	tests/wait_pr_test.
 wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test.sh
 wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
 watch	0	a story PR opened or changed, or the epic has no agent work left	bin/swarm.sh:main	tests/watch_opened_test.sh
+watch	0	an INT to swarm.sh's pid alone during the nap between polls: bash finishes the nap, polls again and returns on what that poll finds, so watch-seen can be written after the INT (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_int_pid
 watch	1	a story's repo could not be resolved; says why	bin/lib/merge.sh:watch_prs	none
+watch	129	a HUP during the nap, to swarm.sh's pid alone or to its group; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_hup_pid,fx_watch_sig_hup_group
+watch	130	an INT during the nap to swarm.sh's group, its sleep's too; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_int_group
+watch	143	a TERM during the nap, to swarm.sh's pid alone or to its group; watch-seen is not written after it; bash's default action, as no trap is set (measured on macOS bash 3.2.57 and Linux bash 5.3.9, the same)	bin/lib/merge.sh:watch_prs	tests/diff_fixtures_watch.sh:fx_watch_sig_term_pid,fx_watch_sig_term_group
 where	0	the agent's pane, workspace and tab printed	cmd/swarm/where.go:whereRun	tests/where_test.sh
 where	1	herdr gave no agent list, or lists no such agent in this project, or the panes this project opened could not be read	cmd/swarm/where.go:whereRun	tests/where_test.sh
 where	1	not exactly one agent named, or the lookup failed; says why	cmd/swarm/where.go:whereRun	tests/where_test.sh
