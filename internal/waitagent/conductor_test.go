@@ -144,11 +144,19 @@ func TestConductorIdleTurnStopped(t *testing.T) {
 
 // A review agent's report is its findings file, not the conductor's.
 func TestConductorReportGiven(t *testing.T) {
+	// Its findings file there settles it at the first idle read.
 	f := conductorNew(t, conductorStep{out: "idle"}, conductorStep{out: "idle"})
-	f.files[conductorReportFile] = true
+	f.files["/p/.swarm/reviews/s.md"] = true
 	got := Conductor("review-s", 1000, "/p/.swarm/reviews/s.md", false, f.deps())
 	conductorSame(t, "result", got, CommandResult{Out: "idle\n"})
-	conductorSame(t, "calls (the conductor's report must not settle a review agent's wait)", len(f.calls), 2)
+	conductorSame(t, "calls (the findings file must settle the wait)", len(f.calls), 1)
+
+	// A conductor report under its name does not: it waits to the deadline.
+	f = conductorNew(t, conductorStep{out: "idle"}, conductorStep{out: "idle"})
+	f.files["/p/.swarm/review-s.report.md"] = true
+	got = Conductor("review-s", 1000, "/p/.swarm/reviews/s.md", false, f.deps())
+	conductorSame(t, "result", got, CommandResult{Out: "idle\n"})
+	conductorSame(t, "calls (a conductor report must not settle a review agent's wait)", len(f.calls), 2)
 }
 
 // --until-report's slices: a slice that ran out with the agent busy waits again at once; one cut
