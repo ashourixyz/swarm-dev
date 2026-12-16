@@ -40,6 +40,7 @@ var statusAllowed = []statusPlace{
 	{"internal/prompt", "const keyStatus", "deliver_prompt's taken-up gate: herdr's working or blocked in prompt_once's reply, and agent_info's read before a prompt and after one herdr named no status for (prompt_settle)"},
 	{"internal/statusagents", "const keyStatus", "status's between-turns rows: herdr's done or idle, while a busy session's log shows its turn ended with only swarm.sh waits live (bgtasks.Between decides)"},
 	{"internal/stalls", "type herdrList", "stalls' idle: and review-idle: lines: herdr's idle or done says a story's conductor, or its review agent, has ended its turn; a review agent's session log decides how long ago"},
+	{"internal/agentnames", "const FieldStatus", "agent_field's and list_field's port: the field a bash caller names, agent_status among them, as bin/lib/agents.sh's agent_status read it; each bash caller decides"},
 	{"internal/stall", "type waitEndsList", "wait --stall's end: herdr's done or idle picks whose session log to read; bgtasks.Stopped decides, as turn_stopped's does"},
 }
 
@@ -408,6 +409,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 		t.Errorf("findings on agentstatus/clean, want none:\n%s", strings.Join(statusLines(found), "\n"))
 	}
 	wantAllowed := []string{
+		"internal/agentnames/agentnames.go:5: " + m + "/internal/agentnames const FieldStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:5: " + m + "/internal/herdrwait agentStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:12: " + m + "/internal/herdrwait paneEvent reads agent_status",
 		"internal/leadqueue/bottleneck.go:5: " + m + "/internal/leadqueue const herdrKeyStatus reads agent_status",

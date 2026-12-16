@@ -1,0 +1,408 @@
+{
+ "recorded": "bash 3.2.57(1)-release's board_pr open from bin/lib/lifecycle.sh, its lines from remote get-url to the split-pr write (cut), over TestPublishRecord's fixtures",
+ "cut": [
+  "      remote=\"$(within \"${BOARD_PR_LOCAL_WAIT}\" git -C \"${PROJECT_DIR}\" remote get-url origin)\"",
+  "      prs=\"$(within \"${BOARD_PR_WAIT}\" gh pr list -R \"${remote}\" --head \"${b}\" --state all --json state,url,headRefOid)\" || die \"board-pr: gh cannot list the PRs on ${b}\"",
+  "      # A second open pushes more edits to the PR the first one opened. Once that PR merged or closed,",
+  "      # the branch still holds its commits: a new PR would apply them again (squashed) or mix them in.",
+  "      # A PR is this branch's when its head came after the branch's start (its reflog's first entry;",
+  "      # origin/\u003cbase\u003e when that is gone): an earlier use of the name merged before it.",
+  "      url=\"$(json \"next((p['url'] for p in d if p['state'] == 'OPEN'), '')\" \u003c\u003c\u003c \"${prs}\")\"",
+  "      if [[ -z \"${url}\" ]]; then",
+  "        tip=\"$(within \"${BOARD_PR_LOCAL_WAIT}\" git -C \"${wt}\" reflog --format=%H \"refs/heads/${b}\" 2\u003e/dev/null | tail -1)\"",
+  "        for f in $(json \"' '.join(p['headRefOid'] for p in d)\" \u003c\u003c\u003c \"${prs}\"); do",
+  "          if board_ancestor \"${f}\" HEAD \u0026\u0026 ! board_ancestor \"${f}\" \"${tip:-origin/${base}}\"; then",
+  "            die \"board-pr: the PR on ${b} has merged or closed; run swarm.sh board-pr done ${name}, then start again\"",
+  "          fi",
+  "        done",
+  "      fi",
+  "      within \"${BOARD_PR_LOCAL_WAIT}\" git -C \"${wt}\" add -A",
+  "      rc=0; within \"${BOARD_PR_LOCAL_WAIT}\" git -C \"${wt}\" diff --cached --quiet || rc=$?",
+  "      [[ ${rc} -le 1 ]] || die \"board-pr: cannot tell whether ${wt} has changes to commit\"",
+  "      if [[ ${rc} -eq 1 ]]; then",
+  "        msg=\"$3\"; f=\"$(brief_trailers)\"; [[ -z \"${f}\" ]] || msg+=$'\\n\\n'\"${f}\"",
+  "        # shellcheck disable=SC2154 # assigned in another file",
+  "        [[ \"${CFG_sign_commits}\" != true ]] || sign=(-S)",
+  "        within \"${BOARD_PR_LOCAL_WAIT}\" git -C \"${wt}\" commit -q ${sign[@]+\"${sign[@]}\"} -m \"${msg}\" || die \"board-pr: the commit failed in ${wt}\"",
+  "      fi",
+  "      within \"${BOARD_PR_WAIT}\" git -C \"${wt}\" push -q -u origin \"${b}\" || die \"board-pr: cannot push ${b}\"",
+  "      [[ -n \"${url}\" ]] || url=\"$(within \"${BOARD_PR_WAIT}\" gh pr create -R \"${remote}\" --base \"${base}\" --head \"${b}\" --title \"$3\" --body-file \"$4\")\" \\",
+  "        || die \"board-pr: gh pr create failed for ${b}\"",
+  "      url=\"${url##*$'\\n'}\"",
+  "      # A split's board PR, its day and URL, so flow's split block shows every split, a clean one too.",
+  "      # A second open of the same PR keeps the first day.",
+  "      if [[ -n \"${split}\" ]] \u0026\u0026 ! grep -qsF \"${url}\" \"${split}/split-pr\"; then",
+  "        printf '%s\\t%s\\n' \"$(date +%F)\" \"${url}\" \u003e \"${split}/split-pr\"",
+  "      fi"
+ ],
+ "runs": [
+  {
+   "name": "a first open",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "a second open with more edits",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: Fix the docs | the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "a second open with nothing new",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "an earlier use of the name that merged before this start",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "this branch's PR merged",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again\n",
+   "die": "board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "this branch's PR closed",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again\n",
+   "die": "board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "the reflog gone",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "swarm: board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again\n",
+   "die": "board-pr: the PR on board/fix-docs has merged or closed; run swarm.sh board-pr done fix-docs, then start again",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "a PR head this clone never fetched",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "sign_commits true",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: true"
+   ]
+  },
+  {
+   "name": "two trailers",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs\\n\\nCo-Authored-By: A \u003ca@example.com\u003e\\nSigned-off-by: B \u003cb@example.com\u003e",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "gh pr create printing two lines",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "gh writing to stderr and going on",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "list says\nCreating pull request for board/fix-docs into main\n",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "a split's first open",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false",
+    "split-pr: \u003cday\u003e\thttps://github.com/o/r/pull/7\n"
+   ]
+  },
+  {
+   "name": "a split's second open",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: the first open",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false",
+    "split-pr: 2026-01-02\thttps://github.com/o/r/pull/7\n"
+   ]
+  },
+  {
+   "name": "a split-pr holding the URL inside a longer one",
+   "rc": 0,
+   "stdout": "https://github.com/o/r/pull/7\n",
+   "stderr": "",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false",
+    "split-pr: 2026-01-02\thttps://github.com/o/r/pull/77\n"
+   ]
+  },
+  {
+   "name": "remote get-url failing",
+   "rc": 2,
+   "stdout": "",
+   "stderr": "error: No such remote 'origin'\n",
+   "die": "",
+   "gh": [],
+   "after": [
+    "commits: ",
+    "origin has ours: false",
+    "upstream: fails",
+    "status: ?? board/stories/fix-docs.md",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "add -A failing",
+   "rc": 128,
+   "stdout": "",
+   "stderr": "error: bad signature 0x58585858\nfatal: index file corrupt\n",
+   "die": "",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: ",
+    "origin has ours: false",
+    "upstream: origin/main",
+    "status: fails",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "gh pr list failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "HTTP 502: Bad Gateway\nswarm: board-pr: gh cannot list the PRs on board/fix-docs\n",
+   "die": "board-pr: gh cannot list the PRs on board/fix-docs",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: ",
+    "origin has ours: false",
+    "upstream: origin/main",
+    "status: ?? board/stories/fix-docs.md",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "the commit failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "pre-commit says no\nswarm: board-pr: the commit failed in \u003croot\u003e/project-wt/_board-fix-docs\n",
+   "die": "board-pr: the commit failed in \u003croot\u003e/project-wt/_board-fix-docs",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: ",
+    "origin has ours: false",
+    "upstream: origin/main",
+    "status: A  board/stories/fix-docs.md",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "the push failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "remote: push refused        \nTo \u003croot\u003e/origin.git\n ! [remote rejected] board/fix-docs -\u003e board/fix-docs (pre-receive hook declined)\nerror: failed to push some refs to '\u003croot\u003e/origin.git'\nswarm: board-pr: cannot push board/fix-docs\n",
+   "die": "board-pr: cannot push board/fix-docs",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: false",
+    "upstream: origin/main",
+    "status: ",
+    "signed: false"
+   ]
+  },
+  {
+   "name": "gh pr create failing",
+   "rc": 1,
+   "stdout": "",
+   "stderr": "GraphQL: No commits between main and board/fix-docs\nswarm: board-pr: gh pr create failed for board/fix-docs\n",
+   "die": "board-pr: gh pr create failed for board/fix-docs",
+   "gh": [
+    "pr list -R \u003croot\u003e/origin.git --head board/fix-docs --state all --json state,url,headRefOid",
+    "pr create -R \u003croot\u003e/origin.git --base main --head board/fix-docs --title Fix the docs --body-file \u003croot\u003e/body.md"
+   ],
+   "after": [
+    "commits: Fix the docs",
+    "origin has ours: true",
+    "upstream: origin/board/fix-docs",
+    "status: ",
+    "signed: false"
+   ]
+  }
+ ]
+}

@@ -35,17 +35,11 @@
 #   A working builder whose age reaches stall_minutes is stalled?.
 
 # own_panes — the herdr panes this project opened (next_pane records "<pane> [name]" per tab in
-# STATE_DIR). herdr lists every project's agents; a pane id says which are this project's.
-# Only lines shaped like a tab record ("<pane> [name]", a pane id like w1:p6K) count: STATE_DIR also
-# holds codex briefs, watch-seen and .tmp files, and a list of those to skip would fail open. Only
-# regular files are read, since it may also hold a directory, and it always succeeds: a cat that
-# failed on a directory used to fail it under pipefail, so a caller reading its status saw none.
-own_panes() {
-  local f
-  for f in "${STATE_DIR}"/*; do
-    if [[ -f "${f}" ]]; then cat "${f}" 2>/dev/null || true; fi
-  done | awk 'NF <= 2 && $1 ~ /^[A-Za-z0-9]+:[A-Za-z0-9]+$/ {print $1}'
-}
+# STATE_DIR), one a line. herdr lists every project's agents; a pane id says which are this project's.
+# The binary's _own-panes entry (cmd/swarm/agentnames.go, internal/agentnames' OwnPanes) reads each
+# regular file there and keeps only lines shaped like a tab record, so codex briefs, watch-seen and
+# .tmp files name no pane. It always succeeds.
+own_panes() { ( binary_run _own-panes "${STATE_DIR}" ) 2>/dev/null || true; }
 
 require_herdr() { [[ "${HERDR_ENV:-}" == 1 ]] || die "not running inside a herdr pane (HERDR_ENV != 1)"; }
 
@@ -2921,14 +2915,14 @@ free_agent_name() {
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent
-# holds the name: herdr names are unique across all workspaces.
+# holds the name: herdr names are unique across all workspaces. bash reads herdr's list, so a herdr
+# wrapped as a function (herdr_from, bound_herdr, report_wrappers) answers it.
 agent_field() { herdr agent list 2>/dev/null | list_field "$@" || true; }
 
 # list_field <name> <field> [any] — agent_field over herdr's agent list on stdin, read once by a caller
-# that must tell a failed read from an agent that is gone (tell_queue_pass).
-list_field() {
-  SWARM_NAME="$1" SWARM_FIELD="$2" SWARM_ANY="${3:-}" SWARM_PANES="$(own_panes)" json "next((a.get(e['SWARM_FIELD']) or ('unknown' if e['SWARM_FIELD']=='agent_status' else '') for a in d['result']['agents'] if a.get('name')==e['SWARM_NAME'] and (e['SWARM_ANY'] or a.get('pane_id') in e['SWARM_PANES'].split())),'')" 2>/dev/null || true
-}
+# that must tell a failed read from an agent that is gone (tell_queue_pass). The binary's _agent-field
+# entry (cmd/swarm/agentnames.go, internal/agentnames' Field) reads it.
+list_field() { ( binary_run _agent-field "${STATE_DIR}" "$@" ) 2>/dev/null || true; }
 
 # agent_status <name> — herdr's status for this project's agent called <name>, or nothing if there is none.
 agent_status() { agent_field "$1" agent_status; }

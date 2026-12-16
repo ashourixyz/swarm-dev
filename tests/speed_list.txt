@@ -56,6 +56,7 @@ outcomes
 plan_unasked
 policy_roles
 prompt_lines
+rate_backoff
 resend_box
 resend_delivery
 reset
@@ -93,5 +94,6 @@ finished_story_merge
 flow_cost
 oosf_next
 next_pane_body
+agentnames_body
 clean_env_body
 intervene
