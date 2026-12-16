@@ -1373,6 +1373,7 @@ It dies, writing nothing, on:
 
 - a slug that is not a ready story on the board
 - one whose PR was closed unmerged (its last event is reconcile's reopen): that story is the lead's, and a `hold` line would drop the mark `unblock --startable` prints for it
+- an events.tsv it cannot read, since it then cannot tell whether the story's PR was closed unmerged
 
 The conductor runs it for each `startable:` story it does not start, other than a closed-unmerged one: at most once per wave for a story, and in a later wave only when the reason changed.
 

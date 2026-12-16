@@ -1,17 +1,21 @@
-// Package hold is the lead's hold on a story. swarm.sh hold --lead <slug> <why> keeps the story out of
-// every conductor's start, and out of a step-up, until swarm.sh hold --release <slug> lifts it. Both
-// are hold lines in events.tsv, as a conductor's own hold line is. Their outcomes tell them apart: a
-// conductor logs ok (<why>), the lead logs lead (<why>) and released. The story's last lead or released
-// line says whether it is held, so a conductor's hold line, logged after the lead's, never lifts it.
-// Each function takes the bytes the caller read; none reads a file.
+// Package hold is a hold on a story: a conductor's, for one wave (Conductor), and the lead's. The
+// lead's, swarm.sh hold --lead <slug> <why>, keeps the story out of every conductor's start, and out
+// of a step-up, until swarm.sh hold --release <slug> lifts it. Both are hold lines in events.tsv, as a
+// conductor's own hold line is. Their outcomes tell them apart: a conductor logs ok (<why>), the lead
+// logs lead (<why>) and released. The story's last lead or released line says whether it is held, so
+// a conductor's hold line, logged after the lead's, never lifts it.
+// Each lead function takes the bytes the caller read; none reads a file. Conductor reads through its
+// Reader's store and writes through its Append.
 package hold
 
 import (
+	"errors"
 	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
 // Command is the events.tsv command of every hold line, the conductor's and the lead's.
@@ -95,4 +99,64 @@ func leadWhy(outcome string) (string, bool) {
 		return "", false
 	}
 	return outcome[len(leadOpen) : len(outcome)-len(leadClose)], true
+}
+
+// The conductor's hold, swarm.sh hold <slug> <why>: a hold line, outcome ok (<why>), for a ready story
+// a conductor does not start this wave.
+const (
+	conductorOpen  = "ok ("
+	conductorClose = ")"
+	// statusKey is the front-matter field Hold reads, and readyStatus the value it needs.
+	statusKey   = "status"
+	readyStatus = "ready"
+	// reopened is last_event's answer for a story whose PR reconcile saw closed unmerged.
+	reopened = "reconcile\tok (reopened)"
+	// whySpace is what bash's [[:space:]] matches in the C locale: a why of only these is none.
+	whySpace = " \t\n\v\f\r"
+)
+
+// Conductor logs a conductor's hold. Reader reads the story's status, EventsLog is events.tsv's path,
+// LastEvent is last_event <slug> over it (boardstate.LastEvent, which imports this package through
+// graph, so the caller hands it in), and Append writes one hold line for a target with an outcome.
+type Conductor struct {
+	Reader    frontmatter.Reader
+	EventsLog string
+	LastEvent func(slug string) (string, error)
+	Append    func(target, outcome string) error
+}
+
+// Hold is swarm.sh hold <slug> <why>: it checks the slug's shape, that slug is a ready story on the
+// board, that its last event (LastEvent) is not reconcile's reopen, which a hold line after
+// it would hide from unblock --startable, and that why is not blank. Then it appends the hold line and
+// gives the line to print. A failed check or write gives an error saying why, and nothing is logged.
+func (c Conductor) Hold(slug, why string) (string, error) {
+	if !ValidSlug(slug) {
+		return "", errors.New("hold: bad slug '" + slug + "': swarm.sh hold <slug> <why>")
+	}
+	item := c.Reader.Board + "/stories/" + slug + ".md"
+	if info, err := c.Reader.Store.Stat(item); err != nil || !info.Mode().IsRegular() {
+		return "", errors.New("hold: " + slug + " is not a ready story on the board")
+	}
+	status, _, err := c.Reader.GetFM(item, statusKey)
+	if err != nil {
+		return "", errors.New("hold: cannot read " + slug + "'s status (" + err.Error() + "); nothing was logged")
+	}
+	if strings.TrimSuffix(string(status), "\n") != readyStatus {
+		return "", errors.New("hold: " + slug + " is not a ready story on the board")
+	}
+	last, err := c.LastEvent(slug)
+	if err != nil {
+		return "", errors.New("hold: cannot read " + c.EventsLog + " (" + err.Error() + "), so whether " + slug +
+			"'s PR was closed unmerged is not known; nothing was logged")
+	}
+	if last == reopened {
+		return "", errors.New("hold: " + slug + "'s PR was closed unmerged; it is the lead's: list it in your report")
+	}
+	if strings.Trim(why, whySpace) == "" {
+		return "", errors.New("hold: say why: swarm.sh hold " + slug + " '<why>'")
+	}
+	if err := c.Append(slug, conductorOpen+why+conductorClose); err != nil {
+		return "", errors.New("hold: could not write " + c.EventsLog + "; nothing was logged")
+	}
+	return "logged: hold " + slug + ": " + why, nil
 }
