@@ -1,7 +1,9 @@
 package release
 
-// check.go is release_check, release_retro and release_moved (bin/lib/merge.sh), rule for rule:
-// merge --release's checks of the version bump, past its file list. Nothing runs it yet.
+// check.go is what bash's release_check, release_retro and release_moved (bin/lib/merge.sh) were,
+// rule for rule: merge --release's checks of the version bump, past its file list. The binary's
+// _reader release-check and release-moved (cmd/swarm/reader_release.go) run it, for bash's two
+// wrappers.
 
 import (
 	"context"
