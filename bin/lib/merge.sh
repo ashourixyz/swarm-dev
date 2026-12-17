@@ -30,12 +30,10 @@ FIX_MAIN_LOG_SECONDS=600  # how long fix_main waits for the failed runs to finis
 FIX_MAIN_REPO=.         # the repo: of a fix-main story fix_main writes outside a merge (main_red_run), . for the project's own
 BASE_HEAD_WAIT=30       # how long reconcile's read of a red base's head commit may take (green_mains)
 ANCESTRY_WAIT=30        # how long fix_main's read of which repo the project's clone is may take (fix_ancestry)
-RELEASE_WAIT=600        # how long merge --release waits for the release's tag, GitHub release, files and RELEASE_BRANCH (SWARM_RELEASE_WAIT)
 RELEASE_BRANCH=prerelease  # the branch release.yml moves to a release's tagged commit last (its REF); stable is never checked, as no workflow moves it
 PLUGIN_UPDATE_WAIT=300  # how long each claude plugin update a release runs may take (within)
 HERDR_LIST_WAIT=30      # how long a release's read of herdr's agent list may take
 UPGRADE_START_WAIT=120  # how long the new version's swarm.sh upgrade may take to start its worker (SWARM_UPGRADE_START_WAIT)
-RELEASE_READ_FLOOR=15   # the least time a release read gets, even past RELEASE_WAIT's deadline
 PARENT_READ_WAIT=30     # how long a release's read of its merge commit's first parent may take (release_parent)
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
@@ -4008,105 +4006,34 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
 
-# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: its
-# tag is on <merge commit>, or on a later commit of <base> (a later push's release run can tag first:
-# release.yml runs one at a time; through a merge queue, on <merge commit> alone, RELEASE_EXACT); its GitHub release is published and lists each file release_files
-# names, by exact name, in state uploaded; and RELEASE_BRANCH is at the tag's commit. Equal, not ahead:
-# a later release run that moved it on means an update would install that later version. It waits up
-# to RELEASE_WAIT seconds for the release workflow, which a green main need not have waited for and
-# which moves RELEASE_BRANCH last. Each read gets the time left, at least RELEASE_READ_FLOOR; a tag's
-# commit is judged once (release_on_base), until the tag moves; a poll reads on only while what it has
-# read holds. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
-#   list <why>                   release_files failed, so it failed at once, with no gh read
+# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: the
+# binary's _reader release-confirmed (cmd/swarm/reader_release_confirm.go, the rules in
+# internal/release's Confirmed) answers, through release_reader. Its tag is on <merge commit>, or on a
+# later commit of <base> (a later push's release run can tag first: release.yml runs one at a time;
+# through a merge queue, on <merge commit> alone, RELEASE_EXACT, passed explicitly); its GitHub release
+# is published and lists each file scripts/build.sh --list names, by exact name, in state uploaded; and
+# RELEASE_BRANCH is at the tag's commit. It waits up to SWARM_RELEASE_WAIT seconds (passed raw, 600 when
+# empty) for the release workflow, polling every SWARM_MERGE_POLL, else MERGE_POLL scaled, as ci_gate
+# gets its poll. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
+#   list <why>                   build.sh --list failed, so it failed at once, with no gh read
 #   files <name>, <name>...      the release lacks these files, or has not uploaded them
 #   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
 #                                on a failed or malformed read
 #   tag                          no tag on the base, or a release that is a draft or cannot be read
 #   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
 #                                tag is on another commit than RELEASE_EXACT: it fails at once
+# A failed line that names none of these (a binary that crashed or is missing) sets tag and goes to
+# stderr, so the plugin is not updated.
 release_confirmed() {
-  local end tag seen="" good="" v files rel ref
-  RELEASE_UNMET=tag
-  if ! files="$(release_files)"; then RELEASE_UNMET="list ${files}"; return 1; fi
-  end=$((SECONDS + ${SWARM_RELEASE_WAIT:-${RELEASE_WAIT}}))
-  while :; do
-    RELEASE_UNMET=tag
-    tag="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/tags/v$3" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || tag=""
-    # Through a merge queue the tag must be on the release's own merge commit: on a later one, a PR
-    # queued with it landed in the same push, and the release holds that PR's code too.
-    if [[ -n "${RELEASE_EXACT:-}" && "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${RELEASE_EXACT}" ]]; then
-      RELEASE_UNMET="other ${tag}"; return 1
-    fi
-    if [[ "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${seen}" ]]; then
-      v="$(release_on_base "$1" "$2" "${tag}" "$4" "${end}")"
-      [[ -z "${v}" ]] || { seen="${tag}"; good="${v}"; }
-    fi
-    if [[ -n "${tag}" && "${tag}" == "${seen}" && "${good}" == yes ]]; then
-      # The draft flag, then each of <files> with no asset of exactly its name in state uploaded.
-      rel="$(within "$(release_left "${end}")" gh api "repos/$1/releases/tags/v$3" 2>/dev/null \
-        | RELEASE_FILES="${files}" json "' '.join([str(d['draft'])] + [n for n in e['RELEASE_FILES'].split() if n not in [a.get('name') for a in d.get('assets') or [] if a.get('state') == 'uploaded']])" 2>/dev/null)" || rel=""
-      if [[ "${rel}" == False ]]; then
-        ref="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/heads/${RELEASE_BRANCH}" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || ref=""
-        [[ "${ref}" =~ ^[0-9a-f]{40}$ && "${ref}" == "${tag}" ]] && return 0
-        if [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then ref="${ref:0:7}"; else ref="a commit gh cannot read"; fi
-        RELEASE_UNMET="branch ${ref} ${tag:0:7}"
-      elif [[ "${rel}" == "False "* ]]; then
-        rel="${rel#False }"; RELEASE_UNMET="files ${rel// /, }"
-      fi
-    fi
-    ((SECONDS < end)) || return 1
-    sleep "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}"
-  done
-}
-
-# release_files — the names of the files each release of this copy holds, space-separated, from
-# `scripts/build.sh --list` under SWARM_HOME, the release contract: each asset line's name (its third
-# field) and the sha256 checksums line's (its second), in --list's order. These are binary_download's
-# rules (bin/lib/binary.sh), kept apart from its download: --list runs, it has exactly one sha256
-# checksums line and at least one asset line, and every name matches BINARY_NAME_RE. Else it prints
-# why, naming build.sh, and fails. It reads no network.
-# shellcheck disable=SC2128,SC2178,SC2179 # names is this function's own string: shellcheck takes it for another function's local array of that name
-release_files() {
-  local build="${SWARM_HOME}/scripts/build.sh" list kind f2 f3 names="" n_asset=0 n_sums=0 bad=""
-  [[ -f "${build}" ]] || { echo "${build} is missing"; return 1; }
-  list="$("${BASH}" "${build}" --list 2>/dev/null)" || { echo "${build} --list failed"; return 1; }
-  while IFS=$'\t' read -r kind f2 f3 _; do
-    case "${kind}" in
-      asset) n_asset=$((n_asset + 1)); names+="${names:+ }${f3}"
-        [[ "${f3}" =~ ${BINARY_NAME_RE} ]] || bad="'${f3}'" ;;   # loose-match: ok BINARY_NAME_RE is a fixed regex
-      checksums) [[ "${f3}" == sha256 ]] || continue
-        n_sums=$((n_sums + 1)); names+="${names:+ }${f2}"
-        [[ "${f2}" =~ ${BINARY_NAME_RE} ]] || bad="'${f2}'" ;;   # loose-match: ok BINARY_NAME_RE is a fixed regex
-    esac
-  done <<< "${list}"
-  if [[ "${n_sums}" -ne 1 ]]; then echo "${build} --list has no one sha256 checksums line"; return 1
-  elif [[ "${n_asset}" -eq 0 ]]; then echo "${build} --list has no asset line"; return 1
-  elif [[ -n "${bad}" ]]; then echo "${build} --list names ${bad}, which is not a plain file name"; return 1
-  fi
-  echo "${names}"
-}
-
-# release_left <end> — the seconds a release read may take: those left before <end>, at least RELEASE_READ_FLOOR.
-release_left() { local l=$(($1 - SECONDS)); echo $((l < RELEASE_READ_FLOOR ? RELEASE_READ_FLOOR : l)); }
-
-# release_on_base <owner/repo> <merge commit> <tag commit> <base> <end> — yes when <tag commit> is <merge
-# commit>, or comes after it (compare: ahead) and is on <base> (compare: behind or identical); no when
-# not; nothing when gh cannot tell.
-release_on_base() {
-  local a
-  [[ "$3" != "$2" ]] || { echo yes; return 0; }
-  a="$(release_compare "$1" "$2" "$3" "$5")"
-  [[ -n "${a}" ]] || return 0
-  [[ "${a}" == ahead ]] || { echo no; return 0; }
-  a="$(release_compare "$1" "$4" "$3" "$5")"
-  [[ -n "${a}" ]] || return 0
-  if [[ "${a}" == behind || "${a}" == identical ]]; then echo yes; else echo no; fi
-}
-
-# release_compare <owner/repo> <from> <to> <end> — GitHub's compare status of <to> against <from>
-# (ahead, behind, identical or diverged), read within release_left; nothing on an error.
-release_compare() {
-  within "$(release_left "$4")" gh api "repos/$1/compare/$2...$3" 2>/dev/null | json "d['status']" 2>/dev/null || true
+  local out last
+  out="$(release_reader --failed-line release-confirmed "$1" "$2" "$3" "$4" "${RELEASE_EXACT:-}" \
+    "${SWARM_RELEASE_WAIT:-}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}")" && return 0
+  last="${out##*$'\n'}"
+  case "${last#failed: }" in
+    tag | list\ * | files\ * | branch\ * | other\ *) RELEASE_UNMET="${last#failed: }" ;;
+    *) RELEASE_UNMET=tag; echo "${last}" >&2 ;;
+  esac
+  return 1
 }
 
 # agent_projects — each swarm project (one with a .claude/swarm/config) where herdr runs an agent,
