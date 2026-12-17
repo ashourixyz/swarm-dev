@@ -159,8 +159,8 @@ func LineReason(cmd, output string) string {
 
 // verdictWords are, per command, the first words of the lines a wait or wait-pr ends on: wait's
 // states (bin/lib/agents.sh's wait_agent, wait_conductor and settle, herdr's words, wait --past's
-// pushed, and the ladder's step-up lines), and wait-pr's green: and red: (bin/lib/merge.sh's
-// wait_pr), with the step-up lines a red head can bring after red:. A line with any other first word is
+// pushed, and the ladder's step-up lines), and wait-pr's green: and red: (internal/waitpr's
+// Loop), with the step-up lines a red head can bring after red:. A line with any other first word is
 // no verdict: wait-pr's head, pending: and retrying lines, the longest-running: line after a step-up,
 // and the output of a command chained after the wait (a tell's, a git sha, a URL).
 var verdictWords = map[string]map[string]bool{

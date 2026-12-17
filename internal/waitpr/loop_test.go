@@ -3,6 +3,7 @@ package waitpr
 import (
 	"bytes"
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -41,6 +42,7 @@ type loopFake struct {
 	scans    []int
 	greens   int
 	reads    []int // the clock, in seconds since the start, at each check read
+	sleepErr error // what each pause gives
 }
 
 func loopNext[T any](list []T, i int) T {
@@ -57,9 +59,10 @@ func (f *loopFake) deps(out *bytes.Buffer) LoopDeps {
 			Append: func(string, string, string, ...string) error { f.greens++; return nil }},
 		Stdout: out, Stderr: out,
 		Now: func() time.Time { return f.now },
-		Sleep: func(_ context.Context, s int) {
+		Sleep: func(_ context.Context, s int) error {
 			f.sleeps = append(f.sleeps, s)
 			f.now = f.now.Add(time.Duration(s) * time.Second)
+			return f.sleepErr
 		},
 		Poll: func(context.Context, int, LoopPollArgs) LoopPoll {
 			f.nPolls++
@@ -397,7 +400,7 @@ func TestLoopStopsWhenItsContextEnds(t *testing.T) {
 	f.start = f.now
 	ctx, stop := context.WithCancel(context.Background())
 	d := f.deps(&bytes.Buffer{})
-	d.Sleep = func(context.Context, int) { stop() } // a TERM during the pause
+	d.Sleep = func(context.Context, int) error { stop(); return errors.New("signal: terminated") } // a TERM during the pause
 	var out bytes.Buffer
 	d.Stdout, d.Stderr = &out, &out
 	loopEq(t, LoopStopped, Loop(ctx, d, a))
@@ -415,4 +418,18 @@ func TestLoopStoppedReadIsNotATimeout(t *testing.T) {
 	d.Checks = func(context.Context, int, LoopChecksArgs) LoopChecks { stop(); return LoopChecks{RC: 142} }
 	loopEq(t, LoopStopped, Loop(ctx, d, loopArgs()))
 	loopEq(t, "head "+loopH+"\n", out.String())
+}
+
+// A pause that could not run ends the wait with 2, naming why, with no read after it, as set -e ended
+// bash's wait on a sleep that failed; one that a stop cut, its sleep killed by the signal, is the stop.
+// If Loop dropped Sleep's error, the wait would read again at once and end green here.
+func TestLoopEndsWhenThePauseFails(t *testing.T) {
+	f := &loopFake{checks: []LoopChecks{loopPending("test (in_progress)"), {RC: 0, Out: loopGreen}},
+		sleepErr: errors.New("exit status 1")}
+	f.now = time.Unix(1_900_000_000, 0)
+	f.start = f.now
+	var out bytes.Buffer
+	loopEq(t, 2, Loop(context.Background(), f.deps(&out), loopArgs()))
+	loopEq(t, 1, f.nChecks, "no read after the failed pause")
+	loopHas(t, out.String(), "swarm: wait-pr: the pause between reads could not run: exit status 1\n")
 }

@@ -112,13 +112,10 @@ event_fields() {
 # as it makes DIE_FILE's; never taken from the environment.
 EV_FIELDS_FILE=""
 
-# wait-pr's exit 1 means a check is red (WAIT_PR_RED), so anything else that stops it, a die (a bad
-# config line) or a set -e stop, exits 2; its temp files (WAIT_PR_TMP, its .expected memo and its .age
-# note) go either way. Once a marker sends wait-pr to the binary, dispatch execs it (EXEC_PORTED), and
-# this trap covers only a die before the exec, such as no binary: the binary's exit code is final.
-WAIT_PR_RED=""; WAIT_PR_TMP=""
+# wait-pr's exit 1 means a check is red, so a die before dispatch execs the binary (EXEC_PORTED), such as
+# a bad config line or no binary, exits 2. The binary's own exit code is final: no trap runs after the exec.
 if [[ "${1:-}" == wait-pr ]]; then
-  trap 'rc=$?; rm -f "${WAIT_PR_TMP}" ${WAIT_PR_TMP:+"${WAIT_PR_TMP}.expected" "${WAIT_PR_TMP}.age"}; [[ ${rc} -eq 0 || -n "${WAIT_PR_RED}" ]] || exit 2' EXIT
+  trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
 fi
 # dropped-lines' exit 1 means base lines were dropped (DROPPED_FOUND), so any other stop, a die or a set
 # -e stop, exits 2; the refs its fetch made (dropped_refs_drop) go either way. A stop before merge.sh is
@@ -696,7 +693,6 @@ dispatch() {
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
     dropped-lines) dropped_lines "$@" ;;
-    wait-pr) wait_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     init)   case "$*" in
               "") init_project ;;

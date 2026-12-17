@@ -1863,8 +1863,9 @@ A rate limit while the budget is not spent is GitHub's secondary, per-minute lim
 It is retried after the retry pause plus up to half again, so waits started together spread out, and the budget is not read again once the one reset wait is spent or the error says `secondary rate limit`.
 The no-check grace moves with the reset wait.
 It polls every 20 seconds (`SWARM_MERGE_POLL`), so run it in the background.
+A TERM, HUP or INT, to its pid or to its process group, ends it at once with exit 143, 129 or 130, and it reads nothing after.
 While every pending check run and workflow run is `queued` (no runner has it yet), it polls less often.
-Each read that finds the same pending checks as the read before, all of them queued, waits twice as long as the last before the next, up to 120 seconds (`WAIT_PR_POLL_MAX`).
+Each read that finds the same pending checks as the read before, all of them queued, waits twice as long as the last before the next, up to 120 seconds (`SWARM_WAIT_PR_POLL_MAX`).
 A check that starts, finishes or appears, a pending commit status, or no check runs at all brings it back to 20 seconds.
 Once a check is read in progress, its red ends the wait within one 20-second poll.
 One that goes from queued to red between two reads is seen at the next read, up to 120 seconds later.

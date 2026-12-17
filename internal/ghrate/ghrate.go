@@ -245,27 +245,38 @@ func (l *Loop) GraphQLDue() bool {
 	return false
 }
 
+// ghrateResetJQ is rate_reset's filter after the budget's key: the reset of a budget with none left,
+// as `<epoch> <UTC time>`, and nothing for one with some left.
+const ghrateResetJQ = ` | select(.remaining == 0) | "\(.reset) \(.reset | todate)"`
+
 // Reset is rate_reset: when the budget key names (KeyREST or KeyGraphQL) is spent, with none left, its
-// reset's epoch and that time in UTC. ok is false, with nothing else, when it has some left, when key
-// names neither (with no read), and when the read fails or is cut: by ctx, or by bound, which is at least
-// ghrateResetFloor. It reads as Read does, under bound in place of Read's 30 s, so a budget Read
-// cannot parse (a limit of 0, a number that is not whole) gives nothing too. `gh api rate_limit` costs neither budget.
+// reset's epoch and that time in UTC, as `gh api rate_limit --jq` gives them. ok is false, with nothing
+// else, when it has some left, when key names neither (with no read), and when the read gives no
+// epoch or is cut: by ctx, or by bound, which is at least ghrateResetFloor. As rate_reset's `|| true`,
+// what gh printed counts whatever its exit. `gh api rate_limit` costs neither budget.
 func Reset(ctx context.Context, host iface.CodeHost, bound time.Duration, key string) (reset int64, at string, ok bool) {
 	if key != KeyREST && key != KeyGraphQL {
 		return 0, "", false
 	}
 	ctx, cancel := context.WithTimeout(ctx, max(bound, ghrateResetFloor))
 	defer cancel()
-	got, err := budgetRead(ctx, host)
+	run := host.Run(ctx, "api", "rate_limit", "--jq", ".resources."+key+ghrateResetJQ)
+	if run.NoStart != nil || run.CutShort {
+		return 0, "", false
+	}
+	// read -r spent at: the first line's first word, and the rest of it.
+	line, _, _ := strings.Cut(string(run.Stdout), "\n")
+	line = strings.Trim(line, " \t")
+	spent, at := line, ""
+	if i := strings.IndexAny(line, " \t"); i >= 0 {
+		spent, at = line[:i], strings.TrimLeft(line[i:], " \t")
+	}
+	if spent == "" || strings.Trim(spent, "0123456789") != "" {
+		return 0, "", false
+	}
+	reset, err := strconv.ParseInt(spent, 10, 64)
 	if err != nil {
 		return 0, "", false
 	}
-	b, why := got.REST, got.RESTWhy
-	if key == KeyGraphQL {
-		b, why = got.GraphQL, got.GraphQLWhy
-	}
-	if why != "" || b.Remaining != 0 {
-		return 0, "", false
-	}
-	return b.Reset, UTC(b.Reset), true
+	return reset, at, true
 }

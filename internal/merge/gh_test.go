@@ -229,3 +229,28 @@ func TestTransientMatchesAsPythonDoes(t *testing.T) {
 		}
 	}
 }
+
+// The wants are what bash's wait_pr took as transient: grep -qiwE "${WAIT_PR_TRANSIENT}", in any case of
+// letters and on any line, where Transient matches in its own case on the whole text. If TransientFold
+// lost its (?i), "Client.Timeout" and "eof" would end a wait that bash retried; if it lost its (?m), an
+// error whose second line starts with the phrase would too.
+func TestTransientFoldMatchesAsGrepDid(t *testing.T) {
+	for s, want := range map[string]bool{
+		"net/http: request canceled (Client.Timeout exceeded while awaiting headers)": true,
+		"unexpected eof":                     true,
+		"API Rate Limit exceeded":            true,
+		"gh: failed\nTimeout\n":              true,
+		"Bad credentials (HTTP 401)":         false,
+		"timeouts":                           false,
+		"HTTP 501: Not Implemented":          false,
+		"read: Connection Reset by peer":     true,
+		"connection resets are not retried?": false,
+	} {
+		if got := TransientFold(s); got != want {
+			t.Errorf("TransientFold(%q) = %v, want %v", s, got, want)
+		}
+	}
+	if Transient("Client.Timeout exceeded") {
+		t.Errorf(`Transient("Client.Timeout exceeded") = true; Transient keeps its case`)
+	}
+}

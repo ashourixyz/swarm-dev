@@ -131,3 +131,35 @@ func TestBoundReturnsInTimeAndOnAStop(t *testing.T) {
 	}
 	boundEnded(t, "stopped", ended)
 }
+
+// A cut call returns only once f has, so a gh run f started has had its kill sent before the wait
+// moves on or exits: here f takes 300 ms past the end of its context to return. One that never returns
+// still lets the call return, boundDrain after the cut. If boundRun returned at the cut, the first
+// check would go red; if it waited for f without a bound, the second would.
+func TestBoundWaitsForTheCutCall(t *testing.T) {
+	const late = 300 * time.Millisecond
+	returned := make(chan struct{})
+	start := time.Now()
+	_, code := boundRun(context.Background(), 0, func(ctx context.Context, _ io.Writer) int {
+		<-ctx.Done()
+		time.Sleep(late)
+		close(returned)
+		return 3
+	})
+	select {
+	case <-returned:
+	default:
+		t.Errorf("the cut call returned %v after it started, before f had", time.Since(start))
+	}
+	if code != BoundCut {
+		t.Errorf("exit %d, want %d", code, BoundCut)
+	}
+	hang := make(chan struct{})
+	defer close(hang)
+	start = time.Now()
+	_, code = boundRun(context.Background(), 0, func(context.Context, io.Writer) int { <-hang; return 3 })
+	boundTook(t, "a call that never returns", time.Since(start), boundFloor+boundDrain)
+	if code != BoundCut {
+		t.Errorf("never returns: exit %d, want %d", code, BoundCut)
+	}
+}

@@ -122,8 +122,9 @@ type LoopDeps struct {
 	Stdout io.Writer // head, pending, green, red, retry and rate lines
 	Stderr io.Writer // the end's `swarm: wait-pr: <why>`
 	Now    func() time.Time
-	// Sleep pauses for seconds, unscaled, ending early when ctx does.
-	Sleep func(ctx context.Context, seconds int)
+	// Sleep pauses for seconds, unscaled, ending early when ctx does. An error is a pause that could not
+	// run, which ends the wait, as set -e ended bash's on a sleep that failed.
+	Sleep func(ctx context.Context, seconds int) error
 	// Poll is the GraphQL pass (pr_poll_graphql pr).
 	Poll func(ctx context.Context, left int, a LoopPollArgs) LoopPoll
 	// Head reads the PR's head, or takes the GraphQL pass's line for it, and judges it.
@@ -204,15 +205,32 @@ func Loop(ctx context.Context, d LoopDeps, a LoopArgs) int {
 		// A pause that reaches the deadline ends the wait there: a read past it could exit 0 late.
 		if pause.secs >= left {
 			if left > 0 {
-				d.Sleep(ctx, left)
+				if code, done := w.nap(ctx, left); done {
+					return code
+				}
 			}
 			if ctx.Err() != nil {
 				return LoopStopped
 			}
 			return w.fail(fmt.Sprintf("timed out after %ds, %s", w.elapsed(), w.what))
 		}
-		d.Sleep(ctx, pause.secs)
+		if code, done := w.nap(ctx, pause.secs); done {
+			return code
+		}
 	}
+}
+
+// nap is the pause of secs: done, with the wait's exit, when ctx ended it (LoopStopped) or it could
+// not run (2).
+func (w *loopWait) nap(ctx context.Context, secs int) (int, bool) {
+	err := w.d.Sleep(ctx, secs)
+	switch {
+	case ctx.Err() != nil:
+		return LoopStopped, true
+	case err != nil:
+		return w.fail("the pause between reads could not run: " + err.Error()), true
+	}
+	return 0, false
 }
 
 // loopPause is the pause after a pass, and whether it grew past a poll (a back-off or the budget).

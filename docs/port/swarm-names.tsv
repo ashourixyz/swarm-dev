@@ -82,7 +82,7 @@ SWARM_OWN	handoff	bin/lib/board.sh bin/lib/lifecycle.sh cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/board.sh bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
-SWARM_POLL_CACHE_AGE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache.go
+SWARM_POLL_CACHE_AGE	handoff	cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
 SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/initproject/testdata/board/record.sh internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
@@ -133,8 +133,8 @@ SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
 SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh internal/waitpr/args.go
-SWARM_WAIT_PR_POLL_MAX	seam	bin/lib/merge.sh internal/waitpr/args.go
-SWARM_WAIT_PR_RETRY	seam	bin/lib/merge.sh internal/waitpr/args.go
+SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
+SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
 SWARM_WAIT_STARTED	seam	bin/lib/agents.sh
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go

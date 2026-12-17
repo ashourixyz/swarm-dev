@@ -20,10 +20,17 @@ const BoundCut = 142
 // boundFloor is within's floor: a call given under a second, a deadline's last fraction, gets a second.
 const boundFloor = time.Second
 
+// boundDrain bounds how long a cut call waits, once its context has ended, for f to return. A gh run
+// returns only once its kill has gone out, so waiting for f leaves no gh it started running on after
+// the call, as within's kill of the whole group does; a f that ignores the end still lets the call
+// return.
+const boundDrain = 2 * time.Second
+
 // boundRun runs f under one context that ends left from now, at least boundFloor, or when parent
-// does, and gives what f wrote and its exit. It returns as that context ends, BoundCut and no output,
-// whether f has returned or not: f writes to a buffer of its own, which is dropped then, as within's
-// kill drops the rest of a command's output. f returning after the context ended is a cut too.
+// does, and gives what f wrote and its exit. Once that context ends it gives BoundCut and no output,
+// as soon as f has returned or boundDrain has passed: f writes to a buffer of its own, which is
+// dropped then, as within's kill drops the rest of a command's output. f returning after the context
+// ended is a cut too.
 func boundRun(parent context.Context, left time.Duration, f func(ctx context.Context, stdout io.Writer) int) (string, int) {
 	ctx, cancel := context.WithTimeout(parent, max(left, boundFloor))
 	defer cancel()
@@ -44,6 +51,12 @@ func boundRun(parent context.Context, left time.Duration, f func(ctx context.Con
 		}
 		return r.out, r.code
 	case <-ctx.Done():
+		drain, stop := context.WithTimeout(context.Background(), boundDrain)
+		defer stop()
+		select {
+		case <-done:
+		case <-drain.Done():
+		}
 		return "", BoundCut
 	}
 }

@@ -41,15 +41,25 @@ const unlistedExit = 4
 // compareFiles is the most files the compare API lists; the PR files API lists 3000 (COMPARE_FILES).
 const compareFiles = 300
 
-// transient matches a gh error worth retrying, as merge.sh's WAIT_PR_TRANSIENT does, against gh's own
+// transientPattern matches a gh error worth retrying, as bash's WAIT_PR_TRANSIENT did, against gh's own
 // words only (TRANSIENT). Python's \b is Unicode-aware and RE2's is ASCII-only, so the edges are
 // spelled out: each phrase starts and ends with a word character, and Python's word characters are
 // letters, digits and the underscore, in any script.
-var transient = regexp.MustCompile(`(?:^|[^\p{L}\p{N}_])(?:rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (?:408|429|50[0234]))(?:[^\p{L}\p{N}_]|$)`)
+const transientPattern = `(?:^|[^\p{L}\p{N}_])(?:rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (?:408|429|50[0234]))(?:[^\p{L}\p{N}_]|$)`
+
+// transient is the pattern as the Python ci_gate's TRANSIENT matched it: in its case, on the whole text.
+var transient = regexp.MustCompile(transientPattern)
+
+// transientFold is the pattern as wait_pr's grep -qiwE matched it: in any case of letters, on each line.
+var transientFold = regexp.MustCompile(`(?im)` + transientPattern)
 
 // Transient reports whether s, gh's own words, is a gh error worth retrying: the transient pattern,
 // unchanged, so wait-pr's loop holds no second copy of it.
 func Transient(s string) bool { return transient.MatchString(s) }
+
+// TransientFold is Transient in any case of letters, each line on its own, as bash's wait_pr matched an
+// error with grep -qiwE: wait-pr's loop retries a "Client.Timeout" as it did.
+func TransientFold(s string) bool { return transientFold.MatchString(s) }
 
 // runID finds an Actions run's id in a check's URL (RUN_ID).
 var runID = regexp.MustCompile(`https://github\.com/[^ ;]+/actions/runs/([0-9]+)`)

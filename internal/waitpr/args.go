@@ -1,6 +1,7 @@
-// Package waitpr holds wait-pr's rules, rule for rule from bin/lib/merge.sh's wait_pr: its arguments
-// and settings (args.go) and its head read (head.go). Nothing runs it yet: the wait-pr-switch story
-// joins it to the loop and makes it the command.
+// Package waitpr holds wait-pr's rules, rule for rule from bash's wait_pr (bin/lib/merge.sh, until
+// wait-pr-switch): its arguments and settings (args.go), its head read (head.go), its check read and
+// GraphQL pass (checks.go, bound.go), its loop (loop.go) and first-green (green.go). The binary's
+// wait-pr entry (cmd/swarm/wait_pr.go) wires them.
 package waitpr
 
 import (
