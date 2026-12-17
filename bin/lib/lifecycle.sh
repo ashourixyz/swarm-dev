@@ -1427,11 +1427,9 @@ restart_took() {
 # agent start, as start_agent, but none in a fresh pane: a shell that does not take the environment
 # dies), report that command to herdr as start_agent does, and tell the builder why.
 restart_resume() {
-  local name argv a resume=() flags=() pane out seq msg try session id
+  local name argv a pane msg session id
   read -r session id <<< "$4"
   name="$(agent_name "$1")"; argv="${RESUME_DIR}/${session}.argv"
-  while IFS= read -r a; do resume+=("${a}"); done < "${argv}"
-  flags=("${resume[@]:6}")
   require_trusted "$3"   # a fresh start's start_agent checks it, for a Claude builder only
   # shellcheck disable=SC2119 # takes no argument here
   require_claude
@@ -1441,22 +1439,8 @@ restart_resume() {
   local -x SWARM_RESUME="${argv}"
   a="$(agent_env_names)"
   clean_env "${pane}" "${name}" "${a}${a:+ }$5"
-  for try in 1 2; do
-    out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout 60000 -- --resume "${id}" ${flags[@]+"${flags[@]}"} 2>&1)" && break
-    if [[ ${try} -eq 2 ]]; then
-      herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-      die "restart: herdr could not reopen ${name}'s session ${id}: ${out}"
-    fi
-    nap 3
-  done
-  # As start_agent: without it a herdr restart would resume the session without its guards, and the
-  # builder has done nothing in this pane yet, so a refusal closes it.
-  seq="$(python3 -I -c 'import time; print(time.time_ns())')" || seq=""
-  if [[ -z "${seq}" ]] || ! out="$(herdr pane report-agent "${pane}" --source swarm --agent claude --state idle --seq "${seq}" \
-      --agent-session-id "${id}" -- "${resume[@]}" 2>&1)"; then
-    herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-    die "restart: herdr did not take ${name}'s resume command, so a herdr restart would drop its guards; its pane is closed: ${out:-could not read the clock (python3)}"
-  fi
+  # Two starts and the report, as start_agent; a refused report closes the pane (internal/resumestart's Restart).
+  binary_run _resume-start restart "${name}" "${pane}" "${id}" 60000 "${argv}" || exit 1
   msg="$(mktemp "${TMPDIR:-/tmp}/swarm-restart.XXXXXX")" || die "restart: ${name}'s session ${id} is open in pane ${pane}, but it could not be told to carry on: tell it (swarm.sh tell $1 resume <file>)"
   printf '%s\n' "swarm.sh restart reopened this session in a new pane: your last one was gone, and with it any background command, subagent or monitor you had running (a wait-pr, a codex-review). You are in the same worktree, ${3}, on story/$1. Check git status and your PR, start again any wait you still need, and carry on where you stopped." > "${msg}"
   restart_run deliver_prompt "${name}" "${msg}" "${pane}"
@@ -6107,16 +6091,12 @@ upgrade_one() {
   [[ -z "${fresh}" ]] || { upgrade_fresh "${name}" "${pane}" "${fresh}" "${a}" "$4"; return; }
   local -x SWARM_RESUME="${RESUME_DIR}/${key}.argv"
   PATH="${a}" clean_env "${pane}" "${name}" "${names}" keep   # the agent's PATH; herdr below still runs from the lead's
-  out="$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "$(upgrade_start_ms)" -- --resume "${session}" ${flags[@]+"${flags[@]}"} 2>&1)" \
-    || die "${name}: herdr could not start it again (${out})"
+  # The start, then its report as start_agent's, so a herdr restart before the agent's first hook report
+  # resumes it with its flags; the hooks report the same command on every prompt, so a refused report
+  # only warns (internal/resumestart's Upgrade).
+  binary_run _resume-start upgrade "${name}" "${pane}" "${session}" "$(upgrade_start_ms)" "${RESUME_DIR}/${key}.argv" || exit 1
   trap - EXIT
   [[ -z "${UPGRADE_DIR}" ]] || rm -f "${UPGRADE_DIR}/hint-${name}"
-  # As start_agent does, so a herdr restart before the agent's first hook report resumes it with its
-  # flags; the hooks report the same command on every prompt, so a refusal here only warns.
-  rc="$(python3 -I -c 'import time; print(time.time_ns())')" || rc=""
-  [[ -n "${rc}" ]] && herdr pane report-agent "${pane}" --source swarm --agent claude --state idle --seq "${rc}" \
-      --agent-session-id "${session}" -- "${resume[@]}" >/dev/null 2>&1 \
-    || echo "swarm: ${name}: herdr did not take its resume command; its next prompt's hook reports it" >&2
 }
 
 # upgrade_fresh <name> <pane> <slug> <path> <version> — upgrade_one's end for a builder with no
