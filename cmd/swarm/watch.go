@@ -158,9 +158,6 @@ func watchRun(c *call, catch statusCatch, exit func(int)) int {
 		}
 	}
 	w.share = watchShare(watchPoll(c))
-	// watch_prs' touch: watch-seen is there from the first poll on.
-	_ = c.store.MkdirAll(c.frame.project + watchStateDir)
-	_ = c.store.CreateExclusive(c.frame.project+watchSeen, nil)
 	return w.run(ctx)
 }
 

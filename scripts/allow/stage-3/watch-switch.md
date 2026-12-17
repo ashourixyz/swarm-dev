@@ -6,9 +6,10 @@ kind: stage
 # watch runs in Go
 
 watch-switch moves swarm.sh watch to the binary's watch entry (cmd/swarm/watch.go), which runs internal/watch's poll loop, and deletes watch_prs and conductor_watch.
-Two things change.
+Three things change.
 
 - The GraphQL list read passes no -q filter: internal/watch's reads.go decodes the reply itself, so gh's jq no longer shapes it into rows.
+- The watch no longer touches watch-seen as it starts: internal/watch's loop reads a missing file as empty, and its first record makes it. A watch that records nothing (the waiting fixtures that find no agent waiting) leaves no empty file.
 - An INT to swarm.sh's pid alone during the nap now ends the watch with 130, as the TERM and HUP already did, writing nothing more: the entry catches TERM, HUP and INT alike (signals.go's signalsReportCatch). bash finished the nap, polled once more and exited 0 there.
 
 The body fixtures (tests/diff_fixtures_watch_body.sh) run the binary straight on a tree with watch's marker, and swarm.sh's bash watch on a tree with none, so their hunks are the plain fixtures' GraphQL hunks.
@@ -278,4 +279,16 @@ The body fixtures (tests/diff_fixtures_watch_body.sh) run the binary straight on
 ```diff
 -gh api graphql -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequests\(states:\ OPEN\,\ first:\ 100\,\ orderBy:\ \{field:\ UPDATED_AT\,\ direction:\ DESC\}\)\ \{\ totalCount\ nodes\ \{\ number\ headRefOid\ headRefName\ updatedAt\ mergeable\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ status\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f o=o -f r=svc -q .data.rateLimit\ as\ \$l\ \|\ \"\\\(\$l.remaining\)\ \\\(\$l.limit\)\ \\\(\$l.resetAt\ \|\ fromdateiso8601\)\"\,\ \(.data.repository.pullRequests\ \|\ if\ .totalCount\ \>\ \(.nodes\ \|\ length\)\ then\ error\(\"\\\(.totalCount\)\ open\ PRs\,\ past\ one\ page\"\)\ else\ .nodes\[\]\ end\ \|\ select\(.headRefName\ \|\ startswith\(\"story/\"\)\)\ \|\ .headRefOid\ as\ \$h\ \|\ \(.commits.nodes\[-1\].commit\ //\ \{\}\)\ as\ \$c\ \|\ \(\$c.statusCheckRollup.contexts\ //\ \{totalCount:\ 0\,\ nodes:\ \[\]\}\)\ as\ \$x\ \|\ \[.number\,\ \$h\,\ .headRefName\,\ \(.updatedAt\ \|\ fromdateiso8601\)\,\ .mergeable\]\ +\ \(if\ \$c.oid\ ==\ \$h\ and\ \$x.totalCount\ \<=\ \(\$x.nodes\ \|\ length\)\ then\ \[\$x.nodes\[\]\ \|\ select\(.__typename\ ==\ \"CheckRun\"\)\]\ \|\ \[length\,\ \(\[.\[\]\ \|\ select\(.status\ \!=\ \"COMPLETED\"\)\]\ \|\ length\)\]\ else\ \[\"-\"\,\ \"-\"\]\ end\)\ \|\ map\(tostring\)\ \|\ join\(\"\ \"\)\)
 +gh api graphql -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequests\(states:\ OPEN\,\ first:\ 100\,\ orderBy:\ \{field:\ UPDATED_AT\,\ direction:\ DESC\}\)\ \{\ totalCount\ nodes\ \{\ number\ headRefOid\ headRefName\ updatedAt\ mergeable\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ status\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f o=o -f r=svc
+```
+
+## watch_waiting_other_project files
+
+```diff
+-written <root>/proj/.swarm/state/watch-seen
+```
+
+## watch_waiting_list_failed files
+
+```diff
+-written <root>/proj/.swarm/state/watch-seen
 ```
