@@ -33,9 +33,9 @@ const sessionForPaneList = `{"result":{"agents":[{"pane_id":"w:1","agent_session
 	`{"pane_id":"w:2"},{"pane_id":"w:3","agent_session":{"value":null}}]}}`
 
 // If the entry printed anything for a pane with no session, a failed herdr or a list it cannot read,
-// or exited non-zero for one, require_claude would check a session that is not there, or a caller
-// under set -e would stop. If it read herdr without its bound, a hung herdr would hang every agent
-// start. Each row goes red then.
+// or exited non-zero for one, a caller would read a session that is not there, or a caller under
+// set -e would stop. If it read herdr without its bound, a hung herdr would hang that caller (upgrade's
+// resume, flow's lead row). Each row goes red then.
 func TestSessionForPanePrintsTheSession(t *testing.T) {
 	failed := errors.New("exit status 1")
 	for _, tc := range []struct {

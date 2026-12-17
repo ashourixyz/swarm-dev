@@ -48,6 +48,10 @@
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
 # as they are. A die before the exec still runs that trap: wait-pr with no binary exits 2.
+# The exec'd run's name: with wait added to a copy's EXEC_PORTED, wait, wait-pr and watch run a Go
+# stand-in whose ps line reads `swarm.sh <command> <arg>`, and _resend-busy over that ps list finds the
+# exec'd swarm.sh wait naming its agent and none for another. A binary run as swarm.sh, with no swarm.sh on
+# PATH, still starts _report-read's detached copy of itself (bridgeDetached) and prints its read.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -530,6 +534,92 @@ sw "${T}" "SWARMDEV_BIN=${ROOT}/none" -- wait-pr
 check "exec in place: wait-pr with a missing SWARMDEV_BIN exits 2, not 1, on binary_find's line" \
   "2|swarm: binary: SWARMDEV_BIN names '${ROOT}/none', which is not a file" "${rc}|${err}"
 rm -f "${T}/bin/ported/wait-pr"
+
+# The exec'd run's name in ps: binary_exec gives the binary argv[0] swarm.sh, so ps reads
+# `swarm.sh <command> [args]` as the readers that find a running swarm.sh command expect. A script
+# stand-in loses argv[0] to the kernel's #! handling, so this one is a Go program: for wait, wait-pr and
+# watch it writes its pid and waits for a TERM (exit 72); any other entry goes on to make test's binary.
+# A copy of the tree whose EXEC_PORTED adds wait (as lw-switch will) runs all three with markers.
+NAME_SRC="${ROOT}/standin/main.go"; NAME_BIN="${ROOT}/wrap/standin"; mkdir -p "${ROOT}/standin"
+cat > "${NAME_SRC}" <<'EOF'
+package main
+
+import (
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+)
+
+var real, pidFile string
+
+func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "wait" || os.Args[1] == "wait-pr" || os.Args[1] == "watch") {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, syscall.SIGTERM)
+		if os.WriteFile(pidFile+".tmp", []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600) != nil || os.Rename(pidFile+".tmp", pidFile) != nil {
+			os.Exit(9)
+		}
+		select {
+		case <-sig:
+			os.Exit(72)
+		case <-time.After(60 * time.Second):
+			os.Exit(9)
+		}
+	}
+	if err := syscall.Exec(real, append([]string{real}, os.Args[1:]...), os.Environ()); err != nil {
+		os.Exit(8)
+	}
+}
+EOF
+# A stand-in that does not build, or a copy whose EXEC_PORTED lacks wait, turns the cases below red.
+(cd "${ROOT}/standin" || exit 1 && go build -ldflags "-X main.real=${REAL_BIN} -X main.pidFile=${EXEC_PID}" -o "${NAME_BIN}" main.go) \
+  || echo "exec name: the Go stand-in did not build"
+T3="${ROOT}/tree-wait"; cp -R "${T}" "${T3}"
+perl -pi -e 's/^EXEC_PORTED="/EXEC_PORTED="wait /' "${T3}/bin/swarm.sh"
+: > "${T3}/bin/ported/wait"; : > "${T3}/bin/ported/wait-pr"; : > "${T3}/bin/ported/watch"
+# name_start <command> <arg> — exec_start's form for the copy and the Go stand-in. Sets epid and spid.
+name_start() {
+  rm -f "${EXEC_PID}"
+  (cd "${P}" || exit 1
+   in_new_group env -u HERDR_ENV -u SWARM_PROJECT PATH="${STUBS}:${PATH}" SWARMDEV_BIN="${NAME_BIN}" \
+     "${BASH}" "${T3}/bin/swarm.sh" "$1" "$2" > "${ROOT}/out" 2> "${ROOT}/err") < /dev/null &
+  epid=$!
+  group_record "${epid}" "${ROOT}/groups"
+  for _ in $(seq 1 100); do [[ ! -s "${EXEC_PID}" ]] || break; sleep 0.1; done
+  spid="$(cat "${EXEC_PID}" 2>/dev/null || echo none)"
+}
+for c in wait wait-pr watch; do
+  name_start "${c}" exec-agent
+  check "exec name: ${c}'s Go stand-in runs in swarm.sh's own process" "${epid}" "${spid}"
+  check "exec name: ps shows the exec'd ${c} as swarm.sh ${c} and its argument" "swarm.sh ${c} exec-agent" \
+    "$(ps -p "${epid}" -ww -o command= 2>/dev/null | sed 's/ *$//' || true)"
+  if [[ "${c}" == wait ]]; then
+    # resend_busy's entry, over the poll's ps list (poll_ps' columns), with wait among its asks: the exec'd
+    # swarm.sh wait names exec-agent, and no other agent.
+    ps -A -ww -o command= > "${ROOT}/stdin" 2>/dev/null || true
+    sw "${T}" -- _resend-busy wait exec-agent
+    check "exec name: _resend-busy finds the exec'd swarm.sh wait exec-agent" "0|" "${rc}|${err}"
+    sw "${T}" -- _resend-busy wait other-agent
+    check "exec name: _resend-busy finds no swarm.sh wait for other-agent" "1|" "${rc}|${err}"
+    : > "${ROOT}/stdin"
+  fi
+  kill -TERM "${epid}" 2>/dev/null || true
+  exec_end
+  check "exec name: a TERM to ${c}'s swarm.sh gives the Go stand-in's 72" 72 "${rc}"
+done
+# The binary started as swarm.sh still finds itself for its detached form: _report-read runs its reads in
+# a copy of the binary (bridge.go's bridgeDetached), which must start from the binary's own file, not
+# argv[0], as no swarm.sh is on this PATH. The read's gh is a stub that prints a repo.
+GH2="${ROOT}/gh2"; mkdir -p "${GH2}" "${ROOT}/rr"
+printf '#!/bin/sh\necho o/r1\n' > "${GH2}/gh"; chmod +x "${GH2}/gh"
+rc=0
+# shellcheck disable=SC2016 # the $0 and $@ are bash -c's own
+out="$(cd "${ROOT}" || exit 1 && PATH="${GH2}:/usr/bin:/bin" "${BASH}" -c 'exec -a swarm.sh "$0" "$@"' \
+  "${REAL_BIN}" _report-read "${ROOT}/rr" 20 -- gh repo view https://github.com/o/r1 2> "${ROOT}/err")" || rc=$?
+check "exec name: a binary run as swarm.sh starts its detached _report-read copy and prints its read" \
+  "0|o/r1|" "${rc}|${out}|$(cat "${ROOT}/err")"
 
 # Every run above had only the stubs for gh and go.
 for s in gh go; do

@@ -20,8 +20,9 @@ func TestAgentsFailsOnFailedHerdr(t *testing.T) {
 	}
 }
 
-// If Agents ran herdr without its bound, a hung herdr would hang session_for_pane, and with it every
-// agent start (require_claude) and upgrade's resume.
+// If Agents ran herdr without its bound, a hung herdr would hang session_for_pane and upgrade's
+// resume, and _require-claude's read of the caller's session (internal/startcheck), and with it every
+// agent start.
 func TestAgentsFailsPastBound(t *testing.T) {
 	stub(t, "herdr", "exec sleep "+sleepSecs)
 	timed(t, "Agents", func() {

@@ -3,7 +3,8 @@
 # own opens, `<repo> #<n> <branch> opened`, except a lead story's, a fix-main story's or one whose head
 # a review agent has reviewed or started on; the lead's bare watch never says it. gh is a stub on PATH
 # answering from prlist.json; every check run is still running, so a watch with nothing to say polls on.
-# It also drives the bridge arms the Go runs for rules other epics own: _ladder-step, _story-env, _review-on-head.
+# It also drives the bridge arms the Go runs for rules other epics own (_ladder-step, _review-on-head), and
+# _story-env, which the Go's review scan runs through swarm.sh and the binary now answers.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -276,8 +277,9 @@ check "watch --epic warns of a code story's repo with no clone, naming it, and w
   "$(watch_for --epic brd)|$(svc_lists)"
 rm -f "${p}/docs/stories/bc.md" "${p}/docs/stories/bn.md" "${p}/docs/epics/brd.md"
 
-# The bridge arms the Go runs for rules other epics own (_ladder-step, _story-env, _review-on-head): each
-# exits as its function returns and prints what it prints, and none is logged. They run in a project of
+# The bridge arms the Go runs for rules other epics own (_ladder-step, _review-on-head), and _story-env,
+# which the binary answers (cmd/swarm/story_env.go): each exits as its function or entry returns and prints
+# what it prints, and none is logged. They run in a project of
 # their own, q, outside herdr: story s1's build started on sonnet.
 q="${ROOT}/arms"
 mkdir -p "${q}/.claude/swarm" "${q}/docs/stories" "${q}/.swarm/reviews"

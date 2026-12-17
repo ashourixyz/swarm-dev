@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
+	"github.com/redscaresu/swarm-dev/internal/startcheck"
 )
 
 // Platform is the package manager the install lines are written for.
@@ -34,11 +35,11 @@ func PlatformOf(brew, apt bool) Platform {
 	return Other
 }
 
-// The versions swarm-dev needs. MinHerdr is bin/lib/agents.sh's MIN_HERDR, the oldest herdr that keeps
-// the resume command an agent reports. MinPython is the oldest Python bin/lib's helpers run on: they
+// The versions swarm-dev needs. MinHerdr is internal/startcheck's, the oldest herdr that keeps the
+// resume command an agent reports. MinPython is the oldest Python bin/lib's helpers run on: they
 // use str.removeprefix, which came in 3.9.
 const (
-	MinHerdr  = "0.9.2"
+	MinHerdr  = startcheck.MinHerdr
 	MinPython = "3.9"
 )
 

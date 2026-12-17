@@ -12,6 +12,7 @@ The fixture is `config_show`.
 
 The story also adds `group:` to the epic format and `loop:` to the story format in `templates/docs/`.
 init copies those READMEs into each new project's board, so the three init fixtures write the new lines.
+The six init fixtures in `tests/diff_fixtures_init.sh`, which a later PR adds, write them in each board they make, so each gets the same two hunks.
 
 ## config_show stdout
 
@@ -244,6 +245,215 @@ init copies those READMEs into each new project's board, so the three init fixtu
 ```
 
 ## merge_rule_init_none file:<root>/proj/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_auto_mode file:<root>/am/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_auto_mode file:<root>/am/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_board_dirs file:<root>/b-board/board/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_board_dirs file:<root>/b-board/board/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_board_dirs file:<root>/b-dot/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_board_dirs file:<root>/b-dot/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_board_dirs file:<root>/b-link/real/board/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_board_dirs file:<root>/b-link/real/board/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_board_dirs file:<root>/b-out-board/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_board_dirs file:<root>/b-out-board/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_existing file:<root>/e-husky/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_existing file:<root>/e-husky/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_existing file:<root>/e-other/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_existing file:<root>/e-other/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_existing file:<root>/e-ours-nogate/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_existing file:<root>/e-ours-nogate/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_existing file:<root>/e-ours/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_existing file:<root>/e-ours/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_fresh file:<root>/fresh/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_fresh file:<root>/fresh/docs/stories/README.md
+
+```diff
+ In any other repo it counts for nothing, and `fix: true` wins when a story has both.
+ New behaviour never carries it.
++
++`loop: true`, beside `fix: true`, marks a fix to the swarm's own loop: the conductor, the review agent, the guard or the `wait` commands.
++`swarm.sh next` names a patch at once for such a fix, where other fixes wait until `patch_batch` of them have merged (swarm-dev `docs/reference-merging.md` § Releases).
++`merge --release` does not read it.
++Leave the field off every other story.
+```
+
+## init_settings_home file:<root>/sh/docs/epics/README.md
+
+```diff
+ stage: v<x.y.0>           # only on an epic in a staged HLD's Rollout: the release that ships it
++group: <n>                # only on a port epic: its port group, a whole number from 1; a patch waits while its group has an epic on the board
+```
+
+## init_settings_home file:<root>/sh/docs/stories/README.md
 
 ```diff
  In any other repo it counts for nothing, and `fix: true` wins when a story has both.
