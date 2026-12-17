@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_release_check.sh — tests/diff_run.sh's fixtures for merge --release's checks that no
-# other fixture covers: release_check's base and plugin.json compare, release_tag's read of origin's
+# other fixture covers: release_check's base and plugin.json compare, its read of origin's
 # tag, and release_moved's second check when origin/<base> moves before the merge. Each is the same
 # swarm.sh merge --release <url> on both trees, on diff_fixtures_release_gates.sh's project
 # (diff_gate_release_project, diff_gate_main, diff_gate_release), which this file edits none of. A
@@ -49,7 +49,7 @@ fx_release_check_nan() {
   diff_check_minor '{"name":"x","version":"1.2.0","hooks":{},"n":NaN}' '{"name":"x","version":"1.3.0","hooks":{},"n":NaN}'
 }
 
-# --- release_tag, through a patch's retro gate
+# --- The read of origin's tag, through a patch's retro gate
 
 # diff_check_patch — the patch release PR (1.2.0 to 1.2.1) with no change on main since the tag and
 # no merged PR, its head's one check red.
@@ -67,7 +67,7 @@ fx_release_tag_off_base() {
   git -C "${P}" push -q -f origin "${c}:refs/tags/v1.2.0"
 }
 # origin's v1.2.0 is an annotated tag the project has never fetched, and its fetches take no tags
-# (remote.origin.tagOpt), so release_base's fetch of main leaves the tag object behind: it passes,
+# (remote.origin.tagOpt), so the check's fetch of main leaves the tag object behind: it passes,
 # read by its peeled commit, which the project has, where the tag object's own SHA is one it cannot read.
 fx_release_tag_annotated() {
   diff_check_patch

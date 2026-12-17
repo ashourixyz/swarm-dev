@@ -28,7 +28,7 @@ diff_docs_body() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))'
 # diff_docs_line <body> — diff_docs_minor on bin/x, with <body> as the PR's body.
 diff_docs_line() { diff_docs_minor bin/x; diff_docs_body "$1"; }
 
-# --- release_docs
+# --- The release check's docs gate
 
 # bin/x and cmd/x/main.go changed in a foreign repo, with no doc and no Docs: none line: refused, naming
 # bin/x alone, as the Go tree is code only in the plugin's own repo.
@@ -56,7 +56,7 @@ fx_release_docs_no_repo() {
   FX_ENV+=("SWARMDEV_BIN=$(reader_plugin_bin)")
   FX_CMD=(bash "${home}/bin/swarm.sh" merge --release https://github.com/o/r/pull/7)
 }
-# A minor, whose retro gate reads no tag, with origin's v1.2.0 gone and no Docs: none line: release_docs
+# A minor, whose retro gate reads no tag, with origin's v1.2.0 gone and no Docs: none line: the docs gate
 # reads the tag itself, and its refusal carries the Docs: none hint.
 fx_release_docs_no_tag() { diff_docs_minor bin/x; git -C "${ROOT}/origin.git" tag -d v1.2.0 > /dev/null; }
 # The same with a Docs: none line: the line passes first, so no tag is read and the gate passes.
