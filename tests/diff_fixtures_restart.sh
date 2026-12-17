@@ -9,7 +9,7 @@
 # herdr, gh and claude stubs. The claude stub is written here, not copied from tests/claude_stub.sh,
 # since diff_run_test.sh runs fixtures in trees that hold few other test files. A python3 on PATH
 # before the real one answers a new session's uuid4 with a fixed id, which differs on each run, and
-# runs the real python3 for every other call; SWARM_SESSION_PIN gives the binary's start that id. diff_run.sh sources this file, and every other
+# runs the real python3 for every other call; SWARM_SESSION_PIN gives the binary's _agent-args that id. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 

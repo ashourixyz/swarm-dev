@@ -8,12 +8,15 @@
 # resume or bare tell (matched through agent_name, so a long slug's counts), or a start of the name (a
 # story, an agent, or a conduct or review-agent whose name cuts to it), but not after a note, a failed
 # tell or a stalled, sign-blocked or sign-clear incident; a wait --stall on a builder whose name is cut
-# at 32 characters logs its stalled incident with its story's whole slug. Then, with bin/lib sourced and
-# its helpers stubbed, stall_reads' cases; a close that ends a stuck builder's build with no open or
+# at 32 characters logs its stalled incident with its story's whole slug. Then stall_reads' cases, read off
+# the escalate line of a swarm.sh step-up <slug> stalled run by hand on stall_scene's builder with
+# escalate_ladder set. Then, with bin/lib sourced and its helpers stubbed, a close that ends a stuck builder's build with no open or
 # merged PR one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
 # impossible close or a build with an open PR. The close's and the login's lines carry the builder's
 # slug= and role= (agent_fields, whose cases come next: a review agent, a conductor, a retired -done2
-# name, a name with no agents.tsv line and one cut at 32 characters). Then flow's incidents section over
+# name, a name with no agents.tsv line and one cut at 32 characters). With escalate_ladder set, a wait --stall that
+# steps a stalled builder up for real prints step-up's lines, then the longest-running line with its PID
+# warning, and one while another step-up holds the story's lock prints the busy line, then that line as read. Then flow's incidents section over
 # a fixture events.tsv holding six kinds on two days prints the per-day count of each. Over the same
 # fixture, with intervene lines of two causes and stalled incidents added, it counts per kind and cause,
 # lists each stalled incident's bg, test and sign (- when not measured) and counts the false stalls.
@@ -258,23 +261,97 @@ SWARM_WAIT_STARTED=$(($(date +%s) - 2400)) SWARM_STALL_POLL_MS=200 wait_on --sta
 check "a stalled incident on a builder's name cut at 32 characters carries its story's whole slug, from the board" \
   "$(incident_fields "${P}/.swarm/events.tsv" role slug)" "stalled role=code slug=story-with-a-name-longer-than-32-chars"
 
-# reads <on> — stall_reads for builder a in pane w:1, in a fresh subshell with agents.sh sourced: of
-# bg_running, test_running and sign_held, the one named <on> is stubbed true (when called with the
-# agent's own arguments) and the others false.
-reads() (
-  PROJECT_DIR="${ROOT}/p-reads"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  lib_frame
-  on="$1"
-  stall_py() { [[ "$1" != story ]] || echo a; }
-  story_work_time() { :; }
-  session_mtime() { :; }
-  bg_running() { [[ "${on}" == bg && "$1 $2" == "a 30" ]]; }
-  test_running() { [[ "${on}" == test && "$1" == w:1 ]]; }
-  sign_held() { [[ "${on}" == sign && "$1 $2" == "a a" ]]; }
-  stall_reads a w:1
-)
+# --- stall_reads and the ladder, driven from outside: swarm.sh step-up and wait --stall on stall_scene's
+# builder a (tests/diff_fixtures_stall_scene.sh), 46 minutes quiet, its build on sonnet, with
+# escalate_ladder = sonnet,opus, so the step-up runs for real over stubs and logs its escalate line.
+# shellcheck source=tests/diff_fixtures_stall_scene.sh
+source "${REPO}/tests/diff_fixtures_stall_scene.sh"
+# shellcheck source=tests/diff_fixtures_sign.sh
+source "${REPO}/tests/diff_fixtures_sign.sh"
+SU="$(cd "${ROOT}" && pwd -P)/su" SU_PS="${ROOT}/su-ps"
+# herdr for su_scene: a w:7 until its pane or tab closes, then each started agent in w:8; process-info
+# prints pi when it exists; agent wait returns done at once.
+printf '#!/bin/sh\nH="%s"\n' "${SU}" > "${ROOT}/su-herdr"
+cat >> "${ROOT}/su-herdr" <<'STUB'
+case "$1 $2" in
+  "--version ") echo "herdr 0.9.5" ;;
+  "tab create") echo '{"result":{"root_pane":{"pane_id":"w:8"}}}' ;;
+  "pane split") echo '{"result":{"pane":{"pane_id":"w:8"}}}' ;;
+  "tab list") echo '{"result":{"tabs":[]}}' ;;
+  "tab close") : > "$H/agents" ;;
+  "pane close") grep -v " $3\$" "$H/agents" > "$H/agents.x"; mv "$H/agents.x" "$H/agents" ;;
+  "agent start") echo "$3 w:8" >> "$H/agents" ;;
+  "agent prompt") echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
+  "agent list") awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
+      { printf "%s{\"name\":\"%s\",\"agent_status\":\"working\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2 }
+      END { print "]}}" }' "$H/agents" ;;
+  "pane list") echo '{"result":{"panes":[{"pane_id":"w:7"}]}}' ;;
+  "pane process-info") [ -e "$H/pi" ] && cat "$H/pi" ;;
+  "agent read") echo 'Running.' ;;
+  "agent wait") echo '{"result":{"agent":{"agent_status":"done"}}}' ;;
+esac
+exit 0
+STUB
+# ps for the ladder: pane w:7's shell (100) runs claude, whose Bash tool shell has run sleep for 45 minutes.
+mkdir -p "${SU_PS}"
+cat > "${SU_PS}/ps" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *comm=*) printf '%s\n' '100 zsh' '200 claude' '300 zsh' '400 sleep' ;;
+  *) printf '%s\n' '100 1 50:00 -zsh' '200 100 50:00 claude' '300 200 45:00 /bin/zsh -c source /h/shell-snapshots/s.sh && eval sleep' \
+       '400 300 45:00 sleep 9999' ;;
+esac
+EOF
+chmod +x "${SU_PS}/ps"
+# su_scene — a fresh stall_scene builder a under SU, on sonnet with escalate_ladder = sonnet,opus: a bare
+# origin whose main is the project's commit, its worktree trusted, su-herdr as herdr, a gh listing no PR,
+# a claude that knows its version, and the signer stubs (sg_stubs) under SG, set to nothing.
+su_scene() {
+  local g
+  rm -rf "${SU}"
+  stall_scene "${SU}" a 46
+  g=("${GIT[@]}" -C "${SCENE_PROJ}")
+  printf '2026-10-22\tcode\ta\tclaude\tsonnet\thigh\tsess-a\n' > "${SCENE_PROJ}/.swarm/agents.tsv"
+  mkdir -p "${SCENE_PROJ}/.claude/swarm" "${SU}/cc"; echo "escalate_ladder = sonnet,opus" > "${SCENE_PROJ}/.claude/swarm/config"
+  "${GIT[@]}" init -q --bare "${SU}/origin.git"
+  "${g[@]}" add -A; "${g[@]}" commit -qm init; "${g[@]}" remote add origin "${SU}/origin.git"; "${g[@]}" push -q origin HEAD:main
+  printf '{"projects": {"%s": {"hasTrustDialogAccepted": true}}}' "${SCENE_WT}" > "${SU}/cc/.claude.json"
+  cp "${ROOT}/su-herdr" "${SCENE_BIN}/herdr"; echo "a w:7" > "${SU}/agents"
+  # shellcheck disable=SC2016 # the stubs expand them when they run
+  printf '#!/bin/sh\ncase "$1 $2" in "pr list") echo "[]" ;; *) exit 1 ;; esac\n' > "${SCENE_BIN}/gh"
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\ncase "$*" in "--version") echo "2.1.300 (Claude Code)" ;; "agents --json") cat "${CLAUDE_STUB_AGENTS}" ;; *) exit 1 ;; esac\n' > "${SCENE_BIN}/claude"
+  chmod +x "${SCENE_BIN}/gh"
+  SG="${SU}/sign"; sg_stubs
+}
+# su_pi — herdr's process info for w:7: its shell is pid 100.
+su_pi() { echo '{"result":{"process_info":{"pane_id":"w:7","shell_pid":100}}}' > "${SU}/pi"; }
+# su_run <ps dir|-> <args...> — swarm.sh <args> in su_scene's project, with <ps dir>'s ps first on PATH.
+su_run() {
+  local pre=""
+  [[ "$1" == - ]] || pre="$1:"
+  shift
+  (cd "${SCENE_PROJ}" && env -u HERDR_SOCKET_PATH "${SCENE_ENV[@]}" CLAUDE_CONFIG_DIR="${SU}/cc" \
+    PATH="${pre}${SG}/bin:${SCENE_BIN}:${PATH}" bash "${REPO}/bin/swarm.sh" "$@")
+}
+# reads <on> — swarm.sh step-up a stalled, run by hand, on su_scene's builder with <on> going (bg: a
+# background task launched an hour ago, still live; test: make test under its pane's shell; sign: its
+# uncommitted work.txt, which its signer cannot sign, as gpgsign is on and the subkey's passphrase is not
+# cached; none: nothing), then the bg, test and sign its escalate line carries, as stall_reads read them.
+reads() {
+  local ps=- ago
+  su_scene
+  case "$1" in
+    bg) ago=$(($(date +%s) - 3600))
+      printf '{"type":"user","timestamp":"%s","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":"Command running in background with ID: b2"}]},"toolUseResult":{"backgroundTaskId":"b2"}}\n' \
+        "$(TZ=UTC date -r "${ago}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || TZ=UTC date -d "@${ago}" +%Y-%m-%dT%H:%M:%SZ)" >> "${SCENE_LOG}" ;;
+    test) su_pi; ps="${PS_BIN}" ;;
+    sign) git -C "${SCENE_WT}" config commit.gpgsign true; git -C "${SCENE_WT}" config user.name Builder
+      git -C "${SCENE_WT}" config user.email builder@example.test; sg_gpg stub - P ;;
+  esac
+  su_run "${ps}" step-up a stalled >/dev/null 2>&1 || true
+  { awk -F'\t' '$2 == "escalate" { print $5 }' "${SCENE_PROJ}/.swarm/events.tsv" | grep -oE '(bg|test|sign)=[01]' | paste -sd' ' -; } || true
+}
 check "stall_reads with a background task running reads bg=1 only" "$(reads bg)" "bg=1 test=0 sign=0"
 check "stall_reads with a test suite running reads test=1 only" "$(reads test)" "bg=0 test=1 sign=0"
 check "stall_reads with work its signer cannot sign reads sign=1 only" "$(reads sign)" "bg=0 test=0 sign=1"
@@ -320,26 +397,20 @@ check "a conductor of an epic whose slug starts backlog- gives that slug" "$(fie
 check "a builder whose slug starts review- keeps it whole" "$(fields_for review-event-fields)" "slug=review-event-fields role=code"
 check "a slug the call site has wins, and target - is no agent" "$(fields_for critic-e1 x)|$(fields_for - e)" "slug=x role=critic|slug=e"
 
-# With escalate_ladder set, a stall stepped up prints step-up's line, then the longest-running one.
-ladder() (
-  PROJECT_DIR="${ROOT}/p-ladder"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2
-  mkdir -p "${PROJECT_DIR}"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  lib_frame
-  own_target() { echo w:1; }
-  stall_py() { echo a; }
-  settle() { echo "stalled: working 40 min with no commit"; }
-  longest_child() { echo "longest-running: pid 400, 45 min: sleep"; }
-  ladder_step() { echo "stepped up: a: sonnet -> opus"; return "${LADDER_RC}"; }
-  LADDER_RC="$1" wait_agent a 1000 --stall 2>/dev/null; echo "exit $?"
-)
-check "another step-up still running prints the longest-running line as read" "$(ladder 5)" \
+# ladder <busy|free> — swarm.sh wait --stall a 1000 on su_scene's builder, its Bash tool call running
+# sleep (SU_PS), so the wait finds it stalled and steps it up for real; with busy, this shell's live pid
+# holds .swarm/locks/step-up-a, as another step-up would. Its stdout, then its exit.
+ladder() {
+  local rc=0
+  su_scene; su_pi
+  [[ "$1" != busy ]] || { mkdir -p "${SCENE_PROJ}/.swarm/locks/step-up-a"; echo "$$" > "${SCENE_PROJ}/.swarm/locks/step-up-a/pid"; }
+  su_run "${SU_PS}" wait --stall a 1000 2>/dev/null || rc=$?
+  echo "exit ${rc}"
+}
+check "another step-up still running prints the longest-running line as read" "$(ladder busy)" \
   "$(printf '%s\n' 'stepping up: a: another step-up or a restart of it is running; wait on its builder again' 'longest-running: pid 400, 45 min: sleep' 'exit 0')"
-check "a stall stepped up prints the longest-running line after stepped up" "$(ladder 0)" \
-  "$(printf '%s\n' 'stepped up: a: sonnet -> opus' 'longest-running: pid 400, 45 min: sleep; read before the step-up closed its pane, so the PID may be gone: check it with ps first' 'exit 0')"
+check "a stall stepped up prints the longest-running line after stepped up" "$(ladder free)" \
+  "$(printf '%s\n' 'closed pane a' 'a w:8 claude:opus:high' "stepped up: a from sonnet to opus (code), in ${SU}/proj-wt/a" 'longest-running: pid 400, 45 min: sleep; read before the step-up closed its pane, so the PID may be gone: check it with ps first' 'exit 0')"
 for cause in stalled paused cleared-on-error impossible; do
   check "a close with cause ${cause} and no PR writes none" "$(sites "${cause}")" ""
 done
