@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # writer_bounds_test.sh — the writers' git, gh and herdr calls each stop at their family's bound:
 # UNBLOCK_WAIT for open_pr and build_exists (swarm.sh unblock), REMOVE_WAIT for remove_item and unstart
-# (swarm.sh finish and drop, on a board in the repo with a local bare origin), HANDOVER_WAIT for
-# handover_report (bin/lib/handover.sh, swarm.sh handover). Each case runs a command twice, its override
-# at 1: once with the named calls failing, once with them hanging (a stub that sleeps 30 s). The hung run
-# ends within 10 s with the failing run's output and exit, so a hang fails as the call failing does.
+# (swarm.sh finish and drop, on a board in the repo with a local bare origin), SWARM_HANDOVER_WAIT for
+# internal/handover's Report (cmd/swarm/handover.go, swarm.sh handover). Each case runs a command
+# twice, its override at 1: once with the named calls failing, once with them hanging (a stub that
+# sleeps 30 s). The hung run ends within 10 s with the failing run's output and exit, so a hang fails
+# as the call failing does.
 # git, gh and herdr are stubs on PATH; the git stub runs the real git for every call it is not told to
 # fail or hang.
 set -euo pipefail
@@ -173,9 +174,9 @@ check "handover: with no call failing, it writes a snapshot that reads both" "0|
 HE=1 SEEN=snapshot_errs both "handover: gh pr list and herdr agent list" "${P}" handover_reset \
   "1 gh pr list --state open
 1 herdr agent list" handover "${ROOT}/ho"
-# handover_report's rev-parse calls repeat ones swarm.sh makes before it (main_checkout's, the project's
+# Report's rev-parse calls repeat ones swarm.sh makes before it (main_checkout's, the project's
 # own), so each is found in a run with no call failing: the <k>th git call before handover's first read of
-# its out folder (git -C ${ROOT}/ho), whose order in handover_report is --show-toplevel, -q --verify HEAD,
+# its out folder (git -C ${ROOT}/ho), whose order in Report is --show-toplevel, -q --verify HEAD,
 # --abbrev-ref HEAD, the board's common dir and the project's. calls.clean is the run above's log.
 # before_ho <k> <words> — that call as an act spec, "<n> git <words>"; fails when it does not hold <words>.
 before_ho() {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# handover_test.sh — `swarm.sh handover <dir> [--memory <dir>]` (bin/lib/handover.sh, and the binary's _handover
-# entry, cmd/swarm/handover.go, over internal/handover)
+# handover_test.sh — `swarm.sh handover <dir> [--memory <dir>]` (the binary's handover entry,
+# cmd/swarm/handover.go, over internal/handover)
 # over a fixture project with uncommitted board edits (a changed, a new and a deleted story), a .swarm/
 # holding a session log under sessions/, a stray *.jsonl, a file named like a token, pane records in
 # state/ (one in a token-named file) and agent session ids in agents.tsv and events.tsv (one only there,
