@@ -40,9 +40,10 @@ var judgedNames = map[string][]string{
 // standard streams, and its pid, which a lock the process takes holds.
 // It also holds os.Signal, the type of the signals cmd/swarm's signals.go catches, and os.Setenv, with
 // which cmd/swarm's flow.go sets the environment for the sections it runs in its own process, as bash
-// set it on the runner's process.
+// set it on the runner's process. And os.Executable, the file the process runs from, which bridge.go's
+// bridgeDetached starts its detached copy from, as binary_exec gives the process argv[0] swarm.sh.
 var wiringNames = map[string][]string{
-	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv"},
+	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv", "Executable"},
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 

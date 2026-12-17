@@ -33,7 +33,7 @@ const agentColumn = 2
 const notSlug = "README"
 
 // Tree names the folders KnownSlugs reads, as handover.py's main gives them: the project's .swarm/,
-// the board's folder and the checkout that holds the board. Each is absolute, as handover.sh passes
+// the board's folder and the checkout that holds the board. Each is absolute, as Report passes
 // them.
 type Tree struct {
 	Swarm, Board, Checkout string

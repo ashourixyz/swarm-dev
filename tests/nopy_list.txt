@@ -47,8 +47,10 @@ reader_plugin_own_body python3 awk sed perl curl tr
 reader_stage_body python3 awk sed perl curl tr date cat mv rm basename
 reader_hld_body python3 awk sed perl
 reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
+reader_release_docs_body python3 awk sed perl curl tr grep
 reader_retro_body python3 awk sed perl curl
 reader_release_grant_body python3 awk sed perl curl tar mktemp
+reader_release_confirm_body python3 awk sed perl curl
 grants_body python3 awk sed perl
 findings_body python3 awk sed perl
 touches_rows_body python3
@@ -114,6 +116,7 @@ flow_throughput_body python3
 stall_body python3
 goal_entry_body python3
 handover python3
+handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
 finished_body python3
 pane_clear_body python3
 usage_limit_body python3
@@ -178,3 +181,5 @@ log_finding_body python3 awk sed perl date mkdir grep
 rate_backoff_body python3 awk sed perl curl
 retire_body python3 awk sed perl
 deliver_body python3 awk sed perl
+versions_body python3 awk sed perl
+resume_start_body python3 awk sed perl

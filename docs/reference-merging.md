@@ -281,11 +281,13 @@ hooks, MCP servers and command paths there run code. The new version must be MAJ
 greater than the base's. When `bin/`, `commands/` or `hooks/` changed between the tag
 `v<base version>` and the base but README.md, AGENTS.md and `docs/` did not, it refuses and names
 the changed paths, unless the PR body has a `Docs: none — <reason>` line. That line may be a `- `
-or `* ` list item and may use `-` or `--` for the dash. The reason must be at least two characters,
+or `* ` list item and may use `-` or `--` for the dash. The reason must be longer than one byte, so one
+ASCII letter is too short and one accented letter such as `é` is enough,
 and a placeholder such as `<reason>` does not count, nor does a line inside a ```` ``` ```` fence or
 a `>` quote. A change to `commands/*.md` is the text a user reads, so it covers itself when nothing
 else in the code changed; next to a `bin/` or `hooks/` change it does not.
 In swarm-dev's own repo, `cmd/`, `internal/` (Go test files included) and `go.mod` count as code too, and when the plugin's `plugin.json` names no GitHub repository they count in every repo.
+The swarm binary runs this check and the read of origin's tag. When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its

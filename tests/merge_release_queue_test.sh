@@ -160,6 +160,33 @@ check "tag on another commit: a warning naming both commits" \
   said "warning: v1.3.0's tag is on 2222222, not on aaaaaaa, the release's own merge commit through the merge queue, so the plugin was not updated and no agent was moved"
 check "tag on another commit: no plugin update, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
 
+# --- The exact-tag pair, through release_confirmed's one release_reader call: the same later tag, on
+# main after the merge commit, passes on the direct path, and through the queue gives the `other`
+# warning with no claude call. If the wrapper stopped passing RELEASE_EXACT, the queue side would pass.
+later_tag() {
+  printf '{"object":{"sha":"%s"}}' "${H2}" > "${FX}/tagref"; printf '{"object":{"sha":"%s"}}' "${H2}" > "${FX}/preref"
+  echo '{"status":"ahead"}' > "${FX}/compare.${M}"
+}
+own_queue_release; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; later_tag; merge --release "${OWN}" < /dev/null
+is "exact-tag pair, direct: exits 0, merged directly" "0|no" "${rc}|$(said 'merged: #7 through the merge queue' && echo yes || echo no)"
+is "exact-tag pair, direct: the later tag passes, and the plugin is updated" "plugin marketplace update swarm-dev|plugin update swarm-dev@swarm-dev" "$(paste -sd'|' - < "${ROOT}/claude.log" 2>/dev/null)"
+own_queue_release; later_tag; merge --release "${OWN}" < /dev/null
+is "exact-tag pair, queue: exits 0, merged through the queue" "0|yes" "${rc}|$(said 'merged: #7 through the merge queue' && echo yes)"
+check "exact-tag pair, queue: the other warning" \
+  said "warning: v1.3.0's tag is on 2222222, not on aaaaaaa, the release's own merge commit through the merge queue"
+check "exact-tag pair, queue: no claude call" test ! -e "${ROOT}/claude.log"
+
+# --- The binary's release-confirmed form crashing: release_confirmed fails closed, as no tag, with the
+# failed line on stderr, and the plugin is not updated. Every other binary call runs the real binary.
+# shellcheck disable=SC2016 # expanded when the wrapper runs
+printf '#!/bin/sh\n[ "$1 $2" != "_reader release-confirmed" ] || exit 70\nexec %q "$@"\n' "${SWARMDEV_BIN}" > "${ROOT}/crashing-swarm"
+chmod +x "${ROOT}/crashing-swarm"
+own_queue_release; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; merge SWARMDEV_BIN="${ROOT}/crashing-swarm" --release "${OWN}" < /dev/null
+is "release-confirmed crashing: exits 0" 0 "${rc}"
+check "release-confirmed crashing: names the binary's exit" said "failed: the swarm binary exited 70"
+check "release-confirmed crashing: warns as for no tag" said "warning: no tag v1.3.0 on the base at or after aaaaaaa with a published GitHub release, so the plugin was not updated"
+check "release-confirmed crashing: no claude call" test ! -e "${ROOT}/claude.log"
+
 # --- Dropped from the queue on a failed check: the checks red on the merge group's commit, exit 1 as
 # for a red head, and nothing run again.
 own_queue_release; qread "${FX}/queue.1" OPEN true -; qread "${FX}/queue.2" OPEN false - MERGE_QUEUE_STATUS_CHECK_FAILED
