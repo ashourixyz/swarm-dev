@@ -9,7 +9,8 @@
 # glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# LOGIN_SID: the session agents.tsv records for the agent, and its log's name.
+# LOGIN_SID: the session agents.tsv records for the agent, and its log's name: the fixtures' python3
+# stub mints it in place of uuid4, and SWARM_SESSION_PIN gives the binary's _agent-args it.
 LOGIN_SID=00000000-0000-4000-8000-0000000000a1
 
 # LOGIN_STARTED: when each wait began (SWARM_WAIT_STARTED, epoch seconds), so the time pane_check writes
@@ -179,7 +180,8 @@ STUB
   login_bin
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"; FX_GH="${ROOT}/gh-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" "CLAUDE_PROJECTS_DIR=${ROOT}/projects" HERDR_ENV=1 HERDR_WORKSPACE_ID=w
-    HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 SWARM_STALL_POLL_MS=200 SWARM_PROMPT_TIMEOUT_MS=5000)
+    HERDR_PANE_ID=w:lead SWARM_SLEEP_SCALE=0.01 SWARM_STALL_POLL_MS=200 SWARM_PROMPT_TIMEOUT_MS=5000
+    "SWARM_SESSION_PIN=${LOGIN_SID}")
   FX_CMD=(bash "${TREE}/bin/swarm.sh" review-agent s https://github.com/o/svc/pull/1)
   FX_CALLS=("herdr agent start review-s" "herdr agent prompt" "herdr agent list")
 }

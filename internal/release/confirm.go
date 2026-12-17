@@ -1,8 +1,9 @@
 package release
 
-// This file is release_confirmed and its helpers (release_files, release_left, release_on_base and
-// release_compare, bin/lib/merge.sh), rule for rule: whether a release is done, its tag, its GitHub
-// release, the release's files and confirmBranch all in place. Nothing runs it yet.
+// This file is what bash's release_confirmed and its helpers (release_files, release_left,
+// release_on_base and release_compare, bin/lib/merge.sh) were, rule for rule: whether a release is
+// done, its tag, its GitHub release, the release's files and confirmBranch all in place. cmd/swarm's
+// _reader release-confirmed runs it, for bash's release_confirmed, which is now that one call.
 
 import (
 	"context"
@@ -21,10 +22,10 @@ const (
 	// confirmBranch is RELEASE_BRANCH: the branch release.yml moves to a release's tagged commit last.
 	// stable is never checked, as no workflow moves it.
 	confirmBranch = "prerelease"
-	// confirmWait is RELEASE_WAIT: how long Confirmed waits for the tag, the GitHub release, its
+	// confirmWait was RELEASE_WAIT: how long Confirmed waits for the tag, the GitHub release, its
 	// files and confirmBranch, when ConfirmIn.Wait is empty.
 	confirmWait = 600 * time.Second
-	// confirmReadFloor is RELEASE_READ_FLOOR: the least time one read gets, even past the wait.
+	// confirmReadFloor was RELEASE_READ_FLOOR: the least time one read gets, even past the wait.
 	confirmReadFloor = 15 * time.Second
 	// confirmBinaryName is bin/lib/binary.sh's BINARY_NAME_RE, which binary_download keeps until
 	// bash-retired: a second copy for that long, which files_bash_test.go holds to the bash's.
@@ -110,7 +111,7 @@ func (u Unmet) String() string {
 	return u.Kind
 }
 
-// Confirmed is release_confirmed: ok when release v<Version> is done. Its tag is on Merge, or on a
+// Confirmed is release_confirmed's answer: ok when release v<Version> is done. Its tag is on Merge, or on a
 // later commit of Base (a later push's release run can tag first: release.yml runs one at a time);
 // through a merge queue (Exact set) on Exact alone. Its GitHub release is published and lists each
 // file Files names, by exact name, in state uploaded. confirmBranch is at the tag's commit: equal,
@@ -281,7 +282,7 @@ func confirmAssets(v any) ([]any, bool) {
 	return nil, false
 }
 
-// confirmOnBase is release_on_base: yes when tag is in.Merge, or comes after it (compare: ahead) and
+// confirmOnBase was release_on_base: yes when tag is in.Merge, or comes after it (compare: ahead) and
 // is on in.Base (compare: behind or identical); no when not. known is false when gh cannot tell.
 func (d Deps) confirmOnBase(in ConfirmIn, tag string, end time.Time) (yes, known bool) {
 	if tag == in.Merge {
@@ -301,7 +302,7 @@ func (d Deps) confirmOnBase(in ConfirmIn, tag string, end time.Time) (yes, known
 	return a == "behind" || a == "identical", true
 }
 
-// confirmCompare is release_compare: GitHub's compare status of to against from, "" when it cannot be
+// confirmCompare was release_compare: GitHub's compare status of to against from, "" when it cannot be
 // read. As bash's `|| true` keeps what json printed, gh's exit is not checked: a failed read whose
 // body has a status, as GitHub's error bodies do, gives that status.
 func (d Deps) confirmCompare(repo, from, to string, end time.Time) string {
@@ -343,7 +344,7 @@ func (d Deps) confirmSHA(repo, path string, end time.Time) string {
 	return confirmPrint(sha)
 }
 
-// confirmRead is `within "$(release_left <end>)" gh api repos/<repo>/<path>`: one gh read bounded by
+// confirmRead was `within "$(release_left <end>)" gh api repos/<repo>/<path>`: one gh read bounded by
 // the time left before end, at least confirmReadFloor.
 func (d Deps) confirmRead(repo, path string, end time.Time) iface.GhResult {
 	left := max(end.Sub(d.Clock()), confirmReadFloor)
@@ -393,7 +394,7 @@ func confirmPrint(v any) string {
 	return strings.TrimRight(s, "\n")
 }
 
-// Files is release_files: the names of the files each release of this copy holds, from build's
+// Files was release_files: the names of the files each release of this copy holds, from build's
 // `--list` (list), the release contract: each asset line's name (its third field) and the sha256
 // checksums line's (its second), in --list's order. These are binary_download's rules
 // (bin/lib/binary.sh), kept apart from its download: build is a file, --list runs, it has exactly one

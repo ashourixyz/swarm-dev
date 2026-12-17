@@ -76,7 +76,7 @@ fx_next_report_queued() {
 # the run's pid and herdr's --seq, which no mask covers in a file. In ${ROOT}/nr-bin, first on PATH, a
 # claude stub gives a version swarm.sh accepts and lists no session, so a conductor can start, and a
 # python3 stub answers a new session's uuid4 with NR_NEW_SID and runs the real python3 for every other
-# call.
+# call, and SWARM_SESSION_PIN gives the binary's _agent-args NR_NEW_SID.
 nr_ready() {
   local py
   nr_project
@@ -110,7 +110,7 @@ CLAUDE
   } > "${ROOT}/nr-bin/python3"
   chmod +x "${ROOT}/nr-herdr" "${ROOT}/nr-bin/claude" "${ROOT}/nr-bin/python3"
   FX_HERDR="${ROOT}/nr-herdr"
-  FX_ENV+=("PATH=${ROOT}/nr-bin:${ROOT}/bin:${PATH}")
+  FX_ENV+=("PATH=${ROOT}/nr-bin:${ROOT}/bin:${PATH}" "SWARM_SESSION_PIN=${NR_NEW_SID}")
 }
 
 # nr_screen <line>... — the text herdr's agent read gives for conduct-e's pane, w:c.

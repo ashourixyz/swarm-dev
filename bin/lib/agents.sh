@@ -52,83 +52,33 @@ require_herdr() { [[ "${HERDR_ENV:-}" == 1 ]] || die "not running inside a herdr
 # finds the root (internal/trust/root.go), reads the file, decides and prints the die line: one process start.
 require_trusted() { binary_run _require-trusted "$1" "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" || exit 1; }
 
-# MIN_CLAUDE: the oldest Claude Code with both `--session-id` and `claude agents --json`, which every
-# Claude agent's state is read through (pinned by experiment; README's Requirements names it too).
-MIN_CLAUDE=2.1.145
 # shellcheck disable=SC2034 # read in another file
 GOAL_MIN_CLAUDE=2.1.269   # the oldest with /goal, which goal = N needs (the epic's floor; the spike ran 2.1.299)
 CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 
-# require_claude [min] — stop unless the installed Claude Code is <min> (default MIN_CLAUDE) or later
-# (`claude --version` prints `2.1.145 (Claude Code)`). When the caller is a Claude session herdr knows (the pane it runs
-# in), that session must also be in Claude Code's own list (require_listed), or the readers would
-# find no agent there. From a plain shell with no session, only the version is checked. Once a
-# check passes, later calls in the same run return at once: `story` checks before its worktree (with
-# goal on, for GOAL_MIN_CLAUDE), then start_agent asks again.
+# require_claude [min] — stop unless the installed Claude Code is <min> (default the binary's
+# startcheck.MinClaude) or later. When the caller is a Claude session herdr knows (the pane it runs in,
+# HERDR_PANE_ID), that session must also be in Claude Code's own list, or the readers would find no
+# agent there. From a plain shell with no session, only the version is checked. The binary's
+# _require-claude entry (cmd/swarm/startcheck.go, internal/startcheck) checks and dies. Once a check
+# passes, later calls in the same run return at once: `story` checks before its worktree (with goal
+# on, for GOAL_MIN_CLAUDE), then start_agent asks again.
 # shellcheck disable=SC2120 # another file's callers pass it
 require_claude() {
-  local min="${1:-${MIN_CLAUDE}}" have session
   [[ -z "${CLAUDE_CHECKED:-}" ]] || return 0
-  command -v claude >/dev/null || die "Claude Code (claude) is not on PATH; swarm.sh needs ${min} or later."
-  have="$(claude --version 2>/dev/null)" || have=""
-  version_at_least "${have}" "${min}" \
-    || die "swarm.sh needs Claude Code ${min} or later, and claude --version says '${have%%$'\n'*}'. Update it (claude update), then try again."
-  session="$(session_for_pane "${HERDR_PANE_ID:-}")"
-  [[ -z "${session}" ]] || require_listed "${session}"
+  binary_run _require-claude ${1:+"$1"} || exit 1
   CLAUDE_CHECKED=1
 }
 
-# version_at_least <text> <min> — succeed when <text> starts (after any blanks) with an x.y.z that is
-# <min> or later; fail when it is older or <text> starts with anything else, such as a warning that
-# names another version.
-version_at_least() {
-  python3 -I -c '
-import re, sys
-m = re.match(r"\s*(\d+)\.(\d+)\.(\d+)", sys.argv[1])
-sys.exit(0 if m and tuple(map(int, m.groups())) >= tuple(map(int, sys.argv[2].split("."))) else 1)' "$1" "$2"
-}
-
-# MIN_HERDR: the oldest herdr that keeps the resume command an agent reports (0.9.2's release notes).
-# An older one takes the report and drops the command, so a restart would bring the agent back
-# without its guards.
-MIN_HERDR=0.9.2
 HERDR_CHECKED=""   # set once require_herdr_version passes, so a run checks once
 
-# require_herdr_version — stop unless herdr --version (`herdr 0.9.5`) names MIN_HERDR or later; one
-# that names no version stops it too.
+# require_herdr_version — stop unless herdr --version (`herdr 0.9.5`) names the binary's
+# startcheck.MinHerdr or later; one that names no version stops it too. The binary's
+# _require-herdr-version entry (cmd/swarm/startcheck.go) checks and dies.
 require_herdr_version() {
-  local have
   [[ -z "${HERDR_CHECKED}" ]] || return 0
-  have="$(herdr --version 2>/dev/null)" || have=""
-  version_at_least "${have#herdr }" "${MIN_HERDR}" \
-    || die "swarm.sh needs herdr ${MIN_HERDR} or later, or a restart brings agents back without their guards, and herdr --version says '${have%%$'\n'*}'. Update it (herdr update), then try again."
+  binary_run _require-herdr-version || exit 1
   HERDR_CHECKED=1
-}
-
-# require_listed <session> — stop unless <session> is in claude agents --json. A list that cannot be
-# read stops too, and says so (its first error line, or what it printed instead of a JSON list).
-require_listed() {
-  local err list rc=0 why found
-  err="$(mktemp "${TMPDIR:-/tmp}/swarm-agents.XXXXXX")" || die "could not make a temporary file to read claude agents --json"
-  list="$(claude_agents "${err}")" || rc=$?
-  why="$(head -1 "${err}")"; rm -f "${err}"
-  [[ ${rc} -eq 0 ]] || die "could not read claude agents --json (${why:-it exited ${rc}}), so this session (${1}) cannot be found in it. Check that the command works here, then try again."
-  found="$(printf '%s' "${list}" | python3 -c '
-import json, sys
-text = sys.stdin.read()
-try:
-    entries = json.loads(text)
-except ValueError:
-    entries = None
-if not isinstance(entries, list):
-    print("empty output" if not text.strip() else "not a JSON list")
-else:
-    print("yes" if any(isinstance(e, dict) and e.get("sessionId") == sys.argv[1] for e in entries) else "no")' "$1")" || found=""
-  case "${found}" in
-    yes) ;;
-    no) die "this session (${1}) is not in claude agents --json: the interactive listing every agent's state is read from is missing. Restart Claude Code on ${MIN_CLAUDE} or later, then try again." ;;
-    *) die "could not read claude agents --json (${found:-python3 could not parse it}), so this session (${1}) cannot be found in it. Check that the command works here, then try again." ;;
-  esac
 }
 
 # PANE_WORKSPACE: the workspace next_pane opens in when its caller names one (start_conductor's), else empty.
@@ -214,80 +164,16 @@ OUTER_START_RETRY=""
 # CLEAN_ENV_ERR: why clean_env's try mode found the pane's shell had not taken the environment, or empty.
 CLEAN_ENV_ERR=""
 
-# story_env <story> — the names under its env:, a one-line [A, B] list (quotes, commas and a trailing
-# # comment gone). A story holds names, never values. Refused, with the reason printed and 1
-# returned: any other form (a block list, a list over several lines, a bare name), which would read
-# as no names or the wrong ones; a name that is not [A-Z_][A-Z0-9_]*; a reserved one (reserved_env);
-# and one swarm.sh's environment does not have, without which the builder would fail later and burn
-# an attempt. A conductor has only the names its stories had when it started, so that refusal says
-# how one picks up a story's new name.
-story_env() {
-  local v n words out="" exported list='^\[[^][]*\]$' epic
-  v="$(get_fm "$1" env)"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-  # An empty env: is no names, unless - items follow it (a block list, at any indent).
-  if { [[ -n "${v}" ]] && [[ ! "${v}" =~ ${list} ]]; } ||   # loose-match: ok list is a fixed regex
-      { [[ -z "${v}" ]] && awk '/^---$/ && ++n == 2 { exit }
-      n == 1 && bare && /^[ \t]*-([ \t]|$)/ { f = 1; exit } n == 1 { bare = /^env:[ \t]*(#.*)?$/ } END { exit !f }' "$1"; }; then
-    echo "$1: env: is not a one-line list; write it as env: [NAME, ...]"; return 1
-  fi
-  v="${v#\[}"; v="${v%\]}"; v="${v//,/ }"; v="${v//\"/}"; v="${v//\'/}"
-  read -r -a words <<< "${v}"   # read, not a bare word list, so a * is never globbed
-  exported=" $(compgen -e | tr '\n' ' ') "   # the environment only, never swarm.sh's own variables
-  for n in ${words[@]+"${words[@]}"}; do
-    [[ "${n}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { echo "$1: env: '${n}' is not a variable name ([A-Z_][A-Z0-9_]*)"; return 1; }
-    ! reserved_env "${n}" \
-      || { echo "$1: env: ${n} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code, so a story cannot name it"; return 1; }
-    [[ "${exported}" != *" ${n} "* ]] || { out+=" ${n}"; continue; }
-    epic="$(fm "$1" epic)"
-    echo "$1: env: ${n} is not set here, so its builder would start without it. Export it in the session that runs swarm.sh, then try again. A conductor has only the names its stories had when it started: if one runs this, the lead restarts it with \`swarm.sh conduct ${epic:---backlog}\` so it picks the name up"
-    return 1
-  done
-  printf '%s' "${out# }"
-}
+# story_env <story> — the names under its env:, a one-line [A, B] list, on one line; refused, with the
+# reason printed on stdout and 1 returned, for any other form, a name that is no variable name or is
+# reserved, and one swarm.sh's environment lacks. The binary's _story-env entry (cmd/swarm/story_env.go,
+# internal/agentenv's StoryEnv and Reserved) decides; its header says how.
+story_env() { binary_run _story-env "$1"; }
 
-# reserved_env <name> — true for a name a story cannot add: one every agent gets already (AGENT_ENV,
-# AGENT_SET, AGENT_PREFIXES), herdr's (HERDR_*), the lead's own Claude Code session's (CLAUDECODE,
-# CLAUDE_CODE_*, CLAUDE_PID), and one that loads code into what the agent runs (BASH_ENV, ENV, DYLD_*,
-# LD_*).
-reserved_env() {
-  local p
-  [[ " ${AGENT_ENV} ${AGENT_SET} " != *" $1 "* ]] || return 0
-  for p in ${AGENT_PREFIXES}; do [[ "$1" != "${p}"* ]] || return 0; done   # loose-match: ok AGENT_PREFIXES are prefixes by design
-  case "$1" in HERDR_*|CLAUDECODE|CLAUDE_CODE_*|CLAUDE_PID|BASH_ENV|ENV|DYLD_*|LD_*) return 0 ;; esac
-  return 1
-}
-
-# agent_env_names — agent_env's names that this session has, for every agent of every role. load_config
-# and reserved_env have checked them. One it lacks is skipped with a warning, not refused, so a board
-# set up for a provider (Foundry's key, say) still runs from a session without it. With
-# CLAUDE_CODE_USE_FOUNDRY on (1 or true), the session's ANTHROPIC_FOUNDRY_* and ANTHROPIC_DEFAULT_*_MODEL
-# names are added unasked: Foundry's endpoint and key live only in the environment, so without them
-# every agent stops at its first request, and the session has already chosen to use them. With
-# CLAUDE_CODE_USE_BEDROCK on (1 or true), the session's AWS_BEARER_TOKEN_BEDROCK (Bedrock's API key) and
-# ANTHROPIC_DEFAULT_*_MODEL names are added the same way: without them an agent hangs at its first
-# request. AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN are not: profile and SSO
-# logins reach agents through HOME and AWS_PROFILE, and an exported secret stays opt-in through agent_env.
-agent_env_names() {
-  local n exported out=""
-  exported=" $(compgen -e | tr '\n' ' ') "   # the environment only, never swarm.sh's own variables
-  # shellcheck disable=SC2154 # assigned in another file
-  for n in ${CFG_agent_env}; do
-    if [[ "${exported}" == *" ${n} "* ]]; then out+=" ${n}"; else echo "swarm: warning: agent_env: ${n} is not set here, so the agent starts without it" >&2; fi
-  done
-  if [[ "${CLAUDE_CODE_USE_FOUNDRY:-}" == 1 || "${CLAUDE_CODE_USE_FOUNDRY:-}" == true ]]; then
-    for n in ${exported}; do
-      [[ "${n}" =~ ^ANTHROPIC_FOUNDRY_[A-Z0-9_]+$ || "${n}" =~ ^ANTHROPIC_DEFAULT_[A-Z0-9]+_MODEL$ ]] || continue
-      [[ "${out} " == *" ${n} "* ]] || out+=" ${n}"
-    done
-  fi
-  if [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == 1 || "${CLAUDE_CODE_USE_BEDROCK:-}" == true ]]; then
-    for n in ${exported}; do
-      [[ "${n}" == AWS_BEARER_TOKEN_BEDROCK || "${n}" =~ ^ANTHROPIC_DEFAULT_[A-Z0-9]+_MODEL$ ]] || continue
-      [[ "${out} " == *" ${n} "* ]] || out+=" ${n}"
-    done
-  fi
-  printf '%s' "${out# }"
-}
+# agent_env_names — agent_env's names that this session has, for every agent of every role, with a
+# warning on stderr for each it lacks, and the Foundry and Bedrock names their flags add unasked. The
+# binary's _agent-env-names entry (cmd/swarm/story_env.go, internal/agentenv's AgentEnvNames) decides.
+agent_env_names() { binary_run _agent-env-names; }
 
 # ZDOT_ENV, ZDOT_PROFILE: the .zshenv and .zprofile in an agent's own ZDOTDIR (clean_env), written
 # again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
@@ -449,24 +335,20 @@ start_agent() {
     # shellcheck disable=SC2119 # takes no argument here
     require_claude
     require_herdr_version
-    session="$(python3 -I -c 'import uuid; print(uuid.uuid4())')" || die "${name}: could not mint a session id (python3)"
+    # The session id, the flags (the guards' deny list and --settings env among them) and the command
+    # that resumes the agent after a restart: the binary's _agent-args (cmd/swarm/agent_args.go), each
+    # line marked with its section.
+    local args_lines arg why
+    args_lines="$(binary_run _agent-args claude "${name}" "${role}" "${model}" "${effort}")" \
+      || die "${name}: could not work out its session id and start flags (the binary's _agent-args failed)"
+    while IFS= read -r arg; do
+      case "${arg}" in
+        "session "*) session="${arg#session }" ;;
+        "flag "*) flags+=("${arg#flag }") ;;
+        "resume "*) resume+=("${arg#resume }") ;;
+      esac
+    done <<< "${args_lines}"
     SWARM_RESUME="${RESUME_DIR}/${session}.argv"
-    # No agent can run `gh pr merge`, a conductor with merge = agent included: it merges through
-    # swarm.sh merge, whose gh the guard never reaches. `gh api` could still merge, so the briefs say it too.
-    # The session's env goes through --settings, since herdr passes no env. SWARM_AGENT tells the
-    # plugin's guard hook the session is an agent's, kept out of the main checkout (hooks/merge-guard.sh).
-    # builder_subagent_model: without _FORCE the model setting leaves an Explore subagent on the
-    # parent's model (opusplan-spike).
-    local env=(SWARM_AGENT "${name}") deny=("Bash(gh pr merge:*)") settings why
-    # The fallback reviewer stands in for codex's read-only sandbox: no file tools, no commit or push.
-    [[ "${role}" != review-fallback ]] || deny+=(Edit Write NotebookEdit "Bash(git commit:*)" "Bash(git push:*)")
-    [[ -n "${CFG_builder_subagent_model}" && " ${BUILDER_ROLES} " == *" ${role} "* ]] \
-      && env+=(CLAUDE_CODE_SUBAGENT_MODEL "${CFG_builder_subagent_model}" CLAUDE_CODE_SUBAGENT_MODEL_FORCE 1)
-    settings="$(python3 -I -c 'import json, sys; a = sys.argv[1:]; print(json.dumps({"env": dict(zip(a[::2], a[1::2]))}, separators=(",", ":")))' "${env[@]}")" \
-      || die "${name}: could not write its --settings (python3)"
-    flags=(--model "${model}" --effort "${effort}" --permission-mode auto --disallowedTools "${deny[@]}" --settings "${settings}")
-    # What herdr runs to resume the agent after a restart: resume_file's wrapper, then claude as it started.
-    resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" "${flags[@]}")
     why="$(resume_refusal "${resume[@]}")" \
       && die "${name}: herdr would refuse the command that resumes the agent after a restart: ${why}"
   fi
@@ -506,11 +388,22 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
-  # A pane codex's settings beside its sandbox (set in the loop below): codex_web_search's flags, which
-  # internal/codexstart's Args gives with the reason for each (no update check, hooks off, approvals
-  # never, the effort and the web search). Worked out once per start, so its stderr line is said once.
+  # A pane codex's flags, worked out once per start, so codex_web_search's stderr line is said once.
+  # Its sandbox first: read-only, or workspace-write rooted at a planning tab's output dir, with the
+  # repo it starts in trusted for this session unless codex's config marks it untrusted (the binary's
+  # _agent-args codex, internal/agentenv's CodexArgs, which says why each). Then codex_web_search's
+  # flags, which internal/codexstart's Args gives with the reason for each (no update check, hooks off,
+  # approvals never, the effort and the web search).
   local codex_args=() codex_lines flag
   if [[ "${kind}" == codex ]]; then
+    local dir root distrusted=0
+    dir="$(codex_out_dir "${tab}")"
+    [[ -z "${dir}" ]] || mkdir -p "${dir}"
+    root="$(git -C "${dir:-${cwd}}" rev-parse --show-toplevel 2>/dev/null)" || root=""
+    [[ -z "${root}" ]] || ! codex_distrusts "${root}" || distrusted=1
+    codex_lines="$(binary_run _agent-args codex "${dir}" "${root}" "${distrusted}")" \
+      || die "${name}: could not work out the pane codex's sandbox (the binary's _agent-args failed)"
+    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines}"
     codex_lines="$(codex_web_search "${name}" "${effort}")" \
       || die "${name}: could not work out the pane codex's start flags (the binary's _codex-web failed)"
     while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines#*$'\n'}"
@@ -531,23 +424,8 @@ start_agent() {
       clean_env "${pane}" "${name}" "${names}"
     fi
     if [[ "${kind}" == codex ]]; then
-      # A planning codex must write its one answer file, and read-only made it ask the user for every
-      # write: it runs workspace-write rooted (-C) at its tab's output dir, so it reads as before and
-      # writes only there. Any other tab stays read-only.
-      local sandbox=(-s read-only) dir root
-      dir="$(codex_out_dir "${tab}")"
-      if [[ -n "${dir}" ]]; then mkdir -p "${dir}"; sandbox=(-s workspace-write -C "${dir}"); fi
-      # Codex asks whether to trust a folder inside a git repo it has not trusted, and the start
-      # then fails as not ready, its brief never sent. Trust the repo for this session only: a -c
-      # override, never written to ~/.codex/config.toml. The inline table, as a dotted key would
-      # split a path holding a dot. A path holding a quote, backslash or control character gets no
-      # override, and neither does a repo the user marked untrusted in codex's own config.
-      root="$(git -C "${dir:-${cwd}}" rev-parse --show-toplevel 2>/dev/null)" || root=""
-      if [[ -n "${root}" && "${root}" != *[\"\\[:cntrl:]]* ]] && ! codex_distrusts "${root}"; then
-        sandbox+=(-c "projects={\"${root}\"={trust_level=\"trusted\"}}")
-      fi
       out=$(herdr agent start "${name}" --kind codex --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
-        "${sandbox[@]}" "${codex_args[@]}" 2>&1) && break
+        "${codex_args[@]}" 2>&1) && break
     else
       out=$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
         --session-id "${session}" "${flags[@]}" 2>&1) && break
@@ -601,25 +479,15 @@ start_agent() {
 # the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
 # the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
 # mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
-# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start.
-plan_mark() {
-  local dir
-  dir="$(codex_out_dir "$1")"
-  [[ -n "${dir}" && -n "$2" && "$2" != */* && "$2" != .* ]] || return 0
-  mkdir -p "${dir}/started" 2>/dev/null && touch "${dir}/started/$2" 2>/dev/null \
-    || echo "swarm: could not write ${dir}/started/$2, so wait --lead will not say if $2 ends without its output" >&2
-}
+# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start. The
+# binary's _plan-mark entry (cmd/swarm/codexstart.go, internal/codexstart's Mark) writes it.
+plan_mark() { binary_run _plan-mark "${PROJECT_DIR}" "$1" "$2"; }
 
 # codex_distrusts <root> — true when codex's own config marks <root> untrusted
-# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone.
-codex_distrusts() {
-  local cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  [[ -f "${cfg}" ]] || return 1
-  awk -v want="[projects.\"$1\"]" '
-    /^[[:space:]]*\[/ { sec = $0; sub(/^[[:space:]]+/, "", sec); sub(/[[:space:]]+$/, "", sec); next }
-    sec == want && /^[[:space:]]*trust_level[[:space:]]*=[[:space:]]*"untrusted"/ { found = 1 }
-    END { exit !found }' "${cfg}"
-}
+# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone: the
+# binary's _codex-distrusts entry (cmd/swarm/codexstart.go, internal/codexstart's Distrusts) reads
+# config.toml (CODEX_HOME, else ~/.codex). False when there is no such file.
+codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/config.toml" "$1"; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
@@ -633,13 +501,9 @@ codex_web_search() {
 }
 
 # codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab.
-codex_out_dir() {
-  case "$1" in
-    scope-?*) echo "${PROJECT_DIR}/.swarm/${1#scope-}" ;;
-    plan-?*) echo "${PROJECT_DIR}/.swarm/${1#plan-}" ;;
-  esac
-}
+# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab. The binary's _codex-out-dir entry
+# (cmd/swarm/codexstart.go, internal/codexstart's OutDir) prints it.
+codex_out_dir() { binary_run _codex-out-dir "${PROJECT_DIR}" "$1"; }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
 # and wait's login_expired.
@@ -673,6 +537,7 @@ recorded_session() {
 # claude_agents [err-file] [seconds] — Claude Code's own list of its sessions, as JSON; fails when it
 # cannot be read. Its errors go to <err-file>, else nowhere. With <seconds>, the read runs within them
 # (within, bin/lib/merge.sh), and a read the deadline cuts off fails with within's 142.
+# shellcheck disable=SC2120 # another file's callers pass them
 claude_agents() {
   if [[ -n "${2:-}" ]]; then within "$2" claude agents --json 2>"${1:-/dev/null}"; else claude agents --json 2>"${1:-/dev/null}"; fi
 }
