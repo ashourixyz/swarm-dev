@@ -23,6 +23,7 @@ wpb_body() {
   # shellcheck disable=SC2016 # the stand-in expands $1 and $@
   printf '#!/bin/sh\n[ "$1" = wait-pr ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
   chmod +x "${ROOT}/frame-dump"
+  # shellcheck disable=SC2153 # FX_CWD is the plain fixture's, which ran first
   (cd "${FX_CWD}" && env -u CLAUDE_PROJECTS_DIR -u SWARM_GH_CACHE CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
     SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" bash "${TREE}/bin/swarm.sh" wait-pr "${URL}" > /dev/null)
   while IFS= read -r line; do
