@@ -22,7 +22,8 @@
 # and so do calls made after trap '' INT and the calls of subshells the command waits on at once, so
 # two such subshells swapped are red; so do command substitutions inside such a subshell, so two of
 # them swapped are red too. On Linux, a subshell whose parent is blocked opening a FIFO is a
-# step all the same. A step that ends before the command exits gives the same streams, ten runs in
+# step all the same. A call from a bash that a Go parent starts and waits on off its first thread
+# is on calls:fg. A step that ends before the command exits gives the same streams, ten runs in
 # ten, as one that ends after. A kept directory used again holds the new run's steps alone.
 # shellcheck disable=SC2016 # the copies' scripts and the harness's perl, expanded when a run runs them
 set -euo pipefail
@@ -41,6 +42,8 @@ DR_PIDS=""
 # trap under set -e before the rest of it runs.
 stop_runs() { local p; for p in ${DR_PIDS}; do kill -TERM "${p}" 2>/dev/null || true; wait "${p}" 2>/dev/null || true; done; DR_PIDS=""; }
 trap 'stop_runs; stop_test_group; rm -rf "${ROOT}"' EXIT
+# The Go build cache as it was, before HOME moves: the go-wait helper below builds from it.
+GOCACHE="$(go env GOCACHE)"; export GOCACHE
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 export HOME="${ROOT}/home"; mkdir -p "${HOME}"
 fails=0
@@ -73,6 +76,8 @@ fx_order_mask() { FX_CMD=(bash "${TREE}/mask.sh"); }
 fx_order_stuck() { FX_CMD=(bash "${TREE}/stuck.sh"); }
 fx_order_waited() { FX_CMD=(bash "${TREE}/waited.sh"); }
 fx_order_read() { FX_CMD=(bash "${TREE}/read.sh"); }
+# A Go parent that starts gh and waits on it off its first thread, as the binary runs herdr.
+fx_order_go() { FX_CMD=(bash "${TREE}/go.sh"); }
 # A bash stub, as tests/merge_fixture.sh writes, behind a wrapper that runs gh as bin/gh-shim/gh does.
 fx_order_wrap() { FX_GH="${TREE}/bash-stub"; FX_CMD=(bash "${TREE}/wrap.sh"); }
 fx_order_within() { FX_CMD=(bash "${TREE}/within.sh"); }
@@ -394,6 +399,49 @@ if [[ "${nap_in}" =~ [a-z] ]]; then
     "exit $(rc_of "${ROOT}/read"): $(cat "${ROOT}/read"); steps: $(cat "${ROOT}/keep-read/order_read/a/steps" 2>/dev/null)"; fi
   rm -rf "${ROOT}/keep-read"
 else echo "skip a subshell whose parent is blocked in a FIFO open is a step: /proc names no wait channel here"; fi
+
+# A call from a bash a Go parent starts and waits on, under both signals ignored as in a background
+# job: on calls:fg, as the call is the parent's own wait. The parent's first thread sleeps in a
+# futex with no child, and another thread forks and waits (the binary's _read-state runs herdr so),
+# so Linux must read every thread's wait channel and children, not the first thread's alone.
+mkdir -p "${ROOT}/gowait"
+cat > "${ROOT}/gowait/main.go" <<'GO'
+package main
+
+import (
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"syscall"
+)
+
+// main stays on the first thread, so the start and the wait run on another.
+func init() { runtime.LockOSThread() }
+
+func main() {
+	// As signalsJobQuit in the binary does: the child keeps both signals ignored.
+	if signal.Ignored(syscall.SIGINT) {
+		signal.Ignore(syscall.SIGQUIT)
+	}
+	done := make(chan error)
+	go func() { done <- exec.Command(os.Args[1], os.Args[2:]...).Run() }()
+	if <-done != nil {
+		os.Exit(1)
+	}
+}
+GO
+if go build -o "${ROOT}/go-wait" "${ROOT}/gowait/main.go"; then
+  for t in "${A}" "${B}"; do
+    printf '%s\n' "'${ROOT}/go-wait' bash -c 'exec gh api go-1 > /dev/null 2>&1' & wait \$!" 'exit 0' > "${t}/go.sh"
+  done
+  start "${ROOT}/go" "${A}/tests/diff_run.sh" --times 3 --keep "${ROOT}/keep-go" "${A}" "${B}" order_go; finish
+  if [[ "$(rc_of "${ROOT}/go")" == 0 && "$(field "${ROOT}/keep-go/order_go/a/calls:fg")" == "gh api go-1;" \
+    && ! -s "${ROOT}/keep-go/order_go/a/steps" ]]; then ok "a call a Go parent waits on off its first thread is on calls:fg"
+  else bad "a call a Go parent waits on off its first thread is on calls:fg" \
+    "exit $(rc_of "${ROOT}/go"): $(cat "${ROOT}/go"); steps: $(cat "${ROOT}/keep-go/order_go/a/steps" 2>/dev/null)"; fi
+  rm -rf "${ROOT}/keep-go"
+else bad "a call a Go parent waits on off its first thread is on calls:fg" "go build of the go-wait helper failed"; fi
 
 # A kept directory used again by a run with fewer steps holds that run's steps alone.
 KR="${ROOT}/keep-reuse"

@@ -1,6 +1,6 @@
-// This file holds Report, handover_report (bin/lib/handover.sh): its arguments, its checks on the
-// board, the out folder and the memory folder, the board patch, the reads of gh's open PRs and
-// herdr's agents, and then Write. reportWithin is path_within.
+// This file holds Report, bash's handover_report, which the binary's handover entry runs: its
+// arguments, its checks on the board, the out folder and the memory folder, the board patch, the
+// reads of gh's open PRs and herdr's agents, and then Write. reportWithin is path_within.
 
 package handover
 
@@ -54,7 +54,7 @@ type ReportDeps struct {
 }
 
 // ReportCopyError is the error for a Write that failed once board.patch was written. Its text is
-// handover_report's; Unwrap gives Write's own error, which _handover printed first.
+// handover_report's; Unwrap gives Write's own error, which the entry prints first, as _handover did.
 type ReportCopyError struct {
 	Out string
 	Err error

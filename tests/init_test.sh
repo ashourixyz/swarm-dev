@@ -3,7 +3,7 @@
 # over a file that exists, .claude/swarm/ with a commented commit_trailers line, the .gitignore
 # lines, a CI workflow with a board-only skip, a pre-commit hook, a second run that changes nothing,
 # board_dir, the swarm.sh merge allow rule in Claude Code's settings, auto mode's setup step and
-# init --auto-mode-done, and the refusals outside a repo's root.
+# init --auto-mode-done, the user's settings under HOME/.claude with CLAUDE_CONFIG_DIR unset or empty, and the refusals outside a repo's root.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -436,6 +436,25 @@ out="$(run "${q}" init || true)"
 check "after init --auto-mode-done, init prints no auto mode step" "no" "$(am_step "${out}")"
 out="$(run "${q}" init --auto-mode || true)"
 check "init with an argument it does not know refuses with its usage" "yes" "$(has "${out}" "swarm: usage: swarm.sh init [--auto-mode-done]")"
+
+# --- The user's settings with CLAUDE_CONFIG_DIR unset or empty: HOME/.claude/settings.json. The cases
+# above always set the override, so these pin HOME and drop it: the merge-rule step names that file,
+# and the auto mode step reads autoMode.environment there.
+q="${ROOT}/settings-home"; "${GIT[@]}" init -q "${q}"; H="${ROOT}/home"; mkdir -p "${H}/.claude"
+H_USER="${H}/.claude/settings.json"
+# home_init [NAME=value...] — init in ${q} with HOME pinned to ${H}, CLAUDE_CONFIG_DIR unset, then
+# the assignments given; its output.
+home_init() { (cd "${q}" && env -u HERDR_ENV -u SWARM_PROJECT -u CLAUDE_CONFIG_DIR HOME="${H}" "$@" bash "${SWARM}" init 2>&1) || true; }
+printf '{"permissions": {"allow": ["Bash(git status)"]}}\n' > "${H_USER}"
+for how in unset empty; do
+  if [[ "${how}" == unset ]]; then out="$(home_init)"; else out="$(home_init CLAUDE_CONFIG_DIR=)"; fi
+  check "with CLAUDE_CONFIG_DIR ${how}, the merge-rule step reads and names HOME/.claude/settings.json, and so does the auto mode step" "yes|yes|yes" \
+    "$(has "${out}" "Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run (read ${H_USER}, .claude/settings.json, .claude/settings.local.json).")|$(has "${out}" "Your step: add \"Bash(swarm.sh merge *)\" to permissions.allow in ${H_USER}. Under merge = agent, or an HLD that grants merge, Claude Code refuses every swarm.sh merge an agent runs without it, and you merge each PR by hand.")|$(has "${out}" "Auto mode has not learned your environment: ${H_USER} has no autoMode.environment, and nobody ran swarm.sh init --auto-mode-done here.")"
+done
+printf '{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}, "autoMode": {"environment": ["Source control: github.com/o"]}}\n' > "${H_USER}"
+out="$(home_init)"
+check "with CLAUDE_CONFIG_DIR unset and the rule and autoMode.environment in HOME/.claude/settings.json, init prints neither step" "no|no" \
+  "$(grep -q 'permissions.allow' <<< "${out}" && echo yes || echo no)|$(am_step "${out}")"
 
 # --- Refusals: a subdirectory names the root; outside git names that.
 mkdir -p "${p}/sub"
