@@ -67,6 +67,10 @@ func (f *startFake) PaneClose(pane string, _ time.Duration) (string, string, err
 	f.log = append(f.log, "close "+pane)
 	return "", "", nil
 }
+func (f *startFake) RenameAgent(pane, name string, _ time.Duration) error {
+	f.log = append(f.log, "rename "+pane+" "+name)
+	return nil
+}
 func (f *startFake) AgentStart(a iface.AgentStartArgs) iface.HerdrCall {
 	f.log = append(f.log, "start "+a.Name+" "+a.Kind+" "+a.Pane+" "+strings.Join(a.Args, " "))
 	return f.next(&f.starts)
@@ -144,8 +148,9 @@ func startTestWith(t *testing.T, f *startFake, line string, r Request, conductor
 	d := Deps{Store: store.Files{}, Repo: startRepo{}, Runner: f,
 		Policy:  func(string) (string, error) { return line, nil },
 		Session: func() (string, error) { return startSession, nil },
-		Names:   agentnames.Deps{Store: store.Files{}, Names: f, List: func() []byte { f.reads++; return f.agents }, State: st, Max: 32},
-		Record:  func(a agentrecord.Agent) error { run.records = append(run.records, a); return nil },
+		Names: agentnames.Deps{Store: store.Files{}, Names: f, List: func() []byte { f.reads++; return f.agents }, State: st, Max: 32,
+			Sessions: func() (string, bool) { return "[]", true }, Panes: run.p + "/.swarm/panes", Retired: run.p + "/.swarm/retired.tsv"},
+		Record: func(a agentrecord.Agent) error { run.records = append(run.records, a); return nil },
 		Deliver: func(string, string) prompt.DeliverDeps {
 			return prompt.DeliverDeps{Agents: f, Nap: func(float64) error { return nil }, Say: func(string) {},
 				Session: func() prompt.Session { return prompt.Session{} }, Took: func(prompt.Session) bool { return false }}
