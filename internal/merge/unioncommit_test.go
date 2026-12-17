@@ -98,12 +98,18 @@ func unionCommitStart(t *testing.T) *unionCommitFixture {
 // failure ends the test.
 func (f *unionCommitFixture) git(dir string, args ...string) string {
 	f.t.Helper()
+	return strings.TrimSpace(f.raw(dir, args...))
+}
+
+// raw is git's stdout as git wrote it.
+func (f *unionCommitFixture) raw(dir string, args ...string) string {
+	f.t.Helper()
 	got, err := git.Repo{}.Run(iface.GitCall{Dir: dir, Bound: unionCommitTestBound,
 		Args: append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgSign=false"}, args...)})
 	if err != nil || got.TimedOut || got.Code != 0 {
 		f.t.Fatalf("git %q: %v %+v", args, err, got)
 	}
-	return strings.TrimSpace(got.Stdout)
+	return got.Stdout
 }
 
 // commit commits a file named name, holding name, on the work repo's branch, and gives the commit.
@@ -176,7 +182,8 @@ func TestUnionCommitPushes(t *testing.T) {
 }
 
 // TestUnionCommitNoTrailers checks that trailers of only newlines add nothing to the message, as bash's
-// empty $(brief_trailers) adds nothing.
+// empty $(brief_trailers) adds nothing: the commit ends with the message and the one newline git adds.
+// It goes red if the trailers' newlines are kept, as git stores a message's trailing newlines.
 func TestUnionCommitNoTrailers(t *testing.T) {
 	f := unionCommitStart(t)
 	call := f.call()
@@ -185,7 +192,7 @@ func TestUnionCommitNoTrailers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UnionCommit: %v", err)
 	}
-	if raw := f.git(f.origin, "cat-file", "commit", got); !strings.HasSuffix(raw, "\n\n"+unionCommitTestMessage) {
+	if raw := f.raw(f.origin, "cat-file", "commit", got); !strings.HasSuffix(raw, "\n\n"+unionCommitTestMessage+"\n") {
 		t.Errorf("the commit does not end with the message alone:\n%s", raw)
 	}
 }
