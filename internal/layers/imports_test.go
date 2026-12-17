@@ -36,17 +36,13 @@ const (
 	// agentFile mints a Claude agent's session id, a random UUID, in the wiring, as no rules package
 	// may.
 	agentFile = "cmd/swarm/agent.go"
-	// agentArgsFile mints a Claude agent's session id, a random UUID, in the wiring, as no rules package
-	// may.
-	agentArgsFile = "cmd/swarm/agent_args.go"
 )
 
 // leaves is, for each of those files, the packages it alone may import.
 var leaves = map[string][]string{
-	bridgeFile:    {"os/exec"},
-	signalsFile:   {"os/signal", "syscall"},
-	agentArgsFile: {"crypto/rand"},
-	agentFile:     {"crypto/rand"},
+	bridgeFile:  {"os/exec"},
+	signalsFile: {"os/signal", "syscall"},
+	agentFile:   {"crypto/rand"},
 }
 
 // sectionsPkg is internal/sections, by its slash path relative to the root. Its section runner
