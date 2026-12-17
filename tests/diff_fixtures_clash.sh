@@ -7,8 +7,10 @@
 # opens no pane. One fixture a clash, and one a start that goes on, for `swarm.sh agent`, `story`,
 # `review-agent`, `conduct`, `step-up`, `step-up --resume` and `restart` (restart_fresh). Each runs in
 # diff_fixtures_start_callers.sh's callers_project, or diff_fixtures_start.sh's start_project for agent,
-# with their herdr and claude stubs. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# with their herdr and claude stubs. Past agent's, no fixture holds a brief's text (clash_cmd), so a
+# change to a brief owes these fixtures no allow hunk: a start that goes on is seen to by herdr's agent
+# start, which the stub refuses. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
+# by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # Two slugs that share their first 32 characters, CLASH_CUT, and one that differs from them early, so
@@ -49,6 +51,17 @@ clash_late_stub() {
   } > "${ROOT}/herdr-late"
   chmod +x "${ROOT}/herdr-late"
   FX_HERDR="${ROOT}/herdr-late"
+}
+
+# clash_cmd <swarm.sh args>... — FX_CMD runs `swarm.sh <args>`, then removes the .md briefs it wrote
+# under .swarm/briefs, and herdr's stub refuses the first two agent starts as agent_pane_busy (a start
+# tries once more, then fails), so no brief is sent: the fixture holds no brief's text.
+# shellcheck disable=SC2016 # the inner bash expands its own arguments
+clash_cmd() {
+  printf '%s\n' '{"error":{"code":"agent_pane_busy","message":"the pane is busy"}}' \
+    '{"error":{"code":"agent_pane_busy","message":"the pane is busy"}}' > "${H}/start-fail"
+  FX_CMD=(bash -c 'b=$1; shift; bash "$@"; rc=$?; rm -f "${b}"/*.md; exit "${rc}"' _ "${P}/.swarm/briefs"
+    "${TREE}/bin/swarm.sh" "$@")
 }
 
 # clash_project <slug> <status> <kind> [config line]... — callers_project's project, with its story s
@@ -97,7 +110,7 @@ fx_clash_agent_own() {
 fx_clash_story() {
   clash_project "${CLASH_A}" ready code
   clash_holder "${CLASH_B}" "${CLASH_CUT}" idle e
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" story "${CLASH_A}")
+  clash_cmd story "${CLASH_A}"
   FX_CALLS=("herdr agent list")
 }
 
@@ -105,8 +118,8 @@ fx_clash_story() {
 fx_clash_story_apart() {
   clash_project "${CLASH_A}" ready code
   clash_holder "${CLASH_APART}" "${CLASH_APART:0:32}" idle e
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" story "${CLASH_A}")
-  FX_CALLS=("herdr agent start ${CLASH_CUT}" "herdr agent prompt")
+  clash_cmd story "${CLASH_A}"
+  FX_CALLS=("herdr agent start ${CLASH_CUT}")
 }
 
 # `swarm.sh review-agent` on CLASH_A's PR while review-<CLASH_B>, idle, runs under their cut: refused.
@@ -114,7 +127,7 @@ fx_clash_review_agent() {
   clash_project "${CLASH_A}" review code
   clash_worktree "${CLASH_A}"
   clash_holder "review-${CLASH_B}" "review-${CLASH_CUT:0:25}" idle e
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" review-agent "${CLASH_A}" "${CALLERS_PR}")
+  clash_cmd review-agent "${CLASH_A}" "${CALLERS_PR}"
   FX_CALLS=("herdr agent list")
 }
 
@@ -123,8 +136,8 @@ fx_clash_review_agent_apart() {
   clash_project "${CLASH_A}" review code
   clash_worktree "${CLASH_A}"
   clash_holder "review-${CLASH_APART}" "review-${CLASH_APART:0:25}" idle other
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" review-agent "${CLASH_A}" "${CALLERS_PR}")
-  FX_CALLS=("herdr agent start review-${CLASH_CUT:0:25}" "herdr agent prompt")
+  clash_cmd review-agent "${CLASH_A}" "${CALLERS_PR}"
+  FX_CALLS=("herdr agent start review-${CLASH_CUT:0:25}")
 }
 
 # clash_conduct <holder-epic> <status> — callers_project's project with epics CLASH_E1 and CLASH_E2,
@@ -135,7 +148,7 @@ clash_conduct() {
   printf '%s\n' --- "status: active" --- "" "# e" > "${P}/docs/epics/${CLASH_E1}.md"
   printf '%s\n' --- "status: active" --- "" "# e" > "${P}/docs/epics/${CLASH_E2}.md"
   clash_holder conductor "${CLASH_CONDUCT}" "$2" "$1"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" conduct "${CLASH_E1}")
+  clash_cmd conduct "${CLASH_E1}"
 }
 
 # conduct CLASH_E1 while CLASH_E2's conductor works under their cut: refused before free_agent_name.
@@ -158,7 +171,7 @@ clash_step_up() {
   clash_project "${CLASH_A}" ready docs "escalate_ladder = sonnet,opus"
   clash_builder "${CLASH_A}" docs sonnet
   clash_holder "$1" "${1:0:32}" idle e late
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" step-up "${CLASH_A}" no-pr)
+  clash_cmd step-up "${CLASH_A}" no-pr
 }
 
 # A step-up of CLASH_A while CLASH_B runs under their cut: the rung is refused.
@@ -175,7 +188,7 @@ clash_resume() {
   mkdir -p "${P}/.swarm/briefs"
   printf '%s\n' "no-pr sonnet opus docs" "pid 1" closed > "${P}/.swarm/briefs/${CLASH_A}.step-up"
   clash_holder "$1" "${1:0:32}" idle e late
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" step-up --resume "${CLASH_A}")
+  clash_cmd step-up --resume "${CLASH_A}"
 }
 
 # step-up --resume of CLASH_A while CLASH_B runs under their cut: the rung is refused.
@@ -190,7 +203,7 @@ clash_restart() {
   clash_project "${CLASH_A}" ready code
   clash_builder "${CLASH_A}" code sonnet
   clash_holder "$1" "${1:0:32}" idle e late
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" restart "${CLASH_A}")
+  clash_cmd restart "${CLASH_A}"
 }
 
 # A restart of CLASH_A while CLASH_B runs under their cut: the fresh builder is refused.
