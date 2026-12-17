@@ -148,6 +148,9 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait-pr's pass loop and first-green (internal/waitpr's loop.go and green.go): nothing runs them yet, so the
+# Go row's tests are their floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/waitpr/loop*.go internal/waitpr/green*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait-pr's check read, GraphQL pass and their bound (internal/waitpr's checks.go and bound.go): nothing runs
 # them yet, so the Go row's tests are their floor, and go test covers the package.
 internal/waitpr/checks*.go internal/waitpr/bound*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -185,6 +188,11 @@ cmd/swarm/grants*.go cmd/swarm/reader_prhld*.go cmd/swarm/reader_itemfile*.go	te
 # take these files and select only the ci_gate tests. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 internal/merge/prhld*.go internal/merge/planpr*.go internal/merge/held*.go	tests/grants_test.sh tests/grant_pinned_head_test.sh tests/merge_rules_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The grant check's form (_reader release-grant), which merge --release runs under merge = human:
+# merge_rules_test.sh and merge_rules_who_test.sh drive it through swarm.sh merge --release, and nopy_test.sh
+# runs fx_reader_release_grant_body with every program the bash started stubbed. It comes before the
+# _reader row, which would take reader_release_grant.go. The Go row's tests are its floor.
+cmd/swarm/reader_release_grant*.go	tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The release gates' Go (internal/release) and the cmd/swarm files that run it: next_test.sh and
 # merge_rules_test.sh drive the gates through next and merge --release, and non_fix_cache_test.sh reads the
 # patch gate's cache. It comes before the _reader row, which would take reader_nonfix.go, reader_stage.go and
