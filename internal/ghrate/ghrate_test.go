@@ -192,24 +192,27 @@ func TestGhrateKeepGraphQL(t *testing.T) {
 	}
 }
 
-// ghrateTestHost is a stub gh giving result, recording how long each call's context had left.
+// ghrateTestHost is a stub gh giving result, recording each call's arguments and how long its
+// context had left.
 type ghrateTestHost struct {
 	result iface.GhResult
 	left   []time.Duration
+	args   [][]string
 }
 
 func (h *ghrateTestHost) Run(ctx context.Context, args ...string) iface.GhResult {
 	deadline, _ := ctx.Deadline()
 	h.left = append(h.left, time.Until(deadline))
+	h.args = append(h.args, args)
 	return h.result
 }
 
-// Reset gives a spent budget's reset, as rate_reset's jq does, and nothing for a budget with some
-// left, a key that names neither, or a read that failed or was cut; its read runs under the bound,
-// at least a second.
+// Reset asks gh for the budget's reset with rate_reset's --jq, and gives the epoch and time gh printed,
+// read as read -r spent at reads them, whatever gh's exit; nothing for no output, a first word that is
+// no whole number, a key that names neither budget, or a read that was cut or never started. Its read
+// runs under the bound, at least a second.
 func TestGhrateReset(t *testing.T) {
-	answer := budgetTestAnswer(budgetTestBudget(0, 5000, 1700000300), budgetTestBudget(1, 5000, 1700000600))
-	restSpent := budgetTestAnswer(budgetTestBudget(9, 5000, 1700000300), budgetTestBudget(0, 5000, 1700000600))
+	ok := func(out string) iface.GhResult { return iface.GhResult{Stdout: []byte(out)} }
 	for _, c := range []struct {
 		name   string
 		result iface.GhResult
@@ -218,20 +221,22 @@ func TestGhrateReset(t *testing.T) {
 		reset  int64
 		at     string
 	}{
-		{"graphql spent", budgetTestOK(answer), KeyGraphQL, time.Minute, 1700000300, "2023-11-14T22:18:20Z"},
-		{"core left", budgetTestOK(answer), KeyREST, time.Minute, 0, ""},
-		{"core spent", budgetTestOK(restSpent), KeyREST, 0, 1700000600, "2023-11-14T22:23:20Z"},
-		{"graphql left", budgetTestOK(restSpent), KeyGraphQL, time.Minute, 0, ""},
-		{"other key", budgetTestOK(answer), "search", time.Minute, 0, ""},
-		{"cut", iface.GhResult{Exit: -1, CutShort: true}, KeyGraphQL, time.Minute, 0, ""},
-		{"failed", iface.GhResult{Exit: 1, Stdout: answer}, KeyGraphQL, time.Minute, 0, ""},
-		{"no budget", budgetTestOK(budgetTestAnswer("", budgetTestBudget(0, 5000, 1))), KeyGraphQL, time.Minute, 0, ""},
+		{"graphql spent", ok("1700000300 2023-11-14T22:18:20Z\n"), KeyGraphQL, time.Minute, 1700000300, "2023-11-14T22:18:20Z"},
+		{"core spent, no bound", ok("1700000600 2023-11-14T22:23:20Z\n"), KeyREST, 0, 1700000600, "2023-11-14T22:23:20Z"},
+		{"blanks around and inside", ok(" \t42 \t at noon \nnext\n"), KeyREST, time.Minute, 42, "at noon"},
+		{"an epoch alone", ok("42\n"), KeyREST, time.Minute, 42, ""},
+		{"failed, its output read", iface.GhResult{Exit: 1, Stdout: []byte("7 then\n")}, KeyREST, time.Minute, 7, "then"},
+		{"some left", ok(""), KeyGraphQL, time.Minute, 0, ""},
+		{"no epoch", ok("soon 2023\n"), KeyGraphQL, time.Minute, 0, ""},
+		{"other key", ok("1 x\n"), "search", time.Minute, 0, ""},
+		{"cut", iface.GhResult{Exit: -1, CutShort: true, Stdout: []byte("1 x\n")}, KeyGraphQL, time.Minute, 0, ""},
+		{"no start", iface.GhResult{Exit: -1, NoStart: context.Canceled}, KeyGraphQL, time.Minute, 0, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			host := &ghrateTestHost{result: c.result}
-			reset, at, ok := Reset(context.Background(), host, c.bound, c.key)
-			if reset != c.reset || at != c.at || ok != (c.reset != 0) {
-				t.Errorf("Reset = %d, %q, %v; want %d, %q", reset, at, ok, c.reset, c.at)
+			reset, at, got := Reset(context.Background(), host, c.bound, c.key)
+			if reset != c.reset || at != c.at || got != (c.reset != 0) {
+				t.Errorf("Reset = %d, %q, %v; want %d, %q", reset, at, got, c.reset, c.at)
 			}
 			bound := max(c.bound, time.Second)
 			if c.key != KeyREST && c.key != KeyGraphQL {
@@ -242,6 +247,10 @@ func TestGhrateReset(t *testing.T) {
 			}
 			if len(host.left) != 1 || host.left[0] > bound || host.left[0] < bound-time.Second {
 				t.Errorf("the read had %v left; want one read with about %v", host.left, bound)
+			}
+			want := []string{"api", "rate_limit", "--jq", ".resources." + c.key + ` | select(.remaining == 0) | "\(.reset) \(.reset | todate)"`}
+			if len(host.args) != 1 || strings.Join(host.args[0], "\x00") != strings.Join(want, "\x00") {
+				t.Errorf("gh %q; want gh %q", host.args, want)
 			}
 		})
 	}

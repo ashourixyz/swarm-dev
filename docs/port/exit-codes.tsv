@@ -324,13 +324,13 @@ wait	129	wait --lead got a HUP	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_
 wait	130	wait --lead got an INT	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_agents_test.sh
 wait	137	wait --lead was killed because a newer run replaced it	bin/lib/lifecycle.sh:lead_lock	none
 wait	143	wait --lead got USR1 or TERM, such as a newer run taking over	bin/lib/lifecycle.sh:lead_signal	tests/wait_lead_test.sh
-wait-pr	0	every check on the head is green	bin/swarm.sh:main	tests/wait_pr_test.sh
-wait-pr	0	an INT to swarm.sh's pid alone in a pause: bash waits for the pause's sleep, which the INT did not reach, then carries on as if none came, reads again and finds the head green (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_pid
-wait-pr	1	a check on the head is red	bin/lib/merge.sh:wait_pr	tests/wait_pr_test.sh
-wait-pr	2	any stop that is no red check, such as a gh error or timeout	bin/swarm.sh:EXIT trap	tests/wait_pr_test.sh
-wait-pr	129	a HUP to swarm.sh's pid or to its process group in a pause: it ends at once, with no gh call after, its temp files gone; the EXIT trap's exit 2 does not replace the signal's status (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_hup_pid,fx_wait_pr_hup_group
-wait-pr	130	an INT to its process group in a pause, which the pause's sleep dies of too: it ends at once, with no gh call after, its temp files gone (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_group
-wait-pr	143	a TERM to swarm.sh's pid or to its process group in a pause: it ends at once, with no gh call after, its temp files gone; the EXIT trap's exit 2 does not replace the signal's status (macOS bash 3.2.57 and Linux bash 5.3.9 alike)	bin/swarm.sh:main	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_term_pid,fx_wait_pr_term_group
+wait-pr	0	every check on the head is green	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
+wait-pr	1	a check on the head is red	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
+wait-pr	2	any stop that is no red check, such as a gh error or timeout (internal/waitpr's Loop)	cmd/swarm/wait_pr.go:waitPrRun	tests/wait_pr_test.sh
+wait-pr	2	a die before dispatch execs the binary, such as a bad config line	bin/swarm.sh:EXIT trap	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_frame_die
+wait-pr	129	a HUP to swarm.sh's pid or to its process group: the reads in flight, the pause and the red scan end, with no gh call after and its temp files gone (signals.go's signalsReportCatch)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_hup_pid,fx_wait_pr_hup_group
+wait-pr	130	an INT to swarm.sh's pid or to its process group, as a HUP (bash finished the pause on an INT to its pid alone, read again and exited 0)	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_int_pid,fx_wait_pr_int_group
+wait-pr	143	a TERM to swarm.sh's pid or to its process group, as a HUP	cmd/swarm/wait_pr.go:waitPrRun	tests/diff_fixtures_wait_pr.sh:fx_wait_pr_term_pid,fx_wait_pr_term_group
 watch	0	a story PR opened, merged or changed, an agent waits, or the epic has no agent work left; or the first poll past WATCH_UNTIL, with no line	cmd/swarm/watch.go:watchRun	tests/watch_opened_test.sh
 watch	1	a story's repo could not be resolved, --epic names no epic file, there is no repo to watch, or a pause between polls could not run; says why	cmd/swarm/watch.go:watchRun	tests/diff_fixtures_watch.sh:fx_watch_no_epic,fx_watch_no_repo
 watch	129	a HUP to swarm.sh's pid or to its group: the reads in flight and the nap end, watch-seen is not written after it, and a conductor's hold prints the lines found so far (signals.go's signalsReportCatch)	cmd/swarm/watch.go:watchRun	tests/diff_fixtures_watch.sh:fx_watch_sig_hup_pid,fx_watch_sig_hup_group

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # wait_pr_cache_test.sh — concurrent swarm.sh wait-pr runs on one head share each poll's reads of the
-# check runs, commit statuses and workflow runs (the poll cache, through the binary's _ci-gate pages): one
+# check runs, commit statuses and workflow runs (the poll cache, through ci_gate's pages in wait-pr's own process): one
 # read per poll between two waiters, two with the cache off; two that miss together make one read; a
 # fetcher killed before it writes, or one whose read fails, leaves the other to read for itself; a new
 # head is read from GitHub; a flip to green is seen within one poll, by a waiter out of step with the
@@ -179,6 +179,8 @@ is "barrier: one read per endpoint between them" "1 1 1" "$(reads)"
 is "barrier: one waiter reached the stub's check-runs read" 1 "$(compgen -G "${FX}/arrived.*" | wc -l | tr -d ' ')"
 
 # A fetcher killed at the barrier, before it writes: the other waiter reads for itself within one poll.
+# wait-pr runs ci_gate in its own process (cmd/swarm/wait_pr.go), so the process that made the held read
+# is that waiter's wait-pr, and the kill ends it with 137.
 fresh "${H}"; touch "${FX}/hold" "${FX}/green"
 start a SWARM_MERGE_POLL=20 SWARM_WAIT_PR_RETRY=20; pa=${LAST}; start b SWARM_MERGE_POLL=20 SWARM_WAIT_PR_RETRY=20; pb=${LAST}
 await 30 arrived && await 30 both_passed 1 || echo "warning: the waiters did not reach the barrier in 30 s"
@@ -190,7 +192,7 @@ finish "${pa}"; rc_a=${rc}; finish "${pb}"; rc_b=${rc}
 rc_other=${rc_a}; rc_held=${rc_b}; [[ "${other}" == a ]] || { rc_other=${rc_b}; rc_held=${rc_a}; }
 is "killed fetcher: the other waiter ends green" 0 "${rc_other}"
 check "killed fetcher: its own waiter ends, not green (${rc_held})" test "${rc_held}" -ne 0
-check "killed fetcher: its read was the one killed" grep -q 'failed (exit 137)' "${ROOT}/out.${held}"
+is "killed fetcher: its read was the one killed" 137 "${rc_held}"
 is "killed fetcher: the other waiter read check runs for itself" 1 "$(reads "${other}" | cut -d' ' -f1)"
 at=$(grep -E "^[0-9]+ ${other} .*/check-runs" "${ROOT}/gh.log" | head -1 | cut -d' ' -f1)
 check "killed fetcher: within one poll of the kill (read at ${at:-none}, killed at ${killed}, a poll is 20 s)" \

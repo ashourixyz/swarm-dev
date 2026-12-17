@@ -566,7 +566,7 @@ EVENT_OUTCOME_AWK="function outcome(s,  i) { i = index(s, \"${EVENT_SEP}\"); ret
 EVENT_VERSION=""; EVENT_VERSION_READ=""
 
 # append_event <command> <target> [outcome] [key=value...] — record_event's append, failing when the
-# line was not written, for a caller that undoes its own step when it was not (first_green). The outcome loses
+# line was not written, for a caller that undoes its own step when it was not. The outcome loses
 # every EVENT_SEP it holds (each becomes a space) and a trailing EVENT_SEP without its last space,
 # which the tail's EVENT_SEP would complete, and then its trailing spaces; so the tail's EVENT_SEP
 # is the first. Fields follow it, space-separated. A pair whose key is not [a-z_]+, or whose value is

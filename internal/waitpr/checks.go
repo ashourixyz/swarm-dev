@@ -50,7 +50,7 @@ var checksAged = regexp.MustCompile(`^[0-9]+$`)
 // ChecksDeps is what the check read and the GraphQL pass work through.
 type ChecksDeps struct {
 	// CIGate runs ci_gate's command line, run.Args, under ctx, with run.Host as its code host and
-	// run.Getenv as its environment, writes its lines to stdout and returns its exit. wait-pr-switch
+	// run.Getenv as its environment, writes its lines to stdout and returns its exit. cmd/swarm/wait_pr.go
 	// fills it with merge.CIGate, ctx as its Context.
 	CIGate func(ctx context.Context, run ChecksGate, stdout io.Writer) int
 	// Host is the conditional host (cmd/swarm's ghEnvHosts): its REST reads are conditional and leave

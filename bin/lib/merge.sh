@@ -9,11 +9,6 @@ MERGE_READ_WAIT=3       # seconds between those reads (SWARM_MERGE_READ_WAIT)
 MERGE_GRAPHQL_SECONDS=120  # how long merge's GraphQL read of its head's checks may take before it reads them by REST (head_green)
 MERGE_UPDATE_READS=20   # reads of a PR's head after merge asks GitHub to merge its base in, MERGE_READ_WAIT apart
 MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (base_rounds; at most 3)
-WAIT_PR_GRACE=300       # how long wait-pr gives a head with no check runs for them to appear (SWARM_WAIT_PR_GRACE)
-WAIT_PR_RETRY=60        # wait-pr's pause after a transient gh error, longer than a poll (SWARM_WAIT_PR_RETRY)
-WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next one ends it
-WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
-WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
 # CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
 WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age, which next's queued: lines share, is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
@@ -49,13 +44,11 @@ UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may 
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
 BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (internal/merge's unlistedExit)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
-# A gh error worth retrying: a dropped or unreachable network, a timeout, a rate limit, a 408 or 5xx. Matched as whole
-# words against the error with every word holding a / (a URL, a repo path) taken out, so a repo
-# named geofabrik or timeout does not make Bad credentials transient.
-WAIT_PR_TRANSIENT='rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (408|429|50[0234])'
 # A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
 # handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
-# broken stream. Matched as WAIT_PR_TRANSIENT is, and only in an error that names no HTTP status.
+# broken stream. Matched as whole words in any case, against the error with every word holding a / (a
+# URL, a repo path) taken out, as wait-pr matches its transient errors (internal/merge's TransientFold),
+# and only in an error that names no HTTP status.
 NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error'
 NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
 NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
@@ -1149,10 +1142,10 @@ pull_forward() {
 }
 
 # base_ci <owner/repo> <pr> <old> <new> <base> — wait for green on <new>, the head merge_base_update made
-# of <old> with <base> merged in, with wait-pr's own loop (wait_pr --head <new>, in a subshell, its lines
-# printed as they come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
+# of <old> with <base> merged in, with wait-pr's own loop (the binary's wait-pr --head <new>, through
+# binary_run, its lines printed as they come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
 # up to MERGE_CI_SECONDS, a spent rate limit waited out, a conflict with the base ending it. Its grace for
-# no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here, not WAIT_PR_GRACE. It reads
+# no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here, not wait-pr's 5 minutes. It reads
 # GitHub every poll (WAIT_PR_FRESH): no other wait's read, from the poll cache, stands in for merge's. Each
 # poll reads by one GraphQL query first, as wait-pr's do. Succeed
 # on green. Else set BASE_CI_CAUSE to the cause read from how wait-pr ended (red, no check runs, no
@@ -1166,12 +1159,12 @@ base_ci() {
     || { BASE_CI_WHY="base merged, unread: mktemp failed, so CI on ${who} was not read: ${next}"; return 1; }
   # No longer than the whole wait has left, when that is shorter (merge_waited's MERGE_LEFT).
   ci_cut=(); [[ ! "${MERGE_LEFT}" =~ ^[0-9]+$ ]] || (( MERGE_LEFT >= ${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}} )) || ci_cut=(--timeout "${MERGE_LEFT}")
-  ( trap 'rm -f "${WAIT_PR_TMP}" ${WAIT_PR_TMP:+"${WAIT_PR_TMP}.expected" "${WAIT_PR_TMP}.age"}' EXIT
-    WAIT_PR_FRESH=1 SWARM_WAIT_PR_GRACE="${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" wait_pr ${ci_cut[@]+"${ci_cut[@]}"} --head "${new}" "${url}" ) 2>&1 | tee "${out}"
+  ( export WAIT_PR_FRESH=1 SWARM_WAIT_PR_GRACE="${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}"
+    binary_run wait-pr ${ci_cut[@]+"${ci_cut[@]}"} --head "${new}" "${url}" ) 2>&1 | tee "${out}"
   rc="${PIPESTATUS[0]}"
   [[ ${rc} -ne 0 ]] || { rm -f "${out}"; return 0; }
-  # An exit 1 is red only with wait-pr's red: line: swarm.sh's wait-pr trap, which turns any other exit 1
-  # (a die, a failed sleep) into 2, does not run in this subshell.
+  # An exit 1 is red only with wait-pr's red: line: the binary exits 2 for anything else, but a die before
+  # it runs (no binary) exits 1.
   why=""; [[ ${rc} -ne 1 ]] || why="$(sed -n 's/^red: //p' "${out}" | tail -1)"
   if [[ -n "${why}" ]]; then
     cause=red
@@ -3383,16 +3376,8 @@ next_bridge_reads() {
   esac
 }
 
-# rate_reset <seconds> <core|graphql> — when that budget of gh's (REST's is core) is spent, print the epoch
-# and UTC time it resets; else nothing, as when the read takes over <seconds> (within). gh api rate_limit
-# counts against neither budget.
-rate_reset() {
-  within "$1" gh api rate_limit --jq ".resources.$2"' | select(.remaining == 0) | "\(.reset) \(.reset | todate)"' \
-    </dev/null 2>/dev/null || true
-}
-
 # GH_RATE: GitHub's budgets as the loops' reads last left them. Its first line is REST's, as the gh shim last
-# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which the watch entry and wait_pr set to this
+# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which the watch and wait-pr entries set to this
 # file for their reads): `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
 # epoch>` follows it, or stands alone, with GraphQL's points as a GraphQL poll's reply gave them
 # (pr_poll_graphql, rate_keep_graphql). Each writer keeps the other's line. The poll loops read it before
@@ -3403,11 +3388,7 @@ RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loo
 POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (internal/merge's pollUnjudged, pollREST)
 POLL_REST=5
 POLL_SAID=" "            # what pr_poll_graphql has said it reads by REST for: `budget`, and each repo whose read failed
-POLL_SPENT="" POLL_REPLIED="" POLL_RC=""   # set by each pr_poll_graphql call (its header); empty before the first
-# wait-pr's head read by REST's PR endpoint (gh api repos/<o>/<r>/pulls/<n>), for when GraphQL's budget is
-# spent: the fields gh pr view's GraphQL read gives, in its words (mergeable null is UNKNOWN, still computing).
-PR_REST_HEAD='[.head.sha, (if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end), .base.ref, (if .merged then "MERGED" elif .state == "open" then "OPEN" else "CLOSED" end), (.changed_files | tostring), .head.ref] | join(" ")'
-
+POLL_RC=""               # set by each pr_poll_graphql call (its header); empty before the first
 # rate_lines — set RATE_REST and RATE_GQL to GH_RATE's REST and GraphQL lines (graphql's word cut off), each
 # empty when the file has none or cannot be read. Builtins only.
 rate_lines() {
@@ -3438,8 +3419,9 @@ rate_utc() {
   date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "epoch $1"
 }
 
-# rate_backoff <loop> [graphql|rest|both] — a poll loop's read of GH_RATE before its pause (watch, wait-pr, wait
-# --lead, named by <loop>): sets RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0,
+# rate_backoff <loop> [graphql|rest|both] — a poll loop's read of GH_RATE before its pause (wait --lead's,
+# named by <loop>; the watch and wait-pr entries run internal/ghrate's Backoff in process): sets
+# RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0,
 # or to the seconds until a few seconds past a reset. The binary's _rate-backoff entry
 # (cmd/swarm/rate_backoff.go, internal/ghrate's Backoff) judges it and prints `<times> <wait> <said reset>`.
 # It judges the budget the loop's next poll spends: REST's for wait --lead, which passes no second word,
@@ -3457,6 +3439,7 @@ rate_backoff() {
   out="$(binary_run _rate-backoff "$1" "${2:-}" "${RATE_SAID}")" || return 0
   read -r times wait said <<< "${out}"
   [[ "${times}" =~ ^[0-9]+$ && "${wait}" =~ ^[0-9]+$ && "${said}" =~ ^[0-9]+$ ]] || return 0
+  # shellcheck disable=SC2034 # wait --lead (bin/lib/lifecycle.sh) reads RATE_TIMES and RATE_WAIT
   RATE_TIMES=${times} RATE_WAIT=${wait} RATE_SAID=${said}
 }
 
@@ -3503,23 +3486,20 @@ poll_rate() {
 # One poll's reads of a PR as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
 # while GitHub's GraphQL budget allows (poll_graphql_due). It records the budget its reply gives in GH_RATE
 # (rate_keep_graphql), for the pause after it (rate_backoff) and the next poll's check.
-# It is wait-pr's poll of PR <n>, and merge's read of its head (head_green), through ci_gate poll: sets POLL_HEAD
-# to the head fields as wait-pr's REST head
-# read gives them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
+# It is merge's read of its head (head_green), through ci_gate poll, as the wait-pr entry's GraphQL pass
+# reads (internal/waitpr's checks.go): sets POLL_HEAD to the head fields as wait-pr's REST head read gives
+# them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
 # ci_gate head's exit and lines for it, the expected workflows as head mode reads them (<memo>, <base>,
 # <changed>); POLL_RC is empty when it judged nothing. watch's list reads in Go (internal/watch's reads.go).
-# Returns 0 on an answer, 142 when the read is cut at <seconds>, and 1 when the loop reads by REST, with
-# POLL_REPLIED set when a reply came back all the same, whose points count toward the pause,
-# and POLL_SPENT set when that is for GraphQL's budget (nearly spent, or a rate limit in the read's error), so
-# the loop's REST reads leave GraphQL out too (wait-pr's head read, PR_REST_HEAD): the
+# Returns 0 on an answer, 142 when the read is cut at <seconds>, and 1 when the caller reads by REST: the
 # budget is nearly spent, or the read failed (a reply that came back too, whose budget is still kept),
 # said once per repo on stderr, `swarm: <loop>: the GraphQL
 # read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does.
 pr_poll_graphql() {
   local loop="$1" secs="$2" repo="$3" out rc=0 left limit reset
   shift 4
-  POLL_HEAD="" POLL_RC="" POLL_WHY="" POLL_SPENT="" POLL_REPLIED=""
-  poll_graphql_due "${loop}" || { POLL_SPENT=1; return 1; }
+  POLL_HEAD="" POLL_RC="" POLL_WHY=""
+  poll_graphql_due "${loop}" || return 1
   # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
   out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" "$(gate_bin)" _ci-gate poll "${repo}" "$@")" || rc=$?
   (( rc != 142 )) || return 142
@@ -3530,12 +3510,9 @@ pr_poll_graphql() {
   if (( rc == POLL_REST )); then
     # A reply that came back but cannot stand in for the REST reads spent points all the same: its
     # budget is kept.
-    [[ -z "${POLL_RATE}" ]] || POLL_REPLIED=1
     rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
     # The reason: the last line, ci_gate poll's `error <why>`, cut to POLL_WHY_CHARS.
     out="${out##*$'\n'}"; out="${out#error }"; out="${out:0:${POLL_WHY_CHARS}}"
-    # A rate limit is GraphQL's budget gone, or GitHub's per-minute limit: the fallback leaves GraphQL out.
-    [[ "${out}" != *[Rr]ate\ [Ll]imit* ]] || POLL_SPENT=1
     if [[ "${POLL_SAID}" == *" ${repo} "* ]]; then return 1; fi
     POLL_SAID+="${repo} "
     echo "swarm: ${loop}: the GraphQL read of ${repo} failed (${out}), so polls read it by REST until one succeeds" >&2
@@ -3548,303 +3525,6 @@ pr_poll_graphql() {
   POLL_HEAD="${out%%$'\n'*}"; POLL_WHY="${out#"${POLL_HEAD}"}"; POLL_WHY="${POLL_WHY#$'\n'}"
   (( rc == POLL_UNJUDGED )) || POLL_RC=${rc}
   return 0
-}
-
-# first_green <owner/repo> <n> <branch> <sha> — log `first-green <slug>`, outcome ok and the field
-# sha=<sha>, for a PR on story/<slug>, once per PR: wait-pr runs again and again, the builder's and the
-# review agent's at once, so the wait whose mkdir makes the PR's marker (.swarm/first-green/<owner>+<repo>#<n>)
-# logs it and no other does. A PR on no story branch logs none. A line it cannot write removes the marker,
-# so the next green wait tries again, and changes nothing wait-pr prints or exits with.
-first_green() {
-  local mark="${PROJECT_DIR}/.swarm/first-green/${1/\//+}#$2"
-  [[ "$3" == story/?* ]] || return 0
-  { mkdir -p "${mark%/*}" && mkdir "${mark}"; } 2>/dev/null || return 0
-  append_event first-green "${3#story/}" ok "sha=$4" || rmdir "${mark}" 2>/dev/null || true
-}
-
-# wait_pr_fail <why> — wait-pr's end for anything but green or red: exit 2, so a caller tells it from red.
-wait_pr_fail() { echo "swarm: wait-pr: $1" >&2; exit 2; }
-
-# wait-pr [--timeout <seconds>] [--head <sha>] <pr-url> — print the PR's head SHA, then read ci_gate head on it every
-# MERGE_POLL seconds (SWARM_MERGE_POLL; longer while all is queued, below) until nothing is pending, printing what it waits on whenever
-# that changes. Exits 0 when all are green, printing each check, the first green on a story PR logged
-# as first-green (first_green); 1 on red; 2 on anything else, since a
-# gh error is never pending: a transient one (WAIT_PR_TRANSIENT) is retried after WAIT_PR_RETRY,
-# WAIT_PR_TRIES in a row at most, any other ends it at once. A new head has no check runs for a few
-# minutes; none WAIT_PR_GRACE after the first read that found none ends it, pending statuses or not.
-# The head read takes the PR's changed file count too, so ci_gate head waits on each workflow a
-# pull_request runs there; one still with no run WAIT_PR_GRACE after the first read that found it
-# missing ends the wait the same way, naming it. With no count read, only the checks are judged.
-# ci_gate's "not waited on:" line is printed once, apart from the checks.
-# Each pass reads by one GraphQL query (pr_poll_graphql, ci_gate poll) while GitHub's GraphQL budget allows:
-# its head fields stand in for the head read and its verdict on the head, by ci_gate head's rules, for the
-# check read, so it prints and exits as those reads do. Its first judged read also reads the expected
-# workflows once by REST, as ci_gate head does. A GraphQL read that fails, or a budget under
-# RATE_STOP_PERCENT, sends the pass to the reads below, said once on stderr; merge's own wait
-# (WAIT_PR_FRESH) polls by GraphQL too. When that is for GraphQL's budget (POLL_SPENT), the head read is
-# REST's PR endpoint (PR_REST_HEAD) in place of gh pr view, which is GraphQL.
-# Concurrent waits on one head share each poll's reads: the ci_gate call alone gets SWARM_POLL_CACHE
-# (.swarm/poll-cache), SWARM_POLL_CACHE_SECONDS, under one poll and one retry pause, and
-# SWARM_POLL_CACHE_AGE, so a read another wait made that recently stands in for this one's
-# (internal/merge's poll cache, through the binary's _ci-gate). A pending read that took one N seconds old (the age note) pauses N seconds less, so the waits poll in step and each sees a change within a
-# poll. Merge's gates, its own wait on a head it made by merging the base in (base_ci sets WAIT_PR_FRESH,
-# which turns the cache off) and review-agent --recheck read GitHub every time.
-# The ci_gate call's REST reads are conditional (SWARM_GH_ETAG, .swarm/gh-etag: bin/gh-shim/gh), so a
-# read of a head whose checks have not changed since the last read is GitHub's 304, which costs no rate
-# limit, and prints what a plain read would. The head read is GraphQL, which has no such form.
-# While every pending check run and workflow run is queued (no runner yet), nothing changes faster than a
-# runner picks one up: each read that finds the same pending line as the read before, all of it queued,
-# pauses twice as long as the last, from MERGE_POLL up to WAIT_PR_POLL_MAX (SWARM_WAIT_PR_POLL_MAX). Any
-# other pending read (a run in progress, one that finished or appeared, a pending status, no runs yet)
-# pauses MERGE_POLL again. Such a pause that would end less than WAIT_PR_EDGE seconds before the deadline
-# is cut to end that far before it, never under MERGE_POLL, so the wait still reads once more there.
-# Before each pending pause it reads GitHub's budget as its reads last left it (rate_backoff, GH_RATE),
-# GraphQL's after a GraphQL pass, else REST's:
-# low, the pause is twice or four times as long (_rate-backoff), cut before the deadline as a back-off
-# is; nearly spent, it lasts until just past the reset, said once on stderr, and moves the default
-# deadline and the graces as the spent budget's wait below does. Merge's own wait (WAIT_PR_FRESH) is
-# never slowed.
-# At <seconds> (default MERGE_CI_SECONDS) it ends naming what it still waits on, with no read after
-# it: no pause runs past it, and each read runs within the time left, so one that hangs ends it too.
-# No read starts at or past the deadline, so --timeout 0 reads nothing and ends timed out (exit 2).
-# A rate limit with its budget spent (rate_reset: GraphQL's or REST's, whichever the error came from) is
-# waited out once, to its reset, printed, the transient-error count starting over, and the default
-# deadline and the no-check grace move by that wait; past a --timeout deadline it ends at once, naming
-# the reset. A later one, or one with the budget left (GitHub's secondary limit), is a transient error,
-# retried after WAIT_PR_RETRY and up to half again; the budget is not read for those. A check queued with no runner never settles. Exit 1 is only red (WAIT_PR_RED): swarm.sh's trap
-# turns any other failure into 2. It reads the head once, with the same retries: a later push is not followed.
-# Right after a push GitHub can still report the old head, so --head <sha> (a full SHA or a prefix of 7
-# or more) reads the PR again each poll until its head starts with <sha>, reading no checks before
-# then; still another head WAIT_PR_GRACE after the first read that found one ends it, naming both.
-# That read also takes the PR's mergeable state: CONFLICTING ends it at once (exit 2, naming the base),
-# and UNKNOWN on an open PR (GitHub still computing it) is read again every poll, beside the checks,
-# and its head branch: on red, before it exits 1, the binary's _review-red-scan (cmd/swarm/red_scan.go, a swarm.sh of
-# its own under the deadline's time left) counts the head toward the ladder's ci-red trigger when the
-# wait runs in that story's review pane.
-wait_pr() {
-  local url limit="${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" grace="${SWARM_WAIT_PR_GRACE:-${WAIT_PR_GRACE}}"
-  local poll="${SWARM_MERGE_POLL:-${MERGE_POLL}}" retry="${SWARM_WAIT_PR_RETRY:-${WAIT_PR_RETRY}}" v
-  local repo n head="" why what="" err rc pause left missed=0 last="" empty="" start=${SECONDS} oid mergeable base state unknown="" reset="" at
-  local spent budget bounded="" ref branch="" changed expect=() unstarted="" item missing gone note noted=""
-  local want="" stale="" share aged=0 cache=() queued grown="" cap="${SWARM_WAIT_PR_POLL_MAX:-${WAIT_PR_POLL_MAX}}" backoff
-  local polled pargs prc via
-  local usage="usage: swarm.sh wait-pr [--timeout <seconds>] [--head <sha>] <pr-url>"
-  # The file the ci_gate call's REST replies leave the budget in (GH_RATE), which each poll's pause reads.
-  local -x SWARM_GH_RATE="${GH_RATE}"
-  # Whole seconds, checked here: sleep failing on 20s or 1m would exit 1, which reads as red.
-  for v in SWARM_MERGE_CI_SECONDS SWARM_WAIT_PR_GRACE SWARM_MERGE_POLL SWARM_WAIT_PR_RETRY SWARM_WAIT_PR_POLL_MAX; do
-    [[ -z "${!v:-}" || "${!v}" =~ ^[0-9]+$ ]] || wait_pr_fail "${v} is '${!v}', not whole seconds"
-  done
-  while [[ "${1:-}" == --timeout || "${1:-}" == --head ]]; do
-    if [[ "$1" == --timeout ]]; then limit="${2:-}"; bounded=1
-    else want="${2:-}"; [[ "${want}" =~ ^[0-9a-f]{7,40}$ ]] || wait_pr_fail "--head '${want}' is not a commit SHA (7 to 40 hex digits); ${usage}"; fi
-    shift 2 || shift
-  done
-  url="${1:-}"
-  [[ "${limit}" =~ ^[0-9]+$ && $# -eq 1 && "${url}" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] \
-    || wait_pr_fail "${usage}"
-  repo="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
-  # Base 10: in (( )) a leading 0 is octal, so 09 fails and 010 is 8.
-  limit=$((10#${limit})); grace=$((10#${grace})); poll=$((10#${poll})); retry=$((10#${retry})); cap=$((10#${cap})); backoff=${poll}
-  # The poll cache's max age: under the shorter of a poll and a retry pause, so a lone wait never reads
-  # its own entry; 0 (a poll or pause of 1 s or less, or merge's own wait: WAIT_PR_FRESH) is off.
-  share=$(( (poll < retry ? poll : retry) - 1 )); (( share > 0 )) || share=0
-  [[ -z "${WAIT_PR_FRESH:-}" ]] || share=0
-  WAIT_PR_TMP="$(mktemp "${TMPDIR:-/tmp}/swarm-wait-pr.XXXXXX")" || wait_pr_fail "mktemp failed"
-  # What the ci_gate call alone gets while the cache is on: its directory, max age and age note.
-  (( share == 0 )) || cache=(SWARM_POLL_CACHE="${PROJECT_DIR}/.swarm/poll-cache" SWARM_POLL_CACHE_SECONDS="${share}"
-    SWARM_POLL_CACHE_AGE="${WAIT_PR_TMP}.age")
-  while :; do
-    rc=0; left=$((limit - (SECONDS - start)))
-    # No read starts at or past the deadline: here, and before the check read below, which follows a head
-    # read in the same pass (UNKNOWN) or one pass later.
-    (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-    # The pass's one GraphQL poll (pr_poll_graphql), while the budget allows: its head fields stand in for
-    # the head read and its verdict on the head for the check read, each used only where the REST reads
-    # below would run. A first read judges the PR's last commit, its expected workflows from the PR's own
-    # base and file count. It failing falls back to those reads; cut at the deadline, it ends the wait as
-    # theirs does. Merge's own wait (WAIT_PR_FRESH) polls this way too: a GraphQL read is never shared.
-    polled=""; POLL_RC=""; POLL_SPENT=""; via=rest
-    pargs=("${n}" "${head:--}" "${want:--}")
-    if [[ -z "${head}" ]]; then pargs+=("${WAIT_PR_TMP}.expected")
-    elif (( ${#expect[@]} )); then pargs+=("${expect[3]}" "${expect[0]}" "${expect[2]}")
-    else pargs+=(-); fi
-    prc=0; pr_poll_graphql wait-pr "${left}" "${repo}" pr "${pargs[@]}" || prc=$?
-    if (( prc == 0 )); then polled=1; via=graphql; elif (( prc == 142 )); then rc=142; fi
-    # A reply that came back but could not stand in (past one page) spent GraphQL's points as well.
-    [[ -z "${POLL_REPLIED}" ]] || via=both
-    # A poll that fell back took some of the time left: the REST reads get what remains.
-    if [[ -z "${polled}" && ${rc} -eq 0 ]]; then
-      left=$((limit - (SECONDS - start)))
-      (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-    fi
-    if [[ ${rc} -eq 0 ]] && [[ -z "${head}" || -n "${unknown}" ]]; then
-      # The head read is retried like a check read: a transient error is as likely here. Its stderr
-      # is only the error: a notice beside a good answer (a gh update) is not one.
-      # A conflicted PR runs no checks, so it ends here. UNKNOWN on an open PR is GitHub still
-      # computing: the PR is read again each poll, its checks read beside it, so a red or green
-      # check still ends the wait. A merged or closed PR stays UNKNOWN, so it is not read again.
-      if [[ -n "${polled}" ]]; then why="${POLL_HEAD}"
-      elif [[ -n "${POLL_SPENT}" ]]; then
-        # GraphQL's budget is spent or nearly (POLL_SPENT): the head read goes by REST as well, a conditional
-        # read, so that budget alone cannot stop the wait.
-        why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" gh api "repos/${repo}/pulls/${n}" \
-          -q "${PR_REST_HEAD}" 2> "${WAIT_PR_TMP}")" || rc=$?
-      else
-        why="$(within "${left}" gh pr view "${n}" --repo "${repo}" --json headRefOid,mergeable,baseRefName,state,changedFiles,headRefName \
-          -q '[.headRefOid, .mergeable, .baseRefName, .state, (.changedFiles | tostring), .headRefName] | join(" ")' 2> "${WAIT_PR_TMP}")" || rc=$?
-      fi
-      read -r oid mergeable base state changed ref <<< "${why}"
-      if [[ ${rc} -eq 0 && "${oid}" =~ ^[0-9a-f]{40}$ && -z "${head}" && -n "${want}" && "${oid:0:${#want}}" != "${want}" ]]; then
-        # Not --head's head yet: pending, its checks not read. Its mergeable state is that head's, so
-        # a conflict the push fixed does not end the wait.
-        stale="${stale:-${SECONDS}}"
-        (( SECONDS - stale < grace )) \
-          || wait_pr_fail "the PR's head is ${oid}, not ${want}, $((SECONDS - stale))s after the first read that found it"
-        rc=2; why="head ${oid:0:7}, not ${want}"
-      elif [[ ${rc} -eq 0 && "${oid}" =~ ^[0-9a-f]{40}$ ]]; then
-        [[ "${mergeable}" != CONFLICTING ]] || wait_pr_fail "conflicts with ${base}: merge origin/${base} in, then push"
-        unknown=""; [[ "${mergeable}/${state}" != UNKNOWN/OPEN ]] || unknown=1
-        if [[ -z "${head}" ]]; then
-          head="${oid}"; branch="${ref}"; missed=0; echo "head ${head}"
-          [[ ! "${changed}" =~ ^[0-9]+$ ]] || expect=("${base}" "${n}" "${changed}" "${WAIT_PR_TMP}.expected")
-        fi
-        # A poll that judged the head goes on to its verdict in this pass: the read the next pass would make.
-        [[ -n "${unknown}" || -n "${POLL_RC}" ]] || continue
-      elif [[ ${rc} -ne 142 ]]; then
-        rc=3; why="gh cannot read the head of ${url}: $(tail -1 "${WAIT_PR_TMP}")"
-      fi
-    fi
-    if [[ ${rc} -eq 0 ]]; then
-      left=$((limit - (SECONDS - start)))
-      (( left > 0 )) || wait_pr_fail "timed out after $((SECONDS - start))s${what:+, ${what}}"
-      aged=0
-      if [[ -n "${POLL_RC}" ]]; then
-        # The GraphQL poll's verdict: ci_gate head's exit and lines, from its read of the head's checks.
-        why="${POLL_WHY}"; rc=${POLL_RC}
-      else
-        # The age note is emptied and read with builtins: no process more per poll. A pass whose poll
-        # judged nothing reads by REST here, and its pause goes by both budgets.
-        [[ -z "${polled}" ]] || via=both
-        (( share == 0 )) || : > "${WAIT_PR_TMP}.age"
-        why="$(within "${left}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" ${cache[@]+"${cache[@]}"} \
-          "$(gate_bin)" _ci-gate head "${repo}" "${head}" \
-          ${expect[@]+"${expect[@]}"})" || rc=$?
-        (( share == 0 )) || read -r aged 2>/dev/null < "${WAIT_PR_TMP}.age" || true
-        [[ "${aged}" =~ ^[0-9]+$ ]] || aged=0
-      fi
-      note=""; if [[ "${why}" == *$'\n'* ]]; then note="${why#*$'\n'}"; why="${why%%$'\n'*}"; fi
-      [[ -z "${note}" || "${note}" == "${noted}" ]] || { echo "${note}"; noted="${note}"; }
-      [[ ${rc} -ne 2 || -z "${unknown}" ]] || why="${why}; mergeable state UNKNOWN"
-    fi
-    case ${rc} in
-      0) echo "green:"; printf '  %s\n' "${why//; /$'\n'  }"; first_green "${repo}" "${n}" "${branch}" "${head}"; return 0 ;;
-      1) echo "red: ${why}"
-         # shellcheck disable=SC2034 # read by swarm.sh's EXIT trap
-         WAIT_PR_RED=1
-         # The ladder's scan (_review-red-scan), in a swarm.sh of its own under the deadline's time left, as
-         # every read here: a step-up it runs is killed with it at the deadline, and the lead's exit is
-         # then step-up --resume, as for any step-up killed partway. Set first, so exit 1 stands whatever
-         # the scan does.
-         left=$((limit - (SECONDS - start)))
-         (( left <= 0 )) || SWARM_PROJECT="${PROJECT_DIR}" within "${left}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _review-red-scan "${repo}" "${head}" "${branch}" "${n}" || true
-         return 1 ;;
-      2) missed=0
-         if [[ "; ${why}; " == *"; no check runs; "* ]]; then
-           empty="${empty:-${SECONDS}}"
-           (( SECONDS - empty < grace )) \
-             || wait_pr_fail "no check runs on ${head:0:7} after $((SECONDS - empty))s (${why})"
-         fi
-         missing=""; gone=" (no run on ${head:0:7})"
-         # ci_gate ends each pending run's item with its status, " (queued)" while no runner has it; a
-         # status ends " (pending)", and "no check runs" in no parenthesis. A name holding "; " splits into
-         # a part that need not end so, which only keeps the pause at MERGE_POLL.
-         queued=1
-         while IFS= read -r item; do
-           [[ "${item%"${gone}"}" == "${item}" ]] || missing="${missing:+${missing}, }${item%"${gone}"}"
-           [[ "${item}" == *" (queued)" ]] || queued=""
-         done <<< "${why//; /$'\n'}"
-         if [[ -n "${missing}" ]]; then
-           unstarted="${unstarted:-${SECONDS}}"
-           (( SECONDS - unstarted < grace )) \
-             || wait_pr_fail "${missing}: a pull_request into ${base} runs it, but it has no run on ${head:0:7} after $((SECONDS - unstarted))s (${why})"
-         fi
-         [[ "${why}" == "${last}" ]] || echo "pending: ${why}"
-         # All queued and unchanged since the read before: twice the last pause, up to the cap (never under
-         # a poll). Anything else: a poll.
-         if [[ -n "${queued}" && "${why}" == "${last}" ]]; then
-           backoff=$((backoff * 2 < cap ? backoff * 2 : cap)); (( backoff > poll )) || backoff=${poll}
-         else
-           backoff=${poll}
-         fi
-         grown=""; (( backoff <= poll )) || grown=1
-         last="${why}"; what="still pending: ${why}"; pause=${backoff}
-         # A low budget, GraphQL's after a GraphQL poll, else REST's (rate_backoff; never on merge's own
-         # wait, WAIT_PR_FRESH), stretches the pause, as a back-off does, or waits until the budget resets,
-         # which moves the graces and the default deadline as the spent budget's wait does; with --timeout
-         # that wait is cut before the deadline as a back-off is.
-         RATE_TIMES=1 RATE_WAIT=0
-         [[ -n "${WAIT_PR_FRESH:-}" ]] || rate_backoff wait-pr "${via}"
-         if (( RATE_WAIT > 0 )); then
-           pause=${RATE_WAIT}; grown=1
-           [[ -z "${empty}" ]] || empty=$((empty + pause))
-           [[ -z "${unstarted}" ]] || unstarted=$((unstarted + pause))
-           [[ -z "${stale}" ]] || stale=$((stale + pause))
-           [[ -n "${bounded}" ]] || limit=$((limit + pause))
-         else
-           (( RATE_TIMES == 1 )) || { pause=$((pause * RATE_TIMES)); grown=1; }
-           # A read another wait made <aged> seconds ago stood in for this one's: the next poll comes that
-           # much sooner, in step with that wait's.
-           (( aged <= 0 || aged >= pause )) || pause=$((pause - aged))
-         fi ;;
-      142) wait_pr_fail "timed out after $((SECONDS - start))s: a read of ${head:-the head of ${url}} did not return${what:+; ${what}}" ;;
-      *) err="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "${why}")"
-         # The budget is read once, while the one reset wait is unspent, and never on a secondary limit,
-         # whose own words say the budget is not what ran out: GraphQL's for a GraphQL error, else REST's.
-         spent=""
-         if [[ -z "${reset}" ]] && grep -qi 'rate limit' <<< "${err}" && ! grep -qi 'secondary rate limit' <<< "${err}"; then
-           budget=core; if grep -qi graphql <<< "${err}"; then budget=graphql; fi
-           read -r spent at < <(rate_reset "$((limit - (SECONDS - start)))" "${budget}") || true
-         fi
-         if [[ "${spent}" =~ ^[0-9]+$ ]]; then
-           # The wait is no transient error's: the retries count again after it.
-           reset=${spent}; missed=0; pause=$((reset - $(date +%s) + 1)); (( pause > 0 )) || pause=1
-           what="rate limited until ${at}"
-           # The grace for a head with no check runs pauses with the wait: the budget ran out, not CI.
-           [[ -z "${empty}" ]] || empty=$((empty + pause))
-           [[ -z "${unstarted}" ]] || unstarted=$((unstarted + pause))
-           [[ -z "${stale}" ]] || stale=$((stale + pause))
-           if [[ -z "${bounded}" ]]; then limit=$((limit + pause))
-           elif (( pause >= limit - (SECONDS - start) )); then
-             wait_pr_fail "rate limited: GitHub's API budget resets at ${at}, past --timeout ${limit}s"
-           fi
-           echo "rate limited: GitHub's API budget resets at ${at}; waiting until then"
-         elif grep -qiwE "${WAIT_PR_TRANSIENT}" <<< "${err}" && ((++missed <= WAIT_PR_TRIES)); then
-           echo "retrying after ${why}"
-           what="last error: ${why}"; pause=${retry}
-           # A rate limit with the budget left (GitHub's secondary, per-minute limit, at times in the
-           # primary's words) waits the retry pause and up to half again, so waits started together spread.
-           if grep -qi 'rate limit' <<< "${err}"; then pause=$((retry + RANDOM % (retry / 2 + 1))); fi
-         else
-           wait_pr_fail "${why:-ci_gate failed (exit ${rc})}"
-         fi ;;
-    esac
-    # A pause that would reach the deadline is cut to it, and the wait ends there with no more reads:
-    # a read after it could be green and exit 0 past the deadline. A back-off pause (grown) that would
-    # end less than WAIT_PR_EDGE seconds before the deadline is first cut to end that far before it,
-    # when that is still a poll or more, so the stretch before the deadline gets a read as it would
-    # without the back-off. One second is too little: SECONDS counts whole seconds, so after a pause
-    # it can read a second more than the pause lasted, and the next pass then finds the deadline
-    # passed and ends with no read.
-    left=$((limit - (SECONDS - start)))
-    [[ -z "${grown}" ]] || (( left - pause >= WAIT_PR_EDGE || left - WAIT_PR_EDGE < poll )) || pause=$((left - WAIT_PR_EDGE))
-    grown=""
-    if (( pause >= left )); then
-      (( left <= 0 )) || sleep "${left}"
-      wait_pr_fail "timed out after $((SECONDS - start))s, ${what}"
-    fi
-    sleep "${pause}"
-  done
 }
 
 # release_upgrade <owner/repo> <merge commit> <version> <main-ci exit> <base> <checked> <upgrade> — after

@@ -182,6 +182,17 @@ watch_queued_body python3 awk sed perl curl
 watch_opened_body python3 awk sed perl curl
 watch_red_head_body python3 awk sed perl curl
 watch_list_failed_body python3 awk sed perl curl
+wait_pr_green_body python3 awk sed perl curl
+wait_pr_red_scan_body python3 awk sed perl curl
+wait_pr_gh_error_body python3 awk sed perl curl
+wait_pr_conflict_body python3 awk sed perl curl
+wait_pr_no_checks_body python3 awk sed perl curl
+wait_pr_no_run_body python3 awk sed perl curl
+wait_pr_stale_head_body python3 awk sed perl curl
+wait_pr_deadline_body python3 awk sed perl curl
+wait_pr_budget_body python3 awk sed perl curl
+wait_pr_usage_body python3 awk sed perl curl
+wait_pr_bad_setting_body python3 awk sed perl curl
 plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv
 intervene_body python3 awk sed perl date mkdir
 log_finding_body python3 awk sed perl date mkdir grep
