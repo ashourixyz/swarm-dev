@@ -700,6 +700,110 @@ macOS's bash 3.2 printed `view: unbound variable` from release_grant's EXIT trap
 +gh pr view 7 --repo ashourixyz/swarm-dev --json body
 ```
 
+## release_upgrade_no_install calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_no_install calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_two_installs calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_two_installs calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_market_fails calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_market_fails calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_no_copy calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_no_copy calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_not_run calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_not_run calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_cut_short calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_cut_short calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_list_fails calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_list_fails calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_moves calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_moves calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
 ## release_parent_other calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
 
 ```diff
