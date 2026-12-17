@@ -101,7 +101,7 @@ func readerReleaseRun(c *call, form, usage string, want int) int {
 func readerReleaseIn(c *call, dir string, args, paths []string) release.CheckIn {
 	board := readerHLDReader(c)
 	return release.CheckIn{
-		Repo: args[0], Base: args[1], Head: args[2], PR: args[3], Target: args[4], Human: args[5] == readerReleaseHuman,
+		Repo: args[0], Base: args[1], Head: args[2], PR: args[3], Target: args[4], Human: args[5] == readerReleaseHuman, // outcome-scan: ok the form's own arguments from release_reader, no events.tsv row
 		BaseFor: func() (string, bool) { return readerReleaseBaseFor(c, dir) },
 		Fetch:   readerReleaseFetch(c, dir),
 		Grant: release.GrantIn{
