@@ -382,8 +382,8 @@ merge_grant() {
 # die (exit 1, no binary to run) included, so a reader that cannot run never reads as an absent file.
 # On a failure gh's error is on stderr and nothing is on stdout (gh prints the error's JSON body there).
 # With <wait>, the read stops after that many seconds (at least 1, as within) and fails 2, saying so on
-# stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref; the
-# release check, the epic guard's merge reader, ci_gate's expected reads and the grant read in the binary have their own.
+# stderr: without it a hung gh hangs the caller. The shell's reader of a file at a PR's ref:
+# release_check reads through it (the epic guard's merge reader, ci_gate's expected reads and the grant read in the binary have their own).
 pr_contents() {
   local rc=0 absent=3   # _reader contents' exit for an absent file (readerContentsExitAbsent)
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
@@ -3999,7 +3999,7 @@ release_path() {
 plugin_repo() { binary_run _reader plugin-repo; }
 
 # plugin_own <owner/repo> — true when <owner/repo>, lower-cased, is this plugin's own repo (plugin_repo,
-# as internal/release's Docs compares them): the binary's _reader plugin-own (cmd/swarm/reader_plugin_own.go,
+# as release_docs compares them): the binary's _reader plugin-own (cmd/swarm/reader_plugin_own.go,
 # internal/release's Own) prints own. It prints foreign for any other repo and when plugin_repo cannot
 # answer, and a binary that is missing or fails prints no own line, so a rule for the own repo alone
 # fails closed to the rule every repo has.
@@ -4068,15 +4068,19 @@ for a in json.load(sys.stdin)["result"]["agents"]:
   printf '%s' "${out}"
 }
 
+# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it: the
+# binary's _reader release-base (internal/release's Base), through release_reader.
+release_base() { local c; c="$(release_reader release-base "$1")" || return 1; printf '%s\n' "${c}"; }
+
 # release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
-# since release_check read RELEASE_BASE, a story may have landed that no grant covers, so the check
-# runs again on the new base, says so first, and refuses if it fails. The binary's _reader
-# release-moved (cmd/swarm/reader_release.go, internal/release's Moved), handed what release_check
-# set, through release_reader --failed-line; release_lines reads its answer.
+# since release_check read RELEASE_BASE, a story may have landed that no grant covers, so release_check
+# runs again on the new base, and refuses if it fails.
 release_moved() {
-  local out rc=0
-  out="$(release_reader --failed-line release-moved "$@" "${MERGE_TARGET}" "${CFG_merge}" "${RELEASE_BASE}" "${RELEASE_VERSION}" "${RELEASE_TAG}")" || rc=$?
-  release_lines "${rc}" "${out}"
+  local now
+  now="$(release_base "$2")" || merge_fail "--release: cannot fetch origin/$2 to see whether it moved since the release check"
+  [[ "${now}" != "${RELEASE_BASE}" ]] || return 0
+  echo "origin/$2 moved from ${RELEASE_BASE:0:7} to ${now:0:7} since the release check, so it runs again"
+  release_check "$@"
 }
 
 # release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
@@ -4113,37 +4117,127 @@ release_parent() {
   return 1
 }
 
-# release_check <owner/repo> <base> <head> <pr> — merge --release's checks past the file list: the
-# binary's _reader release-check (cmd/swarm/reader_release.go, internal/release's Check), through
-# release_reader --failed-line, with MERGE_TARGET and CFG_merge; release_lines reads its answer. The PR
-# goes into the project's base, its plugin.json differs from the base's only in a greater
-# MAJOR.MINOR.PATCH version, the retro gate passes under either merge setting, with merge = human
-# agreed HLDs grant release over every story merged since origin's tag, and the release ships its
-# docs. It fetches origin/<base> once, first, and every check reads that commit (RELEASE_BASE), so a
-# base that moves after the fetch reads as moved (release_moved).
+# release_check <owner/repo> <base> <head> <pr> — merge --release's checks past the file list: the PR goes
+# into the project's base, its plugin.json differs from the base's only in "version" (compared as
+# sorted JSON text, so true and 1 differ), since hooks, mcpServers and command paths there run code,
+# that version is MAJOR.MINOR.PATCH and greater than the base's, the retro gate (release_retro) passes
+# under either merge setting, with merge = human release_grant finds HLDs that cover the release since
+# origin's tag (release_tag), and release_docs passes. It
+# fetches origin/<base> once, first, and sets RELEASE_BASE to the commit it fetched, which every check
+# reads (gh at that SHA, git at it), so a base that moves after the fetch reads as moved (release_moved).
+# It reads plugin.json at RELEASE_BASE and <head> through pr_contents, and says which: absent, or unreadable.
 release_check() {
-  local out rc=0
-  out="$(release_reader --failed-line release-check "$@" "${MERGE_TARGET}" "${CFG_merge}")" || rc=$?
-  release_lines "${rc}" "${out}"
+  local want old new why body was tag rc=0
+  want="$(base_for "${PROJECT_DIR}")" || merge_fail "--release: cannot tell the project's base branch"
+  [[ "$2" == "${want}" ]] || merge_fail "--release: ${MERGE_TARGET} goes into $2, not ${want}, the project's base"
+  RELEASE_BASE="$(release_base "$2")" || merge_fail "--release: cannot fetch origin/$2 to check the release against"
+  old="$(pr_contents "$1" "${RELEASE_BASE}" .claude-plugin/plugin.json)" || rc=$?
+  [[ ${rc} -ne 1 ]] || merge_fail "--release: there is no .claude-plugin/plugin.json on $2 at ${RELEASE_BASE:0:7}"
+  [[ ${rc} -eq 0 ]] || merge_fail "--release: gh cannot read .claude-plugin/plugin.json on $2 at ${RELEASE_BASE:0:7}"
+  rc=0; new="$(pr_contents "$1" "$3" .claude-plugin/plugin.json)" || rc=$?
+  [[ ${rc} -ne 1 ]] || merge_fail "--release: there is no .claude-plugin/plugin.json at ${3:0:7}"
+  [[ ${rc} -eq 0 ]] || merge_fail "--release: gh cannot read .claude-plugin/plugin.json at ${3:0:7}"
+  why="$(OLD="${old}" NEW="${new}" BASE="$2" python3 -c 'import json,os,re
+e = os.environ
+o, n = json.loads(e["OLD"]), json.loads(e["NEW"])
+v, w = n.pop("version", None), o.pop("version", None)
+semver = lambda x: tuple(map(int, x.split("."))) if isinstance(x, str) and re.fullmatch(r"\d+\.\d+\.\d+", x) else None
+if semver(v) is None:
+    print("its version %r is not MAJOR.MINOR.PATCH" % (v,))
+elif semver(w) is None or semver(v) <= semver(w):
+    print("its version %s is not greater than %r on %s" % (v, w, e["BASE"]))
+elif json.dumps(o, sort_keys=True) != json.dumps(n, sort_keys=True):
+    print("it changes more of .claude-plugin/plugin.json than its version; if %s changed plugin.json after the release branch was cut, merge origin/%s into it and retry" % (e["BASE"], e["BASE"]))' 2>/dev/null)" \
+    || why="cannot read .claude-plugin/plugin.json as JSON"
+  [[ -z "${why}" ]] || merge_fail "--release: ${MERGE_TARGET}: ${why}"
+  RELEASE_VERSION="$(plugin_version <<< "${new}")"
+  was="$(plugin_version <<< "${old}")"
+  # Before the grant, so under merge = human its refusal cannot hide this one. A patch's gate reads
+  # origin's tag (RELEASE_TAG), which the gates below share, so all compare against the same commit.
+  release_retro "$1" "$2" "${was}" "${RELEASE_VERSION}"
+  tag="${RELEASE_TAG}"
+  body="$(gh pr view "$4" --repo "$1" --json body | json "d.get('body') or ''")" \
+    || merge_fail "--release: gh cannot read the body of ${MERGE_TARGET}"
+  if [[ "${CFG_merge}" == human ]]; then
+    [[ -n "${tag}" ]] || { tag="$(release_tag "$2" "${was}" "")" || merge_fail "--release: ${tag}"; }
+    why="$(release_grant "$1" "$2" "${was}" "${tag}")" || why="cannot tell which HLDs the stories merged since v${was} are under"
+    [[ -z "${why}" ]] || merge_fail "--release: ${MERGE_TARGET} waits on the user's merge (merge = human, and ${why})"
+  fi
+  release_docs "$1" "${body}" "$2" "${was}" "${tag}"
 }
 
-# release_lines <exit> <output> — the answer of _reader release-check or release-moved, as
-# cmd/swarm/reader_release.go's header gives it. On exit 0 it prints the pass lines and sets
-# RELEASE_BASE, RELEASE_TAG (empty for a minor) and RELEASE_VERSION from the three last lines. Else it
-# prints the lines before the last, which is `failed: <refusal>`, and merge_fails `--release:
-# <refusal>`: a binary that cannot run or crashes gives `failed: the swarm binary exited <n>` there,
-# so the merge does not happen.
-release_lines() {
-  local out="$2" why
-  if [[ "$1" != 0 ]]; then
-    [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
-    why="${out##*$'\n'}"
-    merge_fail "--release: ${why#failed: }"
+# release_retro <owner/repo> <base> <was> <new> — the retro gate, under either merge setting, reading git
+# at RELEASE_BASE alone. A minor (<new>'s major.minor above <was>'s) passes when retro_done finds a done
+# <board>/retros/v<new>.md there covering it, and reads no tag. A patch passes when origin's tag v<was>
+# (release_tag, by its SHA, never the local tag) is on the base and every change from it to RELEASE_BASE
+# is a fix (the patch gate, release_changes, which release_reader runs with SWARM_GH_FRESH=1 exported, so
+# it is read fresh, not from its cache). RELEASE_TAG is set to that tag's commit for a patch, else empty.
+# On a pass it prints one line, which merge's output keeps; for a patch that line names the fixes the
+# gate takes: fix: true stories, fix-main builds and dependency bots' version bumps, and in this
+# plugin's own repo (plugin_own) port: true stories and changes only under tests/ too. Otherwise it refuses, naming the retro file, the change that is no fix or the read that failed. Every
+# refusal on a board outside the repo, where neither read can pass, says to merge the PR by hand.
+release_retro() {
+  local a b c d out err rc=0 hand=""
+  RELEASE_TAG=""
+  [[ ${BOARD_IN_REPO} == 1 ]] || hand="; merge it yourself if it may ship without a retro"
+  [[ "$3" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$4" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || merge_fail "--release: cannot tell whether v$4 is a minor or a patch of v$3, as they are not both digits x.y.z"
+  IFS=. read -r a b _ <<< "$3"; IFS=. read -r c d _ <<< "$4"
+  if (( 10#${a} != 10#${c} || 10#${b} != 10#${d} )); then
+    out="$(retro_done "${RELEASE_BASE}" "$4" "$3")" \
+      || merge_fail "--release: v$4 is a minor, and ${out}: run its retro first (swarm.sh next prints retro v$4)${hand}"
+    echo "retro gate: v$4 is a minor; $(board_rel)retros/v$4.md ${out}"
+    return 0
   fi
-  RELEASE_VERSION="${out##*$'\n'}"; out="${out%$'\n'*}"
-  RELEASE_TAG="${out##*$'\n'}"; out="${out%$'\n'*}"
-  RELEASE_BASE="${out##*$'\n'}"
-  [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
+  RELEASE_TAG="$(release_tag "$2" "$3" "")" || merge_fail "--release: v$4 is a patch, but ${RELEASE_TAG}${hand}"
+  out="$(SWARM_GH_FRESH=1 release_changes "$1" "${RELEASE_TAG}" "${RELEASE_BASE}")" || rc=$?
+  err="${out##*$'\n'}"
+  [[ ${rc} == 0 ]] \
+    || merge_fail "--release: v$4 is a patch, but the fixes since v$3 cannot be read (${err#failed: })${hand}"
+  [[ -z "${out}" ]] || merge_fail "--release: v$4 is a patch, but ${out%%$'\n'*}: cut a minor after its retro${hand}"
+  if plugin_own "$1"; then
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
+  else
+    echo "retro gate: v$4 is a patch; every change since v$3 is from a fix: true story, a fix-main build or a dependency bot's version bump"
+  fi
+}
+
+# release_grant <owner/repo> <base> <version> <tag> — why HLDs do not cover the release, or nothing
+# when they do: the binary's `_reader release-grant` (cmd/swarm/reader_release_grant.go, internal/release's
+# Grant) over RELEASE_BASE, origin/<base> as release_check fetched it, and <tag>, origin's tag v<version>,
+# run through release_reader --failed-line. At least one story must have merged since the tag, each under
+# an agreed HLD that grants release; Grant's header says how it reads them. When the binary fails it
+# exits non-zero, which release_check reads as no answer.
+release_grant() { release_reader --failed-line release-grant "$@" "${RELEASE_BASE}"; }
+
+# release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
+# release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way
+# past it, and fail. The binary's _reader release-tag (cmd/swarm/reader_release_docs.go, internal/release's
+# Tag) reads origin's tag by its peeled commit's SHA, so a local tag is never fetched over. A binary that
+# cannot run or crashes gives `the swarm binary exited <n>` (release_reader --failed-line) as the why.
+release_tag() {
+  local out
+  out="$(release_reader --failed-line release-tag "$1" "$2" "$3" "${RELEASE_BASE}")" && { echo "${out}"; return 0; }
+  out="${out##*$'\n'}"
+  echo "${out#failed: }"
+  return 1
+}
+
+# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: the binary's
+# _reader release-docs (cmd/swarm/reader_release_docs.go, internal/release's Docs), handed the body on
+# stdin and the board's paths (board_paths) in its frame. It refuses when bin/, commands/ or hooks/
+# changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md and docs/ did not,
+# naming the changed paths, unless the PR body has a Docs: none line with a reason. In this plugin's own
+# repo the Go tree (cmd/, internal/ and go.mod) counts as code too, and in every repo when plugin_repo
+# cannot answer. [tag] is origin's tag as release_check read it; without one, the binary reads origin's
+# tag itself, and a tag missing or off origin/<base> refuses. It prints nothing on a pass, and
+# merge_fails the refusal; a binary that cannot run or crashes refuses with `the swarm binary exited
+# <n>` (release_reader --failed-line), so the merge does not happen.
+release_docs() {
+  local out
+  out="$(release_reader --failed-line --snap release-docs "$1" "$3" "$4" "${5:-}" "${RELEASE_BASE}" <<< "$2")" && return 0
+  out="${out##*$'\n'}"
+  merge_fail "--release: ${out#failed: }"
 }
 
 # watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With

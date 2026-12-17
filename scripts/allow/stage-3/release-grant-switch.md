@@ -1,6 +1,5 @@
 ---
 story: release-grant-switch
-pr: 2361
 kind: stage
 ---
 
