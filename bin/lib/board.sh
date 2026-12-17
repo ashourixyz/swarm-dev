@@ -748,6 +748,7 @@ board_excludes() {
 # and returns its exit code. release_changes, release_tag and release_docs call it with --failed-line. When the code is then not 0 and the
 # last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
 # `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
+# release_queue_empty calls it with --failed-line too.
 # Without --failed-line it adds no line, so a caller that reads its words gets nothing from a binary
 # that fails.
 # binary_run runs in the command substitution, so its die ends that subshell alone.

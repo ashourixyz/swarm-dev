@@ -224,6 +224,12 @@ cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/s
 # python3, awk, sed, perl, curl and tr stubbed. It comes before the _reader row, which would take reader_plugin_own.go.
 # The Go row's tests are its floor.
 cmd/swarm/reader_plugin_own*.go	tests/merge_rules_own_release_test.sh tests/next_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# merge --release's base read, merge-queue read and first-parent check as _reader forms: merge_release_queue_test.sh
+# and merge_rules_own_release_test.sh drive release_base, release_queue_empty and release_parent through swarm.sh merge
+# --release, merge_rules_test.sh the release check's base read, and nopy_test.sh runs fx_reader_release_reads_body
+# with python3, awk, sed, perl, curl and paste stubbed. It comes before the _reader row, which would take
+# reader_release_reads.go. The Go row's tests are its floor.
+cmd/swarm/reader_release_reads*.go	tests/merge_release_queue_test.sh tests/merge_rules_own_release_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # release_confirmed's _reader form (release's Confirmed): merge_release_queue_test.sh drives it through swarm.sh
 # merge --release, the exact-tag pair among it, merge_rules_own_release_test.sh drives release_upgrade's
 # confirmation, and nopy_test.sh runs fx_reader_release_confirm_body with python3, awk, sed, perl and curl
