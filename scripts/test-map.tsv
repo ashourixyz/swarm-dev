@@ -301,6 +301,12 @@ internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh te
 # status's Stacked lines in Go (internal/stacked's lines.go): nothing runs them yet, so their own Go test, over
 # testdata/lines/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The restore wrapper's text and herdr's resume limits (internal/agentenv's restore.go, its recorded testdata) and
+# their entries, _resume-file and _resume-refusal (cmd/swarm/restore.go): resume_report_test.sh starts, restores
+# and upgrades agents through them, upgrade_test.sh reads the resume files an upgrade writes, and
+# env_allowlist_test.sh what a restored agent keeps. The agentenv row's tests and the Go row's are its floor,
+# since a path takes this row and not those.
+internal/agentenv/restore*.go internal/agentenv/testdata/** cmd/swarm/restore*.go	tests/resume_report_test.sh tests/upgrade_test.sh tests/env_allowlist_test.sh tests/agent_lists_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A Claude agent's start flags and resume command, and a pane codex's sandbox: _agent-args and internal/agentenv's
 # args.go, which start_agent reads on every start. The tests that check a start's argv, --settings or resume
 # command run them; the rest are the Go floor.
