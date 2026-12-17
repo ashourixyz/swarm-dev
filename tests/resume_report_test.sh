@@ -12,7 +12,8 @@
 # anything else dropped, an exported function and a BASH_ENV in that environment never run), and no
 # value is on it or in the files it reads; a ZDOTDIR that is no folder of the user's stops it. A codex
 # agent reports nothing. Before a pane opens, a herdr older than 0.9.2 stops the start, and so does a
-# resume command herdr would refuse (an apostrophe or a control character in an argument), naming why;
+# resume command herdr would refuse (an apostrophe or a control character in an argument), naming why,
+# and so does a check of it that fails;
 # swarm.sh upgrade refuses one of more than 64 arguments or 8 KiB joined before it sends a key. A report
 # herdr refuses closes the pane and fails the start, the agent having done nothing yet. The restored
 # agent's ZDOTDIR is the session's own, so restoring one session of a name never empties another's,
@@ -325,6 +326,16 @@ check "an argument with an apostrophe fails the start, naming it, before a pane 
 XENV=(CLAUDE_CONFIG_DIR="${ROOT}/cr"$'\r'"dir"); start code; XENV=()
 check "an argument with a control character fails the start, naming it, before a pane opens" "1|yes|" \
   "${start_rc}|$(has "${REFUSE} python3 has a control character" "${start_out}")|$(order)"
+# The check itself fails (the binary's _resume-refusal exits 1, as an error): it fails closed, and the
+# start stops before a pane opens, as for a refusal. Bash's callers run it in a $(...), where a die ends
+# only that subshell, so the binary named by SWARMDEV_BIN fails that entry alone.
+# shellcheck disable=SC2016 # the stub expands its own $1 and $@
+printf '#!/bin/sh\n[ "$1" != _resume-refusal ] || { echo "swarm: _resume-refusal: made to fail" >&2; exit 1; }\nexec "%s" "$@"\n' \
+  "${SWARMDEV_BIN:?make test hands every test the swarm binary in SWARMDEV_BIN}" > "${ROOT}/refusal-fails"
+chmod +x "${ROOT}/refusal-fails"
+XENV=(SWARMDEV_BIN="${ROOT}/refusal-fails"); start code; XENV=()
+check "a refusal check that fails (exit 1) fails the start, saying so, before a pane opens" "1|yes|yes|" \
+  "${start_rc}|$(has "made to fail" "${start_out}")|$(has "${REFUSE} swarm.sh could not check it, as _resume-refusal exited 1" "${start_out}")|$(order)"
 
 # --- swarm.sh upgrade gives a running Claude agent the same resume command, with the flags its claude
 # runs with (herdr pane process-info), so its own count and size limits are reached from outside: in
