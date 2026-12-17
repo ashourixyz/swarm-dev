@@ -1,0 +1,640 @@
+{
+ "commits": {
+  "init": "de0a8512d855c457eed0d38c88b8b0038ce2edfb",
+  "other": "ac60714e0940e88f6db922ee66596554460184bb",
+  "del-rel1": "ce2ce1ed7b283ee14b0e9a82394d66355256b864",
+  "del-none": "ea751a8b6b1b91aa0e0683f7da02f138bd17ab23",
+  "del-plain": "22a6f21cda87f6ea1fd5d4d14f460ddc4e94878a",
+  "del-draft": "5f3a8d3618ebc9f686c75d69e27d6ce9faa57f1a",
+  "del-bad": "fd37fa59516cedad13143c568932e92c026f7a69",
+  "del-rel2": "f719f290acf9d948420e5ddded98c37c5b66e232",
+  "del-rel3": "2dd7ebabd1708f4df080eca23931ec62ddd7d4ab",
+  "del-rel4": "2a055bdf7a2e2919f07a6258d4e9902a4e5ac6ec",
+  "del-old": "322c62b4e6acc7a9c775d0076d06ce5cd8c2aa84",
+  "side-1": "1bb1851d2b6b72d4d2e084f651b9f9613844bd76",
+  "side-merge": "05f2013cb89fb5f79b377eaaa44ccc95a1923ebb",
+  "tag-old": "0e7ba97391f2e9e9e3f000f7645d3121856eb444",
+  "merge-side": "7122637d198138160ec77833840ab3f0e7fd6253",
+  "m-1": "a848f7040749599a854afc573dda4db8cdebf94b",
+  "merge-m": "3e0531a29781da61bc6d7c37af1ba1e6a1125f02",
+  "del-gone": "7eb54d171235d90bce170bd907481f46d203d69b",
+  "del-epic": "23f4bdd391f8197a33f7a2e70c19059acde9f064",
+  "del-late": "22f1cbf04496dc8b3fb5d2b01a8c4e9961615c7b",
+  "late-hld": "13315540cdbd6b5be2cbd7a6b21bf085135c30e9",
+  "done-add": "2ac3699af91a4fc342dc55bec20e295f1537d1a9",
+  "done-pr": "b5e40ffaf2928a54802978d846a8f3cea7011416",
+  "stray": "9f0232dc17273649e792493345ada3c5864dd1aa"
+ },
+ "cases": [
+  {
+   "name": "no deleted story",
+   "tag": "init",
+   "checked": "other",
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": null
+  },
+  {
+   "name": "a story under an agreed HLD that grants release",
+   "tag": "other",
+   "checked": "del-rel1",
+   "want": "",
+   "want_gh": null
+  },
+  {
+   "name": "a story under an agreed HLD that does not grant release",
+   "tag": "del-rel1",
+   "checked": "del-none",
+   "want": "story s-none, merged since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": null
+  },
+  {
+   "name": "a story under no HLD",
+   "tag": "del-none",
+   "checked": "del-plain",
+   "want": "story s-plain, merged since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": null
+  },
+  {
+   "name": "a story under a draft HLD",
+   "tag": "del-plain",
+   "checked": "del-draft",
+   "want": "story s-draft, merged since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": null
+  },
+  {
+   "name": "a story whose HLD's grants: cannot be read",
+   "tag": "del-draft",
+   "checked": "del-bad",
+   "want": "the grants: of hld/h-bad.md, over story s-bad, cannot be read",
+   "want_gh": null
+  },
+  {
+   "name": "several deleted stories: the newest commit's first",
+   "tag": "other",
+   "checked": "del-bad",
+   "want": "the grants: of hld/h-bad.md, over story s-bad, cannot be read",
+   "want_gh": null
+  },
+  {
+   "name": "three deleting commits whose epics origin all has",
+   "tag": "del-bad",
+   "checked": "del-rel4",
+   "want": "",
+   "want_gh": null
+  },
+  {
+   "name": "a story branch's merge of the base, not listed",
+   "tag": "tag-old",
+   "checked": "merge-side",
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": null
+  },
+  {
+   "name": "a story deleted in a merge commit, read at its first parent",
+   "tag": "merge-side",
+   "checked": "merge-m",
+   "want": "story s-merge, merged since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": null
+  },
+  {
+   "name": "an epic gone on origin but at the commit's parent",
+   "tag": "merge-m",
+   "checked": "del-epic",
+   "want": "",
+   "want_gh": null
+  },
+  {
+   "name": "an epic origin changed since the commit's parent: origin's is read",
+   "tag": "del-epic",
+   "checked": "late-hld",
+   "want": "",
+   "want_gh": null
+  },
+  {
+   "name": "a done story merged since the tag",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-pr@\"}}]\n"
+    }
+   },
+   "want": "story s-done, done on the board since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a done story merged before the tag",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-add@\"}}]\n"
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a done story whose PR merged off the base",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@stray@\"}}]\n"
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a done story with gh failing",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "",
+     "stderr": "HTTP 502: Bad Gateway\n",
+     "exit": 1
+    }
+   },
+   "want": "story s-done, done on the board (gh cannot list its PRs, so it may have merged since v1.0.0), is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "gh answering no JSON",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "not json\n"
+    }
+   },
+   "want": "story s-done, done on the board (gh cannot list its PRs, so it may have merged since v1.0.0), is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "gh answering a dict",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "{\"a\": 1}\n"
+    }
+   },
+   "want": "story s-done, done on the board (gh cannot list its PRs, so it may have merged since v1.0.0), is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "gh answering an empty dict",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "{}\n"
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a null mergeCommit, an empty oid and no mergeCommit",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": null}, {\"mergeCommit\": {\"oid\": \"\"}}, {}]\n"
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "an oid that is a number",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": 5}}]\n"
+    }
+   },
+   "want": "story s-done, done on the board (gh cannot list its PRs, so it may have merged since v1.0.0), is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "two PRs, the second merged since the tag",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-add@\"}}, {\"mergeCommit\": {\"oid\": \"@done-pr@\"}}]\n"
+    }
+   },
+   "want": "story s-done, done on the board since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "an oid holding a newline: its first line only",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-done": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-add@\\n@done-pr@\"}}]\n"
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a done story under a grant merged since the tag counts",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-grant": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-pr@\"}}]\n"
+    }
+   },
+   "want": "",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a done story under a grant with gh failing is not counted",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "gh": {
+    "s-grant": {
+     "stdout": "",
+     "stderr": "HTTP 502: Bad Gateway\n",
+     "exit": 1
+    }
+   },
+   "want": "no story was merged into main since v1.0.0, so no HLD covers it",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "a story done only in the board state, merged since the tag under no grant",
+   "tag": "done-add",
+   "checked": "done-pr",
+   "state": {
+    "s-state": "status: done\n"
+   },
+   "gh": {
+    "s-state": {
+     "stdout": "[{\"mergeCommit\": {\"oid\": \"@done-pr@\"}}]\n"
+    }
+   },
+   "want": "story s-state, done on the board since v1.0.0, is under no agreed HLD that grants release",
+   "want_gh": [
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-done",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-grant",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--head",
+     "story/s-state",
+     "--state",
+     "merged",
+     "--limit",
+     "100",
+     "--json",
+     "mergeCommit"
+    ]
+   ]
+  },
+  {
+   "name": "the board outside the repo",
+   "tag": "init",
+   "checked": "other",
+   "outside": true,
+   "want": "the board is outside the project's repo, so the stories merged since v1.0.0 cannot be read",
+   "want_gh": null
+  },
+  {
+   "name": "git log failing",
+   "tag": "nope",
+   "checked": "other",
+   "want": "git cannot list the stories deleted on origin/main since v1.0.0",
+   "want_gh": null
+  }
+ ]
+}
