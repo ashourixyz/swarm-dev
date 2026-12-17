@@ -57,7 +57,7 @@ func (known Slugs) FolderSlugs(repo iface.Repo, st iface.Store, tree Tree) (Slug
 	return names, nil
 }
 
-// Args are main's seven arguments, as handover_report (bin/lib/handover.sh) passes them: the out
+// Args are main's seven arguments, as Report passes them: the out
 // folder, which already holds board.patch; the project's .swarm/; the memory folder, or "" for none;
 // the board's checkout; the commit and branch board.patch is against; and the project's checkout,
 // which is the board's checkout again when the board is in the project's repo.

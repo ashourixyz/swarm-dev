@@ -4292,66 +4292,33 @@ release_story() {
 }
 
 # release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
-# release_check fetched it, holds it, else why not, with <fix> after the user's own way past it, and
-# fail. origin's tag is read by its commit's SHA, so a local tag is never fetched over.
+# release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way
+# past it, and fail. The binary's _reader release-tag (cmd/swarm/reader_release_docs.go, internal/release's
+# Tag) reads origin's tag by its peeled commit's SHA, so a local tag is never fetched over. A binary that
+# cannot run or crashes gives `the swarm binary exited <n>` (release_reader --failed-line) as the why.
 release_tag() {
-  local tag rc=0
-  # An annotated tag's commit is its peeled ref (^{}): the tag object may never have been fetched.
-  tag="$(git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/tags/v$2" "refs/tags/v$2^{}" 2>/dev/null \
-    | awk '{ t = $1 } $2 ~ /\^\{\}$/ { c = $1 } END { print (c != "" ? c : t) }')" || rc=$?
-  [[ ${rc} != 2 ]] || { echo "no v$2 tag on origin to compare against: tag $1's last release v$2$3"; return 1; }
-  [[ ${rc} == 0 && "${tag}" =~ ^[0-9a-f]{40}$ ]] || { echo "cannot read origin's tag v$2 to read what changed since it"; return 1; }
-  git -C "${PROJECT_DIR}" merge-base --is-ancestor "${tag}" "${RELEASE_BASE}" 2>/dev/null \
-    || { echo "the tag v$2 is not on origin/$1, so the changes since it are unknown: retag v$2 on $1$3"; return 1; }
-  echo "${tag}"
+  local out
+  out="$(release_reader --failed-line release-tag "$1" "$2" "$3" "${RELEASE_BASE}")" && { echo "${out}"; return 0; }
+  out="${out##*$'\n'}"
+  echo "${out#failed: }"
+  return 1
 }
 
-# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: refuse when bin/,
-# commands/ or hooks/ changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md
-# and docs/ did not, naming the changed paths, unless docs_none finds a reason in the PR body. In this
-# plugin's own repo (<owner/repo>, as the URL has it, lower-cased equals plugin_repo, as release_upgrade
-# compares them) RELEASE_GO_CODE counts as code too, its Go test files included; when plugin_repo
-# cannot answer it counts in every repo (fail closed), and the refusal says why. A change to
-# commands/*.md is the commands' own text, so it answers for itself, and only when nothing else in
-# the code changed. The board's own paths (board_paths) are not docs, even when the board is docs/.
-# [tag] is origin's tag as release_check read it; without one, origin's tag (release_tag) missing or
-# off origin/<base> refuses.
+# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: the binary's
+# _reader release-docs (cmd/swarm/reader_release_docs.go, internal/release's Docs), handed the body on
+# stdin and the board's paths (board_paths) in its frame. It refuses when bin/, commands/ or hooks/
+# changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md and docs/ did not,
+# naming the changed paths, unless the PR body has a Docs: none line with a reason. In this plugin's own
+# repo the Go tree (cmd/, internal/ and go.mod) counts as code too, and in every repo when plugin_repo
+# cannot answer. [tag] is origin's tag as release_check read it; without one, the binary reads origin's
+# tag itself, and a tag missing or off origin/<base> refuses. It prints nothing on a pass, and
+# merge_fails the refusal; a binary that cannot run or crashes refuses with `the swarm binary exited
+# <n>` (release_reader --failed-line), so the merge does not happen.
 release_docs() {
-  local tag="${5:-}" code docs p own go=("${RELEASE_GO_CODE[@]}") why="" ex=()
-  ! docs_none <<< "$2" || return 0
-  [[ -n "${tag}" ]] || tag="$(release_tag "$3" "$4" ", or give the PR body ${DOCS_NONE_FORMS}")" || merge_fail "--release: ${tag}"
-  if ! own="$(plugin_repo)"; then
-    why=" (the Go tree counts as code in every repo, as the plugin's plugin.json names no GitHub repository)"
-  elif [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" != "${own}" ]]; then
-    go=()
-  fi
-  code="$(git -C "${PROJECT_DIR}" diff --name-only "${tag}" "${RELEASE_BASE}" -- bin commands hooks ${go[@]+"${go[@]}"})" \
-    || merge_fail "--release: git cannot diff v$4 with origin/$3"
-  [[ -n "${code}" ]] || return 0
-  grep -qv '^commands/.*\.md$' <<< "${code}" || return 0
-  while IFS= read -r p; do ex+=(":(exclude)${p%/}"); done < <(board_paths)
-  docs="$(git -C "${PROJECT_DIR}" diff --name-only "${tag}" "${RELEASE_BASE}" -- README.md AGENTS.md docs ${ex[@]+"${ex[@]}"})" \
-    || merge_fail "--release: git cannot diff v$4 with origin/$3"
-  [[ -z "${docs}" ]] || return 0
-  merge_fail "--release: ${code//$'\n'/, } changed since v$4 but README.md, AGENTS.md and docs/ did not${why}: land a docs PR first, or give the PR body ${DOCS_NONE_FORMS}"
-}
-
-# The Go tree, which release_docs counts as code in this plugin's own repo.
-RELEASE_GO_CODE=(cmd internal go.mod)
-
-DOCS_NONE_FORMS="a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a \`\`\` block or a > quote)"
-# docs_none — true when stdin has a "Docs: none — <reason>" line (bulleted or not; —, - or --) whose
-# reason is two or more characters and not a <placeholder> like the one the docs show. Lines in a
-# ``` fence are someone else's text, so they never count; nor does a > quote, which ^ already skips.
-docs_none() {
-  awk '{ sub(/\r$/, "") }
-       /^ *```/ { fence = !fence; next }
-       fence { next }
-       match($0, /^([-*] +)?Docs: none +(—|--?) +/) {
-         r = substr($0, RSTART + RLENGTH); sub(/[ \t]+$/, "", r)
-         if (length(r) > 1 && r !~ /^<[^>]*>$/) found = 1
-       }
-       END { exit !found }'
+  local out
+  out="$(release_reader --failed-line --snap release-docs "$1" "$3" "$4" "${5:-}" "${RELEASE_BASE}" <<< "$2")" && return 0
+  out="${out##*$'\n'}"
+  merge_fail "--release: ${out#failed: }"
 }
 
 # watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With

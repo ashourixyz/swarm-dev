@@ -178,8 +178,12 @@ func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr
 	if len(args) == 0 {
 		return c.die(exitUsage, "bridgeDetached: no command to run")
 	}
-	// The path this binary was started by: the copy starts in the same folder, so a relative one holds.
-	self := os.Args[0]
+	// The file this binary runs from, never os.Args[0]: binary_exec (bin/lib/binary.sh) starts it with
+	// argv[0] swarm.sh, which names no file here.
+	self, err := os.Executable()
+	if err != nil {
+		return c.die(1, "bridgeDetached: the binary's own path: "+err.Error())
+	}
 	// No context of exec's: its cancel would kill the copy, which must outlive ctx.
 	cmd := exec.Command(self, args...) // no-timeout: the binary itself, whose detached form bounds its own gh runs
 	cmd.SysProcAttr = signalsGroupAttr()
@@ -196,7 +200,6 @@ func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr
 	// Buffered, so the goroutine ends once Wait does even when nothing waits for it.
 	waited := make(chan error, 1)
 	go func() { waited <- cmd.Wait() }()
-	var err error
 	select {
 	case err = <-waited:
 	case <-ctx.Done():
