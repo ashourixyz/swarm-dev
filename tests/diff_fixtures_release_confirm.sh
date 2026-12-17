@@ -11,6 +11,8 @@
 # and release_move's terminal prompt cannot be reached from here, as the tree under test is the copy;
 # release-confirm-go and release-upgrade-go carry them as Go tests. diff_run.sh sources this file, and
 # every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# fx_reader_release_reads_body, the last, is no merge --release either: it runs the release-base,
+# release-queue-empty and release-parent forms alone.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # RC_FILES: the files scripts/build.sh --list names, which each release must hold.
@@ -221,4 +223,57 @@ fx_release_queue_101() {
   rc_queue
   # shellcheck disable=SC2046 # one word a PR
   rc_entries 101 $(seq 7 106)
+}
+
+# --- The body: merge --release's three reads as _reader forms on the tree's binary alone.
+
+# The body: _reader release-base, release-parent and release-queue-empty on the tree's binary, with the
+# SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk. The project is a clone of
+# a local bare origin whose main has one commit, with a second commit of its own that origin lacks.
+# release-base prints origin's main, and fails on a branch origin lacks. release-parent passes the
+# checked base as the first parent, names the second commit when it is the parent, and gives the
+# unreadable line when gh fails. release-queue-empty passes a queue holding only the release, and refuses
+# one holding #12 beside it. The gh stub, of sh's printf alone, answers from QUEUE and PARENT, which the
+# command sets; it goes first on the command's own PATH, past diff_run.sh's shim: a tree with no
+# cmd/swarm/reader_release_reads.go runs true, so the calls would be the only difference. The command
+# checks each answer and exit itself and prints nothing, so the trees match; a wrong one exits 1.
+fx_reader_release_reads_body() {
+  local p a b l
+  FX_GH=""; FX_CALLS=(); FX_ENV=()
+  diff_gate_git_env
+  git init -q -b main "${ROOT}/seed"; git -C "${ROOT}/seed" commit -q --allow-empty -m one
+  git clone -q --bare "${ROOT}/seed" "${ROOT}/origin.git"; git clone -q "${ROOT}/origin.git" "${ROOT}/proj"
+  git -C "${ROOT}/proj" commit -q --allow-empty -m two
+  if [[ ! -f "${TREE}/cmd/swarm/reader_release_reads.go" ]]; then FX_CMD=(true); return 0; fi
+  a="$(git -C "${ROOT}/proj" rev-parse HEAD~1)"; b="$(git -C "${ROOT}/proj" log --format=%h -1)"; l="$(git -C "${ROOT}/proj" rev-parse HEAD)"
+  mkdir -p "${ROOT}/rr-bin"
+  cat > "${ROOT}/rr-bin/gh" <<'GH'
+#!/bin/sh
+case "$1 $2" in
+  "api graphql") printf '%s\n' "${QUEUE}"; exit 0 ;;
+  "api repos/o/r/commits/"*) [ -n "${PARENT}" ] || exit 1; printf '{"parents":[{"sha":"%s"}]}\n' "${PARENT}"; exit 0 ;;
+esac
+exit 1
+GH
+  chmod +x "${ROOT}/rr-bin/gh"
+  p="$(cd "${ROOT}/proj" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'x="$1" a="$3" m=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa q="{\"data\":{\"repository\":{\"mergeQueue\":{\"entries\":"
+    PATH="$2:${PATH}"; export PARENT QUEUE
+    run() { rc=0; out="$("${x}" _reader "$1" "" - 30 "${@:2}" -- 2> /dev/null)" || rc=$?; }
+    run release-base main; [[ ${rc} -eq 0 && "${out}" == "${a}" ]] || exit 1
+    run release-base nope; [[ ${rc} -eq 1 && "${out}" == "failed: cannot fetch origin/nope or read its commit" ]] || exit 1
+    PARENT="${a}"; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 0 && -z "${out}" ]] || exit 1
+    PARENT="$7"; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 1 && "${out}" == "$4" ]] || exit 1
+    PARENT=""; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 1 && "${out}" == "$5" ]] || exit 1
+    QUEUE="${q}{\"totalCount\":1,\"nodes\":[{\"pullRequest\":{\"number\":7}}]}}}}}"
+    run release-queue-empty o/r main 7 "swarm.sh merge --release u"; [[ ${rc} -eq 0 && -z "${out}" ]] || exit 1
+    QUEUE="${q}{\"totalCount\":2,\"nodes\":[{\"pullRequest\":{\"number\":7}},{\"pullRequest\":{\"number\":12}}]}}}}}"
+    run release-queue-empty o/r main 7 "swarm.sh merge --release u"; [[ ${rc} -eq 1 && "${out}" == "$6" ]]' \
+    _ "$(reader_plugin_bin)" "${ROOT}/rr-bin" "${a}" \
+    "failed: aaaaaaa's first parent is ${b}, not ${a:0:7}, the base the release check read, so it ships ${b} unchecked" \
+    "failed: gh cannot read the first parent of aaaaaaa, so whether it ships commits the release check never read is unknown" \
+    "failed: --release: the merge queue on main holds #12, so #7 was not enqueued: a PR queued with the release could land in its push and take its tag; run swarm.sh merge --release u again once they have landed" "${l}")
+  FX_CWD="${p}"
 }

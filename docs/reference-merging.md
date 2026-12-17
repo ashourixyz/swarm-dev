@@ -881,6 +881,7 @@ Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
 While the queue holds any other PR, it refuses and enqueues nothing: `--release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued`, naming each PR and ending with the same command to run again once they have landed.
 It refuses the same way when that read fails.
+The read gets 30 seconds; one that runs longer is refused as `cannot read the merge queue on <base> (gh ran past 30 s)`.
 It holds the lock until the release has merged, so no other `swarm.sh merge` in the project enqueues behind it: each waits on the lock, up to its 900 seconds.
 The lock does not hold back a PR queued by hand or from another machine.
 So once the release has merged, `merge` checks that its `v<version>` tag is on the release's own merge commit.
@@ -1583,6 +1584,7 @@ and the merge, and the release shipped commits no check read. merge then prints 
 commit>'s first parent is <sha>, not <sha>, the base the release check read, so it ships <commits>
 unchecked` and logs it as a `merge` line in `.swarm/events.tsv`, whatever the repo and whatever CI
 on the base says. When gh can't read the parent, it warns the same way.
+When the swarm binary that reads it dies, it warns the same way: `warning: the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 
 When the release is swarm-dev's own (its repo is the GitHub repo named by `repository` in the
 plugin's `plugin.json`; otherwise merge prints a line saying it skipped this step), `merge
