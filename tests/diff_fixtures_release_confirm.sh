@@ -10,7 +10,7 @@
 # and the move's terminal prompt cannot be reached from here, as the tree under test is the copy;
 # release-confirm-go and release-upgrade-go carry them as Go tests. diff_run.sh sources this file, and
 # every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
-# fx_reader_release_reads_body, the last, is no merge --release either: it runs the release-base,
+# fx_reader_release_reads_body, the last, is no merge --release either: it runs the
 # release-queue-empty and release-parent forms alone.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
@@ -183,14 +183,13 @@ fx_release_queue_101() {
   rc_entries 101 $(seq 7 106)
 }
 
-# --- The body: merge --release's three reads as _reader forms on the tree's binary alone.
+# --- The body: merge --release's two reads as _reader forms on the tree's binary alone.
 
-# The body: _reader release-base, release-parent and release-queue-empty on the tree's binary, with the
+# The body: _reader release-parent and release-queue-empty on the tree's binary, with the
 # SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk. The project is a clone of
 # a local bare origin whose main has one commit, with a second commit of its own that origin lacks.
-# release-base prints origin's main, and fails on a branch origin lacks. release-parent passes the
-# checked base as the first parent, names the second commit when it is the parent, and gives the
-# unreadable line when gh fails. release-queue-empty passes a queue holding only the release, and refuses
+# release-parent passes the checked base as the first parent, names the second commit when it is the
+# parent, and gives the unreadable line when gh fails. release-queue-empty passes a queue holding only the release, and refuses
 # one holding #12 beside it. The gh stub, of sh's printf alone, answers from QUEUE and PARENT, which the
 # command sets; it goes first on the command's own PATH, past diff_run.sh's shim: a tree with no
 # cmd/swarm/reader_release_reads.go runs true, so the calls would be the only difference. The command
@@ -220,8 +219,6 @@ GH
   FX_CMD=(bash -c 'x="$1" a="$3" m=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa q="{\"data\":{\"repository\":{\"mergeQueue\":{\"entries\":"
     PATH="$2:${PATH}"; export PARENT QUEUE
     run() { rc=0; out="$("${x}" _reader "$1" "" - 30 "${@:2}" -- 2> /dev/null)" || rc=$?; }
-    run release-base main; [[ ${rc} -eq 0 && "${out}" == "${a}" ]] || exit 1
-    run release-base nope; [[ ${rc} -eq 1 && "${out}" == "failed: cannot fetch origin/nope or read its commit" ]] || exit 1
     PARENT="${a}"; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 0 && -z "${out}" ]] || exit 1
     PARENT="$7"; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 1 && "${out}" == "$4" ]] || exit 1
     PARENT=""; run release-parent o/r "${m}" main "${a}"; [[ ${rc} -eq 1 && "${out}" == "$5" ]] || exit 1

@@ -1,8 +1,8 @@
 package release
 
 // mergereads.go is three reads merge --release makes, rule for rule from bin/lib/merge.sh: release_base
-// (Base), release_queue_empty (QueueEmpty) and release_parent (Parent). The _reader forms in
-// cmd/swarm/reader_release_reads.go run them, for bash's three wrappers.
+// (Base), release_queue_empty (QueueEmpty) and release_parent (Parent). Check and Moved run Base, and the
+// _reader forms in cmd/swarm/reader_release_reads.go run the other two, for bash's wrappers.
 
 import (
 	"context"
