@@ -186,11 +186,19 @@ func NameClash(s Start, holder string) string {
 
 // Holder is pane_name_of: the full name the tab records in state give the pane of this project's agent
 // called name, with list herdr's agent list as read, or "" when no such agent is listed or list cannot
-// be read.
-func Holder(st iface.Store, state string, list []byte, name string) string {
+// be read. A conductor's record holds the word conductor, so its full name is read from its tab's
+// label (c.Full).
+func Holder(st iface.Store, state string, list []byte, name string, c Conductors) string {
 	pane, err := Field(list, OwnPanes(st, state), Query{Name: name, Field: FieldPane})
 	if err != nil || pane == "" {
 		return ""
 	}
-	return RecordName(st, state, pane)
+	full := RecordName(st, state, pane)
+	if full != ConductorRecord {
+		return full
+	}
+	if label := conductorLabel(st, state, pane); label != "" {
+		return c.Full(st, label)
+	}
+	return full
 }

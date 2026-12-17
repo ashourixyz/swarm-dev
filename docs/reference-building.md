@@ -409,6 +409,12 @@ Code's Bash tool and codex's commands, reads none of your `~/.zshenv`, `~/.zprof
 files in `/etc` (`zshenv`, `zprofile`, `zshrc`, `zlogin`) still run, and a login shell's `PATH` is
 put back as it was given after them.
 
+**Agent names past 32 characters.** herdr refuses an agent name over 32 characters, so swarm.sh cuts every name to its first 32, and two names that share those characters share one herdr agent.
+Every agent start refuses, starting nothing, when another agent of the project runs under its cut name with a different full name: `agent`, `story`, `review-agent`, `conduct`, `step-up` (`--resume` too), `restart` and codex-review's fallback reviewer.
+The refusal names the command, both full names and the limit, and comes before the start frees the name, so an idle agent of the other name is never retired for it.
+A conductor's tab record holds the word `conductor`, so a conductor is checked under its full `conduct-<epic>` (the backlog's under its own name), and its holder's full name is read from the label of the holder's tab.
+Two names within 32 characters are never cut, and start as before.
+
 **Board state.** swarm.sh keeps the front-matter keys it writes (`status`, `prs`, `attempts`, `kind`,
 `escalated_from`, `held_for`, `held_by`, `kept` and `protected`) out of tracked story and epic files. `review`, `unblock`,
 `close`, `reset`, `reconcile` and `conduct` write them as `key: value` lines to

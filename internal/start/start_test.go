@@ -35,7 +35,10 @@ type startFake struct {
 	waits, starts     []iface.HerdrCall
 	report            iface.HerdrCall
 	log               []string
-	env               []string // the launch wrapper's text at each pane run
+	env               []string          // the launch wrapper's text at each pane run
+	agents            []byte            // herdr's agent list, as each read of it gives it
+	reads             int               // how many times the start read that list
+	records           map[string]string // tab records the state folder holds before the start, by label
 }
 
 func (f *startFake) open(label string) string {
@@ -63,6 +66,10 @@ func (f *startFake) PaneRun(pane, line string) iface.HerdrCall {
 func (f *startFake) PaneClose(pane string, _ time.Duration) (string, string, error) {
 	f.log = append(f.log, "close "+pane)
 	return "", "", nil
+}
+func (f *startFake) RenameAgent(pane, name string, _ time.Duration) error {
+	f.log = append(f.log, "rename "+pane+" "+name)
+	return nil
 }
 func (f *startFake) AgentStart(a iface.AgentStartArgs) iface.HerdrCall {
 	f.log = append(f.log, "start "+a.Name+" "+a.Kind+" "+a.Pane+" "+strings.Join(a.Args, " "))
@@ -103,6 +110,12 @@ type startRun struct {
 
 func startTest(t *testing.T, f *startFake, line string, r Request) *startRun {
 	t.Helper()
+	return startTestWith(t, f, line, r, agentnames.Conductors{})
+}
+
+// startTestWith is startTest with conductors telling whose a tab record's conductor line is.
+func startTestWith(t *testing.T, f *startFake, line string, r Request, conductors agentnames.Conductors) *startRun {
+	t.Helper()
 	run := &startRun{p: filepath.Join(t.TempDir(), "proj")}
 	if err := os.MkdirAll(run.p, 0o755); err != nil {
 		t.Fatal(err)
@@ -119,15 +132,25 @@ func startTest(t *testing.T, f *startFake, line string, r Request) *startRun {
 		r.Tab = "t"
 	}
 	st := run.p + "/.swarm/state"
+	for label, text := range f.records {
+		if err := os.MkdirAll(st, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(st, label), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	c := Config{Project: run.p, StateDir: st, LeadDir: run.p + "/.swarm/lead", PaneDir: run.p + "/.swarm/panes",
 		ResumeDir: run.p + "/resume", Shell: "/bin/sh -f", ClaudeJSON: run.p + "/none.json", CodexConfig: run.p + "/none.toml",
 		Sep: " · ", Pid: "42", HerdrWorkspace: "w", PerTab: 4, NameMax: 32, SettleReads: 1, HerdrStart: time.Minute,
-		Timeouts: prompt.Timeouts{PromptMs: 1000, SlowMs: 3000}, Env: []string{"PATH=/bin", "SWARM_RESUME=old"}}
+		Timeouts: prompt.Timeouts{PromptMs: 1000, SlowMs: 3000}, Env: []string{"PATH=/bin", "SWARM_RESUME=old"},
+		Conductors: conductors}
 	d := Deps{Store: store.Files{}, Repo: startRepo{}, Runner: f,
 		Policy:  func(string) (string, error) { return line, nil },
 		Session: func() (string, error) { return startSession, nil },
-		Names:   agentnames.Deps{Store: store.Files{}, Names: f, List: func() []byte { return nil }, State: st, Max: 32},
-		Record:  func(a agentrecord.Agent) error { run.records = append(run.records, a); return nil },
+		Names: agentnames.Deps{Store: store.Files{}, Names: f, List: func() []byte { f.reads++; return f.agents }, State: st, Max: 32,
+			Sessions: func() (string, bool) { return "[]", true }, Panes: run.p + "/.swarm/panes", Retired: run.p + "/.swarm/retired.tsv"},
+		Record: func(a agentrecord.Agent) error { run.records = append(run.records, a); return nil },
 		Deliver: func(string, string) prompt.DeliverDeps {
 			return prompt.DeliverDeps{Agents: f, Nap: func(float64) error { return nil }, Say: func(string) {},
 				Session: func() prompt.Session { return prompt.Session{} }, Took: func(prompt.Session) bool { return false }}
@@ -348,5 +371,61 @@ func TestRetryable(t *testing.T) {
 		if got := retryable(c.out); got != c.want {
 			t.Errorf("retryable(%q) = %v, want %v", c.out, got, c.want)
 		}
+	}
+}
+
+// startClashList is herdr's list with one agent of this project, under the cut name
+// story-with-a-long-slug-past-the- in pane w:9.
+var startClashList = []byte(`{"result":{"agents":[{"name":"story-with-a-long-slug-past-the-","pane_id":"w:9"}]}}`)
+
+// A start whose 32-character cut another of the project's agents holds under another full name is
+// refused before its name is freed, naming the command, and opens no pane. One whose cut no other name
+// holds goes on, and the check reads herdr's list no more often than freeing the name did alone.
+func TestStartClash(t *testing.T) {
+	f := &startFake{agents: startClashList, records: map[string]string{"t": "w:9 story-with-a-long-slug-past-the-other\n"}}
+	run := startTest(t, f, "claude opus high", Request{Command: "story", Role: "code", Name: "story-with-a-long-slug-past-the-limit"})
+	want := "story: story-with-a-long-slug-past-the-limit would run as story-with-a-long-slug-past-the-, its first 32 characters"
+	if run.err == nil || !strings.HasPrefix(run.err.Error(), want) {
+		t.Fatalf("Start = %v, want the clash refusal %q", run.err, want)
+	}
+	if len(f.log) != 0 {
+		t.Errorf("herdr calls %q, want none: a refused start opens no pane", f.log)
+	}
+	free := &startFake{}
+	if run := startTest(t, free, "claude opus high", Request{Command: "story", Role: "code", Name: "story-with-a-long-slug-past-the-limit"}); run.err != nil {
+		t.Fatalf("Start with no holder: %v", run.err)
+	}
+	if free.reads != 2 {
+		t.Errorf("herdr's agent list was read %d times, want 2, as free_agent_name read it alone", free.reads)
+	}
+}
+
+// A conductor's record holds the word conductor, so its start is checked under its full conduct-<epic>,
+// read from its tab, against the holder's full name, read from the holder's tab: another epic's
+// conductor under the cut is refused, naming conduct.
+func TestStartClashConductor(t *testing.T) {
+	list := []byte(`{"result":{"agents":[{"name":"conduct-port-agent-starts-with-a","pane_id":"w:9"}]}}`)
+	f := &startFake{agents: list, records: map[string]string{"port-agent-starts-with-a-long-name-two": "w:9 conductor\n"}}
+	r := Request{Command: "conduct", Role: "conduct", Tab: "port-agent-starts-with-a-long-name-one",
+		Name: "conduct-port-agent-starts-with-a", PaneName: agentnames.ConductorRecord}
+	run := startTest(t, f, "claude opus high", r)
+	want := "conduct: conduct-port-agent-starts-with-a-long-name-one would run as conduct-port-agent-starts-with-a, its first 32" +
+		" characters (herdr's limit on an agent name), and conduct-port-agent-starts-with-a-long-name-two already runs under that name"
+	if run.err == nil || !strings.HasPrefix(run.err.Error(), want) {
+		t.Fatalf("Start = %v, want the clash refusal %q", run.err, want)
+	}
+}
+
+// The backlog conductor's tab is labelled with its name, which is 32 characters for a project folder of
+// 9 or more: a longer name that cuts to it is another agent's, so its start is refused too.
+func TestStartClashBacklog(t *testing.T) {
+	const backlog = "conduct-backlog-somewhere-abc123"
+	list := []byte(`{"result":{"agents":[{"name":"` + backlog + `","pane_id":"w:9"}]}}`)
+	f := &startFake{agents: list, records: map[string]string{"t": "w:9 " + backlog + "-and-more\n"}}
+	r := Request{Command: "conduct", Role: "conduct", Tab: backlog, Name: backlog, PaneName: agentnames.ConductorRecord}
+	run := startTestWith(t, f, "claude opus high", r, agentnames.Conductors{Backlog: backlog})
+	want := "conduct: " + backlog + " would run as " + backlog + ", its first 32 characters"
+	if run.err == nil || !strings.HasPrefix(run.err.Error(), want) {
+		t.Fatalf("Start = %v, want the clash refusal %q", run.err, want)
 	}
 }

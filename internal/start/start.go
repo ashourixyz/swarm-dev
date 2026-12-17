@@ -57,6 +57,7 @@ var ErrSaid = errors.New("start: said on stderr")
 
 // Request is one start: start_agent's arguments and the caller's state it read.
 type Request struct {
+	Command                          string // the swarm.sh command that starts the agent, which a clash refusal names
 	Tab, Name, Cwd, Role, PromptFile string
 	PaneName                         string // the tab record's name for the pane; Name when empty
 	Names                            string // the story's env: names, which the caller checked
@@ -84,6 +85,8 @@ type Config struct {
 	AgentEnv, SubagentModel, CodexWeb              string // the agent_env, builder_subagent_model and codex_web settings
 	BuilderRoles                                   []string
 	Env                                            []string // swarm.sh's environment, as os.Environ gives it
+	// Conductors tells whose a tab record's conductor line is, for the name clash check.
+	Conductors agentnames.Conductors
 }
 
 // Deps is what Start runs through. Policy is the role's "<cli> <model> <effort>" line, or the error
@@ -216,11 +219,13 @@ func claudeArgs(d Deps, c Config, a *agent) error {
 	return nil
 }
 
-// freeName frees the name and drops its last holder's pane record, then writes a Claude agent's resume
-// files once the name is free, so a start refused there leaves none, and the plan mark before the pane
-// opens, so an agent whose start fails is still one its plan's attempt expects.
+// freeName refuses a start whose cut name another of the project's agents holds under another full
+// name (startClash), then frees the name (agentnames.FreeNameUnclashed, which adds no herdr call) and
+// drops its last holder's pane record, then writes a Claude agent's resume files once the name is free,
+// so a start refused there leaves none, and the plan mark before the pane opens, so an agent whose start
+// fails is still one its plan's attempt expects.
 func freeName(d Deps, c Config, a *agent) error {
-	if err := agentnames.FreeName(d.Names, a.name); err != nil {
+	if err := agentnames.FreeNameUnclashed(d.Names, a.name, startClash(d, c, a), c.Conductors); err != nil {
 		return err
 	}
 	_ = d.Store.Remove(c.PaneDir + "/" + a.name) // rm -f: a record that is not there is the usual case
@@ -240,6 +245,17 @@ func freeName(d Deps, c Config, a *agent) error {
 			", so wait --lead will not say if "+a.r.PaneName+" ends without its output")
 	}
 	return nil
+}
+
+// startClash is the start name_clash checks for this agent, naming the command in its refusal. A
+// conductor's tab record holds the word conductor, not its name, so a conductor's start is checked under
+// its full name, read from its tab as its holder's is (Conductors.Full).
+func startClash(d Deps, c Config, a *agent) agentnames.Start {
+	s := agentnames.Start{Command: a.r.Command, Name: a.r.Name, PaneName: a.r.PaneName, Max: c.NameMax}
+	if s.PaneName == agentnames.ConductorRecord {
+		s.Name, s.PaneName = c.Conductors.Full(d.Store, a.r.Tab), ""
+	}
+	return s
 }
 
 // openPane opens the agent's pane and sets its environment. With OuterRetry a shell that does not take
