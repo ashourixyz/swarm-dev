@@ -49,6 +49,7 @@ reader_hld_body python3 awk sed perl
 reader_nonfix_body python3 awk sed perl curl tr date cat mv rm
 reader_release_docs_body python3 awk sed perl curl tr grep
 reader_retro_body python3 awk sed perl curl
+reader_release_confirm_body python3 awk sed perl curl
 grants_body python3 awk sed perl
 findings_body python3 awk sed perl
 touches_rows_body python3
@@ -179,6 +180,7 @@ log_finding_body python3 awk sed perl date mkdir grep
 rate_backoff_body python3 awk sed perl curl
 retire_body python3 awk sed perl
 deliver_body python3 awk sed perl
+reader_release_reads_body python3 awk sed perl curl paste
 versions_body python3 awk sed perl
 agent_body python3 awk sed perl
 resume_start_body python3 awk sed perl
