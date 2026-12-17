@@ -287,7 +287,8 @@ and a placeholder such as `<reason>` does not count, nor does a line inside a ``
 a `>` quote. A change to `commands/*.md` is the text a user reads, so it covers itself when nothing
 else in the code changed; next to a `bin/` or `hooks/` change it does not.
 In swarm-dev's own repo, `cmd/`, `internal/` (Go test files included) and `go.mod` count as code too, and when the plugin's `plugin.json` names no GitHub repository they count in every repo.
-The swarm binary runs this check and the read of origin's tag. When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
+The swarm binary runs every `--release` check on this page: the base and version check, [the retro gate](#the-retro-gate), the grant, this docs check, the read of origin's tag and the base-move check below.
+When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its
@@ -1231,10 +1232,10 @@ first start makes the agent's, so nothing written there since runs in the restor
 and restoring one session never touches another's. herdr refuses a resume command over 64 arguments or 8 KiB
 (joined), or with an apostrophe or a control character in it, so swarm.sh checks those before a pane
 opens and stops the start, saying which.
-A check that itself fails stops the start too, saying swarm.sh could not check it.
 It also stops on a herdr older than 0.9.2, which takes the
 command and drops it. If herdr refuses the report itself, the agent has not had its brief yet, so
 swarm.sh closes the pane and fails the start.
+`swarm.sh upgrade` makes the same check, and leaves an agent on its version when the check itself fails, saying swarm.sh could not check it.
 
 The plugin's hooks report an agent's state to herdr: working on each prompt and after each tool
 runs (so an answered permission prompt no longer reads as blocked), idle when a turn stops or ends

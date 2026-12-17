@@ -1120,7 +1120,7 @@ findings to `.swarm/reviews/fallback/<story>.md`, in a tab of its own (`fallback
 codex usage limit` (`codex rate limit` on a rate limit) and then the findings, and closes the agent, findings or not; an interrupt closes
 it too. The builder treats the findings as codex's, logs them with `--reviewer fallback`, and the PR
 body carries that line instead of `codex skipped`. When the agent cannot start (outside herdr,
-start_agent refusing, or its name, cut to 32 characters, held by another story's fallback) or writes
+the start refusing, or its name, cut to 32 characters, held by another story's fallback) or writes
 nothing in time, codex-review prints `codex skipped: <why>` (`usage limit`, `rate limit`, `unreachable` or `timed out after <N> min`, with its cause) and exits as codex did. It
 waits for the file, not for the agent to go idle: an agent idle while a subagent or a background
 call of its own runs has not finished. With

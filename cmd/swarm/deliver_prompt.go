@@ -87,7 +87,18 @@ func deliverPrompt(c *call, d deliverPromptDeps) int {
 	if line == "" {
 		line = prompt.FirstLine(data)
 	}
-	err = prompt.Deliver(prompt.DeliverDeps{
+	err = prompt.Deliver(deliverPromptWith(c, d, name, line), a)
+	if err != nil {
+		return c.die(1, err.Error())
+	}
+	return 0
+}
+
+// deliverPromptWith is prompt.DeliverDeps for agent name over d: its lines on stderr, and its Claude
+// session read before each send and checked after (session_took), with line the prompt's line to find
+// in the session's log. The agent entry (agent.go) sends a start's brief through it too.
+func deliverPromptWith(c *call, d deliverPromptDeps, name, line string) prompt.DeliverDeps {
+	return prompt.DeliverDeps{
 		Agents:  d.agents,
 		Nap:     d.nap,
 		Say:     func(l string) { _, _ = fmt.Fprintln(c.stderr, l) },
@@ -101,11 +112,7 @@ func deliverPrompt(c *call, d deliverPromptDeps) int {
 			}
 			return sessionTookFor(c, ask, listing)
 		},
-	}, a)
-	if err != nil {
-		return c.die(1, err.Error())
 	}
-	return 0
 }
 
 // deliverPromptNums parses the timeout in ms (over 0), then the reads, retries and backoff (any whole

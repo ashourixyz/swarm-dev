@@ -45,8 +45,9 @@ check "every tests/*_test.sh exports HOME or CLAUDE_CONFIG_DIR under its own mkt
 # With N in startnf, the next N `agent start` calls fail as pane_not_found. With silent present,
 # `agent prompt` exits 0 and prints nothing, so the agent's brief goes out with no status and
 # deliver_prompt waits a scaled 5 s before it reads the agent. That wait is the binary's (_prompt-settle,
-# through internal/clock's Nap), which runs no sleep, so the stub logs the time of each `agent prompt` and
-# `agent get` in times, and waited reads the wait from it.
+# through internal/clock's Nap), and so are the start's naps between its `agent start` tries
+# (internal/start), and neither runs sleep, so the stub logs the time of each `agent start`, `agent
+# prompt` and `agent get` in times: started reads the naps from it, and waited the wait.
 A="$(cd "${ROOT}" && pwd -P)/agent"; AP="${A}/proj"; AB="${A}/stub-bin"
 mkdir -p "${AB}" "${AP}/.claude/swarm" "${A}/home"; : > "${AP}/.claude/swarm/config"; git -C "${AP}" init -q
 cp "${REPO}/tests/claude_stub.sh" "${AB}/claude"
@@ -63,7 +64,7 @@ case "$1 $2" in
   "workspace create") echo '{"result":{"workspace":{"workspace_id":"w"},"tab":{"tab_id":"t0"}}}' ;;
   "tab create") echo '{"result":{"root_pane":{"pane_id":"w:1"}}}' ;;
   "pane split") echo '{"result":{"pane":{"pane_id":"w:2"}}}' ;;
-  "agent start") if take startnf; then echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; fi ;;
+  "agent start") stamp start; if take startnf; then echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; fi ;;
   "agent prompt") stamp prompt; [ -e "$H/silent" ] || echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "agent get") stamp get; echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "tab list") echo '{"result":{"tabs":[]}}' ;;
@@ -85,8 +86,14 @@ start() {
     bash "${REPO}/bin/swarm.sh" agent "tab-${name}" "${name}" "${AP}" conduct "${A}/brief.md" > "${A}/out" 2>&1) || rc=$?
   echo "${rc}|$(grep -c '^agent start ' "${A}/herdr.log" || true)|$(tr '\n' ' ' < "${A}/sleeps" | sed 's/ $//')"
 }
+# started — yes when the second `agent start` came at least 0.3 s after the first and the third at least
+# 0.6 s after the second, each under its 3 s and 6 s unscaled; else the two gaps.
+started() {
+  awk '$1 == "start" { t[++n] = $2 } END { a = t[2] - t[1]; b = t[3] - t[2]
+    if (n == 3 && a >= 0.3 && a < 3 && b >= 0.6 && b < 6) print "yes"; else print "no: " n " starts, gaps " a " " b }' "${A}/times"
+}
 check "start_agent's retries are scaled: two pane_not_found refusals at SWARM_SLEEP_SCALE=0.1 nap 0.3 s and 0.6 s (3 s and 6 s unscaled), then the third start takes" \
-  "0|3|0.300 0.600" "$(start retry 0.1 startnf 2)"
+  "0|3||yes" "$(start retry 0.1 startnf 2)|$(started)"
 # waited <least> — yes when the first `agent get` after the last start's prompt came at least <least> s,
 # and under the 5 s unscaled, after it; else the gap.
 waited() {

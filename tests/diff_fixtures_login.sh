@@ -10,7 +10,7 @@
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # LOGIN_SID: the session agents.tsv records for the agent, and its log's name: the fixtures' python3
-# stub mints it in place of uuid4, and SWARM_SESSION_PIN gives the binary's _agent-args it.
+# stub mints it in place of uuid4, and SWARM_SESSION_PIN gives the binary's start it.
 LOGIN_SID=00000000-0000-4000-8000-0000000000a1
 
 # LOGIN_STARTED: when each wait began (SWARM_WAIT_STARTED, epoch seconds), so the time pane_check writes

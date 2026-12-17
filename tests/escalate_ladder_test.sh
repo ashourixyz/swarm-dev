@@ -88,7 +88,7 @@ case "$1 $2 $*" in
 esac
 EOF
 # awk: the real one. While ${ROOT}/race names agents.tsv, once start_rung's drop of an unstarted
-# rung has read it, another conductor's record_agent appends a line there: at once when the log's
+# rung has read it, another conductor's start records a line there: at once when the log's
 # lock is free (the drop would then replace the file without it), else once the lock is let go.
 printf '#!/bin/sh\nH="%s"\nA="%s"\n' "${ROOT}" "$(command -v awk)" > "${STUB_BIN}/awk"
 cat >> "${STUB_BIN}/awk" <<'EOF'

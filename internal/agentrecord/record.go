@@ -1,4 +1,5 @@
-// Package agentrecord is bash's record_agent (bin/lib/agents.sh): the line .swarm/agents.tsv keeps for
+// Package agentrecord is the record of an agent start (internal/start's record step, once bash's
+// record_agent in bin/lib/agents.sh): the line .swarm/agents.tsv keeps for
 // each agent start, appended under the log's lock, and the plugin version the agent starts on, which
 // upgrade prints. start_rung's drop of an unstarted rung (bin/lib/lifecycle.sh) reads the log and then
 // replaces it under the same lock, so it never loses a line recorded meanwhile.

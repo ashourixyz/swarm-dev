@@ -172,6 +172,9 @@ func signalsIgnorePipe() {
 // callers ignores SIGINT alone either.
 // _read-state, _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
 // _require-herdr-version runs it too (startcheck.go), for the same reason.
+// agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex_fallback
+// starts its agent from a background job. They run it once the start's Claude Code check has run, as
+// _require-claude ran none.
 func signalsJobQuit() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)

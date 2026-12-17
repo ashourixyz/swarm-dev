@@ -157,7 +157,7 @@ func keep() []KeepEntry {
 		// A plan's folder, by its epic's or HLD's slug: the planners' answers and their .partial
 		// (commands/plan-epic.md, plan-hld.md), board-pr's split-pr (lifecycle.sh), base-rev
 		// (commands/plan-hld.md), writing-epics (commands/plan-hld.md, internal/hld's planMarker), and
-		// plan_mark's start marks (agents.sh).
+		// the start marks internal/codexstart's Mark writes.
 		at(regexp.MustCompile(`\A(?:(`+planners+`)\.json(\.partial)?|base-rev|split-pr|writing-epics)\z`), Slug),
 		at(regexp.MustCompile(`\A(?:`+slugName+`)\z`), Slug, "started"),
 		// An HLD's or epic's co-author folder (commands/hld.md, commands/epic.md).

@@ -188,11 +188,12 @@ cmd/swarm/grants*.go cmd/swarm/reader_prhld*.go cmd/swarm/reader_itemfile*.go	te
 # take these files and select only the ci_gate tests. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 internal/merge/prhld*.go internal/merge/planpr*.go internal/merge/held*.go	tests/grants_test.sh tests/grant_pinned_head_test.sh tests/merge_rules_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The grant check's form (_reader release-grant), which merge --release runs under merge = human:
-# merge_rules_test.sh and merge_rules_who_test.sh drive it through swarm.sh merge --release, and nopy_test.sh
-# runs fx_reader_release_grant_body with every program the bash started stubbed. It comes before the
-# _reader row, which would take reader_release_grant.go. The Go row's tests are its floor.
-cmd/swarm/reader_release_grant*.go	tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# merge --release's check forms (_reader release-check and release-moved, release's Check and Moved):
+# merge_rules_test.sh, merge_rules_own_release_test.sh, merge_rules_who_test.sh, merge_release_queue_test.sh
+# and pr_contents_test.sh drive them through swarm.sh merge --release, and nopy_test.sh runs
+# fx_reader_release_body with every program the bash started stubbed. It comes before the _reader row,
+# which would take reader_release.go. The Go row's tests are its floor.
+cmd/swarm/reader_release.go cmd/swarm/reader_release_test.go	tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh tests/merge_rules_who_test.sh tests/merge_release_queue_test.sh tests/pr_contents_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The release gates' Go (internal/release) and the cmd/swarm files that run it: next_test.sh and
 # merge_rules_test.sh drive the gates through next and merge --release, and non_fix_cache_test.sh reads the
 # patch gate's cache. It comes before the _reader row, which would take reader_nonfix.go, reader_stage.go and
@@ -226,28 +227,23 @@ internal/logfinding/** cmd/swarm/logfinding.go	tests/log_finding_test.sh tests/e
 # The parent-branch _reader form that stack_start runs for a stacked story's parents takes the unblock row's
 # tests. It comes before the _reader row, which would take reader_open_pr.go.
 cmd/swarm/reader_open_pr*.go	tests/backlog_test.sh tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/idle_queue_test.sh tests/epic_briefs_test.sh tests/board_state_test.sh tests/next_agents_test.sh tests/review_test.sh tests/after_key_test.sh tests/writer_bounds_test.sh tests/board_lock_test.sh tests/unblock_scan_test.sh tests/lead_hold_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# plugin_own's _reader form (release's Own over plugin_repo): merge_rules_own_release_test.sh drives release_retro's
-# patch line through it, its missing-binary case too, merge_rules_test.sh the own and foreign patch lines through
+# plugin_own's _reader form (release's Own over plugin_repo): merge_rules_own_release_test.sh drives plugin_own
+# through it, its missing-binary case too, merge_rules_test.sh the own and foreign patch lines through
 # swarm.sh merge --release, next_test.sh the release arm, and nopy_test.sh runs fx_reader_plugin_own_body with
 # python3, awk, sed, perl, curl and tr stubbed. It comes before the _reader row, which would take reader_plugin_own.go.
 # The Go row's tests are its floor.
 cmd/swarm/reader_plugin_own*.go	tests/merge_rules_own_release_test.sh tests/next_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# merge --release's base read, merge-queue read and first-parent check as _reader forms: merge_release_queue_test.sh
-# and merge_rules_own_release_test.sh drive release_base, release_queue_empty and release_parent through swarm.sh merge
-# --release, merge_rules_test.sh the release check's base read, and nopy_test.sh runs fx_reader_release_reads_body
-# with python3, awk, sed, perl, curl and paste stubbed. It comes before the _reader row, which would take
-# reader_release_reads.go. The Go row's tests are its floor.
+# merge --release's merge-queue read and first-parent check as _reader forms: merge_release_queue_test.sh and
+# merge_rules_own_release_test.sh drive release_queue_empty and release_parent through swarm.sh merge --release,
+# merge_rules_test.sh the release check, whose fetch is this file's too, and nopy_test.sh runs
+# fx_reader_release_reads_body with python3, awk, sed, perl, curl and paste stubbed. It comes before the _reader row,
+# which would take reader_release_reads.go. The Go row's tests are its floor.
 cmd/swarm/reader_release_reads*.go	tests/merge_release_queue_test.sh tests/merge_rules_own_release_test.sh tests/merge_rules_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # release_confirmed's _reader form (release's Confirmed): merge_release_queue_test.sh drives it through swarm.sh
 # merge --release, the exact-tag pair among it, merge_rules_own_release_test.sh drives release_upgrade's
 # confirmation, and nopy_test.sh runs fx_reader_release_confirm_body with python3, awk, sed, perl and curl
 # stubbed. It comes before the _reader row, which would take reader_release_confirm.go. The Go row's tests are its floor.
 cmd/swarm/reader_release_confirm*.go	tests/merge_release_queue_test.sh tests/merge_rules_own_release_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# release_docs' and release_tag's _reader forms (release's Docs and Tag): merge_rules_test.sh and
-# merge_rules_own_release_test.sh drive the docs gate and the tag read through swarm.sh merge --release, and
-# nopy_test.sh runs fx_reader_release_docs_body with python3, awk, sed, perl, curl, tr and grep stubbed. It
-# comes before the _reader row, which would take reader_release_docs.go. The Go row's tests are its floor.
-cmd/swarm/reader_release_docs*.go	tests/merge_rules_test.sh tests/merge_rules_own_release_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plugin_repo's Go (internal/plugin's Repo) and the _reader entry: merge_protected_hold_test.sh,
 # grants_test.sh and merge_rules_test.sh drive plugin_repo through swarm.sh merge and grants, nopy_test.sh
 # runs fx_reader_plugin_body with python3, awk, sed and perl stubbed, and events_test.sh checks _reader's
@@ -314,10 +310,10 @@ internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_te
 # env_allowlist_test.sh what a restored agent keeps. The agentenv row's tests and the Go row's are its floor,
 # since a path takes this row and not those.
 internal/agentenv/restore*.go internal/agentenv/testdata/** cmd/swarm/restore*.go	tests/resume_report_test.sh tests/upgrade_test.sh tests/env_allowlist_test.sh tests/agent_lists_test.sh tests/test_refusal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# A Claude agent's start flags and resume command, and a pane codex's sandbox: _agent-args and internal/agentenv's
-# args.go, which start_agent reads on every start. The tests that check a start's argv, --settings or resume
-# command run them; the rest are the Go floor.
-internal/agentenv/args*.go cmd/swarm/agent_args*.go	tests/resume_report_test.sh tests/codex_retry_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/codex_test.sh tests/epic_briefs_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A Claude agent's start flags and resume command, and a pane codex's sandbox: internal/agentenv's args.go,
+# which internal/start reads on every start. The tests that check a start's argv, --settings or resume
+# command run it; the rest are the Go floor.
+internal/agentenv/args*.go	tests/resume_report_test.sh tests/codex_retry_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/codex_test.sh tests/epic_briefs_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The agents' environment lists (internal/agentenv: lists.txt, which bin/lib/agents.sh reads when it is sourced,
 # and its Go): agent_lists_test.sh checks the bash reader, env_allowlist_test.sh's closed list and test_refusal_test.sh
 # read what an agent gets; the rest are the Go floor.
@@ -567,10 +563,12 @@ internal/leadstop/** cmd/swarm/lead_stop*.go	tests/lead_stop_test.sh tests/diff_
 # them, diff_run_hooks_test.sh runs the hook fixtures, and workspace_labels_test.sh runs lead_rename. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 internal/leadsession/** cmd/swarm/lead_project*.go	tests/lead_stop_test.sh tests/user_caught_reminder_test.sh tests/diff_run_hooks_test.sh tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# record_agent's _record-agent entry and internal/agentrecord: record_lock_test.sh holds the line under agents.tsv's
-# lock both ways with the bash, and no_agent_test.sh and escalate_ladder_test.sh start agents through it. The Go
-# row's tests are its floor, since a path takes this row and not that one.
-internal/agentrecord/** cmd/swarm/record_agent*.go	tests/record_lock_test.sh tests/no_agent_test.sh tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# start_agent's Go: internal/start, the agent and _start-agent entries (cmd/swarm/agent.go), the start's record
+# (cmd/swarm/record_agent.go, internal/agentrecord) and fx_agent_body. The start tests drive every start through it,
+# env_allowlist_test.sh reads the agent's environment, record_lock_test.sh holds the record's line under agents.tsv's
+# lock both ways with the bash, nopy_test.sh runs fx_agent_body with python3, awk, sed and perl stubbed, and
+# speed_run_test.sh checks speed_list.txt's agent_claude. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/start/** cmd/swarm/agent.go cmd/swarm/agent_test.go tests/diff_fixtures_agent_body.sh internal/agentrecord/** cmd/swarm/record_agent*.go	tests/env_allowlist_test.sh tests/start_cold_shell_test.sh tests/review_agent_test.sh tests/step_up_slow_start_test.sh tests/plan_lines_test.sh tests/flow_start_failures_test.sh tests/roles_test.sh tests/fallback_reviewer_test.sh tests/workspace_labels_test.sh tests/restart_test.sh tests/codex_retry_test.sh tests/resume_report_test.sh tests/agent_start_retry_test.sh tests/nopy_test.sh tests/speed_run_test.sh tests/diff_run_test.sh tests/record_lock_test.sh tests/no_agent_test.sh tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
 # status through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -676,9 +674,9 @@ internal/signing/** cmd/swarm/sign_blocked*.go	tests/agent_liveness_test.sh test
 # A pane codex's start flags: codex_web_search's _codex-web entry and internal/codexstart. codex_test.sh starts a
 # pane codex through it on each provider and codex_web, nopy_test.sh runs fx_codex_web_body with awk stubbed, and
 # events_test.sh runs _codex-web as a read-only arm. The Go row's tests are its floor, since a path takes this row and not that one.
-# The planning tab's out dir, start mark and codex's untrusted check (_codex-out-dir, _plan-mark, _codex-distrusts in
-# cmd/swarm/codexstart.go): plan_lines_test.sh reads the marks, resume_report_test.sh starts agents through them.
-internal/codexstart/** cmd/swarm/codex_web*.go cmd/swarm/codexstart*.go	tests/plan_lines_test.sh tests/resume_report_test.sh tests/codex_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The planning tab's out dir, start mark and codex's untrusted check, which internal/start reads: plan_lines_test.sh
+# reads the marks, resume_report_test.sh starts agents through them.
+internal/codexstart/** cmd/swarm/codex_web*.go	tests/plan_lines_test.sh tests/resume_report_test.sh tests/codex_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait --lead's _stuck-kinds entry: the wait --lead tests read pane screens through prompt_lines, and
 # nopy_test.sh runs fx_stuck_kinds_body with python3 stubbed. The Go row's tests are its floor.
 internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go	tests/stuck_work_watch_test.sh tests/wait_lead_test.sh tests/lead_queue_wait_test.sh tests/tell_blocked_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

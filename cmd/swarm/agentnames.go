@@ -70,11 +70,17 @@ func agentnamesClashCmd(c *call) int {
 	if err != nil {
 		list = nil
 	}
-	holder := agentnames.Holder(c.store, c.args[0], list, agentnames.Cut(s.Name, limit))
-	if line := agentnames.NameClash(s, holder); line != "" {
+	if line := agentnamesClashLine(c, c.args[0], s, list); line != "" {
 		return c.die(1, line)
 	}
 	return 0
+}
+
+// agentnamesClashLine is name_clash's refusal of start s, over herdr's agent list and the tab records
+// under stateDir: agentnames.NameClash for the holder of s.Name cut at s.Max, or "" when the start may
+// go on. The agent entry (agent.go) reads it too.
+func agentnamesClashLine(c *call, stateDir string, s agentnames.Start, list []byte) string {
+	return agentnames.NameClash(s, agentnames.Holder(c.store, stateDir, list, agentnames.Cut(s.Name, s.Max)))
 }
 
 // agentnamesPrint writes lines to stdout, each ended by a newline: 0, or 1 when stdout fails.
