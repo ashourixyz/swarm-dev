@@ -2,8 +2,9 @@ package main
 
 // refs.go is the _fetch-branch and _ref-in entries: bash's fetch_branch and ref_in (bin/lib/merge.sh)
 // each run one in a single binary_run line, so internal/base's FetchBranch and RefIn are the one copy
-// of their rules. fix_ancestry, release_base, release_parent, stacked_parent and stacked_child fetch
-// through the first; fix_superseded, stacked_parent and stacked_child ask ancestry through the second.
+// of their rules. fix_ancestry, stacked_parent and stacked_child fetch through the first, and the
+// release forms in reader_release_reads.go run its fetch in-process; fix_superseded, stacked_parent and
+// stacked_child ask ancestry through the second.
 
 import (
 	"context"

@@ -1,7 +1,8 @@
 package release
 
 // mergereads.go is three reads merge --release makes, rule for rule from bin/lib/merge.sh: release_base
-// (Base), release_queue_empty (QueueEmpty) and release_parent (Parent). Nothing runs them yet.
+// (Base), release_queue_empty (QueueEmpty) and release_parent (Parent). The _reader forms in
+// cmd/swarm/reader_release_reads.go run them, for bash's three wrappers.
 
 import (
 	"context"
@@ -15,7 +16,8 @@ import (
 )
 
 const (
-	// mergereadsParentWait is PARENT_READ_WAIT: how long Parent's gh read of the merge commit may take.
+	// mergereadsParentWait is how long Parent's gh read of the merge commit may take, as bash's
+	// PARENT_READ_WAIT was.
 	mergereadsParentWait = 30 * time.Second
 	// mergereadsQueueWait bounds QueueEmpty's gh read, which bash ran with no bound (contradictions): a
 	// hung gh then ends in the read's refusal, where bash waited.
@@ -225,7 +227,7 @@ func (d Deps) Parent(in ParentIn) string {
 		", the base the release check read, so it ships " + log + " unchecked"
 }
 
-// mergereadsFirstParent is `within PARENT_READ_WAIT gh api repos/<repo>/commits/<merge> | json
+// mergereadsFirstParent is what bash's `within PARENT_READ_WAIT gh api repos/<repo>/commits/<merge> | json
 // "d['parents'][0]['sha']"` under pipefail: the sha as print writes it, "" when gh fails or is cut, or
 // the json helper fails.
 func (d Deps) mergereadsFirstParent(repo, mergeSHA string) string {

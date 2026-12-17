@@ -328,18 +328,31 @@ is "--release with main moved after the check, checked again: exits 0" 0 "${rc}"
 check "--release with main moved after the check, checked again: says so" said "origin/main moved from ${was:0:7} to ${late:0:7} since the release check, so it runs again"
 check "--release with main moved after the check, checked again: merges onto it and updates the plugin" bash -c "grep -q '^pr merge' '${ROOT}/gh.log' && grep -q 'plugin update' '${ROOT}/claude.log'"
 was="${late}"; late="$(held eval 'commit bin/late2.sh; commit bin/late3.sh')"; shipped="$(gt log --format=%h "${was}..${late}" | paste -sd' ' -)"
-own_release; echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main ${late}" > "${FX}/on-merge"; parent "${late}"; merge --release "${OWN}"
-is "--release whose merge commit's parent is not the base it checked: exits 0" 0 "${rc}"
-check "--release whose merge commit's parent is not the base it checked: names the unchecked commits" said "warning: aaaaaaa's first parent is ${late:0:7}, not ${was:0:7}, the base the release check read, so it ships ${shipped} unchecked"
-check "--release whose merge commit's parent is not the base it checked: says why the plugin was not updated" said "refused: the release ships commits no release check read, so the plugin was not updated and no agent was moved: once they are checked, run swarm.sh update, then ${NEW} upgrade"
-check "--release whose merge commit's parent is not the base it checked: no plugin update, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
-check "--release whose merge commit's parent is not the base it checked: logs the refusal" logged "merge ${OWN} unchecked: aaaaaaa's first parent is ${late:0:7}, not ${was:0:7}"
+# unchecked <name> <why> — the last merge --release --upgrade (release_parent's case) exited 0, as a
+# release whose upgrade was refused does, logged <why> as unchecked, printed it as a warning and then
+# the refused: line, and ran no claude and no upgrade, so it moved no agent.
+unchecked() {
+  is "$1: exits 0" 0 "${rc}"
+  check "$1: logs it as unchecked" logged "merge ${OWN} unchecked: $2"
+  check "$1: warns, naming why" said "warning: $2"
+  check "$1: says why the plugin was not updated" said "refused: the release ships commits no release check read, so the plugin was not updated and no agent was moved: once they are checked, run swarm.sh update, then ${NEW} upgrade"
+  check "$1: no plugin update, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
+}
+own_release; echo "git -C '${ROOT}/origin.git' update-ref refs/heads/main ${late}" > "${FX}/on-merge"; parent "${late}"; merge --release --upgrade "${OWN}"
+unchecked "--release whose merge commit's parent is not the base it checked" "aaaaaaa's first parent is ${late:0:7}, not ${was:0:7}, the base the release check read, so it ships ${shipped} unchecked"
 # reported <target> — the warning that the merge commit's parent is H2, its events.tsv line, and no plugin advice.
 reported() { said "warning: aaaaaaa's first parent is 2222222, not " && logged "merge $1 unchecked: aaaaaaa's first parent is 2222222, not " && ! said "refused:"; }
 own_release; parent "${H2}"; checks "${FX}/${M}.checks" "$(run test in_progress)"; wfruns "${FX}/${M}.runs" "$(run ci in_progress "" "${M}")"; merge SWARM_MERGE_CI_SECONDS=0.5 --release "${OWN}"
 check "--release with base CI not green and another parent: reports and logs the unchecked commits, with no plugin advice" reported "${OWN}"
-own_release; rm "${FX}/commit.${M}"; merge --release "${OWN}"
-check "--release whose merge commit's parent gh cannot read: warns, and no plugin update" bash -c "grep -qF 'warning: gh cannot read the first parent of aaaaaaa' '${ROOT}/out' && grep -qF 'refused: the release ships commits no release check read' '${ROOT}/out' && [ ! -e '${ROOT}/claude.log' ]"
+own_release; rm "${FX}/commit.${M}"; merge --release --upgrade "${OWN}"
+unchecked "--release whose merge commit's parent gh cannot read" "gh cannot read the first parent of aaaaaaa, so whether it ships commits the release check never read is unknown"
+# A binary that dies at the parent read prints no failed: line: the why says it exited, and the release
+# is reported unchecked, never passed.
+# shellcheck disable=SC2016 # expanded when the stub runs
+{ echo '#!/bin/sh'; echo '[ "$1 $2" != "_reader release-parent" ] || exit 3'; printf 'exec %q "$@"\n' "${SWARMDEV_BIN:-}"; } > "${ROOT}/dying-bin"
+chmod +x "${ROOT}/dying-bin"
+own_release; merge SWARMDEV_BIN="${ROOT}/dying-bin" --release --upgrade "${OWN}"
+unchecked "--release whose binary dies at the parent read" "the swarm binary exited 3, so whether it ships commits the release check never read is unknown"
 own_release; echo '{"nameWithOwner":"o/r"}' > "${FX}/origin"; parent "${H2}"; merge --release "${URL}"
 is "--release of another repo: exits 0" 0 "${rc}"
 check "--release of another repo whose merge commit has another parent: reports and logs the unchecked commits, with no plugin advice" reported "${URL}"
