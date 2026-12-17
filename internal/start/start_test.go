@@ -111,7 +111,10 @@ func startTest(t *testing.T, f *startFake, line string, r Request) *startRun {
 	if err := os.WriteFile(brief, []byte("Build story s.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r.Name, r.Cwd, r.PromptFile, r.ClaudeChecked, r.HerdrChecked = "s", run.p, brief, true, true
+	r.Cwd, r.PromptFile, r.ClaudeChecked, r.HerdrChecked = run.p, brief, true, true
+	if r.Name == "" {
+		r.Name = "s"
+	}
 	if r.Tab == "" {
 		r.Tab = "t"
 	}
@@ -185,6 +188,15 @@ func TestStartRungModel(t *testing.T) {
 	run := startTest(t, &startFake{}, "claude opus high", Request{Role: "code", Model: "sonnet"})
 	if got := run.stdout.String(); run.err != nil || got != "s w:1 claude:sonnet:high\n" {
 		t.Errorf("stdout %q, error %v; want the rung's model", got, run.err)
+	}
+}
+
+// A name that is not ASCII starts under agentnames.Cut's name, one dash a byte, as name_clash, tell and
+// where look it up; report.AgentNameCut's, one dash a code point, would start an agent they cannot find.
+func TestStartNameBytes(t *testing.T) {
+	run := startTest(t, &startFake{}, "claude opus high", Request{Role: "code", Name: "café"})
+	if got := run.stdout.String(); run.err != nil || got != "caf-- w:1 claude:opus:high\n" {
+		t.Errorf("stdout %q, error %v; want the agent started as %s", got, run.err, agentnames.Cut("café", 32))
 	}
 }
 

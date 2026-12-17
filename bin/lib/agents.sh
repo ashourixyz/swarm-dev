@@ -201,7 +201,7 @@ clean_env() {
 # an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
 # plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
 # when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
-# both callers run it in a $(...), where a die would end only that subshell and their && would go on to
+# upgrade_one runs it in a $(...), where a die would end only that subshell and its && would go on to
 # start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
 # Its own subshell keeps a die of binary_run's from ending the caller's $(...) with 1 the same way.
 resume_refusal() {
