@@ -3931,36 +3931,6 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
 
-# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: the
-# binary's _reader release-confirmed (cmd/swarm/reader_release_confirm.go, the rules in
-# internal/release's Confirmed) answers, through release_reader. Its tag is on <merge commit>, or on a
-# later commit of <base> (a later push's release run can tag first: release.yml runs one at a time;
-# through a merge queue, on <merge commit> alone, RELEASE_EXACT, passed explicitly); its GitHub release
-# is published and lists each file scripts/build.sh --list names, by exact name, in state uploaded; and
-# RELEASE_BRANCH is at the tag's commit. It waits up to SWARM_RELEASE_WAIT seconds (passed raw, 600 when
-# empty) for the release workflow, polling every SWARM_MERGE_POLL, else MERGE_POLL scaled, as ci_gate
-# gets its poll. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
-#   list <why>                   build.sh --list failed, so it failed at once, with no gh read
-#   files <name>, <name>...      the release lacks these files, or has not uploaded them
-#   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
-#                                on a failed or malformed read
-#   tag                          no tag on the base, or a release that is a draft or cannot be read
-#   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
-#                                tag is on another commit than RELEASE_EXACT: it fails at once
-# A failed line that names none of these (a binary that crashed or is missing) sets tag and goes to
-# stderr, so the plugin is not updated.
-release_confirmed() {
-  local out last
-  out="$(release_reader --failed-line release-confirmed "$1" "$2" "$3" "$4" "${RELEASE_EXACT:-}" \
-    "${SWARM_RELEASE_WAIT:-}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}")" && return 0
-  last="${out##*$'\n'}"
-  case "${last#failed: }" in
-    tag | list\ * | files\ * | branch\ * | other\ *) RELEASE_UNMET="${last#failed: }" ;;
-    *) RELEASE_UNMET=tag; echo "${last}" >&2 ;;
-  esac
-  return 1
-}
-
 # release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it: the
 # binary's _reader release-base (internal/release's Base), through release_reader.
 release_base() { local c; c="$(release_reader release-base "$1")" || return 1; printf '%s\n' "${c}"; }
@@ -4102,23 +4072,6 @@ release_retro() {
 # an agreed HLD that grants release; Grant's header says how it reads them. When the binary fails it
 # exits non-zero, which release_check reads as no answer.
 release_grant() { release_reader --failed-line release-grant "$@" "${RELEASE_BASE}"; }
-
-# release_done <slug> <owner/repo> <tag> — 0 when a PR from story/<slug>, the branch each of its
-# builds pushes, merged since <tag>: its merge commit is on RELEASE_BASE, the base release_check
-# read, and not on <tag>; 1 when
-# none did; 2 when gh cannot list them. The branch is what is left to find them by, as reconcile
-# clears a done story's prs:.
-release_done() {
-  local oid list
-  oid="$(gh pr list --repo "$2" --head "story/$1" --state merged --limit 100 --json mergeCommit \
-    | json "' '.join((p.get('mergeCommit') or {}).get('oid') or '' for p in d)")" || return 2
-  read -r -a list <<< "${oid}" || true
-  for oid in ${list[@]+"${list[@]}"}; do
-    git -C "${PROJECT_DIR}" merge-base --is-ancestor "${oid}" "${RELEASE_BASE}" 2>/dev/null || continue
-    git -C "${PROJECT_DIR}" merge-base --is-ancestor "${oid}" "$3" 2>/dev/null || return 0
-  done
-  return 1
-}
 
 # release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
 # release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way

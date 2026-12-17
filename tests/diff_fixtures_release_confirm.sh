@@ -126,47 +126,6 @@ rc_entries() {
 # claude call.
 fx_release_confirm_queue_later_tag() { rc_queue; rc_tag "${H2}"; rc_pre "${H2}"; }
 
-# --- release_confirmed's reader alone: _reader release-confirmed.
-
-# The body: _reader release-confirmed on the tree's binary, with the SWARMDEV_ frame set here and never
-# through swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed, perl and
-# curl for it. The tree's own scripts/build.sh --list names the files. For o/r, v1.3.0's tag and
-# prerelease are on the merge commit and its release is published with each file uploaded: the form
-# exits 0 and prints nothing. For o/q the tag is on a later commit and the read is through a merge queue
-# (<exact> the merge commit): it exits 1 with `failed: other <sha>`, and reads no compare. The gh stub,
-# of sh's printf alone, goes first on the command's own PATH, past diff_run.sh's shim: a tree with no
-# cmd/swarm/reader_release_confirm.go runs true, so the calls would be the only difference. The command
-# checks each answer itself and prints nothing, so the trees match; a wrong answer exits 1, which
-# differs.
-fx_reader_release_confirm_body() {
-  local p m=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa l=2222222222222222222222222222222222222222 a rel=""
-  diff_empty_project
-  FX_GH=""; FX_CALLS=(); FX_ENV=()
-  if [[ ! -f "${TREE}/cmd/swarm/reader_release_confirm.go" ]]; then FX_CMD=(true); return 0; fi
-  for a in ${RC_FILES}; do rel+="${rel:+,}{\"name\":\"${a}\",\"state\":\"uploaded\"}"; done
-  mkdir -p "${ROOT}/rc-bin"
-  { printf '#!/bin/sh\nM=%q L=%q REL=%q\n' "{\"object\":{\"sha\":\"${m}\"}}" "{\"object\":{\"sha\":\"${l}\"}}" "{\"draft\":false,\"assets\":[${rel}]}"
-    cat <<'GH'
-case "$*" in
-  "api repos/o/r/git/ref/tags/v1.3.0" | "api repos/o/r/git/ref/heads/prerelease") printf '%s\n' "${M}"; exit 0 ;;
-  "api repos/o/q/git/ref/tags/v1.3.0") printf '%s\n' "${L}"; exit 0 ;;
-  "api repos/o/r/releases/tags/v1.3.0") printf '%s\n' "${REL}"; exit 0 ;;
-esac
-exit 1
-GH
-  } > "${ROOT}/rc-bin/gh"
-  chmod +x "${ROOT}/rc-bin/gh"
-  p="$(cd "${ROOT}/proj" && pwd -P)"
-  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
-  # shellcheck disable=SC2016 # the inner bash expands its arguments
-  FX_CMD=(bash -c 'x="$1" m="$3" l="$4"; PATH="$2:${PATH}"
-    rc() { "${x}" _reader release-confirmed "" - 0 "$1" "${m}" 1.3.0 main "$2" 0 0 -- 2> /dev/null; }
-    out="$(rc o/r "")" && [[ -z "${out}" ]] || exit 1
-    out="$(rc o/q "${m}")"; code=$?
-    [[ ${code} -eq 1 && "${out}" == "failed: other ${l}" ]]' \
-    _ "$(reader_plugin_bin)" "${ROOT}/rc-bin" "${m}" "${l}")
-}
-
 # --- release_upgrade's early stops
 
 # A release of o/r, which is not the plugin's own repo.
