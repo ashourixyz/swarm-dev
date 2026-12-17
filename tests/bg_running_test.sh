@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# bg_running_test.sh — agents.sh's bg_running bounds every background task by its launch age, whoever
-# calls it. A review agent's background shell hung on a read for 17.5 hours, and nothing reported a
+# bg_running_test.sh — bg_running's entry, swarm.sh _bg-running, bounds every background task by its
+# launch age, whoever calls it. A review agent's background shell hung on a read for 17.5 hours, and nothing reported a
 # stall, because wait's quiet-pane check (pane_quiet) and wait --lead's stuck: lines (then stuck_lines)
 # called bg_running with no stall_minutes, so any task counted as life at any age (#891). Over one
 # fixture transcript per case, with stall_minutes 30 in the config (TEST_RUN_STALLS 3, so 90 minutes):
@@ -23,8 +23,9 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
-[ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
+tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
+[ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
+ROOT="$(cd "${tmp}" && pwd -P)"   # resolved, as swarm.sh resolves the project it hands the binary
 HOLDER=""   # the PID of the sleep holding a task's output file open, killed on the way out
 trap '[[ -z "${HOLDER}" ]] || kill -KILL "${HOLDER}" 2>/dev/null || true; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, so parallel runs share no ~/.claude
@@ -33,7 +34,9 @@ check() { # <name> <expected> <got>
   if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1"; diff <(echo "$2") <(echo "$3") || true; fails=$((fails + 1)); fi
 }
 
-mkdir -p "${ROOT}/projects/p" "${ROOT}/proj/.swarm"
+mkdir -p "${ROOT}/projects/p" "${ROOT}/proj/.swarm" "${ROOT}/proj/.claude/swarm"
+: > "${ROOT}/proj/.claude/swarm/config"
+git -C "${ROOT}/proj" init -q
 printf '2026-11-14\treview-agent\tr\tclaude\topus\thigh\tsess-r\n' > "${ROOT}/proj/.swarm/agents.tsv"
 TR="${ROOT}/projects/p/sess-r.jsonl"
 NOW="$(date +%s)"
@@ -59,21 +62,13 @@ hold() { exec 9> "${OUT}"; sleep 300 >&9 2>&9 & HOLDER=$!; exec 9>&-; }
 release() { kill -KILL "${HOLDER}" 2>/dev/null || true; wait "${HOLDER}" 2>/dev/null || true; HOLDER=""; }
 # ended — b1's end, a task-notification with a status.
 ended() { printf '{"type":"user","message":{"content":"<task-notification>\\n<task-id>b1</task-id>\\n<status>completed</status>\\n</task-notification>"}}\n' >> "${TR}"; }
-# alive <stall_minutes in the config> [<stall_minutes passed>] — yes when bg_running reads agent r's
-# session as waiting on a live background task, else no. agents.sh sourced alone, as swarm.sh sources it,
-# with binary_run's frame (die, the settings, BOARD, board_rel and BOARD_IN_REPO) as swarm.sh sets it, so a call that runs the binary
-# works here. alive --frame <entry> [args] runs that binary entry in the same frame in place of bg_running.
-alive() (
-  SWARM_HOME="${REPO}"; PROJECT_DIR="${ROOT}/proj"; BOARD="${PROJECT_DIR}/docs"; CLAUDE_PROJECTS_DIR="${ROOT}/projects"; CFG_stall_minutes="$1"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"   # its AGENTS_LOG and CLAUDE_PROJECTS come from the two above
-  # shellcheck source=bin/lib/binary.sh
-  source "${REPO}/bin/lib/binary.sh"
-  die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""
-  board_rel() { echo "docs/"; }; BOARD_IN_REPO=1   # swarm.sh's, which binary_run reads
-  if [[ "$1" == --frame ]]; then shift; binary_run "$@"; return; fi
-  if bg_running r "${2:-}" "${NOW}"; then echo yes; else echo no; fi
-)
+# alive <stall_minutes in the config> [<stall_minutes passed>] — yes when `swarm.sh _bg-running`, run from
+# the project, reads agent r's session as waiting on a live background task, else no. With none passed it
+# gets the config's stall_minutes, as bg_running (bin/lib/agents.sh) hands the entry CFG_stall_minutes.
+alive() {
+  if (cd "${ROOT}/proj" && env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _bg-running \
+      "${ROOT}/proj/.swarm/agents.tsv" r "${ROOT}/projects" "${2:-$1}" "${NOW}"); then echo yes; else echo no; fi
+}
 
 HUNG='x=1; $=x 2>/dev/null'   # #891's line: zsh runs NULLCMD (cat) on it, which waits for good
 launch 95 "${HUNG}"
@@ -127,14 +122,6 @@ check "a task whose output file is gone still counts, as one that names no file 
 launch 200 'swarm.sh watch --epic e1' "${OUT}"
 check "a background swarm.sh watch whose process has exited is no life, at any age" no "$(alive 30)"
 
-# alive's frame under set -u: once bg_running runs the binary, a frame missing BOARD (or board_rel, BOARD_IN_REPO, die, or CONFIG_KEYS)
-# ends the call on an unbound variable in place of an answer. The report constants and log paths are left
-# out: this frame sets only agents.sh's, and binary_dispatch_test.sh checks them all.
-REPORT_LINES='^(claude_projects|agents_log|events_log|sessions_dir|findings_log|finding_reviewers|builder_roles|agent_kinds|no_agent_starts|agent_name_max|gh_cache) = |^backlog_conductor unset$'
-check "alive's frame runs a binary entry under set -u, handing it the project, board and home" \
-  "$(printf '%s\n' "project = ${ROOT}/proj" "board = ${ROOT}/proj/docs" "home = ${REPO}" "board_rel = docs/" "board_in_repo = 1" "arg = x")" \
-  "$(alive --frame _wrapper-fixture x 2>&1 < /dev/null | grep -Ev "${REPORT_LINES}")"
-
 # A stuck: lines run that fails is no empty list of stuck builders. Project lp's origin is o/r, gh lists no
 # open PR there, so the heads pass leaves a PR list and the lead queue's _lead-queue runs the stuck: lines,
 # and herdr lists no agent. Its seen file starts empty, so the first poll prints every line, and the drive is
@@ -143,7 +130,6 @@ check "alive's frame runs a binary entry under set -u, handing it the project, b
 # good poll left it. That poll would print a new held: line had its queue been read, so a queue that
 # swallowed the failure would end 0, print that line and write it into the seen file. The good poll after
 # it prints the line.
-# shellcheck disable=SC2031 # alive's subshell may set its own SWARMDEV_BIN; this is make test's
 [[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
 LP="${ROOT}/lp"; LBIN="${ROOT}/lp-bin"
 mkdir -p "${LP}/.claude/swarm" "${LP}/docs/stories" "${LP}/docs/epics" "${LP}/.swarm/lead" "${LBIN}"

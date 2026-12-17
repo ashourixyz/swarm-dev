@@ -1,13 +1,15 @@
 # shellcheck shell=bash
 # diff_fixtures_release_grant.sh — tests/diff_run.sh's fixtures for merge --release's grant check
-# under merge = human: release_grant, release_done and release_story in bin/lib/merge.sh, the board
-# state among them. Each is the same swarm.sh merge --release <url> on both trees, a minor (1.2.0 to
-# 1.3.0, with its retro) on diff_fixtures_release_gates.sh's project (diff_gate_release_project,
-# diff_gate_retag, diff_gate_release), which this file edits none of. The board's commits land on
-# origin's main after the tag, so each counts as since v1.2.0. A refusal stops there; a grant that
-# passes goes on to the docs gate, which passes as only the board changed, and stops at the head's one
-# red check, which merge reads next. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# under merge = human: release_grant in bin/lib/merge.sh, which runs the binary's `_reader
+# release-grant` (internal/release's Grant), the board state among them. Each is the same swarm.sh
+# merge --release <url> on both trees, a minor (1.2.0 to 1.3.0, with its retro) on
+# diff_fixtures_release_gates.sh's project (diff_gate_release_project, diff_gate_retag,
+# diff_gate_release), which this file edits none of. The board's commits land on origin's main after
+# the tag, so each counts as since v1.2.0. A refusal stops there; a grant that passes goes on to the
+# docs gate, which passes as only the board changed, and stops at the head's one red check, which
+# merge reads next. fx_reader_release_grant_body runs the binary's form on its own. diff_run.sh
+# sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a
+# fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # diff_grant_land <file> <front-matter line>... — <file> with that front matter, committed on main and
@@ -101,4 +103,44 @@ fx_release_grant_gh_fails() { diff_gate_release_project; diff_grant_done kept; d
 fx_release_grant_outside() {
   diff_gate_release_project; diff_grant_shipped stray none-such; diff_grant_run
   mkdir -p "${ROOT}/outside-board/stories"; echo 'board_dir = ../outside-board' >> "${P}/.claude/swarm/config"
+}
+
+# The body: the grant check's form, `_reader release-grant`, run on the tree's binary directly
+# (reader_plugin_bin) with the frame set here, never through swarm.sh, whose own start runs awk, so
+# tests/nopy_list.txt can bar every program the bash started. On a tree without the form it runs
+# nothing. s1 shipped under an agreed HLD that grants release, and kept is done only in
+# .swarm/board-state, under no HLD. A gh stub first on PATH answers kept's PR list as RG_GH says:
+# merged at main's head, failing, or none. Each case's line must be the one given, and its exit 0:
+# kept refused as merged, then as maybe merged, then passed over so s1 alone passes, and with the tag
+# as the checked commit no story at all.
+fx_reader_release_grant_body() {
+  local p own head tag
+  diff_gate_release_project
+  diff_grant_hld ship agreed '[release]'; diff_grant_shipped s1 ship; diff_grant_done kept
+  FX_GH=""; FX_HERDR=""; FX_CALLS=(); FX_ENV=()
+  if [[ ! -f "${TREE}/cmd/swarm/reader_release_grant.go" ]]; then FX_CMD=(true); return 0; fi
+  own="$(diff_gate_own)"; head="$(git -C "${P}" rev-parse HEAD)"; tag="$(git -C "${P}" rev-parse 'v1.2.0^{commit}')"
+  mkdir -p "${ROOT}/rg-bin"
+  { printf '#!/bin/sh\nLIST=%q\n' "[{\"mergeCommit\":{\"oid\":\"${head}\"}}]"
+    cat <<'GH'
+[ "$1 $2 $6" = "pr list story/kept" ] || exit 1
+case "${RG_GH}" in
+  merged) printf '%s\n' "${LIST}" ;;
+  none) printf '[]\n' ;;
+  *) exit 1 ;;
+esac
+GH
+  } > "${ROOT}/rg-bin/gh"
+  chmod +x "${ROOT}/rg-bin/gh"
+  p="$(cd "${P}" && pwd -P)"
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1)
+  # shellcheck disable=SC2016 # the inner bash expands its arguments
+  FX_CMD=(bash -c 'x="$1" own="$3" head="$4" tag="$5" PATH="$2:${PATH}" no="is under no agreed HLD that grants release"
+    g() { RG_GH="$1" "${x}" _reader release-grant "" - 30 "${own}" main 1.2.0 "${tag}" "$2" -- ":(exclude)docs/" 2> /dev/null; }
+    out="$(g merged "${head}")" && [[ "${out}" == "story kept, done on the board since v1.2.0, ${no}" ]] || exit 1
+    out="$(g fails "${head}")" &&
+      [[ "${out}" == "story kept, done on the board (gh cannot list its PRs, so it may have merged since v1.2.0), ${no}" ]] || exit 1
+    out="$(g none "${head}")" && [[ -z "${out}" ]] || exit 1
+    out="$(g none "${tag}")" && [[ "${out}" == "no story was merged into main since v1.2.0, so no HLD covers it" ]]' \
+    _ "$(reader_plugin_bin)" "${ROOT}/rg-bin" "${own}" "${head}" "${tag}")
 }
