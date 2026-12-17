@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # guard_forms_test.sh — guard_rule (bin/lib/build.sh), read out of each brief that holds it: the
-# builder's (through merge_rule, under both merge settings), the review agent's and both conductors'.
+# builder's (through merge_rule, under both merge settings, from swarm.sh _brief), the review agent's
+# (swarm.sh review-agent) and both conductors' (swarm.sh conduct), each as the command writes it.
 # Its backticked forms in each are exactly the ones listed here for that brief, with swarm.sh as the
 # brief writes it; each Bash form it says passes, fed to hooks/merge-guard.sh as an agent's Bash call,
 # is allowed, and the one it says never to write is refused. The Write tool and quoted-heredoc guidance
@@ -37,19 +38,28 @@ git -C "${P}" add . && git -C "${P}" -c user.name=t -c user.email=t@t commit -qm
 
 # builder <merge> — the brief swarm.sh gives s1's builder under merge = <merge>.
 builder() { echo "merge = $1" > "${P}/.claude/swarm/config"; (cd "${P}" && env -u SWARM_PROJECT bash "${SWARM}" _brief s1 2>&1); }
-# lib <code> — <code> run with swarm.sh's libraries loaded for the project, names as swarm.sh makes them.
-# The backlog conductor's name runs the binary's _path-hash, so it gets binary_run's frame: binary.sh, die
-# and board_rel as swarm.sh has them.
-lib() {
-  # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
-  PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" bash -c '
-    CFG_merge=agent; CFG_goal=off
-    agent_name() { printf "%s" "$1"; }
-    die() { echo "swarm: $*" >&2; exit 1; }
-    board_rel() { echo docs/; }
-    story_items() { sed -n "/^\*\*$2:\*\*/,/^\$/p" "$1"; }
-    for f in agents reports build board merge lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done
-    eval "$1"' _ "$1" 2>&1
+# The review agent's and the conductors' briefs come from swarm.sh review-agent and conduct, run from
+# the project under merge = agent and goal = off, with stubs first on PATH: claude, herdr that answers
+# its version and an empty agent list and fails every other call (so each command stops at its pane,
+# after it has written its brief), and gh that gives s1's PR's head as s1's worktree's. The user's
+# settings allow swarm.sh merge, so a conductor starts under merge = agent (merge_rule_stop).
+STUBS="${ROOT}/stubs"; WT="${ROOT}/proj-wt/s1"
+mkdir -p "${STUBS}" "${CLAUDE_CONFIG_DIR}"
+echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
+cp "${REPO}/tests/claude_stub.sh" "${STUBS}/claude"
+# shellcheck disable=SC2016 # the stubs' own $1 and $2
+printf '%s\n' '#!/bin/sh' 'case "$1 $2" in' '  "--version ") echo "herdr 0.9.5" ;;' \
+  '  "agent list") echo '"'"'{"result":{"agents":[]}}'"'"' ;;' '  *) exit 1 ;;' 'esac' > "${STUBS}/herdr"
+printf '%s\n' '#!/bin/sh' "case \"\$1 \$2\" in \"pr view\") git -C '${WT}' rev-parse HEAD ;; *) exit 1 ;; esac" > "${STUBS}/gh"
+chmod +x "${STUBS}/claude" "${STUBS}/herdr" "${STUBS}/gh"
+# brief_of <brief file> <command>... — swarm.sh <command> run as above (its own exit and output
+# ignored), then the brief it wrote to .swarm/briefs/<brief file>, which must be new.
+brief_of() {
+  local f="${P}/.swarm/briefs/$1"; shift
+  rm -f "${f}"
+  printf 'merge = agent\ngoal = off\n' > "${P}/.claude/swarm/config"
+  (cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w PATH="${STUBS}:${PATH}" bash "${SWARM}" "$@" > /dev/null 2>&1) || true
+  cat "${f}" 2>/dev/null || true
 }
 # rule_of <brief> — guard_rule as the brief holds it, whitespace flattened; empty when it is not there.
 rule_of() { flat "$1" | sed -n "s/.*\(The plugin's guard hook checks each Bash call.*stopped one on a prompt\.\).*/\1/p"; }
@@ -133,10 +143,15 @@ brief_forms() {
 }
 
 for m in human agent; do brief_forms "builder (merge = ${m})" "$(builder "${m}")" "${OWN_BUILDER}"; done
-brief_forms review "$(lib "review_brief s1 https://github.com/o/r/pull/7 main ${P}/.swarm/reviews/s1.md abc 1")" "${OWN_REVIEW}"
+# review-agent reviews s1 in its worktree, on the base origin's default branch names (a local bare repo's main).
+git init -q --bare "${ROOT}/origin.git" && git -C "${ROOT}/origin.git" symbolic-ref HEAD refs/heads/main
+git -C "${P}" remote add origin "${ROOT}/origin.git" && git -C "${P}" push -q origin HEAD:main
+git -C "${P}" worktree add -q -b story/s1 "${WT}"
+review="$(brief_of review-s1.md review-agent s1 https://github.com/o/r/pull/7)"
+brief_forms review "${review}" "${OWN_REVIEW}"
 # The review brief's own waits for a fix (wait --stall --past), each as the brief writes it, with the
 # head filled in as a full sha: if the guard came to refuse one, the review agent could not wait for a push.
-rbrief="$(flat "$(lib "review_brief s1 https://github.com/o/r/pull/7 main ${P}/.swarm/reviews/s1.md abc 1")")"
+rbrief="$(flat "${review}")"
 past_waits="$(grep -o "\`[^\`]* wait --stall --past <[^>]*> s1\`" <<< "${rbrief}" | tr -d '\`' | sort -u || true)"
 check "the review brief has three wait --stall --past commands, each naming the project" "3|3" \
   "$(grep -c . <<< "${past_waits}")|$(grep -c "^SWARM_PROJECT=${P} ${SWARM} wait --stall --past <" <<< "${past_waits}")"
@@ -144,11 +159,11 @@ while IFS= read -r w; do
   check "the review brief's ${w#* * } passes the guard, its head filled in" 0 \
     "$(call "${w/<*>/0123456789abcdef0123456789abcdef01234567}")"
 done <<< "${past_waits}"
-brief_forms conductor "$(lib 'conduct_brief f')" "${OWN_EPIC}"
-bl_brief="$(lib 'conduct_brief backlog')"
+brief_forms conductor "$(brief_of conduct-f.md conduct f)" "${OWN_EPIC}"
+bl_brief="$(brief_of conduct-backlog.md conduct --backlog)"
 brief_forms "backlog conductor" "${bl_brief}" "${OWN_BACKLOG}"
 # The backlog conductor's inbox is named for it, and its name ends in cksum's hash of the project's path,
-# which the binary's _path-hash works out: with no binary_run frame in lib, the name and the inbox go wrong.
+# which the binary's _path-hash works out.
 crc="$(printf '%s' "${P}" | cksum)"; bl_inbox="${P}/.swarm/inbox/conduct-backlog-proj-$(printf '%06x' $((${crc%% *} % 16777216)))"
 check "the backlog conductor's brief names its own inbox, with cksum's hash of the project's path" yes \
   "$(has "notes while you work, in ${bl_inbox}.md. After each" "$(flat "${bl_brief}")")"

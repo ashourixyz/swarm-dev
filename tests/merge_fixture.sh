@@ -366,8 +366,12 @@ merge() {
   (cd "${P}" && ${MERGE_RUN[@]+"${MERGE_RUN[@]}"} env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_CI_GRACE=0 \
     SWARM_MERGE_CI_SECONDS="${MERGE_CI:-5}" SWARM_RELEASE_WAIT=0 ${envs[@]+"${envs[@]}"} bash "${SWARM}" merge "$@" > "${ROOT}/out" 2>&1) || rc=$?
 }
-# events — each events.tsv line's command, target and outcome(), the outcome without its key=value tail
-EVENT_AWK="$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${REPO}/bin/lib")"
+# events — each events.tsv line's command, target and outcome(), the outcome without its key=value tail.
+# A test that sets FIXTURE_OWN_EVENTS before it sources this file defines its own events() after it, so
+# EVENT_AWK is not read from bin/lib/agents.sh for it.
+EVENT_AWK=""
+[[ -n "${FIXTURE_OWN_EVENTS:-}" ]] \
+  || EVENT_AWK="$(PROJECT_DIR="${ROOT}" bash -c 'source "$1/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${REPO}/bin/lib")"
 events() { awk -F'\t' "${EVENT_AWK}"'{ print $2 " " $3 " " outcome($5) }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
 merge_lines() { events | grep -c '^merge ' || true; }
 logged() { events | grep -- "$1" > /dev/null; }

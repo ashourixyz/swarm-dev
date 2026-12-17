@@ -248,7 +248,7 @@ taking a grant off one, stops it counting once that change is on the base. A
 story the base's board still holds, marked `done` in your board state because its PR left the file
 in place, must fall under such
 an HLD too when a PR from its `story/<slug>` branch merged since the tag, and then counts as a story
-merged, or when gh cannot list those PRs, and then does not. Otherwise it refuses with `<PR URL> waits on
+merged, or when gh cannot list those PRs or gives no answer within 30 seconds, and then does not. Otherwise it refuses with `<PR URL> waits on
 the user's merge (merge = human, and story <slug>, merged since v<version>, is under no agreed HLD
 that grants release)`, naming the
 first story it found uncovered. A board outside the project's repo never covers a release. A
@@ -1230,7 +1230,9 @@ shell function in that pane never runs. It also makes the session's own `ZDOTDIR
 first start makes the agent's, so nothing written there since runs in the restored agent's shells,
 and restoring one session never touches another's. herdr refuses a resume command over 64 arguments or 8 KiB
 (joined), or with an apostrophe or a control character in it, so swarm.sh checks those before a pane
-opens and stops the start, saying which. It also stops on a herdr older than 0.9.2, which takes the
+opens and stops the start, saying which.
+A check that itself fails stops the start too, saying swarm.sh could not check it.
+It also stops on a herdr older than 0.9.2, which takes the
 command and drops it. If herdr refuses the report itself, the agent has not had its brief yet, so
 swarm.sh closes the pane and fails the start.
 
