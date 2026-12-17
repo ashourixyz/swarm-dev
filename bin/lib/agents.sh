@@ -250,20 +250,6 @@ resume_file() {
 # `<name> <pane> <kind>:<model>:<effort>`, and a failure exits as die does.
 start_agent() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
 
-# plan_mark <tab> <name> — for a planning tab (codex_out_dir), touch .swarm/<epic>/started/<name>, <name> as
-# the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
-# the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
-# mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
-# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start. The
-# binary's _plan-mark entry (cmd/swarm/codexstart.go, internal/codexstart's Mark) writes it.
-plan_mark() { binary_run _plan-mark "${PROJECT_DIR}" "$1" "$2"; }
-
-# codex_distrusts <root> — true when codex's own config marks <root> untrusted
-# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone: the
-# binary's _codex-distrusts entry (cmd/swarm/codexstart.go, internal/codexstart's Distrusts) reads
-# config.toml (CODEX_HOME, else ~/.codex). False when there is no such file.
-codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/config.toml" "$1"; }
-
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
 # (cmd/swarm/codex_web.go). codex_web = off: disabled. live: live, unless the top-level model_provider
@@ -274,11 +260,6 @@ codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/c
 codex_web_search() {
   binary_run _codex-web "$1" "$2" "${CODEX_HOME:-${HOME}/.codex}/config.toml"
 }
-
-# codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab. The binary's _codex-out-dir entry
-# (cmd/swarm/codexstart.go, internal/codexstart's OutDir) prints it.
-codex_out_dir() { binary_run _codex-out-dir "${PROJECT_DIR}" "$1"; }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
 # and wait's login_expired.
