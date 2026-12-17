@@ -15,7 +15,6 @@ package main
 // exited <n>`, and the merge does not happen.
 
 import (
-	"context"
 	"errors"
 	"io"
 	"strings"
@@ -97,13 +96,13 @@ func readerReleaseRun(c *call, form, usage string, want int) int {
 }
 
 // readerReleaseIn is the CheckIn for args, the project at dir: base_for (readerReleaseBaseFor),
-// fetch_branch (readerReleaseFetch) and the grant's board reads wired in.
+// fetch_branch (readerReleaseReadsFetch) and the grant's board reads wired in.
 func readerReleaseIn(c *call, dir string, args, paths []string) release.CheckIn {
 	board := readerHLDReader(c)
 	return release.CheckIn{
 		Repo: args[0], Base: args[1], Head: args[2], PR: args[3], Target: args[4], Human: args[5] == readerReleaseHuman, // outcome-scan: ok the form's own arguments from release_reader, no events.tsv row
 		BaseFor: func() (string, bool) { return readerReleaseBaseFor(c, dir) },
-		Fetch:   readerReleaseFetch(c, dir),
+		Fetch:   readerReleaseReadsFetch(c, dir),
 		Grant: release.GrantIn{
 			Status: func(view, file string) string { return readerReleaseStatus(c, view, file) },
 			ItemHLD: func(item, epicsDir, hldDir string) string {
@@ -128,17 +127,6 @@ func readerReleaseBaseFor(c *call, dir string) (string, bool) {
 		return "", false
 	}
 	return b, true
-}
-
-// readerReleaseFetch is fetch_branch for dir, as the _fetch-branch entry runs it (refs.go): one fetch
-// of origin's branch, true when it fetched. Each fetch catches TERM, HUP and INT while it runs, so a
-// signal kills its git's group and the fetch reads as failed, as a fetch_branch the signal ended did.
-func readerReleaseFetch(c *call, dir string) func(string) bool {
-	return func(branch string) bool {
-		return refsStopped(func(stop context.Context) int {
-			return base.Refs{Repo: refsRepo(stop), Dir: dir}.FetchBranch(branch, refsReads(c, stop))
-		}) == base.FetchOK
-	}
 }
 
 // readerReleaseStatus is `BOARD=<view> get_fm <file> status`, its trailing newlines off: with the

@@ -177,6 +177,24 @@ func TestReaderRelease(t *testing.T) {
 	}
 }
 
+// origin's main moves after the project last fetched, so the project's origin/main still names the commit
+// the check read. release-moved fetches, says main moved and checks the new commit. If the fetch were
+// lost, it would pass on the stale origin/main, and the release would ship a commit no check read.
+func TestReaderReleaseMovedFetches(t *testing.T) {
+	fx := readerReleaseProject(t)
+	readerReleaseGit(t, fx.proj, "commit", "-q", "--allow-empty", "-m", "two")
+	late := readerReleaseGit(t, fx.proj, "rev-parse", "HEAD")
+	readerReleaseGit(t, fx.proj, "push", "-q", "origin", "main:refs/heads/later")
+	readerReleaseGit(t, filepath.Join(filepath.Dir(fx.proj), "origin.git"), "update-ref", "refs/heads/main", late)
+	paths := readerReleaseBoardPaths
+	code, out, errs := readerReleaseCall(fx, &paths, readerReleaseMoved, append(readerReleaseArgs("main", "agent"), fx.base, "1.3.0", "")...)
+	want := "origin/main moved from " + fx.base[:7] + " to " + late[:7] + " since the release check, so it runs again\n" +
+		readerReleaseRetro + "\n" + late + "\n\n1.3.0\n"
+	if code != 0 || out != want || errs != "" {
+		t.Errorf("code %d, stdout %q, stderr %q; want 0, %q, nothing", code, out, errs, want)
+	}
+}
+
 // Another number of arguments, no --, or a frame with no board paths stops with exitUsage, one line
 // on stderr and nothing on stdout, which release_reader --failed-line turns into a refusal.
 func TestReaderReleaseRefuses(t *testing.T) {

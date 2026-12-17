@@ -4068,10 +4068,6 @@ for a in json.load(sys.stdin)["result"]["agents"]:
   printf '%s' "${out}"
 }
 
-# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it: the
-# binary's _reader release-base (internal/release's Base), through release_reader.
-release_base() { local c; c="$(release_reader release-base "$1")" || return 1; printf '%s\n' "${c}"; }
-
 # release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
 # since release_check read RELEASE_BASE, a story may have landed that no grant covers, so the check
 # runs again on the new base, says so first, and refuses if it fails. The binary's _reader
