@@ -9,7 +9,7 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh internal/nextpane/lead_agents.go
+SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh internal/nextpane/lead_agents.go
 SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
@@ -109,6 +109,7 @@ SWARM_REWORK_SINCE	handoff	cmd/swarm/outcomes.go cmd/swarm/outcomesjoin.go inter
 SWARM_ROWS	handoff	cmd/swarm/dataset.go cmd/swarm/outcomesjoin.go internal/dataset/dataset.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow.go
 SWARM_RUN_TIMED	handoff	bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go
 SWARM_SESSIONS	handoff	bin/lib/merge.sh cmd/swarm/panes_env.go
+SWARM_SESSION_PIN	seam	cmd/swarm/agent_args.go
 SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/lead-stop.sh internal/clock/clock.go internal/leadstop/verdict.go
 SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
