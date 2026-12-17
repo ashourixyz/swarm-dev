@@ -136,6 +136,8 @@ A git checkout also runs one `find`, once a call, to see whether the binary is o
 `release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
 With no binary, `binary_run` dies, which ends only that subshell.
 For the patch gate's two forms, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+`release_queue_empty` passes `--failed-line` too, and refuses the enqueue with that line.
+`release_parent` passes none: for a binary that died, it warns `the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 For `release-due` and `release-stage` it adds nothing, so `next` names no release.
 `load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.

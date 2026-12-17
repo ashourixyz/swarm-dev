@@ -35,8 +35,9 @@ func init() {
 // epic-unticketed and stage-gate (the PR's file list, in the file the form is handed, and the base
 // it fetches into the project, as merge_read did) and what the patch gate's forms keep (its answer
 // in the gh cache, release-fixes' .swarm/origin-repo and .swarm/release-memo, and the release forms'
-// .swarm/origin-tags, origin's tags kept for 300 s). With no form, or one the table lacks, it exits
-// exitUsage with one line naming the forms.
+// .swarm/origin-tags, origin's tags kept for 300 s).
+// release-base and release-parent also fetch origin's base into the project, as fetch_branch did.
+// With no form, or one the table lacks, it exits exitUsage with one line naming the forms.
 func reader(c *call) int {
 	if len(c.args) == 0 {
 		return c.die(exitUsage, "_reader takes a form ("+readerFormNames()+"), and was given none")
