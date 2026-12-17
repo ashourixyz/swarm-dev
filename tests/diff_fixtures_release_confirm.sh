@@ -3,16 +3,16 @@
 # the release PR has merged, and for its read of a merge queue before it enqueues: release_confirmed
 # through release_upgrade's warnings, release_upgrade's early stops, release_parent and
 # release_queue_empty. fx_reader_release_confirm_body runs release_confirmed's reader, the binary's
-# _reader release-confirmed, alone, and fx_reader_release_reads_body the release-base,
-# release-queue-empty and release-parent forms. Each other fixture is the same swarm.sh merge --release
-# <url> on both trees, in the plugin's own repo unless it says otherwise, on a green head, on
-# diff_fixtures_release_gates.sh's project
+# _reader release-confirmed, alone. Each other fixture is the same swarm.sh merge --release <url> on both trees, in the plugin's own
+# repo unless it says otherwise, on a green head, on diff_fixtures_release_gates.sh's project
 # (diff_gate_release_project, diff_gate_release), which this file edits none of. SWARM_RELEASE_WAIT and
 # SWARM_MERGE_POLL are 0 there, so release_confirmed polls once, and stdin is /dev/null, so
 # release_upgrade stops at release_move's confirmation. The list failures (build.sh missing or failing)
 # and release_move's terminal prompt cannot be reached from here, as the tree under test is the copy;
 # release-confirm-go and release-upgrade-go carry them as Go tests. diff_run.sh sources this file, and
 # every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# fx_reader_release_reads_body, the last, is no merge --release either: it runs the release-base,
+# release-queue-empty and release-parent forms alone.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # RC_FILES: the files scripts/build.sh --list names, which each release must hold.
