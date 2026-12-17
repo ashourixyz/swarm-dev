@@ -248,7 +248,7 @@ taking a grant off one, stops it counting once that change is on the base. A
 story the base's board still holds, marked `done` in your board state because its PR left the file
 in place, must fall under such
 an HLD too when a PR from its `story/<slug>` branch merged since the tag, and then counts as a story
-merged, or when gh cannot list those PRs, and then does not. Otherwise it refuses with `<PR URL> waits on
+merged, or when gh cannot list those PRs or gives no answer within 30 seconds, and then does not. Otherwise it refuses with `<PR URL> waits on
 the user's merge (merge = human, and story <slug>, merged since v<version>, is under no agreed HLD
 that grants release)`, naming the
 first story it found uncovered. A board outside the project's repo never covers a release. A
