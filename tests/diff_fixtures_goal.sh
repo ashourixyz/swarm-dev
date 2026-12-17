@@ -9,8 +9,8 @@
 # this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# GOAL_SESSION: the session id the fixtures' python3 wrapper mints in place of uuid4, so both trees
-# start the same session.
+# GOAL_SESSION: the session id the fixtures' python3 wrapper mints in place of uuid4, and SWARM_SESSION_PIN
+# gives the binary's start, so both trees start the same session.
 GOAL_SESSION=00000000-0000-4000-8000-000000000001
 # GOAL_GIT_DATE: every fixture commit's date, so both trees' commits have the same ids.
 GOAL_GIT_DATE=2026-11-01T00:00:00Z
@@ -83,7 +83,8 @@ STUB
   goal_bin > /dev/null 2>&1 || true
   FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w SWARM_PROMPT_TIMEOUT_MS=3000
-    "CLAUDE_STUB_AGENTS=${ROOT}/started.json" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1)
+    "CLAUDE_STUB_AGENTS=${ROOT}/started.json" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    "SWARM_SESSION_PIN=${GOAL_SESSION}")
   echo '[]' > "${ROOT}/started.json"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" story gl1)
   FX_CALLS=("herdr agent start" "herdr agent prompt")

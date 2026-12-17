@@ -6,8 +6,8 @@
 # bin/ported/_start-agent runs its binary straight, with the frame set here, never through swarm.sh, whose
 # own start runs awk, so tests/nopy_list.txt can bar python3, awk, sed and perl for it; the stubs run
 # under diff_run.sh's shim, which the bar leaves alone. An older tree runs its own bash start_agent,
-# sourced from bin/lib/agents.sh and bin/lib/binary.sh, with bin/swarm.sh's agent_name and the frame's
-# globals as bin/swarm.sh sets them. Once the entry is on main every base has the marker, so that side
+# sourced from bin/lib/agents.sh and bin/lib/binary.sh, with bin/swarm.sh's agent_name, json and
+# plugin_version, bin/lib/board.sh's state lock, and the frame's globals as bin/swarm.sh sets them. Once the entry is on main every base has the marker, so that side
 # runs only on the PR that ported it. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -45,7 +45,12 @@ fx_agent_body() {
     FX_CMD=("${bin}" _start-agent "" "" "" "" t s "${p}" code "${ROOT}/brief.md")
     return 0
   fi
-  sed -n '/^agent_name() {/,/^}/p' "${TREE}/bin/swarm.sh" > "${ROOT}/name.sh"
+  # bin/swarm.sh's agent_name, and the helpers an older start_agent called that bin/lib/agents.sh does not
+  # define: swarm.sh's json and plugin_version, and board.sh's state lock with its two settings (v0.47.2,
+# the stage's from tag).
+  { sed -n -e '/^agent_name() {/,/^}/p' -e '/^json() {/p' -e '/^plugin_version() {/,/^}/p' "${TREE}/bin/swarm.sh"
+    sed -n -e '/^STATE_LOCK_WAIT=/p' -e '/^BOARD_LOCK_HELD_EXIT=/p' -e '/^state_lock() {/,/^}/p' -e '/^state_unlock() {/,/^}/p' \
+      "${TREE}/bin/lib/board.sh"; } > "${ROOT}/name.sh"
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1"
 source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$3"
