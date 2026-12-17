@@ -119,7 +119,8 @@
 #     bin/lib/merge.sh runs reconcile and story_note) is on the foreground path, its calls on calls:fg
 #     in place, and so is a command substitution (`x="$(gh ... | jq ...)"`), whose parent reads its
 #     output from a pipe until it ends. Where /proc names what the parent sleeps in (Linux), a wait or
-#     a pipe read counts and a FIFO open does not, and the parent's own list of children is read. A
+#     a pipe read counts and a FIFO open does not, in any of the parent's threads, and every thread's
+#     list of children is read (a Go binary forks and waits off its first thread). A
 #     parent that has not yet reached its wait by the subshell's first call (the subshell has forked
 #     and started a gh by that time) would leave it a step of its own, and a parent blocked reading a
 #     pipe while an `&` job is its youngest child would make that job look waited on. A job the parent joins later is a step: one whose parent made a
@@ -761,9 +762,11 @@ PROBE
 # older; `( ... ) & wait $!` leaves its subshell so too, and a command substitution leaves its parent
 # reading the child's output from a pipe. Where /proc names what <parent> sleeps in (Linux),
 # <parent> itself is read, not ps: ps reads /proc one process at a time, so a child forked meanwhile
-# can be missing. <parent> must be in a wait or a pipe read before and between two reads of its own
-# list of children (which holds a child not yet reaped too), and <child> must be the youngest in
-# both; one blocked opening a FIFO is not waiting. Where /proc names nothing (macOS, whose ps reads the whole table at once, or a kernel that
+# can be missing. A thread of <parent> must be in a wait or a pipe read before and between two reads
+# of its threads' lists of children (which hold a child not yet reaped too), and <child> must be the
+# youngest in both; one blocked opening a FIFO is not waiting. Every thread is read, as a Go binary
+# forks and waits on whichever thread runs the goroutine: its first thread alone sleeps in a futex
+# with no child of its own. Where /proc names nothing (macOS, whose ps reads the whole table at once, or a kernel that
 # hides it), <snapshot> (a sub that returns ps -A's stat and children by pid) is read the same way, a
 # sleeping parent taken as waiting.
 waited_lib() {
@@ -784,13 +787,14 @@ sub dr_youngest {
 sub dr_waited {
   my ($u, $child, $snap) = @_;
   return 0 unless length $u;
-  my $w1 = dr_slurp("/proc/$u/wchan");
-  if ($w1 =~ /[a-z]/) {
-    return 0 unless $w1 =~ /^(?:do_wait|kernel_wait4|pipe_read|anon_pipe_read|pipe_wait)/;
-    my $cf = "/proc/$u/task/$u/children";
-    if (-e $cf) {
-      my $one = sub { dr_youngest(split " ", dr_slurp($cf)) eq $child };
-      return $one->() && dr_slurp("/proc/$u/wchan") =~ /^(?:do_wait|kernel_wait4|pipe_read|anon_pipe_read|pipe_wait)/ && $one->() ? 1 : 0;
+  if (dr_slurp("/proc/$u/wchan") =~ /[a-z]/) {
+    # Each thread of <parent>: a Go binary forks and waits on whichever of its threads runs the goroutine.
+    my @t = map { m{/(\d+)$} ? $1 : () } glob("/proc/$u/task/*");
+    my $waiting = sub { scalar grep { dr_slurp("/proc/$u/task/$_/wchan") =~ /^(?:do_wait|kernel_wait4|pipe_read|anon_pipe_read|pipe_wait)/ } @t };
+    return 0 unless $waiting->();
+    if (-e "/proc/$u/task/$u/children") {
+      my $one = sub { dr_youngest(map { split " ", dr_slurp("/proc/$u/task/$_/children") } @t) eq $child };
+      return $one->() && $waiting->() && $one->() ? 1 : 0;
     }
   }
   my ($stat, $kids) = $snap->();
