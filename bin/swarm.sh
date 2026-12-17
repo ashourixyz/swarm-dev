@@ -702,7 +702,6 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    agent)  require_herdr; agent_cmd "$@" ;;
     story)  require_herdr; [[ $# -le 2 ]] || die "story: too many arguments: $*"
             if [[ "${1:-}" == --strict ]]; then build_story "${2:?slug}" strict
             elif [[ "${2:-}" == --strict ]]; then build_story "$1" strict

@@ -99,7 +99,11 @@ func (leadStopGit) Probe(iface.Probe, time.Duration) (bool, error) {
 }
 
 // leadStopHerdr is the herdr stub: agent list gives fx.agents or fx.agentsErr.
-type leadStopHerdr struct{ fx *leadStopFx }
+// leadStopHerdr embeds a nil iface.AgentRunner, so a start method lead-stop never calls panics.
+type leadStopHerdr struct {
+	fx *leadStopFx
+	iface.AgentRunner
+}
 
 func (h leadStopHerdr) Agents(time.Duration) ([]byte, error) {
 	h.fx.lookups = append(h.fx.lookups, "herdr")
@@ -196,7 +200,7 @@ func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
 		}
 		return ""
 	}
-	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx}, getenv: env})
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx: fx}, getenv: env})
 	return leadStopResult{code, stdout.String(), stderr.String()}
 }
 
@@ -535,7 +539,7 @@ func TestLeadStopArguments(t *testing.T) {
 	fx := newLeadStopFx(t, "conduct epic-a")
 	var stdout, stderr bytes.Buffer
 	c := &call{args: []string{fx.root}, stdin: strings.NewReader(leadStopStop), stdout: &stdout, stderr: &stderr, store: store.Files{}}
-	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx}, getenv: os.Getenv})
+	code := leadStop(c, leadStopDeps{store: store.Files{}, repo: leadStopGit{fx}, agents: leadStopHerdr{fx: fx}, getenv: os.Getenv})
 	if code != leadStopUsageExit || stdout.Len() != 0 || !strings.Contains(stderr.String(), "_lead-stop takes <plugin root> <project>") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}

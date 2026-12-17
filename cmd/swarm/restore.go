@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
-	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/start"
 )
 
 const (
@@ -29,9 +29,9 @@ func init() {
 // <name> <session> <names> <gh-log> <arg>...`: what herdr runs to resume agent <name>, Claude session
 // <session>, after a restart. In the frame's RESUME_DIR, made as mkdir -p makes it, it writes
 // <session>.argv, the resume command <arg>... one argument a line, and <session>.py, the restore
-// wrapper that command starts with (agentenv's RestoreText, with <names>, <gh-log> as gh-shim's log,
-// the frame's project, AGENT_SHELL and gh-shim under its home), each through WritePrivate, so 0600
-// whatever the umask. A file it cannot write dies with 1, after the os error's line, naming the agent
+// wrapper that command starts with (start.WriteResume: agentenv's RestoreText, with <names>, <gh-log>
+// as gh-shim's log, the frame's project, AGENT_SHELL and gh-shim under its home), each 0600 whatever
+// the umask. A file it cannot write dies with 1, after the os error's line, naming the agent
 // and the folder as bash's resume_file did. Fewer than five arguments, or a session that is empty or
 // holds a /, which would put its files outside RESUME_DIR, dies with exitUsage before anything is made.
 func restoreFileCmd(c *call) int {
@@ -54,26 +54,13 @@ func restoreFileCmd(c *call) int {
 	if err != nil {
 		return c.die(1, err.Error())
 	}
-	// Joined as bash joined them, never cleaned, so RESUME_DIR's own spelling stays in each path.
-	base := dir + "/" + session
-	text := lists.RestoreText(agentenv.Restore{Names: names, Project: c.frame.project, Resume: base + ".argv", Shell: shell,
-		Zdotdir: base + ".zdotdir", Name: name, GhLog: ghLog, GhShim: c.frame.home + "/bin/gh-shim"})
-	if err := restoreFileWrite(c.store, dir, base, argv, text); err != nil {
+	f := start.ResumeFiles{Name: name, Session: session, Names: names, GhLog: ghLog, Dir: dir, Project: c.frame.project,
+		Shell: shell, GhShim: c.frame.home + "/bin/gh-shim", Argv: argv}
+	if err := start.WriteResume(c.store, lists, f); err != nil {
 		_, _ = fmt.Fprintln(c.stderr, "swarm: "+err.Error())
 		return c.die(1, name+": could not write its restore wrapper in "+dir)
 	}
 	return 0
-}
-
-// restoreFileWrite makes dir, then writes base.argv, argv one argument a line, and base.py, text.
-func restoreFileWrite(store iface.Store, dir, base string, argv []string, text string) error {
-	if err := store.MkdirAll(dir); err != nil {
-		return err
-	}
-	if err := store.WritePrivate(base+".argv", []byte(strings.Join(argv, "\n")+"\n")); err != nil {
-		return err
-	}
-	return store.WritePrivate(base+".py", []byte(text))
 }
 
 // restoreRefusalCmd is the _resume-refusal entry, which bash's resume_refusal runs as `binary_run

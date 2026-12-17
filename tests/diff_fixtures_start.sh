@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # diff_fixtures_start.sh — tests/diff_run.sh's fixtures for `swarm.sh agent <tab> <name> <cwd> <role>
-# <prompt-file>` (agent_cmd and start_agent, bin/lib/agents.sh): one agent started in a fresh herdr pane
-# with a clean environment, then its brief. A base and a head that port the start must print the same
-# lines (the last one `<name> <pane> <kind>:<model>:<effort>`), exit the same way, write the same files
-# and make the same herdr calls. A Claude start mints a session id and types a marker with swarm.sh's
-# pid, which diff_run.sh masks (<uuid-N>, and <pid> in `agent environment ready <pid>.<try>`).
+# <prompt-file>` (the binary's agent entry, cmd/swarm/agent.go, and internal/start's Start, once bash's
+# agent_cmd and start_agent): one agent started in a fresh herdr pane with a clean environment, then its
+# brief. A base and a head that port the start must print the same lines (the last one `<name> <pane>
+# <kind>:<model>:<effort>`), exit the same way, write the same files and make the same herdr calls. A
+# Claude start mints a session id and types a marker with the start's pid, which diff_run.sh masks
+# (<uuid-N>, and <pid> in `agent environment ready <pid>.<try>`).
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets. start_herdr_stub and start_claude_stub are for other fixture files too.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -24,7 +25,7 @@
 #                             runs (its last word) copied to <dir>/<its name>
 #   pane wait-output          no match (exit 1, a timeout error) while <dir>/mark-fail counts
 #   pane close                the pane gone from <dir>/panes and <dir>/agents
-#   pane report-agent         {"result":{}}
+#   pane report-agent         refused (exit 1) while <dir>/report-fail counts; else {"result":{}}
 #   agent start               refused while <dir>/start-fail has lines: the first line goes to stderr
 #                             and is dropped; else "<name> <pane> idle" added to <dir>/agents
 #   agent prompt              <dir>/prompt's reply, else working
@@ -79,7 +80,9 @@ case "$1 $2" in
       END { print "]}}" }' < "$(list "$H/agents")" ;;
   "agent rename") awk -v p="$3" -v n="$4" '$2 == p { $1 = n } { print }' "$H/agents" > "$H/agents.tmp"; mv "$H/agents.tmp" "$H/agents"
     echo '{"result":{}}' ;;
-  "tab rename"|"tab close"|"pane rename"|"pane report-agent") echo '{"result":{}}' ;;
+  "pane report-agent") if take "$H/report-fail"; then echo '{"error":{"code":"invalid_request","message":"no such pane"}}' >&2; exit 1; fi
+    echo '{"result":{}}' ;;
+  "tab rename"|"tab close"|"pane rename") echo '{"result":{}}' ;;
   *) exit 1 ;;
 esac
 STUB
@@ -228,6 +231,14 @@ fx_agent_fable() {
   start_project epic
   echo '{"result":{}}' > "${H}/prompt"
   FX_CALLS+=("herdr agent get")
+}
+
+# herdr refuses the report of the resume command once the agent has started: a restart would drop its
+# guards, so the pane is closed and the start fails, before the record and the brief.
+fx_agent_report_refused() {
+  start_project code
+  echo 1 > "${H}/report-fail"
+  FX_CALLS=("herdr pane report-agent w:1" "herdr pane close w:1")
 }
 
 # A Claude config folder whose path holds an apostrophe: herdr would refuse the resume command, which

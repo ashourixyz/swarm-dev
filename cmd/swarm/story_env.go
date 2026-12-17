@@ -25,11 +25,9 @@ var (
 	storyEnvItem = regexp.MustCompile(`^[ \t]*-([ \t]|$)`)
 )
 
-// storyEnvCmd is `_story-env <story>`: story_env, agentenv's StoryEnv over the story's env: and epic:,
-// read through internal/frontmatter, and environ, swarm.sh's environment. It prints the names on one
-// line with no newline (nothing for none) and exits 0, or prints the refusal on stdout, where bash's
-// callers take it for their die, and exits 1. A story that is gone has no names, as get_fm reads it;
-// one that is there but cannot be read is refused, naming the read's error.
+// storyEnvCmd is `_story-env <story>`: story_env, storyEnvNames over environ, swarm.sh's environment.
+// It prints the names on one line with no newline (nothing for none) and exits 0, or prints the refusal
+// on stdout, where bash's callers take it for their die, and exits 1.
 func storyEnvCmd(c *call, environ []string) int {
 	if len(c.args) != 1 {
 		return c.die(exitUsage, fmt.Sprintf("_story-env takes <story>, and was given %d argument(s)", len(c.args)))
@@ -38,19 +36,7 @@ func storyEnvCmd(c *call, environ []string) int {
 	if err != nil {
 		return c.die(1, err.Error())
 	}
-	file := c.args[0]
-	r := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
-	value, _, err := r.GetFM(file, "env")
-	if err != nil {
-		_, _ = fmt.Fprintf(c.stdout, "%s: env: could not be read: %v\n", file, err)
-		return 1
-	}
-	text, _ := c.store.ReadFile(file) // gone, or unreadable: GetFM has answered for both
-	epic, _, _ := r.FM(file, "epic")
-	names, err := l.StoryEnv(agentenv.Story{
-		File: file, Value: strings.TrimRight(string(value), "\n"), Block: storyEnvBlock(text),
-		Epic: strings.TrimRight(string(epic), "\n"), Env: environ,
-	})
+	names, err := storyEnvNames(c, l, c.args[0], environ)
 	if err != nil {
 		_, _ = fmt.Fprintln(c.stdout, err)
 		return 1
@@ -59,6 +45,24 @@ func storyEnvCmd(c *call, environ []string) int {
 		return 1
 	}
 	return 0
+}
+
+// storyEnvNames is agentenv's StoryEnv over the story file's env: and epic:, read through
+// internal/frontmatter, and environ: the names, space-separated, or the refusal. A story that is gone
+// has no names, as get_fm reads it; one that is there but cannot be read is refused, naming the read's
+// error. The agent entry (agent.go) reads it too.
+func storyEnvNames(c *call, l agentenv.Lists, file string, environ []string) (string, error) {
+	r := frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project}
+	value, _, err := r.GetFM(file, "env")
+	if err != nil {
+		return "", fmt.Errorf("%s: env: could not be read: %w", file, err)
+	}
+	text, _ := c.store.ReadFile(file) // gone, or unreadable: GetFM has answered for both
+	epic, _, _ := r.FM(file, "epic")
+	return l.StoryEnv(agentenv.Story{
+		File: file, Value: strings.TrimRight(string(value), "\n"), Block: storyEnvBlock(text),
+		Epic: strings.TrimRight(string(epic), "\n"), Env: environ,
+	})
 }
 
 // storyEnvBlock is story_env's awk over a story's text: inside its front matter (after the first line

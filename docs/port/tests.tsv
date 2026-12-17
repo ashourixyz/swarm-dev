@@ -159,6 +159,7 @@ tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the co
 tests/protected_hold_queue_test.sh	lib	rewrite-from-outside		port-status
 tests/reconcile_combined_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/reconcile_pull_test.sh	lib,py	rewrite-from-outside		helpers-shared
+tests/record_lock_test.sh	lib	rewrite-from-outside		port-agent-starts
 tests/removed_test.sh	text	rewrite-from-outside	the removed-name grep also reads every Go file under cmd/ and internal/	first-port
 tests/report_deadline_test.sh	lib	rewrite-from-outside		port-status
 tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers

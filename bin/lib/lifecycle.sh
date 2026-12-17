@@ -1187,7 +1187,7 @@ start_rung() {
       rc=1; shut_agent "${slug}" >/dev/null 2>&1 || true
       if [[ -n "${CLOSE_PANE_KEPT:-}" ]]; then echo "step-up: ${slug}'s ${to} builder's pane could not be closed: look at it (herdr agent read $(agent_name "${slug}")) before resuming; the resume retires an idle agent there and refuses one that works or waits" >&2
       else echo "step-up: ${slug}'s ${to} builder is closed" >&2; fi
-      # Its line goes under the lock record_agent appends under, held from the read to the replace, so
+      # Its line goes under the lock a start's record appends under, held from the read to the replace, so
       # a line another conductor records meanwhile is kept.
       state_lock "${AGENTS_LOG}.lock"
       { awk -F'\t' -v n="${n}" -v a="$(agent_name "${slug}")" 'NR <= n || $3 != a' "${AGENTS_LOG}" > "${AGENTS_LOG}.tmp" \
@@ -3356,7 +3356,7 @@ queue_dropped_read() {
   stories_fm prs 2>/dev/null | tr '\037' '\t' | ( binary_run _queue-dropped read "${LEAD_DROPPED}" ${repos[@]+"${repos[@]}"} ) > /dev/null 2>&1 || true
 }
 
-# PLAN_START_GRACE: seconds after a plan agent's start mark (plan_mark) before the plan lines may call it ended.
+# PLAN_START_GRACE: seconds after a plan agent's start mark (internal/codexstart's Mark) before the plan lines may call it ended.
 # The mark is written before its pane opens, and the agent sits idle until its brief lands, so a poll in
 # between would see an agent that has not begun. It is the longest start_agent can take after the mark:
 # two tries for the pane's shell (ENV_READY_MS each, clean_env's fresh pane), two herdr agent start tries
@@ -5975,7 +5975,7 @@ upgrade_say() {
   return "${rc}"
 }
 
-# agent_version <name> — the version the agent holding <name> started on (record_agent, upgrade_told),
+# agent_version <name> — the version the agent holding <name> started on (a start's record, upgrade_told),
 # or unknown when none is recorded.
 agent_version() {
   local v
@@ -6130,7 +6130,7 @@ upgrade_fresh() {
   old="$(agent_version "$1")"
   herdr pane close "$2" >/dev/null 2>&1 </dev/null \
     || die "$1: its claude exited, but pane $2 could not be closed for a fresh start: close it, then run swarm.sh restart $3"
-  # restart records the new version as soon as its builder starts (start_agent's record_agent), before
+  # restart records the new version as soon as its builder starts (start_agent's record of it), before
   # its brief is in: freshrun- keeps upgrade_left from reading that record until restart has succeeded,
   # whether restart fails or the run is stopped meanwhile (upgrade_stopped).
   [[ -z "${UPGRADE_DIR}" ]] || : > "${UPGRADE_DIR}/freshrun-$1"
