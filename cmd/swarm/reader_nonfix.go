@@ -31,8 +31,8 @@ func init() {
 }
 
 // readerNonfixChangeForm is `_reader non-fix-change <release head> <owner/repo> <from> <ref> --
-// <excludes>`, which bash's release_changes (bin/lib/board.sh) runs through release_reader: the patch
-// gate (release.Deps.NonFixChange) over <from>..<ref> in <owner/repo>, as release.ReleaseChanges
+// <excludes>`, which no bash runs since merge --release's check moved to Go (reader_release.go): the
+// patch gate (release.Deps.NonFixChange) over <from>..<ref> in <owner/repo>, as release.ReleaseChanges
 // gives it. It prints one line per change that is no fix, none when every change is a fix, and exits
 // 0. When the gate cannot answer, its last line is `failed: <why>` and it exits 1. It reads the gate's
 // cache and writes an answer there, under the gh cache's folder, and writes nothing else. A release

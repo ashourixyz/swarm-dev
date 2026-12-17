@@ -13,8 +13,17 @@ import "io/fs"
 import "time"
 
 // AgentRunner starts, reads and stops the agents. herdr is its one implementation
-// (internal/adapter/herdr).
+// (internal/adapter/herdr). It embeds what an agent's start runs (internal/start): the workspaces and
+// panes it opens, the shell it types into, the start and report, the version checks, the brief and the
+// renames.
 type AgentRunner interface {
+	Workspaces
+	Panes
+	Shells
+	Starts
+	Versions
+	Prompts
+	Names
 	// Version runs herdr --version from PATH and gives what it printed, killing herdr once bound
 	// passes. The error is for a herdr that could not start, that failed, or that bound cut short.
 	Version(bound time.Duration) (string, error)

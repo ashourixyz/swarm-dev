@@ -135,7 +135,7 @@ A git checkout also runs one `find`, once a call, to see whether the binary is o
 `require_trusted` in `bin/lib/agents.sh` runs `_require-trusted` that way.
 `release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
 With no binary, `binary_run` dies, which ends only that subshell.
-For the patch gate's two forms, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+For `release_check`, `release_moved` and `release_confirmed`, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `merge --release` says why it could not answer.
 `release_queue_empty` passes `--failed-line` too, and refuses the enqueue with that line.
 `release_parent` passes none: for a binary that died, it warns `the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 For `release-due` and `release-stage` it adds nothing, so `next` names no release.

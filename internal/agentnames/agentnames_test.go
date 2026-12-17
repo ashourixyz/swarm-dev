@@ -132,15 +132,15 @@ func TestHolder(t *testing.T) {
 		"b-tab": "w1:p1\nw1:p1 review-full-name-past-the-limit extra\nw1:p1 review-full-name\n",
 	})
 	list := []byte(`{"result":{"agents":[{"name":"review-full","pane_id":"w1:p1"},{"name":"theirs","pane_id":"x:p1"}]}}`)
-	if got := Holder(store.Files{}, state, list, "review-full"); got != "review-full-name" {
+	if got := Holder(store.Files{}, state, list, "review-full", Conductors{}); got != "review-full-name" {
 		t.Errorf("Holder(review-full) = %q, want review-full-name", got)
 	}
 	for _, name := range []string{"theirs", "gone"} {
-		if got := Holder(store.Files{}, state, list, name); got != "" {
+		if got := Holder(store.Files{}, state, list, name, Conductors{}); got != "" {
 			t.Errorf("Holder(%s) = %q, want none", name, got)
 		}
 	}
-	if got := Holder(store.Files{}, state, nil, "review-full"); got != "" {
+	if got := Holder(store.Files{}, state, nil, "review-full", Conductors{}); got != "" {
 		t.Errorf("Holder with no list = %q, want none", got)
 	}
 }

@@ -245,3 +245,47 @@ func TestFreeRewrite(t *testing.T) {
 		t.Errorf("freeRewrite of nothing = %q, %q", out, held)
 	}
 }
+
+// freeClashA and freeClashB share their first 32 characters, freeClashCut.
+const (
+	freeClashA   = "clash-start-with-a-slug-past-the-cut-one"
+	freeClashB   = "clash-start-with-a-slug-past-the-cut-two"
+	freeClashCut = "clash-start-with-a-slug-past-the"
+)
+
+// freeClashProject is freeProject with tab t recording <holder> in pane w:9, where herdr lists an idle
+// agent under freeClashCut.
+func freeClashProject(t *testing.T, holder string) (Deps, *freeFakeHerdr) {
+	t.Helper()
+	h := &freeFakeHerdr{agents: []freeAgent{{Name: freeClashCut, Pane: "w:9", Status: "idle"}}}
+	d := freeProject(t, h, "", "[]")
+	freeWrite(t, filepath.Join(d.State, "t"), "w:9 "+holder+"\n")
+	return d, h
+}
+
+// FreeNameUnclashed refuses, retiring nothing, when an idle agent of another full name holds the cut,
+// naming the command; with the holder's full name its own, it retires the holder as FreeName does,
+// reading herdr's list no more often than FreeName alone.
+func TestFreeNameUnclashed(t *testing.T) {
+	s := Start{Command: "conduct", Name: freeClashA, Max: 32}
+	d, h := freeClashProject(t, freeClashB)
+	err := FreeNameUnclashed(d, freeClashCut, s, Conductors{})
+	want := "conduct: " + freeClashA + " would run as " + freeClashCut + ", its first 32 characters"
+	if err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Fatalf("FreeNameUnclashed = %v, want the clash refusal %q", err, want)
+	}
+	if got := h.renames(); len(got) != 0 {
+		t.Errorf("renames %q, want none: a clash retires nothing", got)
+	}
+	own, oh := freeClashProject(t, freeClashA)
+	if err := FreeNameUnclashed(own, freeClashCut, s, Conductors{}); err != nil {
+		t.Fatalf("FreeNameUnclashed with its own holder: %v", err)
+	}
+	alone, ah := freeClashProject(t, freeClashA)
+	if err := FreeName(alone, freeClashCut); err != nil {
+		t.Fatalf("FreeName: %v", err)
+	}
+	if !slices.Equal(oh.calls, ah.calls) {
+		t.Errorf("herdr calls %q, want FreeName's alone %q", oh.calls, ah.calls)
+	}
+}

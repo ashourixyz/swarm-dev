@@ -1,6 +1,7 @@
 package trust
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -39,4 +40,20 @@ func Root(repo iface.Repo, st iface.Store, cwd string) (string, bool, error) {
 		return "", false, err
 	}
 	return phys, false, nil
+}
+
+// Require is require_trusted: nil when Claude Code trusts the folder it keys cwd on (Root), or when
+// config, the .claude.json, cannot be read or is not JSON; otherwise the die line naming that folder and
+// the trust prompt, or why Root could not find it. In an untrusted folder Claude Code opens its trust
+// prompt, and the agent stalls there unseen.
+func Require(repo iface.Repo, st iface.Store, cwd, config string) error {
+	root, inGit, err := Root(repo, st, cwd)
+	if err != nil {
+		return errors.New("cannot find the folder Claude Code would trust for " + cwd + ": " + err.Error())
+	}
+	data, err := st.ReadFile(config)
+	if Decide(data, err, root, inGit) != goAhead {
+		return errors.New("Claude Code does not trust " + root + " yet, so the agent would stall on its trust prompt. Run claude in " + root + " once, accept the prompt, then try again.")
+	}
+	return nil
 }

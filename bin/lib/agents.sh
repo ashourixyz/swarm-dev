@@ -62,7 +62,8 @@ CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 # agent there. From a plain shell with no session, only the version is checked. The binary's
 # _require-claude entry (cmd/swarm/startcheck.go, internal/startcheck) checks and dies. Once a check
 # passes, later calls in the same run return at once: `story` checks before its worktree (with goal
-# on, for GOAL_MIN_CLAUDE), then start_agent asks again.
+# on, for GOAL_MIN_CLAUDE), then start_agent hands CLAUDE_CHECKED to the binary's start, which checks
+# again only when it is empty.
 # shellcheck disable=SC2120 # another file's callers pass it
 require_claude() {
   [[ -z "${CLAUDE_CHECKED:-}" ]] || return 0
@@ -147,24 +148,21 @@ AGENT_SHELL="${SWARM_AGENT_SHELL:-/bin/zsh -f}"
 # counts: internal/startenv's EnvReadyWait, which the binary waits, so the two stay equal.
 # shellcheck disable=SC2034 # read in another file
 ENV_READY_MS=60000
-# HERDR_START_MS: how long each of start_agent's herdr agent start tries waits for the agent.
+# HERDR_START_MS: how long each of start_agent's herdr agent start tries waits for the agent; binary_run
+# hands it to the binary's start (internal/start).
+# shellcheck disable=SC2034 # read in another file
 HERDR_START_MS=60000
-# NOT_FOUND_RETRIES: how many more times start_agent tries a step herdr refused because it found no
-# agent or pane yet (start_retryable's pane not found or agent_not_found), as it can under load (#688):
-# herdr agent start, and the brief while herdr has sent nothing (deliver_prompt). START_BACKOFF: the
-# seconds before the first such retry; each later one waits that much longer (3 s, then 6 s).
-# A bash fix until start-agent-go and deliver-prompt-go port these steps to Go.
-NOT_FOUND_RETRIES=2
+# START_BACKOFF: the seconds before deliver_prompt's first retry of a brief herdr refused because it
+# found no agent or pane yet; each later one waits that much longer. internal/start's backoff is the
+# same 3 s for a start's own retries.
 START_BACKOFF=3
-# BRIEF_RETRIES: deliver_prompt's not-found retries. 0 for every prompt but a start's brief, which
-# start_agent sets to NOT_FOUND_RETRIES for its own call; a tell still fails at once.
+# BRIEF_RETRIES: deliver_prompt's not-found retries: 0, so a tell fails at once. A start's brief gets
+# internal/start's notFoundRetries.
 BRIEF_RETRIES=0
 # OUTER_START_RETRY: set by a caller that starts the agent again itself when a start runs nothing
 # (build_story and review_agent, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
 # start_agent's own fresh-pane retry stays off and the two never nest. Never from the environment.
 OUTER_START_RETRY=""
-# CLEAN_ENV_ERR: why clean_env's try mode found the pane's shell had not taken the environment, or empty.
-CLEAN_ENV_ERR=""
 
 # story_env <story> — the names under its env:, a one-line [A, B] list, on one line; refused, with the
 # reason printed on stdout and 1 returned, for any other form, a name that is no variable name or is
@@ -181,7 +179,7 @@ agent_env_names() { binary_run _agent-env-names; }
 # again whenever a restart restores the agent (resume_file's wrapper). agent_lists sets both from
 # internal/agentenv/lists.txt.
 
-# clean_env <pane> <name> <names> [keep|try] — before an agent starts in <pane>, its shell swaps itself through
+# clean_env <pane> <name> <names> [keep] — before an agent starts in <pane>, its shell swaps itself through
 # env -i for a launch wrapper: the binary's _clean-env (cmd/swarm/clean_env.go, internal/startenv), the
 # wrapper's text internal/agentenv's LaunchText. herdr passes no env and the agent inherits the pane's
 # shell, which holds the user's whole environment. The wrapper is a 0600 file under .swarm/launch, so
@@ -192,16 +190,10 @@ agent_env_names() { binary_run _agent-env-names; }
 # starting command's, so the agent's own status and next log their rows. story_env has checked
 # <names>. A shell that never takes it (no marker within ENV_READY_MS, or herdr refused both runs)
 # closes the pane and dies; keep (upgrade's restart, where the pane is the agent's own) leaves the
-# pane. try (start_agent's retry) neither closes it nor dies: it sets CLEAN_ENV_ERR to why and returns
-# 0, so its caller decides. A die of the binary's exits here, as die does; try's runs in a $(...), so
-# it writes no die file, as a failed write in bash's own clean_env wrote none.
+# pane. A die of the binary's exits here, as die does. The binary's start runs _clean-env's try mode
+# in its own process (internal/start), for its retry in a fresh pane.
 clean_env() {
-  CLEAN_ENV_ERR=""
-  if [[ "${4:-}" == try ]]; then
-    CLEAN_ENV_ERR="$(binary_run _clean-env "$$" "$1" "$2" "$3" try)" || exit 1
-  else
-    binary_run _clean-env "$$" "$1" "$2" "$3" ${4:+"$4"} || exit 1
-  fi
+  binary_run _clean-env "$$" "$1" "$2" "$3" ${4:+"$4"} || exit 1
 }
 
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
@@ -209,7 +201,7 @@ clean_env() {
 # an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
 # plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
 # when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
-# both callers run it in a $(...), where a die would end only that subshell and their && would go on to
+# upgrade_one runs it in a $(...), where a die would end only that subshell and its && would go on to
 # start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
 # Its own subshell keeps a die of binary_run's from ending the caller's $(...) with 1 the same way.
 resume_refusal() {
@@ -249,196 +241,14 @@ resume_file() {
   binary_run _resume-file "$1" "$2" "$3" "${SWARM_GH_LOG:-}" "${@:4}" || exit 1
 }
 
-# agent_cmd <tab> <name> <cwd> <role> <prompt-file> [pane-name] — `swarm.sh agent`: start_agent, with
-# the story's env: names (story_env) when it starts a builder of a story on the board (<name> is the
-# story's slug and <role> a building one), as a conductor's restart of a stacked child does. Refused,
-# starting nothing, when another agent of this project runs under <name>'s agent name, cut to 32
-# characters (name_clash).
-agent_cmd() {
-  local names="" story="${BOARD}/stories/${2:-}.md"
-  if [[ -f "${story}" && " ${BUILDER_ROLES} " == *" ${4:-} "* ]]; then names="$(story_env "${story}")" || die "${names}"; fi
-  [[ -z "${2:-}" ]] || name_clash agent "$2" "${6:-$2}"
-  start_agent "${1:-}" "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-${2:-}}" "${names}"
-}
-
 # start_agent <tab> <name> <cwd> <role> <prompt-file> [pane-name] [env-names] [model] — an agent in a
-# fresh pane with a clean environment (clean_env), plus the variables <env-names> names, which its
-# caller has checked with story_env, and agent_env's (agent_env_names), which its restart wrapper keeps
-# too (resume_file). Never read from the environment, where any value could stand in.
-# [model] runs <role> on another model than its policy's, at its policy's effort (step_up's rung).
-start_agent() {
-  local tab="$1" name cwd="$3" role="$4" prompt_file="$5" pane_name="${6:-$2}" names="${7:-}" kind model effort pane line
-  name="$(agent_name "$2")"   # the one place names are mapped, so `wait <same name>` always finds it
-  [[ -f "${prompt_file}" ]] || die "no prompt file ${prompt_file}"
-  # Checked before anything starts: a policy that could not be read (its line above) starts nothing.
-  line="$(binary_run policy "${role}")" || die "${name}: swarm.sh policy ${role} gave no model and effort (see above); nothing was started"
-  read -r kind model effort <<< "${line}"
-  model="${8:-${model}}"   # a step-up's rung: the role's family on another model
-  local extra; extra="$(agent_env_names)"; names="${extra}${extra:+ }${names}"
-  # Before the pane opens, so a refusal leaves no empty pane behind. A claude agent's session id is
-  # minted here, once, so a retry reuses it and agents.tsv holds it from the start; codex has none.
-  local session=- flags=() resume=()
-  # SWARM_RESUME: where the plugin's hooks find a Claude agent's resume command (resume_file).
-  # clean_env passes it on with every SWARM_ variable, so it is never on a command line; empty for codex.
-  local -x SWARM_RESUME=""
-  if [[ "${kind}" == claude ]]; then
-    require_trusted "${cwd}"
-    # shellcheck disable=SC2119 # takes no argument here
-    require_claude
-    require_herdr_version
-    # The session id, the flags (the guards' deny list and --settings env among them) and the command
-    # that resumes the agent after a restart: the binary's _agent-args (cmd/swarm/agent_args.go), each
-    # line marked with its section.
-    local args_lines arg why
-    args_lines="$(binary_run _agent-args claude "${name}" "${role}" "${model}" "${effort}")" \
-      || die "${name}: could not work out its session id and start flags (the binary's _agent-args failed)"
-    while IFS= read -r arg; do
-      case "${arg}" in
-        "session "*) session="${arg#session }" ;;
-        "flag "*) flags+=("${arg#flag }") ;;
-        "resume "*) resume+=("${arg#resume }") ;;
-      esac
-    done <<< "${args_lines}"
-    SWARM_RESUME="${RESUME_DIR}/${session}.argv"
-    why="$(resume_refusal "${resume[@]}")" \
-      && die "${name}: herdr would refuse the command that resumes the agent after a restart: ${why}"
-  fi
-  free_agent_name "${name}"
-  rm -f "${PANE_DIR:?}/${name}"   # the last holder's pane record (pane_check), which a retired one took along
-  # Once the name is free, so a start refused there leaves no resume files behind.
-  [[ "${kind}" != claude ]] || resume_file "${name}" "${session}" "${names}" "${resume[@]}"
-  # Before the pane opens, so an agent whose start fails, or whose pane next_pane later prunes from the
-  # tab record, is still one its plan's attempt expects (the lead queue's plan lines).
-  plan_mark "${tab}" "${pane_name}"
-  pane=$(next_pane "${tab}" "${cwd}" "${pane_name}")
-  if [[ -n "${OUTER_START_RETRY}" ]]; then
-    clean_env "${pane}" "${name}" "${names}"
-  else
-    # Nothing starts this agent again (swarm.sh agent, conduct, step-up, restart's fresh builder,
-    # the fallback reviewer), so a pane whose shell did not take the environment (a cold shell, runs
-    # herdr refused; #688) is closed and the start tried once more in a fresh pane. A pane that cannot
-    # be closed may still be open: no second pane then. herdr agent start never runs in a pane whose
-    # marker was not seen. One start-retry event says whether the fresh pane saved the start, and
-    # one whose fresh pane herdr would not open is logged as not saved.
-    local first
-    clean_env "${pane}" "${name}" "${names}" try
-    if [[ -n "${CLEAN_ENV_ERR}" ]]; then
-      first="${CLEAN_ENV_ERR//$'\n'/ }"
-      herdr pane close "${pane}" >/dev/null 2>&1 || die "${first} (and pane ${pane} could not be closed: close it by hand)"
-      echo "swarm: ${first}; pane ${pane} is closed, and the start is tried once more in a fresh pane" >&2
-      if ! pane=$(next_pane "${tab}" "${cwd}" "${pane_name}"); then   # next_pane said why
-        record_event start-retry "${name}" "${first}; herdr could not open a fresh pane"
-        die "${name}: the start was tried once more, but herdr could not open a fresh pane (see above)"
-      fi
-      clean_env "${pane}" "${name}" "${names}" try
-      if [[ -n "${CLEAN_ENV_ERR}" ]]; then
-        herdr pane close "${pane}" >/dev/null 2>&1 || CLEAN_ENV_ERR+=" (and pane ${pane} could not be closed: close it by hand)"
-        record_event start-retry "${name}" "${CLEAN_ENV_ERR}"
-        die "${CLEAN_ENV_ERR}"
-      fi
-      record_event start-retry "${name}" "ok (${first})"
-    fi
-  fi
-  # A pane codex's flags, worked out once per start, so codex_web_search's stderr line is said once.
-  # Its sandbox first: read-only, or workspace-write rooted at a planning tab's output dir, with the
-  # repo it starts in trusted for this session unless codex's config marks it untrusted (the binary's
-  # _agent-args codex, internal/agentenv's CodexArgs, which says why each). Then codex_web_search's
-  # flags, which internal/codexstart's Args gives with the reason for each (no update check, hooks off,
-  # approvals never, the effort and the web search).
-  local codex_args=() codex_lines flag
-  if [[ "${kind}" == codex ]]; then
-    local dir root distrusted=0
-    dir="$(codex_out_dir "${tab}")"
-    [[ -z "${dir}" ]] || mkdir -p "${dir}"
-    root="$(git -C "${dir:-${cwd}}" rev-parse --show-toplevel 2>/dev/null)" || root=""
-    [[ -z "${root}" ]] || ! codex_distrusts "${root}" || distrusted=1
-    codex_lines="$(binary_run _agent-args codex "${dir}" "${root}" "${distrusted}")" \
-      || die "${name}: could not work out the pane codex's sandbox (the binary's _agent-args failed)"
-    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines}"
-    codex_lines="$(codex_web_search "${name}" "${effort}")" \
-      || die "${name}: could not work out the pane codex's start flags (the binary's _codex-web failed)"
-    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines#*$'\n'}"
-  fi
-  # A freshly split pane is not always an available shell yet (agent_pane_busy): retry once. A refusal
-  # that found no agent or pane (start_retryable) gets NOT_FOUND_RETRIES in all, each after a longer
-  # nap and said on stderr, in words that hold none of herdr's codes: build_story and review_agent read
-  # those codes from this stderr to decide whether the whole start may go again.
-  local try out=""
-  for (( try = 1; ; try++ )); do
-    if [[ ${try} -gt 1 && "${out}" == *agent_not_ready* ]]; then
-      # A first start herdr refused as not ready still holds the name in its pane (the agent started,
-      # then blocked on a dialog), so a retry there fails as agent_name_taken. Close that pane and
-      # start again in a fresh one. Any other refusal (agent_pane_busy) retries in the same pane.
-      herdr pane close "${pane}" >/dev/null 2>&1 \
-        || die "${name}: herdr refused the start as not ready (${out}), and pane ${pane}, which may hold the name, could not be closed: close it by hand"
-      pane=$(next_pane "${tab}" "${cwd}" "${pane_name}")
-      clean_env "${pane}" "${name}" "${names}"
-    fi
-    if [[ "${kind}" == codex ]]; then
-      out=$(herdr agent start "${name}" --kind codex --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
-        "${codex_args[@]}" 2>&1) && break
-    else
-      out=$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
-        --session-id "${session}" "${flags[@]}" 2>&1) && break
-    fi
-    if [[ ${try} -gt ${NOT_FOUND_RETRIES} ]] || { [[ ${try} -gt 1 ]] && ! start_retryable "${out}" >/dev/null; }; then
-      # Close the pane rather than leave an empty shell; next_pane prunes it from the tab record.
-      herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-      die "${name}: herdr could not start the agent: ${out}"
-    fi
-    if start_retryable "${out}" >/dev/null; then
-      echo "swarm: ${name}: herdr found no agent or pane to start it in; trying again in $((START_BACKOFF * try)) s (try $((try + 1)) of $((NOT_FOUND_RETRIES + 1)))" >&2
-    fi
-    nap $((START_BACKOFF * try))
-  done
-  # herdr resumes a Claude pane with `claude --resume <id>` alone, which drops every flag above, the
-  # guards included, in the pane's whole environment. Reporting the whole command makes a restart
-  # resume the agent as it started. As soon as herdr has started it, before the brief, so a pane
-  # whose brief is never taken up still has it; as idle, which it is, with the time as its --seq, so
-  # the plugin's hooks (hooks/agent-state.sh, which attach the same command) report over it from the
-  # brief on. The agent has done nothing yet, so a refusal closes its pane and stops the start.
-  local seq
-  if [[ "${kind}" == claude ]]; then
-    seq="$(python3 -I -c 'import time; print(time.time_ns())')" || seq=""
-    if [[ -z "${seq}" ]] || ! out=$(herdr pane report-agent "${pane}" --source swarm --agent claude --state idle \
-        --seq "${seq}" --agent-session-id "${session}" -- "${resume[@]}" 2>&1); then
-      herdr pane close "${pane}" >/dev/null 2>&1 || out="${out} (and pane ${pane} could not be closed: close it by hand)"
-      die "${name}: herdr did not take the command that resumes the agent, so a restart would drop its guards: ${out:-could not read the clock (python3)}"
-    fi
-  fi
-  # Before the brief, so an agent whose brief is not taken up is still on record.
-  record_agent "${role}" "${name}" "${kind}" "${model}" "${effort}" "${session}"
-  if [[ "${kind}" == codex && -n "$(codex_out_dir "${tab}")" ]]; then
-    # Its working directory is the output dir, so say where the brief's relative paths start.
-    local brief="${STATE_DIR}/brief-${name}.md"
-    mkdir -p "${STATE_DIR}"
-    { echo "The project is ${PROJECT_DIR}; every relative path below is relative to it. You can write only in $(codex_out_dir "${tab}")."; echo; cat "${prompt_file}"; } > "${brief}"
-    prompt_file="${brief}"
-  fi
-  # Fable's brief gets SLOW_PROMPT_TIMEOUT_MS in all: herdr's wait stays as it is, and longer reads
-  # after it make each of deliver_prompt's two tries half of it. Local, so a later prompt keeps the default.
-  local SETTLE_READS="${SETTLE_READS}"
-  [[ "${model}" != fable || -n "${SWARM_PROMPT_TIMEOUT_MS:-}" ]] \
-    || SETTLE_READS=$(((SLOW_PROMPT_TIMEOUT_MS / 2 - PROMPT_TIMEOUT_MS) / 5000))
-  # Local, so a later prompt (a tell) still fails at once on a refusal that found no agent.
-  local BRIEF_RETRIES="${NOT_FOUND_RETRIES}"
-  deliver_prompt "${name}" "${prompt_file}" "${pane}"
-  echo "${name} ${pane} ${kind}:${model}:${effort}"
-}
-
-# plan_mark <tab> <name> — for a planning tab (codex_out_dir), touch .swarm/<epic>/started/<name>, <name> as
-# the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
-# the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
-# mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
-# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start. The
-# binary's _plan-mark entry (cmd/swarm/codexstart.go, internal/codexstart's Mark) writes it.
-plan_mark() { binary_run _plan-mark "${PROJECT_DIR}" "$1" "$2"; }
-
-# codex_distrusts <root> — true when codex's own config marks <root> untrusted
-# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone: the
-# binary's _codex-distrusts entry (cmd/swarm/codexstart.go, internal/codexstart's Distrusts) reads
-# config.toml (CODEX_HOME, else ~/.codex). False when there is no such file.
-codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/config.toml" "$1"; }
+# fresh pane with a clean environment, plus the variables <env-names> names, which its caller has checked
+# with story_env, and agent_env's, which its restart wrapper keeps too: the binary's _start-agent
+# (cmd/swarm/agent.go, internal/start), handed CLAUDE_CHECKED, HERDR_CHECKED, OUTER_START_RETRY and
+# PANE_WORKSPACE as its caller holds them, and CALL_LINE for the agents.tsv lock's holder file. [model]
+# runs <role> on another model than its policy's, at its policy's effort (step_up's rung). It prints
+# `<name> <pane> <kind>:<model>:<effort>`, and a failure exits as die does.
+start_agent() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _start-agent "${CLAUDE_CHECKED}" "${HERDR_CHECKED}" "${OUTER_START_RETRY}" "${PANE_WORKSPACE}" "$@" || exit 1; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
@@ -450,11 +260,6 @@ codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/c
 codex_web_search() {
   binary_run _codex-web "$1" "$2" "${CODEX_HOME:-${HOME}/.codex}/config.toml"
 }
-
-# codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab. The binary's _codex-out-dir entry
-# (cmd/swarm/codexstart.go, internal/codexstart's OutDir) prints it.
-codex_out_dir() { binary_run _codex-out-dir "${PROJECT_DIR}" "$1"; }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
 # and wait's login_expired.
@@ -523,24 +328,8 @@ waiting_for() { local w="${1#waiting: }"; [[ "${w}" != "$1" ]] || w="a prompt"; 
 # prompt in the session's log, sidechain entries left out, with CLAUDE_PROJECTS taken as a glob pattern.
 login_expired() { binary_run _login-expired "${AGENTS_LOG}" "$1" "${CLAUDE_PROJECTS}"; }
 
-# RECORD_AGENT_DIED: _record-agent's exit code for a take of the log's lock that failed, after its die
-# line (recordAgentDied in cmd/swarm/record_agent.go): record_agent then exits, as state_lock dies.
-RECORD_AGENT_DIED=3
-
-# record_agent <role> <name> <kind> <model> <effort> <session> — append the agent's line to AGENTS_LOG,
-# and the plugin version it starts on to VERSIONS_DIR/<name>: the binary's _record-agent
-# (cmd/swarm/record_agent.go, internal/agentrecord). session is '-' for codex. The line goes under the
-# log's lock, taken as state_lock takes it, so start_rung's drop of an unstarted rung (a read, then a
-# replace) never loses it; a take that fails exits, naming the lock. A line not written returns 1; a
-# version not written reads as unknown in upgrade.
-record_agent() {
-  local rc=0
-  SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _record-agent "${AGENTS_LOG}" "${VERSIONS_DIR}" "$1" "$2" "$3" "$4" "$5" "${6:-}" || rc=$?
-  [[ ${rc} -ne ${RECORD_AGENT_DIED} ]] || exit 1
-  return "${rc}"
-}
-
-# VERSIONS_DIR: the plugin version the agent holding each name started on (record_agent, upgrade).
+# VERSIONS_DIR: the plugin version the agent holding each name started on (a start's record, upgrade).
+# shellcheck disable=SC2034 # read in another file
 VERSIONS_DIR="${PROJECT_DIR}/.swarm/versions"
 
 # EVENTS_LOG: an append-only audit of every command that changes state, one line each (time, command,
@@ -670,6 +459,7 @@ PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
 # because it reads the agent blocked (agent_blocked); tell_deliver matches them to clear that. The binary
 # says them (internal/prompt's HerdrBlockedUnsent): change both or neither.
 HERDR_BLOCKED_UNSENT="herdr did not send it the brief: it is blocked on a question (agent_blocked)"
+# shellcheck disable=SC2034 # read in another file
 SLOW_PROMPT_TIMEOUT_MS=300000
 
 # deliver_prompt <name> <prompt-file> [<pane>] [once] — submit the brief and confirm the agent acted on it.
@@ -707,8 +497,8 @@ deliver_prompt() {
 
 # SETTLE_READS: how many times deliver_prompt and prompt_settle read an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
 # as a prompt has to be taken up, so a slow starter still idle after herdr's 5 s is not sent it again.
-# DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, as start_agent and rung_late
-# hold a SETTLE_READS of their own.
+# DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, as rung_late holds a
+# SETTLE_READS of its own; the binary's start reads it as fable's rule leaves it (prompt.FableReads).
 DEFAULT_SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 : 1))
 SETTLE_READS="${DEFAULT_SETTLE_READS}"
 
@@ -2620,7 +2410,9 @@ findings_told() {
 # naming it, so a live agent is never renamed. Names are unique across every herdr workspace, so a holder in another project is
 # refused, never retired: it is that project's agent. Runs before any pane opens. The binary's
 # _free-agent-name entry (cmd/swarm/free_name.go, internal/agentnames' FreeName) decides and dies with the refusal.
-free_agent_name() { binary_run _free-agent-name "$1" || exit 1; }
+# free_agent_name <name> <command> <full-name> first refuses, retiring nothing, as name_clash <command>
+# <full-name> would, on the same read of herdr (start_conductor's).
+free_agent_name() { binary_run _free-agent-name "$@" || exit 1; }
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent

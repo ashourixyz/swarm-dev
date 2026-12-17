@@ -107,6 +107,26 @@ func FreeName(d Deps, name string) error {
 	return nil
 }
 
+// FreeNameUnclashed is FreeName after name_clash: it refuses, retiring nothing, when another of this
+// project's agents runs under s's cut name with another full name (NameClash, the holder read through c),
+// and frees name otherwise. The check reads herdr's agent list once and FreeName's first read is that
+// list, so it adds no herdr call. The error is the refusal line.
+func FreeNameUnclashed(d Deps, name string, s Start, c Conductors) error {
+	list := d.List()
+	if line := NameClash(s, Holder(d.Store, d.State, list, Cut(s.Name, s.Max), c)); line != "" {
+		return errors.New(line)
+	}
+	read, more := false, d.List
+	d.List = func() []byte {
+		if read {
+			return more()
+		}
+		read = true
+		return list
+	}
+	return FreeName(d, name)
+}
+
 // freeFinished is free_agent_name's case over state: nil for a finished holder (idle, gone, herdr's
 // idle or done), the only ones retired, and the refusal for any other.
 func freeFinished(name, state string) error {

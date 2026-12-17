@@ -158,7 +158,8 @@ func watchRun(c *call, catch statusCatch, exit func(int)) int {
 		}
 	}
 	w.share = watchShare(watchPoll(c))
-	// watch_prs' touch: watch-seen is there from the first poll on.
+	// watch_prs' touch: watch-seen is there from the start, empty where there was none, so a reader that
+	// counts its records finds it (docs/port/locks.tsv's row: this create is no lock).
 	_ = c.store.MkdirAll(c.frame.project + watchStateDir)
 	_ = c.store.CreateExclusive(c.frame.project+watchSeen, nil)
 	return w.run(ctx)

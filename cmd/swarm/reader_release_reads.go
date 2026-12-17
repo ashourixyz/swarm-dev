@@ -1,10 +1,10 @@
 package main
 
-// reader_release_reads.go is three reads merge --release makes, as _reader forms that bash's wrappers in
-// bin/lib/merge.sh run through release_reader: release-base (release_base), release-queue-empty
-// (release_queue_empty) and release-parent (release_parent). Their rules are internal/release's Base,
-// QueueEmpty and Parent. Each form follows release_reader's failed-line protocol: a refusal is a last
-// `failed: <text>` line on stdout and exit 1.
+// reader_release_reads.go is two reads merge --release makes, as _reader forms that bash's wrappers in
+// bin/lib/merge.sh run through release_reader: release-queue-empty (release_queue_empty) and
+// release-parent (release_parent). Their rules are internal/release's QueueEmpty and Parent. Each form
+// follows release_reader's failed-line protocol: a refusal is a last `failed: <text>` line on stdout
+// and exit 1.
 
 import (
 	"context"
@@ -15,38 +15,20 @@ import (
 
 // The forms' names.
 const (
-	readerReleaseReadsBase   = "release-base"
 	readerReleaseReadsQueue  = "release-queue-empty"
 	readerReleaseReadsParent = "release-parent"
 )
 
-// How many arguments each form takes after the release head: <base>; <owner/repo> <base> <pr>
-// <command>; and <owner/repo> <merge commit> <base> <checked>.
+// How many arguments each form takes after the release head: <owner/repo> <base> <pr> <command>; and
+// <owner/repo> <merge commit> <base> <checked>.
 const (
-	readerReleaseReadsBaseArgs   = 1
 	readerReleaseReadsQueueArgs  = 4
 	readerReleaseReadsParentArgs = 4
 )
 
 func init() {
-	registerReader(readerReleaseReadsBase, readerForm{run: readerReleaseReadsBaseForm})
 	registerReader(readerReleaseReadsQueue, readerForm{run: readerReleaseReadsQueueForm})
 	registerReader(readerReleaseReadsParent, readerForm{run: readerReleaseReadsParentForm})
-}
-
-// readerReleaseReadsBaseForm is `_reader release-base <release head> <base> -- <excludes>`: it fetches
-// origin's <base> into origin/<base> in the project and prints that commit (release.Deps.Base). When
-// git cannot fetch or read it, it prints a failed: line and exits 1.
-func readerReleaseReadsBaseForm(c *call) int {
-	d, args, ok := readerReleaseReadsDeps(c, readerReleaseReadsBase, readerReleaseReadsBaseArgs, "<base>")
-	if !ok {
-		return exitUsage
-	}
-	commit, fetched := d.Base(args[0], readerReleaseReadsFetch(c, d.ProjectDir))
-	if !fetched {
-		return readerNonfixPrint(c, readerReleaseReadsBase, []string{readerStageFailed + "cannot fetch origin/" + args[0] + " or read its commit"}, false)
-	}
-	return readerNonfixPrint(c, readerReleaseReadsBase, []string{commit}, true)
 }
 
 // readerReleaseReadsQueueForm is `_reader release-queue-empty <release head> <owner/repo> <base> <pr>

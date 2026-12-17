@@ -19,17 +19,24 @@ func init() {
 	// frame's STATE_DIR, PANE_DIR, RETIRED_LOG, AGENTS_LOG and AGENT_NAME_MAX, and runs herdr and claude
 	// from PATH itself, each call bounded by freeNameWait.
 	register("_read-state", entry{run: func(c *call) int { return freeNameRun(c, "_read-state", freeNameReadState) }})
-	register("_free-agent-name", entry{run: func(c *call) int { return freeNameRun(c, "_free-agent-name", freeNameFree) }})
+	register(freeNameEntry, entry{run: func(c *call) int { return freeNameRun(c, freeNameEntry, freeNameFree) }})
 	register("_retire-agent", entry{run: func(c *call) int { return freeNameRun(c, "_retire-agent", freeNameRetire) }})
 }
 
-// freeNameRun checks that the entry got one <name> and the frame's paths, then runs it over
-// freeNameDeps. Other arguments, or a frame without them, exit exitUsage with one line. Started from a
-// background job (SIGINT ignored, as step-up's and restart's starts run free_agent_name), it ignores
-// SIGQUIT too (signalsJobQuit), so the herdr and claude it starts hold both ignored, as bash's did.
+// freeNameEntry is free_agent_name's entry, which alone takes a clash check's <command> <full-name>.
+const freeNameEntry = "_free-agent-name"
+
+// freeNameRun checks that the entry got one <name> (and, for freeNameEntry, an optional <command>
+// <full-name>) and the frame's paths, then runs it over freeNameDeps. Other arguments, or a frame
+// without them, exit exitUsage with one line. Started from a background job (SIGINT ignored, as
+// step-up's and restart's starts run free_agent_name), it ignores SIGQUIT too (signalsJobQuit), so the
+// herdr and claude it starts hold both ignored, as bash's did.
 func freeNameRun(c *call, entry string, run func(*call, agentnames.Deps, string) int) int {
 	signalsJobQuit()
-	if len(c.args) != 1 {
+	if len(c.args) != 1 && (entry != freeNameEntry || len(c.args) != 3) {
+		if entry == freeNameEntry {
+			return c.die(exitUsage, entry+" takes <name> [<command> <full-name>], and was given "+strconv.Itoa(len(c.args))+" argument(s)")
+		}
 		return c.die(exitUsage, entry+" takes <name>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	d, err := freeNameDeps(c)
@@ -83,10 +90,20 @@ func freeNameReadState(c *call, d agentnames.Deps, name string) int {
 	return 0
 }
 
-// freeNameFree is `_free-agent-name <name>`: exit 0, printing nothing, once agentnames.FreeName has
-// freed the name; else it dies with 1 and the refusal, as free_agent_name's die did.
+// freeNameFree is `_free-agent-name <name> [<command> <full-name>]`: exit 0, printing nothing, once
+// agentnames.FreeName has freed the name; else it dies with 1 and the refusal, as free_agent_name's die
+// did. With <command> <full-name> it first refuses, retiring nothing, when another of the project's
+// agents runs under <full-name>'s cut with another full name (agentnames.FreeNameUnclashed), naming
+// <command>, as name_clash does, on the same herdr read.
 func freeNameFree(c *call, d agentnames.Deps, name string) int {
-	if err := agentnames.FreeName(d, name); err != nil {
+	err := error(nil)
+	if len(c.args) == 3 {
+		s := agentnames.Start{Command: c.args[1], Name: c.args[2], Max: d.Max}
+		err = agentnames.FreeNameUnclashed(d, name, s, agentnamesConductors(c))
+	} else {
+		err = agentnames.FreeName(d, name)
+	}
+	if err != nil {
 		return c.die(1, err.Error())
 	}
 	return 0
