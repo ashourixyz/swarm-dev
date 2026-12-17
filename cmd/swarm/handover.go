@@ -1,58 +1,69 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
+	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
+	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/handover"
-	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
 
-// handoverArgs is how many arguments _handover takes:
-// <out> <swarm> <memory> <checkout> <commit> <branch> <project>.
-const handoverArgs = 7
-
-// handoverFailed is _handover's exit on a wrong argument count, a clock it cannot read, or a copy or
-// write that failed: 1, the exit of a Python traceback, which handover_report dies on.
+// handoverFailed is handover's exit on every failure: a wrong argument, an out folder it may not use,
+// a board in no git repo, a clock it cannot read, or a copy or write that failed, as die gave it.
 const handoverFailed = 1
 
 // handoverWhen is how snapshot.md and RESTORE.md give the time: strftime's "%Y-%m-%d %H:%M UTC".
 const handoverWhen = "2006-01-02 15:04 UTC"
 
+// handoverWaitEnv sets how long each git, gh and herdr call may run, in within's seconds (at least 1);
+// handoverWait is the bound without it, bash's HANDOVER_WAIT.
+const (
+	handoverWaitEnv = "SWARM_HANDOVER_WAIT"
+	handoverWait    = 60 * time.Second
+)
+
+// handoverHerdrEnv is the variable herdr sets in its panes: herdr is asked for its agents only when it is 1.
+const handoverHerdrEnv = "HERDR_ENV"
+
+// handoverCopyHead starts the line a copy that failed prints first, its own error, as bash's
+// `binary_run _handover` did before handover_report's own line.
+const handoverCopyHead = "swarm: _handover: "
+
 // handoverBreaks turns each line break in a failure's text into a space, so the failure is one line.
 var handoverBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 
 func init() {
-	// handover_report (bin/lib/handover.sh) runs it in place of python3 and handover.py.
-	register("_handover", entry{needsFrame: true, run: func(c *call) int { return handoverCmd(c, git.Repo{}, os.LookupEnv) }})
+	register("handover", entry{needsFrame: true, run: func(c *call) int {
+		// gh runs in the project's folder whatever swarm.sh's cwd, as bash's `cd PROJECT_DIR` had it. Each
+		// call runs in a group of its own that its bound kills whole, as within's did.
+		d := handover.ReportDeps{Repo: git.Repo{Group: true}, Host: gh.Host{Dir: c.frame.project, Group: true}, Agents: herdr.Runner{Group: true}}
+		return handoverCmd(c, d, os.Getenv)
+	}})
 }
 
-// handoverCmd is the _handover entry, which handover_report runs as
-// `binary_run _handover <out> <swarm> <memory> <checkout> <commit> <branch> <project>`, once it has
-// checked <out> and written board.patch there. It reads the time through clock.UTCNow, then runs
-// handover.Write over repo, the store and env, and prints Write's line. With any other number of
-// arguments it writes nothing and exits handoverFailed with one line, and so it does on a time it
-// cannot read; on a copy or write that fails, what was written stays. Run by hand as
-// `swarm.sh _handover`, it skips handover_report's checks on <out>, as python3 bin/lib/handover.py
-// run by hand did.
-func handoverCmd(c *call, repo iface.Repo, env handover.Env) int {
-	if len(c.args) != handoverArgs {
-		return c.die(handoverFailed, "_handover takes <out> <swarm> <memory> <checkout> <commit> <branch> <project>, and was given "+
-			strconv.Itoa(len(c.args))+" argument(s)")
+// handoverCmd is `swarm.sh handover <dir> [--memory <dir>]`: handover.Report over d's git, gh and herdr,
+// with the store, the frame's board, project and board paths, HERDR_ENV, the bound and the clock filled
+// in, then Report's line on stdout. Each failure is one die line and handoverFailed; a copy that failed
+// prints its own error first, which goes in no die file.
+func handoverCmd(c *call, d handover.ReportDeps, getenv func(string) string) int {
+	paths, err := c.frame.boardPaths()
+	if err != nil {
+		return handoverFail(c, err)
 	}
 	now, err := clock.UTCNow()
 	if err != nil {
 		return handoverFail(c, err)
 	}
-	a := c.args
-	args := handover.Args{Out: a[0], Swarm: a[1], Memory: a[2], Checkout: a[3],
-		Commit: a[4], // outcome-scan: ok the entry's fifth argument, the commit; it reads no file's columns
-		Branch: a[5], Project: a[6]}
-	line, err := handover.Write(handover.Deps{Repo: repo, Store: c.store, Env: env, When: now.Format(handoverWhen)}, args)
+	d.Store, d.Stderr, d.Board, d.Project, d.BoardPaths = c.store, c.stderr, c.frame.board, c.frame.project, paths
+	d.HerdrEnv, d.Bound, d.When = getenv(handoverHerdrEnv), handoverBound(getenv), now.Format(handoverWhen)
+	line, err := handover.Report(d, c.args)
 	if err != nil {
 		return handoverFail(c, err)
 	}
@@ -62,7 +73,22 @@ func handoverCmd(c *call, repo iface.Repo, env handover.Env) int {
 	return 0
 }
 
-// handoverFail stops the entry as die() does, with err as one line, and gives handoverFailed.
+// handoverBound is SWARM_HANDOVER_WAIT read as within reads its seconds, or handoverWait when it is
+// unset or empty.
+func handoverBound(getenv func(string) string) time.Duration {
+	v := getenv(handoverWaitEnv)
+	if v == "" {
+		return handoverWait
+	}
+	d, _ := reportwindow.Bound(v, clock.Real())
+	return d
+}
+
+// handoverFail stops the entry as die() does, with err, and gives handoverFailed. A copy that failed has
+// its own error printed first, as one line on stderr alone.
 func handoverFail(c *call, err error) int {
-	return c.die(handoverFailed, "_handover: "+handoverBreaks.Replace(err.Error()))
+	if copyErr, ok := errors.AsType[*handover.ReportCopyError](err); ok {
+		_, _ = fmt.Fprintln(c.stderr, handoverCopyHead+handoverBreaks.Replace(copyErr.Err.Error()))
+	}
+	return c.die(handoverFailed, err.Error())
 }
