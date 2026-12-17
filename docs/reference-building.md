@@ -747,13 +747,13 @@ story's new PR has a new head, so it is reported. Watches that run at once share
 lead's rewrite of its waiting lines can drop an `opened` line written at the same moment, so a PR can
 be reported opened twice; `review-agent` refuses a second start while the first is still reviewing.
 The lead's bare `watch` never prints it.
-With no repos named, `watch` polls the project's own repo, when the project is one, and each repo a story's `repo:` names, as the binary's `_watch-names` entry lists them.
+With no repos named, `watch` polls the project's own repo, when the project is one, and each repo a story's `repo:` names.
 A conductor's `watch --epic` or `--backlog` leaves out the repo of a story no agent builds, such as a `kind: lead` story that edits only a board kept outside any repo and so names the board's folder.
 `watch` also leaves out a repo with no clone under `repos_dir`, and watches the rest.
 It warns of each one on stderr, naming the repo and the story that names it.
 With no repo left, it exits with `watch: no repo to watch`.
 A conductor's `watch --epic` or `--backlog` also returns `merged: <slug> <PR URL>`, exit 0, when a story PR of its own has merged since a watch of the same epic, or of the backlog, saw it open.
-It prints one such line for each PR that merged, and the binary's `_watch-merged` entry decides which ones did.
+It prints one such line for each PR that merged.
 So a conductor whose next story waits on that merge wakes for it.
 The watch records each of its PRs it lists as `open <repo>#<n> <slug> <epic, or - for the backlog>` in `watch-seen`, so it also catches a merge made while no watch ran, even after the merge deleted the story file.
 It reads a recorded PR's state once, with one `gh api` call, when the PR leaves the open list.

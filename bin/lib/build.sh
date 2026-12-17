@@ -383,7 +383,7 @@ merge_note_rule() {
 # fix_main_rule — a review agent's merge that turns the base red (merge = agent, or under merge = human
 # an HLD's merge grant) writes a fix-main story, which next names to the lead, whose note asks a running
 # conductor to build it. It is outside
-# every epic, and watch says no fix-main PR opened (opened_due), so the conductor starts its review agent
+# every epic, and watch says no fix-main PR opened (internal/watch's opened rule), so the conductor starts its review agent
 # from the builder's reply.
 fix_main_rule() {
   printf '%s' "When a note names a \`fix-main-<short sha>\` story (CI on the base went red after a merge, and \`swarm.sh merge\` wrote that story), start its builder at once with \`swarm.sh story --strict fix-main-<short sha>\`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. \`swarm.sh watch\` prints no \`opened\` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL."

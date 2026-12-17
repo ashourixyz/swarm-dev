@@ -11,8 +11,8 @@ import (
 )
 
 // This file decides wake_action_floor's hold: how long a conductor's watch keeps a line it found
-// before it wakes the conductor. bash's conductor_watch (bin/lib/lifecycle.sh) asks for it through the
-// binary's _wake-delay entry, holds the line that long and polls on meanwhile.
+// before it wakes the conductor. The watch entry (cmd/swarm/watch.go) asks for it through wakeDelayFor
+// (cmd/swarm/wake_delay.go), holds the line that long and polls on meanwhile.
 
 // holdable are the reasons Delay may hold: a watch's no-checks line, a head that has had no check run
 // yet. Every other reason needs action and is never held: an opened PR, a queued head and a finished
@@ -29,7 +29,7 @@ func NeedsAction(reason string) bool { return !holdable[reason] }
 // MinWakeSample is how many wakes a reason needs in the window before Delay trusts its share.
 const MinWakeSample = 10
 
-// WakeWindowDays is the window _wake-delay counts wakes and pace over: the days up to today.
+// WakeWindowDays is the window the hold counts wakes and pace over: the days up to today.
 const WakeWindowDays = 7
 
 // ReasonCount is how often one reason woke a conductor, and how often that wake acted.

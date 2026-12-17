@@ -286,7 +286,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   Any other value stops `swarm.sh` with the file and line.
 - `wake_action_floor` (default `off`): a whole number from 1 to 100, the percent of wakes that must lead to action for a conductor's `watch` line to wake it at once.
   Each conductor wake re-reads its whole session, so a wake that only starts its watch again costs tokens and does nothing.
-  With the floor on, when a conductor's `watch` (`--epic` or `--backlog`) finds a line, the binary looks up the line's reason over every conductor's wakes of the last 7 days.
+  With the floor on, when a conductor's `watch` (`--epic` or `--backlog`) finds a line, it looks up the line's reason over every conductor's wakes of the last 7 days.
   Only a `no-checks` line can be held: a PR head that has had no check run for 10 minutes.
   It is held when that reason woke conductors at least 10 times and acted in under the floor's share of them.
   The hold lasts until the repo's median CI time (each PR's first `pr-opened` to its `first-green`, each `url=` once) has passed since the PR last changed, which the line's age gives.
@@ -296,7 +296,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   A line that needs action is never held: an opened PR, a queued head, a finished check (`watch` prints a red one the same as a green one), a step-up, a conflict, `epic-done`, an agent waiting, and a line of no known kind.
   Nor is any `wait` or `wait-pr` line (a builder done, a review finished, a held or escalated story, an expired login, an API error), a note from the lead or any other prompt: no watch hold sits in front of them.
   A hold logs `wake-held` with `reason=` and `seconds=`, which `flow`'s `conductor_wakes` section adds to that wake's event-to-action time.
-  A binary that cannot answer holds nothing, and `off` leaves every watch as it was.
+  A clock that cannot be read holds nothing, and `off` leaves every watch as it was.
   Any other value stops `swarm.sh` with the file and line.
 - `watch_poll` (default `60`): a whole number of seconds from 1: how long `swarm.sh watch` waits between polls.
   One poll reads each watched repo's open PRs with one GraphQL query: up to 100 PRs, each with its head, its mergeable state and its check run counts.

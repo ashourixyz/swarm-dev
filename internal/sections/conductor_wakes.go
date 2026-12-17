@@ -100,7 +100,7 @@ const syntheticModel = "<synthetic>"
 // reportSuffix ends the report file a conductor writes last (bin/lib/build.sh's conductor_report).
 const reportSuffix = ".report.md"
 
-// watchKinds are the lines bin/lib/merge.sh's watch_prs returns on, by a text each holds, in the order
+// watchKinds are the lines swarm.sh watch returns on (cmd/swarm/watch.go), by a text each holds, in the order
 // they are tried.
 var watchKinds = []struct{ text, kind string }{
 	{"CONFLICTS with its base", "conflict"},
@@ -113,7 +113,7 @@ var watchKinds = []struct{ text, kind string }{
 	{" has had no checks for ", "no-checks"},
 }
 
-// watchOpened ends watch_prs's line for a story PR that opened.
+// watchOpened ends watch's line for a story PR that opened.
 const watchOpened = " opened"
 
 // quietKinds are the watch line kinds that ask the conductor for no action at once: a PR that has had

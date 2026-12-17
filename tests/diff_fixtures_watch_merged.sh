@@ -1,9 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_watch_merged.sh — tests/diff_run.sh's fixture for watch's merged line: a conductor's
 # watch --epic over a gh stub where no PR merged. The epic's PR #2 is open, its checks finished, and
-# already recorded open in watch-seen; its PR #3 is recorded merged. A tree with the binary's
-# _watch-merged entry judges the poll in Go, which adds no record and reads no PR here; an older tree
-# has no merged line. Both must print the same checks-finished line, write the same files and make the
+# already recorded open in watch-seen; its PR #3 is recorded merged. The poll's merged rule
+# (internal/watch's Merged) adds no record and reads no PR here. Both must print the same checks-finished line, write the same files and make the
 # same gh calls. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its
 # header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings

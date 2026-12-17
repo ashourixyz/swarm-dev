@@ -15,7 +15,7 @@ WAIT_PR_TRIES=3         # transient gh errors in a row wait-pr retries; the next
 WAIT_PR_POLL_MAX=120    # the most seconds between wait-pr's reads, which double from MERGE_POLL while every pending check stays queued (SWARM_WAIT_PR_POLL_MAX)
 WAIT_PR_EDGE=2          # seconds a longer wait-pr pause leaves before the deadline for one more read: SECONDS counts whole seconds, so one second of room can be gone when the pause ends
 # CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
-WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age is one under it
+WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age, which next's queued: lines share, is one under it
 MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
 MAIN_CI_RED=1
 MAIN_CI_COVERED=4
@@ -3392,7 +3392,7 @@ rate_reset() {
 }
 
 # GH_RATE: GitHub's budgets as the loops' reads last left them. Its first line is REST's, as the gh shim last
-# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which watch_prs and wait_pr set to this
+# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which the watch entry and wait_pr set to this
 # file for their reads): `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
 # epoch>` follows it, or stands alone, with GraphQL's points as a GraphQL poll's reply gave them
 # (pr_poll_graphql, rate_keep_graphql). Each writer keeps the other's line. The poll loops read it before
@@ -3486,37 +3486,10 @@ poll_graphql_due() {
   return 1
 }
 
-# The open-PR list a watch poll reads of a repo, by GraphQL (pr_poll_graphql open): the newest-updated 100
-# (WATCH_GRAPHQL_PAGE), each with its head, its mergeable state and its last commit's checks, and the budget.
-WATCH_GRAPHQL_PAGE=100
-WATCH_GRAPHQL="query(\$o: String!, \$r: String!) { rateLimit { remaining limit resetAt } repository(owner: \$o, name: \$r) {"
-WATCH_GRAPHQL+=" pullRequests(states: OPEN, first: ${WATCH_GRAPHQL_PAGE}, orderBy: {field: UPDATED_AT, direction: DESC}) { totalCount nodes {"
-WATCH_GRAPHQL+=" number headRefOid headRefName updatedAt mergeable commits(last: 1) { nodes { commit { oid"
-WATCH_GRAPHQL+=" statusCheckRollup { contexts(first: ${WATCH_GRAPHQL_PAGE}) { totalCount nodes { __typename ... on CheckRun { status } } } } } } } } } } }"
-# Its answer as lines (gh's --jq): the budget, `<remaining> <limit> <reset epoch>`, then each story/* PR as
-# `<number> <head> <branch> <updated epoch> <mergeable state> <check runs> <ones not completed>`, the two
-# counts `- -` where the last commit is not the head or has more checks than one page, as watch's REST
-# read of a head's check runs counts its first page. A list of more PRs than one page is an error. Both
-# strings are one line, built in parts, so no log or error that quotes a call spans lines.
-# shellcheck disable=SC2016 # jq's own $ names, not the shell's
-WATCH_GRAPHQL_ROWS='.data.rateLimit as $l | "\($l.remaining) \($l.limit) \($l.resetAt | fromdateiso8601)",'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' (.data.repository.pullRequests | if .totalCount > (.nodes | length) then error("\(.totalCount) open PRs, past one page") else .nodes[] end'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' | select(.headRefName | startswith("story/")) | .headRefOid as $h'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' | (.commits.nodes[-1].commit // {}) as $c | ($c.statusCheckRollup.contexts // {totalCount: 0, nodes: []}) as $x'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' | [.number, $h, .headRefName, (.updatedAt | fromdateiso8601), .mergeable]'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' + (if $c.oid == $h and $x.totalCount <= ($x.nodes | length)'
-# shellcheck disable=SC2016
-WATCH_GRAPHQL_ROWS+=' then [$x.nodes[] | select(.__typename == "CheckRun")] | [length, ([.[] | select(.status != "COMPLETED")] | length)]'
-WATCH_GRAPHQL_ROWS+=' else ["-", "-"] end) | map(tostring) | join(" "))'
 POLL_WHY_CHARS=200   # the most of a failed GraphQL read's reason pr_poll_graphql says
 
 # poll_rate <output> — set POLL_RATE to the first line of <output> that is a budget, `<remaining> <limit>
-# <reset epoch>` (rate_parse), else empty. A row of watch's list has more fields, and a notice none such.
+# <reset epoch>` (rate_parse), else empty. A head line has more fields, and a notice none such.
 # Builtins only.
 poll_rate() {
   local line
@@ -3527,60 +3500,39 @@ poll_rate() {
 }
 
 # pr_poll_graphql <loop> <seconds> <owner/repo> pr <n> <head|-> <want|-> <memo|-> [<base> <changed>]
-# pr_poll_graphql <loop> <seconds> <owner/repo> open
-# One poll's reads of a repo as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
+# One poll's reads of a PR as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
 # while GitHub's GraphQL budget allows (poll_graphql_due). It records the budget its reply gives in GH_RATE
 # (rate_keep_graphql), for the pause after it (rate_backoff) and the next poll's check.
-# pr: wait-pr's poll of PR <n>, and merge's read of its head (head_green), through ci_gate poll: sets POLL_HEAD
+# It is wait-pr's poll of PR <n>, and merge's read of its head (head_green), through ci_gate poll: sets POLL_HEAD
 # to the head fields as wait-pr's REST head
 # read gives them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
 # ci_gate head's exit and lines for it, the expected workflows as head mode reads them (<memo>, <base>,
-# <changed>); POLL_RC is empty when it judged nothing.
-# open: watch's list (WATCH_GRAPHQL): sets POLL_ROWS to watch_rows' rows, each with three more fields, the
-# PR's mergeable state and its head's check run counts (WATCH_GRAPHQL_ROWS; `- -` for none read).
-# Returns 0 on an answer, 142 when a pr read is cut at <seconds>, and 1 when the loop reads by REST, with
-# POLL_REPLIED set when a reply came back all the same (past one page), whose points count toward the pause,
+# <changed>); POLL_RC is empty when it judged nothing. watch's list reads in Go (internal/watch's reads.go).
+# Returns 0 on an answer, 142 when the read is cut at <seconds>, and 1 when the loop reads by REST, with
+# POLL_REPLIED set when a reply came back all the same, whose points count toward the pause,
 # and POLL_SPENT set when that is for GraphQL's budget (nearly spent, or a rate limit in the read's error), so
 # the loop's REST reads leave GraphQL out too (wait-pr's head read, PR_REST_HEAD): the
-# budget is nearly spent, or the read failed (a reply past one page too, whose budget is still kept),
+# budget is nearly spent, or the read failed (a reply that came back too, whose budget is still kept),
 # said once per repo on stderr, `swarm: <loop>: the GraphQL
-# read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does. An
-# open read cut at <seconds> is such a failure: watch's REST reads are not bounded either.
+# read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does.
 pr_poll_graphql() {
-  local loop="$1" secs="$2" repo="$3" kind="$4" out rc=0 left limit reset now err why line
+  local loop="$1" secs="$2" repo="$3" out rc=0 left limit reset
   shift 4
-  POLL_HEAD="" POLL_RC="" POLL_WHY="" POLL_ROWS="" POLL_SPENT="" POLL_REPLIED=""
+  POLL_HEAD="" POLL_RC="" POLL_WHY="" POLL_SPENT="" POLL_REPLIED=""
   poll_graphql_due "${loop}" || { POLL_SPENT=1; return 1; }
-  if [[ "${kind}" == pr ]]; then
-    # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
-    out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" "$(gate_bin)" _ci-gate poll "${repo}" "$@")" || rc=$?
-    (( rc != 142 )) || return 142
-    # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: no binary (127), or one that died.
-    (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
-  else
-    # gh's stderr goes to a file of this shell's, read with builtins and removed, so the reason a failure
-    # gives is gh's own last line and never a line of its answer.
-    err="${TMPDIR:-/tmp}/swarm-poll-graphql.$$"
-    out="$(within "${secs}" gh api graphql -f query="${WATCH_GRAPHQL}" -f o="${repo%%/*}" -f r="${repo#*/}" -q "${WATCH_GRAPHQL_ROWS}" 2> "${err}")" || rc=$?
-    why=""; while IFS= read -r line; do [[ -z "${line}" ]] || why="${line}"; done 2>/dev/null < "${err}" || true
-    rm -f "${err}"
-    (( rc != 142 )) || why="no answer within ${secs}s"
-    (( rc == 0 )) || [[ -n "${why}" ]] || why="gh exited ${rc}"
-    (( rc == 0 )) || rc=${POLL_REST}
-    # An answer with no budget line is no reply to this query: an empty one would read as no open PRs, and
-    # the watch would see none of them.
-    poll_rate "${out}"
-    if (( rc == 0 )) && [[ -z "${POLL_RATE}" ]]; then why="an unreadable GraphQL answer"; rc=${POLL_REST}; fi
-    out="${out}${why:+$'\n'error ${why}}"
-  fi
+  # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
+  out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" "$(gate_bin)" _ci-gate poll "${repo}" "$@")" || rc=$?
+  (( rc != 142 )) || return 142
+  # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: no binary (127), or one that died.
+  (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
   poll_rate "${out}"
   read -r left limit reset <<< "${POLL_RATE}" || true
   if (( rc == POLL_REST )); then
-    # A reply that came back but cannot stand in for the REST reads (past one page) spent points all the
-    # same: its budget is kept.
+    # A reply that came back but cannot stand in for the REST reads spent points all the same: its
+    # budget is kept.
     [[ -z "${POLL_RATE}" ]] || POLL_REPLIED=1
     rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
-    # The reason: the last line, `error <why>` (ci_gate poll's, or gh's stderr's for watch), cut to POLL_WHY_CHARS.
+    # The reason: the last line, ci_gate poll's `error <why>`, cut to POLL_WHY_CHARS.
     out="${out##*$'\n'}"; out="${out#error }"; out="${out:0:${POLL_WHY_CHARS}}"
     # A rate limit is GraphQL's budget gone, or GitHub's per-minute limit: the fallback leaves GraphQL out.
     [[ "${out}" != *[Rr]ate\ [Ll]imit* ]] || POLL_SPENT=1
@@ -3591,15 +3543,10 @@ pr_poll_graphql() {
   fi
   POLL_SAID="${POLL_SAID// ${repo} / }"
   rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
-  if [[ "${kind}" == pr ]]; then
-    # ci_gate poll's lines: the budget, the head fields, then its verdict.
-    out="${out#*$'\n'}"
-    POLL_HEAD="${out%%$'\n'*}"; POLL_WHY="${out#"${POLL_HEAD}"}"; POLL_WHY="${POLL_WHY#$'\n'}"
-    (( rc == POLL_UNJUDGED )) || POLL_RC=${rc}
-    return 0
-  fi
-  [[ -z "${out}" ]] || now="$(date +%s)"
-  [[ -z "${out}" ]] || POLL_ROWS="$(awk -v now="${now}" '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 7 { a = now - $4; print $1, $2, $3, (a > 0 ? a : 0), $5, $6, $7 }' <<< "${out}")"
+  # ci_gate poll's lines: the budget, the head fields, then its verdict.
+  out="${out#*$'\n'}"
+  POLL_HEAD="${out%%$'\n'*}"; POLL_WHY="${out#"${POLL_HEAD}"}"; POLL_WHY="${POLL_WHY#$'\n'}"
+  (( rc == POLL_UNJUDGED )) || POLL_RC=${rc}
   return 0
 }
 
@@ -4146,18 +4093,17 @@ release_lines() {
   [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
 }
 
-# watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
+# watch_scope [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for next's queued: lines
+# (queued_lines), as the watch entry (cmd/swarm/watch.go) scopes a watch. With
 # --epic, only that epic's stories' story/<slug> heads count, and the fix-main stories' (no epic, but
 # every conductor builds and merges one), and with --backlog only those of stories with no epic
 # (WATCH_HEADS empty: every story/* head); the default repos are then those stories' repos: a
 # conductor must not wake for another epic's PR on the same board. WATCH_NAMES holds each
 # repo as the board names it (repo_slug resolves one). The binary's _watch-names builds the default
 # list: a scoped watch leaves out the repo of a story no agent builds (a lead story's, which can name
-# a board kept outside any repo), and with --cloned (watch's own) a repo with no clone is left out with
-# a warning naming it. Dies with no repo to watch.
+# a board kept outside any repo). Dies with no repo to watch.
 watch_scope() {
   local epic="" stories=("${BOARD}"/stories/*.md) f opts=() names
-  if [[ "${1:-}" == --cloned ]]; then opts+=(--cloned); shift; fi
   WATCH_HEADS=""
   if [[ "${1:-}" == --epic || "${1:-}" == --backlog ]]; then
     # The backlog's stories are those whose epic: is empty; heads stays non-empty, so no other PR counts.
@@ -4179,7 +4125,7 @@ watch_scope() {
       || die "watch: cannot read the repos the board's stories name"
     read -r -a WATCH_NAMES <<< "${names}"
   fi
-  # With nothing to poll, watch's loop would sleep forever.
+  # With nothing to poll, there are no queued: lines to read.
   [[ ${#WATCH_NAMES[@]} -gt 0 ]] || die "watch: no repo to watch${epic:+ for epic ${epic}}"
 }
 
@@ -4189,7 +4135,8 @@ watch_scope() {
 # (report_read's 142, under next's deadline), which says nothing of the origin, it says so and
 # returns 142.
 # The name gh gives is kept (repo_name) while that origin URL is unchanged, and a kept name is printed
-# with no read at all, so each watch poll does not ask gh again. A read that failed or was cut keeps
+# with no read at all, so each next does not ask gh again (the watch entry reads and keeps the same
+# names, cmd/swarm/red_scan.go's redScanRepoSlug). A read that failed or was cut keeps
 # no name, and nor does a repo with no origin URL to keep it under.
 repo_slug() {
   local src rc=0 argv origin own
@@ -4221,23 +4168,19 @@ repo_slug_read() {
 # origin_read <origin URL> — repo_slug's read of the origin, as read_args prints it.
 origin_read() { read_args gh repo view "$1" --json nameWithOwner -q .nameWithOwner; }
 
-# watch_repos die|warn — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once: a
-# story's repo: can name the project's own repo. One that cannot be resolved stops watch (die), or for
-# next (warn) is left out: warned of on stderr, or, when its read was cut at the deadline, named on a
-# `not checked:` line on stdout, in place of its queued: lines.
+# watch_repos — set WATCH_REPOS to WATCH_NAMES resolved (repo_slug), each owner/name once, for next's
+# queued: lines: a story's repo: can name the project's own repo. One that cannot be resolved is left
+# out: warned of on stderr, or, when its read was cut at the deadline, named on a `not checked:` line on
+# stdout, in place of its queued: lines.
 watch_repos() {
   local name r rc
   WATCH_REPOS=()
   for name in "${WATCH_NAMES[@]}"; do
     rc=0
-    if [[ "$1" == die ]]; then
-      r="$(repo_slug "${name}")" || die "${r}"
-    else
-      r="$(repo_slug "${name}" 2>/dev/null)" || rc=$?
-      if (( rc == 142 )); then
-        echo "not checked: ${name}'s open PRs waiting for a review (gh repo view cut at ${REPORT_SECONDS} s)"; continue
-      elif (( rc != 0 )); then echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue; fi
-    fi
+    r="$(repo_slug "${name}" 2>/dev/null)" || rc=$?
+    if (( rc == 142 )); then
+      echo "not checked: ${name}'s open PRs waiting for a review (gh repo view cut at ${REPORT_SECONDS} s)"; continue
+    elif (( rc != 0 )); then echo "warning: ${r}, so its PRs waiting for a review are unknown" >&2; continue; fi
     [[ " ${WATCH_REPOS[*]-} " == *" ${r} "* ]] || WATCH_REPOS+=("${r}")
   done
 }
@@ -4249,15 +4192,15 @@ watch_repos() {
 # green by ci_gate's rule for queue_minutes or more (ci_gate age). The file
 # checks come first, so a reviewed head costs no gh call. Nothing otherwise, or when gh cannot tell,
 # but a `not checked:` line naming the PR when next's ci_gate age was cut at the deadline (142).
-# With WATCH_SHARE set (watch_prs, and next_bridge_queued for next's queued: lines), ci_gate age's check-runs and
-# status reads go through the poll cache, so concurrent watches and next share them. Under watch_prs
-# (WATCH_ETAG) they are conditional reads too (watch_gh).
+# With WATCH_SHARE set (next_bridge_queued, for next's queued: lines), ci_gate age's check-runs and
+# status reads go through the poll cache, so next shares them with concurrent watches, whose queued line
+# the watch entry (cmd/swarm/watch.go) reads in process by the same rule and cache.
 queued_line() {
   local slug="${4#story/}" m share_dir=""
   if [[ -f "${BOARD}/stories/${slug}.md" ]] && ! agent_kind "$(fm "${BOARD}/stories/${slug}.md" kind)"; then return 0; fi
   if review_on_head "${slug}" "$3"; then return 0; fi
   if (( ${WATCH_SHARE:-0} > 0 )); then share_dir="${PROJECT_DIR}/.swarm/poll-cache"; fi
-  m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="${WATCH_ETAG:-}" \
+  m="$(SWARM_POLL_CACHE="${share_dir}" SWARM_POLL_CACHE_SECONDS="${WATCH_SHARE:-0}" SWARM_GH_ETAG="" \
     ci_gate age "$1" "$3" 2>/dev/null)" || {
     [[ $? != 142 ]] || echo "not checked: whether $1 #$2 $4 waits for a review (ci_gate age cut at ${REPORT_SECONDS} s)"
     return 0; }
@@ -4290,6 +4233,11 @@ queued_read() {
     -q '.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"'
 }
 
+# watch_share — the poll cache's max age, in whole seconds, for next's queued: lines (WATCH_SHARE), as the
+# watch entry's reads take it: one under a poll (WATCH_POLL, scaled as nap: 59 s), 0 (off) for a scaled
+# poll under 2 s.
+watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; print (n > 0 ? n : 0) }'; }
+
 # queued_sent <file> — when the lead sends a conductor queued: lines (tell note), record each line's
 # head in watch-seen as watch records one it reports (queued <sha7>, the line's own), so neither watch
 # nor next sends that head's line again.
@@ -4299,357 +4247,6 @@ queued_sent() {
   sed -n 's/^queued: .* with no review on \([^ (]*\).*/\1/p' "$1" | while IFS= read -r s; do
     grep -qx "queued ${s}" "${seen}" || echo "queued ${s}" >> "${seen}"
   done
-}
-
-# watch [--epic <slug>|--backlog] [repo...] — block until a story/* PR in these repos (watch_scope)
-# needs the lead, print one line saying which and why, and exit 0. With --epic or --backlog, a story PR
-# first seen open is said once (`<repo> #<n> <branch> opened`, watch-seen's opened <repo>#<n>, and an
-# events.tsv line `pr-opened <slug>`, outcome ok and the field url=<the PR's URL>), before anything else about it, unless opened_due leaves it out (a lead story's, a fix-main story's, or one
-# whose head already has a review). With --epic or --backlog, a story PR of its own that merged since a
-# watch of that scope saw it open is said once too, `merged: <slug> <PR URL>` (watch_merged), so a
-# conductor whose next story waits on that merge wakes. Watches that run at once share watch-seen, and the lead's rewrite
-# of its waiting lines can drop an opened line written meanwhile, so a PR can be said opened twice, as
-# a done or conflict line can be said twice (review-agent refuses a second start while the first still
-# reviews). A PR needs the lead when its checks on a new head have all finished, unless merge made
-# that head by merging the base in (base_merged), which it waits on and merges itself,
-# when it conflicts with its base (a conflicted PR runs no checks, so waiting on checks never ends),
-# when its head has had no check at all for WATCH_STALL_SECS (default 600), or when its head, its
-# checks reported finished, has waited green for a review (queued_line). An agent of this
-# project whose session is waiting (herdr's blocked, for an agent herdr answers for) also needs the
-# lead, named with what it waits for. Each head is reported once, and each agent's wait once, until a
-# poll finds that agent no longer waiting (state in .swarm/state). With escalate_ladder set, a watch
-# with --epic or --backlog steps up a story of its own whose PR went red on STEP_UP_RED_HEADS heads of
-# its build (_ci-red-scan); the lead's bare watch leaves that to the story's conductor.
-# Each repo's poll reads by one GraphQL query (pr_poll_graphql open) while GitHub's GraphQL budget allows:
-# the open-PR list, each PR's mergeable state and its head's check run counts, which stand in for the
-# REST reads below, and for those alone; queued_line's and the ladder's reads stay as they are. A GraphQL
-# read that fails, or a budget under RATE_STOP_PERCENT, sends that repo's poll to the REST reads, said
-# once on stderr. A GraphQL read is never shared or conditional.
-# On the REST reads, concurrent watches share each poll's reads: the open-PR list (watch_rows), each head's check runs and
-# queued_line's ci_gate age reads go through the poll cache (the binary's _poll-cache and _ci-gate, .swarm/poll-cache),
-# which takes a read another watch, or next's queued: lines (next_bridge_queued), made under WATCH_SHARE seconds
-# ago, and keeps a read only when it succeeded. WATCH_SHARE is one second under a poll (WATCH_POLL,
-# scaled as nap: 59 s), so a lone watch never reads its own; 0 (a scaled poll under 2 s) is off. A
-# shared read can be up to that old, so a change can take a poll longer to be seen. The mergeable read
-# (watch_mergeable) is never shared: it is keyed by PR number, not head, and a kept MERGEABLE would hide
-# a new conflict.
-# Those reads, the mergeable one too, are conditional (WATCH_ETAG, bin/gh-shim/gh's SWARM_GH_ETAG): a
-# read GitHub finds unchanged since the last is its 304, which costs no rate limit, and gives the answer
-# a plain read would, so it is never stale. The ladder's reads (_ci-red-scan) stay plain.
-# Their replies leave GitHub's REST budget in GH_RATE (SWARM_GH_RATE), and a GraphQL poll's reply its
-# GraphQL budget; each pause between polls reads the budget the poll spent, GraphQL's when every repo
-# read by GraphQL (rate_backoff): low, the poll is twice or four times as long; nearly
-# spent, the watch waits until just past the reset, said once on stderr.
-# A conductor's `watch --epic <slug>`, with no repos named, prints `epic-done: <slug> has no agent work
-# left` and exits 0 on a poll that lists every repo, finds no open PR of the epic's stories
-# (epic_pr) and no agent work left in the epic (agent_work_left, the rule of conductor_note's finish:
-# line), and finds no such PR again on an uncached list (epic_unlisted), so the conductor writes its
-# report: a watch that outlived its epic's last merge kept the conductor busy, and next waiting on it,
-# for hours. A poll whose list failed for any repo cannot tell, so it polls on; a watch given repos
-# sees only those, so it never says it.
-watch_prs() {
-  local WATCH_HEADS WATCH_NAMES WATCH_REPOS repo WATCH_SHARE epic="" listed epic_open
-  # The folder watch's polling reads (watch_gh, watch_mergeable, queued_line's) keep their ETags in, and
-  # the file their replies' REST budget goes to (GH_RATE), which each pause reads (rate_backoff).
-  local WATCH_ETAG="${PROJECT_DIR}/.swarm/gh-etag"
-  local -x SWARM_GH_RATE="${GH_RATE}"
-  [[ "${1:-}" != --epic || $# -ne 2 ]] || epic="$2"
-  # scope: the epic a scoped watch is for, or - for the backlog, which its merged lines are keyed by.
-  local scope=""
-  case "${1:-}" in --epic) scope="${2:-}" ;; --backlog) scope=- ;; esac
-  watch_scope --cloned "$@"; watch_repos die
-  WATCH_SHARE="$(watch_share)"
-  local heads="${WATCH_HEADS}" repos=("${WATCH_REPOS[@]}") seen="${STATE_DIR}/watch-seen" stall="${WATCH_STALL_SECS:-600}" n sha br mergeable age total pending q
-  # homes: "<slug>=<owner/repo>" for each of these stories, its own repo (repo:, or the project), so a
-  # red head on another repo's story/<slug> PR is never this <slug>'s (_ci-red-scan).
-  local homes="" home h f
-  if [[ -n "${CFG_escalate_ladder:-}" && -n "${heads}" ]]; then
-    for h in ${heads#-}; do
-      f="${BOARD}/stories/${h#story/}.md"
-      home="$(repo_slug "$(fm "${f}" repo)" 2>/dev/null)" && homes+=" ${h#story/}=${home}"
-    done
-  fi
-  mkdir -p "${STATE_DIR}"; touch "${seen}"
-  # warned: a mergeable read failed this poll, said once. Each PR's state is read only where a branch
-  # below uses it, so a watch that returns at one PR reads none past it. unlisted: the repos whose list
-  # failed, said once until it next succeeds. unread: the PRs whose check-runs read failed, likewise.
-  local warned unlisted=" " rows runs why unread=" " via used prc row_merge row_total row_pending left
-  # epic_known, epic_extra, epic_said: epic_unlisted's resolved repo names, the owner/names it added and
-  # the failures it has said.
-  local epic_known=" ${WATCH_NAMES[*]} " epic_extra="" epic_said=" "
-  while :; do
-    warned=""; listed=1; epic_open=""; used=" "
-    for repo in "${repos[@]}"; do
-      # The repo's one GraphQL poll (pr_poll_graphql open), while the budget allows: its rows carry each PR's
-      # mergeable state and check run counts, which stand in for watch_mergeable's and the check-runs read.
-      # It failing falls back to the REST list (watch_rows) and those reads, as does a row with no counts
-      # for its check runs alone.
-      prc=0; pr_poll_graphql watch "${WATCH_POLL}" "${repo}" open || prc=$?
-      if (( prc == 0 )); then rows="${POLL_ROWS}"; used+="graphql "
-      elif ! { used+="rest "; [[ -z "${POLL_REPLIED}" ]] || used+="graphql "; rows="$(watch_rows "${repo}")"; }; then
-        listed=""
-        if [[ "${unlisted}" != *" ${repo} "* ]]; then
-          echo "swarm: watch: gh cannot list ${repo}'s open PRs: ${rows##*$'\n'}" >&2; unlisted+="${repo} "
-        fi
-        continue
-      fi
-      unlisted="${unlisted// ${repo} / }"
-      # A conductor's watch says once that a story PR of its own merged, ahead of the rest of the repo.
-      if [[ -n "${heads}" ]] && watch_merged "${repo}" "${scope}"; then return 0; fi
-      while read -r n sha br age row_merge row_total row_pending; do
-        [[ -n "${n}" ]] || continue
-        [[ -z "${epic}" ]] || ! epic_pr "${epic}" "${heads}" "${br}" || epic_open=1
-        [[ -z "${heads}" || " ${heads} " == *" ${br} "* ]] || continue
-        # A conductor's watch (heads set) says once that a story PR opened, so it starts the review
-        # agent; from the list and the board alone, before any read of the PR. The lead's bare watch
-        # leaves that to it.
-        if [[ -n "${heads}" ]] && ! grep -qxF "opened ${repo}#${n}" "${seen}" && opened_due "${br#story/}" "${sha}"; then
-          echo "opened ${repo}#${n}" >> "${seen}"; echo "${repo} #${n} ${br} opened"
-          record_event pr-opened "${br#story/}" ok "url=https://github.com/${repo}/pull/${n}"; return 0
-        fi
-        mergeable=""
-        # No conflict read on a head already reported conflicting, or finished and queued: nothing
-        # more is said of it.
-        if ! grep -qx "conflict ${sha}" "${seen}" && ! { grep -qx "done ${sha}" "${seen}" && grep -qx "queued ${sha:0:7}" "${seen}"; }; then
-          watch_mergeable
-          if [[ "${mergeable}" == CONFLICTING ]]; then
-            echo "conflict ${sha}" >> "${seen}"; echo "${repo} #${n} ${br} CONFLICTS with its base"; return 0
-          fi
-        fi
-        # The ladder's red heads, judged on every poll of a watch that owns these stories, on a PR in
-        # the story's own repo: a step-up tried is said, and the watch returns. A head merge made by
-        # merging the base in is not the builder's: merge handles its red, so it never counts.
-        if [[ " ${homes} " == *" ${br#story/}=${repo} "* ]] && ! base_merged "${br#story/}" "${sha}" \
-          && binary_run _ci-red-scan "${repo}" "${sha}" "${br#story/}"; then return 0; fi
-        if grep -qx "done ${sha}" "${seen}"; then
-          # Its finished checks are reported: once, a head left green with no review is queued.
-          if ! grep -qx "queued ${sha:0:7}" "${seen}" && { [[ -n "${mergeable}" ]] || watch_mergeable; } && [[ "${mergeable}" == MERGEABLE ]]; then
-            q="$(queued_line "${repo}" "${n}" "${sha}" "${br}")"
-            if [[ -n "${q}" ]]; then echo "queued ${sha:0:7}" >> "${seen}"; echo "${q}"; return 0; fi
-          fi
-          continue
-        fi
-        # A failed read (a spent rate limit prints an error body and exits 1) counts as unknown for this
-        # poll, said once per PR, with gh's reason, until a read of that PR next succeeds. The GraphQL
-        # row's counts, when it has them, are that read's answer; a REST read in their place counts toward
-        # the pause as a REST read (used). queued_line's and the ladder's reads, which fail quietly, do not.
-        if [[ "${row_total}" =~ ^[0-9]+$ && "${row_pending}" =~ ^[0-9]+$ ]]; then
-          runs="${row_total} ${row_pending}"
-        elif ! { used+="rest "; runs="$(watch_gh api "repos/${repo}/commits/${sha}/check-runs?per_page=100" \
-          -q '"\(.check_runs|length) \([.check_runs[]|select(.status!="completed")]|length)"' 2>&1)"; } \
-          || ! [[ "${runs}" =~ ^[0-9]+\ [0-9]+$ ]]; then
-          if [[ "${unread}" != *" ${repo}#${n} "* ]]; then
-            why="$(sed -n 's/.*"message": *"\([^"]*\)".*/\1/p' <<< "${runs}" | head -n 1)"
-            echo "swarm: watch: gh cannot read ${repo} #${n}'s check runs (${why:-${runs##*$'\n'}}); counting them as unknown until a read succeeds" >&2
-            unread+="${repo}#${n} "
-          fi
-          continue
-        fi
-        unread="${unread// ${repo}#${n} / }"; read -r total pending <<< "${runs}"
-        if [[ "${total}" -gt 0 && "${pending}" == 0 ]]; then
-          # A head merge made by merging the base in (base_merged) is merge's own to wait on and merge,
-          # and needs no review: it is marked done with no line. Its conflict read stays, and queued_line
-          # judges it as any head (review_pass counts it reviewed when the head it was made from was).
-          if base_merged "${br#story/}" "${sha}"; then
-            echo "done ${sha}" >> "${seen}"; continue
-          fi
-          echo "done ${sha}" >> "${seen}"; echo "${repo} #${n} ${br} checks finished on ${sha:0:7}"; return 0
-        fi
-        if [[ "${total}" == 0 && "${age}" -gt "${stall}" ]] && ! grep -qx "stall ${sha}" "${seen}"; then
-          echo "stall ${sha}" >> "${seen}"; echo "${repo} #${n} ${br} has had no checks for ${age}s"; return 0
-        fi
-      done <<< "${rows}"
-    done
-    if [[ "${HERDR_ENV:-}" == 1 ]]; then
-      local agents sessions now e news="" tmp
-      # Only agents in panes this project opened: herdr lists every project's. Each one's state is
-      # internal/panes' AgentState, which the binary's _waiting-agents entry (cmd/swarm/waiting_agents.go)
-      # reads: its session's, else herdr's (codex, or no session recorded). One line per agent waiting,
-      # "<name> (<what it waits for>)". A read that fails (herdr's list, Claude Code's, or the entry)
-      # changes nothing: a failed Claude list would read every session unknown.
-      if agents="$(herdr agent list 2>/dev/null)" && sessions="$(claude_agents)" \
-        && now="$(printf '%s' "${agents}" | SWARM_OWN="$(own_panes)" SWARM_SESSIONS="${sessions}" \
-        binary_run _waiting-agents "${AGENTS_LOG}" 2>/dev/null)"; then
-        while IFS= read -r e; do
-          if [[ -n "${e}" ]] && ! grep -qxF "waiting ${e}" "${seen}"; then news=1; fi
-        done <<< "${now}"
-        # seen's waiting lines become exactly the agents waiting now: an agent that stopped waiting is
-        # forgotten at once, so its next wait is reported again, whoever else still waits.
-        if [[ "$(sed -n 's/^waiting //p' "${seen}" | sort)" != "$(sort <<< "${now}")" ]]; then
-          tmp="$(mktemp "${STATE_DIR}/watch-seen.XXXXXX")"
-          { grep -v '^waiting ' "${seen}" || true; [[ -z "${now}" ]] || printf 'waiting %s\n' "${now//$'\n'/$'\n'waiting }"; } > "${tmp}"
-          mv "${tmp}" "${seen}"
-        fi
-        if [[ -n "${news}" ]]; then echo "agent(s) waiting: ${now//$'\n'/, }"; return 0; fi
-      fi
-    fi
-    if [[ -n "${epic}" && -n "${listed}" && -z "${epic_open}" ]] && ! agent_work_left "${epic}" \
-      && epic_unlisted "${epic}" "${heads}" "${repos[@]}"; then
-      echo "epic-done: ${epic} has no agent work left"; return 0
-    fi
-    # A low budget stretches the poll, or waits for its reset, which is a time of day, not scaled: the one
-    # the poll read by, or the slower of the two when it read by both.
-    via=rest
-    [[ "${used}" != *" graphql "* ]] || via=graphql
-    [[ "${used}" != *" graphql "* || "${used}" != *" rest "* ]] || via=both
-    rate_backoff watch "${via}"
-    # conductor_watch's hold (bin/lib/lifecycle.sh) ends with no line on the first poll past its epoch
-    # second, WATCH_UNTIL, and a pause longer than what is left of it sleeps only that, so it never runs
-    # a poll's length past it. The watch-switch port story moves it to Go with watch.
-    if [[ -n "${WATCH_UNTIL:-}" ]]; then
-      left=$(( WATCH_UNTIL - $(date +%s) ))
-      (( left > 0 )) || return 0
-      if (( RATE_WAIT > left || ( RATE_WAIT <= 0 && WATCH_POLL * RATE_TIMES > left ) )); then sleep "${left}"; continue; fi
-    fi
-    if (( RATE_WAIT > 0 )); then sleep "${RATE_WAIT}"; else nap "$((WATCH_POLL * RATE_TIMES))"; fi
-  done
-}
-
-# watch_merged <owner/repo> <scope> — a scoped watch's (watch_prs, its heads set) `merged: <slug> <PR URL>`
-# lines for <repo>: true, with each line printed, when a story PR of its own in <repo> that a watch of
-# <scope> (the epic's slug, or - for the backlog) saw open has merged since. The binary's _watch-merged
-# decides (internal/watch's Merged), from watch_prs's rows on stdin and watch-seen, where it records each
-# listed PR of the heads as `open <repo>#<n> <slug> <scope>`, and each recorded PR that left the list as
-# merged or closed once one gh api read says so. That read is REST, so when the binary made one (its
-# last line, rest) the poll counts toward the pause as a REST read (watch_prs's used). A binary that fails
-# says nothing, and the next poll asks again. The watch-switch story moves the rest of watch_prs to Go.
-watch_merged() {
-  local lines
-  lines="$(binary_run _watch-merged "${seen}" "$1" "$2" "${heads}" <<< "${rows}" 2>/dev/null)" || lines=""
-  if [[ "${lines}" == rest || "${lines}" == *$'\n'rest ]]; then
-    used+="rest "; lines="${lines%rest}"; lines="${lines%$'\n'}"
-  fi
-  [[ -n "${lines}" ]] || return 1
-  printf '%s\n' "${lines}"
-}
-
-# epic_pr <epic> <heads> <branch> — true when <branch> is a PR of <epic>'s stories: story/<slug> for a
-# story in watch's heads, or one whose story file names <epic> now (a story added after the watch
-# started). A fix-main story's PR is in every conductor's scope but is no epic's.
-epic_pr() {
-  [[ "$3" != story/fix-main-* ]] || return 1
-  [[ " $2 " == *" $3 "* ]] || [[ "$(fm "${BOARD}/stories/${3#story/}.md" epic)" == "$1" ]]
-}
-
-# epic_unlisted <epic> <heads> <owner/repo>... — true when an uncached list of each repo (watch_rows with
-# WATCH_SHARE off) succeeds and shows no open PR of <epic>'s stories (epic_pr): a shared list can be up
-# to a poll old, and epic-done ends the watch, so no later poll would see a PR opened since. The repos
-# are the given ones and those the epic's stories name now (epic_repo_names), so a story added in another
-# repo since the watch started is listed too. It reads and
-# updates watch_prs's epic_known (the repo names resolved so far, the start's included) and epic_extra
-# (the owner/names resolved since), so each name costs one gh repo view, a GraphQL read, per watch. A
-# resolve or a list that fails fails it, said once on stderr (epic_say) until that read next succeeds.
-# A name .swarm/repo-names keeps for the repo's origin URL (repo_name) costs no gh repo view at all.
-epic_unlisted() {
-  local e="$1" h="$2" r rows n sha br age name names
-  shift 2
-  if ! names="$(epic_repo_names "${e}")"; then
-    epic_say names "the repos epic ${e}'s stories name cannot be read"; return 1
-  fi
-  epic_said="${epic_said// names / }"
-  for name in ${names}; do
-    [[ "${epic_known}" != *" ${name} "* ]] || continue
-    if ! r="$(repo_slug "${name}" 2>/dev/null)"; then
-      epic_say "resolve ${name}" "repo ${name}, which a story of epic ${e} names, cannot be resolved (${r##*$'\n'})"; return 1
-    fi
-    epic_said="${epic_said// resolve ${name} / }"; epic_known+="${name} "
-    [[ " $* ${epic_extra} " == *" ${r} "* ]] || epic_extra+="${r} "
-  done
-  for r in "$@" ${epic_extra}; do
-    if ! rows="$(WATCH_SHARE=0 watch_rows "${r}")"; then
-      epic_say "list ${r}" "gh cannot list ${r}'s open PRs past the poll cache: ${rows##*$'\n'}"; return 1
-    fi
-    epic_said="${epic_said// list ${r} / }"
-    while read -r n sha br age; do
-      [[ -z "${n}" ]] || ! epic_pr "${e}" "${h}" "${br}" || return 1
-    done <<< "${rows}"
-  done
-}
-
-# epic_repo_names <epic> — the repo names, as the board names them, of the project (when it is a repo)
-# and of each story whose epic: is <epic>, a lead story's too, as the binary's _watch-names reads them.
-# A repo with no clone is left out, with no warning: no agent built a PR there, and with no clone its
-# owner cannot be resolved, so it would hold epic-done for as long as its story stays on the board. It
-# reads the story files alone: an epic's last story PR deletes the epic file, so at the poll epic-done
-# is for, watch_scope --epic would die on it. Fails when the binary does.
-epic_repo_names() {
-  local f files=()
-  for f in "${BOARD}"/stories/*.md; do
-    [[ -f "${f}" && "$(basename "${f}")" != README.md && "$(fm "${f}" epic)" == "$1" ]] || continue
-    files+=("${f}")
-  done
-  binary_run _watch-names --cloned ${files[@]+"${files[@]}"} 2>/dev/null
-}
-
-# epic_say <key> <why> — say on stderr that watch cannot tell whether its epic is done, and why, once per
-# <key> in watch_prs's epic_said, until epic_unlisted clears the key on a read that succeeds.
-epic_say() {
-  [[ "${epic_said}" != *" $1 "* ]] || return 0
-  epic_said+="$1 "
-  echo "swarm: watch: $2, so whether epic ${epic} has no agent work left is unknown; polling on" >&2
-}
-
-# watch_share — the poll cache's max age, in whole seconds, for watch's reads (WATCH_SHARE) and next's
-# queued: lines: one under a poll (WATCH_POLL, scaled as nap: 59 s), 0 (off) for a scaled poll under 2 s.
-watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; print (n > 0 ? n : 0) }'; }
-
-# watch_gh <gh args...> — gh <args>, for watch: through the poll cache's command form while WATCH_SHARE
-# is on (watch_prs), which prints a kept read's output or runs gh, keeping it only when gh exits 0; a
-# failed read prints gh's stdout, then its stderr, and exits as gh did. A conditional read (bin/gh-shim/gh)
-# under watch_prs, which sets WATCH_ETAG.
-watch_gh() {
-  if (( ${WATCH_SHARE:-0} > 0 )); then
-    SWARM_GH_ETAG="${WATCH_ETAG:-}" "$(gate_bin)" _poll-cache "${PROJECT_DIR}/.swarm/poll-cache" "${WATCH_SHARE}" -- gh "$@"
-  else SWARM_GH_ETAG="${WATCH_ETAG:-}" gh "$@"; fi
-}
-
-# opened_due <slug> <sha> — true when a scoped watch says <slug>'s PR, its head at <sha>, opened: its
-# story is one an agent builds (a lead story's PR is the lead's, as in queued_line); it is no fix-main
-# story, which is in every conductor's scope, so the one opened line watch-seen keeps could go to a
-# conductor that does not build it; <sha> is no head merge made by merging the base in (base_merged);
-# and no review agent has reviewed or started on <sha> (the findings
-# file's head: line, or the head on record in .swarm/reviews). So a PR already reviewed when a watch
-# first looks is not said opened, and a rebuilt story's new PR is, whatever its old PR's review left.
-opened_due() {
-  local f="${BOARD}/stories/$1.md" r="${PROJECT_DIR}/.swarm/reviews/$1"
-  if [[ -f "${f}" ]] && ! agent_kind "$(fm "${f}" kind)"; then return 1; fi
-  [[ "$1" != fix-main-* ]] || return 1
-  if base_merged "$1" "$2"; then return 1; fi
-  ! grep -qx "head: $2" "${r}.md" 2>/dev/null && [[ "$(cat "${r}.head" 2>/dev/null)" != "$2" ]]
-}
-
-# watch_rows <owner/repo> — watch's list when its GraphQL poll falls back: each open story/* PR as
-# `<number> <head sha> <head ref> <seconds since its last update>` (0 when the local clock is behind
-# GitHub's), through REST, whose budget is apart from GraphQL's. A row that does not parse is left
-# out. When gh fails it fails, printing gh's output, its last line the error. Read through watch_gh, so
-# concurrent watches share it. gh prints each PR's last update as epoch seconds, and the age is taken
-# from the local clock here: a filter that read the clock (jq's now) would make a conditional read's kept
-# answer an old age. The list is the most recently updated first, so a PR that opens or reopens (which
-# updates it) heads the first page and changes it: sorted by creation, an old PR reopened on a list of
-# exactly 100 would land on a second page while the first stayed the same, and a conditional read, whose
-# 304 names no second page, would never show it.
-watch_rows() {
-  local list now
-  list="$(watch_gh api --paginate "repos/$1/pulls?state=open&per_page=100&sort=updated&direction=desc" \
-    -q '.[]|select(.head.ref|startswith("story/"))|"\(.number) \(.head.sha) \(.head.ref) \(.updated_at|fromdateiso8601|floor)"' 2>&1)" \
-    || { printf '%s\n' "${list}"; return 1; }
-  now="$(date +%s)"
-  awk -v now="${now}" '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && NF == 4 { a = now - $4; print $1, $2, $3, (a > 0 ? a : 0) }' <<< "${list}"
-}
-
-# watch_mergeable — watch's mergeable state of the PR it is on (repo, n): the GraphQL row's (row_merge), else
-# a read through REST, a conditional read (WATCH_ETAG,
-# watch_gh): sets its mergeable to MERGEABLE, CONFLICTING or UNKNOWN (null: GitHub still computing it). A failed read, or another answer,
-# is UNKNOWN, said once a poll (warned): a state kept from an earlier read could be a stale MERGEABLE on a
-# head that now conflicts.
-watch_mergeable() {
-  # The poll's GraphQL row gave it (watch_prs' row_merge): no read.
-  if [[ "${row_merge:-}" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]]; then mergeable="${row_merge}"; return 0; fi
-  mergeable="$(SWARM_GH_ETAG="${WATCH_ETAG:-}" gh api "repos/${repo}/pulls/${n}" -q 'if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end' 2>/dev/null)" \
-    && [[ "${mergeable}" =~ ^(MERGEABLE|CONFLICTING|UNKNOWN)$ ]] && return 0
-  mergeable=UNKNOWN
-  [[ -n "${warned}" ]] || echo "swarm: watch: gh cannot read ${repo} #${n}'s mergeable state; reading it as UNKNOWN this poll" >&2
-  warned=1
 }
 
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when

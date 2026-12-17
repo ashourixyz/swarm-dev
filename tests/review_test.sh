@@ -754,25 +754,8 @@ check "watch does not report a wait twice across a failed read" "(still watching
 # So does a failed Claude Code list, which would read every Claude session unknown, so not waiting.
 check "watch is quiet on a poll whose Claude Code list fails" "(still watching)" "$(WATCH_SESSIONS="${ROOT}/no-such-file" watchrun)"
 check "watch does not report a wait twice across a failed Claude Code list" "(still watching)" "$(watchrun)"
-# The stop leaves nothing to write after it. A head shim records its pid, then holds inside fm
-# (queued_line reads story a's kind on every poll); watchrun stops the watch as soon as it holds. Had
-# the shim outlived the stop, it would go on to run head, whose write into the closed $(...) pipe
-# prints "Broken pipe". Once checked, it is let go.
-mkdir -p "${ROOT}/held-bin"
-cat > "${ROOT}/held-bin/head" <<EOF
-#!/bin/sh
-echo \$\$ > "${ROOT}/head-pid"; echo "\$*" >> "${ROOT}/head-held"; i=0
-while [ ! -e "${ROOT}/head-go" ] && [ \$i -lt 300 ]; do sleep 0.1; i=\$((i + 1)); done
-exec $(command -v head) "\$@"
-EOF
-chmod +x "${ROOT}/held-bin/head"; rm -f "${ROOT}/head-pid" "${ROOT}/head-held" "${ROOT}/head-go"
-# A killed shim can read alive until it is reaped, so gone is waited for, up to 2 s; one that outlived
-# the stop holds for 30 s.
-out="$(WATCH_PRE="${ROOT}/held-bin" watchrun "${ROOT}/head-held")"; held="$(cat "${ROOT}/head-pid" 2>/dev/null)"
-for _ in {1..20}; do kill -0 "${held}" 2>/dev/null || break; sleep 0.1; done
-check "a watch stopped while fm's head runs leaves no process behind to write after the stop" "(still watching)|-1|gone|" \
-  "${out}|$(head -n 1 "${ROOT}/head-held" 2>/dev/null)|$(kill -0 "${held}" 2>/dev/null && echo alive || echo gone)|$(cat "${ROOT}/watch.out")"
-touch "${ROOT}/head-go"
+# That a stop leaves nothing of the watch to write after it is cmd/swarm's TestWatchTermLeavesNothingRunning:
+# the watch runs in the binary, which reads front matter in process, so no fm pipeline runs to hold here.
 rm -f "${ROOT}/agents.json"
 
 # --- tidy: closes only empty panes and retired agents' panes; lists them first without --yes.

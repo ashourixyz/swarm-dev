@@ -1,7 +1,7 @@
 package watch
 
-// watch's poll loop, bin/lib/merge.sh's watch_prs rule for rule. Nothing runs it yet: the watch-switch
-// story wires it into the binary's watch entry. The rules other stories own come in as functions: the
+// watch's poll loop, bin/lib/merge.sh's watch_prs rule for rule, which the binary's watch entry
+// (cmd/swarm/watch.go) runs. The rules other stories own come in as functions: the
 // red scan, the queued line, the merged read, a story's epic, the epic's work left and repos, a repo's
 // resolve and the waiting agents.
 
