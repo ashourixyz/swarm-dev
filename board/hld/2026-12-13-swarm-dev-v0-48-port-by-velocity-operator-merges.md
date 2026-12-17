@@ -504,6 +504,8 @@ Step 2, four port patches: stage 3's ports, in the order of § Design 1, each fi
 | 3 | port-reconcile, port-merge | 51 | the passed PR that cannot merge, the red base, the stale `status:`, fix-main's `repo:` line, and `reconcile`'s crash on a rate-limited read |
 | 4 | port-close, port-story, port-review-agent | 76 | the review restart after a base merge |
 
+Patch 1 ships without six port-wait-agent stories (the user, 2026-12-17). wait-agent-lead-arm, wait-agent-pane-check, wait-agent-pane-wire, wait-agent-rules-go, wait-agent-stall-wire and wait-agent-switch wait on port-tell, port-reconcile, port-close, port-review-agent and port-step-up, which later patches build. Each ships in the patch where its last dependency lands.
+
 A patch holds ports and fixes only, as the patch gate asks. Before each bump the lead runs the differential and speed runs once, from the tag prerelease is on, and reads them.
 
 After each patch the lead watches the first merges and waits on the prerelease before it cuts the next patch. Groups may build at the same time: the checkpoint holds the next release, not the next build.
