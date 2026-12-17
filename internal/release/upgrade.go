@@ -1,8 +1,9 @@
 package release
 
-// This file is release_upgrade and release_move (bin/lib/merge.sh), rule for rule: after merge
-// --release of this plugin's own repo, the plugin update once the release is confirmed, and the move
-// of the running agents onto the new version. Nothing runs it yet.
+// This file is what bash's release_upgrade and release_move (bin/lib/merge.sh) were, rule for rule:
+// after merge --release of this plugin's own repo, the plugin update once the release is confirmed,
+// and the move of the running agents onto the new version. cmd/swarm's _release-upgrade entry runs it,
+// for bash's release_upgrade, which is now that one call.
 
 import (
 	"cmp"

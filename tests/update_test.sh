@@ -12,7 +12,7 @@
 #     cache (plugins/caches, xplugins/cache), with only swarm-dev@swarm-dev recorded: swarm-dev, then
 #     swarm-dev@swarm-dev, so only whole segments match.
 #   The checkout these tests run from, outside the cache, takes the install Claude Code records
-#     (plugin_installed): only swarm-dev@swarm-dev-pre recorded, swarm-dev-pre, then that ID. Two
+#     (internal/plugin's Installed): only swarm-dev@swarm-dev-pre recorded, swarm-dev-pre, then that ID. Two
 #     recorded, or none: no claude call, and a warning naming them and the claude plugin update to run.
 # Then the new copy's run. The stub's `plugin update` copies ${ROOT}/next.json, when there is one, to
 # <config>/plugins/installed_plugins.json, as Claude Code's update writes it; a new copy's bin/swarm.sh is a

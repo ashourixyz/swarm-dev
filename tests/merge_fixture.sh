@@ -22,7 +22,7 @@ mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/.swarm/state" "${ROOT}/b
 # The user's settings allow swarm.sh merge, so a conductor may start under merge = agent (merge_rule_stop).
 mkdir -p "${CLAUDE_CONFIG_DIR}"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${CLAUDE_CONFIG_DIR}/settings.json"
 # Claude Code records one install, swarm-dev@swarm-dev: a release run from this checkout updates that one
-# (plugin_installed in bin/swarm.sh).
+# (internal/plugin's Installed).
 mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
 echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.2.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 git -C "${P}" init -q
@@ -209,7 +209,7 @@ case "$1 $2" in
       */rules/branches/*) serve rules ;;
       */git/ref/tags/*) serve tagref ;;     # the release's tag
       */releases/tags/*) serve release ;;   # its GitHub release
-      */git/ref/heads/*) serve preref ;;   # the branch release.yml moves to the tag's commit (RELEASE_BRANCH)
+      */git/ref/heads/*) serve preref ;;   # the branch release.yml moves to the tag's commit (prerelease)
       */branches/main) serve basehead ;;   # the base's head (a merge queue's push)
       */branches/*) serve branch ;;
       # compare/<head>...<base branch>, merge's read of what the base gained: ${FX}/behind.<head> when

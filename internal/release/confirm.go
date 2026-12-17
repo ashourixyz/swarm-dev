@@ -2,8 +2,8 @@ package release
 
 // This file is what bash's release_confirmed and its helpers (release_files, release_left,
 // release_on_base and release_compare, bin/lib/merge.sh) were, rule for rule: whether a release is
-// done, its tag, its GitHub release, the release's files and confirmBranch all in place. cmd/swarm's
-// _reader release-confirmed runs it, for bash's release_confirmed, which is now that one call.
+// done, its tag, its GitHub release, the release's files and confirmBranch all in place. Upgrade
+// (upgrade.go) runs it, in cmd/swarm's _release-upgrade entry.
 
 import (
 	"context"

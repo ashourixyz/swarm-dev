@@ -30,10 +30,7 @@ FIX_MAIN_LOG_SECONDS=600  # how long fix_main waits for the failed runs to finis
 FIX_MAIN_REPO=.         # the repo: of a fix-main story fix_main writes outside a merge (main_red_run), . for the project's own
 BASE_HEAD_WAIT=30       # how long reconcile's read of a red base's head commit may take (green_mains)
 ANCESTRY_WAIT=30        # how long fix_main's read of which repo the project's clone is may take (fix_ancestry)
-RELEASE_BRANCH=prerelease  # the branch release.yml moves to a release's tagged commit last (its REF); stable is never checked, as no workflow moves it
-PLUGIN_UPDATE_WAIT=300  # how long each claude plugin update a release runs may take (within)
-HERDR_LIST_WAIT=30      # how long a release's read of herdr's agent list may take
-UPGRADE_START_WAIT=120  # how long the new version's swarm.sh upgrade may take to start its worker (SWARM_UPGRADE_START_WAIT)
+HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's, the lead's and a note's
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
@@ -1936,7 +1933,7 @@ merge_pr() {
     queue_merge "${n}" "${repo}" "${head}" "${base}"
     [[ -n "${QUEUE_FREE}" ]] || { rm -rf "${lock}"; trap - EXIT; }
     oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for ready_tell: oid becomes the batch's
-    # The release's tag must name its own merge commit, not a later one in the same push (release_confirmed).
+    # The release's tag must name its own merge commit, not a later one in the same push (release_upgrade).
     [[ "${only}" != --release ]] || RELEASE_EXACT="${moid}"
     # A batch is pushed at its last commit, and the push-only workflows run there alone.
     [[ -z "${oid}" ]] || oid="$(ci_gate pushed "${repo}" "${base}" "${oid}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")"
@@ -3848,95 +3845,24 @@ wait_pr() {
 }
 
 # release_upgrade <owner/repo> <merge commit> <version> <main-ci exit> <base> <checked> <upgrade> — after
-# merge --release of this plugin's own repo (plugin_repo), with CI on the base green and <checked> set
-# (the merge commit is on the base release_check read: release_parent): once release_confirmed, update
-# the marketplace and the plugin (plugin_installed names them for a copy outside the plugin cache; when
-# it cannot, warn, naming the installs it found and what to run, and update nothing), else warn, naming what RELEASE_UNMET says is unmet. Then, once release_move says yes (<upgrade> set by --upgrade, or a y
-# on a terminal), start the new version's swarm.sh upgrade (detached; bounded by UPGRADE_START_WAIT;
-# with release_path's PATH, so the agents it restarts find the new swarm.sh; with every SWARMDEV_ name
-# unset, so its binary_ensure finds the new version's binary, not the SWARMDEV_BIN this old run exported) in each of
-# agent_projects; else start none and print `upgrade not run: <why>` with the command for each. Last,
-# ask the user to restart the lead session in this project and each of those: the update is global,
-# and Claude Code loads a plugin's hooks only at startup. A step that fails warns, naming what to run
-# by hand; an upgrade that fails, times out or finds another upgrade running there (it starts nothing
-# then and still exits 0) warns and moves on to the next project. None of these changes merge's exit code.
-# Each claude, gh and herdr call is bounded (within).
+# merge --release: the binary's _release-upgrade (cmd/swarm/release_upgrade.go, the rules in
+# internal/release's Upgrade), which, for this plugin's own repo with CI on the base green and <checked>
+# set, updates the plugin once the release is confirmed and moves the running agents onto it (with
+# <upgrade>, or a y on a terminal), each step it skips saying why. It gets RELEASE_EXACT, the release
+# and upgrade start waits' raw values, the poll, PLUGIN, MARKETPLACE, PLUGIN_CACHED, RESUME_DIR,
+# upgrade_path's answer, and whether stdin and stderr are a terminal (no Go file may make the ioctl
+# that asks) as arguments, and merge's stdin, stdout and stderr. It runs in a subshell, so a binary
+# that is missing, crashes, is stopped or makes binary_run die only warns: nothing here changes merge's
+# result or exit code.
 release_upgrade() {
-  local own new d hint out restart="${PROJECT_DIR}" rc path dirs why cmds="" at unnamed="" n clear=()
-  own="$(plugin_repo)" || { echo "the plugin's plugin.json names no GitHub repository, so it is not updated"; return 0; }
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" == "${own}" ]] || { echo "$1 is not this plugin's repo (${own}), so the plugin is not updated"; return 0; }
-  plugin_installed || unnamed="${PLUGIN_WHY}"
-  new="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/${MARKETPLACE}/${PLUGIN%@*}/$3/bin/swarm.sh"
-  hint="run swarm.sh update, then ${new} upgrade in each project with agents"
-  [[ $4 -eq ${MAIN_CI_OK} ]] || { echo "warning: CI on the base is not green, so the plugin was not updated: once v$3 is published, ${hint}"; return 0; }
-  [[ -n "$6" ]] || { echo "refused: the release ships commits no release check read, so the plugin was not updated and no agent was moved: once they are checked, ${hint}"; return 0; }
-  if ! release_confirmed "$1" "$2" "$3" "$5"; then
-    case "${RELEASE_UNMET}" in
-      list\ *) echo "warning: scripts/build.sh --list cannot name the files v$3's release must hold (${RELEASE_UNMET#list }), so the plugin was not updated: once you have checked that each is uploaded, ${hint}" ;;
-      files\ *) echo "warning: v$3's GitHub release has no uploaded ${RELEASE_UNMET#files }, so the plugin was not updated: once each is uploaded, ${hint}" ;;
-      branch\ *) at="${RELEASE_UNMET#branch }"
-        echo "warning: ${RELEASE_BRANCH} is at ${at% *}, not at v$3's tag commit ${at##* }, so the plugin was not updated: once release.yml has moved it there, ${hint}" ;;
-      other\ *) at="${RELEASE_UNMET#other }"
-        echo "warning: v$3's tag is on ${at:0:7}, not on ${2:0:7}, the release's own merge commit through the merge queue, so the plugin was not updated and no agent was moved: v$3 may hold another PR's code; check what it holds, then ${hint}" ;;
-      *) echo "warning: no tag v$3 on the base at or after ${2:0:7} with a published GitHub release, so the plugin was not updated: once there is, ${hint}" ;;
-    esac
-    return 0
-  fi
-  [[ -z "${unnamed}" ]] || { echo "warning: the plugin was not updated and no agent was moved: ${unnamed}, then ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/<marketplace>/${PLUGIN%@*}/$3/bin/swarm.sh upgrade in each project with agents"; return 0; }
-  if ! { within "${PLUGIN_UPDATE_WAIT}" claude plugin marketplace update "${MARKETPLACE}" \
-      && within "${PLUGIN_UPDATE_WAIT}" claude plugin update "${PLUGIN}"; } </dev/null; then
-    echo "warning: updating the plugin to $3 failed, so no agent was moved: ${hint}"; return 0
-  fi
-  [[ -f "${new}" ]] || { echo "warning: the plugin update left no ${new}, so no agent was moved: ${hint}"; return 0; }
-  path="$(release_path "${new%/swarm.sh}")"
-  # This old version's frame: binary_ensure exported its SWARMDEV_BIN, which the new swarm.sh would run.
-  for n in $(compgen -e); do case "${n}" in SWARMDEV_*) clear+=(-u "${n}") ;; esac; done
-  dirs="$(agent_projects)"
-  while IFS= read -r d; do
-    [[ "${d}" == "${PROJECT_DIR}" ]] || restart+=", ${d}"
-    cmds+="${cmds:+, }$(printf 'SWARM_PROJECT=%q %q upgrade' "${d}" "${new}")"   # shell-quoted, ready to paste
-  done <<< "${dirs}"
-  if ! why="$(release_move "$3" "$7")"; then
-    echo "upgrade not run: ${why}: pass --upgrade to swarm.sh merge --release next time, or run ${cmds}"
-    dirs=""
-  fi
-  while IFS= read -r d; do
-    [[ -n "${d}" ]] || continue
-    rc=0; out="$(within "${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}" env ${clear[@]+"${clear[@]}"} SWARM_PROJECT="${d}" PATH="${path}" bash "${new}" upgrade </dev/null 2>&1)" || rc=$?
-    [[ -z "${out}" ]] || printf '%s\n' "${out}"
-    if [[ ${rc} -eq 142 ]]; then
-      echo "warning: swarm.sh upgrade in ${d} did not start within ${SWARM_UPGRADE_START_WAIT:-${UPGRADE_START_WAIT}}s: run SWARM_PROJECT=${d} ${new} upgrade"
-    elif [[ ${rc} -ne 0 ]]; then
-      echo "warning: swarm.sh upgrade in ${d} failed (exit ${rc}): run SWARM_PROJECT=${d} ${new} upgrade"
-    elif [[ "${out}" == *"already runs here"* ]]; then
-      echo "warning: another swarm.sh upgrade runs in ${d}, so $3's started nothing: once it ends, run SWARM_PROJECT=${d} ${new} upgrade"
-    fi
-  done <<< "${dirs}"
-  echo "Restart the lead session in ${restart} (/exit, then claude --continue): Claude Code loads $3's hooks only at startup"
-}
-
-# release_move <version> <upgrade> — whether merge --release moves the running agents onto <version>:
-# yes with <upgrade> set (--upgrade); else, with stdin a terminal, only when the user answers y to
-# the question it prints; else no. On no it prints why: no terminal to confirm it, or the answer.
-release_move() {
-  local ans=""
-  [[ -z "$2" ]] || return 0
-  [[ -t 0 ]] || { echo "no terminal to confirm it"; return 1; }
-  printf 'Move the running agents onto v%s now? [y/N] ' "$1" >&2
-  read -r ans || ans=""
-  [[ -t 2 ]] || echo >&2
-  [[ "${ans}" == [yY] || "${ans}" == [yY][eE][sS] ]] || { echo "the answer was '${ans:-no answer}', not y"; return 1; }
-}
-
-# release_path <new bin> — PATH for the new version's upgrade: upgrade_path's, with <new bin> first
-# and every plugin root's bin/ gone however it is spelled, and every plugin's gh-shim gone too.
-release_path() {
-  local d dirs out=""
-  IFS=: read -r -a dirs <<< "$(SWARM_HOME="${1%/bin}" upgrade_path)"
-  for d in ${dirs[@]+"${dirs[@]}"}; do
-    [[ -x "${d}/gh" && -f "${d}/../../.claude-plugin/plugin.json" ]] || out+="${out:+:}${d}"
-  done
-  echo "${out}"
+  local market="${MARKETPLACE}" in="" err=""
+  [[ -n "${PLUGIN_CACHED}" ]] || market="<marketplace>"   # a checkout updates the install Claude Code records, which the binary reads
+  [[ ! -t 0 ]] || in=1
+  [[ ! -t 2 ]] || err=1
+  ( binary_run _release-upgrade "$@" "${RELEASE_EXACT:-}" "${SWARM_RELEASE_WAIT:-}" "${SWARM_UPGRADE_START_WAIT:-}" \
+    "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" "${PLUGIN}" "${MARKETPLACE}" "${PLUGIN_CACHED}" "${RESUME_DIR}" "$(upgrade_path)" "${in}" "${err}" ) \
+    || echo "warning: the plugin update after the merge stopped (the swarm binary exited $?), so it may be part done: run swarm.sh update, then ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/${market}/${PLUGIN%@*}/$3/bin/swarm.sh upgrade in each project with agents"
+  return 0
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
@@ -3951,69 +3877,6 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # answer, and a binary that is missing or fails prints no own line, so a rule for the own repo alone
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
-
-# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: the
-# binary's _reader release-confirmed (cmd/swarm/reader_release_confirm.go, the rules in
-# internal/release's Confirmed) answers, through release_reader. Its tag is on <merge commit>, or on a
-# later commit of <base> (a later push's release run can tag first: release.yml runs one at a time;
-# through a merge queue, on <merge commit> alone, RELEASE_EXACT, passed explicitly); its GitHub release
-# is published and lists each file scripts/build.sh --list names, by exact name, in state uploaded; and
-# RELEASE_BRANCH is at the tag's commit. It waits up to SWARM_RELEASE_WAIT seconds (passed raw, 600 when
-# empty) for the release workflow, polling every SWARM_MERGE_POLL, else MERGE_POLL scaled, as ci_gate
-# gets its poll. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
-#   list <why>                   build.sh --list failed, so it failed at once, with no gh read
-#   files <name>, <name>...      the release lacks these files, or has not uploaded them
-#   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
-#                                on a failed or malformed read
-#   tag                          no tag on the base, or a release that is a draft or cannot be read
-#   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
-#                                tag is on another commit than RELEASE_EXACT: it fails at once
-# A failed line that names none of these (a binary that crashed or is missing) sets tag and goes to
-# stderr, so the plugin is not updated.
-release_confirmed() {
-  local out last
-  out="$(release_reader --failed-line release-confirmed "$1" "$2" "$3" "$4" "${RELEASE_EXACT:-}" \
-    "${SWARM_RELEASE_WAIT:-}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}")" && return 0
-  last="${out##*$'\n'}"
-  case "${last#failed: }" in
-    tag | list\ * | files\ * | branch\ * | other\ *) RELEASE_UNMET="${last#failed: }" ;;
-    *) RELEASE_UNMET=tag; echo "${last}" >&2 ;;
-  esac
-  return 1
-}
-
-# agent_projects — each swarm project (one with a .claude/swarm/config) where herdr runs an agent,
-# once, found as the agent's own swarm.sh finds it: the SWARM_PROJECT its restore wrapper
-# (resume_file) sets, else find_project from its cwd. This project when herdr's list cannot be read
-# or names none, saying why on stderr.
-agent_projects() {
-  local kind dir d out="" list="" rows="" why=""
-  if ! list="$(within "${HERDR_LIST_WAIT}" herdr agent list 2>/dev/null)"; then
-    why="herdr agent list failed or took over ${HERDR_LIST_WAIT}s"
-  elif ! rows="$(printf '%s' "${list}" | python3 -c 'import ast, json, os, re, sys
-for a in json.load(sys.stdin)["result"]["agents"]:
-    s = str((a.get("agent_session") or {}).get("value") or "")
-    try:
-        m = re.search(r"SWARM_PROJECT=(\x27(?:[^\x27\\]|\\.)*\x27|\"(?:[^\"\\]|\\.)*\")", open(os.path.join(sys.argv[1], s + ".py")).read()) if re.fullmatch(r"[\w-]+", s) else None
-    except OSError:
-        m = None
-    if m:
-        print("project\t" + ast.literal_eval(m.group(1)))
-    elif a.get("cwd"):
-        print("cwd\t" + a["cwd"])' "${RESUME_DIR}" 2>/dev/null)"; then
-    why="herdr's agent list could not be read"
-  fi
-  while IFS=$'\t' read -r kind dir; do
-    if [[ "${kind}" == project ]]; then d="${dir}"; else
-      d="$([[ -d "${dir}" ]] && cd "${dir}" && SWARM_PROJECT="" find_project 2>/dev/null)" || continue
-    fi
-    [[ -f "${d}/.claude/swarm/config" && $'\n'"${out}" != *$'\n'"${d}"$'\n'* ]] || continue   # loose-match: ok newline-padded, so a whole line
-    out+="${d}"$'\n'
-  done <<< "${rows}"
-  [[ -n "${out}" ]] || echo "warning: ${why:-herdr lists no agent in a swarm project}, so only ${PROJECT_DIR} counts as running agents" >&2
-  [[ -n "${out}" ]] || out="${PROJECT_DIR}"$'\n'
-  printf '%s' "${out}"
-}
 
 # release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
 # since release_check read RELEASE_BASE, a story may have landed that no grant covers, so the check

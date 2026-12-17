@@ -481,7 +481,7 @@ C12="${INSTALLS}/c12"; copy "${C12}"
 CL="${ROOT}/claude-stub"; mkdir -p "${CL}"
 printf '#!/bin/sh\necho "$*" >> "%s/claude"\nexit 0\n' "${LOGS}" > "${CL}/claude"; chmod +x "${CL}/claude"
 # The copy sits outside the plugin cache, so update takes the one install Claude Code records
-# (plugin_installed in bin/swarm.sh): one is recorded here.
+# (internal/plugin's Installed): one is recorded here.
 mkdir -p "${CLAUDE_CONFIG_DIR}/plugins"
 echo '{"version":2,"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"x","version":"1.0.0"}]}}' > "${CLAUDE_CONFIG_DIR}/plugins/installed_plugins.json"
 sw "${C12}" PATH="${CL}:${RUN_PATH}" -- update
