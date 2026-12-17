@@ -9,7 +9,7 @@
 # herdr, gh and claude stubs. The claude stub is written here, not copied from tests/claude_stub.sh,
 # since diff_run_test.sh runs fixtures in trees that hold few other test files. A python3 on PATH
 # before the real one answers a new session's uuid4 with a fixed id, which differs on each run, and
-# runs the real python3 for every other call. diff_run.sh sources this file, and every other
+# runs the real python3 for every other call; SWARM_SESSION_PIN gives the binary's _agent-args that id. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -93,7 +93,8 @@ STUB
   chmod +x "${stubs}/claude" "${stubs}/python3" "${ROOT}/herdr-stub" "${ROOT}/gh-stub"
   [[ ! -f "${TREE}/bin/ported/_restart-took" ]] || restart_bin > /dev/null 2>&1 || true
   FX_CWD="${P}"; FX_HERDR="${ROOT}/herdr-stub"; FX_GH="${ROOT}/gh-stub"
-  FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead TZ=UTC)
+  FX_ENV=("PATH=${stubs}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead TZ=UTC
+    SWARM_SESSION_PIN=00000000-0000-4000-8000-000000000001)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" restart s1)
   FX_CALLS=("herdr agent list" "gh pr list" "herdr agent start")
 }

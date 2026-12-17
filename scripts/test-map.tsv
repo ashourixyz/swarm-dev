@@ -305,6 +305,10 @@ internal/stackparents/** cmd/swarm/stack_parents*.go	tests/fail_lines_test.sh te
 # status's Stacked lines in Go (internal/stacked's lines.go): nothing runs them yet, so their own Go test, over
 # testdata/lines/ that the bash recorded, is what tests them, and go-checks runs it. The Go row's tests are its floor.
 internal/stacked/lines*.go internal/stacked/testdata/lines/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A Claude agent's start flags and resume command, and a pane codex's sandbox: _agent-args and internal/agentenv's
+# args.go, which start_agent reads on every start. The tests that check a start's argv, --settings or resume
+# command run them; the rest are the Go floor.
+internal/agentenv/args*.go cmd/swarm/agent_args*.go	tests/resume_report_test.sh tests/codex_retry_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/codex_test.sh tests/epic_briefs_test.sh tests/restart_test.sh tests/upgrade_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The agents' environment lists (internal/agentenv: lists.txt, which bin/lib/agents.sh reads when it is sourced,
 # and its Go): agent_lists_test.sh checks the bash reader, env_allowlist_test.sh's closed list and test_refusal_test.sh
 # read what an agent gets; the rest are the Go floor.
