@@ -113,14 +113,14 @@ check "--release with a failed upgrade in one project: still asks for the restar
 # dies before it runs. SWARMDEV_BIN names a wrapper that runs the real binary for every other entry.
 # Either way merge --release still logs its merge ok, exits 0 and warns, with no claude call and no
 # agent moved. The die needs release_upgrade's subshell: without it, it would end the merge with 1.
-# For the die, the wrapper makes itself unrunnable once the CI wait on main returns, so the next
-# binary_run (release_upgrade's) dies in binary_exe, and refuses _merge-waiter claim, so the merge
-# holds no claim and its end runs no binary to let one go.
+# For the die, the wrapper makes itself unrunnable once release_parent's read of the merge commit's
+# parent returns, so the next binary_run (release_upgrade's) dies in binary_exe, and refuses
+# _merge-waiter claim, so the merge holds no claim and its end runs no binary to let one go.
 UPGRADE_HINT="run swarm.sh update, then ${CLAUDE_CONFIG_DIR}/plugins/cache/<marketplace>/swarm-dev/1.3.0/bin/swarm.sh upgrade in each project with agents"
 # shellcheck disable=SC2016 # expanded when the wrapper runs
 printf '#!/bin/sh\n[ "$1" != _release-upgrade ] || exit 2\nexec %q "$@"\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-exits"
 # shellcheck disable=SC2016 # expanded when the wrapper runs
-printf '#!/bin/sh\n[ "$1 $2" != "_merge-waiter claim" ] || exit 1\n%q "$@"; rc=$?\n[ "$1 $2" != "_ci-gate main" ] || chmod a-x "$0"\nexit $rc\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-dies"
+printf '#!/bin/sh\n[ "$1 $2" != "_merge-waiter claim" ] || exit 1\n%q "$@"; rc=$?\n[ "$1 $2" != "_reader release-parent" ] || chmod a-x "$0"\nexit $rc\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-dies"
 for how in exits dies; do
   chmod +x "${ROOT}/upgrade-${how}"
   own_release; merge SWARMDEV_BIN="${ROOT}/upgrade-${how}" --release --upgrade "${OWN}"
