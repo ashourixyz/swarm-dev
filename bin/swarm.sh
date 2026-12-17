@@ -649,8 +649,6 @@ source "${SWARM_HOME}/bin/lib/board.sh"
 source "${SWARM_HOME}/bin/lib/merge.sh"
 # shellcheck source=bin/lib/lifecycle.sh
 source "${SWARM_HOME}/bin/lib/lifecycle.sh"
-# shellcheck source=bin/lib/handover.sh
-source "${SWARM_HOME}/bin/lib/handover.sh"
 # agent_env's names, each checked for its form by load_config, which runs before agents.sh is loaded.
 for _key in ${CFG_agent_env}; do
   # shellcheck disable=SC2154 # load_config assigns it with printf -v
@@ -731,7 +729,6 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    handover) handover_report "$@" ;;
     watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
