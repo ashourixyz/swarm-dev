@@ -113,6 +113,7 @@ flow_throughput_body python3
 stall_body python3
 goal_entry_body python3
 handover python3
+handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
 finished_body python3
 pane_clear_body python3
 usage_limit_body python3
@@ -178,3 +179,4 @@ rate_backoff_body python3 awk sed perl curl
 retire_body python3 awk sed perl
 deliver_body python3 awk sed perl
 reader_release_reads_body python3 awk sed perl curl paste
+resume_start_body python3 awk sed perl

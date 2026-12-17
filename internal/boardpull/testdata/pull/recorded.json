@@ -1,0 +1,676 @@
+{
+ "recorded": "bash 3.2.57(1)-release's pull_board_repo from bin/lib/lifecycle.sh, over TestPullRecord's fixtures",
+ "cases": {
+  "a board at the root": [
+   {
+    "rc": 1,
+    "why": "board files are changed here: stories/a.md; land each edit through swarm.sh board-pr, or check the file out to drop it; files outside the board are changed here: README.md; commit or move each change",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: README.md stories/a.md"
+    ],
+    "head": "27667fbf5667cb796086b2d302c66e95f27e094c",
+    "status": " M README.md\n M stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = .\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: README.md stories/a.md\n",
+     "README.md": "mine\n",
+     "epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\nmine\n"
+    },
+    "board_rel": "",
+    "board_paths": [
+     "stories/",
+     "epics/",
+     "hld/",
+     "Board.base",
+     ".obsidian/",
+     "retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "board_story",
+      "Path": "README.md stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a changed board file and a changed file outside the board": [
+   {
+    "rc": 1,
+    "why": "board files are changed here: docs/stories/a.md; land each edit through swarm.sh board-pr, or check the file out to drop it; files outside the board are changed here: README.md; commit or move each change",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: README.md docs/stories/a.md"
+    ],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M README.md\n M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: README.md docs/stories/a.md\n",
+     "README.md": "mine\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\nmine\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "board_story",
+      "Path": "README.md docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a dropped status": [
+   {
+    "rc": 0,
+    "why": "",
+    "stdout": "reconcile: docs/stories/a.md changed only swarm.sh's own keys, which the pull replaces; the file is checked out\nreconcile: docs/stories/a.md: the pull's status: blocked replaced your uncommitted status: building; set it again if you meant it\n",
+    "events": [
+     "incident\t-\tkey-dropped: docs/stories/a.md status: building -\u003e blocked ~~ slug=a"
+    ],
+    "head": "7cebbf21aac310e4e51ea973a0eecc086ff2ce17",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: blocked\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "given",
+      "Out": "status\tbuilding\tblocked",
+      "RC": 0
+     },
+     {
+      "Func": "board_story",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "a",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a fetch that fails": [
+   {
+    "rc": 1,
+    "why": "cannot fetch; pull it by hand",
+    "stdout": "",
+    "events": [],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": []
+   }
+  ],
+  "a keys-only edit moved to state": [
+   {
+    "rc": 0,
+    "why": "",
+    "stdout": "reconcile: docs/stories/a.md changed only swarm.sh's own keys; they are in its board state now, and the file is checked out\n",
+    "events": [],
+    "head": "98614500a455993c46c5b36be2b42137c4438dac",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/board-state/stories/a": "status: building\nstatus@base: ready\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "status\tbuilding",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "given",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a keys-only edit moved to state on a board at the root": [
+   {
+    "rc": 0,
+    "why": "",
+    "stdout": "reconcile: stories/a.md changed only swarm.sh's own keys; they are in its board state now, and the file is checked out\n",
+    "events": [],
+    "head": "038425bc49864aca4c30dbffa42bae0a470b0b3a",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = .\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/board-state/stories/a": "status: building\nstatus@base: ready\n",
+     "README.md": "readme\n",
+     "epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\n"
+    },
+    "board_rel": "",
+    "board_paths": [
+     "stories/",
+     "epics/",
+     "hld/",
+     "Board.base",
+     ".obsidian/",
+     "retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "key_moves",
+      "Path": "stories/a.md",
+      "Given": "",
+      "Out": "status\tbuilding",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "key_moves",
+      "Path": "stories/a.md",
+      "Given": "given",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a keys-only edit whose upstream changes depends_on": [
+   {
+    "rc": 1,
+    "why": "swarm.sh's keys are changed here in docs/stories/a.md, and the incoming commits change its depends_on or the same keys; check each file out, and once the pull is in, set its keys again through swarm.sh",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: docs/stories/a.md ~~ slug=a"
+    ],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: docs/stories/a.md\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: building\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "board_story",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "a",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a merge git refuses, an untracked file with other bytes kept": [
+   {
+    "rc": 1,
+    "why": "git refused the pull (error: The following untracked working tree files would be overwritten by merge:  docs/stories/other.md Please move or remove them before you merge. Aborting); fix what it names",
+    "stdout": "reconcile: docs/stories/a.md changed only swarm.sh's own keys; they are in its board state now, and the file is checked out\n",
+    "events": [],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M docs/stories/a.md\n?? docs/stories/new.md\n?? docs/stories/other.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: building\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n",
+     "docs/stories/new.md": "new\n",
+     "docs/stories/other.md": "mine\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "status\tbuilding",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "given",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "a merge past its bound": [
+   {
+    "rc": 1,
+    "why": "git refused the pull (); fix what it names",
+    "stdout": "reconcile: docs/stories/a.md changed only swarm.sh's own keys; they are in its board state now, and the file is checked out\n",
+    "events": [],
+    "head": "588de7d4a9b0e312488ee514a9958bd81b86da3d",
+    "status": " M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: building\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n",
+     "docs/stories/new.md": "new\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "status\tbuilding",
+      "RC": 0
+     },
+     {
+      "Func": "keys_meet_base",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "key_moves",
+      "Path": "docs/stories/a.md",
+      "Given": "given",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ],
+  "an untracked board file with upstream's bytes removed": [
+   {
+    "rc": 0,
+    "why": "",
+    "stdout": "",
+    "events": [],
+    "head": "9fdfa0c9fbd1973c03ef6781f3ff9cfd506d46e2",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n",
+     "docs/stories/new.md": "new\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": []
+   }
+  ],
+  "local commits": [
+   {
+    "rc": 1,
+    "why": "it has commits the base does not (037c977), so it cannot fast-forward; pull it by hand",
+    "stdout": "",
+    "events": [],
+    "head": "037c977213ca2cbbd60ef7ee538ac50640a4e9da",
+    "status": "",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\nbody\n",
+     "local.txt": "local\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": []
+   }
+  ],
+  "nothing to pull": [
+   {
+    "rc": 0,
+    "why": "",
+    "stdout": "",
+    "events": [],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": []
+   }
+  ],
+  "the same stop twice and then another": [
+   {
+    "rc": 1,
+    "why": "board files are changed here: docs/stories/a.md; land each edit through swarm.sh board-pr, or check the file out to drop it",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: docs/stories/a.md ~~ slug=a"
+    ],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: docs/stories/a.md\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\nmine\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "board_story",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "a",
+      "RC": 0
+     }
+    ]
+   },
+   {
+    "rc": 1,
+    "why": "board files are changed here: docs/stories/a.md; land each edit through swarm.sh board-pr, or check the file out to drop it",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: docs/stories/a.md ~~ slug=a"
+    ],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: docs/stories/a.md\n",
+     "README.md": "readme\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\nmine\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     }
+    ]
+   },
+   {
+    "rc": 1,
+    "why": "board files are changed here: docs/stories/a.md; land each edit through swarm.sh board-pr, or check the file out to drop it; files outside the board are changed here: README.md; commit or move each change",
+    "stdout": "",
+    "events": [
+     "incident\t-\tpull-failed: docs/stories/a.md ~~ slug=a",
+     "incident\t-\tpull-failed: README.md docs/stories/a.md"
+    ],
+    "head": "c543d997c564b73ae4c2a2c295caabc81bc58822",
+    "status": " M README.md\n M docs/stories/a.md\n",
+    "files": {
+     ".claude/swarm/config": "board_dir = docs\n",
+     ".gitignore": ".swarm/\n",
+     ".swarm/pull-failed": "pull-failed: README.md docs/stories/a.md\n",
+     "README.md": "mine\n",
+     "docs/epics/e.md": "---\nstatus: active\n---\n\n# E\n",
+     "docs/stories/a.md": "---\nstatus: ready\nepic: e\ndepends_on: []\n---\n\n# A\n\na new body\nmine\n"
+    },
+    "board_rel": "docs/",
+    "board_paths": [
+     "docs/stories/",
+     "docs/epics/",
+     "docs/hld/",
+     "docs/Board.base",
+     "docs/.obsidian/",
+     "docs/retros/*.md"
+    ],
+    "answers": [
+     {
+      "Func": "keys_only",
+      "Path": "docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 1
+     },
+     {
+      "Func": "board_story",
+      "Path": "README.md docs/stories/a.md",
+      "Given": "",
+      "Out": "",
+      "RC": 0
+     }
+    ]
+   }
+  ]
+ }
+}

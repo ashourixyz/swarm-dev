@@ -84,6 +84,7 @@ Each name has a file of its own, so two port PRs never edit the same line.
 `bin/swarm.sh`'s dispatch checks for a marker before its case statement, after the frame is set up.
 It sends a marked name to the binary through `binary_run` in `bin/lib/binary.sh`.
 A marked name in `EXEC_PORTED` (`wait-pr` and `watch`) goes through `binary_exec` instead, which execs the binary in place of `swarm.sh`'s own process, so a signal to its pid or group reaches the binary and the binary's exit code is final.
+It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]` as it showed the bash run, and the readers that find a running `swarm.sh wait` or `wait-pr` by its ps line (resend_busy, no_agent_busy, the lead's `wait --lead` checks) find it too.
 Only a name that matches `^[a-z_][a-z0-9_-]*$` can reach a marker, so `/`, `..` and dotfiles never do.
 `binary_run` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables.
 It sets each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's die file.
