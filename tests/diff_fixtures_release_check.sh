@@ -1,12 +1,13 @@
 # shellcheck shell=bash
 # diff_fixtures_release_check.sh — tests/diff_run.sh's fixtures for merge --release's checks that no
-# other fixture covers: release_check's base and plugin.json compare, release_tag's read of origin's
+# other fixture covers: release_check's base and plugin.json compare, its read of origin's
 # tag, and release_moved's second check when origin/<base> moves before the merge. Each is the same
 # swarm.sh merge --release <url> on both trees, on diff_fixtures_release_gates.sh's project
 # (diff_gate_release_project, diff_gate_main, diff_gate_release), which this file edits none of. A
 # refusal stops there; a check that passes stops at the head's one red check, which merge reads next,
-# as fx_gate_release_go_docs does. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# as fx_gate_release_go_docs does. fx_reader_release_body runs the binary's two forms on their own.
+# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# what a fixture sets.
 # shellcheck disable=SC2034,SC2154 # diff_run.sh reads the FX_ settings; merge_fixture.sh sets P, FX, H1 and the rest
 
 # diff_check_minor <base plugin.json> <head plugin.json> — the minor release PR (1.2.0 to 1.3.0, with
@@ -48,7 +49,7 @@ fx_release_check_nan() {
   diff_check_minor '{"name":"x","version":"1.2.0","hooks":{},"n":NaN}' '{"name":"x","version":"1.3.0","hooks":{},"n":NaN}'
 }
 
-# --- release_tag, through a patch's retro gate
+# --- The read of origin's tag, through a patch's retro gate
 
 # diff_check_patch — the patch release PR (1.2.0 to 1.2.1) with no change on main since the tag and
 # no merged PR, its head's one check red.
@@ -66,7 +67,7 @@ fx_release_tag_off_base() {
   git -C "${P}" push -q -f origin "${c}:refs/tags/v1.2.0"
 }
 # origin's v1.2.0 is an annotated tag the project has never fetched, and its fetches take no tags
-# (remote.origin.tagOpt), so release_base's fetch of main leaves the tag object behind: it passes,
+# (remote.origin.tagOpt), so the check's fetch of main leaves the tag object behind: it passes,
 # read by its peeled commit, which the project has, where the tag object's own SHA is one it cannot read.
 fx_release_tag_annotated() {
   diff_check_patch
@@ -87,4 +88,51 @@ fx_release_moved() {
   diff_gate_release minor
   echo '{"name":"x","version":"1.3.0","hooks":{}}' > "${FX}/wf.plugin.json.${late}"
   moved "${late}"
+}
+
+# --- The body: release_check's and release_moved's _reader forms on the tree's binary alone.
+
+# The body: _reader release-check and release-moved on the tree's binary (reader_plugin_bin), with the
+# SWARMDEV_ frame set here (the board's paths among it) and never through swarm.sh, whose own start
+# runs awk, so tests/nopy_list.txt can bar every program the bash started. On the release project the
+# PR bumps 1.2.0 to 1.3.0, a minor whose retro is done, and main has nothing since v1.2.0. A gh stub
+# first on PATH serves plugin.json at main and at the head and the PR's empty body, and writes nothing,
+# as the other tree runs none. release-check passes with the retro gate's line, then main's commit, an
+# empty tag and 1.3.0; release-moved over that commit prints those three alone, and over another says
+# origin/main moved and passes again; a PR into dev refuses with one failed: line and exit 1. The
+# command checks each answer itself and prints nothing, so the trees match; a wrong answer exits 1,
+# which differs. A tree with no cmd/swarm/reader_release.go runs true.
+fx_reader_release_body() {
+  local p own base passed
+  diff_gate_release_project
+  FX_GH=""; FX_HERDR=""; FX_CALLS=()
+  if [[ ! -f "${TREE}/cmd/swarm/reader_release.go" ]]; then FX_CMD=(true); FX_ENV=(); return 0; fi
+  own="$(diff_gate_own)"; base="$(git -C "${ROOT}/origin.git" rev-parse main)"
+  mkdir -p "${ROOT}/rc-bin"
+  { printf '#!/bin/sh\nHEAD=%q\n' "${H1}"
+    cat <<'GH'
+case "$*" in
+  *"/contents/.claude-plugin/plugin.json?ref=${HEAD}") printf '%s\n' '{"name":"x","version":"1.3.0","hooks":{}}' ;;
+  *"/contents/.claude-plugin/plugin.json?ref="*) printf '%s\n' '{"name":"x","version":"1.2.0","hooks":{}}' ;;
+  "pr view 7 --repo "*" --json body") printf '{"body":null}\n' ;;
+  *) exit 1 ;;
+esac
+GH
+  } > "${ROOT}/rc-bin/gh"
+  chmod +x "${ROOT}/rc-bin/gh"
+  p="$(cd "${P}" && pwd -P)"
+  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1
+    "SWARMDEV_BOARD_PATHS=$(printf '%s\n' docs/stories/ docs/epics/ docs/hld/ docs/Board.base docs/.obsidian/ 'docs/retros/*.md')")
+  passed="retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-11-01"$'\n'"${base}"$'\n\n'1.3.0
+  # shellcheck disable=SC2016,SC2153 # the inner bash expands its arguments; diff_gate_release_project sets DIFF_GATE_URL
+  FX_CMD=(bash -c 'x="$1" own="$3" url="$4" base="$5" PATH="$2:${PATH}"
+    r() { "${x}" _reader "$1" "" - 30 "${own}" "$2" 1111111111111111111111111111111111111111 7 "${url}" agent "${@:3}" -- ":(exclude)docs/" 2> /dev/null; }
+    out="$(r release-check main)" && [[ "${out}" == "$6" ]] || exit 1
+    out="$(r release-moved main "${base}" 1.3.0 "")" && [[ "${out}" == "$7" ]] || exit 1
+    out="$(r release-moved main 0000000000000000000000000000000000000000 1.3.0 "")" && [[ "${out}" == "$8" ]] || exit 1
+    out="$(r release-check dev)"; rc=$?
+    [[ ${rc} -eq 1 && "${out}" == "$9" ]]' \
+    _ "$(reader_plugin_bin)" "${ROOT}/rc-bin" "${own}" "${DIFF_GATE_URL}" "${base}" "${passed}" "${base}"$'\n\n'1.3.0 \
+    "origin/main moved from 0000000 to ${base:0:7} since the release check, so it runs again"$'\n'"${passed}" \
+    "failed: ${DIFF_GATE_URL} goes into dev, not main, the project's base")
 }

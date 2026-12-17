@@ -18,9 +18,9 @@ func init() {
 	registerReader(readerRetroDone, readerForm{run: readerRetro})
 }
 
-// readerRetro is `_reader retro-done <ref> <version> <tag>`, which bash's retro_done (bin/lib/board.sh)
-// runs: release's RetroDone over git in the frame's project, with the frame's board, board rel and
-// in-repo, so the outside-the-repo line names the frame's board and an empty board rel reads the
+// readerRetro is `_reader retro-done <ref> <version> <tag>`, which no bash runs since merge
+// --release's check moved to Go (reader_release.go): release's RetroDone over git in the frame's
+// project, with the frame's board, board rel and in-repo, so the outside-the-repo line names the frame's board and an empty board rel reads the
 // retro file from the repo root. It prints RetroDone's line and a LF on stdout, as retro_done did, and
 // exits 0 on a pass and 1 on a fail. It writes nothing. Any number of arguments but three exits
 // exitUsage with one line on stderr, which every caller reads as no done retro; a stdout that fails to

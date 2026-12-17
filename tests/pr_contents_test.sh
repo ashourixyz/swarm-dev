@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# pr_contents_test.sh — pr_contents, the shell's reader of a file at a PR's ref, and the readers of a
-# file at a PR's head: merge --release (release_check), which reads through pr_contents, and merge
-# --board's epic guard and swarm.sh grants, whose Go reads internal/merge's Contents itself.
+# pr_contents_test.sh — pr_contents' reader of a file at a PR's ref (the binary's _reader contents),
+# and the readers of a file at a PR's head: merge --release's release check, merge --board's epic
+# guard and swarm.sh grants, whose Go reads internal/merge's Contents itself.
 # On merge_fixture.sh, with a stub of gh's contents API in front of its gh: a read of
 # <path> at <ref> answers ${FX}/ct/<ref as gh was asked for it>/<path as gh was asked for it>, byte for
 # byte; with .500 beside it a 500, and with neither a 404, each with a JSON body on stdout as gh prints
 # one. Each read logs "<ref> <path>", as gh was asked for them, to ${FX}/asked. With ${FX}/gone.fail,
-# the epic guard's read of the PR's files (--slurp) fails. merge --board and merge --release run from a
-# copy of the plugin whose pr_contents first logs "<ref> <path>" to ${FX}/spy, so a bash consumer that
-# stops calling it fails. The epic guard runs in the binary, and swarm.sh grants runs from the repo
-# itself, sourcing nothing: the cases of both read the stub's log.
+# the epic guard's read of the PR's files (--slurp) fails. Each reader runs in the binary, so every
+# case reads the stub's log.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -44,31 +42,12 @@ exec "${NEXT}" "$@"
 STUB
 chmod +x "${ROOT}/bin/gh"
 
-# The spy: a copy of the plugin whose pr_contents logs each call, then reads as the real one does.
-mkdir -p "${ROOT}/plugin"
-cp -R "${REPO}/bin" "${REPO}/.claude-plugin" "${ROOT}/plugin/"; copy_lists "${REPO}" "${ROOT}/plugin"
-# shellcheck disable=SC2016 # expanded in the copy's merge.sh, as swarm.sh loads it
-{ echo 'eval "real_$(declare -f pr_contents)"'
-  printf 'pr_contents() { printf "%%s %%s\\n" "$2" "$3" >> %q; real_pr_contents "$@"; }\n' "${FX}/spy"; } >> "${ROOT}/plugin/bin/lib/merge.sh"
-# shellcheck disable=SC2034 # merge_fixture.sh's merge runs it
-SWARM="${ROOT}/plugin/bin/swarm.sh"
-
-# EXIT1_BIN: a binary that exits 1 for _reader contents, as binary_run's own die does when there is no
-# binary to run, and runs make test's binary for every other entry, so a command still reaches
-# pr_contents. Each case that sets SWARMDEV_BIN to it must read as unreadable, never as absent.
-EXIT1_BIN="${ROOT}/exit1-swarm"
-# shellcheck disable=SC2016 # $1, $2 and $@ are the stand-in's, expanded when it runs
-printf '#!/bin/sh\n[ "$1 $2" != "_reader contents" ] || { echo "binary: no swarm binary" >&2; exit 1; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN:?}" > "${EXIT1_BIN}"
-chmod +x "${EXIT1_BIN}"
-
 # serve_at <ref> <path> <text> — <path> at <ref>: <text>, byte for byte.
 serve_at() { mkdir -p "$(dirname "${FX}/ct/$1/$2")"; printf '%s' "$3" > "${FX}/ct/$1/$2"; }
 # item_at <ref> <path> <front-matter line>... — a board file at <ref> with that front matter.
 item_at() { serve_at "$1" "$2" "$(printf -- '---\n'; printf '%s\n' "${@:3}"; printf -- '---\n\n# x')"; }
 # err_at <ref> <path> — a 500 on <path> at <ref>.
 err_at() { mkdir -p "$(dirname "${FX}/ct/$1/$2")"; : > "${FX}/ct/$1/$2.500"; }
-# via <ref> <path> — the spy saw pr_contents read <path> at <ref>.
-via() { grep -qxF -- "$1 $2" "${FX}/spy" 2>/dev/null; }
 # asked <ref> <path> — the contents stub was asked for <path> at <ref>.
 asked() { grep -qxF -- "$1 $2" "${FX}/asked" 2>/dev/null; }
 
@@ -143,9 +122,8 @@ refused "--board, a 500 on e1 at the base: unreadable" "--board: gh cannot read 
 guard_read "--board, a 500 on e1 at the base" main
 
 # --- swarm.sh grants on a PR: s is under epic g, under the agreed HLD h granting merge. The PR's own
-# board files are read at its head (${H1}), by the binary's grants entry. grants runs the repo's
-# swarm.sh, not the spy's copy, so these cases reach the head read only through the command and the
-# gh stub.
+# board files are read at its head (${H1}), by the binary's grants entry, so these cases reach the
+# head read only through the command and the gh stub.
 mkdir -p "${P}/docs/hld" "${P}/docs/epics"
 printf -- '---\nstatus: agreed\ngrants: [merge]\n---\n\n# h\n' > "${P}/docs/hld/h.md"
 printf -- '---\nstatus: active\nhld: h\n---\n\n# g\n' > "${P}/docs/epics/g.md"
@@ -187,7 +165,7 @@ for c in "a 500 on an epic at the head:" "a 500 on a board PR's epic at the head
 done
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
-# --- release_check, through merge --release on a PR that bumps .claude-plugin/plugin.json from
+# --- the release check, through merge --release on a PR that bumps .claude-plugin/plugin.json from
 # 1.2.0 to 1.3.0: read at origin's main (${MAIN}) and at the head (${H1}).
 release_origin
 MAIN="$(git -C "${ROOT}/origin.git" rev-parse main)"
@@ -198,8 +176,9 @@ bump() {
   serve_at "${MAIN}" "${J}" '{"name":"x","version":"1.2.0","hooks":{}}'
   serve_at "${H1}" "${J}" "{\"name\":\"x\",\"version\":\"${1:-1.3.0}\",\"hooks\":{}}"
 }
-# release_read <case> <ref>... — the case read plugin.json at each <ref> through pr_contents.
-release_read() { local r; for r in "${@:2}"; do check "$1: reads plugin.json at ${r} through pr_contents" via "${r}" "${J}"; done; }
+# release_read <case> <ref>... — the case asked gh for plugin.json at each <ref> (asked): the check reads
+# in the binary, which runs no pr_contents.
+release_read() { local r; for r in "${@:2}"; do check "$1: asks gh for plugin.json at ${r}" asked "${r}" "${J}"; done; }
 bump; merge --release "${URL}"
 is "--release, 1.2.0 to 1.3.0: exits 0" 0 "${rc}"
 check "--release, 1.2.0 to 1.3.0: merged" merged
@@ -213,9 +192,6 @@ release_read "--release, a 404 on plugin.json at main" "${MAIN}"
 bump; rm "${FX}/ct/${MAIN}/${J}"; err_at "${MAIN}" "${J}"; merge --release "${URL}"
 refused "--release, a 500 on plugin.json at main" "--release: gh cannot read ${J} on main at ${MAIN:0:7}"
 release_read "--release, a 500 on plugin.json at main" "${MAIN}"
-bump; merge SWARMDEV_BIN="${EXIT1_BIN}" --release "${URL}"
-refused "--release, plugin.json at main read by a binary that exits 1: unreadable, never absent" "--release: gh cannot read ${J} on main at ${MAIN:0:7}"
-release_read "--release, plugin.json at main read by a binary that exits 1" "${MAIN}"
 bump; rm "${FX}/ct/${H1}/${J}"; merge --release "${URL}"
 refused "--release, a 404 on plugin.json at the head" "--release: there is no ${J} at 1111111"
 release_read "--release, a 404 on plugin.json at the head" "${H1}"
