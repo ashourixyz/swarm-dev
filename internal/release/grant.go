@@ -1,8 +1,8 @@
 package release
 
-// grant.go is release_grant, release_done and release_story (bin/lib/merge.sh), rule for rule: under
-// merge = human, which stories merged into the base since the tag, and whether an agreed HLD grants
-// release over each. Nothing runs it yet.
+// grant.go is what bash's release_grant, release_done and release_story (bin/lib/merge.sh) were,
+// rule for rule: under merge = human, which stories merged into the base since the tag, and whether
+// an agreed HLD grants release over each. merge --release runs it inside Check (check.go).
 
 import (
 	"context"
