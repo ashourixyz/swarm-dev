@@ -4150,89 +4150,12 @@ release_retro() {
 }
 
 # release_grant <owner/repo> <base> <version> <tag> — why HLDs do not cover the release, or nothing
-# when they do: at least one stories/*.md was deleted on origin/<base> since <tag>, origin's tag
-# v<version>, and each, read at its deleting commit's parent, is under an agreed HLD (item_hld) that
-# grants release (release_story). Only the base's own commits count (--first-parent; a merge
-# commit's deletions are against its first parent), so a story branch's merge of the base never lists
-# a story the base deleted before the tag. The board is read as origin/<base> has it, never the
-# checkout, which may not have pulled: a story's epics are that commit's with origin's over them, and
-# its HLD is origin's alone, so an HLD the user deleted, or a grant taken off one, no longer counts. A
-# story origin's board still holds as done in its state (its PR left the file, so reconcile marked it
-# done) must be
-# under one too when release_done finds it merged since the tag, and then counts as merged, or when gh
-# cannot tell, and then does not. It names the first story it fails on.
-release_grant() (
-  local pre p c="" last="" view slug s why when rc n=0
-  [[ ${BOARD_IN_REPO} == 1 ]] || { echo "the board is outside the project's repo, so the stories merged since v$3 cannot be read"; exit 0; }
-  pre="$(board_rel)"
-  view="$(mktemp -d)" && [[ -d "${view}" ]] || { echo "mktemp -d failed, so the stories merged since v$3 cannot be read"; exit 0; }
-  trap 'rm -rf "${view}"' EXIT
-  mkdir -p "${view}/stories" "${view}/origin/epics" "${view}/origin/hld" "${view}/origin/stories"
-  # origin/<base>'s board (release_check fetched it); a directory it does not have is empty.
-  for s in epics hld stories; do
-    git -C "${PROJECT_DIR}" archive --format=tar "${RELEASE_BASE}:${pre}${s}" 2>/dev/null | tar -xf - -C "${view}/origin/${s}" 2>/dev/null || true
-  done
-  # -z: paths unquoted, whatever their bytes; each commit's first path follows a newline.
-  git -C "${PROJECT_DIR}" log -z --first-parent --diff-merges=first-parent --no-renames --diff-filter=D --name-only --format=%H \
-    "$4..${RELEASE_BASE}" -- "${pre}stories/" > "${view}/list" || { echo "git cannot list the stories deleted on origin/$2 since v$3"; exit 0; }
-  while IFS= read -r -d '' p; do
-    p="${p#$'\n'}"
-    [[ ! "${p}" =~ ^[0-9a-f]{40,}$ ]] || { c="${p}"; continue; }
-    slug="${p#"${pre}stories/"}"
-    [[ "${slug}" == *.md && "${slug}" != */* && "${slug}" != README.md ]] || continue
-    slug="${slug%.md}"
-    if [[ "${c}" != "${last}" ]]; then
-      last="${c}"; rm -rf "${view}/epics"; mkdir "${view}/epics"
-      git -C "${PROJECT_DIR}" archive --format=tar "${c}^:${pre}epics" 2>/dev/null | tar -xf - -C "${view}/epics" 2>/dev/null || true
-      cp "${view}/origin/epics/"*.md "${view}/epics/" 2>/dev/null || true
-    fi
-    s="${view}/stories/${slug}.md"
-    git -C "${PROJECT_DIR}" show "${c}^:${p}" > "${s}" 2>/dev/null || { echo "git cannot read ${p} before ${c:0:7}"; exit 0; }
-    n=$((n + 1))
-    why="$(release_story "${slug}" "$(item_hld "${s}" "${view}/epics" "${view}/origin/hld")" "merged since v$3")"
-    [[ -z "${why}" ]] || { echo "${why}"; exit 0; }
-  done < "${view}/list"
-  # origin's stories, each with its state over it (get_fm: BOARD names the copy, so
-  # state_path finds the story's own state file).
-  while IFS= read -r s; do
-    [[ "$(BOARD="${view}/origin" get_fm "${s}" status)" == "done" ]] || continue
-    slug="$(basename "${s}" .md)" rc=0
-    release_done "${slug}" "$1" "$4" || rc=$?
-    [[ ${rc} != 1 ]] || continue
-    when="done on the board since v$3"
-    [[ ${rc} == 0 ]] || when="done on the board (gh cannot list its PRs, so it may have merged since v$3)"
-    why="$(release_story "${slug}" "$(item_hld "${s}" "${view}/origin/epics" "${view}/origin/hld")" "${when}")"
-    [[ -z "${why}" ]] || { echo "${why}"; exit 0; }
-    [[ ${rc} != 0 ]] || n=$((n + 1))
-  done < <(BOARD="${view}/origin" board stories)
-  [[ ${n} -gt 0 ]] || echo "no story was merged into $2 since v$3, so no HLD covers it"
-)
-
-# release_done <slug> <owner/repo> <tag> — 0 when a PR from story/<slug>, the branch each of its
-# builds pushes, merged since <tag>: its merge commit is on RELEASE_BASE, the base release_check
-# read, and not on <tag>; 1 when
-# none did; 2 when gh cannot list them. The branch is what is left to find them by, as reconcile
-# clears a done story's prs:.
-release_done() {
-  local oid list
-  oid="$(gh pr list --repo "$2" --head "story/$1" --state merged --limit 100 --json mergeCommit \
-    | json "' '.join((p.get('mergeCommit') or {}).get('oid') or '' for p in d)")" || return 2
-  read -r -a list <<< "${oid}" || true
-  for oid in ${list[@]+"${list[@]}"}; do
-    git -C "${PROJECT_DIR}" merge-base --is-ancestor "${oid}" "${RELEASE_BASE}" 2>/dev/null || continue
-    git -C "${PROJECT_DIR}" merge-base --is-ancestor "${oid}" "$3" 2>/dev/null || return 0
-  done
-  return 1
-}
-
-# release_story <slug> <hld file> <when> — why the story (<when>: how it is in the release) leaves the
-# release uncovered, or nothing when <hld file>, item_hld's answer for it, grants release. An HLD whose
-# grants: cannot be read (hld_grants' own line says why) leaves it uncovered.
-release_story() {
-  local g=""
-  [[ -z "$2" ]] || g="$(hld_grants "$2")" || { echo "the grants: of hld/${2##*/}, over story $1, cannot be read"; return 0; }
-  [[ -n "$2" && $'\n'"${g}"$'\n' == *$'\n'release$'\n'* ]] || echo "story $1, $3, is under no agreed HLD that grants release"
-}
+# when they do: the binary's `_reader release-grant` (cmd/swarm/reader_release_grant.go, internal/release's
+# Grant) over RELEASE_BASE, origin/<base> as release_check fetched it, and <tag>, origin's tag v<version>,
+# run through release_reader --failed-line. At least one story must have merged since the tag, each under
+# an agreed HLD that grants release; Grant's header says how it reads them. When the binary fails it
+# exits non-zero, which release_check reads as no answer.
+release_grant() { release_reader --failed-line release-grant "$@" "${RELEASE_BASE}"; }
 
 # release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
 # release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way

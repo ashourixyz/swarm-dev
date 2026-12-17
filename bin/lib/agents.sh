@@ -138,8 +138,10 @@ agent_lists() {
 agent_lists "${BASH_SOURCE[0]%/*}/../../internal/agentenv/lists.txt" || exit 1
 # AGENT_SHELL: what the pane runs once its environment is clean, and (its first word) the agent's
 # SHELL. No rc file, which could export a secret again. SWARM_AGENT_SHELL overrides it, for tests.
-# resume_file reads it; clean_env's binary reads the same override (internal/startenv's DefaultShell).
+# resume_file's binary reads it through binary_run's frame; clean_env's binary reads the same override
+# (internal/startenv's DefaultShell).
 # ponytail: zsh as the spike ran it; a Linux pane with no /bin/zsh needs another shell here.
+# shellcheck disable=SC2034 # read in another file
 AGENT_SHELL="${SWARM_AGENT_SHELL:-/bin/zsh -f}"
 # ENV_READY_MS: how long clean_env waits for a pane's shell to print its marker, which PLAN_START_GRACE
 # counts: internal/startenv's EnvReadyWait, which the binary waits, so the two stay equal.
@@ -205,18 +207,19 @@ clean_env() {
 # resume_refusal <arg>... — when herdr would refuse <arg>... as a resume command, print why and
 # succeed: more than 64 arguments or 8 KiB (the command joined, a separator between arguments), or
 # an argument with an apostrophe or a control character (herdr's rules; its first word, python3, is a
-# plain command name).
+# plain command name). The binary's _resume-refusal decides (internal/agentenv's ResumeRefusal): exit 0
+# when herdr would take it, the reason and exit 3 when it would refuse. Any other exit fails closed:
+# both callers run it in a $(...), where a die would end only that subshell and their && would go on to
+# start the agent, so it prints that it could not check as the reason and succeeds, and the caller dies.
+# Its own subshell keeps a die of binary_run's from ending the caller's $(...) with 1 the same way.
 resume_refusal() {
-  local a opt="" bytes
-  [[ $# -le 64 ]] || { echo "$# arguments, more than 64"; return 0; }
-  bytes="$(printf '%s' "$*" | LC_ALL=C wc -c | tr -d ' ')"
-  [[ ${bytes} -le 8192 ]] || { echo "${bytes} bytes, more than 8 KiB"; return 0; }
-  for a in "$@"; do
-    [[ "${a}" != --* ]] || opt="${a}"
-    [[ "${a}" != *"'"* ]] || { echo "${opt:-$1} ${a} has an apostrophe"; return 0; }
-    [[ "${a}" != *[[:cntrl:]]* ]] || { echo "${opt:-$1} has a control character"; return 0; }
-  done
-  return 1
+  local rc=0
+  ( binary_run _resume-refusal "$@" ) || rc=$?
+  case "${rc}" in
+    3) return 0 ;;
+    0) return 1 ;;
+    *) echo "swarm.sh could not check it, as _resume-refusal exited ${rc}"; return 0 ;;
+  esac
 }
 
 # RESUME_DIR: resume_file's files, one pair per Claude session. Outside the project, so its path,
@@ -239,63 +242,11 @@ RESUME_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/swarm-dev/resume"
 # removing it, so two restores at once both finish, and a folder that is not this user's, or holds
 # anything else once made, stops the restore before claude starts. Both files 0600,
 # and like that folder a session's own, so a later agent of the same name, or its restore, never
-# changes them.
+# changes them. The binary's _resume-file writes both (cmd/swarm/restore.go), the wrapper's text
+# internal/agentenv's RestoreText, each 0600 whatever the umask; the wrapper is still Python that the
+# restore runs. A file it cannot write dies, naming the agent and RESUME_DIR.
 resume_file() {
-  local name="$1" session="$2" names="$3"
-  shift 3
-  mkdir -p "${RESUME_DIR}"
-  (umask 077
-    printf '%s\n' "$@" > "${RESUME_DIR}/${session}.argv"
-    python3 -I - "${RESUME_DIR}/${session}.py" "HERDR_ENV ${HERDR_PANE_ENV} ${AGENT_ENV} ${names}" "${AGENT_PREFIXES}" \
-      "${HERDR_PANE_ENV}" "${PROJECT_DIR}" "${RESUME_DIR}/${session}.argv" "${AGENT_SHELL%% *}" "${RESUME_DIR}/${session}.zdotdir" \
-      "${ZDOT_ENV}" "${ZDOT_PROFILE}" "${name}" "${SWARM_GH_LOG:-}" "${SWARM_HOME}/bin/gh-shim" <<'PY'
-import sys
-path, keep, prefixes, pane, project, resume, shell, zdotdir, zshenv, zprofile, name, gh_log, gh_shim = sys.argv[1:]
-open(path, "w").write(f"""# swarm.sh's restore wrapper (resume_file): the session's ZDOTDIR made afresh, as clean_env makes an
-# agent's, and its allowlisted environment, then its arguments.
-import os, shutil, stat, sys
-z = {zdotdir!r}
-old = os.umask(0o077)
-try:
-    os.mkdir(z, 0o700)
-except FileExistsError:
-    pass
-st = os.lstat(z)
-if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
-    sys.exit("swarm: " + z + " is not a folder of this user's, so the agent is not restored")
-os.chmod(z, 0o700)
-for e in os.listdir(z):
-    p = os.path.join(z, e)
-    if os.path.isdir(p) and not os.path.islink(p):
-        shutil.rmtree(p, ignore_errors=True)
-    else:
-        try:
-            os.unlink(p)
-        except FileNotFoundError:
-            pass
-for f, text in ((".zshenv", {zshenv!r}), (".zprofile", {zprofile!r})):
-    with os.fdopen(os.open(os.path.join(z, f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600), "w") as out:
-        out.write(text + "\\n")
-if set(os.listdir(z)) - {{".zprofile", ".zshenv"}}:
-    sys.exit("swarm: " + z + " holds more than its two files, so the agent is not restored")
-os.umask(old)
-keep = {sorted(set(keep.split()))!r}
-env = {{k: v for k, v in os.environ.items() if k in keep or k.startswith({tuple(prefixes.split())!r})}}
-env.update(SWARM_PROJECT={project!r}, SWARM_RESUME={resume!r}, SHELL={shell!r}, ZDOTDIR={zdotdir!r},
-           SWARM_GH_LOG={gh_log!r}, SWARM_GH_CALLER={name!r}, PATH=":".join(p for p in ({gh_shim!r}, env.get("PATH", "")) if p))
-env.pop("SWARM_GH_VIA", None)
-env.pop("SWARM_RUN_TIMED", None)
-try:
-    env["GPG_TTY"] = os.ttyname(0)
-except OSError:
-    pass
-for n in {pane.split()!r}:
-    if not env.get(n):
-        env.pop(n, None)
-os.execvpe(sys.argv[1], sys.argv[1:], env)
-""")
-PY
-  ) || die "${name}: could not write its restore wrapper in ${RESUME_DIR}"
+  binary_run _resume-file "$1" "$2" "$3" "${SWARM_GH_LOG:-}" "${@:4}" || exit 1
 }
 
 # agent_cmd <tab> <name> <cwd> <role> <prompt-file> [pane-name] — `swarm.sh agent`: start_agent, with
@@ -335,24 +286,20 @@ start_agent() {
     # shellcheck disable=SC2119 # takes no argument here
     require_claude
     require_herdr_version
-    session="$(python3 -I -c 'import uuid; print(uuid.uuid4())')" || die "${name}: could not mint a session id (python3)"
+    # The session id, the flags (the guards' deny list and --settings env among them) and the command
+    # that resumes the agent after a restart: the binary's _agent-args (cmd/swarm/agent_args.go), each
+    # line marked with its section.
+    local args_lines arg why
+    args_lines="$(binary_run _agent-args claude "${name}" "${role}" "${model}" "${effort}")" \
+      || die "${name}: could not work out its session id and start flags (the binary's _agent-args failed)"
+    while IFS= read -r arg; do
+      case "${arg}" in
+        "session "*) session="${arg#session }" ;;
+        "flag "*) flags+=("${arg#flag }") ;;
+        "resume "*) resume+=("${arg#resume }") ;;
+      esac
+    done <<< "${args_lines}"
     SWARM_RESUME="${RESUME_DIR}/${session}.argv"
-    # No agent can run `gh pr merge`, a conductor with merge = agent included: it merges through
-    # swarm.sh merge, whose gh the guard never reaches. `gh api` could still merge, so the briefs say it too.
-    # The session's env goes through --settings, since herdr passes no env. SWARM_AGENT tells the
-    # plugin's guard hook the session is an agent's, kept out of the main checkout (hooks/merge-guard.sh).
-    # builder_subagent_model: without _FORCE the model setting leaves an Explore subagent on the
-    # parent's model (opusplan-spike).
-    local env=(SWARM_AGENT "${name}") deny=("Bash(gh pr merge:*)") settings why
-    # The fallback reviewer stands in for codex's read-only sandbox: no file tools, no commit or push.
-    [[ "${role}" != review-fallback ]] || deny+=(Edit Write NotebookEdit "Bash(git commit:*)" "Bash(git push:*)")
-    [[ -n "${CFG_builder_subagent_model}" && " ${BUILDER_ROLES} " == *" ${role} "* ]] \
-      && env+=(CLAUDE_CODE_SUBAGENT_MODEL "${CFG_builder_subagent_model}" CLAUDE_CODE_SUBAGENT_MODEL_FORCE 1)
-    settings="$(python3 -I -c 'import json, sys; a = sys.argv[1:]; print(json.dumps({"env": dict(zip(a[::2], a[1::2]))}, separators=(",", ":")))' "${env[@]}")" \
-      || die "${name}: could not write its --settings (python3)"
-    flags=(--model "${model}" --effort "${effort}" --permission-mode auto --disallowedTools "${deny[@]}" --settings "${settings}")
-    # What herdr runs to resume the agent after a restart: resume_file's wrapper, then claude as it started.
-    resume=(python3 -I "${RESUME_DIR}/${session}.py" claude --resume "${session}" "${flags[@]}")
     why="$(resume_refusal "${resume[@]}")" \
       && die "${name}: herdr would refuse the command that resumes the agent after a restart: ${why}"
   fi
@@ -392,11 +339,22 @@ start_agent() {
       record_event start-retry "${name}" "ok (${first})"
     fi
   fi
-  # A pane codex's settings beside its sandbox (set in the loop below): codex_web_search's flags, which
-  # internal/codexstart's Args gives with the reason for each (no update check, hooks off, approvals
-  # never, the effort and the web search). Worked out once per start, so its stderr line is said once.
+  # A pane codex's flags, worked out once per start, so codex_web_search's stderr line is said once.
+  # Its sandbox first: read-only, or workspace-write rooted at a planning tab's output dir, with the
+  # repo it starts in trusted for this session unless codex's config marks it untrusted (the binary's
+  # _agent-args codex, internal/agentenv's CodexArgs, which says why each). Then codex_web_search's
+  # flags, which internal/codexstart's Args gives with the reason for each (no update check, hooks off,
+  # approvals never, the effort and the web search).
   local codex_args=() codex_lines flag
   if [[ "${kind}" == codex ]]; then
+    local dir root distrusted=0
+    dir="$(codex_out_dir "${tab}")"
+    [[ -z "${dir}" ]] || mkdir -p "${dir}"
+    root="$(git -C "${dir:-${cwd}}" rev-parse --show-toplevel 2>/dev/null)" || root=""
+    [[ -z "${root}" ]] || ! codex_distrusts "${root}" || distrusted=1
+    codex_lines="$(binary_run _agent-args codex "${dir}" "${root}" "${distrusted}")" \
+      || die "${name}: could not work out the pane codex's sandbox (the binary's _agent-args failed)"
+    while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines}"
     codex_lines="$(codex_web_search "${name}" "${effort}")" \
       || die "${name}: could not work out the pane codex's start flags (the binary's _codex-web failed)"
     while IFS= read -r flag; do codex_args+=("${flag}"); done <<< "${codex_lines#*$'\n'}"
@@ -417,23 +375,8 @@ start_agent() {
       clean_env "${pane}" "${name}" "${names}"
     fi
     if [[ "${kind}" == codex ]]; then
-      # A planning codex must write its one answer file, and read-only made it ask the user for every
-      # write: it runs workspace-write rooted (-C) at its tab's output dir, so it reads as before and
-      # writes only there. Any other tab stays read-only.
-      local sandbox=(-s read-only) dir root
-      dir="$(codex_out_dir "${tab}")"
-      if [[ -n "${dir}" ]]; then mkdir -p "${dir}"; sandbox=(-s workspace-write -C "${dir}"); fi
-      # Codex asks whether to trust a folder inside a git repo it has not trusted, and the start
-      # then fails as not ready, its brief never sent. Trust the repo for this session only: a -c
-      # override, never written to ~/.codex/config.toml. The inline table, as a dotted key would
-      # split a path holding a dot. A path holding a quote, backslash or control character gets no
-      # override, and neither does a repo the user marked untrusted in codex's own config.
-      root="$(git -C "${dir:-${cwd}}" rev-parse --show-toplevel 2>/dev/null)" || root=""
-      if [[ -n "${root}" && "${root}" != *[\"\\[:cntrl:]]* ]] && ! codex_distrusts "${root}"; then
-        sandbox+=(-c "projects={\"${root}\"={trust_level=\"trusted\"}}")
-      fi
       out=$(herdr agent start "${name}" --kind codex --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
-        "${sandbox[@]}" "${codex_args[@]}" 2>&1) && break
+        "${codex_args[@]}" 2>&1) && break
     else
       out=$(herdr agent start "${name}" --kind claude --pane "${pane}" --timeout "${HERDR_START_MS}" -- \
         --session-id "${session}" "${flags[@]}" 2>&1) && break
@@ -487,25 +430,15 @@ start_agent() {
 # the tab record holds it: the attempt's own record of the agents it starts, which the plan lines read beside
 # the tab record, since next_pane prunes failed and closed panes from that. Its time is the start's, so a
 # mark older than the planner's resume reference is an earlier attempt's. Any other tab, or a <name> that is
-# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start.
-plan_mark() {
-  local dir
-  dir="$(codex_out_dir "$1")"
-  [[ -n "${dir}" && -n "$2" && "$2" != */* && "$2" != .* ]] || return 0
-  mkdir -p "${dir}/started" 2>/dev/null && touch "${dir}/started/$2" 2>/dev/null \
-    || echo "swarm: could not write ${dir}/started/$2, so wait --lead will not say if $2 ends without its output" >&2
-}
+# no file name, marks nothing; a mark that cannot be written is said on stderr and stops no start. The
+# binary's _plan-mark entry (cmd/swarm/codexstart.go, internal/codexstart's Mark) writes it.
+plan_mark() { binary_run _plan-mark "${PROJECT_DIR}" "$1" "$2"; }
 
 # codex_distrusts <root> — true when codex's own config marks <root> untrusted
-# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone.
-codex_distrusts() {
-  local cfg="${CODEX_HOME:-${HOME}/.codex}/config.toml"
-  [[ -f "${cfg}" ]] || return 1
-  awk -v want="[projects.\"$1\"]" '
-    /^[[:space:]]*\[/ { sec = $0; sub(/^[[:space:]]+/, "", sec); sub(/[[:space:]]+$/, "", sec); next }
-    sec == want && /^[[:space:]]*trust_level[[:space:]]*=[[:space:]]*"untrusted"/ { found = 1 }
-    END { exit !found }' "${cfg}"
-}
+# ([projects."<root>"] with trust_level = "untrusted"), so the start leaves that choice alone: the
+# binary's _codex-distrusts entry (cmd/swarm/codexstart.go, internal/codexstart's Distrusts) reads
+# config.toml (CODEX_HOME, else ~/.codex). False when there is no such file.
+codex_distrusts() { binary_run _codex-distrusts "${CODEX_HOME:-${HOME}/.codex}/config.toml" "$1"; }
 
 # codex_web_search <name> <effort> — the web_search value a pane codex starts with, on its first line,
 # then the settings it starts with beside its sandbox, one word a line: the binary's _codex-web entry
@@ -519,13 +452,9 @@ codex_web_search() {
 }
 
 # codex_out_dir <tab> — where a planning tab's agents write their answers: .swarm/<epic> for
-# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab.
-codex_out_dir() {
-  case "$1" in
-    scope-?*) echo "${PROJECT_DIR}/.swarm/${1#scope-}" ;;
-    plan-?*) echo "${PROJECT_DIR}/.swarm/${1#plan-}" ;;
-  esac
-}
+# scope-<epic>, .swarm/<hld> for plan-<hld>; empty for any other tab. The binary's _codex-out-dir entry
+# (cmd/swarm/codexstart.go, internal/codexstart's OutDir) prints it.
+codex_out_dir() { binary_run _codex-out-dir "${PROJECT_DIR}" "$1"; }
 
 # CLAUDE_PROJECTS: Claude Code's per-project folders (session transcripts, memory), read by cost, outcomes
 # and wait's login_expired.
