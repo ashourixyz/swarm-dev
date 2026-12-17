@@ -4224,6 +4224,36 @@ release_lines() {
   [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
 }
 
+# release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
+# release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way
+# past it, and fail. The binary's _reader release-tag (cmd/swarm/reader_release_docs.go, internal/release's
+# Tag) reads origin's tag by its peeled commit's SHA, so a local tag is never fetched over. A binary that
+# cannot run or crashes gives `the swarm binary exited <n>` (release_reader --failed-line) as the why.
+release_tag() {
+  local out
+  out="$(release_reader --failed-line release-tag "$1" "$2" "$3" "${RELEASE_BASE}")" && { echo "${out}"; return 0; }
+  out="${out##*$'\n'}"
+  echo "${out#failed: }"
+  return 1
+}
+
+# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: the binary's
+# _reader release-docs (cmd/swarm/reader_release_docs.go, internal/release's Docs), handed the body on
+# stdin and the board's paths (board_paths) in its frame. It refuses when bin/, commands/ or hooks/
+# changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md and docs/ did not,
+# naming the changed paths, unless the PR body has a Docs: none line with a reason. In this plugin's own
+# repo the Go tree (cmd/, internal/ and go.mod) counts as code too, and in every repo when plugin_repo
+# cannot answer. [tag] is origin's tag as release_check read it; without one, the binary reads origin's
+# tag itself, and a tag missing or off origin/<base> refuses. It prints nothing on a pass, and
+# merge_fails the refusal; a binary that cannot run or crashes refuses with `the swarm binary exited
+# <n>` (release_reader --failed-line), so the merge does not happen.
+release_docs() {
+  local out
+  out="$(release_reader --failed-line --snap release-docs "$1" "$3" "$4" "${5:-}" "${RELEASE_BASE}" <<< "$2")" && return 0
+  out="${out##*$'\n'}"
+  merge_fail "--release: ${out#failed: }"
+}
+
 # watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
 # --epic, only that epic's stories' story/<slug> heads count, and the fix-main stories' (no epic, but
 # every conductor builds and merges one), and with --backlog only those of stories with no epic

@@ -452,12 +452,19 @@ binary_run() {
 # binary_exec <name> [args] — binary_run with no subshell: the binary replaces the process that runs it,
 # swarm.sh's own for dispatch's EXEC_PORTED names (bin/swarm.sh), so a signal to swarm.sh's pid, or to
 # its group, reaches the binary alone, and its exit code is swarm.sh's: no bash trap runs after the exec.
-# A die before the exec (no binary) still runs the frame's EXIT trap. It never returns.
+# A die before the exec (no binary) still runs the frame's EXIT trap. It never returns. The binary runs
+# with argv[0] swarm.sh (BINARY_EXEC_NAME), so ps shows `swarm.sh <name> [args]` as it showed the bash
+# run, and the readers that find a running swarm.sh command by its ps line find this one too: resend_busy
+# and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
+# lead's `swarm.sh wait --lead` checks (lead_holder, internal/next's NoWaitCommand) and upgrade_holder.
 binary_exec() {
   local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
   binary_frame "${1-}"
-  binary_frame_exec "${bin}" "$@"
+  binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
 }
+
+# BINARY_EXEC_NAME: the argv[0] binary_exec gives the binary: the name every ps reader matches.
+BINARY_EXEC_NAME=swarm.sh
 
 # binary_frame <name> — binary_run's and binary_exec's checks, before the binary starts: it sets their
 # locals bin (binary_exe's file, or a die with its line), rel, die_file, fields_file, backlog and
@@ -476,10 +483,13 @@ binary_frame() {
   fi
 }
 
-# binary_frame_exec <binary> <name> [args] — binary_run's frame, exported, then exec <binary> <name> [args].
+# binary_frame_exec [-a <argv0>] <binary> <name> [args] — binary_run's frame, exported, then exec <binary>
+# <name> [args], with argv[0] <argv0> when -a gives one (binary_exec's swarm.sh), else <binary>.
 # It replaces the process it runs in, binary_run's subshell, binary_relay's background job or binary_exec's
 # caller, and reads binary_frame's locals (rel, die_file, fields_file, backlog, backlog_set).
 binary_frame_exec() {
+  local argv0=""
+  if [[ "${1-}" == -a ]]; then argv0="$2"; shift 2; fi
   for n in $(compgen -e); do
     case "${n}" in SWARMDEV_CFG_*|SWARMDEV_SRC_*) unset "${n}" ;; esac
   done
@@ -510,6 +520,7 @@ binary_frame_exec() {
     export "SWARMDEV_CFG_${key}=${!v}"
     v="SRC_${key}"; export "SWARMDEV_SRC_${key}=${!v}"
   done
+  if [[ -n "${argv0}" ]]; then exec -a "${argv0}" "$@"; fi
   exec "$@"
 }
 
