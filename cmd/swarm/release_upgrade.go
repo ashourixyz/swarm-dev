@@ -71,7 +71,7 @@ func releaseUpgradeRun(c *call, stop context.Context, run iface.Plugin) error {
 		ProjectDir: c.frame.project,
 	}
 	return d.Upgrade(stop, release.UpgradeIn{
-		Repo: a[0], Merge: a[1], Version: a[2], Green: a[3] == releaseUpgradeGreen, Base: a[4],
+		Repo: a[0], Merge: a[1], Version: a[2], Green: a[3] == releaseUpgradeGreen, Base: a[4], // outcome-scan: ok a is the entry's own argv from release_upgrade, no events.tsv row
 		Checked: a[5] != "", Upgrade: a[6] != "",
 		Exact: a[7], Wait: a[8], StartWait: a[9], Poll: a[10],
 		// The poll is already scaled, so the real clock's Sleep, not Nap, which would scale it again.
