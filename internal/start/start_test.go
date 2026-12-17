@@ -214,6 +214,15 @@ func TestStartRungModel(t *testing.T) {
 	}
 }
 
+// A name that is not ASCII starts under agentnames.Cut's name, one dash a byte, as name_clash, tell and
+// where look it up; report.AgentNameCut's, one dash a code point, would start an agent they cannot find.
+func TestStartNameBytes(t *testing.T) {
+	run := startTest(t, &startFake{}, "claude opus high", Request{Role: "code", Name: "café"})
+	if got := run.stdout.String(); run.err != nil || got != "caf-- w:1 claude:opus:high\n" {
+		t.Errorf("stdout %q, error %v; want the agent started as %s", got, run.err, agentnames.Cut("café", 32))
+	}
+}
+
 // The first pane's shell never prints its marker: the pane is closed, the start goes again in a fresh
 // pane, which takes it, and one start-retry event says the fresh pane saved it.
 func TestStartFreshPane(t *testing.T) {

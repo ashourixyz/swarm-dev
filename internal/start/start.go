@@ -18,7 +18,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/nextpane"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
-	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/resumestart"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
 	"github.com/redscaresu/swarm-dev/internal/startenv"
@@ -127,7 +126,7 @@ type agent struct {
 // Start is start_agent: it prints "<name> <pane> <kind>:<model>:<effort>" on d.Stdout once the agent has
 // its brief. Its error is the die line without "swarm: ", or ErrSaid.
 func Start(d Deps, c Config, r Request) error {
-	a := &agent{r: r, name: report.AgentNameCut(r.Name, c.NameMax), session: "-", brief: r.PromptFile}
+	a := &agent{r: r, name: agentnames.Cut(r.Name, c.NameMax), session: "-", brief: r.PromptFile}
 	if a.r.PaneName == "" {
 		a.r.PaneName = r.Name
 	}
