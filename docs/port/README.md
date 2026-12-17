@@ -84,6 +84,7 @@ Each name has a file of its own, so two port PRs never edit the same line.
 `bin/swarm.sh`'s dispatch checks for a marker before its case statement, after the frame is set up.
 It sends a marked name to the binary through `binary_run` in `bin/lib/binary.sh`.
 A marked name in `EXEC_PORTED` (`wait-pr` and `watch`) goes through `binary_exec` instead, which execs the binary in place of `swarm.sh`'s own process, so a signal to its pid or group reaches the binary and the binary's exit code is final.
+It runs the binary with argv[0] `swarm.sh`, so ps shows `swarm.sh <command> [args]` as it showed the bash run, and the readers that find a running `swarm.sh wait` or `wait-pr` by its ps line (resend_busy, no_agent_busy, the lead's `wait --lead` checks) find it too.
 Only a name that matches `^[a-z_][a-z0-9_-]*$` can reach a marker, so `/`, `..` and dotfiles never do.
 `binary_run` hands the binary the frame `cmd/swarm/frame.go` reads, in `SWARMDEV_` variables.
 It sets each of them on every run, empty ones included, so a `swarm.sh` the binary runs never inherits its parent's die file.
@@ -135,6 +136,8 @@ A git checkout also runs one `find`, once a call, to see whether the binary is o
 `release_reader` in `bin/lib/board.sh` runs the release gates' `_reader` forms that way too, inside a command substitution.
 With no binary, `binary_run` dies, which ends only that subshell.
 For the patch gate's two forms, which pass `--failed-line`, `release_reader` then adds the last line `failed: the swarm binary exited <code>`, so `next` and `merge --release` say why the gate could not answer.
+`release_queue_empty` passes `--failed-line` too, and refuses the enqueue with that line.
+`release_parent` passes none: for a binary that died, it warns `the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 For `release-due` and `release-stage` it adds nothing, so `next` names no release.
 `load_settings` in `bin/swarm.sh` runs `_settings-load` before the frame exists, so it runs `binary_exe`'s file itself, with no die file, in place of `binary_run`.
 Every `swarm.sh` call but `version` and `update` starts the binary that once, and with no binary each command stops there, before `main` logs it.

@@ -30,13 +30,10 @@ FIX_MAIN_LOG_SECONDS=600  # how long fix_main waits for the failed runs to finis
 FIX_MAIN_REPO=.         # the repo: of a fix-main story fix_main writes outside a merge (main_red_run), . for the project's own
 BASE_HEAD_WAIT=30       # how long reconcile's read of a red base's head commit may take (green_mains)
 ANCESTRY_WAIT=30        # how long fix_main's read of which repo the project's clone is may take (fix_ancestry)
-RELEASE_WAIT=600        # how long merge --release waits for the release's tag, GitHub release, files and RELEASE_BRANCH (SWARM_RELEASE_WAIT)
 RELEASE_BRANCH=prerelease  # the branch release.yml moves to a release's tagged commit last (its REF); stable is never checked, as no workflow moves it
 PLUGIN_UPDATE_WAIT=300  # how long each claude plugin update a release runs may take (within)
 HERDR_LIST_WAIT=30      # how long a release's read of herdr's agent list may take
 UPGRADE_START_WAIT=120  # how long the new version's swarm.sh upgrade may take to start its worker (SWARM_UPGRADE_START_WAIT)
-RELEASE_READ_FLOOR=15   # the least time a release read gets, even past RELEASE_WAIT's deadline
-PARENT_READ_WAIT=30     # how long a release's read of its merge commit's first parent may take (release_parent)
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
@@ -4008,105 +4005,34 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
 
-# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: its
-# tag is on <merge commit>, or on a later commit of <base> (a later push's release run can tag first:
-# release.yml runs one at a time; through a merge queue, on <merge commit> alone, RELEASE_EXACT); its GitHub release is published and lists each file release_files
-# names, by exact name, in state uploaded; and RELEASE_BRANCH is at the tag's commit. Equal, not ahead:
-# a later release run that moved it on means an update would install that later version. It waits up
-# to RELEASE_WAIT seconds for the release workflow, which a green main need not have waited for and
-# which moves RELEASE_BRANCH last. Each read gets the time left, at least RELEASE_READ_FLOOR; a tag's
-# commit is judged once (release_on_base), until the tag moves; a poll reads on only while what it has
-# read holds. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
-#   list <why>                   release_files failed, so it failed at once, with no gh read
+# release_confirmed <owner/repo> <merge commit> <version> <base> — the release v<version> is done: the
+# binary's _reader release-confirmed (cmd/swarm/reader_release_confirm.go, the rules in
+# internal/release's Confirmed) answers, through release_reader. Its tag is on <merge commit>, or on a
+# later commit of <base> (a later push's release run can tag first: release.yml runs one at a time;
+# through a merge queue, on <merge commit> alone, RELEASE_EXACT, passed explicitly); its GitHub release
+# is published and lists each file scripts/build.sh --list names, by exact name, in state uploaded; and
+# RELEASE_BRANCH is at the tag's commit. It waits up to SWARM_RELEASE_WAIT seconds (passed raw, 600 when
+# empty) for the release workflow, polling every SWARM_MERGE_POLL, else MERGE_POLL scaled, as ci_gate
+# gets its poll. On failure RELEASE_UNMET says what the last poll found unmet, for release_upgrade:
+#   list <why>                   build.sh --list failed, so it failed at once, with no gh read
 #   files <name>, <name>...      the release lacks these files, or has not uploaded them
 #   branch <sha7> <tag sha7>     RELEASE_BRANCH is not at the tag; <sha7> is `a commit gh cannot read`
 #                                on a failed or malformed read
 #   tag                          no tag on the base, or a release that is a draft or cannot be read
 #   other <tag sha>              with RELEASE_EXACT set (a release through a merge queue, merge_pr), the
 #                                tag is on another commit than RELEASE_EXACT: it fails at once
+# A failed line that names none of these (a binary that crashed or is missing) sets tag and goes to
+# stderr, so the plugin is not updated.
 release_confirmed() {
-  local end tag seen="" good="" v files rel ref
-  RELEASE_UNMET=tag
-  if ! files="$(release_files)"; then RELEASE_UNMET="list ${files}"; return 1; fi
-  end=$((SECONDS + ${SWARM_RELEASE_WAIT:-${RELEASE_WAIT}}))
-  while :; do
-    RELEASE_UNMET=tag
-    tag="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/tags/v$3" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || tag=""
-    # Through a merge queue the tag must be on the release's own merge commit: on a later one, a PR
-    # queued with it landed in the same push, and the release holds that PR's code too.
-    if [[ -n "${RELEASE_EXACT:-}" && "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${RELEASE_EXACT}" ]]; then
-      RELEASE_UNMET="other ${tag}"; return 1
-    fi
-    if [[ "${tag}" =~ ^[0-9a-f]{40}$ && "${tag}" != "${seen}" ]]; then
-      v="$(release_on_base "$1" "$2" "${tag}" "$4" "${end}")"
-      [[ -z "${v}" ]] || { seen="${tag}"; good="${v}"; }
-    fi
-    if [[ -n "${tag}" && "${tag}" == "${seen}" && "${good}" == yes ]]; then
-      # The draft flag, then each of <files> with no asset of exactly its name in state uploaded.
-      rel="$(within "$(release_left "${end}")" gh api "repos/$1/releases/tags/v$3" 2>/dev/null \
-        | RELEASE_FILES="${files}" json "' '.join([str(d['draft'])] + [n for n in e['RELEASE_FILES'].split() if n not in [a.get('name') for a in d.get('assets') or [] if a.get('state') == 'uploaded']])" 2>/dev/null)" || rel=""
-      if [[ "${rel}" == False ]]; then
-        ref="$(within "$(release_left "${end}")" gh api "repos/$1/git/ref/heads/${RELEASE_BRANCH}" 2>/dev/null | json "d['object']['sha']" 2>/dev/null)" || ref=""
-        [[ "${ref}" =~ ^[0-9a-f]{40}$ && "${ref}" == "${tag}" ]] && return 0
-        if [[ "${ref}" =~ ^[0-9a-f]{40}$ ]]; then ref="${ref:0:7}"; else ref="a commit gh cannot read"; fi
-        RELEASE_UNMET="branch ${ref} ${tag:0:7}"
-      elif [[ "${rel}" == "False "* ]]; then
-        rel="${rel#False }"; RELEASE_UNMET="files ${rel// /, }"
-      fi
-    fi
-    ((SECONDS < end)) || return 1
-    sleep "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}"
-  done
-}
-
-# release_files — the names of the files each release of this copy holds, space-separated, from
-# `scripts/build.sh --list` under SWARM_HOME, the release contract: each asset line's name (its third
-# field) and the sha256 checksums line's (its second), in --list's order. These are binary_download's
-# rules (bin/lib/binary.sh), kept apart from its download: --list runs, it has exactly one sha256
-# checksums line and at least one asset line, and every name matches BINARY_NAME_RE. Else it prints
-# why, naming build.sh, and fails. It reads no network.
-# shellcheck disable=SC2128,SC2178,SC2179 # names is this function's own string: shellcheck takes it for another function's local array of that name
-release_files() {
-  local build="${SWARM_HOME}/scripts/build.sh" list kind f2 f3 names="" n_asset=0 n_sums=0 bad=""
-  [[ -f "${build}" ]] || { echo "${build} is missing"; return 1; }
-  list="$("${BASH}" "${build}" --list 2>/dev/null)" || { echo "${build} --list failed"; return 1; }
-  while IFS=$'\t' read -r kind f2 f3 _; do
-    case "${kind}" in
-      asset) n_asset=$((n_asset + 1)); names+="${names:+ }${f3}"
-        [[ "${f3}" =~ ${BINARY_NAME_RE} ]] || bad="'${f3}'" ;;   # loose-match: ok BINARY_NAME_RE is a fixed regex
-      checksums) [[ "${f3}" == sha256 ]] || continue
-        n_sums=$((n_sums + 1)); names+="${names:+ }${f2}"
-        [[ "${f2}" =~ ${BINARY_NAME_RE} ]] || bad="'${f2}'" ;;   # loose-match: ok BINARY_NAME_RE is a fixed regex
-    esac
-  done <<< "${list}"
-  if [[ "${n_sums}" -ne 1 ]]; then echo "${build} --list has no one sha256 checksums line"; return 1
-  elif [[ "${n_asset}" -eq 0 ]]; then echo "${build} --list has no asset line"; return 1
-  elif [[ -n "${bad}" ]]; then echo "${build} --list names ${bad}, which is not a plain file name"; return 1
-  fi
-  echo "${names}"
-}
-
-# release_left <end> — the seconds a release read may take: those left before <end>, at least RELEASE_READ_FLOOR.
-release_left() { local l=$(($1 - SECONDS)); echo $((l < RELEASE_READ_FLOOR ? RELEASE_READ_FLOOR : l)); }
-
-# release_on_base <owner/repo> <merge commit> <tag commit> <base> <end> — yes when <tag commit> is <merge
-# commit>, or comes after it (compare: ahead) and is on <base> (compare: behind or identical); no when
-# not; nothing when gh cannot tell.
-release_on_base() {
-  local a
-  [[ "$3" != "$2" ]] || { echo yes; return 0; }
-  a="$(release_compare "$1" "$2" "$3" "$5")"
-  [[ -n "${a}" ]] || return 0
-  [[ "${a}" == ahead ]] || { echo no; return 0; }
-  a="$(release_compare "$1" "$4" "$3" "$5")"
-  [[ -n "${a}" ]] || return 0
-  if [[ "${a}" == behind || "${a}" == identical ]]; then echo yes; else echo no; fi
-}
-
-# release_compare <owner/repo> <from> <to> <end> — GitHub's compare status of <to> against <from>
-# (ahead, behind, identical or diverged), read within release_left; nothing on an error.
-release_compare() {
-  within "$(release_left "$4")" gh api "repos/$1/compare/$2...$3" 2>/dev/null | json "d['status']" 2>/dev/null || true
+  local out last
+  out="$(release_reader --failed-line release-confirmed "$1" "$2" "$3" "$4" "${RELEASE_EXACT:-}" \
+    "${SWARM_RELEASE_WAIT:-}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}")" && return 0
+  last="${out##*$'\n'}"
+  case "${last#failed: }" in
+    tag | list\ * | files\ * | branch\ * | other\ *) RELEASE_UNMET="${last#failed: }" ;;
+    *) RELEASE_UNMET=tag; echo "${last}" >&2 ;;
+  esac
+  return 1
 }
 
 # agent_projects — each swarm project (one with a .claude/swarm/config) where herdr runs an agent,
@@ -4142,8 +4068,9 @@ for a in json.load(sys.stdin)["result"]["agents"]:
   printf '%s' "${out}"
 }
 
-# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it.
-release_base() { fetch_branch "${PROJECT_DIR}" "$1" && git -C "${PROJECT_DIR}" rev-parse --verify -q "origin/$1^{commit}"; }
+# release_base <base> — origin/<base>'s commit, fetched now; fails when git cannot fetch or read it: the
+# binary's _reader release-base (internal/release's Base), through release_reader.
+release_base() { local c; c="$(release_reader release-base "$1")" || return 1; printf '%s\n' "${c}"; }
 
 # release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
 # since release_check read RELEASE_BASE, a story may have landed that no grant covers, so release_check
@@ -4159,36 +4086,32 @@ release_moved() {
 # release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
 # under merge's lock and just before it enqueues <pr>. It refuses, enqueuing nothing, while the queue
 # holds any PR but <pr> (naming each, and how many more past the first 100), saying to run <command>
-# again once they have landed. It refuses too when the read fails, or finds no queue on <base>.
+# again once they have landed. It refuses too when the read fails, or finds no queue on <base>. The
+# binary's _reader release-queue-empty (internal/release's QueueEmpty) reads it, through release_reader;
+# its failed: line is the refusal. A binary that dies gives no such line, and the read is refused too.
 release_queue_empty() {
-  local out others query
-  # The PRs in the queue (GraphQL repository.mergeQueue(branch:).entries).
-  # shellcheck disable=SC2016 # GraphQL variables, not shell ones
-  query='query($o: String!, $r: String!, $b: String!) { repository(owner: $o, name: $r) { mergeQueue(branch: $b) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }'
-  out="$(gh api graphql -f o="${1%%/*}" -f r="${1#*/}" -f b="$2" -f query="${query}" 2>&1)" \
-    || merge_fail "--release: cannot read the merge queue on $2 (${out##*$'\n'}), so #$3 was not enqueued: run ${4} again"
-  others="$(N="$3" json "(lambda q, n: ', '.join(['#%d' % x['pullRequest']['number'] for x in q['nodes'] if x['pullRequest']['number'] != n] + ['%d more' % (q['totalCount'] - len(q['nodes']))] * (q['totalCount'] > len(q['nodes']))))(d['data']['repository']['mergeQueue']['entries'], int(e['N']))" <<< "${out}" 2>/dev/null)" \
-    || merge_fail "--release: cannot read the merge queue on $2 (an answer with no queue entries), so #$3 was not enqueued: run ${4} again"
-  [[ -z "${others}" ]] \
-    || merge_fail "--release: the merge queue on $2 holds ${others}, so #$3 was not enqueued: a PR queued with the release could land in its push and take its tag; run ${4} again once they have landed"
+  local why
+  why="$(release_reader --failed-line release-queue-empty "$@")" && return 0
+  why="${why##*$'\n'}"; why="${why#failed: }"
+  [[ "${why}" == "--release: "* ]] || why="--release: cannot read the merge queue on $2 (${why}), so #$3 was not enqueued: run ${4} again"
+  merge_fail "${why}"
 }
 
-# release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent, read
-# within PARENT_READ_WAIT, is RELEASE_BASE, the base release_check last read; else log and print a
-# warning naming the commits between the two, which the release ships unchecked, and fail.
+# release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent is
+# RELEASE_BASE, the base release_check last read; else log and print a warning naming the commits
+# between the two, which the release ships unchecked, and fail. The binary's _reader release-parent
+# (internal/release's Parent) reads it, through release_reader, and gives the why as its failed: line.
+# A binary that dies gives none, so the why says it exited and that what the release ships is unknown.
+# It runs once the PR has merged, so it never merge_fails.
 # ponytail: a rebase of a release PR with several commits reads its own commit as the parent and
 # refuses; read <merge commit>~<its commits> (as merge --board's prev) if a release ever has more.
 release_parent() {
-  local p log why
-  p="$(within "${PARENT_READ_WAIT}" gh api "repos/$1/commits/$2" 2>/dev/null </dev/null | json "d['parents'][0]['sha']" 2>/dev/null)" || p=""
-  [[ "${p}" != "${RELEASE_BASE}" ]] || return 0
-  if [[ "${p}" =~ ^[0-9a-f]{40}$ ]]; then
-    fetch_branch "${PROJECT_DIR}" "$3" || true
-    log="$(git -C "${PROJECT_DIR}" log --format=%h "${RELEASE_BASE}..${p}" 2>/dev/null | paste -sd' ' -)" || log=""
-    why="${2:0:7}'s first parent is ${p:0:7}, not ${RELEASE_BASE:0:7}, the base the release check read, so it ships ${log:-${RELEASE_BASE:0:7}..${p:0:7}} unchecked"
-  else
-    why="gh cannot read the first parent of ${2:0:7}, so whether it ships commits the release check never read is unknown"
-  fi
+  local why rc=0
+  why="$(release_reader release-parent "$@" "${RELEASE_BASE}")" || rc=$?
+  [[ ${rc} -ne 0 ]] || return 0
+  why="${why##*$'\n'}"
+  if [[ "${why}" == "failed: "* ]]; then why="${why#failed: }"
+  else why="the swarm binary exited ${rc}, so whether it ships commits the release check never read is unknown"; fi
   record_event merge "${MERGE_TARGET}" "unchecked: ${why}"
   echo "warning: ${why}"
   return 1
@@ -4365,66 +4288,33 @@ release_story() {
 }
 
 # release_tag <base> <version> <fix> — the commit of origin's tag v<version> when origin/<base>, as
-# release_check fetched it, holds it, else why not, with <fix> after the user's own way past it, and
-# fail. origin's tag is read by its commit's SHA, so a local tag is never fetched over.
+# release_check fetched it (RELEASE_BASE), holds it, else why not, with <fix> after the user's own way
+# past it, and fail. The binary's _reader release-tag (cmd/swarm/reader_release_docs.go, internal/release's
+# Tag) reads origin's tag by its peeled commit's SHA, so a local tag is never fetched over. A binary that
+# cannot run or crashes gives `the swarm binary exited <n>` (release_reader --failed-line) as the why.
 release_tag() {
-  local tag rc=0
-  # An annotated tag's commit is its peeled ref (^{}): the tag object may never have been fetched.
-  tag="$(git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/tags/v$2" "refs/tags/v$2^{}" 2>/dev/null \
-    | awk '{ t = $1 } $2 ~ /\^\{\}$/ { c = $1 } END { print (c != "" ? c : t) }')" || rc=$?
-  [[ ${rc} != 2 ]] || { echo "no v$2 tag on origin to compare against: tag $1's last release v$2$3"; return 1; }
-  [[ ${rc} == 0 && "${tag}" =~ ^[0-9a-f]{40}$ ]] || { echo "cannot read origin's tag v$2 to read what changed since it"; return 1; }
-  git -C "${PROJECT_DIR}" merge-base --is-ancestor "${tag}" "${RELEASE_BASE}" 2>/dev/null \
-    || { echo "the tag v$2 is not on origin/$1, so the changes since it are unknown: retag v$2 on $1$3"; return 1; }
-  echo "${tag}"
+  local out
+  out="$(release_reader --failed-line release-tag "$1" "$2" "$3" "${RELEASE_BASE}")" && { echo "${out}"; return 0; }
+  out="${out##*$'\n'}"
+  echo "${out#failed: }"
+  return 1
 }
 
-# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: refuse when bin/,
-# commands/ or hooks/ changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md
-# and docs/ did not, naming the changed paths, unless docs_none finds a reason in the PR body. In this
-# plugin's own repo (<owner/repo>, as the URL has it, lower-cased equals plugin_repo, as release_upgrade
-# compares them) RELEASE_GO_CODE counts as code too, its Go test files included; when plugin_repo
-# cannot answer it counts in every repo (fail closed), and the refusal says why. A change to
-# commands/*.md is the commands' own text, so it answers for itself, and only when nothing else in
-# the code changed. The board's own paths (board_paths) are not docs, even when the board is docs/.
-# [tag] is origin's tag as release_check read it; without one, origin's tag (release_tag) missing or
-# off origin/<base> refuses.
+# release_docs <owner/repo> <pr-body> <base> <version> [tag] — a release ships its docs: the binary's
+# _reader release-docs (cmd/swarm/reader_release_docs.go, internal/release's Docs), handed the body on
+# stdin and the board's paths (board_paths) in its frame. It refuses when bin/, commands/ or hooks/
+# changed between origin's tag v<version> and origin/<base> but README.md, AGENTS.md and docs/ did not,
+# naming the changed paths, unless the PR body has a Docs: none line with a reason. In this plugin's own
+# repo the Go tree (cmd/, internal/ and go.mod) counts as code too, and in every repo when plugin_repo
+# cannot answer. [tag] is origin's tag as release_check read it; without one, the binary reads origin's
+# tag itself, and a tag missing or off origin/<base> refuses. It prints nothing on a pass, and
+# merge_fails the refusal; a binary that cannot run or crashes refuses with `the swarm binary exited
+# <n>` (release_reader --failed-line), so the merge does not happen.
 release_docs() {
-  local tag="${5:-}" code docs p own go=("${RELEASE_GO_CODE[@]}") why="" ex=()
-  ! docs_none <<< "$2" || return 0
-  [[ -n "${tag}" ]] || tag="$(release_tag "$3" "$4" ", or give the PR body ${DOCS_NONE_FORMS}")" || merge_fail "--release: ${tag}"
-  if ! own="$(plugin_repo)"; then
-    why=" (the Go tree counts as code in every repo, as the plugin's plugin.json names no GitHub repository)"
-  elif [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" != "${own}" ]]; then
-    go=()
-  fi
-  code="$(git -C "${PROJECT_DIR}" diff --name-only "${tag}" "${RELEASE_BASE}" -- bin commands hooks ${go[@]+"${go[@]}"})" \
-    || merge_fail "--release: git cannot diff v$4 with origin/$3"
-  [[ -n "${code}" ]] || return 0
-  grep -qv '^commands/.*\.md$' <<< "${code}" || return 0
-  while IFS= read -r p; do ex+=(":(exclude)${p%/}"); done < <(board_paths)
-  docs="$(git -C "${PROJECT_DIR}" diff --name-only "${tag}" "${RELEASE_BASE}" -- README.md AGENTS.md docs ${ex[@]+"${ex[@]}"})" \
-    || merge_fail "--release: git cannot diff v$4 with origin/$3"
-  [[ -z "${docs}" ]] || return 0
-  merge_fail "--release: ${code//$'\n'/, } changed since v$4 but README.md, AGENTS.md and docs/ did not${why}: land a docs PR first, or give the PR body ${DOCS_NONE_FORMS}"
-}
-
-# The Go tree, which release_docs counts as code in this plugin's own repo.
-RELEASE_GO_CODE=(cmd internal go.mod)
-
-DOCS_NONE_FORMS="a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a \`\`\` block or a > quote)"
-# docs_none — true when stdin has a "Docs: none — <reason>" line (bulleted or not; —, - or --) whose
-# reason is two or more characters and not a <placeholder> like the one the docs show. Lines in a
-# ``` fence are someone else's text, so they never count; nor does a > quote, which ^ already skips.
-docs_none() {
-  awk '{ sub(/\r$/, "") }
-       /^ *```/ { fence = !fence; next }
-       fence { next }
-       match($0, /^([-*] +)?Docs: none +(—|--?) +/) {
-         r = substr($0, RSTART + RLENGTH); sub(/[ \t]+$/, "", r)
-         if (length(r) > 1 && r !~ /^<[^>]*>$/) found = 1
-       }
-       END { exit !found }'
+  local out
+  out="$(release_reader --failed-line --snap release-docs "$1" "$3" "$4" "${5:-}" "${RELEASE_BASE}" <<< "$2")" && return 0
+  out="${out##*$'\n'}"
+  merge_fail "--release: ${out#failed: }"
 }
 
 # watch_scope [--cloned] [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for watch. With
