@@ -1,7 +1,8 @@
 # shellcheck shell=bash
-# diff_fixtures_watch.sh — tests/diff_run.sh's fixtures for watch (watch_prs, bin/lib/merge.sh, run by
-# conductor_watch): the lines it returns on, its red scan under escalate_ladder, its GraphQL list and the
-# REST fallback, a list that fails, its two dies, and TERM, HUP and INT during its nap. Each runs
+# diff_fixtures_watch.sh — tests/diff_run.sh's fixtures for watch (the binary's watch entry,
+# cmd/swarm/watch.go; bash's watch_prs before it): the lines it returns on, its red scan under
+# escalate_ladder, its GraphQL list and the REST fallback, a list that fails, its two dies, and TERM,
+# HUP and INT during its nap. Each runs
 # `swarm.sh watch` on wf_project's board, with its gh stub and a sleep stub first on PATH, and
 # SWARM_SLEEP_SCALE set so a nap between polls lasts a fraction of a second (the signal fixtures' 1.2 s).
 # A fixture that needs a second poll gives the stub one row file per list read. Both trees must print the
@@ -28,7 +29,8 @@ WF_H=1234567890abcdef1234567890abcdef12345678
 # mergeable state and check runs, read by REST, come from the row the last list read gave. A head's
 # commit (the red scan's read) is dated 2026-01-01, its check runs carry the row's conclusion, finished
 # 45 minutes before the read (so ci_gate age's whole minutes are fixed), and it has no status and no
-# workflow. Any other call fails, naming itself on stderr.
+# workflow. Any other call fails, naming itself on stderr. A GraphQL read with no -q filter (the Go
+# watch's, which decodes the reply itself) gets the whole reply.
 wf_project() {
   local p="${ROOT}/proj"
   mkdir -p "${p}/.claude/swarm" "${p}/.swarm/state" "${p}/docs/epics" "${p}/docs/stories" "${ROOT}/repos" "${ROOT}/stub-bin"
@@ -59,7 +61,7 @@ case "$1 $2" in
         headRefName: .[2], updatedAt: "2099-01-01T00:00:00Z", mergeable: .[3], commits: {nodes: [{commit: {oid: .[1],
         statusCheckRollup: {contexts: {totalCount: (.[4] | tonumber), nodes: [range(.[4] | tonumber) as $i
           | {__typename: "CheckRun", status: (if $i < (.[5] | tonumber) then "IN_PROGRESS" else "COMPLETED" end)}]}}}}]}}]}}}}' < "$R" \
-      | jq -r "$q"; exit ;;
+      | jq -r "${q:-.}"; exit ;;
 esac
 case "$2 $3" in
   "--paginate repos/o/svc/pulls?"*)
@@ -107,11 +109,11 @@ WF_REST='gh api --paginate repos/o/svc/pulls\\?state=open\\&per_page=100\\&sort=
 # starts with & has them ignored), waits (up to 30 s) for the sleep stub's mark that the nap began, keeps a copy of
 # watch-seen and sends <signal> to swarm.sh's pid alone, or to its group (swarm.sh and the nap's sleep).
 # It then waits up to 30 s for swarm.sh to end, KILLs its group past that, and prints `exit <code>` and
-# whether watch-seen changed after the signal. Its own exit is 0. On macOS's bash 3.2.57 and Linux's
-# bash 5.3.9 alike: TERM and HUP end the watch at once (143, 129), to its pid or its group; INT to its
-# group ends it (130), as its sleep dies of the INT too; INT to its pid alone does not, since bash waits
-# out a foreground child that did not die of it: the nap ends, the second poll prints its line, writes
-# watch-seen and exits 0. docs/port/exit-codes.tsv's watch rows quote these.
+# whether watch-seen changed after the signal. Its own exit is 0. The binary's watch catches all three
+# and ends at once, to its pid or its group (143, 129, 130), with watch-seen as it was. bash's watch did
+# so too on macOS's bash 3.2.57 and Linux's bash 5.3.9, but for an INT to its pid alone: bash waited out
+# the nap, whose sleep did not die of it, and the second poll printed its line, wrote watch-seen and
+# exited 0 (scripts/allow/stage-3/watch-switch.md). docs/port/exit-codes.tsv's watch rows quote these.
 wf_sig() {
   wf_project
   wf_rows gql.1

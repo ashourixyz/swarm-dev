@@ -421,7 +421,7 @@ Setting `SWARM_GH_CACHE` empty turns the
 cache off (the tests whose `gh` stub changes between runs do).
 
 `swarm.sh wait-pr` and `swarm.sh watch` keep their CI reads in `.swarm/poll-cache/`
-(the swarm binary's `_poll-cache` and `_ci-gate` entries) for under one poll. Waits on one head share them, and so do watches on one
+(the swarm binary's `_ci-gate` entry for wait-pr, and watch's own reads) for under one poll. Waits on one head share them, and so do watches on one
 repo (the open-PR list and the check-run and status reads), and `swarm.sh next`'s `queued:` lines
 share the check-run and status reads with them. Each file is one read's output, named by a
 hash of the gh command and its output filter, and holding both and when the read started. A different

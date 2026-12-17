@@ -36,6 +36,7 @@ const (
 	readsRunsPath  = "repos/%s/commits/%s/check-runs?per_page=100"
 	readsRunsJQ    = `"\(.check_runs|length) \([.check_runs[]|select(.status!="completed")]|length)"`
 	readsPullPath  = "repos/%s/pulls/%d"
+	readsPullJQ    = `if .mergeable == null then "UNKNOWN" elif .mergeable then "MERGEABLE" else "CONFLICTING" end`
 	readsStoryHead = "story/"
 )
 
@@ -378,25 +379,19 @@ func readsWhy(out string) string {
 }
 
 // Mergeable reads PR n's mergeable state in repo by a conditional read, never through the poll cache:
-// it is keyed by PR, not head, and a kept MERGEABLE would hide a new conflict. A null state is
-// Unknown, GitHub still computing it. A read that fails, or a reply that is no PR, is false.
+// it is keyed by PR, not head, and a kept MERGEABLE would hide a new conflict. gh's filter gives the
+// state, as watch_mergeable's did: a null state is Unknown, GitHub still computing it. A read that
+// fails, or an answer that is none of the three, is false.
 func (r Reads) Mergeable(repo string, n int) (string, bool) {
-	run := r.Conditional.Run(context.Background(), "api", fmt.Sprintf(readsPullPath, repo, n))
+	run := r.Conditional.Run(context.Background(), "api", fmt.Sprintf(readsPullPath, repo, n), "-q", readsPullJQ)
 	if run.NoStart != nil || run.CutShort || run.Signal != 0 || run.Exit != 0 {
 		return "", false
 	}
-	// A reply of null reads as a PR with no state, as jq's .mergeable of null is null.
-	var pr map[string]any
-	if json.Unmarshal(run.Stdout, &pr) != nil {
+	m := strings.TrimRight(string(run.Stdout), "\n")
+	if m != Mergeable && m != Conflicting && m != Unknown {
 		return "", false
 	}
-	switch pr["mergeable"] {
-	case nil:
-		return Unknown, true
-	case false:
-		return Conflicting, true
-	}
-	return Mergeable, true
+	return m, true
 }
 
 // shared runs gh with args by the conditional host through the poll cache's command form, which is

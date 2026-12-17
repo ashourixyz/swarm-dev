@@ -260,11 +260,11 @@ func TestReadsMergeableIsNeverShared(t *testing.T) {
 		want   string
 		ok     bool
 	}{
-		{iface.GhResult{Stdout: []byte(`{"number":2301,"mergeable":true}`)}, Mergeable, true},
-		{iface.GhResult{Stdout: []byte(`{"number":2301,"mergeable":false}`)}, Conflicting, true},
-		{iface.GhResult{Stdout: []byte(`{"number":2301,"mergeable":null}`)}, Unknown, true},
-		{iface.GhResult{Exit: 1, Stdout: []byte(`{"number":2301,"mergeable":true}`)}, "", false},
-		{iface.GhResult{Stdout: []byte(`[]`)}, "", false},
+		{iface.GhResult{Stdout: []byte("MERGEABLE\n")}, Mergeable, true},
+		{iface.GhResult{Stdout: []byte("CONFLICTING\n")}, Conflicting, true},
+		{iface.GhResult{Stdout: []byte("UNKNOWN\n")}, Unknown, true},
+		{iface.GhResult{Exit: 1, Stdout: []byte("MERGEABLE\n")}, "", false},
+		{iface.GhResult{Stdout: []byte("null\n")}, "", false},
 	} {
 		g.cond.answer = c.answer
 		if got, ok := g.r.Mergeable(readsTestRepo, 2301); got != c.want || ok != c.ok {
@@ -274,7 +274,7 @@ func TestReadsMergeableIsNeverShared(t *testing.T) {
 	if len(g.cond.calls) != 5 {
 		t.Errorf("gh ran %d times, want 5: each mergeable read runs it", len(g.cond.calls))
 	}
-	if !slices.Equal(g.cond.calls[0], []string{"api", "repos/" + readsTestRepo + "/pulls/2301"}) {
+	if !slices.Equal(g.cond.calls[0], []string{"api", "repos/" + readsTestRepo + "/pulls/2301", "-q", readsPullJQ}) {
 		t.Errorf("gh ran %q", g.cond.calls[0])
 	}
 }

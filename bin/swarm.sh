@@ -731,7 +731,6 @@ dispatch() {
               tidy_board
             else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    watch)  conductor_watch "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
     review) mark_review "$@" ;;
@@ -784,7 +783,7 @@ dispatch() {
 # _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
 # _tidy-panes is the binary's helper entry that tidy runs: it reads the tab records and the herdr lists it is given, and writes nothing.
-# _waiting-agents is the binary's helper entry that watch runs: it reads herdr's list on stdin and agents.tsv, and writes nothing.
+# _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.

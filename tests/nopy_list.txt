@@ -174,6 +174,13 @@ agentnames_body python3 awk sed perl
 clean_env_body python3 awk sed perl
 ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
+watch_finished_body python3 awk sed perl curl
+watch_conflict_body python3 awk sed perl curl
+watch_stall_body python3 awk sed perl curl
+watch_queued_body python3 awk sed perl curl
+watch_opened_body python3 awk sed perl curl
+watch_red_head_body python3 awk sed perl curl
+watch_list_failed_body python3 awk sed perl curl
 plan_unasked_body python3 awk sed perl date mkdir rmdir mktemp mv
 intervene_body python3 awk sed perl date mkdir
 log_finding_body python3 awk sed perl date mkdir grep

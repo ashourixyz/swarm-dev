@@ -391,6 +391,7 @@ Development rules for anyone, agent or person, working in this repository:
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
+  `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.
   Once the entry has returned, or its bound (`signalsReportUnwind`) has passed, the catch runs the report's cleanup once and exits 128+N, as bash's `status` did on those signals.
   `status` (`cmd/swarm/status_cmd.go`) runs it, and `bin/lib/binary.sh`'s `binary_run` sends each TERM, HUP and INT `swarm.sh` gets on to that binary (`BINARY_RELAY_ENTRIES`); `tests/report_deadline_test.sh`'s TERM checks hold both.

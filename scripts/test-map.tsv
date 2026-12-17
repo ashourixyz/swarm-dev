@@ -364,7 +364,7 @@ internal/sections/run.go internal/sections/run_test.go	tests/retro_test.sh tests
 # conductor_wakes_test.sh drives flow's conductor_wakes. A section's marker under bin/sections/ is read
 # by a glob, so no test names it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/sections/** cmd/swarm/section*.go bin/sections/**	tests/conductor_wakes_test.sh tests/flow_sections_test.sh tests/retro_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# wake_action_floor's _wake-delay entry: conductor_wakes_test.sh drives the conductor's watch through it.
+# wake_action_floor's hold (wake_delay.go's wakeDelayFor, which the watch entry runs): conductor_wakes_test.sh drives the conductor's watch through it.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/wake_delay*.go	tests/conductor_wakes_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # tidy's pick of the panes to close and its _tidy-panes entry: agent_state_test.sh runs tidy --yes through
@@ -384,7 +384,7 @@ cmd/swarm/status_arms*.go	tests/events_test.sh tests/doc_check_test.sh tests/por
 # through it, and nopy_test.sh runs fx_status_body with python3, awk, sed and perl stubbed. The Go row's tests
 # are its floor, since a path takes this row and not that one.
 cmd/swarm/status*.go	tests/status_states_test.sh tests/status_time_limit_test.sh tests/status_section_budget_test.sh tests/status_section_times_test.sh tests/status_old_version_test.sh tests/stacked_status_test.sh tests/report_deadline_test.sh tests/herdr_big_lists_test.sh tests/stacked_test.sh tests/protected_hold_queue_test.sh tests/idle_epic_test.sh tests/idle_queue_test.sh tests/wait_lead_agents_test.sh tests/flow_run_times_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# watch's waiting-agents lines and their _waiting-agents entry: review_test.sh runs watch through it, and
+# watch's waiting-agents lines (waitingAgentsLines) and the _waiting-agents entry: review_test.sh runs watch through them, and
 # nopy_test.sh runs fx_waiting_agents_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 cmd/swarm/waiting_agents*.go internal/panes/waiting*.go	tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -514,21 +514,12 @@ cmd/swarm/state_drop*.go internal/frontmatter/drop*.go tests/diff_fixtures_state
 # board_state_test.sh drives the writes through swarm.sh, and nopy_test.sh runs fx_state_body. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 cmd/swarm/state*.go internal/frontmatter/writer*.go	tests/state_lock_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/watch's reads for a poll (reads.go: the GraphQL and REST lists, check runs, mergeable) have no
-# caller yet: CI's go-checks job runs their Go tests, over replies GitHub gave and the bash's rows for them.
-# The story that wires the watch loop adds its tests here. It comes before the internal/watch/** row, which would take it.
-internal/watch/reads*.go internal/watch/testdata/reads/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# watch's rules for one PR and its watch-seen lines (internal/watch's heads.go): nothing runs them yet, so their
-# own Go test, which go-checks runs, holds the bash's answers, and the Go row's tests are its floor.
-# It comes before the internal/watch row, which would take it.
-internal/watch/heads*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# watch's poll loop (internal/watch's loop.go and epic.go): nothing runs it yet, so its own Go tests, which
-# go-checks runs, hold the bash's answers, and the Go row's tests are its floor.
-# It comes before the internal/watch row, which would take it.
-internal/watch/loop*.go internal/watch/epic*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# watch's merged line and its _watch-merged entry: watch_test.sh drives watch through it, and
-# diff_fixtures_watch_merged.sh runs it against the base. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/watch/** cmd/swarm/watch_merged*.go	tests/watch_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# watch: the binary's watch entry (cmd/swarm/watch.go, its PR-state read in watch_merged.go and its repo list in
+# watch_names.go) and its rules in internal/watch (the poll loop, its reads, one PR's rules, the merged line and
+# review_on_head's rule). The tests that drive swarm.sh watch run them, nopy_test.sh runs the watch body fixtures
+# (diff_fixtures_watch_body.sh), and cmd/swarm's own tests send its TERM. The Go row's tests are its floor, since
+# a path takes this row and not that one.
+internal/watch/** cmd/swarm/watch*.go	tests/watch_test.sh tests/watch_opened_test.sh tests/watch_cache_test.sh tests/watch_poll_test.sh tests/next_watch_cache_test.sh tests/gh_graphql_polls_test.sh tests/gh_rate_backoff_test.sh tests/gh_conditional_test.sh tests/repo_name_cache_test.sh tests/escalate_ladder_test.sh tests/ladder_top_rung_test.sh tests/queue_test.sh tests/conductor_wakes_test.sh tests/review_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # where's _agent-where entry: where_test.sh and agent_labels_test.sh drive swarm.sh where through it, and
 # nopy_test.sh runs fx_where and fx_agent_where_body with python3 stubbed. The Go row's tests are its floor,
 # since a path takes this row and not that one.

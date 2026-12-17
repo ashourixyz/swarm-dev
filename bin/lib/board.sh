@@ -624,7 +624,7 @@ queued_prefetch() {
 }
 
 # queued_lines <conductor> [names] — queued_prs's lines for the PRs the conductor's watch covers (its
-# epic's, or the backlog's), once per repo (watch_repos warn: one that cannot be resolved is warned of,
+# epic's, or the backlog's), once per repo (watch_repos: one that cannot be resolved is warned of,
 # or named on a not checked: line, and skipped); with names, only the repos watch_scope names for it,
 # one a line. Nothing when the scope cannot be read (watch_scope dies): next goes on.
 queued_lines() {
@@ -634,7 +634,7 @@ queued_lines() {
   (
     watch_scope "${scope[@]}"
     if [[ "${2:-}" == names ]]; then printf '%s\n' "${WATCH_NAMES[@]}"; exit 0; fi
-    watch_repos warn
+    watch_repos
     # Guarded: bash 3.2's set -u calls an empty array unbound, and no repo may have resolved.
     for r in ${WATCH_REPOS[@]+"${WATCH_REPOS[@]}"}; do queued_prs "${r}" "${WATCH_HEADS}"; done
   ) || true

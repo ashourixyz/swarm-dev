@@ -1,4 +1,5 @@
-// Package watch holds the rules of swarm.sh watch (bin/lib/merge.sh's watch_prs) that run in Go.
+// Package watch holds the rules of swarm.sh watch, ported from bin/lib/merge.sh's watch_prs: the binary's
+// watch entry (cmd/swarm/watch.go) runs them.
 package watch
 
 import (

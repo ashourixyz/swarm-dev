@@ -31,6 +31,8 @@ import (
 //
 // And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
 // report_cleanup EXIT trap ended status on them. The status entry (status_cmd.go) runs it.
+//
+// And signalsAlarmExit, which the watch entry (watch.go) runs, so a SIGALRM ends it as it ended bash.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -256,4 +258,16 @@ func signalsKeepBackground() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)
 	}
+}
+
+// signalsAlarmExit has a SIGALRM end the process at once with exit, 128+14, as the system's default
+// action ended bash's watch: Go's runtime catches a SIGALRM and does nothing, so a caller that bounds
+// a watch with an alarm (perl's alarm, then exec, as the tests do) would wait on it for ever.
+func signalsAlarmExit(exit func(int)) {
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGALRM)
+	go func() {
+		<-caught
+		exit(signalsExitBase + int(syscall.SIGALRM))
+	}()
 }

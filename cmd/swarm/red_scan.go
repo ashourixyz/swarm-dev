@@ -56,7 +56,8 @@ var (
 )
 
 func init() {
-	// wait-pr's red arm runs _review-red-scan in a swarm.sh of its own under within; watch_prs runs
+	// wait-pr's red arm runs _review-red-scan in a swarm.sh of its own under within; the watch entry runs
+	// the CI scan in process (redscan.Scan over redScanDeps), and nopy's ci_red_scan_body runs
 	// _ci-red-scan; bash's build_started and base_merged run _build-started and _base-merged.
 	register("_review-red-scan", entry{needsFrame: true, run: redScanReview})
 	register("_ci-red-scan", entry{needsFrame: true, run: redScanCI})

@@ -15,7 +15,7 @@ import (
 
 // The poll cache's command form, as the Python poll cache's command and run have it, for the binary's
 // _poll-cache entry: `_poll-cache <dir> <max-age> -- gh <args...>` prints gh's stdout, from an entry
-// under <dir> younger than <max-age> seconds or from a run of gh, and exits as gh did. watch_gh (bin/lib/merge.sh) runs it as the binary's _poll-cache.
+// under <dir> younger than <max-age> seconds or from a run of gh, and exits as gh did. The watch entry's reads (internal/watch's reads.go) run it in process.
 
 const (
 	// pollUsage is the command form's usage line.
@@ -39,7 +39,7 @@ const (
 // takes holds, which is the process's own, and a waiter's pause between looks at another reader's
 // lock, which must sleep unscaled, as Python's time.sleep does. What it prints goes to Stdout and
 // Stderr. It writes only under the folder its caller names, as the Python poll cache does; the refusal of
-// the project the tests forbid is the frame's (bin/swarm.sh), which watch_gh's command passes first.
+// the project the tests forbid is the frame's (bin/swarm.sh), which the watch entry passes first.
 type PollCmd struct {
 	Host           iface.CodeHost
 	Store          iface.Store

@@ -87,6 +87,7 @@ update_checkout
 usage
 usage_estimate
 version_newer
+watch_finished
 watch_waiting
 where
 flow_run_times

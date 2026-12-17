@@ -7,8 +7,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 )
 
-// The variables wait-pr and watch hand gh and the poll cache, as bash's wait_pr, watch_prs and
-// queued_line set them (bin/lib/merge.sh). They live here, in the wiring, so no rules package names
+// The variables wait-pr and watch hand gh and the poll cache, as bash's wait_pr and queued_line set
+// them (bin/lib/merge.sh), and the watch entry (watch.go) through ghEnvHosts and ghEnvPollGetenv. They live here, in the wiring, so no rules package names
 // them: bin/gh-shim/gh reads the first two, and the poll cache the other three.
 const (
 	ghEnvEtag        = "SWARM_GH_ETAG"            // the file that makes gh-shim's REST reads conditional
