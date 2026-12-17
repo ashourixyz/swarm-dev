@@ -79,17 +79,6 @@ func readerReleaseReadsCheck(t *testing.T, proj string, code int, out, form stri
 	}
 }
 
-// release-base prints origin's base, fetched now: origin's main moves to the project's later commit
-// after the clone last fetched, so a form that skipped the fetch would print the stale origin/main and
-// go red. A base origin lacks is a failed: line and exit 1.
-func TestReaderReleaseReadsBase(t *testing.T) {
-	proj, root, _, later := readerReleaseReadsProject(t)
-	readerNonfixGit(t, proj, "push", "-q", "origin", "main:refs/heads/later")
-	readerNonfixGit(t, filepath.Join(root, "origin.git"), "update-ref", "refs/heads/main", later)
-	readerReleaseReadsCheck(t, proj, 0, later+"\n", readerReleaseReadsBase, "main")
-	readerReleaseReadsCheck(t, proj, readerNonfixExitFailed, "failed: cannot fetch origin/nope or read its commit\n", readerReleaseReadsBase, "nope")
-}
-
 // release-parent passes a merge commit whose first parent is the checked base with no output; another
 // parent is a failed: line naming the commits it ships; a gh that fails is the unreadable line.
 func TestReaderReleaseReadsParent(t *testing.T) {
@@ -143,15 +132,14 @@ func TestReaderReleaseReadsQueue(t *testing.T) {
 }
 
 // If a form ran on with arguments it cannot take, release_reader would hand its wrapper a line made of
-// them. Each refusal exits exitUsage with nothing on stdout and one line on stderr, so release_base
-// fails, release_queue_empty refuses and release_parent warns that the binary exited.
+// them. Each refusal exits exitUsage with nothing on stdout and one line on stderr, so
+// release_queue_empty refuses and release_parent warns that the binary exited.
 func TestReaderReleaseReadsRefuses(t *testing.T) {
 	proj := t.TempDir()
 	for _, tc := range []struct {
 		name string
 		args []string
 	}{
-		{"release-base with two arguments", []string{readerReleaseReadsBase, "", "-", "30", "main", "x", "--"}},
 		{"release-queue-empty with three arguments", []string{readerReleaseReadsQueue, "", "-", "30", "o/r", "main", "7", "--"}},
 		{"release-parent with three arguments", []string{readerReleaseReadsParent, "", "-", "30", "o/r", "aaa", "main", "--"}},
 		{"release-parent with no --", []string{readerReleaseReadsParent, "", "-", "30", "o/r", "aaa", "main", "bbb"}},

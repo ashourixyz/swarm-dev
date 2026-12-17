@@ -287,7 +287,8 @@ and a placeholder such as `<reason>` does not count, nor does a line inside a ``
 a `>` quote. A change to `commands/*.md` is the text a user reads, so it covers itself when nothing
 else in the code changed; next to a `bin/` or `hooks/` change it does not.
 In swarm-dev's own repo, `cmd/`, `internal/` (Go test files included) and `go.mod` count as code too, and when the plugin's `plugin.json` names no GitHub repository they count in every repo.
-The swarm binary runs this check and the read of origin's tag. When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
+The swarm binary runs every `--release` check on this page: the base and version check, [the retro gate](#the-retro-gate), the grant, this docs check, the read of origin's tag and the base-move check below.
+When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its
