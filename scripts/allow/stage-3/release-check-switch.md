@@ -530,3 +530,289 @@ macOS's bash 3.2 printed `view: unbound variable` from release_grant's EXIT trap
 ```diff
 -gh: Server Error (HTTP 500)
 ```
+
+## release_confirm_lacks_file calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_lacks_file calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_not_uploaded calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_not_uploaded calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_draft calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_draft calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_behind calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_behind calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_ahead calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_ahead calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_unread calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_pre_unread calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_no_tag calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_no_tag calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_later_tag calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_later_tag calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_off_base calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_off_base calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_ahead_off_base calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_ahead_off_base calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_queue_later_tag calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_confirm_queue_later_tag calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_not_own calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json body] gh pr view 7 --repo o/r --json body
+
+```diff
+-gh pr view 7 --repo o/r --json body
+```
+
+## release_upgrade_not_own calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo o/r --json body
+```
+
+## release_upgrade_ci_red calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_upgrade_ci_red calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_other calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_other calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_no_fetch calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_no_fetch calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_unread_log calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_unread_log calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_unread_gh calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_parent_unread_gh calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_read_fails calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_read_fails calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_warning calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_warning calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_no_entries calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_no_entries calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_other calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_other calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_101 calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## release_queue_101 calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
