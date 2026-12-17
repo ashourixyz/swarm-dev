@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_release_grant.sh — tests/diff_run.sh's fixtures for merge --release's grant check
-# under merge = human: release_grant, release_done and release_story in bin/lib/merge.sh, the board
-# state among them. Each is the same swarm.sh merge --release <url> on both trees, a minor (1.2.0 to
-# 1.3.0, with its retro) on diff_fixtures_release_gates.sh's project (diff_gate_release_project,
+# under merge = human: internal/release's Grant, which the binary's `_reader release-check` runs, the
+# board state among them. Each is the same swarm.sh merge --release <url> on both trees, a minor (1.2.0
+# to 1.3.0, with its retro) on diff_fixtures_release_gates.sh's project (diff_gate_release_project,
 # diff_gate_retag, diff_gate_release), which this file edits none of. The board's commits land on
 # origin's main after the tag, so each counts as since v1.2.0. A refusal stops there; a grant that
 # passes goes on to the docs gate, which passes as only the board changed, and stops at the head's one
