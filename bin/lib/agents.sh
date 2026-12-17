@@ -2410,7 +2410,9 @@ findings_told() {
 # naming it, so a live agent is never renamed. Names are unique across every herdr workspace, so a holder in another project is
 # refused, never retired: it is that project's agent. Runs before any pane opens. The binary's
 # _free-agent-name entry (cmd/swarm/free_name.go, internal/agentnames' FreeName) decides and dies with the refusal.
-free_agent_name() { binary_run _free-agent-name "$1" || exit 1; }
+# free_agent_name <name> <command> <full-name> first refuses, retiring nothing, as name_clash <command>
+# <full-name> would, on the same read of herdr (start_conductor's).
+free_agent_name() { binary_run _free-agent-name "$@" || exit 1; }
 
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent

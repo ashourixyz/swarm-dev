@@ -26,6 +26,11 @@ import (
 )
 
 const (
+	// agentEntry is `swarm.sh agent`, the command its clash refusal names.
+	agentEntry = "agent"
+	// agentStartEntry is the entry bash's start_agent runs, which a clash refusal names when no call line
+	// names the command.
+	agentStartEntry = "_start-agent"
 	// agentUsage starts the line a _start-agent run with the wrong arguments dies with.
 	agentUsage = "_start-agent takes <claude-checked> <herdr-checked> <outer-retry> <pane-workspace> <tab> <name> <cwd> <role> <prompt-file> [pane-name] [env-names] [model]"
 	// agentFixedArgs is how many arguments _start-agent takes before its three optional ones.
@@ -49,10 +54,10 @@ var agentUUIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 
 func init() {
 	// `swarm.sh agent`, in place of bash's agent_cmd.
-	register("agent", entry{needsFrame: true, run: func(c *call) int { return agentCmd(c, os.Environ()) }})
+	register(agentEntry, entry{needsFrame: true, run: func(c *call) int { return agentCmd(c, os.Environ()) }})
 	// bash's start_agent (bin/lib/agents.sh) runs it for its six callers: build_story, review_agent,
 	// start_conductor, start_rung, restart_fresh and codex_fallback.
-	register("_start-agent", entry{needsFrame: true, run: func(c *call) int { return agentStartCmd(c, os.Environ()) }})
+	register(agentStartEntry, entry{needsFrame: true, run: func(c *call) int { return agentStartCmd(c, os.Environ()) }})
 }
 
 // agentCmd is `swarm.sh agent <tab> <name> <cwd> <role> <prompt-file> [pane-name]`, bash's agent_cmd: it
@@ -66,7 +71,7 @@ func agentCmd(c *call, environ []string) int {
 	if os.Getenv(agentHerdrEnv) != "1" {
 		return c.die(1, "not running inside a herdr pane (HERDR_ENV != 1)")
 	}
-	r := start.Request{Tab: a[0], Name: a[1], Cwd: a[2], Role: a[3], PromptFile: a[4], PaneName: a[5]} // outcome-scan: ok the entry's arguments; this line reads no file's columns
+	r := start.Request{Command: agentEntry, Tab: a[0], Name: a[1], Cwd: a[2], Role: a[3], PromptFile: a[4], PaneName: a[5]} // outcome-scan: ok the entry's arguments; this line reads no file's columns
 	if r.PaneName == "" {
 		r.PaneName = r.Name
 	}
@@ -100,7 +105,7 @@ func agentClash(c *call, r start.Request) (int, bool) {
 		return c.die(exitUsage, "agent: the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number"), false
 	}
 	list, _ := herdr.Runner{}.Agents(freeNameWait) // a failed list reads as none, as name_clash's || true did
-	s := agentnames.Start{Command: "agent", Name: r.Name, PaneName: r.PaneName, Max: limit}
+	s := agentnames.Start{Command: agentEntry, Name: r.Name, PaneName: r.PaneName, Max: limit}
 	if line := agentnamesClashLine(c, state, s, list); line != "" {
 		return c.die(1, line), false
 	}
@@ -126,14 +131,29 @@ func agentStartCmd(c *call, environ []string) int {
 		r.PaneName = r.Name
 	}
 	// SWARM_CALL_LINE hands the record's lock its holder's command (stateHolderCommand), as record_agent
-	// handed it to _record-agent alone: the agent's environment never had it.
+	// handed it to _record-agent alone: the agent's environment never had it. Its first word is the
+	// swarm.sh command a clash refusal names.
 	kept := environ[:0:0]
 	for _, kv := range environ {
-		if !strings.HasPrefix(kv, stateCallLineVar+"=") {
-			kept = append(kept, kv)
+		if line, ok := strings.CutPrefix(kv, stateCallLineVar+"="); ok {
+			r.Command = agentCommand(line)
+			continue
 		}
+		kept = append(kept, kv)
+	}
+	if r.Command == "" {
+		r.Command = agentCommand("")
 	}
 	return agentStart(c, r, kept)
+}
+
+// agentCommand is the swarm.sh command a call line runs, its first word, or agentStartEntry when it
+// names none (a _start-agent run with no SWARM_CALL_LINE).
+func agentCommand(line string) string {
+	if f := strings.Fields(line); len(f) > 0 {
+		return f[0]
+	}
+	return agentStartEntry
 }
 
 // agentStart runs start.Start for r over herdr, git and the store, with the frame's paths and limits
@@ -179,7 +199,7 @@ func agentConfig(c *call, r start.Request, environ []string) (start.Config, erro
 	f := c.frame
 	cfg := start.Config{Project: f.project, GhShim: f.home + "/bin/gh-shim", Sep: swarmsSep, Pid: strconv.Itoa(os.Getpid()),
 		AgentEnv: f.setting("agent_env"), SubagentModel: f.setting("builder_subagent_model"), CodexWeb: f.setting(codexWebSetting),
-		BuilderRoles: strings.Fields(f.builderRoles), Env: environ}
+		BuilderRoles: strings.Fields(f.builderRoles), Env: environ, Conductors: agentnamesConductors(c)}
 	env := agentEnvMap(environ)
 	cfg.GhLog, cfg.Pane, cfg.HerdrWorkspace = env[agentenv.SwarmGhLog], env["HERDR_PANE_ID"], env["HERDR_WORKSPACE_ID"]
 	codexHome := env[agentCodexHome]

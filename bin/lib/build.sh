@@ -1051,7 +1051,7 @@ review_agent() {
 # so agent_name cuts each name there, and two names that share their first 32 characters share one
 # herdr name: every check on that name would then read the other agent's state as this one's.
 # [pane-name] (default <name>) is the full name the start records for its pane (its tab record), which
-# pane_name_of reads back for the holder. When neither name runs past the limit nothing was cut, so
+# pane_name_of reads back for the holder (a conductor's from its tab's label). When neither name runs past the limit nothing was cut, so
 # the start goes on as before, and free_agent_name decides. The binary's _name-clash entry
 # (cmd/swarm/agentnames.go, internal/agentnames' NameClash) decides over herdr's list, which bash reads
 # as agent_field does, and prints the die line.
@@ -2840,8 +2840,11 @@ epic_env() {
 # stories with no epic: conduct-backlog-<project dir> (conductor_name), in its project's backlog workspace
 # (epic_workspace), needing no epic file.
 # Under merge = agent with no allow rule for swarm.sh merge, it dies with merge_rule_stop's line first.
+# It refuses, starting nothing, when another of this project's agents runs under its agent name (that of
+# conduct-<epic>, or the backlog's) with another full name (free_agent_name's clash check): another epic's conductor, whose full name
+# is read back from its tab's label.
 start_conductor() {
-  local epic="$1" epic_file="${BOARD}/epics/$1.md" label prompt ws wslabel placeholder out inbox err names tab name report why
+  local epic="$1" epic_file="${BOARD}/epics/$1.md" label prompt ws wslabel placeholder out inbox err names tab name report why full
   if [[ "${epic}" == --backlog ]]; then
     epic=backlog; label=backlog; epic_file="${BOARD}/epics/backlog.md"
     # conduct-backlog would be both conductors' name, brief and report.
@@ -2862,7 +2865,12 @@ start_conductor() {
   if why="$(merge_rule_stop)"; then die "${why}"; fi
   require_claude
   if [[ "$1" == --backlog ]]; then names="$(epic_env "")"; else names="$(epic_env "${epic}")"; fi || die "${names}"
-  name="$(conductor_name "${epic}")"; free_agent_name "${name}"   # a name held elsewhere leaves the report be
+  name="$(conductor_name "${epic}")"
+  # The clash check runs on free_agent_name's own read of herdr, before it would retire another epic's
+  # idle conductor whose name cuts to this one. The backlog's name is never cut, but at 32 characters a
+  # longer name can cut to it.
+  full="conduct-${epic}"; [[ "$1" != --backlog ]] || full="${name}"
+  free_agent_name "${name}" conduct "${full}"   # a name held elsewhere leaves the report be
   prompt="${PROJECT_DIR}/.swarm/briefs/conduct-${epic}.md"; mkdir -p "$(dirname "${prompt}")"
   conduct_brief "${epic}" > "${prompt}"
   report="${PROJECT_DIR}/.swarm/conduct-${epic}.report.md"
