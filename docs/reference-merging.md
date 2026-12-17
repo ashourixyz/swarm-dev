@@ -281,11 +281,13 @@ hooks, MCP servers and command paths there run code. The new version must be MAJ
 greater than the base's. When `bin/`, `commands/` or `hooks/` changed between the tag
 `v<base version>` and the base but README.md, AGENTS.md and `docs/` did not, it refuses and names
 the changed paths, unless the PR body has a `Docs: none — <reason>` line. That line may be a `- `
-or `* ` list item and may use `-` or `--` for the dash. The reason must be at least two characters,
+or `* ` list item and may use `-` or `--` for the dash. The reason must be longer than one byte, so one
+ASCII letter is too short and one accented letter such as `é` is enough,
 and a placeholder such as `<reason>` does not count, nor does a line inside a ```` ``` ```` fence or
 a `>` quote. A change to `commands/*.md` is the text a user reads, so it covers itself when nothing
 else in the code changed; next to a `bin/` or `hooks/` change it does not.
 In swarm-dev's own repo, `cmd/`, `internal/` (Go test files included) and `go.mod` count as code too, and when the plugin's `plugin.json` names no GitHub repository they count in every repo.
+The swarm binary runs this check and the read of origin's tag. When the binary is missing or crashes, merge refuses with `--release: the swarm binary exited <n>`, and [Cutting a release by hand](lead-by-hand.md#cutting-a-release-by-hand) has the steps to ship the PR yourself.
 The board's own paths
 (`stories/`, `epics/`, `hld/`, `Board.base`, `.obsidian/` and the retro files `retros/*.md`) are not
 docs, even when the board is `docs/`; the rest of `docs/` is. It compares against origin's tag by its
@@ -878,6 +880,7 @@ Each enqueue first takes the project's merge lock (`.swarm/merge-<owner>-<repo>-
 It takes the lock, runs the release check again if the base moved, and reads the queue's entries just before it enqueues.
 While the queue holds any other PR, it refuses and enqueues nothing: `--release: the merge queue on <base> holds #<n>, so #<pr> was not enqueued`, naming each PR and ending with the same command to run again once they have landed.
 It refuses the same way when that read fails.
+The read gets 30 seconds; one that runs longer is refused as `cannot read the merge queue on <base> (gh ran past 30 s)`.
 It holds the lock until the release has merged, so no other `swarm.sh merge` in the project enqueues behind it: each waits on the lock, up to its 900 seconds.
 The lock does not hold back a PR queued by hand or from another machine.
 So once the release has merged, `merge` checks that its `v<version>` tag is on the release's own merge commit.
@@ -1580,6 +1583,7 @@ and the merge, and the release shipped commits no check read. merge then prints 
 commit>'s first parent is <sha>, not <sha>, the base the release check read, so it ships <commits>
 unchecked` and logs it as a `merge` line in `.swarm/events.tsv`, whatever the repo and whatever CI
 on the base says. When gh can't read the parent, it warns the same way.
+When the swarm binary that reads it dies, it warns the same way: `warning: the swarm binary exited <code>, so whether it ships commits the release check never read is unknown`.
 
 When the release is swarm-dev's own (its repo is the GitHub repo named by `repository` in the
 plugin's `plugin.json`; otherwise merge prints a line saying it skipped this step), `merge

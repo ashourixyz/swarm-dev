@@ -1,6 +1,7 @@
 // Package herdr is the one implementation of iface.AgentRunner. It runs the herdr program found on
 // PATH, so the tests' stub herdr keeps working. It also runs ps and lsof from PATH, reads /proc for
-// the files a process holds open, and dials herdr's unix socket for its event stream.
+// the files a process holds open, and dials herdr's unix socket for its event stream. It runs the
+// claude program found on PATH too, for its version and its list of sessions (versions.go, claude.go).
 package herdr
 
 import (
