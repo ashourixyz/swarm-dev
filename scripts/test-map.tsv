@@ -136,6 +136,9 @@ internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
 # and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# reconcile's pull of the main checkout (internal/boardpull's Pull): nothing runs it yet, so the Go row's tests are
+# its floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/boardpull/pull*.go internal/boardpull/testdata/pull/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt, _agent-info and _prompt-settle
 # entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/agent_liveness_test.sh tests/sleep_scale_test.sh tests/step_up_slow_start_test.sh tests/tell_blocked_test.sh tests/agent_state_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
