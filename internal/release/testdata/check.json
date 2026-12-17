@@ -1,0 +1,1365 @@
+{
+ "commits": {
+  "init": "fd1a05d940aaf687a8c7d99aa4beae12ece1d3f9",
+  "retro": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+  "code": "2047580bc335dc72f815a6579497f5cde96dc32a",
+  "docs": "1917832aad87ff1ef08912d1077f24f4daf52ebc",
+  "grant": "62c56414e10ba8bec0eb67845c32ec7b8c5a82b3",
+  "nogrant": "eed836794ac4fee237e76978ffaee6378a471349",
+  "late": "571e689acb972c795e2cf19f6458538b215f74cc",
+  "fixwork": "0c21af263861be73be6b5907316d60dc023074db",
+  "fixmerge": "4780ccf3608cff776ac2a3c45fba9833b1e14318",
+  "featwork": "13d156de3dfd3f60b572a42d660244ee938ed4ce",
+  "featmerge": "5f8564fba998e77c5d2ad98c642f273d7fa12ddb",
+  "stray": "29572f4714e9164ef8de70877e3a8600b0466075"
+ },
+ "cases": [
+  {
+   "name": "base_for cannot tell the project's base",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "no_base_for": true,
+   "check": {
+    "lines": [],
+    "err": "--release: cannot tell the project's base branch"
+   },
+   "want_gh": []
+  },
+  {
+   "name": "a PR into another base",
+   "base": "dev",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "want_base": "main",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7 goes into dev, not main, the project's base"
+   },
+   "want_gh": []
+  },
+  {
+   "name": "no such base on origin",
+   "base": "nope",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: cannot fetch origin/nope to check the release against"
+   },
+   "want_gh": []
+  },
+  {
+   "name": "no plugin.json at the base",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "old_gh": {
+    "exit": 1,
+    "stderr": "gh: Not Found (HTTP 404)\n"
+   },
+   "check": {
+    "lines": [],
+    "err": "--release: there is no .claude-plugin/plugin.json on minor at 5c7811a"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ]
+   ]
+  },
+  {
+   "name": "gh cannot read plugin.json at the base",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "old_gh": {
+    "exit": 1,
+    "stderr": "gh: Server Error (HTTP 500)\n"
+   },
+   "check": {
+    "lines": [],
+    "err": "--release: gh cannot read .claude-plugin/plugin.json on minor at 5c7811a"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ]
+   ]
+  },
+  {
+   "name": "no plugin.json at the head",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "new_gh": {
+    "exit": 1,
+    "stderr": "gh: Not Found (HTTP 404)\n"
+   },
+   "check": {
+    "lines": [],
+    "err": "--release: there is no .claude-plugin/plugin.json at 1111111"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "gh cannot read plugin.json at the head",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "new_gh": {
+    "exit": 1,
+    "stderr": "gh: Server Error (HTTP 500)\n"
+   },
+   "check": {
+    "lines": [],
+    "err": "--release: gh cannot read .claude-plugin/plugin.json at 1111111"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "the head's plugin.json is not JSON",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: cannot read .claude-plugin/plugin.json as JSON"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "the base's plugin.json is not JSON",
+   "base": "minor",
+   "old": "not json",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: cannot read .claude-plugin/plugin.json as JSON"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "the head's plugin.json is a JSON list",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "[\"x\",\"1.3.0\"]",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: cannot read .claude-plugin/plugin.json as JSON"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version of two fields",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version '1.2' is not MAJOR.MINOR.PATCH"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version that is a number",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":130,\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version 130 is not MAJOR.MINOR.PATCH"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version that is null",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":null,\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version None is not MAJOR.MINOR.PATCH"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "no version at the head",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version None is not MAJOR.MINOR.PATCH"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "the base's own version",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version 1.2.0 is not greater than '1.2.0' on minor"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version below the base's",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.1.9\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version 1.1.9 is not greater than '1.2.0' on minor"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a base version that is not x.y.z",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: its version 1.3.0 is not greater than '1.2' on minor"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "more changed than the version",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{},\"mcpServers\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: it changes more of .claude-plugin/plugin.json than its version; if minor changed plugin.json after the release branch was cut, merge origin/minor into it and retry"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "true where the base has 1",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{},\"strict\":1}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{},\"strict\":true}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: https://github.com/o/r/pull/7: it changes more of .claude-plugin/plugin.json than its version; if minor changed plugin.json after the release branch was cut, merge origin/minor into it and retry"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "the same keys in another order",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"hooks\":{},\"version\":\"1.3.0\",\"name\":\"x\"}",
+   "body": "",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "NaN on both sides",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{},\"n\":NaN}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{},\"n\":NaN}",
+   "body": "",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "a version in Arabic-Indic digits",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"١.٣.٠\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: cannot tell whether v١.٣.٠ is a minor or a patch of v1.2.0, as they are not both digits x.y.z"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version with a \\u escape above U+007F",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"\\u0661.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "@@exit 1, no merge_fail@@"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a version with leading zeros",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"01.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: v01.3.0 is a minor, and no docs/retros/v01.3.0.md at 5c7811a03d901ef8cc08b85d9998d517ee0882b8: run its retro first (swarm.sh next prints retro v01.3.0)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a minor with its done retro",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "Cuts v1.3.0.\n",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "a minor with no retro",
+   "base": "main",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [],
+    "err": "--release: v1.3.0 is a minor, and no docs/retros/v1.3.0.md at fd1a05d940aaf687a8c7d99aa4beae12ece1d3f9: run its retro first (swarm.sh next prints retro v1.3.0)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@init@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a minor on a board outside the repo",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "outside": true,
+   "check": {
+    "lines": [],
+    "err": "--release: v1.3.0 is a minor, and no retro file can be read at 5c7811a03d901ef8cc08b85d9998d517ee0882b8: the board (/outside/board) is outside the project's repo: run its retro first (swarm.sh next prints retro v1.3.0); merge it yourself if it may ship without a retro"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a patch of fixes",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "check": {
+    "lines": [
+     "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true story, a fix-main build or a dependency bot's version bump"
+    ],
+    "err": "",
+    "base": "4780ccf3608cff776ac2a3c45fba9833b1e14318",
+    "version": "1.2.1",
+    "tag": "fd1a05d940aaf687a8c7d99aa4beae12ece1d3f9"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--state",
+     "merged",
+     "--search",
+     "merged:>=2026-01-14",
+     "--json",
+     "number,headRefName,mergeCommit,author",
+     "--limit",
+     "1000"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "a patch with a change that is no fix",
+   "base": "patch-nonfix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "check": {
+    "lines": [],
+    "err": "--release: v1.2.1 is a patch, but 5f8564f #12 feature/x: not a story or fix-main branch: cut a minor after its retro"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@featmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--state",
+     "merged",
+     "--search",
+     "merged:>=2026-01-14",
+     "--json",
+     "number,headRefName,mergeCommit,author",
+     "--limit",
+     "1000"
+    ]
+   ]
+  },
+  {
+   "name": "a patch whose fixes cannot be read",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs_gh": {
+    "exit": 1,
+    "stderr": "gh: Bad credentials (HTTP 401)\n"
+   },
+   "check": {
+    "lines": [],
+    "err": "--release: v1.2.1 is a patch, but the fixes since v1.2.0 cannot be read (non_fix_change: gh pr list --repo o/r --state merged failed)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--state",
+     "merged",
+     "--search",
+     "merged:>=2026-01-14",
+     "--json",
+     "number,headRefName,mergeCommit,author",
+     "--limit",
+     "1000"
+    ]
+   ]
+  },
+  {
+   "name": "a patch with no tag on origin",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.4.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.4.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "check": {
+    "lines": [],
+    "err": "--release: v1.4.1 is a patch, but no v1.4.0 tag on origin to compare against: tag patch-fix's last release v1.4.0"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a patch whose tag is off the base",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.1.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.1.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "check": {
+    "lines": [],
+    "err": "--release: v1.1.1 is a patch, but the tag v1.1.0 is not on origin/patch-fix, so the changes since it are unknown: retag v1.1.0 on patch-fix"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a patch on a board outside the repo",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "outside": true,
+   "check": {
+    "lines": [],
+    "err": "--release: v1.2.1 is a patch, but the fixes since v1.2.0 cannot be read (non_fix_change: the board is outside the repo, so git holds no story history to read); merge it yourself if it may ship without a retro"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  },
+  {
+   "name": "a patch in the plugin's own repo",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "repo": "o/own",
+   "check": {
+    "lines": [
+     "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"
+    ],
+    "err": "",
+    "base": "4780ccf3608cff776ac2a3c45fba9833b1e14318",
+    "version": "1.2.1",
+    "tag": "fd1a05d940aaf687a8c7d99aa4beae12ece1d3f9"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/own/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/own/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/own",
+     "--state",
+     "merged",
+     "--search",
+     "merged:>=2026-01-14",
+     "--json",
+     "number,headRefName,mergeCommit,author",
+     "--limit",
+     "1000"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/own",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "merge = human with a grant",
+   "base": "grant-yes",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "human": true,
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "62c56414e10ba8bec0eb67845c32ec7b8c5a82b3",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@grant@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "merge = human with no grant",
+   "base": "grant-no",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "human": true,
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "--release: https://github.com/o/r/pull/7 waits on the user's merge (merge = human, and story s-none, merged since v1.2.0, is under no agreed HLD that grants release)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@nogrant@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "merge = human on a patch",
+   "base": "patch-fix",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.2.1\",\"hooks\":{}}",
+   "body": "",
+   "prs": "[{\"number\":11,\"headRefName\":\"story/fix-main-abcdef0\",\"mergeCommit\":{\"oid\":\"@fixmerge@\"},\"author\":{\"login\":\"u\"}},{\"number\":12,\"headRefName\":\"feature/x\",\"mergeCommit\":{\"oid\":\"@featmerge@\"},\"author\":{\"login\":\"u\"}}]",
+   "human": true,
+   "check": {
+    "lines": [
+     "retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true story, a fix-main build or a dependency bot's version bump"
+    ],
+    "err": "--release: https://github.com/o/r/pull/7 waits on the user's merge (merge = human, and no story was merged into patch-fix since v1.2.0, so no HLD covers it)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@fixmerge@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "list",
+     "--repo",
+     "o/r",
+     "--state",
+     "merged",
+     "--search",
+     "merged:>=2026-01-14",
+     "--json",
+     "number,headRefName,mergeCommit,author",
+     "--limit",
+     "1000"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "the docs gate refuses",
+   "base": "docs-no",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "--release: bin/x changed since v1.2.0 but README.md, AGENTS.md and docs/ did not: land a docs PR first, or give the PR body a line 'Docs: none — ' and why no doc changes (a '- ' or '* ' bullet before it, or - or -- for the dash, also do; not in a ``` block or a > quote)"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@code@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "the docs gate passes on a doc change",
+   "base": "docs-yes",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "1917832aad87ff1ef08912d1077f24f4daf52ebc",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@docs@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "the docs gate passes on a Docs: none line",
+   "base": "docs-no",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "Bumps the version.\n\nDocs: none — only the version changes\n",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "2047580bc335dc72f815a6579497f5cde96dc32a",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@code@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "gh cannot read the PR's body",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "body_gh": {
+    "exit": 1,
+    "stderr": "gh: Not Found (HTTP 404)\n"
+   },
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "--release: gh cannot read the body of https://github.com/o/r/pull/7"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "Moved with origin unchanged",
+   "base": "minor",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "move": "-",
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "moved": {
+    "lines": [],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ]
+   ]
+  },
+  {
+   "name": "Moved with origin moved on",
+   "base": "moving",
+   "old": "{\"name\":\"x\",\"version\":\"1.2.0\",\"hooks\":{}}",
+   "new": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}",
+   "body": "",
+   "move": "late",
+   "old_at": {
+    "late": "{\"name\":\"x\",\"version\":\"1.3.0\",\"hooks\":{}}"
+   },
+   "check": {
+    "lines": [
+     "retro gate: v1.3.0 is a minor; docs/retros/v1.3.0.md covers v1.2.0..v1.3.0, done 2026-12-01"
+    ],
+    "err": "",
+    "base": "5c7811a03d901ef8cc08b85d9998d517ee0882b8",
+    "version": "1.3.0",
+    "tag": ""
+   },
+   "moved": {
+    "lines": [
+     "origin/moving moved from 5c7811a to 571e689 since the release check, so it runs again"
+    ],
+    "err": "--release: https://github.com/o/r/pull/7: its version 1.3.0 is not greater than '1.3.0' on moving"
+   },
+   "want_gh": [
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@retro@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ],
+    [
+     "pr",
+     "view",
+     "7",
+     "--repo",
+     "o/r",
+     "--json",
+     "body"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=@late@"
+    ],
+    [
+     "api",
+     "-H",
+     "Accept: application/vnd.github.raw",
+     "repos/o/r/contents/.claude-plugin/plugin.json?ref=1111111111111111111111111111111111111111"
+    ]
+   ]
+  }
+ ]
+}
