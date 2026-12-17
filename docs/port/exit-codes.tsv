@@ -12,6 +12,8 @@
 # when a test asserts some of them, not necessarily all.
 (other)	0	a known command ran and finished	bin/swarm.sh:main	none
 (other)	2	no command or an unknown one; prints the usage header	bin/swarm.sh:dispatch	tests/flow_test.sh
+_agent-env-names	0	printed agent_env's names this session has, and the ones Foundry's and Bedrock's flags add, on one line; warned on stderr of each it lacks	cmd/swarm/story_env.go:storyEnvAgentNames	cmd/swarm/story_env_test.go
+_agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _archive	0	the story's session log was copied	bin/swarm.sh:main	none
@@ -123,6 +125,8 @@ _reported-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadA
 _resend-busy	0	a swarm.sh command that may deliver the agent a prompt runs	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
 _resend-busy	1	no such command runs	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
 _resend-busy	2	not two or three arguments, a backlog flag that is not 1 or empty, a frame AGENT_NAME_MAX that is no whole number, or a process list it could not read; says so, and resend_busy reads it as busy	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
+_reserved-env	0	no name given is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
+_reserved-env	1	printed the first name given that is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
@@ -158,8 +162,9 @@ _step-up	4	step-up failed after it closed the old builder; only the auto path (_
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
-_story-env	0	printed the story's env: names on one line, nothing for none	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
-_story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here); prints why on stdout	bin/lib/agents.sh:story_env	tests/watch_opened_test.sh
+_story-env	0	printed the story's env: names on one line, nothing for none	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
+_story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here), or the story cannot be read; prints why on stdout	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
+_story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go

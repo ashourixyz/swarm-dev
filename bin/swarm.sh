@@ -449,7 +449,7 @@ load_config() {
         [[ "${value}" =~ ^[,[:space:]]*([A-Za-z0-9-]+(\[bot\])?([,[:space:]]+[A-Za-z0-9-]+(\[bot\])?)*)?[,[:space:]]*$ ]] \
           || die "${where}: bot_logins must be logins separated by commas, such as qa-reviewer,ci-bot, not '${value}'" ;;
       agent_env)
-        # Reserved names are refused once agents.sh, which defines them, is loaded (reserved_env).
+        # Reserved names are refused below, once binary_run's frame is set (the binary's _reserved-env).
         read -r -a words <<< "${value}"   # read, not a bare word list, so a * is never globbed
         for w in ${words[@]+"${words[@]}"}; do
           [[ "${w}" =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "${where}: agent_env: '${w}' is not a variable name ([A-Z_][A-Z0-9_]*)"
@@ -609,12 +609,15 @@ source "${SWARM_HOME}/bin/lib/board.sh"
 source "${SWARM_HOME}/bin/lib/merge.sh"
 # shellcheck source=bin/lib/lifecycle.sh
 source "${SWARM_HOME}/bin/lib/lifecycle.sh"
-# agent_env's names, each checked for its form by load_config, which runs before agents.sh is loaded.
-for _key in ${CFG_agent_env}; do
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
-  ! reserved_env "${_key}" \
+# agent_env's names, each checked for its form by load_config: the binary's _reserved-env
+# (cmd/swarm/story_env.go) names the first reserved one, in one call over them all, made only when
+# agent_env is set, so a board without it starts no binary here.
+# shellcheck disable=SC2154 # load_config assigns both with printf -v
+if [[ -n "${CFG_agent_env}" ]]; then
+  # shellcheck disable=SC2086 # split on purpose: load_config took each name as [A-Z_][A-Z0-9_]*, which globs nothing
+  _key="$(binary_run _reserved-env ${CFG_agent_env})" \
     || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
-done
+fi
 # under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
 # LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
 # cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
@@ -681,7 +684,6 @@ dispatch() {
     # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
-    _story-env) story_env "${1:?story file}" || exit $? ;;
     _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
