@@ -182,4 +182,5 @@ retire_body python3 awk sed perl
 deliver_body python3 awk sed perl
 reader_release_reads_body python3 awk sed perl curl paste
 versions_body python3 awk sed perl
+agent_body python3 awk sed perl
 resume_start_body python3 awk sed perl

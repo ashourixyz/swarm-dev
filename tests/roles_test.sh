@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # roles_test.sh — every role swarm.sh policy knows is started by something: a `swarm.sh agent` line in
 # commands/*.md that passes it literally, a role `x` in a command file whose agent line takes
-# <role>, a start_agent call in bin/swarm.sh or bin/lib/*.sh that passes it literally, or
+# <role>, a start_agent call in bin/swarm.sh or bin/lib/*.sh that passes it literally, a start.Request
+# in cmd/swarm's Go that names it (Role: "<role>"), or
 # `swarm.sh _role` for a fixture story. A role the policy knows that nothing starts is dead weight, or a missing caller.
 # And every role one of those starts is one the policy knows, or its start dies.
 set -euo pipefail
@@ -37,6 +38,9 @@ for f in "${REPO}"/commands/*.md; do
 done
 reached+=$'\n'"$(cat "${SWARM}" "${REPO}"/bin/lib/*.sh | grep -v '^[[:space:]]*#' | sed 's/[[:space:]]#.*$//' \
   | sed -n 's/.*start_agent \([^ ]*\) \([^ ]*\) \([^ ]*\) \([a-z-]*\)\( .*\)\{0,1\}$/\4/p')"
+# The Go's start calls: a start.Request literal in cmd/swarm's Go (its tests left out) that names its role.
+reached+=$'\n'"$(for f in "${REPO}"/cmd/swarm/*.go; do [[ "${f}" == *_test.go ]] || cat "${f}"; done \
+  | grep -o 'start\.Request{[^}]*Role: "[a-z-]*"' | sed 's/.*Role: "\([a-z-]*\)"$/\1/' || true)"
 
 # _role for one fixture story per arm of story_role. With sonnet_share = 4, slug e4-f marked easy: true
 # lands in the code-sonnet sample and slug e4-a does not. escalate_after is set too, so its default can change.

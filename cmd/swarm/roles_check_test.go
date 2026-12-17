@@ -27,15 +27,16 @@ var (
 	rolesCheckEchoKind   = regexp.MustCompile(`echo "\$\{kind\}"`)
 	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
 	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
+	rolesCheckGoStart    = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
 )
 
 // TestRolesCheckEveryRoleStarted fails a role in internal/policy's table that nothing starts: no
-// command file's agent line passes it, and no start call does. No start call is in Go yet, so the
-// starts read here are bash's start_agent calls in bin/swarm.sh and bin/lib/*.sh; the port of the
-// agent starts (epic port-agent-starts) must add its Go start calls here.
+// command file's agent line passes it, and no start call does. The start calls read here are bash's
+// start_agent calls in bin/swarm.sh and bin/lib/*.sh, and the Go's start.Request literals in
+// cmd/swarm that name a role (rolesCheckGo).
 func TestRolesCheckEveryRoleStarted(t *testing.T) {
 	started := map[string]bool{}
-	for _, r := range append(rolesCheckCommands(t), rolesCheckBash(t)...) {
+	for _, r := range append(append(rolesCheckCommands(t), rolesCheckBash(t)...), rolesCheckGo(t)...) {
 		started[r] = true
 	}
 	for _, r := range policy.Roles() {
@@ -101,6 +102,33 @@ func rolesCheckBash(t *testing.T) []string {
 		}
 	}
 	return roles
+}
+
+// rolesCheckGo is every role a start.Request literal in cmd/swarm's Go names (Role: "<role>"), its
+// tests left out. The agent entries pass their role through, so none names one yet; a ported caller
+// that starts a fixed role adds its literal here.
+func rolesCheckGo(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "cmd", "swarm", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no Go files under %s/cmd/swarm: %v", rolesCheckRoot, err)
+	}
+	var roles []string
+	for _, f := range files {
+		if !strings.HasSuffix(f, "_test.go") {
+			roles = append(roles, rolesCheckGroups(rolesCheckGoStart, rolesCheckRead(t, f))...)
+		}
+	}
+	return roles
+}
+
+// TestRolesCheckGoStart: rolesCheckGo reads a role from a start.Request literal that names one, and
+// none from one that passes its role through.
+func TestRolesCheckGoStart(t *testing.T) {
+	src := "r := start.Request{Tab: tab, Role: \"review-fallback\", Name: n}\nq := start.Request{Role: a[7]}\n"
+	if got := rolesCheckGroups(rolesCheckGoStart, src); len(got) != 1 || got[0] != "review-fallback" {
+		t.Errorf("roles %q, want [review-fallback]", got)
+	}
 }
 
 // rolesCheckGroups is the first group of every match of re in s.
