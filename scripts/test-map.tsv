@@ -271,6 +271,11 @@ internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go	tests/merge_waiter_tes
 # the merges whose own-repo checks read it (merge_pr's --board and --release, story_elsewhere, dropped_lines'
 # --own), and nopy_test.sh, which runs its body fixture. It comes before the internal/merge/** row, which would take origin.go.
 internal/merge/origin*.go cmd/swarm/origin*.go	tests/dropped_lines_test.sh tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/merge_rules_own_release_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pr_fetch's, remerge_git's and dropped_refs_drop's Go (internal/merge's PRFetch, RemergeGit and DropRefs) and
+# their _pr-fetch, _remerge-git and _refs-drop entries, which bash's three run: the merge reads that fetch
+# through them (dropped_lines, merge --head's base_merges_only, review --head), and nopy_test.sh, which runs
+# their body fixture. It comes before the internal/merge/** row, which would take prfetch.go.
+internal/merge/prfetch*.go cmd/swarm/pr_fetch*.go	tests/dropped_lines_test.sh tests/merge_base_accept_test.sh tests/merge_base_moved_test.sh tests/review_head_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's cost in Go, its marker and internal/flowcost: the flow sections' tests below, and cost_test.sh,
 # which drives the section through swarm.sh flow.
