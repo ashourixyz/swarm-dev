@@ -201,6 +201,9 @@ type call struct {
 	// bridgeEnv is NAME=value pairs the bridge adds to the bash it starts, after every other variable,
 	// so they reach that run alone: next hands the bash reads its report's deadline and agent list so.
 	bridgeEnv []string
+	// bridgeUnset is names the bridge drops from the bash it starts, as tell keeps its queued delivery's
+	// variable from every start it makes (bin/lib/agents.sh's tell_agent).
+	bridgeUnset []string
 	// ctx is the context the entry's reads run under, nil for none: status sets its signal catch's
 	// (signals.go), so a TERM, HUP or INT kills each read in flight. The bridge (bridge.go) and the
 	// herdr and gh reads status's wiring starts derive their own contexts from it (readCtx), and
@@ -223,11 +226,31 @@ func (c *call) die(code int, msg string) int {
 	// The code already says the run failed; a stream or file that fails to take the line cannot change
 	// it, and die() ignores both failures too.
 	_, _ = fmt.Fprintln(c.stderr, "swarm: "+msg)
+	return c.dieQuiet(code, msg)
+}
+
+// dieQuiet stops the entry as die does with nothing on stderr, for a die the bridged bash already
+// printed there (bridgeLast's line): msg's first line becomes the die file's only line. It returns code.
+func (c *call) dieQuiet(code int, msg string) int {
 	if c.frame.dieFile != "" {
 		first, _, _ := strings.Cut(msg, "\n")
 		_ = c.store.WriteLine(c.frame.dieFile, first)
 	}
 	return code
+}
+
+// outcome ends the entry as bin/lib/agents.sh's tell_outcome ends a tell that sent nothing: line, bare,
+// on stdout and as the die file's only line, which main logs in place of ok, and as file's only line too
+// when the caller names one (a bash caller's own die file). Nothing goes on stderr. It returns 0.
+func (c *call) outcome(line, file string) int {
+	// As in tell_outcome, a file that cannot take the line loses it, not the tell.
+	for _, f := range []string{c.frame.dieFile, file} {
+		if f != "" {
+			_ = c.store.WriteLine(f, line)
+		}
+	}
+	_, _ = fmt.Fprintln(c.stdout, line)
+	return 0
 }
 
 // eventFields adds key=value pairs to the fields file, which main appends to the command's events.tsv

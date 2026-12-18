@@ -1,0 +1,28 @@
+2026-12-01T00:00:00Z	merge	m1	w:me	base-merged aaa from bbb
+2026-12-01T00:01:00Z	merge	m1	w:me	base-merged ccc
+2026-12-01T00:02:00Z	merge	m2	w:me	base-merged ddd from eee ~~ version=0.47.3
+2026-12-01T00:03:00Z	merge	m3	w:me	base-merged fff from ggg
+2026-12-01T00:04:00Z	merge	m3	w:me	base-merged fff from hhh
+2026-12-01T00:05:00Z	merge	m4	w:me	base-merged iii from jjj
+2026-12-01T00:06:00Z	merge	m4	w:me	base-merged iii from k-k
+2026-12-01T00:07:00Z	merge		w:me	base-merged lll from mmm
+2026-12-01T00:08:00Z	story	m5	w:me	base-merged nnn from ooo
+2026-12-01T00:09:00Z	merge	m6	w:me	ok ~~ base-merged ppp from qqq
+2026-12-01T00:10:00Z	merge	m7	w:me	base-merged rrr from sss extra
+2026-12-01T00:11:00Z	base-accepted	a1	w:me	ttt from uuu
+2026-12-01T00:12:00Z	base-accepted	a1	w:me	vvv
+2026-12-01T00:13:00Z	base-accepted	a2	w:me	www from xxx ~~ version=0.47.3
+2026-12-01T00:14:00Z	base-accepted	a3	w:me	yyy from zz1
+2026-12-01T00:15:00Z	base-accepted	a3	w:me	yyy from zz2
+2026-12-01T00:16:00Z	base-accepted	a4	w:me	ab1 from ab2
+2026-12-01T00:17:00Z	base-accepted	a4	w:me	ab1 from ab_3
+2026-12-01T00:18:00Z	base-accepted		w:me	ac1 from ac2
+2026-12-01T00:19:00Z	merge	a5	w:me	ad1 from ad2
+2026-12-01T00:20:00Z	base-accepted	a5	w:me	base-merged ae1 from ae2
+2026-12-01T00:21:00Z	merge	r1	w:me	base-resolved bf1
+2026-12-01T00:22:00Z	merge	r2	w:me	base-resolved bf2 ~~ version=0.47.3
+2026-12-01T00:23:00Z	merge		w:me	base-resolved bf3
+2026-12-01T00:24:00Z	story	r3	w:me	base-resolved bf4
+2026-12-01T00:25:00Z	merge	r4	w:me	base-resolved bf5 extra
+2026-12-01T00:26:00Z	merge	r5	w:me	ok ~~ base-resolved bf6
+2026-12-01T00:27:00Z	merge	r6	w:me	base-resolved bf7x

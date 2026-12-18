@@ -7,25 +7,25 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
 )
 
-// The bridge hands a form of a ported command that is still bash back to bin/swarm.sh. When a
-// command's first port leaves one of its forms in bash, that form moves to a dispatch arm named
-// _<name>, and the Go runs it as
-//
-//	bash <SWARMDEV_HOME>/bin/swarm.sh _<name> <args>
-//
-// with SWARM_PROJECT set to the frame's project, so the nested swarm.sh resolves this project from any
-// cwd. Every other variable passes as the binary got it. SWARM_GH_VIA is among them: bin/swarm.sh
-// exports it before it runs the binary, so the nested call logs its gh calls under the same via and
-// knows it is nested. stdin, stdout and stderr are the call's own, and the exit code is the nested
-// call's.
-//
-// A Go entry that drives a public command still in bash, as optimise --file drives board-pr, runs it
-// the same way through swarm, with that command's own name and its stdout where the entry asks.
+// The bridge hands a form of a ported command that is still bash back to bin/swarm.sh: a form a port
+// leaves in bash moves to a dispatch arm _<name>, and the Go runs `bash <SWARMDEV_HOME>/bin/swarm.sh
+// _<name> <args>` with SWARM_PROJECT set to the frame's project, so the nested swarm.sh resolves this
+// project from any cwd. Every other variable passes as the binary got it, but those the call adds
+// (bridgeEnv) or drops (bridgeUnset). SWARM_GH_VIA is among them: bin/swarm.sh exports it before it runs
+// the binary, so the nested call logs its gh calls under the same via and knows it is nested. stdin,
+// stdout and stderr are the call's own, and the exit code is the nested call's. A Go entry that drives a
+// public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
+// A tell runs it three more ways: with one run's own variables and its last swarm: line kept
+// (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
+// and waits on (bridgeChild).
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
 // the last bash form does.
@@ -141,13 +141,98 @@ func (c *call) bridgeFor(left time.Duration, stdout io.Writer, name string, args
 	return c.bridgeWithin(ctx, stdout, name, args...)
 }
 
-// bridgeWire gives cmd the frame's project as SWARM_PROJECT, then the call's bridgeEnv, the call's
-// stdin and stderr, and stdout.
+// bridgeWire gives cmd the frame's project as SWARM_PROJECT, then the call's bridgeEnv, less every name
+// in the call's bridgeUnset, the call's stdin and stderr, and stdout.
 func (c *call) bridgeWire(cmd *exec.Cmd, stdout io.Writer) {
 	// Of two values for one name in Env, exec uses the last, so the frame's project wins over any
 	// SWARM_PROJECT the binary was started with.
-	cmd.Env = append(append(os.Environ(), envSwarmProject+"="+c.frame.project), c.bridgeEnv...)
+	env := append(append(os.Environ(), envSwarmProject+"="+c.frame.project), c.bridgeEnv...)
+	cmd.Env = slices.DeleteFunc(env, func(kv string) bool {
+		name, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(c.bridgeUnset, name)
+	})
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = c.stdin, stdout, c.stderr
+}
+
+// bridgeVars is what one bridge run adds to the variables the bash it starts gets, and takes from them.
+type bridgeVars struct {
+	set   []string // NAME=value pairs, after every other variable, as the call's bridgeEnv
+	unset []string // names dropped, as the call's bridgeUnset
+}
+
+// bridgeWith is c for runs with v's variables too, after the call's own: a copy, so c is unchanged.
+func (c *call) bridgeWith(v bridgeVars) *call {
+	w := *c
+	w.bridgeEnv = append(slices.Clone(c.bridgeEnv), v.set...)
+	w.bridgeUnset = append(slices.Clone(c.bridgeUnset), v.unset...)
+	return &w
+}
+
+// bridgeLast runs run on a copy of c whose stderr also goes to a buffer, and gives run's exit code and
+// the last line of that stderr that starts "swarm: ", less the prefix, as tell_queue_send reads its
+// child's why (bin/lib/agents.sh); empty with none. run is a bridge form (swarm, bridgeFor) on the
+// call it is given, so a bridged rule's die comes back for the caller to make its own die-file line
+// (dieQuiet), since the nested swarm.sh writes no die file of this run. stderr still passes through.
+func (c *call) bridgeLast(run func(*call) int) (int, string) {
+	tail := &bridgeTail{}
+	w := *c
+	w.stderr = io.MultiWriter(c.stderr, tail)
+	code := run(&w)
+	return code, tail.last()
+}
+
+// bridgeTail keeps what a bridged run wrote on stderr, or on both streams for bridgeChild. It is locked, as a run cut at its bound may
+// still write through exec's copy after bridgeLast has returned.
+type bridgeTail struct {
+	mu  sync.Mutex
+	buf []byte
+}
+
+func (t *bridgeTail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.buf = append(t.buf, p...)
+	return len(p), nil
+}
+
+// bytes is a copy of what was kept.
+func (t *bridgeTail) bytes() []byte {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Clone(t.buf)
+}
+
+// last is the last line kept that starts "swarm: ", less the prefix, or empty.
+func (t *bridgeTail) last() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	lines := strings.Split(string(t.buf), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if why, ok := strings.CutPrefix(lines[i], "swarm: "); ok {
+			return why
+		}
+	}
+	return ""
+}
+
+// bridgeStart starts `bash <home>/bin/swarm.sh _<name> <args>` detached, as tell_queue_later's & does
+// (bin/lib/agents.sh): wired as bridgeWire wires a run, but with stdin, stdout and stderr on /dev/null,
+// and not waited on. It gives the run's pid, or an error when the frame names no home or bash cannot
+// start. A goroutine of its own waits for it, so it leaves no zombie.
+func (c *call) bridgeStart(name string, args ...string) (int, error) {
+	if c.frame.home == "" {
+		return 0, errors.New("_" + name + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
+	}
+	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
+	cmd := exec.Command("bash", append([]string{script, "_" + name}, args...)...)
+	c.bridgeWire(cmd, nil)
+	// nil is /dev/null to exec.
+	cmd.Stdin, cmd.Stderr = nil, nil
+	if err := cmd.Start(); err != nil {
+		return 0, errors.New("_" + name + ": bash " + script + ": " + err.Error())
+	}
+	go func() { _ = cmd.Wait() }()
+	return cmd.Process.Pid, nil
 }
 
 // bridgeExit is the exit code for bash's Run error err: 0, the nested call's own code, or for a bash
@@ -213,4 +298,64 @@ func (c *call) bridgeDetached(ctx context.Context, args []string, stdout, stderr
 		return exitErr.ExitCode()
 	}
 	return c.die(1, self+" "+args[0]+": "+err.Error())
+}
+
+// bridgeKid is a child run bridgeChild started.
+type bridgeKid struct {
+	done chan struct{} // closed once the run has ended, been waited for and its file written
+	code int           // its exit code, once done is closed
+}
+
+// alive reports whether the run still goes, as tell_queue_send's kill -0 polls its child.
+func (k *bridgeKid) alive() bool {
+	select {
+	case <-k.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// wait waits for the run to end and gives its exit code: its own, or 1 for a run a signal ended (it
+// has no exit code).
+func (k *bridgeKid) wait() int {
+	<-k.done
+	return k.code
+}
+
+// bridgeChild starts `bash <home>/bin/swarm.sh <command> <args>` as tell_queue_send starts its tell
+// (bin/lib/agents.sh): wired as bridgeWire wires a run, with v's variables too and stdin on /dev/null.
+// Its stdout and stderr go, in the order it wrote them, to the file out, which the store writes whole
+// (as mktemp's, private) once the run has ended and before wait returns: wiring opens no file of its
+// own. A program the run left behind holding its output is given bridgeGrace past the run's end, as
+// bash's wait waits for the child alone. The caller polls the run (alive) and waits on it (wait). It
+// fails when the frame names no home or bash cannot start.
+func (c *call) bridgeChild(v bridgeVars, out, command string, args ...string) (*bridgeKid, error) {
+	if c.frame.home == "" {
+		return nil, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
+	}
+	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
+	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
+	both := &bridgeTail{}
+	c.bridgeWith(v).bridgeWire(cmd, both)
+	// One writer for both, so exec copies them through one pipe, in order.
+	cmd.Stdin, cmd.Stderr, cmd.WaitDelay = nil, both, bridgeGrace
+	if err := cmd.Start(); err != nil {
+		return nil, errors.New(command + ": bash " + script + ": " + err.Error())
+	}
+	k := &bridgeKid{done: make(chan struct{})}
+	go func() {
+		defer close(k.done)
+		// Wait's error is not the run's exit: past bridgeGrace it is ErrWaitDelay, even for a run that
+		// exited 0. The run's own state is, once the process was waited for.
+		_ = cmd.Wait()
+		k.code = 1
+		if ps := cmd.ProcessState; ps != nil && ps.ExitCode() >= 0 {
+			k.code = ps.ExitCode()
+		}
+		// As tell_queue_send reads its child's file with 2>/dev/null, a file the store cannot write
+		// loses the output, not the run.
+		_ = c.store.WritePrivate(out, both.bytes())
+	}()
+	return k, nil
 }

@@ -16,18 +16,29 @@ _agent-env-names	0	printed agent_env's names this session has, and the ones Foun
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
+_api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
+_api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _archive	0	the story's session log was copied	bin/swarm.sh:main	none
 _base	0	printed the repo's base branch	cmd/swarm/base.go:basePrint	none
 _base	1	origin cannot be listed or fetched, or has no wanted branch; says why	internal/base/base.go:Pick	none
 _base	2	no repo dir or an empty one, other than one or three arguments, or a deadline that is no number	cmd/swarm/base.go:baseByDir	none
+_base-accepted-from	0	printed the head events.tsv records review --head as taking the sha in place of, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-accepted-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
+_base-accepted-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
 _base-merged	0	events.tsv records the sha as a merge of the base into the story's PR (any story's, for an empty slug)	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	1	it does not	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	2	other than two arguments	cmd/swarm/red_scan.go:redScanBaseMerged	none
+_base-merged-from	0	printed the head events.tsv records the sha's base merge into the story's PR as made from, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-merged-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
+_base-merged-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
 _base-merges-only	0	printed the merges after <reviewed>, oldest first, each git's own clean merge of <base>, or `carried` for a merge of it that leaves the PR's own diff as it was; the refs deleted	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
 _base-merges-only	1	printed why on stdout, the refs deleted: git below <git min>, <reviewed> off the head's history or its first-parent chain, a commit of its own, more than two parents, a second parent off <base>, a remerge that fails, or a PR diff that is not the same or cannot be compared	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
 _base-merges-only	1	the fetch stopped: its `base-merges: ` line on stderr after `swarm: `, as pr_fetch's die wrote it, the refs deleted	internal/merge/prfetch.go:PRFetch	cmd/swarm/merges_only_test.go
 _base-merges-only	1	not eight arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a head that is no full SHA or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/merges_only.go:mergesOnlyEntry	cmd/swarm/merges_only_test.go
 _base-merges-only	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	cmd/swarm/merges_only_test.go
+_base-resolved	0	events.tsv records the sha as merge's own merge of the base, keeping both sides of a list-file conflict, for any story	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
+_base-resolved	1	it does not	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
+_base-resolved	2	events.tsv cannot be read, with nothing on stderr; or other than one argument, which it says	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
@@ -44,6 +55,7 @@ _ci-red-scan	2	other than three arguments	cmd/swarm/red_scan.go:redScanCI	none
 _close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
 _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
+_conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
@@ -53,6 +65,8 @@ _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the bran
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	2	the fetch failed and origin answered that it has no such branch	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
+_findings-goal	0	the builder's /goal was sent and its session log shows it set	bin/lib/build.sh:findings_goal	tests/tell_arms_test.sh
+_findings-goal	1	the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	bin/lib/build.sh:send_goal	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
@@ -61,7 +75,7 @@ _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <sec
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
-_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	none
+_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	tests/tell_arms_test.sh
 _ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
 _ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
@@ -124,6 +138,7 @@ _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
+_record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
 _ref-in	0	the ref's head is in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	1	the ref's head is not in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	2	git cannot tell: a ref that does not resolve, a merge-base cut at its bound, or a git that did not start	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
@@ -148,6 +163,8 @@ _reserved-env	1	printed the first name given that is reserved	cmd/swarm/story_en
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
+_restart-session	0	printed the --resume session of the session's resume command	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
+_restart-session	1	the resume command is not the shape resume_file writes	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
 _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
@@ -160,6 +177,7 @@ _review-red-scan	2	other than two to four arguments	cmd/swarm/red_scan.go:redSca
 _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	1	events.tsv is a file it cannot read; says why	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	2	not two arguments, or a <starts per review> that is no whole number; says so	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
+_review-round	0	printed the story's review round	bin/lib/build.sh:review_round	tests/tell_arms_test.sh
 _role	0	printed the role the story is built as	bin/swarm.sh:main	tests/roles_test.sh
 _role	1	no story file, or attempts: is not a whole number	bin/lib/build.sh:story_role	none
 _role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatch	none
@@ -195,11 +213,17 @@ _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
 _tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
 _tell-queue-check	1	missing name or token argument; prints usage	bin/lib/agents.sh:tell_queue_check	none
+_top-rung	0	the builder is on or above the ladder's top rung	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
+_top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
+_top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
+_top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
+_top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh
 _trusted	0	Claude Code trusts the folder	bin/swarm.sh:main	none
 _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
+_upgrade-state	0	printed the agent's state: idle, busy, gone or unknown	bin/lib/lifecycle.sh:upgrade_state	tests/tell_arms_test.sh
 agent	0	the agent started	cmd/swarm/agent.go:agentStart	tests/env_allowlist_test.sh
 agent	1	the story's env: line is bad; says why on stderr	cmd/swarm/agent.go:agentCmd	none
 agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/agent.go:agentCmd	cmd/swarm/agent_test.go
