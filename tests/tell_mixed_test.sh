@@ -59,6 +59,7 @@ printf 'the go tell\nits second line\n' > "${ROOT}/go.md"
 
 # HOLD <fifo> <ready> <go>: wait (20 s at most) until a process reads <fifo>, open it for writing then,
 # touch <ready>, and once <go> is there write 0 and a newline, which the reader takes as .sent, and close.
+# shellcheck disable=SC2016 # a perl program: its $ are perl variables
 HOLD='use Fcntl; my ($f, $ready, $go) = @ARGV; my $end = time + 20; my $w;
   until (sysopen($w, $f, O_WRONLY | O_NONBLOCK)) { exit 1 if time > $end; select(undef, undef, undef, 0.05); }
   fcntl($w, F_SETFL, fcntl($w, F_GETFL, 0) & ~O_NONBLOCK) or exit 1;
