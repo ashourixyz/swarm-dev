@@ -143,6 +143,14 @@ func TestAHeldLockWarnsAndStartsNoCheck(t *testing.T) {
 	if err := os.Chtimes(lock, r.now, r.now); err != nil {
 		t.Fatal(err)
 	}
+	// The note that holds the lock lets go once this one's take has given up: that note keeps the
+	// check, so this one starts none, though the lock is free by then.
+	take := r.deps.Lock
+	r.deps.Lock = func(base string) error {
+		err := take(base)
+		_ = os.Remove(lock)
+		return err
+	}
 	notesEq(t, "the noted line", "noted conduct-e", r.note("x"))
 	notesEq(t, "the warning", []string{"warning: conduct-e was not prompted to read its inbox (" + r.base() + ".lock is held); it reads it after its wait"}, r.said)
 	notesEq(t, "prompts", 0, len(r.sent))
