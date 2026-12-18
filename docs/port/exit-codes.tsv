@@ -208,6 +208,9 @@ _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
 _tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
 _tell-queue-check	1	missing name or token argument; prints usage	bin/lib/agents.sh:tell_queue_check	none
+_tell-strays	0	handed on each queued tell whose check stopped, then printed every .undelivered line, nothing with none	cmd/swarm/tell_check.go:tellCheckStraysRun	cmd/swarm/tell_check_test.go
+_tell-strays	1	the store cannot move a file only where nothing is, which it says, or stdout failed	cmd/swarm/tell_check.go:tellCheckStraysRun	none
+_tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStraysRun	none
 _top-rung	0	the builder is on or above the ladder's top rung	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
 _top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
 _top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
