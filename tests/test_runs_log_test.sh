@@ -10,6 +10,9 @@
 # before it wrote the line is ended by the next run. A run held as it builds its start line (an uptime
 # on PATH that waits, when HOLD_UPTIME is set) already has its mark, so a run that starts then counts
 # it. Two runs released together from there against 30 stale marks end each one once between them.
+# A run whose jobs start with TERM ignored, as a TERM lost just after a fork leaves a job's watchdog,
+# still ends once its file does. Every wait on a run is bounded (within, RUN_BOUND s), so a hang
+# fails here in seconds with a FAIL line naming the run, never at make test's timeout.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -17,7 +20,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${ROOT}" ] || { echo "mktemp -d failed" >&2; exit 1; }
-trap 'touch "${ROOT}/go" "${ROOT}/u1/go" "${ROOT}/u2/go" 2>/dev/null; wait; stop_test_group; rm -rf "${ROOT}"' EXIT
+RUN_BOUND=60   # seconds a run may take before the test calls it hung
+bg=()          # every run started in the background, for settle
+# settle — in the EXIT trap, once the holds are released: wait for each background run, 20 s in all
+# at most, by the clock (on a busy machine a poll's sleep takes far longer than it asks), so none still
+# writes under ROOT as it goes; stop_test_group then stops what is left.
+settle() {
+  local p end=$((SECONDS + 20))
+  for p in "${bg[@]+"${bg[@]}"}"; do
+    while kill -0 "${p}" 2>/dev/null && ((SECONDS < end)); do sleep 0.05; done
+  done
+}
+trap 'touch "${ROOT}/go" "${ROOT}/u1/go" "${ROOT}/u2/go" 2>/dev/null; settle; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 export HOME="${ROOT}/home"   # its runs are top-level: a cap in the real ~/.swarm/test-cap would gate them
 mkdir -p "${ROOT}/log" "${ROOT}/bin" "${ROOT}/cwd"
@@ -49,6 +63,23 @@ exec "%s" "$@"
 chmod +x "${ROOT}/bin/uptime"
 printf '#!/usr/bin/env bash\nexit 0\n' > "${ROOT}/pass_test.sh"
 
+# within <pid> <what> — wait for that background run, RUN_BOUND s at most by the clock, and give its
+# status; a run still going then fails the test, naming <what>.
+within() {
+  local end=$((SECONDS + RUN_BOUND))
+  while ((SECONDS < end)); do
+    kill -0 "$1" 2>/dev/null || { wait "$1"; return; }
+    sleep 0.05
+  done
+  echo "FAIL ${2}: the run did not end within ${RUN_BOUND} s"; exit 1
+}
+# plain_run <what> — a run of pass_test.sh, with no hold, waited for by within.
+plain_run() {
+  (cd "${ROOT}/cwd" && exec env TEST_RUNS_LOG="${LOG}" bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1) &
+  bg+=($!)
+  within "$!" "$1"
+}
+
 # held_run — start a run of pass_test.sh in the background, INT and PIPE at their default (a background
 # job ignores INT, and bash cannot trap a signal ignored when it starts), held at its run dir; wait for
 # the hold. Sets pid.
@@ -58,6 +89,7 @@ held_run() {
   (cd "${ROOT}/cwd" && exec env HOLD="${ROOT}" PATH="${ROOT}/bin:${PATH}" TEST_RUNS_LOG="${LOG}" \
     perl -e '$SIG{INT} = $SIG{PIPE} = "DEFAULT"; exec @ARGV or die "exec: $!\n"' bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1) &
   pid=$!
+  bg+=("${pid}")
   for _ in $(seq 200); do [[ -e "${ROOT}/held" ]] && return 0; sleep 0.05; done
   echo "FAIL the run never reached its run dir"; exit 1
 }
@@ -72,7 +104,7 @@ for sig_status in TERM:143 INT:130 HUP:129 PIPE:141; do
   held_run
   kill -s "${sig}" "${pid}"
   touch "${ROOT}/go"
-  wait "${pid}" && rc=0 || rc=$?
+  within "${pid}" "a run sent ${sig}" && rc=0 || rc=$?
   check "a run sent ${sig} after its start line exits ${want} and writes one end line with that status" \
     "rc=${rc} $(ended "${pid}")" "rc=${want} starts=1 ends=${want}"
 done
@@ -80,17 +112,17 @@ done
 # KILL there: nothing in the run runs, so it leaves its start line and its mark, and no end line.
 held_run
 kill -KILL "${pid}"
-wait "${pid}" || true
+within "${pid}" "a KILLed run" || true
 touch "${ROOT}/go"
 killed="${pid}"
 start="$(awk -F'\t' -v p="${killed}" '$11 == p { print $1 }' "${LOG}")"
 check "a KILLed run leaves its start line, no end line, and its mark" \
   "$(ended "${killed}") $(ls "${ROOT}/log/test-runs.d")" "starts=1 ends=none ${killed}"
 # The next run ends it, and a third adds nothing.
-(cd "${ROOT}/cwd" && TEST_RUNS_LOG="${LOG}" bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1)
+plain_run "the next run after the KILLed one"
 check "the next run writes one end line for the KILLed run: its start and PID, status 137, the rest -" \
   "$(awk -F'\t' -v OFS='|' -v p="${killed}" '$11 == p && $10 != "" { $1 = $1; print }' "${LOG}")" "${start}|-|-|4|1 files|-|-|-|-|137|${killed}"
-(cd "${ROOT}/cwd" && TEST_RUNS_LOG="${LOG}" bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1)
+plain_run "the third run"
 check "its mark is gone, and a third run adds no second end line" \
   "$(ended "${killed}") $(find "${ROOT}/log/test-runs.d" -mindepth 1 | wc -l | tr -d ' ')" "starts=1 ends=137 0"
 # A gone run's mark beside its end line (KILLed after it wrote the line, before it removed the mark)
@@ -107,7 +139,7 @@ start_line "${claimed}" > "${ROOT}/log/test-runs.d/.dead.${claimed}.${claimer}"
   printf '2026-01-01T00:00:00Z\t2026-01-01T00:01:00Z\t60\t4\t1 files\t-\t1.00\t8\t0\t0\t%s\n' "${ended_pid}"
   start_line "${claimed}"
 } >> "${LOG}"
-(cd "${ROOT}/cwd" && TEST_RUNS_LOG="${LOG}" bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1)
+plain_run "the run after the gone run's mark and the dead claim"
 check "a gone run's mark beside its end line adds no second end line, and the mark goes" \
   "$(ended "${ended_pid}") $(find "${ROOT}/log/test-runs.d" -mindepth 1 -name "*${ended_pid}*" | wc -l | tr -d ' ')" "starts=1 ends=0 0"
 check "a claim whose claiming run died is ended by the next run, and goes" \
@@ -119,6 +151,7 @@ uptime_run() {
   (cd "${ROOT}/cwd" && exec env HOLD_UPTIME="$1" PATH="${ROOT}/bin:${PATH}" TEST_RUNS_LOG="${LOG}" \
     bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1) &
   held_pids+=($!)
+  bg+=($!)
 }
 # until_held <dir> <n> — wait for n runs held there, 10 s at most.
 until_held() {
@@ -136,9 +169,10 @@ uptime_run "${ROOT}/u1"
 until_held "${ROOT}/u1" 1
 (cd "${ROOT}/cwd" && exec env TEST_RUNS_LOG="${LOG}" bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1) &
 a=$!
-wait "${a}"
+bg+=("${a}")
+within "${a}" "the run that starts while another builds its start line"
 touch "${ROOT}/u1/go"
-wait "${held_pids[0]}"
+within "${held_pids[0]}" "the run held as it builds its start line"
 check "a run that starts while another builds its start line counts it as going, at its start and its end" \
   "$(awk -F'\t' -v p="${a}" '$11 == p { printf "%s%s", sep, $9; sep = " " }' "${LOG}")" "1 1"
 
@@ -156,9 +190,19 @@ uptime_run "${ROOT}/u2"
 uptime_run "${ROOT}/u2"
 until_held "${ROOT}/u2" 2
 touch "${ROOT}/u2/go"
-wait "${held_pids[@]}"
+for p in "${held_pids[@]}"; do within "${p}" "a run released against 30 stale marks"; done
 check "two runs started together write one end line, status 137, for each of 30 stale marks between them" \
   "$(for p in "${stale[@]}"; do ended "${p}"; done | sort | uniq -c | awk '{ $1 = $1; print }')" "30 starts=1 ends=137"
+# A run whose jobs start with TERM ignored: a job's TERM to its watchdog is lost, as one sent just
+# after the fork was, so the job must end its watchdog by other means once its file has passed.
+# shellcheck disable=SC2016 # perl's own variables
+(cd "${ROOT}/cwd" && exec env TEST_RUNS_LOG="${LOG}" \
+  perl -e '$SIG{TERM} = "IGNORE"; exec @ARGV or die "exec: $!\n"' bash "${REPO}/scripts/test.sh" "${ROOT}/pass_test.sh" > /dev/null 2>&1) &
+pid=$!
+bg+=("${pid}")
+name="a run whose jobs start with TERM ignored ends once its file does, its watchdog with it"
+within "${pid}" "${name}" && rc=0 || rc=$?
+check "${name}" "rc=${rc}" "rc=0"
 # Each PID but the KILLed one, with its count of start lines and of end lines when either is not 1.
 check "each other run has one start and one end line" \
   "$(awk -F'\t' -v k="${killed}" '$11 != k { seen[$11] = 1; if ($10 == "") s[$11]++; else e[$11]++ }
