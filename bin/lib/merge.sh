@@ -443,7 +443,8 @@ story_elsewhere() {
   [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" != "${own}" ]]
 }
 
-# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read,
+# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read
+# (origin_repo through the binary's copy, cmd/swarm/red_scan.go's redScanKept and redScanKeep),
 # kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
 # name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
 # again only once its origin URL changes, as internal/release's OriginNWO keeps the project's. put appends one
@@ -470,18 +471,8 @@ repo_name() {
 # origin_repo — the project's origin as gh names it, owner/name in lower case: the board's repo, and
 # the project's for --release. Read within BASE_MOVED_WAIT, and kept (repo_name) while the origin URL
 # is unchanged. Fails with nothing printed when the project has no origin, and with gh's reason when gh
-# cannot name it.
-origin_repo() {
-  local origin own rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
-  if own="$(repo_name get "${origin}")"; then tr '[:upper:]' '[:lower:]' <<< "${own}"; return 0; fi
-  own="$(gh_answer within "${limit}" gh repo view "${origin}" --json nameWithOwner </dev/null)" || rc=$?
-  [[ ${rc} -ne 142 ]] || { echo "gh did not say within ${limit}s which GitHub repo ${origin} is"; return 1; }
-  [[ ${rc} -eq 0 ]] || { echo "gh repo view failed (${own##*$'\n'})"; return 1; }
-  own="$(json "d['nameWithOwner']" <<< "${own}")" || { echo "gh repo view named no GitHub repo for ${origin}"; return 1; }
-  repo_name put "${origin}" "${own}"
-  tr '[:upper:]' '[:lower:]' <<< "${own}"
-}
+# cannot name it. The binary's _origin-repo entry (internal/merge's OriginRepo) reads it.
+origin_repo() { binary_run _origin-repo "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"; }
 
 # merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
 # protected-path hold is protected_hold's, later in merge_pr. Every hold here is the costs: hold, a story

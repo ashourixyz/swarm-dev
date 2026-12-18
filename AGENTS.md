@@ -248,6 +248,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, the frame's die and fields files, and a file
@@ -355,7 +356,7 @@ The `diff-run` check runs in shards: `tests/diff_run.sh` takes `SHARD=i/N`, and 
 The job has no push trigger, so main's CI after a merge does not wait for it.
 A stage's exit runs the workflow by hand; with `stage` and `from` left empty it reads both from `scripts/stage-from.txt` (`<n> <tag>`, the tag stable is on), and a typed value wins.
 Its `tests/diff_run.sh --stage <n>` compares that tag with the new tree.
-It skips each entry whose file the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
+It skips each entry whose file or PR the tag already holds, as the tag has that change too, and names them on its `skipped (in tree a):` line.
 Its `--moved` passes a read call moved from a background step onto the foreground, and is for stage and tag runs only: `--base` and `--only` refuse it, and `tests/diff_allow_test.sh`'s cases hold it.
 On a PR, the ten-run job also runs the fixtures the PR added or edited against the tag `scripts/stage-from.txt` names, through `scripts/tag-run-pr.sh` and `scripts/tag-run.sh`.
 It reads that file, `stage-from.sh` and `tag-run.sh` from the PR's base when the base has them, so a PR is never judged by a tag or a pick it changed.
