@@ -206,7 +206,10 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...3333333333333333333333333333333333333333
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
  gh api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...1111111111111111111111111111111111111111
- gh api repos/o/r/compare/3333333333333333333333333333333333333333...main
+```
+
+```diff
+ gh pr view 7 --repo o/r --json state\,headRefOid
  gh api repos/o/r/compare/3333333333333333333333333333333333333333...main
  gh api -X PUT -f expected_head_sha=3333333333333333333333333333333333333333 repos/o/r/pulls/7/update-branch
 +gh pr view 7 --repo o/r --json headRefOid
@@ -336,6 +339,10 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...3333333333333333333333333333333333333333
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
  gh api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...1111111111111111111111111111111111111111
+```
+
+```diff
+ gh pr view 7 --repo o/r --json state\,headRefOid
  gh api repos/o/r/compare/3333333333333333333333333333333333333333...main
  gh api -X PUT -f expected_head_sha=3333333333333333333333333333333333333333 repos/o/r/pulls/7/update-branch
 +gh pr view 7 --repo o/r --json headRefOid
@@ -345,6 +352,10 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
  gh api repos/o/r/compare/3333333333333333333333333333333333333333...4444444444444444444444444444444444444444
  gh api repos/o/r/compare/3333333333333333333333333333333333333333...dddddddddddddddddddddddddddddddddddddddd
  gh api repos/o/r/compare/dddddddddddddddddddddddddddddddddddddddd...3333333333333333333333333333333333333333
+```
+
+```diff
+ gh pr view 7 --repo o/r --json state\,headRefOid
  gh api repos/o/r/compare/4444444444444444444444444444444444444444...main
  gh api -X PUT -f expected_head_sha=4444444444444444444444444444444444444444 repos/o/r/pulls/7/update-branch
 +gh pr view 7 --repo o/r --json headRefOid

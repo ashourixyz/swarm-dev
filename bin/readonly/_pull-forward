@@ -1,0 +1,1 @@
+writes nothing but the story worktree it is given, which its git fetch and fast-forward bring to the new head

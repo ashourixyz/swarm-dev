@@ -532,7 +532,7 @@ so a resolved conflict, a dropped line or a hand edit cannot hide in it. It prin
 <reviewed>, the reviewed head; merging <new>`, and every check after that, the dropped-lines check
 included, reads the new head.
 A merge of the base with a non-empty remerge-diff still keeps the review when the PR's own diff is the same on both heads.
-That is the lead's force-push check: `git diff-tree -r --no-renames --ignore-submodules=none` from each head's merge base with the base lists the same paths, modes and blob SHAs (`_review-carry`).
+That is the lead's force-push check: `git diff-tree -r --no-renames --ignore-submodules=none` from each head's merge base with the base lists the same paths, modes and blob SHAs (`_base-merges-only`, the same compare as `_review-carry`).
 `merge` then prints `review carried: <reviewed> -> <new> (base merged only)` in place of the `accepted:` line, and goes on as for an accepted head.
 A conflict inside a file the PR changes always changes that file's blob SHAs, so it still needs a new review.
 What carries is a merge that leaves every file of the PR's diff as it was, such as one that keeps the PR's file where it was when the base renamed its folder.
@@ -661,8 +661,10 @@ For a head an earlier `merge` run made (its `base-merged` line), it does this be
 A worktree with nothing uncommitted (`git status --porcelain`) at the old head is fetched and fast-forwarded (`git merge --ff-only`), and `merge` prints `pulled: <slug>'s worktree <path> is now at <new>, fast-forwarded from <old> to GitHub's merge of <base>`.
 After `merge`'s own merge of a list-file conflict, that line ends `to merge's own merge of <base>, keeping both sides of a list-file conflict`, and the nudge below says `merge` merged the base in itself.
 Any other worktree is left as it is: one with uncommitted changes, one at another commit, and one whose fetch or fast-forward fails, or whose fetch takes over 120 seconds (`PULL_FORWARD_WAIT`).
+So is one whose `git status --porcelain` cannot start or runs over 120 seconds, and its nudge says `git status --porcelain failed: <why>`.
 Its builder gets a nudge through `swarm.sh tell <slug> nudge`, queued while the builder is busy, that names the new head and says to run `git pull --ff-only origin <branch>` before its next push.
 `merge` prints `nudged: <slug>'s builder to pull <new> into its worktree (<why>): <tell's line>`, or a warning when the tell fails.
+`_pull-forward` is the binary entry that runs these git steps; when it fails, `merge` prints `warning: <slug>'s worktree may lack <new>, and its builder was not told: _pull-forward failed (exit <n>)` and goes on.
 A worktree that already holds the new head is left alone, and so is a PR with no story worktree (a board PR, a lead's PR).
 Each refusal still ends with its pull-first text.
 Between v0.30.3 and v0.31.1, 7 of the 35 merges stalled here without it: #914 four times, #987 three times, and #964, #970, #974, #992 and #997.
