@@ -267,6 +267,10 @@ internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_chec
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry's command form,
 # and two of its reads on one key against each other's lock.
 internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go	tests/merge_waiter_test.sh tests/merge_lock_test.sh tests/merge_queue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# origin_repo's Go (internal/merge's OriginRepo) and its _origin-repo entry, which bash's origin_repo runs:
+# the merges whose own-repo checks read it (merge_pr's --board and --release, story_elsewhere, dropped_lines'
+# --own), and nopy_test.sh, which runs its body fixture. It comes before the internal/merge/** row, which would take origin.go.
+internal/merge/origin*.go cmd/swarm/origin*.go	tests/dropped_lines_test.sh tests/merge_test.sh tests/merge_rules_test.sh tests/merge_rules_who_test.sh tests/merge_rules_own_release_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/merge/** cmd/swarm/cigate*.go cmd/swarm/pollcache*.go tests/ci_gate_cases/*	tests/ci_gate_cases_test.sh tests/poll_cache_lock_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # flow's cost in Go, its marker and internal/flowcost: the flow sections' tests below, and cost_test.sh,
 # which drives the section through swarm.sh flow.
@@ -724,6 +728,9 @@ internal/tells/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/
 # internal/telldeliver, tell_deliver's two tries and the idle report over a stale blocked in Go, has no caller yet:
 # CI's go-checks job runs its Go tests. tell_blocked_test.sh drives the bash it ports.
 internal/telldeliver/**	tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/tellcheck, the queued-tell check in Go, has no caller yet: CI's go-checks job runs its Go tests, and the tell
+# queue tests drive the bash it ports.
+internal/tellcheck/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # rate_backoff's Go (the _rate-backoff entry, internal/ghrate's Backoff) and its fixtures: watch, wait-pr and
 # wait --lead reach it, which the rate tests and wait_pr_test.sh drive, and nopy_test.sh runs fx_rate_backoff_body.
 # It comes before the internal/ghrate row, the Go module row and the fixtures row, which would take these paths.

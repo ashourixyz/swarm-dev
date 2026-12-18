@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
 // stubSwarm is a bin/swarm.sh that records what it was given, one line each: every argument in
@@ -203,5 +205,169 @@ func TestBridgeForStartsNothingPastTheBound(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(home, "bin", "record")); err == nil {
 			t.Errorf("%s: the stub ran", name)
 		}
+	}
+}
+
+// bridgeStub makes a plugin root whose bin/swarm.sh is script, and returns the root.
+func bridgeStub(t *testing.T, script string) string {
+	t.Helper()
+	home := stubHome(t)
+	if err := os.WriteFile(filepath.Join(home, "bin", "swarm.sh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return home
+}
+
+// bridgeTellStub records its arguments and the variables a tell's bridge runs set or drop, writes two
+// swarm: lines with a plain one between on stderr, and exits 3.
+const bridgeTellStub = `#!/usr/bin/env bash
+{
+  for a in "$@"; do printf 'arg [%s]\n' "$a"; done
+  printf 'pane [%s]\n' "${TELL_PANE-unset}"
+  printf 'herdr [%s]\n' "${UPGRADE_HERDR-unset}"
+  printf 'queued [%s]\n' "${SWARM_TELL_QUEUED-unset}"
+  printf 'project [%s]\n' "${SWARM_PROJECT-unset}"
+} > "$(dirname "$0")/record"
+echo "swarm: an earlier line" >&2
+echo "a plain line" >&2
+echo "swarm: the rule's die" >&2
+exit 3
+`
+
+// bridgeTellVars are the variables a tell's bridged rule gets and the one it loses.
+var bridgeTellVars = bridgeVars{
+	set:   []string{"TELL_PANE=w1:p2", "UPGRADE_HERDR={\"agents\": []}"},
+	unset: []string{"SWARM_TELL_QUEUED"},
+}
+
+// If bridgeWith's run drops a set variable, keeps the removed one, swallows stderr, or bridgeLast
+// gives another line than the last swarm: one or another exit, this goes red.
+func TestBridgeLastPassesTheVariablesAndTheDie(t *testing.T) {
+	home := bridgeStub(t, bridgeTellStub)
+	t.Setenv("SWARM_TELL_QUEUED", "w1:p2 review-x 1.2")
+	errs := &bytes.Buffer{}
+	c := bridgeCall(home, io.Discard)
+	c.stderr = errs
+	code, why := c.bridgeWith(bridgeTellVars).bridgeLast(func(c *call) int { return c.swarm(c.stdout, "_tell-rule", "a b") })
+	if code != 3 || why != "the rule's die" {
+		t.Errorf("bridgeLast gave %d, %q; want 3, %q", code, why, "the rule's die")
+	}
+	wantErr := "swarm: an earlier line\na plain line\nswarm: the rule's die\n"
+	if errs.String() != wantErr {
+		t.Errorf("stderr %q; want it passed through: %q", errs, wantErr)
+	}
+	want := "arg [_tell-rule]\narg [a b]\npane [w1:p2]\nherdr [{\"agents\": []}]\nqueued [unset]\nproject [/proj]\n"
+	if got, err := os.ReadFile(filepath.Join(home, "bin", "record")); err != nil || string(got) != want {
+		t.Errorf("the stub was given:\n%s(%v)\nwant:\n%s", got, err, want)
+	}
+	if len(c.bridgeEnv) != 0 || len(c.bridgeUnset) != 0 {
+		t.Errorf("bridgeWith changed the call: %q, %q", c.bridgeEnv, c.bridgeUnset)
+	}
+}
+
+// If bridgeLast under the bounded form waits past its bound, or loses the swarm: line bash wrote
+// before the cut, this goes red.
+func TestBridgeLastIsCutAtTheBound(t *testing.T) {
+	home := bridgeStub(t, "#!/usr/bin/env bash\necho 'swarm: before the cut' >&2\nexec sleep 60\n")
+	c := bridgeCall(home, io.Discard)
+	start := time.Now()
+	code, why := c.bridgeLast(func(c *call) int { return c.bridgeFor(bridgeFloor, c.stdout, "_slow") })
+	if took := time.Since(start); code != bridgeCutExit || took > bridgeFloor+bridgeGrace+time.Second {
+		t.Errorf("the bounded form gave %d after %v; want %d by %v", code, took, bridgeCutExit, bridgeFloor+bridgeGrace)
+	}
+	if why != "before the cut" {
+		t.Errorf("bridgeLast's line %q; want %q", why, "before the cut")
+	}
+}
+
+// If bridgeStart waits for its run, or the run dies with it, or gets another form or project, this goes red.
+func TestBridgeStartDoesNotWait(t *testing.T) {
+	home := bridgeStub(t, `#!/usr/bin/env bash
+d="$(dirname "$0")"
+printf '%s|%s|%s\n' "$1" "$2" "${SWARM_PROJECT-unset}" > "$d/record"
+sleep 5
+echo done > "$d/after"
+`)
+	start := time.Now()
+	pid, err := bridgeCall(home, io.Discard).bridgeStart("tell-queue-check", "review-x")
+	if took := time.Since(start); err != nil || pid <= 0 || took > 2*time.Second {
+		t.Fatalf("bridgeStart gave pid %d, %v after %v; want a pid at once", pid, err, took)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	after := filepath.Join(home, "bin", "after")
+	for until := time.Now().Add(10 * time.Second); time.Now().Before(until); time.Sleep(50 * time.Millisecond) {
+		if _, err := os.Stat(after); err == nil {
+			break
+		}
+	}
+	if got, err := os.ReadFile(after); err != nil || string(got) != "done\n" {
+		t.Errorf("the detached run wrote %q, %v after its sleep; want done", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(home, "bin", "record")); err != nil || string(got) != "_tell-queue-check|review-x|/proj\n" {
+		t.Errorf("the detached run was given %q, %v", got, err)
+	}
+}
+
+// If bridgeChild loses the variables, splits stdout from stderr, reads a running child as gone, or
+// gives another exit, this goes red.
+func TestBridgeChildRunsAndIsWaitedOn(t *testing.T) {
+	home := bridgeStub(t, `#!/usr/bin/env bash
+d="$(dirname "$0")"
+echo "out $1 $2 ${SWARM_TELL_QUEUED-unset}"
+echo "swarm: err" >&2
+until [[ -e "$d/go" ]]; do sleep 0.05; done
+exit 5
+`)
+	t.Setenv("SWARM_TELL_QUEUED", "stale")
+	out := filepath.Join(t.TempDir(), "out")
+	c := bridgeCall(home, io.Discard)
+	c.store = store.Files{}
+	kid, err := c.bridgeChild(bridgeVars{set: []string{"SWARM_TELL_QUEUED=w1:p2 lead 9.9"}}, out, "tell", "review-x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !kid.alive() {
+		t.Errorf("the child reads as gone while it waits")
+	}
+	if err := os.WriteFile(filepath.Join(home, "bin", "go"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := kid.wait(); code != 5 || kid.alive() {
+		t.Errorf("the child gave %d, alive %v; want 5, gone", code, kid.alive())
+	}
+	want := "out tell review-x w1:p2 lead 9.9\nswarm: err\n"
+	if got, err := os.ReadFile(out); err != nil || string(got) != want {
+		t.Errorf("the child's file holds %q, %v; want %q", got, err, want)
+	}
+}
+
+// If bridgeChild takes a program the run left holding its output for the run's failure, or waits on
+// that program past bridgeGrace, this goes red.
+func TestBridgeChildKeepsTheExitPastAHeldPipe(t *testing.T) {
+	home := bridgeStub(t, `#!/usr/bin/env bash
+sleep 5 &
+echo "$!" > "$(dirname "$0")/held"
+echo "told"
+exit 0
+`)
+	out := filepath.Join(t.TempDir(), "out")
+	c := bridgeCall(home, io.Discard)
+	c.store = store.Files{}
+	start := time.Now()
+	kid, err := c.bridgeChild(bridgeVars{}, out, "tell")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := kid.wait()
+	if data, err := os.ReadFile(filepath.Join(home, "bin", "held")); err == nil {
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+		}
+	}
+	if took := time.Since(start); code != 0 || took > bridgeGrace+2*time.Second {
+		t.Errorf("the child gave %d after %v; want 0 by %v", code, took, bridgeGrace)
+	}
+	if got, err := os.ReadFile(out); err != nil || string(got) != "told\n" {
+		t.Errorf("the child's file holds %q, %v; want told", got, err)
 	}
 }

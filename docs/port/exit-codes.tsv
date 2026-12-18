@@ -95,6 +95,10 @@ _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	0	checked, and printed the no-agent:, step-up failed: and no-review: lines	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	2	could not check, printing no line: no herdr list, a list it cannot read or a ps that failed, or a bridge read that failed, which it names on stderr; also bad arguments, which it says	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
+_origin-repo	0	printed the project's origin as gh names it, owner/name in lower case: the name .swarm/repo-names keeps for its URL, else gh repo view's, then kept	internal/merge/origin.go:OriginRepo	cmd/swarm/origin_test.go
+_origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
+_origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
+_origin-repo	143	a TERM (129 a HUP, 130 an INT) stopped gh's read: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/origin_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
