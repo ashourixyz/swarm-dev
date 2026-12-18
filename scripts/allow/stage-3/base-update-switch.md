@@ -484,3 +484,30 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
  gh api -X PUT -f expected_head_sha=a80ceae5c43c69d5a05113b4da391a5281e936dd repos/o/r/pulls/7/update-branch
 +gh pr view 7 --repo o/r --json headRefOid
 ```
+
+## merge_elsewhere calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api repos/o/r/branches/main
+
+```diff
+-gh api repos/o/r/branches/main
+```
+
+## merge_elsewhere calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api repos/o/r/commits/3333333333333333333333333333333333333333
+
+```diff
+-gh api repos/o/r/commits/3333333333333333333333333333333333333333
+```
+
+## merge_elsewhere calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_elsewhere calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=1111111111111111111111111111111111111111 repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
++gh api repos/o/r/commits/3333333333333333333333333333333333333333
++gh api repos/o/r/branches/main
+```
