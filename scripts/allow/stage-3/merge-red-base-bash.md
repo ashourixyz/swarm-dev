@@ -12,6 +12,7 @@ merge_red_main's reconcile read the base's head once before, so its count goes f
 dropped_merge_own_story's own gh stub answers the base's head the same way, as 7777777 with no check run or status, and counts no reads.
 So does that stub in each later dropped fixture whose merge reaches gh pr merge (tests/diff_fixtures_dropped.sh).
 The merge_base_* fixtures that merge (tests/diff_fixtures_merge_base.sh, added after this story merged) make the same three reads, so the tag run against a tag before this story covers them here.
+merge_union_resolved (tests/diff_fixtures_merge_union.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
 
 ## merge_base_board_other files
 
@@ -685,6 +686,69 @@ The merge_base_* fixtures that merge (tests/diff_fixtures_merge_base.sh, added a
 
 ```diff
  gh api repos/o/r/compare/212b32e1c96c5c0d242ff53c6a6a40e255c94882...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## merge_union_resolved files
+
+```diff
+ written <root>/agents.log
++written <root>/fx/7777777777777777777777777777777777777777.checks.n
++written <root>/fx/7777777777777777777777777777777777777777.status.n
+```
+
+```diff
+ written <root>/fx/branch.n
++written <root>/fx/commit.main.n
+```
+
+## merge_union_resolved file:<root>/fx/7777777777777777777777777777777777777777.checks.n
+
+```diff
+^
++1
+```
+
+## merge_union_resolved file:<root>/fx/7777777777777777777777777777777777777777.status.n
+
+```diff
+^
++1
+```
+
+## merge_union_resolved file:<root>/fx/commit.main.n
+
+```diff
+^
++1
+```
+
+## merge_union_resolved file:<root>/gh.log
+
+```diff
+ api repos/o/r/compare/f001e7539c3b18530ede9104230d8ac7ac50bc1c...main
++api --jq .sha repos/o/r/commits/main
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs?per_page=100
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status?per_page=100
+```
+
+## merge_union_resolved file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+ <time>	-	swarm.sh merge	pr merge	graphql	-	0
+```
+
+## merge_union_resolved calls:fg
+
+```diff
+ gh api repos/o/r/compare/f001e7539c3b18530ede9104230d8ac7ac50bc1c...main
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
