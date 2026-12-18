@@ -1,0 +1,1 @@
+_findings-goal writes nothing but the goal file it is given; it sends the builder its /goal (findings_goal)
