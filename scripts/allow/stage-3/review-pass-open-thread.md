@@ -8,6 +8,7 @@ kind: fix
 `swarm.sh review --head` reads each PR's review-bot threads (`_review-threads`) before it changes anything, and `_pr-ready --merge` (`review.AtMerge`) reads them just before `swarm.sh merge` asks GitHub.
 Each read is one more `gh api graphql` call of the threads query, with its line in `gh.log`, `.swarm/gh-calls.tsv` and the foreground's calls.
 No fixture's thread read finds an open thread, so nothing else changes.
+The dropped fixtures added later (tests/diff_fixtures_dropped.sh) make the same read, in merge before gh pr merge and in review --head once the head is taken.
 
 ## ci_gate_review_head file:<root>/gh.log
 
@@ -836,6 +837,7 @@ No fixture's thread read finds an open thread, so nothing else changes.
  gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
 +gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
 ```
+
 ## release_upgrade_not_run file:<root>/gh.log
 
 ```diff
@@ -879,3 +881,169 @@ No fixture's thread read finds an open thread, so nothing else changes.
  gh pr view https://github.com/ashourixyz/swarm-dev/pull/7 --json state\,isDraft\,headRefOid
 +gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=ashourixyz -f name=swarm-dev -F number=7
 ```
+
+## dropped_merge_head_carried file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## dropped_merge_head_carried calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_merge_head_clean file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## dropped_merge_head_clean calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_merge_head_space_clean file:<root>/a b/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## dropped_merge_head_space_clean calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_merge_list_moved file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## dropped_merge_list_moved calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_merge_no_merge file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## dropped_merge_no_merge calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_review_head_carried file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review	api repos/o/r/actions/runs	rest	paginate	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+## dropped_review_head_carried calls:fg
+
+```diff
+ gh api --paginate repos/o/r/actions/runs\?head_sha=f9ec6b876a6e3a7f217f4c1108073567bcf69e9f\&per_page=100
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_review_head_clean file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review	api repos/o/r/actions/runs	rest	paginate	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+## dropped_review_head_clean calls:fg
+
+```diff
+ gh api --paginate repos/o/r/actions/runs\?head_sha=1d360f8b43a3ba13d12912f0b63c87704708d90b\&per_page=100
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## dropped_review_head_space_clean file:<root>/a b/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review	api repos/o/r/actions/runs	rest	paginate	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+## dropped_review_head_space_clean calls:fg
+
+```diff
+ gh api --paginate repos/o/r/actions/runs\?head_sha=1d360f8b43a3ba13d12912f0b63c87704708d90b\&per_page=100
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+allow outcomes-pr-cache-widen (the PR of story/outcomes-pr-cache-widen, stage, stage-3): 0 of 39 hunks applied, 39 skipped as their fixture did not run
+allow lead-queue-merge-costs (the PR of story/lead-queue-merge-costs, fix, stage-3): 0 of 2 hunks applied, 2 skipped as their fixture did not run
+allow merge-rate-limit-wait (the PR of story/merge-rate-limit-wait, fix, stage-3): 0 of 3 hunks applied, 3 skipped as their fixture did not run
+allow outcomes-merge-fields (the PR of story/outcomes-merge-fields, stage, stage-3): 0 of 72 hunks applied, 72 skipped as their fixture did not run
+allow tidy-minutes-30 (the PR of story/tidy-minutes-30, stage, stage-3): 0 of 4 hunks applied, 4 skipped as their fixture did not run
+allow stopped-line-told (the PR of story/stopped-line-told, stage, stage-3): 0 of 4 hunks applied, 4 skipped as their fixture did not run
+allow collect-exit-steps (#2083, fix, stage-3): 0 of 4 hunks applied, 4 skipped as their fixture did not run
+allow test-cap-load-gate (the PR of story/test-cap-load-gate, stage, stage-3): 0 of 2 hunks applied, 2 skipped as their fixture did not run
+allow review-wait-spans (the PR of story/review-wait-spans, stage, stage-3): 0 of 17 hunks applied, 17 skipped as their fixture did not run
+allow tidy-watcher-close (the PR of story/tidy-watcher-close, fix, stage-3): 0 of 12 hunks applied, 12 skipped as their fixture did not run
+allow patch-hold (the PR of story/patch-hold, stage, stage-3): 0 of 34 hunks applied, 34 skipped as their fixture did not run
+allow review-wait-section (the PR of story/review-wait-section, stage, stage-3): 0 of 44 hunks applied, 44 skipped as their fixture did not run
+allow dataset-pr-cache (the PR of story/dataset-pr-cache, stage, stage-3): 0 of 12 hunks applied, 12 skipped as their fixture did not run
+allow stable-command (the PR of story/stable-command, stage, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow grants-held-lines (the PR of story/grants-held-lines, stage, stage-3): 0 of 23 hunks applied, 23 skipped as their fixture did not run
+allow review-thread-merge-line (the PR of story/review-thread-merge-line, fix, stage-3): 0 of 30 hunks applied, 30 skipped as their fixture did not run
+allow undecided-input-stop (#2106, fix, stage-3): 0 of 11 hunks applied, 11 skipped as their fixture did not run
+allow merge-red-base-bash (the PR of story/merge-red-base-bash, fix, stage-3): 0 of 42 hunks applied, 42 skipped as their fixture did not run
+allow brief-push-after-codex (the PR of story/brief-push-after-codex, fix, stage-3): 0 of 19 hunks applied, 19 skipped as their fixture did not run
+allow review-required-handoff (the PR of story/review-required-handoff, fix, stage-3): 0 of 24 hunks applied, 24 skipped as their fixture did not run
+allow red-main-story-repo (the PR of story/red-main-story-repo, fix, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow to-lead-notes (#2130, fix, stage-3): 0 of 8 hunks applied, 8 skipped as their fixture did not run
+allow review-base-merge-pull (#2135, fix, stage-3): 0 of 11 hunks applied, 11 skipped as their fixture did not run
+allow review-brief-held-reason (the PR of story/review-brief-held-reason, stage, stage-3): 0 of 11 hunks applied, 11 skipped as their fixture did not run
+allow build-exists-origin (the PR of story/build-exists-origin, fix, stage-3): 0 of 8 hunks applied, 8 skipped as their fixture did not run
+allow grants-money-hold (the PR of story/grants-money-hold, stage, stage-3): 0 of 5 hunks applied, 5 skipped as their fixture did not run
+allow lead-claim-cmd (the PR of story/lead-claim-cmd, stage, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow lead-take-back (the PR of story/lead-take-back, stage, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow review-pass-open-thread (the PR of story/review-pass-open-thread, fix, stage-3): 0 of 119 hunks applied, 119 skipped as their fixture did not run
+allow base-merge-pull-head (#2210, fix, stage-3): 0 of 8 hunks applied, 8 skipped as their fixture did not run
+allow version-update-need-binary (the PR of story/version-update-need-binary, fix, stage-3): 0 of 2 hunks applied, 2 skipped as their fixture did not run
+allow split-critic-seconds (the PR of story/split-critic-seconds, fix, stage-3): 0 of 9 hunks applied, 9 skipped as their fixture did not run
+allow done-status-on-move (#2109, fix, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow guard-cd-line-prompts (#2131, fix, stage-3): 0 of 3 hunks applied, 3 skipped as their fixture did not run
+allow board-pr-bounds (#2278, fix, stage-3): 0 of 14 hunks applied, 14 skipped as their fixture did not run
+allow workspaces-go (#2290, stage, stage-3): 0 of 2 hunks applied, 2 skipped as their fixture did not run
+allow intervene-port (#2289, stage, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow red-scan-switch (the PR of story/red-scan-switch, stage, stage-3): 0 of 11 hunks applied, 11 skipped as their fixture did not run
+allow agent-field-go (the PR of story/agent-field-go, stage, stage-3): 0 of 1 hunks applied, 1 skipped as their fixture did not run
+allow free-name-go (the PR of story/free-name-go, stage, stage-3): 0 of 4 hunks applied, 4 skipped as their fixture did not run
+allow release-docs-switch (the PR of story/release-docs-switch, stage, stage-3): 0 of 9 hunks applied, 9 skipped as their fixture did not run
+allow release-confirm-switch (the PR of story/release-confirm-switch, stage, stage-3): 0 of 70 hunks applied, 70 skipped as their fixture did not run
+allow release-reads-switch (the PR of story/release-reads-switch, stage, stage-3): 0 of 50 hunks applied, 50 skipped as their fixture did not run
+allow release-grant-switch (the PR of story/release-grant-switch, stage, stage-3): 0 of 5 hunks applied, 5 skipped as their fixture did not run
+allow release-check-switch (the PR of story/release-check-switch, stage, stage-3): 0 of 139 hunks applied, 139 skipped as their fixture did not run
+allow watch-switch (the PR of story/watch-switch, stage, stage-3): 0 of 38 hunks applied, 38 skipped as their fixture did not run
+allow name-clash-all-starts (the PR of story/name-clash-all-starts, fix, stage-3): 0 of 32 hunks applied, 32 skipped as their fixture did not run
+allow wait-pr-switch (the PR of story/wait-pr-switch, stage, stage-3): 0 of 8 hunks applied, 8 skipped as their fixture did not run
