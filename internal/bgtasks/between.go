@@ -56,6 +56,21 @@ func Between(lines []string, status string, runner iface.AgentRunner) (bool, err
 // any other. It asks runner about a task's output file only as Between does, task by task in launch
 // order, stopping at the first that keeps the agent busy. Its error is Scan's.
 func BetweenWhy(lines []string, status string, runner iface.AgentRunner) (string, error) {
+	return betweenWhy(lines, status, runner, func(*Tasks, string) bool { return false })
+}
+
+// BetweenPast is Between for a tell's delivery: a live task that would keep the agent busy lets it
+// through too once its launch was logged past seconds or more before now (epoch seconds), as a launch
+// with no timestamp (logged at 0) always was. Claude Code takes a prompt while a background task runs,
+// and a hung one never ends (issue 2317). Close, tidy and status keep Between, since a close mid-task
+// would kill the task. Its error is Scan's.
+func BetweenPast(lines []string, status string, runner iface.AgentRunner, now, past int64) (bool, error) {
+	why, err := betweenWhy(lines, status, runner, func(t *Tasks, id string) bool { return now-t.at[id] >= past })
+	return err == nil && why == "", err
+}
+
+// betweenWhy is BetweenWhy with through: a live task through lets pass, asked before its output file.
+func betweenWhy(lines []string, status string, runner iface.AgentRunner, through func(t *Tasks, id string) bool) (string, error) {
 	switch {
 	case !slices.Contains(betweenStates, status):
 		return BetweenWhyHerdr, nil
@@ -68,7 +83,7 @@ func BetweenWhy(lines []string, status string, runner iface.AgentRunner) (string
 	}
 	for _, id := range t.order {
 		switch {
-		case t.waits[id] && betweenNoMerge(t.waitCmds[id]), t.betweenEnded(id, runner):
+		case t.waits[id] && betweenNoMerge(t.waitCmds[id]), through(t, id), t.betweenEnded(id, runner):
 		case t.waits[id]:
 			return BetweenWhyMerge, nil
 		default:

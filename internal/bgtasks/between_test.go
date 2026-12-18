@@ -168,3 +168,35 @@ func TestBetweenWhy(t *testing.T) {
 		t.Fatalf("BetweenWhy on a log Scan errors on: %v; want ErrNoGet", err)
 	}
 }
+
+// If BetweenPast stops letting a tell through a task launched past seconds or more ago, lets one through
+// sooner, lets one through mid-turn, or Between starts letting the same old task through (a close would
+// kill it), a case goes red.
+func TestBetweenPast(t *testing.T) {
+	held := map[string]bool{"/tmp/x/tasks/bm.output": true}
+	task := func(minutes int) []string {
+		return []string{bashCall("m", minutes, "gh pr checks --watch"), launch("m", "bm", minutes, "/tmp/x/tasks/bm.output")}
+	}
+	const past = 105 * 60
+	tests := []struct {
+		name               string
+		lines              []string
+		wantPast, wantBusy bool
+	}{
+		{"a turn over with a task past stall_minutes: the tell delivers", betweenLog(task(105)...), true, false},
+		{"a task under stall_minutes: the tell waits", betweenLog(task(104)...), false, false},
+		{"a turn under way with an old task: the tell waits", append(task(600), betweenCheckIn), false, false},
+		{"an old task beside a watch: the tell delivers", betweenLog(append(append([]string{}, betweenWatch...), task(600)...)...), true, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := BetweenPast(tc.lines, "done", &heldRunner{held: held}, now, past)
+			if err != nil || got != tc.wantPast {
+				t.Fatalf("BetweenPast = %v, %v; want %v, nil", got, err, tc.wantPast)
+			}
+			if b, err := Between(tc.lines, "done", &heldRunner{held: held}); err != nil || b != tc.wantBusy {
+				t.Fatalf("Between = %v, %v; want %v, nil: it keeps any live task busy at any age", b, err, tc.wantBusy)
+			}
+		})
+	}
+}

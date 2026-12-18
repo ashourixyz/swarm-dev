@@ -12,7 +12,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
-	"github.com/redscaresu/swarm-dev/internal/bgtasks"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -209,7 +208,8 @@ func tellCheckReads(c *call, runner herdr.Runner, list []byte, pane string) tell
 }
 
 // tellCheckBetween is between_turns <name> <status>: herdr reads the agent done or idle, and its
-// session's log (bgtasks' Between) shows only swarm.sh waits live. The session is upgrade_sid's: the
+// session's log shows only swarm.sh waits and tasks launched stall_minutes or more ago live
+// (tellBetweenPast). The session is upgrade_sid's: the
 // one herdr's list names for pane, else where a /clear moved agents.tsv's (`_restart-session`), else
 // agents.tsv's. It reads pane's session from the look's list, where upgrade_sid read a fresh one.
 func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []byte, pane, name, status string) bool {
@@ -230,8 +230,7 @@ func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []
 	if !ok {
 		return false
 	}
-	between, _ := bgtasks.Between(lines, status, runner) // outcome-scan: ok herdr's status argument; no file is read
-	return between
+	return tellBetweenPast(c, lines, status, runner)
 }
 
 // tellCheckRestartSession is recorded_current's `restart_session <rec> 2>/dev/null || cur=<rec>`: the

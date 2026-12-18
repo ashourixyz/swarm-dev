@@ -432,3 +432,38 @@ func TestTellEventLineKeepsNoNestedField(t *testing.T) {
 		t.Errorf("the logged tell:note lines' fields are %q, want %q", got, want)
 	}
 }
+
+// tellTestHungLog is b1's session log as its turn ends on a background shell launched at launched (a
+// log timestamp), with a check-in on that shell after it: so the log shows no ended turn (sessiontail's
+// Ended) and only the live task keeps between_turns busy.
+func tellTestHungLog(launched string) string {
+	return `{"type":"assistant","timestamp":"` + launched + `","message":{"content":[{"type":"tool_use","id":"m","name":"Bash","input":{"command":"gh pr checks --watch","run_in_background":true}}]}}
+{"type":"user","timestamp":"` + launched + `","message":{"content":[{"type":"tool_result","tool_use_id":"m","content":"Command running in background with ID: bm"}]},"toolUseResult":{"backgroundTaskId":"bm"}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"waiting on the checks"}],"stop_reason":"end_turn"}}
+{"type":"user","message":{"content":"<task-notification>\n<task-id>bm</task-id>\n</task-notification>"}}
+`
+}
+
+// If tell stops delivering to an agent whose turn is over while a shell of its runs past stall_minutes
+// (2026-12-17: hung shells held two tells till the lead typed them), or delivers while the shell is
+// younger, a case goes red.
+func TestTellPastAHungTask(t *testing.T) {
+	cases := []struct {
+		name, launched, want string
+	}{
+		{"a shell launched past stall_minutes ago: told", "2020-01-01T00:00:00.000Z", "told b1\n"},
+		{"a shell launched just now: queued", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+			"queued: b1 (busy); delivered when its turn ends, so do not tell it again\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "idle"})
+			tellWrite(t, filepath.Join(f.root, "claude-config", "projects", "p", "sb.jsonl"), tellTestHungLog(tc.launched))
+			d, _ := tellRunGo(t, f, []string{"stall_minutes=105", "goal=off"}, nil, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+			if d.code != 0 || d.stdout != tc.want {
+				t.Errorf("the tell ended %+v, want %q", d, tc.want)
+			}
+		})
+	}
+}
