@@ -10,6 +10,7 @@ merge_fixture.sh's base head is 7777777, with no check run or status yet: it rea
 The stub counts each read in a `.n` file, so the run writes three more of them.
 merge_red_main's reconcile read the base's head once before, so its count goes from 1 to 2.
 dropped_merge_own_story's own gh stub answers the base's head the same way, as 7777777 with no check run or status, and counts no reads.
+So does that stub in each later dropped fixture whose merge reaches gh pr merge (tests/diff_fixtures_dropped.sh).
 
 ## merge_direct files
 
@@ -336,6 +337,101 @@ dropped_merge_own_story's own gh stub answers the base's head the same way, as 7
 
 ```diff
  gh api repos/o/r/compare/ef3318880c33c1f48f7474ecd2479bed419ad0ec...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_head_carried file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_head_carried calls:fg
+
+```diff
+ gh api repos/o/r/compare/f9ec6b876a6e3a7f217f4c1108073567bcf69e9f...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_head_clean file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_head_clean calls:fg
+
+```diff
+ gh api repos/o/r/compare/1d360f8b43a3ba13d12912f0b63c87704708d90b...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_head_space_clean file:<root>/a b/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_head_space_clean calls:fg
+
+```diff
+ gh api repos/o/r/compare/1d360f8b43a3ba13d12912f0b63c87704708d90b...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_list_moved file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_list_moved calls:fg
+
+```diff
+ gh api repos/o/r/compare/372e272368b2a761155a1d46a189547780e19693...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## dropped_merge_no_merge file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## dropped_merge_no_merge calls:fg
+
+```diff
+ gh api repos/o/r/compare/212b32e1c96c5c0d242ff53c6a6a40e255c94882...main
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
