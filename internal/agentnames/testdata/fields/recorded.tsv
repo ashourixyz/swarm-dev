@@ -1,0 +1,34 @@
+# agent_fields <name> <slug> <whole> as bash (bin/lib/agents.sh) printed it over agents.tsv and board/ here, AGENT_NAME_MAX 32.
+# Columns: name, slug, whole, backlog (nob: conductor_name backlog failed), then the line it printed; ~ is empty.
+story-a	~	~	~	slug=story-a role=code-opus
+Story-A	~	~	~	slug=story-a role=code-opus
+story-b	~	~	~	slug=story-b
+review-story-a	~	~	~	slug=story-a role=review
+conduct-port-close	~	~	~	slug=port-close role=conduct
+conduct-backlog-proj-abc123	~	~	~	role=conduct
+conduct-backlog-proj-abc123	~	~	nob	role=conduct
+conduct-backlog-other	~	~	nob	
+conduct-other-epic	~	~	~	slug=other-epic
+s1fix	~	~	~	slug=1fix role=code
+1fix	~	~	~	slug=1fix role=code
+s3only	~	~	~	slug=s3only role=code
+s2both	~	~	~	
+s9x	~	~	~	
+review-x-done	~	~	~	slug=x role=review
+review-x-done3	~	~	~	slug=x role=review
+review-abcdefghijklmnopqrst-done	~	~	~	
+review-abcdefghijklmnopqrstuvwxy	~	~	~	role=review
+review-abcdefghijklmnopqrstuvwxy	~	1	~	slug=abcdefghijklmnopqrstuvwxy role=review
+review-abcdefghijklmnopqrstuvwxyz-more	~	~	~	role=review
+review-abcdefghijklmnopqrstuvwxyz-more	~	1	~	slug=abcdefghijklmnopqrstuvwxyz-more role=review
+a-very-long-builder-slug-past-the-limit	~	1	~	slug=a-very-long-builder-slug-past-the-limit role=code
+review-zzz	~	~	~	slug=zzz
+review-	~	~	~	
+lead	~	~	~	role=lead
+random	~	~	~	
+-	~	~	~	
+~	given	~	~	slug=given
+-	given	~	~	slug=given
+story-a	given	~	~	slug=given role=code-opus
+review-story-a	other	~	~	slug=other role=review
+conduct-backlog-other	~	~	~	slug=backlog-other

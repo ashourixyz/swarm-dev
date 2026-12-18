@@ -1,0 +1,28 @@
+# pane_closed <pane> <name> <recorded> <slug> as bash (bin/lib/lifecycle.sh) printed it through record_event, over agents.tsv,
+# retired.tsv and board/ here, AGENT_NAME_MAX 32. With a label, the call is close_tab's for a conductor line:
+# pane_closed <pane> "$(tab_conductor <label>)". Columns: pane, name, recorded, slug, label, then the line; ~ is empty.
+w1:p1	story-a	story-a	~	~	pane-closed	story-a	ok	pane=w1:p1	slug=story-a	role=code-opus
+w1:p1	Story-A	~	~	~	pane-closed	Story-A	ok	pane=w1:p1	slug=story-a	role=code-opus
+w1:p2	review-a-review-name-past-done	review-a-review-name-past-done	~	~	pane-closed	review-a-review-name-past-done	ok	pane=w1:p2	slug=a-review-name-past-the-limit	role=review
+w1:p2	review-x-done	review-x-done	~	~	pane-closed	review-x-done	ok	pane=w1:p2	slug=old-name
+w1:p3	review-x-done	review-x-done	~	~	pane-closed	review-x-done	ok	pane=w1:p3	slug=x	role=review
+w1:p9	review-x-done	review-x-done	~	~	pane-closed	review-x-done	ok	pane=w1:p9	slug=x	role=review
+w1:p8	review-y-done2	review-y-done2	~	~	pane-closed	review-y-done2	ok	pane=w1:p8	slug=a-review-name-past-the-limit	role=review
+w1:p8	review-y-done2	review-y-done	~	~	pane-closed	review-y-done2	ok	pane=w1:p8	slug=y-done
+w1:p4	review-story-a	~	~	~	pane-closed	review-story-a	ok	pane=w1:p4	slug=story-a	role=review
+w1:p4	review-story-a	-	~	~	pane-closed	review-story-a	ok	pane=w1:p4	slug=story-a	role=review
+w1:p4	review-story-a	conductor	~	~	pane-closed	review-story-a	ok	pane=w1:p4	slug=story-a	role=review
+w1:p5	conduct-port-close	conductor	~	~	pane-closed	conduct-port-close	ok	pane=w1:p5	slug=port-close	role=conduct
+w1:p5	~	~	~	~	pane-closed	-	ok	pane=w1:p5
+w1:p5	~	-	~	~	pane-closed	-	ok	pane=w1:p5
+w1:p6	story-a	~	given	~	pane-closed	story-a	ok	pane=w1:p6	slug=given	role=code-opus
+w1:p6	story-a	story-a	given	~	pane-closed	story-a	ok	pane=w1:p6	slug=given	role=code-opus
+w1:p7	review-abcdefghijklmnopqrstuvwxy	review-abcdefghijklmnopqrstuvwxy	~	~	pane-closed	review-abcdefghijklmnopqrstuvwxy	ok	pane=w1:p7	slug=abcdefghijklmnopqrstuvwxy	role=review
+w1:p7	review-abcdefghijklmnopqrstuvwxy	~	~	~	pane-closed	review-abcdefghijklmnopqrstuvwxy	ok	pane=w1:p7	role=review
+w1:p7	review-abcdefghijklmnopqrstuvwxyz	review-a-review-name-past-the-limit	~	~	pane-closed	review-abcdefghijklmnopqrstuvwxyz	ok	pane=w1:p7	slug=a-review-name-past-the-limit	role=review
+w1:p9	~	~	~	port-close	pane-closed	conduct-port-close	ok	pane=w1:p9	slug=port-close	role=conduct
+w1:p9	~	~	~	port-close-2	pane-closed	conduct-port-close	ok	pane=w1:p9	slug=port-close	role=conduct
+w1:p9	~	~	~	port-7	pane-closed	conduct-port-7	ok	pane=w1:p9	slug=port-7	role=conduct
+w1:p9	~	~	~	conduct-backlog-proj-abc123	pane-closed	conduct-backlog-proj-abc123	ok	pane=w1:p9	role=conduct
+w1:p9	~	~	~	conduct-backlog-proj-abc123-2	pane-closed	conduct-backlog-proj-abc123	ok	pane=w1:p9	role=conduct
+w1:p9	~	~	~	a-long-epic-label-well-past-the-limit	pane-closed	conduct-a-long-epic-label-well-p	ok	pane=w1:p9	role=conduct
