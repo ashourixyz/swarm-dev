@@ -148,6 +148,10 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# Which findings tells count as rounds, and the ladder's gates on them (internal/tellrounds): nothing runs them
+# yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
+# which would take it.
+internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait-pr: the binary's wait-pr entry (cmd/swarm/wait_pr.go) and its rules in internal/waitpr (its arguments,
 # head read, check read, GraphQL pass, bound, loop and first-green), and its body fixtures. The tests that drive
 # swarm.sh wait-pr and merge's base wait run them, nopy_test.sh runs the body fixtures (diff_fixtures_wait_pr_body.sh),
@@ -728,6 +732,9 @@ internal/tells/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/
 # internal/telldeliver, tell_deliver's two tries and the idle report over a stale blocked in Go, has no caller yet:
 # CI's go-checks job runs its Go tests. tell_blocked_test.sh drives the bash it ports.
 internal/telldeliver/**	tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/notes, tell's note to a conductor and the prompt that wakes it in Go, has no caller yet: CI's go-checks
+# job runs its Go tests. tell_note_test.sh drives the bash it ports, and port_locks_test.sh holds its take sites' rows.
+internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/tellcheck, the queued-tell check in Go, has no caller yet: CI's go-checks job runs its Go tests, and the tell
 # queue tests drive the bash it ports.
 internal/tellcheck/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -813,6 +820,10 @@ internal/adapter/herdr/lists*.go internal/adapter/herdr/procs*.go	tests/where_te
 # The herdr adapter's ps -p of one pid (pid_command.go), which next's no-wait: line reads: its Go tests drive it
 # through a stub ps and the real one, and next_test.sh's no-wait cases drive it through next.
 internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The queued tell's handoff to the lead (internal/tellhandoff) and the store's MoveNew (iface/move.go,
+# adapter/store/move.go), which nothing runs yet: their Go tests, which go-checks runs, drive them over a
+# temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
+internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
