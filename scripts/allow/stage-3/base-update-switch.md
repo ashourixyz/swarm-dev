@@ -9,6 +9,7 @@ merge_base_update is now glue around one binary_run line: the binary's `_base-up
 bash read the PR's head, the new head's commit and the base's head with `within <wait> gh ... | json ...`, gh on the left of a pipe, which the run places as a background step of its own, and the compare of the second parent with the base's head the same way.
 The Go makes the same calls, with the same arguments and in the same order, in the foreground, right after the request to merge the base in.
 So on every fixture that has GitHub merge the base in, each of those reads moves from its own step to calls:fg.
+On the list-file conflict fixtures (diff_fixtures_merge_union.sh), the read of the PR's head after GitHub's 422 moves the same way, to just after the request, before the isCrossRepository read union-switch's entry moved there.
 Nothing else changes: the stdout, stderr, exit and every file the run writes are the same.
 
 ## merge_base_board_other calls:fg
@@ -430,4 +431,56 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
 
 ```diff
 -gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_resolved calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_resolved calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=a80ceae5c43c69d5a05113b4da391a5281e936dd repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_other_file calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_other_file calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=aca8ef535101a3d5b503eefc1349b70cb488ba6f repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_pull_first calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_pull_first calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=134852b0d3d60f8a1ae2ed700b3f155add7748ce repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_push_refused calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_union_push_refused calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=a80ceae5c43c69d5a05113b4da391a5281e936dd repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
 ```
