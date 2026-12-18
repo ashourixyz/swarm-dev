@@ -532,7 +532,7 @@ so a resolved conflict, a dropped line or a hand edit cannot hide in it. It prin
 <reviewed>, the reviewed head; merging <new>`, and every check after that, the dropped-lines check
 included, reads the new head.
 A merge of the base with a non-empty remerge-diff still keeps the review when the PR's own diff is the same on both heads.
-That is the lead's force-push check: `git diff-tree -r --no-renames --ignore-submodules=none` from each head's merge base with the base lists the same paths, modes and blob SHAs (`_review-carry`).
+That is the lead's force-push check: `git diff-tree -r --no-renames --ignore-submodules=none` from each head's merge base with the base lists the same paths, modes and blob SHAs (`_base-merges-only`, the same compare as `_review-carry`).
 `merge` then prints `review carried: <reviewed> -> <new> (base merged only)` in place of the `accepted:` line, and goes on as for an accepted head.
 A conflict inside a file the PR changes always changes that file's blob SHAs, so it still needs a new review.
 What carries is a merge that leaves every file of the PR's diff as it was, such as one that keeps the PR's file where it was when the base renamed its folder.

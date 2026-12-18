@@ -1621,6 +1621,7 @@ A worktree is removed only when all of these hold:
 
 - its folder name is not a story on the board
 - git has not locked it
+- its branch is not a `board/<name>` branch with no `origin/board/<name>` ref yet, which is how `board-pr start` leaves it until the first push
 - no herdr pane is open in it
 - its branch has no open PR, so a board-pr or release worktree still in use stays
 - `git status --porcelain` in it prints nothing

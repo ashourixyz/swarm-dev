@@ -491,6 +491,85 @@ qread() {
     "$2" "${QHEAD:-${H1}}" "$3" "$4" "${m}" "${g}" "${r}" > "$1"
 }
 WAITING='{"enabledAt":"x"}'
+# The union rig, for merge_base_moved_test.sh's conflict cases and diff_fixtures_merge_union.sh: a
+# conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin.
+# union_rig — o/r's clone ${ROOT}/r beside the project (repos_dir is the project's parent), whose bare
+# origin ${OR} (${ROOT}/o/r.git) takes W's pushes. Its post-receive hook does what GitHub does when
+# story/s moves: the stub's PR head and refs/pull/7/head follow it, with green checks, no pull_request
+# workflow, gh's list of the PR's commits, and for a merge an up-to-date compare with main; it also
+# keeps the pushed commit's object in ${FX}/pushed.commit (its parents, signature and message). The
+# clone signs with a stub gpg, which logs each call to ${SIGN}/log and fails while ${SIGN}/fail is
+# there. W's commits have fixed dates, so each SHA is the same on every run. Sets B0 (the base), P1
+# (adds two rows to ${LIST}), P2 (changes SWARM_B's row and adds one), P3 (adds a row, and a line to
+# bin/y.sh), M1 (main's head: a row of its own, a line to bin/y.sh and a change to bin/x.sh) and
+# TRAILER, the brief's trailer.
+# It defines, only once called, so no file that sources this one and never calls it loses its own: wg
+# (git as W's committer), wput, row, pr_head and pr_case.
+# shellcheck disable=SC2329 # pr_head and pr_case are the calling file's
+union_rig() {
+  OR="${ROOT}/o/r.git"; W="${ROOT}/w"; SIGN="${ROOT}/sign"; LIST=docs/port/swarm-names.tsv
+  wg() { GIT_AUTHOR_DATE=2026-11-01T00:00:00Z GIT_COMMITTER_DATE=2026-11-01T00:00:00Z git -c user.name=t -c user.email=t@t "$@"; }
+  # wput <file> <line>... — W's <file> holds the lines, committed on the branch checked out; prints the commit.
+  wput() { mkdir -p "$(dirname "${W}/$1")"; printf '%s\n' "${@:2}" > "${W}/$1"; wg -C "${W}" add -A; wg -C "${W}" commit -qm "$1"; wg -C "${W}" rev-parse HEAD; }
+  row() { printf '%s\t%s' "$1" "$2"; }
+  # pr_head <commit> — fresh, and PR 7 at <commit>: o/r's story/s is deleted first, so the push always
+  # moves it and the hook always runs.
+  pr_head() {
+    fresh; checks "${FX}/pushed.checks" "$(run test completed success)"; statuses "${FX}/pushed.status"
+    git -C "${OR}" update-ref -d refs/heads/story/s 2>/dev/null || true
+    wg -C "${W}" push -q "${OR}" "$1:refs/heads/story/s"
+  }
+  # pr_case <head> — PR 7 at <head> (pr_head), the base gained ${LIST} since its CI, and GitHub answers the
+  # request to merge main in with a 422, as for a conflict.
+  pr_case() {
+    pr_head "$1"; rm -f "${SIGN}/log" "${SIGN}/fail"
+    gained 1 "${LIST}"; echo "merge conflict between base and head" > "${FX}/update.422"
+  }
+  wg init -q -b main "${W}"; mkdir -p "${ROOT}/o" "${SIGN}"; wg init -q --bare "${OR}"
+  wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" > /dev/null
+  wput bin/x.sh x > /dev/null; B0="$(wput bin/y.sh y)"
+  wg -C "${W}" checkout -q -b pr1 "${B0}"; P1="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" "$(row SWARM_P2 bin/p2.sh)")"
+  wg -C "${W}" checkout -q -b pr2 "${B0}"; P2="$(wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b2.sh)" "$(row SWARM_P1 bin/p1.sh)")"
+  wg -C "${W}" checkout -q -b pr3 "${B0}"; wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_P1 bin/p1.sh)" > /dev/null
+  P3="$(wput bin/y.sh y y-pr)"
+  wg -C "${W}" checkout -q main; wput "${LIST}" "$(row name file)" "$(row SWARM_A bin/a.sh)" "$(row SWARM_B bin/b.sh)" "$(row SWARM_M1 bin/m1.sh)" > /dev/null
+  wput bin/y.sh y y-main > /dev/null; M1="$(wput bin/x.sh x-main)"; wg -C "${W}" push -q "${OR}" main
+  wg clone -q "${OR}" "${ROOT}/r"
+  git -C "${ROOT}/r" config user.name "Swarm Test"; git -C "${ROOT}/r" config user.email swarm@example.com
+  git -C "${ROOT}/r" config gpg.format openpgp; git -C "${ROOT}/r" config gpg.program "${SIGN}/gpg"
+  printf '#!/bin/sh\nD="%s"\n' "${SIGN}" > "${SIGN}/gpg"
+  cat >> "${SIGN}/gpg" <<'GPG'
+echo "$*" >> "$D/log"; cat > /dev/null
+[ ! -e "$D/fail" ] || { echo "gpg: signing failed: No secret key" >&2; exit 2; }
+printf '[GNUPG:] KEY_CONSIDERED STUB 0\n[GNUPG:] SIG_CREATED D 1 8 00 1 STUB\n' >&2
+printf -- '-----BEGIN PGP SIGNATURE-----\n\nc3R1Yg==\n-----END PGP SIGNATURE-----\n'
+GPG
+  printf '#!/bin/sh\nFX="%s"\n' "${FX}" > "${OR}/hooks/post-receive"
+  cat >> "${OR}/hooks/post-receive" <<'HOOK'
+while read -r _ new ref; do
+  [ "${ref}" = refs/heads/story/s ] || continue
+  git update-ref refs/pull/7/head "${new}"; echo "${new}" > "${FX}/head"; git cat-file commit "${new}" > "${FX}/pushed.commit"
+  cp "${FX}/pushed.checks" "${FX}/${new}.checks"; cp "${FX}/pushed.status" "${FX}/${new}.status"; echo '[]' > "${FX}/workflows.${new}"
+  [ "$(git rev-list --parents -n 1 "${new}" | wc -w)" -ne 3 ] || echo '{"ahead_by":0,"files":[]}' > "${FX}/behind.${new}"
+  json="["; sep=""
+  for c in $(git rev-list --reverse "refs/heads/main..${new}"); do
+    ps="$(git rev-list --parents -n 1 "${c}" | cut -d' ' -f2- | sed -E 's/([0-9a-f]+)/{"sha":"\1"}/g; s/ /,/g')"
+    json="${json}${sep}{\"sha\":\"${c}\",\"parents\":[${ps}]}"; sep=,
+  done
+  echo "${json}]" > "${FX}/prcommits"
+done
+HOOK
+  chmod +x "${SIGN}/gpg" "${OR}/hooks/post-receive"
+  TRAILER="Co-Authored-By: Test Bot <bot@example.com>"
+  printf '# Brief\n\nEnd every commit with %s.\n' "${TRAILER}" > "${P}/.claude/swarm/brief.md"
+}
+# gained <n> <path>... — the base has <n> commits the head lacks, changing <path>s.
+gained() {
+  local n="$1" p l=""; shift
+  for p in "$@"; do l+="${l:+,}{\"filename\":\"${p}\",\"status\":\"modified\"}"; done
+  echo "{\"ahead_by\":${n},\"files\":[${l}]}" > "${FX}/behind"
+}
+
 # qfresh — fresh, with a merge queue on main, and lint red on the merge group's commit.
 # finish <what> — the file's last line: a summary, and exit 1 when any check failed.
 finish() {

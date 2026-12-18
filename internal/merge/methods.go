@@ -26,17 +26,17 @@ var methodsOrder = []struct{ field, method string }{
 	{"rebaseMergeAllowed", "rebase"},
 }
 
-// methodsTries is how many reads methods makes when each fails on the network (merge.sh's NET_TRIES).
+// methodsTries is how many reads methods makes when each fails on the network (NetTries).
 const methodsTries = 3
 
 // methodsWaits are the seconds before the second and the third read, scaled by the sleep scale
-// (clock.Scaled), as merge.sh's nap scales NET_WAITS.
+// (clock.Scaled), as NetRead's Nap scales netWaits.
 var methodsWaits = []float64{2, 5}
 
 // methodsNetFailed is methods' exit when every read failed on the network (merge.sh's NET_FAILED).
 const methodsNetFailed = 5
 
-// methodsNetWords are the words of a failure on the network, as merge.sh's NET_ERRORS lists them,
+// methodsNetWords are the words of a failure on the network, as NetErrors lists them,
 // matched as whole words in any case, as grep -iw matches them.
 var methodsNetWords = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}_])(?:timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error)(?:[^\p{L}\p{N}_]|$)`)
 

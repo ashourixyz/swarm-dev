@@ -112,9 +112,12 @@ fx_tell_replaced() {
   tell_project idle idle; mkdir -p "${P}/.swarm/tells"; echo 1999999999999999999 > "${P}/.swarm/tells/b1.nudge.sent"
   tell_cmd nudge
 }
-# A nudge queued for a busy builder; it goes idle, and the check delivers it at its first look.
+# A nudge queued for a busy builder; it goes idle, and the check delivers it at its first look. Its calls
+# are compared as one background stream (FX_STEPS=one): which of tell's processes and the check's own they
+# fall under depends on whether tell has exited by the check's first look.
 fx_tell_delivered() {
   tell_project working busy
+  FX_STEPS=one
   tell_cmd nudge 'printf "b1 w:9 idle\nconduct-e w:7 idle\n" > "$4/agents"; echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$4/claude.json"; '"${TELL_UNTIL_GONE}"
   FX_CMD+=("${H}")
   FX_CALLS+=("herdr agent prompt w:9")
