@@ -163,6 +163,10 @@ _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
+_pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go
+_pull-forward	1	stdout cannot take the lines; says so	cmd/swarm/pull_forward.go:pullForwardEntry	none
+_pull-forward	2	not seven arguments; says so on stderr	cmd/swarm/pull_forward.go:pullForwardEntry	cmd/swarm/pull_forward_test.go
+_pull-forward	143	a TERM (129 a HUP, 130 an INT) stopped git: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	none
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
