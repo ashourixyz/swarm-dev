@@ -1,0 +1,1 @@
+writes nothing: it reads a PR's state and head through gh, and prints merge's refusal when the PR closed or moved
