@@ -1,0 +1,1 @@
+_restart-session writes nothing: it reads a session's resume command and prints its --resume argument (restart_session)
