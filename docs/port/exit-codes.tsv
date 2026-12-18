@@ -31,6 +31,11 @@ _base-merged	2	other than two arguments	cmd/swarm/red_scan.go:redScanBaseMerged	
 _base-merged-from	0	printed the head events.tsv records the sha's base merge into the story's PR as made from, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
 _base-merged-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
 _base-merged-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-merges-only	0	printed the merges after <reviewed>, oldest first, each git's own clean merge of <base>, or `carried` for a merge of it that leaves the PR's own diff as it was; the refs deleted	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
+_base-merges-only	1	printed why on stdout, the refs deleted: git below <git min>, <reviewed> off the head's history or its first-parent chain, a commit of its own, more than two parents, a second parent off <base>, a remerge that fails, or a PR diff that is not the same or cannot be compared	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
+_base-merges-only	1	the fetch stopped: its `base-merges: ` line on stderr after `swarm: `, as pr_fetch's die wrote it, the refs deleted	internal/merge/prfetch.go:PRFetch	cmd/swarm/merges_only_test.go
+_base-merges-only	1	not eight arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a head that is no full SHA or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/merges_only.go:mergesOnlyEntry	cmd/swarm/merges_only_test.go
+_base-merges-only	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	cmd/swarm/merges_only_test.go
 _base-moved	0	nothing to merge in: the head has every commit of the base, or the base gained only board paths and the PR is in the board's own repo	internal/merge/basemoved.go:BaseMoved	cmd/swarm/base_moved_test.go internal/merge/basemoved_test.go
 _base-moved	1	a refusal, printed for merge_fail: a compare that fails, cannot list the gain, runs past the wait or gives no whole count, or a board-only gain whose board repo cannot be read; with <merged> it says to pull first	internal/merge/basemoved.go:BaseMoved	internal/merge/basemoved_test.go tests/merge_base_moved_test.sh
 _base-moved	1	not seven or eight arguments; says so on stderr	cmd/swarm/base_moved.go:baseMovedEntry	cmd/swarm/base_moved_test.go
@@ -108,6 +113,14 @@ _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could 
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
 _name	0	printed the agent name, cut to the length limit	bin/swarm.sh:main	none
+_net-error	0	the text is a failure on the network: with every word holding a / taken out, it names a network word and no HTTP status	internal/merge/netread.go:NetError	cmd/swarm/net_read_test.go
+_net-error	1	the text is no failure on the network	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
+_net-error	2	not one argument; says so on stderr	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
+_net-read	0	the last try of gh or ci_gate exited 0; prints its stdout, then its stderr on stderr	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	1	bad arguments, or a nap the sleep scale cannot scale; says so on stderr	cmd/swarm/net_read.go:netReadEntry	cmd/swarm/net_read_test.go
+_net-read	5	every one of its 3 tries failed on the network; prints the read failed on the network after 3 tries: <line> alone	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	142	the deadline <seconds> after the first try cut a try, or passed before one started; gh's group is killed, as within's was	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/net_read_test.go
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
 _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-work-left, plan-pr-open), a conductor start that failed (conduct-ready), a failed idle check (idle-warned) or a step that failed (next-lines)	cmd/swarm/next_forms.go:nextForm	none
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none
@@ -118,6 +131,8 @@ _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	0	checked, and printed the no-agent:, step-up failed: and no-review: lines	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	2	could not check, printing no line: no herdr list, a list it cannot read or a ps that failed, or a bridge read that failed, which it names on stderr; also bad arguments, which it says	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
+_note-wake	0	the later check ran: it woke the conductor or found no wake due; it writes no outcome, as its detached start drops its output	cmd/swarm/note_wake.go:noteWakeCmd	cmd/swarm/note_wake_test.go
+_note-wake	2	not <name> <base> <token> after an optional --herdr-wait <secs>, a --herdr-wait under 1 or no whole number, or a SWARM_NOTE_WAKE_SECS that is no whole number; says so	cmd/swarm/note_wake.go:noteWakeCmd	cmd/swarm/note_wake_test.go
 _origin-repo	0	printed the project's origin as gh names it, owner/name in lower case: the name .swarm/repo-names keeps for its URL, else gh repo view's, then kept	internal/merge/origin.go:OriginRepo	cmd/swarm/origin_test.go
 _origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go

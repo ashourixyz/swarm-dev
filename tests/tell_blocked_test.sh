@@ -106,18 +106,18 @@ prompts() { grep -c '^agent prompt w:9 ' "${ROOT}/keys.log" || true; }
 keys() { wc -l < "${ROOT}/keys.log" | tr -d ' '; }
 reports() { wc -l < "${ROOT}/reports.log" | tr -d ' '; }
 said() { grep -qF -- "$1" <<< "$2" && echo yes || echo no; }
-# stale — how many stale-blocked incidents on b1 events.tsv holds, its outcome read without the tail
-# (events_outcome); stale_fields — the newest one's fields(), sorted k=v words.
+# TAIL_AWK: tail_split(s) sets OUT to an events.tsv outcome without its key=value tail, the text before
+# the first " ~~ " (append_event writes it between the two), and TAIL to the tail's fields.
+TAIL_AWK='function tail_split(s,  i) { i = index(s, " ~~ "); OUT = i ? substr(s, 1, i - 1) : s; TAIL = i ? substr(s, i + 4) : "" }'
+# stale — how many stale-blocked incidents on b1 events.tsv holds, its outcome read without the tail;
+# stale_fields — the newest one's tail, sorted k=v words.
 stale_rows() {
-  python3 -c 'import os, sys; sys.path.insert(0, sys.argv[1])
-from events_outcome import fields, outcome
-rows = [l.rstrip("\n").split("\t") for l in open(sys.argv[2])] if os.path.exists(sys.argv[2]) else []
-for r in rows:
-    if r[1:3] == ["incident", "b1"] and outcome(r) == "stale-blocked: herdr listed it blocked with its pane clear; reported idle":
-        print(" ".join("%s=%s" % kv for kv in sorted(fields(r).items())))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv"
+  [[ -f "${p}/.swarm/events.tsv" ]] || return 0
+  awk -F'\t' "${TAIL_AWK}"' $2 == "incident" && $3 == "b1" { tail_split($5)
+    if (OUT == "stale-blocked: herdr listed it blocked with its pane clear; reported idle") print TAIL }' "${p}/.swarm/events.tsv"
 }
 stale() { stale_rows | wc -l | tr -d ' '; }
-stale_fields() { stale_rows | tail -n 1 | no_version; }
+stale_fields() { stale_rows | tail -n 1 | tr ' ' '\n' | grep '=' | sort | paste -sd ' ' - | no_version; }
 REFUSED="b1: herdr did not send it the brief: it is blocked on a question (agent_blocked); answer it, see herdr agent read b1"
 
 agent sb
@@ -191,16 +191,13 @@ check "a permission prompt raised just after the pane read: no keys" 0 "$(keys)"
 
 # A refusal on the state tell read logs that state as state= on its one tell:nudge line (event_fields),
 # its outcome still the die's first line; a tell refused before it read one, sent, or queued has none.
-# logged — the tell:nudge lines' count, then the last one's state= and outcome (events_outcome's
-# fields() and outcome()), as "<count>|<state, or - with none>|<outcome>".
+# logged — the tell:nudge lines' count, then the last one's state= and outcome (TAIL_AWK's tail and
+# outcome), as "<count>|<state, or - with none>|<outcome>".
 logged() {
-  python3 -I - "${HERE}/../bin/lib" "${p}/.swarm/events.tsv" <<'PY'
-import os, sys
-sys.path.insert(0, sys.argv[1]); from events_outcome import fields, outcome
-rows = [l.split("\t") for l in open(sys.argv[2]).read().splitlines()] if os.path.exists(sys.argv[2]) else []
-rows = [r for r in rows if len(r) > 1 and r[1] == "tell:nudge"]
-print("%d|%s|%s" % (len(rows), fields(rows[-1]).get("state", "-") if rows else "-", outcome(rows[-1]) if rows else "-"))
-PY
+  [[ -f "${p}/.swarm/events.tsv" ]] || { echo "0|-|-"; return; }
+  awk -F'\t' "${TAIL_AWK}"' $2 == "tell:nudge" { n++; tail_split($5); o = OUT; st = "-"
+      k = split(TAIL, w, " "); for (j = 1; j <= k; j++) if (w[j] ~ /^state=/) st = substr(w[j], 7) }
+    END { printf "%d|%s|%s\n", n, (n ? st : "-"), (n ? o : "-") }' "${p}/.swarm/events.tsv"
 }
 # refused <case> <state> — the tell just run (its output in out) wrote one line, with state=<state>,
 # whose outcome is its die's first line.

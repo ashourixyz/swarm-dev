@@ -37,13 +37,14 @@ const carryShort = 7
 var carryDiffArgs = []string{"diff-tree", "-r", "-z", "--no-renames", "--ignore-submodules=none"}
 
 func init() {
-	// base_merges_only in bin/lib/merge.sh runs it on a merge of the base whose remerge-diff is not empty.
+	// No bash runs it now: base_merges_only's entry, _base-merges-only, makes the same compare in-process.
 	register("_review-carry", entry{needsFrame: true, run: func(c *call) int { return reviewCarry(c, git.Repo{}) }})
 }
 
-// reviewCarry is the _review-carry entry, which base_merges_only in bin/lib/merge.sh runs as
-// `binary_run _review-carry <repo-dir> <base tip> <reviewed> <head>` once its walk has found that each
-// commit after <reviewed> merges the base in. For each head it reads, in <repo-dir> through repo, the
+// reviewCarry is the _review-carry entry, `<repo-dir> <base tip> <reviewed> <head>`, run once a walk has
+// found that each commit after <reviewed> merges the base in. base_merges_only ran it so; its entry,
+// _base-merges-only, now makes the same reads in-process (internal/merge's MergesOnly), in the same
+// words. For each head it reads, in <repo-dir> through repo, the
 // merge base with <base tip> and the head's own diff from there (carryDiffArgs), then asks
 // merge.CarryReview whether a review of <reviewed> carries to <head>. It exits 0, printing nothing,
 // when it does, and carryNotSame with why on one line of stdout when it does not. A wrong argument,
