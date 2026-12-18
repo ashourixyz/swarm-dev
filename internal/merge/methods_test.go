@@ -106,7 +106,7 @@ func TestMethodsPicksTheMethodAsMergeDid(t *testing.T) {
 }
 
 // If methodsNetError took a word in a URL or a repo path for a network error, or missed one of
-// NET_ERRORS' words, this goes red.
+// NetErrors' words, this goes red.
 func TestMethodsNetErrorAsNetError(t *testing.T) {
 	for line, want := range map[string]bool{
 		methodsReset: true,

@@ -85,6 +85,14 @@ _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could 
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
 _name	0	printed the agent name, cut to the length limit	bin/swarm.sh:main	none
+_net-error	0	the text is a failure on the network: with every word holding a / taken out, it names a network word and no HTTP status	internal/merge/netread.go:NetError	cmd/swarm/net_read_test.go
+_net-error	1	the text is no failure on the network	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
+_net-error	2	not one argument; says so on stderr	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
+_net-read	0	the last try of gh or ci_gate exited 0; prints its stdout, then its stderr on stderr	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	1	bad arguments, or a nap the sleep scale cannot scale; says so on stderr	cmd/swarm/net_read.go:netReadEntry	cmd/swarm/net_read_test.go
+_net-read	5	every one of its 3 tries failed on the network; prints the read failed on the network after 3 tries: <line> alone	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	142	the deadline <seconds> after the first try cut a try, or passed before one started; gh's group is killed, as within's was	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
+_net-read	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/net_read_test.go
 _next-form	0	printed the form's lines, or the form's yes	cmd/swarm/next_forms.go:nextForm	none
 _next-form	1	the form's no (buildable, one-off-started, report-collected, agent-work-left, plan-pr-open), a conductor start that failed (conduct-ready), a failed idle check (idle-warned) or a step that failed (next-lines)	cmd/swarm/next_forms.go:nextForm	none
 _next-form	2	no form, an unknown one, or the wrong arguments; says so	cmd/swarm/next_forms.go:nextForm	none

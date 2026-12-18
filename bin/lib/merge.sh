@@ -41,14 +41,6 @@ UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may 
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
 BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (internal/merge's unlistedExit)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
-# A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
-# handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
-# broken stream. Matched as whole words in any case, against the error with every word holding a / (a
-# URL, a repo path) taken out, as wait-pr matches its transient errors (internal/merge's TransientFold),
-# and only in an error that names no HTTP status.
-NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error'
-NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
-NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
 
@@ -133,7 +125,7 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
 # ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
 # rebase, else an empty line. A read that fails on the network (net_error's rule) is made again as
-# net_read makes one, NET_TRIES reads NET_WAITS apart; when the last fails there too it prints net_read's
+# net_read makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints net_read's
 # "the read failed on the network after <n> tries: <line>" and exits NET_FAILED (5). Any other failure is 3.
 # ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
@@ -189,48 +181,27 @@ queue_main() {
 }
 
 # net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
-# the network: it names one of NET_ERRORS, as whole words in any case, and no HTTP status. A 404, a 422
-# or a 403 rate limit names its status, so none of them is one. Every word holding a / (a URL, a repo
-# path) is taken out first, as the epic guard does, so a repo named timeout makes no error a network one.
-net_error() {
-  local t
-  t="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "$1")"
-  ! grep -qwE 'HTTP [0-9]{3}' <<< "${t}" && grep -qiwE "${NET_ERRORS}" <<< "${t}"
-}
+# the network: it names one of internal/merge's NetErrors, as whole words in any case, and no HTTP status.
+# A 404, a 422 or a 403 rate limit names its status, so none of them is one. Every word holding a / (a
+# URL, a repo path) is taken out first, as the epic guard does, so a repo named timeout makes no error a
+# network one. The binary's _net-error entry (cmd/swarm/net_read.go, internal/merge's NetError) reads it.
+net_error() { binary_run _net-error "$1"; }
 
-# net_read <seconds> <code> <command>... — run <command> with stdin from /dev/null, print its stdout and
-# then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first (within's
-# @ deadline, at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try
-# the deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0
-# and 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none)
-# runs again after a nap of the next of NET_WAITS, NET_TRIES tries in all. When the last of them fails
-# on the network too, it prints one line on stdout in place of that try's output, "the read failed on
-# the network after <n> tries: <that line>", and exits NET_FAILED. merge_gh and ci_green read through it.
-net_read() {
-  local secs="$1" code="$2" i rc out err msg naps=() run=()
-  shift 2
-  read -r -a naps <<< "${NET_WAITS}"
-  [[ "${secs}" == - ]] || run=(within "@$(($(date +%s) + (secs > 0 ? secs : 1)))")
-  err="$(mktemp)" || { echo "cannot make a temp file for the error of $1" >&2; return 1; }
-  for ((i = 1; ; i++)); do
-    rc=0; out="$(${run[@]+"${run[@]}"} "$@" < /dev/null 2> "${err}")" || rc=$?
-    [[ ${rc} -ne 0 && ${rc} -ne 142 && ( "${code}" == - || ${rc} -eq ${code} ) ]] || break
-    msg="$(awk 'NF { l = $0 } END { print l }' "${err}")"; [[ -n "${msg}" ]] || msg="${out##*$'\n'}"
-    net_error "${msg}" || break
-    if [[ ${i} -ge ${NET_TRIES} ]]; then
-      rm -f "${err}"; echo "the read failed on the network after ${i} tries: ${msg}"; return "${NET_FAILED}"
-    fi
-    nap "${naps[i - 1]}"
-  done
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  cat "${err}" >&2; rm -f "${err}"
-  return "${rc}"
-}
+# net_read <seconds> <code> gh <args>...|ci_gate <args>... — run gh, or ci_gate in the binary, print its
+# stdout and then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first
+# (at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try the
+# deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0 and
+# 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none) runs
+# again after a scaled nap of 2 s, then 5 s, 3 tries in all. When the last of them fails on the
+# network too, it prints one line on stdout in place of that try's output, "the read failed on the
+# network after <n> tries: <that line>", and exits NET_FAILED. merge_gh, ci_green and red_base read
+# through it. The binary's _net-read entry (cmd/swarm/net_read.go, internal/merge's NetRead) runs it.
+net_read() { binary_run _net-read "$@"; }
 
 # merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
 # first: merge's reads of a PR's commits for the dropped-lines check (dropped_hold, dropped_lines,
 # merged_parent), whose callers name a failure by its last line, so one on the network after
-# NET_TRIES tries says so.
+# 3 tries says so.
 merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
 
 # gh_answer <command>... — run <command> (a gh call, or merge_gh's) and print what it wrote on stdout alone
@@ -1658,7 +1629,7 @@ short_shas() {
 # under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
 # and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
 # head, or one not finished, is pending, so the merge refuses it as not green. That read is one GraphQL
-# query first (head_green), else ci_green, so one that fails on the network is read again, NET_TRIES
+# query first (head_green), else ci_green, so one that fails on the network is read again, 3
 # tries in all, and after the last the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
 # (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
 # too when its base has commits the head lacks that change a path off the board (base_moved): the
@@ -2881,7 +2852,7 @@ red_base() {
     merge_fail "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
   fi
   bin="$(gate_bin 2>&1)" || merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
-  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" "${bin}" _ci-gate base "$1" "${sha}")" || rc=$?
+  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
   case ${rc} in
     0|2) return 0 ;;
     1) checks="$(red_names_only "${out%%$'\n'*}" | ci_data)"

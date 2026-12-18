@@ -359,6 +359,14 @@ done
 fresh; checks "${FX}/${H1}.checks" "$(run timeout-check completed failure)"; merge "${URL}"
 refused "a red check named timeout-check" "merge: the head 1111111 is not green: timeout-check (failure)"
 is "a red check named timeout-check: read once" 1 "$(reads "${H1}.checks")"
+# head_green reads the head by GraphQL first (${FX}/gq): its REST read of the head's workflows times out
+# once, so the poll answers ci_gate's error with gh's network line, and merge reads the head again by
+# ci_green, which reads the workflows a second time, green. If head_green stops reading that line as one
+# on the network (net_error), merge refuses the head as not green on the poll's error.
+fresh; : > "${FX}/gq"; echo "${NET}" > "${FX}/workflows.${H1}.1.fail"; merge "${URL}"
+is "head_green's GraphQL read fails on the network: it merges" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
+check "head_green's GraphQL read fails on the network: merge read the head by GraphQL" grep -qF statusCheckRollup "${ROOT}/gh.log"
+is "head_green's GraphQL read fails on the network: the head's workflows read twice" 2 "$(reads "workflows.${H1}")"
 # The PR's commits: the hold's own list (read 1), then dropped-lines' list (read 2) for a head with a merge.
 fresh; pr_head "${CLEAN}"; echo "${NET}" > "${FX}/prcommits.1.fail"; merge "${URL}"
 is "the hold's read of the PR's commits times out once: it merges" 0 "${rc}"

@@ -1,8 +1,9 @@
 package merge
 
 // merge.sh's net_error and net_read: a read made again when it fails on the network, every try under
-// one deadline set at the first. Nothing runs it yet: merge's head check and the dropped-lines reads
-// move onto it as they are ported. A rate limit is no failure on the network here; queued waits for
+// one deadline set at the first. The binary's _net-read and _net-error entries (cmd/swarm/net_read.go)
+// run them, for bash's net_read and net_error: merge's head check, its red base read and the
+// dropped-lines reads. A rate limit is no failure on the network here; queued waits for
 // its reset itself (queued_rate.go).
 
 import (
@@ -13,12 +14,12 @@ import (
 	"time"
 )
 
-// NetErrors are the words of a failure on the network, merge.sh's NET_ERRORS: a timeout, a connection
-// reset or refused, an EOF, a TLS handshake, a DNS lookup that failed (gh's own line for one is "check
-// your internet connection"), a broken stream.
+// NetErrors are the words of a failure on the network: a timeout, a connection reset or refused, an
+// EOF, a TLS handshake, a DNS lookup that failed (gh's own line for one is "check your internet
+// connection"), a broken stream.
 const NetErrors = `timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error`
 
-// NetTries is how many tries NetRead makes of a read whose every try fails on the network (NET_TRIES).
+// NetTries is how many tries NetRead makes of a read whose every try fails on the network.
 const NetTries = 3
 
 // NetFailed is NetRead's exit when every one of those tries failed on the network (NET_FAILED).
@@ -28,7 +29,7 @@ const NetFailed = 5
 // passed: within's 142, which each caller's "did not list ... within Ns" line reads.
 const NetCut = 142
 
-// netWaits are the seconds of the nap before the second and the third try (NET_WAITS), which Nap scales.
+// netWaits are the seconds of the nap before the second and the third try, which Nap scales.
 var netWaits = [NetTries - 1]float64{2, 5}
 
 // netWordStart and netWordEnd make a pattern match only as a whole word, as grep -w does: a word is
@@ -74,7 +75,7 @@ type NetReadOpts struct {
 	// AnyCode takes any exit but 0 and NetCut for one, net_read's - for <code>; Code is then unread.
 	AnyCode bool
 	// Nap naps the seconds it is given, scaled: the wiring's clock.Nap, as bash's nap scales
-	// NET_WAITS by the sleep scale. Never Deps.Sleep, which no scale reaches.
+	// its seconds by the sleep scale. Never Deps.Sleep, which no scale reaches.
 	Nap func(seconds float64) error
 }
 
