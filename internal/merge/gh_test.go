@@ -175,7 +175,7 @@ func TestGraphqlPassesGhsErrOn(t *testing.T) {
 }
 
 // The wants are python3's: the Python ci_gate's own values and RUN_ID's group on these URLs (the PR shows the
-// run). merge.sh reads ci_gate's exits by number (MAIN_CI_*, BEHIND_UNLISTED), so once the switch
+// run). merge.sh reads ci_gate's exits by number (MAIN_CI_*), and BaseMoved behind's, so once the switch
 // lands, a value that drifts from the Python ci_gate's misreads a verdict: this goes red.
 func TestConstantsAreCiGatePys(t *testing.T) {
 	for _, c := range []struct {
