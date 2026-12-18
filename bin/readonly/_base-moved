@@ -1,0 +1,1 @@
+writes nothing: it reads the compare of a PR's head with its base and the board's repo, and prints what merge must merge in or why it refuses
