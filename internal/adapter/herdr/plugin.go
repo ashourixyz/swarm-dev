@@ -31,6 +31,13 @@ const pluginPoll = 100 * time.Millisecond
 // before it closes the pipe: a process that left the group (setsid) can hold it open for ever.
 const pluginDrain = time.Second
 
+// pluginReap bounds pluginKillRest: how long a stop goes on KILLing its group once the leader is
+// reaped, for a child a fork made as the first KILL landed.
+const pluginReap = time.Second
+
+// pluginKillPoll is how often pluginKillRest looks whether the group has emptied.
+const pluginKillPoll = 10 * time.Millisecond
+
 // pluginFileHosts are the hosts a file:// URL may name, as curl takes them: none, localhost or
 // 127.0.0.1. Fetch refuses any other, where dropping it would read a local file the URL never named.
 var pluginFileHosts = []string{"", "localhost", "127.0.0.1"}
@@ -159,10 +166,11 @@ func pluginDrained(read <-chan struct{}, r *os.File) {
 }
 
 // pluginStop stops the group pgid leads, whose leader's Wait closes waited, and returns once that
-// Wait has. With no grace it KILLs the group at once, as within does (bin/lib/merge.sh). With one it
-// TERMs the group, waits up to grace for the leader to be reaped and the group to empty, then KILLs
-// what is left, as binary_within does (bin/lib/binary.sh): a process in it that traps TERM, such as
-// a nested binary_within's perl, then stops its own group first.
+// Wait has and the group is empty or pluginReap has passed (pluginKillRest). With no grace it KILLs
+// the group at once, as within does (bin/lib/merge.sh). With one it TERMs the group, waits up to
+// grace for the leader to be reaped and the group to empty, then KILLs what is left, as
+// binary_within does (bin/lib/binary.sh): a process in it that traps TERM, such as a nested
+// binary_within's perl, then stops its own group first.
 func pluginStop(pgid int, grace time.Duration, waited <-chan struct{}) {
 	reaped := false
 	if grace > 0 {
@@ -186,6 +194,22 @@ func pluginStop(pgid int, grace time.Duration, waited <-chan struct{}) {
 	_ = syscall.Kill(-pgid, syscall.SIGKILL) // ESRCH, a group already empty, is the one error and is fine
 	if !reaped {
 		<-waited
+	}
+	pluginKillRest(pgid)
+}
+
+// pluginKillRest KILLs the group pgid leads again until no process is left in it, or pluginReap has
+// passed. On macOS a group KILL that lands while a member forks kills the member but misses the
+// child the fork makes, which then runs on, re-parented to init: a script's `sleep 60 &` outlived
+// the stop that way. Each pass KILLs whatever such a fork left in the group, so the loop ends once a
+// KILL has found every child. A member another user owns, or a zombie init has yet to reap, keeps
+// the group from emptying, and the loop ends at the bound.
+func pluginKillRest(pgid int) {
+	bound, cancel := context.WithTimeout(context.Background(), pluginReap)
+	defer cancel()
+	for !pluginGroupGone(pgid) && bound.Err() == nil {
+		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		clock.Sleep(pluginKillPoll)
 	}
 }
 
