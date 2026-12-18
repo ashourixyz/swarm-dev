@@ -3,10 +3,11 @@
 # bash's origin_repo (bin/lib/merge.sh) runs. The public commands' fixtures (diff_fixtures_dropped.sh's
 # and the merge fixtures, whose merges read the board's repo through it) are the parity proof.
 # fx_origin_repo_body runs the entry alone, for tests/nopy_list.txt: the tree's binary, straight, with
-# the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk. It reads a project
-# whose origin names no repo-names line yet, so the entry asks gh: a stub of the fixture's own, first on
-# PATH, so the call never reaches diff_run.sh's shim and the tree with no entry, which runs nothing,
-# makes the same calls (none). Both trees print ORIGIN_BODY_LINE and exit 0: a tree with
+# the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk. Its project has no
+# .swarm folder, so the entry has no name kept and asks gh, and keeps none (repo_name put writes nothing
+# there either): the tree with no entry, which runs nothing, writes no file either. Its gh is a stub of
+# the fixture's own, first on PATH, so the call never reaches diff_run.sh's shim and both trees make
+# the same calls (none). Both trees print ORIGIN_BODY_LINE and exit 0: a tree with
 # bin/ported/_origin-repo only when the entry printed the name in lower case and exited 0.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
@@ -17,7 +18,7 @@ ORIGIN_BODY_LINE="origin_repo_body: acme/widgets"
 
 fx_origin_repo_body() {
   local p bin
-  mkdir -p "${ROOT}/body/.swarm" "${ROOT}/origin-gh"
+  mkdir -p "${ROOT}/body" "${ROOT}/origin-gh"
   git -C "${ROOT}/body" init -q
   git -C "${ROOT}/body" remote add origin https://github.com/Acme/Widgets.git
   p="$(cd "${ROOT}/body" && pwd -P)"
