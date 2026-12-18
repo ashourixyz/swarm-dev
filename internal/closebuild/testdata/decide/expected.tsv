@@ -1,0 +1,46 @@
+f	bad-slug	1		
+f	no-file	1		
+f	status-done	1		
+f	no-status	1		
+f	review	1		
+f	review-drop	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	review-drop-closed	1		
+f	held	1		
+f	held-drop	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	blocked-drop	1		
+f	kind-lead	1		
+f	kind-verify	1		
+f	kind-docs	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	kind-chore	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	kind-empty	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	no-builder	1		
+f	no-builder-drop	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+f	no-builder-drop-closed	1		
+f	no-builder-drop-none	1		
+f	ready-drop-closed	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"ccc1\",\"number\":2,\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/2\"}]\n	
+f	ready-none	0	[]\n	
+f	ready-open-and-closed	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"ccc3\",\"number\":6,\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/6\"},{\"autoMergeRequest\":{},\"headRefOid\":\"aaa3\",\"number\":7,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/7\"}]\n	
+f	repo-missing	1		swarm: cd-a: no repo at ROOT/repos/ghost, so this close counts no failed build and clears nothing\n
+f	origin-fail	1		error: No such remote 'origin'\nswarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-fail	1		HTTP 502: Bad Gateway (https://api.github.com/graphql)\nswarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-fail-quiet	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-warn	0	[{\"autoMergeRequest\":null,\"headRefOid\":\"aaa1\",\"number\":1,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	warning: a gh warning\n
+f	gh-bad-json	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-empty	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-object	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	gh-empty-object	0	{}\n	
+f	merged	3		
+f	merged-review-drop	3		
+f	auto-open	3		
+f	auto-closed	0	[{\"autoMergeRequest\":{\"enabledAt\":\"2026-12-18T00:00:00Z\",\"mergeMethod\":\"SQUASH\"},\"headRefOid\":\"ccc2\",\"number\":5,\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/5\"}]\n	
+f	merged-then-bad	3		
+f	bad-then-merged	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+f	no-state	1		swarm: cd-a: could not list the PRs on story/cd-a, so this close counts no failed build and clears nothing\n
+i	bad-slug	0	there is no story file ROOT/project/board/stories/Bad_Slug.md\n	
+i	no-file	0	there is no story file ROOT/project/board/stories/cd-none.md\n	
+i	review	0	its story is review, not ready\n	
+i	no-status	0	its story is without a status, not ready\n	
+i	kind-lead	0	its story is kind: lead, which no agent builds\n	
+i	kind-empty	1		
+i	code	1		
+i	docs	1		
