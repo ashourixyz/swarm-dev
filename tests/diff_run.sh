@@ -158,6 +158,13 @@
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
 # (1.234) <seconds> and the load column (0.52, or -) <load>; in .swarm/step-cache, the first line's key
 # (64 hex digits) <key> and the second line's time (Unix nanoseconds) <ns>. A value of another shape is left as it is.
+# The tell queue's (bin/lib/agents.sh's TELL_QUEUE, .swarm/tells): a queued tell's born, the 19 digits
+# that end its file's first line after `<slug> <pane> <from> ` (.sending.<token> and .claimed.<token>
+# too), and a .sent file's line of 19 digits, <born>; its check's .later line `<epoch> <token> <pid>`,
+# 10 digits, <pid>.<digits> and digits (or -, kept), <epoch> <token> <pid>; and in every stream, the
+# token `<pid>.<digits>` after .sending. or .claimed. in a name, or after `_tell-queue-check <name> `
+# in a check's argv, <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
+# line `<epoch>.<digits>` <epoch>.<token>.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
@@ -427,6 +434,13 @@ normalize() {
       if length $ENV{DR_U};
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
     if ($f =~ m{/\.swarm/step-cache$}) { s/^[0-9a-f]{64}$/<key>/ if $. == 1; s/^\d+$/<ns>/ if $. == 2 }
+    s/\.(sending|claimed)\.\d+\.\d+\b/.$1.<token>/g;
+    s/\b(_tell-queue-check \S+ )\d+\.\d+\b/$1<token>/g;
+    if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)(?:\.(?:sending|claimed)\.[^/]+)?$} && $. == 1) { s/^(\S+ \S+ \S+ )\d{19}$/$1<born>/ }
+    if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)\.sent$}) { s/^\d{19}$/<born>/ }
+    if ($f =~ m{/\.swarm/tells/[^/.]+\.later$}) { s/^\d{10} \d+\.\d+ \d+$/<epoch> <token> <pid>/; s/^\d{10} \d+\.\d+ -$/<epoch> <token> -/ }
+    if ($f =~ m{/\.swarm/inbox/[^/]+\.woke$}) { s/^\d{10}$/<epoch>/ }
+    if ($f =~ m{/\.swarm/inbox/[^/]+\.later$}) { s/^\d{10}\.\d+$/<epoch>.<token>/ }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
       $nl = chomp; @c = split /\t/, $_, -1;
       $c[2] = "<seconds>" if @c > 2 && $c[2] =~ /^\d+\.\d{3}$/;

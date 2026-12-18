@@ -540,6 +540,10 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 
 - The lead approves, without asking, every carve-out story the stage-3 re-read gates list (reread-port-*, reread-bash-retired, reread-lead-wait-fixes), and lands each gate. This approves the stories to build. It does not merge their PRs: `merge_protected` still holds a PR touching a protected path for the user's own merge.
 
+2026-12-18, after v0.48.2 shipped ("i give you permission to move the stable release"):
+
+- Stable moved to v0.48.2. The lead ran `swarm.sh stable v0.48.2` (its checks passed), turned the `locked` ruleset off, pushed stable from v0.48.1 (7a8b707) to v0.48.2 (bd4f2b0) as a fast-forward, and turned `locked` back on. `swarm.sh stable --after v0.48.2` passed: stable and prerelease are both on v0.48.2.
+
 ## Open questions
 
 The user answered the design's questions on 2026-12-13. These are for the plan, each with who answers it and when.

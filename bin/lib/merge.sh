@@ -1166,30 +1166,22 @@ base_ci() {
 base_merged() { binary_run _base-merged "$1" "$2"; }
 
 # base_merged_from <slug> <sha> — the head events.tsv records <sha> as made from by merging the base
-# into <slug>'s PR (`base-merged <sha> from <head>`, read without its key=value tail), or nothing.
-base_merged_from() {
-  awk -F'\t' -v t="$1" -v o="base-merged $2 from " "${EVENT_OUTCOME_AWK}"'
-    $2 == "merge" && $3 == t { oc = outcome($5); if (index(oc, o) == 1) h = substr(oc, length(o) + 1) }
-    END { if (h ~ /^[[:alnum:]]+$/) print h }' "${EVENTS_LOG}" 2>/dev/null || true
-}
+# into <slug>'s PR (`base-merged <sha> from <head>`, read without its key=value tail), or nothing. The
+# binary's _base-merged-from (cmd/swarm/base_reads.go, internal/eventreads' BaseMergedFrom).
+base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 
 # base_resolved <sha> — succeed when events.tsv records <sha> as a head merge base_union made, keeping both
 # sides of a conflict in list files (base_union_try's `merge <slug> base-resolved <sha>`, read without its
-# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it.
-base_resolved() {
-  awk -F'\t' -v o="base-resolved $1" "${EVENT_OUTCOME_AWK}"'
-    $2 == "merge" && outcome($5) == o { f = 1; exit }
-    END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
+# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it. The binary's
+# _base-resolved (cmd/swarm/base_reads.go, internal/eventreads' BaseResolved), which exits 2 when it
+# cannot read events.tsv.
+base_resolved() { binary_run _base-resolved "$1"; }
 
 # base_accepted_from <slug> <sha> — the reviewed head review --head took <sha> in place of, as adding
 # to it only git's own clean merges of the base (mark_review's `base-accepted <slug> <sha> from <head>`,
-# read without its key=value tail), or nothing.
-base_accepted_from() {
-  awk -F'\t' -v t="$1" -v o="$2 from " "${EVENT_OUTCOME_AWK}"'
-    $2 == "base-accepted" && $3 == t { oc = outcome($5); if (index(oc, o) == 1) h = substr(oc, length(o) + 1) }
-    END { if (h ~ /^[[:alnum:]]+$/) print h }' "${EVENTS_LOG}" 2>/dev/null || true
-}
+# read without its key=value tail), or nothing. The binary's _base-accepted-from (cmd/swarm/base_reads.go,
+# internal/eventreads' BaseAcceptedFrom).
+base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
 
 # dropped_lines [--story <slug>] <owner/repo> <n> <head> <base> — the base lines PR <n>'s own merge commits
 # dropped, read only: it changes nothing on the board, and main logs nothing for it. --story names the

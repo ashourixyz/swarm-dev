@@ -162,6 +162,11 @@ internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # and cmd/swarm's own tests send its TERM. The Go row's tests are its floor, since a path takes this row and not
 # that one. It comes before the Go module row, which would take it.
 cmd/swarm/wait_pr*.go internal/waitpr/** tests/diff_fixtures_wait_pr_body.sh	tests/wait_pr_test.sh tests/wait_pr_deadline_test.sh tests/wait_pr_cache_test.sh tests/wait_pr_expected_test.sh tests/wait_pr_new_head_test.sh tests/gh_rate_backoff_test.sh tests/gh_graphql_polls_test.sh tests/gh_conditional_test.sh tests/merge_base_update_wait_test.sh tests/merge_ci_budget_test.sh tests/escalate_triggers_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# merge's base reads of events.tsv (internal/eventreads' base.go) and their entries (cmd/swarm/base_reads.go):
+# the tests that run base_merged_from, base_resolved and base_accepted_from through merge, dropped-lines and
+# review_pass, and diff_fixtures_base_reads.sh's fixtures. It comes before the red scan row, whose
+# internal/eventreads/** would take base.go, and before the Go module row.
+cmd/swarm/base_reads*.go internal/eventreads/base*.go internal/eventreads/testdata/base* tests/diff_fixtures_base_reads.sh	tests/merge_base_update_wait_test.sh tests/merge_pull_forward_test.sh tests/merge_base_moved_test.sh tests/dropped_lines_test.sh tests/events_tail_merge_test.sh tests/events_test.sh tests/review_agent_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The ladder's red scan (internal/redscan, its events.tsv reads in internal/eventreads) and its entries
 # (cmd/swarm/red_scan.go): the tests that run it through wait-pr, watch and the ladder, and its nopy bodies.
 # It comes before the Go module row, which would take it.
@@ -733,6 +738,9 @@ internal/dirlock/**	tests/workspace_labels_test.sh tests/doc_check_test.sh tests
 # internal/tells, the tell queue's names, lock, order and state reads in Go, has no caller yet: CI's go-checks job runs
 # its Go tests. The tell tests drive the bash it ports, and port_locks_test.sh holds its take site's row.
 internal/tells/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/flow_tell_refusals_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/notes, tell's note to a conductor and the prompt that wakes it in Go, has no caller yet: CI's go-checks
+# job runs its Go tests. tell_note_test.sh drives the bash it ports, and port_locks_test.sh holds its take sites' rows.
+internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/tellcheck, the queued-tell check in Go, has no caller yet: CI's go-checks job runs its Go tests, and the tell
 # queue tests drive the bash it ports.
 internal/tellcheck/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -773,6 +781,9 @@ internal/initproject/doc.go internal/initproject/board*.go internal/initproject/
 # internal/stable, swarm.sh stable's rules in Go, which the stable entry (cmd/swarm/stable.go) runs: CI's
 # go-checks job runs its Go tests, whose contract test reads scripts/build.sh --list.
 internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/tellqueue, tell_queue to tell_queue_later in Go, has no caller yet: CI's go-checks job runs its Go tests,
+# and the tell tests drive the bash it ports.
+internal/tellqueue/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/swarms, swarm.sh swarms' rules in Go, which the swarms entry runs: CI's go-checks job runs its Go
 # test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
 # through it. The floor is the tests that read every Go file by a glob.
