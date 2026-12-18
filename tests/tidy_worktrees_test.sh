@@ -2,8 +2,8 @@
 # tidy_worktrees_test.sh — swarm.sh tidy lists, and tidy --yes removes, only the worktrees under
 # <repo>-wt/ that hold nothing to lose: a story gone from the board, clean, with its HEAD on origin
 # (origin/<its branch>, or origin/main). It keeps, saying why, a worktree with an unpushed commit, one
-# whose story is on the board, one with an uncommitted file, a board-pr worktree whose PR is open, one
-# a herdr pane is in and a locked one, and never lists the main checkout. origin is a local bare repo;
+# whose story is on the board, one with an uncommitted file, a board-pr worktree whose PR is open, a
+# fresh board-pr worktree never pushed (its PR not opened yet), one a herdr pane is in and a locked one, and never lists the main checkout. origin is a local bare repo;
 # herdr and gh are stubs on PATH: herdr answers from ${ROOT}/panes.json, and gh's `pr list` prints the
 # open PRs' heads in ${ROOT}/open-heads, or fails while ${ROOT}/gh.fail exists.
 set -euo pipefail
@@ -70,6 +70,10 @@ wt gone-pane story/gone-pane push; mkdir "${WTD}/gone-pane/sub"
 wt gone-locked story/gone-locked push; git -C "${P}" worktree lock "${WTD}/gone-locked"
 # No commit of its own and never pushed: its HEAD is origin/main's, so main contains it.
 git -C "${P}" worktree add -q -b story/gone-main "${WTD}/gone-main" origin/main
+# As board-pr start leaves one: on board/<name> at origin/main, before the first commit and push.
+git -C "${P}" worktree add -q -b board/new "${WTD}/_board-new" origin/main
+# A board PR pushed and merged: its commit is on origin/main, and origin/board/merged stays behind.
+wt _board-merged board/merged push; git -C "${WTD}/_board-merged" push -q origin HEAD:main
 echo board/open > "${ROOT}/open-heads"
 printf '{"result":{"panes":[{"pane_id":"w:0","cwd":"%s"},{"pane_id":"w:7","cwd":"%s/gone-pane/sub"}]}}\n' "${P}" "${WTD}" > "${ROOT}/panes.json"
 
@@ -85,11 +89,11 @@ marked() { awk -v k="$1" '$1 == k { print $2 }' "${ROOT}/out" | LC_ALL=C sort | 
 # why <name> — the reason tidy's last run gave for keeping <name>.
 why() { awk -v n="$1" '$1 == "keep" && $2 == n { sub(/^ *keep +[^ ]+ +/, ""); print; exit }' "${ROOT}/out"; }
 there() { local d out=""; for d in "$@"; do if [[ -d "${WTD}/${d}" ]]; then out+="${d} "; fi; done; echo "${out% }"; }
-ALL=(_board-open gone-dirty gone-locked gone-main gone-pane gone-pushed gone-unpushed onboard)
+ALL=(_board-merged _board-new _board-open gone-dirty gone-locked gone-main gone-pane gone-pushed gone-unpushed onboard)
 
 tidy
 is "tidy lists only the gone, clean, pushed worktrees for removal (on origin/<branch>, and on origin/main)" \
-  "gone-main gone-pushed" "$(marked remove)"
+  "_board-merged gone-main gone-pushed" "$(marked remove)"
 is "tidy alone removes nothing" "${ALL[*]}" "$(there "${ALL[@]}")"
 is "a story gone from the board with an unpushed commit is kept, as not on origin" \
   "it has commits not on origin (its HEAD $(git -C "${WTD}/gone-unpushed" rev-parse --short=7 HEAD) is on neither origin/story/gone-unpushed nor origin/main)" \
@@ -97,15 +101,16 @@ is "a story gone from the board with an unpushed commit is kept, as not on origi
 is "a story still on the board is kept, and says so" "its story is on the board" "$(why onboard)"
 is "a worktree with an uncommitted file is kept, as having uncommitted work" "it has uncommitted work" "$(why gone-dirty)"
 is "a _board- worktree whose board PR is open is kept" "its branch board/open has an open PR" "$(why _board-open)"
+is "a fresh _board- worktree whose branch origin has no ref for is kept" "its board PR is not opened yet" "$(why _board-new)"
 is "a worktree a herdr pane is in (in a folder under it) is kept" "pane w:7 is open in it" "$(why gone-pane)"
 is "a locked worktree is kept" "it is locked (git worktree unlock it first)" "$(why gone-locked)"
 is "the main checkout is never listed, to remove or to keep" "" \
   "$(awk '($1 == "remove" || $1 == "keep") && $2 == "proj"' "${ROOT}/out")"
 
 tidy --yes
-is "tidy --yes removes only the two it listed" "_board-open gone-dirty gone-locked gone-pane gone-unpushed onboard" "$(there "${ALL[@]}")"
+is "tidy --yes removes only the three it listed" "_board-new _board-open gone-dirty gone-locked gone-pane gone-unpushed onboard" "$(there "${ALL[@]}")"
 is "tidy --yes says how many it removed and the space it freed" yes \
-  "$(grep -qE '^removed 2 of 2 worktrees, freed [0-9]+ (KB|MB|GB)$' "${ROOT}/out" && echo yes || echo no)"
+  "$(grep -qE '^removed 3 of 3 worktrees, freed [0-9]+ (KB|MB|GB)$' "${ROOT}/out" && echo yes || echo no)"
 is "tidy --yes leaves the removed worktrees' local branches" "yes yes" \
   "$(for b in gone-pushed gone-main; do git -C "${P}" show-ref -q --verify "refs/heads/story/${b}" && echo yes || echo no; done | paste -sd' ' -)"
 is "tidy --yes leaves git no record of the removed ones" "" \

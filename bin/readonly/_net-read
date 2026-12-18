@@ -1,0 +1,1 @@
+writes nothing but the workflow-file cache its ci_gate form's reads keep, as _ci-gate's do; it reads gh and prints what the last try gave

@@ -54,6 +54,9 @@
 #             compared (such as "herdr agent list"); a tree's run that makes one of them in no line is
 #             red (MISSING), so a command that exits early in both trees cannot pass by making no call
 #             in either. A fixture that rightly makes no call names none.
+#   FX_STEPS  one: every background call goes in one step, labelled [background calls (FX_STEPS=one)], in
+#             the order the calls were made, whatever process made each; for a fixture whose one background
+#             process's calls the placement below gives one label or another by timing (fx_tell_delivered)
 #
 # The command runs under env -i with only PATH, HOME, LANG, LC_ALL, TERM, USER, LOGNAME,
 # SWARM_SLEEP_SCALE and SWARM_FORBID_PROJECT passed on (the ones set), SWARMDEV_BIN too when it is set
@@ -586,11 +589,11 @@ build() {
   # shellcheck disable=SC2034 # the fixture reads ROOT and TREE
   ROOT="$2" TREE="$3"
   FX_CMD=(); FX_ENV=(); FX_STDIN=/dev/null; FX_CWD="$2"; FX_GH=""; FX_HERDR=""
-  FX_CALLS=()
+  FX_CALLS=(); FX_STEPS=""
   cd "$2"
   "fx_$1"
   [[ ${#FX_CMD[@]} -gt 0 ]] || { echo "fx_$1 set no FX_CMD" >&2; return 1; }
-  declare -p FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS > "$4"
+  declare -p FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS > "$4"
 }
 
 # watch_group <pid> <meta> — count <pid>'s group every 0.2 s while it has a member: past MAX_PROCS,
@@ -625,11 +628,13 @@ watch_group() {
 # command, that is none of these; with none, or with only its leaf below a process on the foreground
 # path that is not the command, it is a foreground call. A chain the shim cut short, as a process
 # above it had exited, goes on through each top's parent as first seen (in <meta>/procs or
-# <meta>/starts), so a worker whose launcher exits keeps the launcher's step.
+# <meta>/starts), so a worker whose launcher exits keeps the launcher's step. With [one] (FX_STEPS), every
+# background call goes in one step, ONE_STEP.
+ONE_STEP="background calls (FX_STEPS=one)"
 place_calls() {
   # shellcheck disable=SC2016 # perl's own variables
-  DR_TOP="$2" perl -e '
-    my $m = shift; my $g = $ENV{DR_TOP};
+  DR_TOP="$2" DR_ONE="${3:+${ONE_STEP}}" perl -e '
+    my $m = shift; my $g = $ENV{DR_TOP}; my $one = $ENV{DR_ONE} // "";
     require "$m/waited.pl";
     my (%argv, %first_up, @calls, %fg_proc, %bg_start, %step, %waited_first, %probe_waited, @order);
     if (open(my $f, "<", "$m/procs")) { while (<$f>) { chomp; my ($p, $u, $a) = split /\t/, $_, 3; $argv{$p} //= $a // ""; $first_up{$p} //= $u if ($u // 0) > 1 } }
@@ -714,6 +719,7 @@ place_calls() {
         next;
       }
       if ($path ne "bg") { print $un "$call\tthe shim could not read its chain of pids\n"; next }
+      ($root, $argv{$one}) = ($one, $one) if length $one;
       push @order, $root unless $step{$root};
       push @{$step{$root}}, $call;
     }
@@ -869,7 +875,7 @@ holders() {
 # outlived the bound, watch_group killed the group or a call could not be placed.
 # A named call it did not make returns 3 too.
 run_one() {
-  local fx="$1" side="$2" n="$3" tag="$2" UUIDS tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS
+  local fx="$1" side="$2" n="$3" tag="$2" UUIDS tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS
   if [[ "${side}" == a ]]; then tree="${TREE_A}" tree_l="${TREE_A_L}"; else tree="${TREE_B}" tree_l="${TREE_B_L}"; fi
   [[ "${n}" -eq 1 ]] || tag="${side} run ${n}"
   dir="${WORK}/${fx}.${side}.${n}"; root="${dir}/root"; meta="${dir}/meta"
@@ -883,6 +889,7 @@ run_one() {
   fi
   # shellcheck source=/dev/null # build's declare -p
   source "${meta}/vars"
+  [[ -z "${FX_STEPS}" || "${FX_STEPS}" == one ]] || { echo "BUILD-FAIL ${fx} (${tag}): FX_STEPS is one or empty, not ${FX_STEPS}"; return 2; }
   mkdir -p "${root}/tmp"
   : > "${meta}/calls"; : > "${meta}/procs"; : > "${meta}/starts"
   bash_env "${meta}"
@@ -953,7 +960,7 @@ run_one() {
   echo "${rc}" > "${meta}/exit"
   snapshot "${root}" > "${meta}/after"
   v="$(version_of "${tree}")"
-  place_calls "${meta}" "${pid}"
+  place_calls "${meta}" "${pid}" "${FX_STEPS}"
   for s in stdout stderr exit; do normalize "${tree}" "${tree_l}" "${dir}" "${v}" "${s}" < "${meta}/${s}" > "${dir}/out/${s}"; done
   normalize "${tree}" "${tree_l}" "${dir}" "${v}" calls:fg < "${meta}/fg" > "${dir}/out/calls:fg"
   normalize "${tree}" "${tree_l}" "${dir}" "${v}" calls:steps < "${meta}/steps" > "${meta}/steps.normal"

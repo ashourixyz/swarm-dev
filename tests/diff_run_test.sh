@@ -11,7 +11,8 @@
 # one-byte change on its line is red. (4) An unanswered gh call fails with the shim's own line while a
 # real gh sits on PATH, the caller's or a fixture's own, and a stub's answer reaches the command.
 # (5) A gh call a backgrounded child makes after the command exits is compared, in its step, and a process alive
-# past --bound is red by its argv. (6) A copy's swarm.sh that forks past --max-procs is killed and
+# past --bound is red by its argv, and with FX_STEPS=one two processes' calls are one stream.
+# (6) A copy's swarm.sh that forks past --max-procs is killed and
 # named, and none of its processes is left; a stub's own gh call is refused, so none loops back
 # through the shim; a command past --timeout is killed and named; and a tree with no plugin.json
 # still compares.
@@ -170,6 +171,7 @@ cat > "${A}/tests/diff_fixtures_probe.sh" <<'FX'
 fx_probe_gh() { FX_CMD=(gh api user); }
 fx_probe_stub() { printf '#!/bin/sh\necho "answered: $*"\n' > "${ROOT}/gh-stub"; chmod +x "${ROOT}/gh-stub"; FX_GH="${ROOT}/gh-stub"; FX_CMD=(gh api user); }
 fx_probe_late() { FX_CMD=(bash "${TREE}/late.sh"); }
+fx_probe_one() { FX_STEPS=one; FX_CMD=(bash "${TREE}/late.sh"); }
 fx_probe_args() { FX_CMD=(bash "${TREE}/args.sh"); }
 fx_probe_write() { FX_CMD=(bash "${TREE}/write.sh"); }
 fx_probe_path() { FX_CMD=(bash "${TREE}/path.sh"); }
@@ -213,6 +215,14 @@ for t in "${A}" "${B}"; do
   if [[ -s "${t}/stuck.pid" ]] && ! ps -p "$(cat "${t}/stuck.pid")" > /dev/null; then ok "the stuck process was killed (${t##*/})"
   else echo "FAIL the stuck process was killed (${t##*/}): pid $(cat "${t}/stuck.pid" 2>/dev/null) still runs, or none was written"; fails=$((fails + 1)); fi
 done
+
+# With FX_STEPS=one, a's subshell and b's bash -c, two steps of their own labels, make the same calls in one
+# stream; a call more on b's side is red on that stream.
+late "${A}" one; printf 'bash -c "sleep 1; gh api one" > /dev/null 2>&1 &\nexit 0\n' > "${B}/late.sh"
+if run 0 "${A}" "${B}" probe_one > "${ROOT}/why"; then ok "FX_STEPS=one compares background calls whatever process made them"
+else bad "FX_STEPS=one compares background calls whatever process made them" "$(cat "${ROOT}/why")"; fi
+printf 'bash -c "sleep 1; gh api one; gh api two" > /dev/null 2>&1 &\nexit 0\n' > "${B}/late.sh"
+expect "a call more in FX_STEPS=one's stream" probe_one "probe_one calls:[background calls (FX_STEPS=one)] gh api one;"
 
 # Two calls whose arguments differ only in where one splits log two different lines.
 printf 'gh api x -f "title=a b"\n' > "${A}/args.sh"; printf 'gh api x -f title=a b\n' > "${B}/args.sh"
