@@ -155,7 +155,7 @@ bash tests/diff_run.sh --stage <n> --moved <tag-tree> <new-tree>
 ```
 
 An entry whose PR merged before the tag is a change the tag's output already has.
-So the run skips each entry whose `scripts/allow/stage-<n>/<slug>.md` the tag's checkout also holds.
+So the run skips each entry the tag holds: its checkout has the file `scripts/allow/stage-<n>/<slug>.md`, or its history has the entry's PR, a commit whose subject ends `(#<pr>)`.
 A skipped entry is neither applied nor counted.
 The run's summary names the skipped entries on one line, `skipped (in tree a): <slug> <slug> ...`, or says none were.
 `--only` applies its one entry whatever tree a holds.
