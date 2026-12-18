@@ -1,9 +1,10 @@
 package main
 
-// pr_fetch.go is the _pr-fetch, _remerge-git and _refs-drop entries: bash's pr_fetch, remerge_git and
-// dropped_refs_drop (bin/lib/merge.sh) each run one in a single binary_run line, so internal/merge's
-// PRFetch, RemergeGit and DropRefs are the one copy of their rules for dropped_lines, base_union and
-// base_merges_only.
+// pr_fetch.go is the _pr-fetch, _remerge-git and _refs-drop entries, which bash's pr_fetch, remerge_git
+// and dropped_refs_drop (bin/lib/merge.sh) ran, each in a single binary_run line, until their last caller
+// moved to Go: the dropped-lines command, base_union's and base_merges_only's Go run internal/merge's
+// PRFetch, RemergeGit and DropRefs in-process, the one copy of their rules. Nothing in bash runs the
+// entries now; their tests and diff_fixtures_pr_fetch.sh still pin what each prints.
 
 import (
 	"context"
@@ -96,7 +97,7 @@ func prFetchEntry(c *call, repo func(context.Context) iface.Repo, host iface.Cod
 	})
 }
 
-// prFetchRemerge is the _remerge-git entry, `<min>`, which bash's remerge_git runs: it prints git's
+// prFetchRemerge is the _remerge-git entry, `<min>`, which bash's remerge_git ran: it prints git's
 // version (merge.RemergeGit: cut at its first space, or `of unknown version` when git fails) and exits 0
 // when it is <min> or newer, else 1. <min> has no default here: bash's DROPPED_GIT_MIN is its one copy, and
 // _base-union reads merge.UnionGitMin in-process. A wrong number of arguments exits 1 with one line on stderr.
@@ -111,7 +112,7 @@ func prFetchRemerge(c *call, repo iface.Repo) int {
 	return 0
 }
 
-// prFetchRefsDrop is the _refs-drop entry, `<dir> <ref>`, which bash's dropped_refs_drop runs: it deletes
+// prFetchRefsDrop is the _refs-drop entry, `<dir> <ref>`, which bash's dropped_refs_drop ran: it deletes
 // <ref>'s /head and /base in <dir> (merge.DropRefs), and exits 0 whether or not they were there. An empty
 // <dir> (git -C "" would read the cwd's repo), a <ref> outside merge.PRFetchRefs or a wrong number of
 // arguments exits 1 with one line on stderr, deleting nothing.

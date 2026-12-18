@@ -100,7 +100,7 @@ func (droppedBadPath) RunSigner(iface.SignerCall) (iface.SignerResult, error) { 
 func (droppedBadPath) LookPath(string) (string, error)                        { panic(doubleRanSigner) }
 func (droppedBadPath) Probe(iface.Probe, time.Duration) (bool, error)         { panic(doubleRanSigner) }
 
-// If the entry stops recovering a panic, Go exits 2 with a stack trace, which dropped_lines would read
+// If the entry stops recovering a panic, Go exits 2 with a stack trace, which DroppedCmd would read
 // as the check's stop. If it exits other than 1, prints on stdout, or leaves a line break in the
 // panic's text, the stderr line differs. Each goes red.
 func TestDroppedLinesPanic(t *testing.T) {

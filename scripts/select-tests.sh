@@ -250,7 +250,7 @@ mc_merges() {
 
 # mc_dropped <merge>... — run the binary's dropped-lines check (swarm.sh _dropped-lines, the one
 # swarm.sh merge holds a PR on) over the given merges, against origin/main, with the branch's own
-# story file as --own on a story/<slug> branch, as dropped_lines in bin/lib/merge.sh passes it. Print
+# story file as --own on a story/<slug> branch, as the dropped-lines command passes it. Print
 # each line it gives and fail when it names a dropped line (exit 1), cannot check (exit 2) or fails.
 mc_dropped() {
   local own=() branch board out rc=0

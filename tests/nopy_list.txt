@@ -209,3 +209,4 @@ base_moved_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
 base_union_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
+dropped_body python3 awk sed perl curl
