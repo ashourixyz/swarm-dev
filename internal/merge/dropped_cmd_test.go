@@ -405,7 +405,7 @@ func TestDroppedCmdStackedFails(t *testing.T) {
 	}
 }
 
-// A commit list that fails on the network is read again after NET_WAITS' nap: once, and then it lists
+// A commit list that fails on the network is read again after NetRead's scaled nap: once, and then it lists
 // the head; or every try, which stops saying so.
 func TestDroppedCmdListRetried(t *testing.T) {
 	r := droppedCmdFresh(t)
