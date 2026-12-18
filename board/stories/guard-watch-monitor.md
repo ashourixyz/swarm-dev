@@ -2,6 +2,7 @@
 kind: code
 status: later
 fix: true
+loop: true
 depends_on: []
 touches: [hooks/hooks.json:PreToolUse matcher, hooks/merge-guard.sh:gh pr checks loop rule, tests/merge_guard_test.sh:checks watch cases]
 estimate_lines: 40

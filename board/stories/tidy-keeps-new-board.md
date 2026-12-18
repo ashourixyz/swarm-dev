@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+loop: true
 depends_on: []
 touches: [bin/lib/lifecycle.sh:tidy_worktrees, tests/tidy_worktrees_test.sh:new board worktree case]
 estimate_lines: 30

@@ -2,6 +2,7 @@
 kind: code
 status: later
 fix: true
+loop: true
 depends_on: []
 touches: [bin/lib/merge.sh:red_base, tests/merge_test.sh:red base not-required case, docs/reference-merging.md:red base item]
 estimate_lines: 40
