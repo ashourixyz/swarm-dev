@@ -30,7 +30,7 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
-**Re-read (2026-12-18):** the stories were re-read against main at 158a6edc (reread-port-close). 2 kept (close-frame-fields, close-idle-switch), 0 dropped, 28 re-scoped. Every bin/lib line the plan cited at 64e19a7d has moved, by 100 to 1,700 lines. Most bodies are unchanged, and the re-scoped stories carry their new lines. Bash that changed or landed since the plan, each now in its story:
+**Re-read (2026-12-18):** the stories were re-read against main at 158a6edc (reread-port-close). 2 kept (close-frame-fields, close-idle-switch), 0 dropped, 28 re-scoped. Every bin/lib line the plan cited at 64e19a7d has moved, by up to 1,700 lines. Most bodies are unchanged, and the re-scoped stories carry their new lines. Bash that changed or landed since the plan, each now in its story:
 - close_agent's lead hold (under_lead_hold, `_hold --why`): close-agent-go, close-fixtures.
 - conductor_busy's and close_idle_wait's between-turns read (`_bg-running --between`): close-keep-go, close-idle-go, close-idle-wire, close-fixtures, close-idle-fixtures.
 - close_pane through `_pane-gone` (#1656) and close_cut's `_close-cut` (#1650), which put internal/closepanes and internal/closeagent on main, so neither story adds a doc.go: close-panes-go, close-agent-go, close-agent-wire, close-fixtures, close-switch.
