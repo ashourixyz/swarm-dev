@@ -9,6 +9,7 @@ kind: fix
 Each read is one more `gh api graphql` call of the threads query, with its line in `gh.log`, `.swarm/gh-calls.tsv` and the foreground's calls.
 No fixture's thread read finds an open thread, so nothing else changes.
 The dropped fixtures added later (tests/diff_fixtures_dropped.sh) make the same read, in merge before gh pr merge and in review --head once the head is taken.
+The merge_base_* fixtures (tests/diff_fixtures_merge_base.sh, added after this story merged) make the same one read, so the tag run against a tag before this story covers it here.
 
 ## ci_gate_review_head file:<root>/gh.log
 
@@ -40,6 +41,292 @@ The dropped fixtures added later (tests/diff_fixtures_dropped.sh) make the same 
 ```
 
 ## dropped_merge_own_story calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_board_other file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/other/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=other -F number=7
+```
+
+## merge_base_board_other file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_board_other calls:fg
+
+```diff
+ gh pr view https://github.com/o/other/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=other -F number=7
+```
+
+## merge_base_board_own file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_board_own file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_board_own calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_compare_fails file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_compare_fails file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_compare_fails calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_head_moved file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_head_moved file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_head_moved calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_landed_admin file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_landed_admin file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_landed_admin calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_nudged file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_nudged file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_nudged calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_pulled file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_pulled file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_pulled calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_red file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_red file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_red calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_rounds file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_rounds file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_rounds calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_second_round file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_second_round file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_second_round calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_tell_fails file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_tell_fails file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_tell_fails calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_unchecked file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_unchecked file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_unchecked calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## merge_base_update_fails file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_base_update_fails file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_base_update_fails calls:fg
 
 ```diff
  gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid

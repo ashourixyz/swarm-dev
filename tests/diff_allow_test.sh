@@ -16,7 +16,9 @@
 # a gh call, and status's own run with an extra gh call that swarm.sh's gh-shim logs. (7) A --stage
 # run skips an entry whose file tree a holds too: of two entries, tree a holding one, the other
 # applies, the held one is neither applied nor red, and the summary's skipped (in tree a): line names
-# it; with tree a holding neither, both apply. (8) compare --stage --moved, on out/ dirs it writes: a
+# it; with tree a holding neither, both apply. With tree a a git checkout, an entry whose PR's commit
+# it has, but not its file, is skipped and named; a revert's subject and a body line that name a PR
+# hold nothing, and neither does the history of a checkout tree a only sits in. (8) compare --stage --moved, on out/ dirs it writes: a
 # step's three read calls moved unbroken onto b's calls:fg pass with a moved: line, and two steps of
 # one label (#2) pass with two; without --moved the same move is red. Each of these is red: the run
 # split, reordered, or moved with a foreground call reordered, an extra or a dropped call, or a changed
@@ -220,6 +222,22 @@ expect "with tree a holding neither entry, both apply" 0 "allow e1 (#1, stage, s
 if grep -qF "allow e2 (#2, stage, stage-1): 1 of 1 hunks applied" "${ROOT}/out" && grep -qxF "skipped (in tree a): none, as tree a holds no entry these stages have" "${ROOT}/out"; then
   ok "e2 applies too, and the summary says tree a held none"
 else bad "e2 applies too, and the summary says tree a held none" "no e2 allow line, or no 'skipped (in tree a): none' line"; fi
+# ROOT's history names both PRs, but tree a is no checkout of its own.
+GIT_T=(git -c user.name=t -c user.email=t@t -c commit.gpgsign=false)
+"${GIT_T[@]}" -C "${ROOT}" init -q
+"${GIT_T[@]}" -C "${ROOT}" commit -q --allow-empty -m 'Change one (#1)'
+"${GIT_T[@]}" -C "${ROOT}" commit -q --allow-empty -m 'Change two (#2)'
+expect "the history of a checkout tree a sits in holds nothing" 0 "skipped (in tree a): none" --stage 1 "${A}" "${B}" probe
+rm -rf "${ROOT}/.git"
+# Tree a has PR 1's commit and no entry file; PR 2 is named only by a revert's subject and a body line.
+probe "printf 'ONE\\ntwo\\n'" "printf 'ONE\\nTWO\\n'"
+"${GIT_T[@]}" -C "${A}" init -q
+"${GIT_T[@]}" -C "${A}" commit -q --allow-empty -m 'Change one (#1)'
+"${GIT_T[@]}" -C "${A}" commit -q --allow-empty -m 'Revert "Change two (#2)" (#9)' -m 'It undoes the change (#2)'
+expect "a stage run skips the entry whose PR tree a has without its file" 0 "skipped (in tree a): e1" --stage 1 "${A}" "${B}" probe
+if grep -qF "allow e2 (#2, stage, stage-1): 1 of 1 hunks applied" "${ROOT}/out"; then ok "a revert's subject does not hold its PR"
+else bad "a revert's subject does not hold its PR" "no e2 allow line"; fi
+rm -rf "${A}/.git"
 clear_allow
 
 # (8) compare --stage --moved, on out/ dirs written here for one fixture, mv: W/mv.a/out and W/mv.b/out.
