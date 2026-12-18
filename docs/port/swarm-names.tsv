@@ -50,7 +50,7 @@ SWARM_GH_VIA	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh cmd/swarm/bri
 SWARM_GOAL	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_HANDOVER_WAIT	setting	cmd/swarm/handover.go
 SWARM_HEAD	handoff	bin/lib/lifecycle.sh
-SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/initproject/testdata/board/record.sh internal/next/testdata/idle/record.sh internal/nextpane/lead_agents.go internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh
+SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/initproject/testdata/board/record.sh internal/next/testdata/idle/record.sh internal/nextpane/lead_agents.go internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh internal/tellcheck/check.go
 SWARM_INIT_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LABEL	handoff	bin/swarm.sh
 SWARM_LADDER	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_review_loops.go
@@ -120,7 +120,7 @@ SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.js
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh
 SWARM_STUCK_MINUTES	setting	cmd/swarm/lead_stuck.go
 SWARM_TABS	handoff	cmd/swarm/panes_env.go
-SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh internal/tell/tell.go
+SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh internal/tell/tell.go internal/tellcheck/check.go
 SWARM_TIP	handoff	bin/lib/lifecycle.sh
 SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
 SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
