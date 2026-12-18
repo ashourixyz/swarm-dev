@@ -10,6 +10,7 @@ Each gh call ran on the left of a pipe, which the run places as a background ste
 Now base_ci runs the binary's _base-ci entry, which runs wait-pr's loop in process, in a subshell it waits on at once, and base_pr_now runs _base-pr-now in a command substitution.
 They make the same calls, with the same arguments and in the same order, on the foreground path.
 So each fixture's wait calls and its PR read after the wait move from their own steps to calls:fg, after the calls before them.
+The fixtures are diff_fixtures_merge_base.sh's that wait on a new head, merge_elsewhere, and diff_fixtures_merge_union.sh's merge_union_resolved and merge_union_pull_first.
 stdout, stderr, exit and files are the same.
 
 ## merge_base_board_other calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/other/pull/7] gh api graphql -f o=o -f r=other -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
@@ -443,5 +444,111 @@ stdout, stderr, exit and files are the same.
 +gh api graphql -f o=o -f r=r -F n=7 -f h=4bcf0e0d0fd173b23ed0c6adb9f8095851a749af -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
 +gh api --paginate repos/o/r/commits/4bcf0e0d0fd173b23ed0c6adb9f8095851a749af/check-runs\?per_page=100 -i
 +gh api --paginate repos/o/r/commits/4bcf0e0d0fd173b23ed0c6adb9f8095851a749af/status\?per_page=100 -i
++gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_elsewhere calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+
+```diff
+-gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
+-gh api graphql -f o=o -f r=r -F n=7 -f h=3333333333333333333333333333333333333333 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs\?per_page=100 -i
+-gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status\?per_page=100 -i
+-gh api repos/o/r/commits/refs/pull/7/merge -i
+-gh api repos/o/r/contents/.github/workflows\?ref=3333333333333333333333333333333333333333 -i
+-gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml\?ref=3333333333333333333333333333333333333333 -i
+-gh api --paginate repos/o/r/actions/workflows\?per_page=100 -i
+-gh api repos/o/r/compare/main...3333333333333333333333333333333333333333 -i
+```
+
+## merge_elsewhere calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json state\,headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_elsewhere calls:fg
+
+```diff
+ gh api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...1111111111111111111111111111111111111111
++gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
++gh api graphql -f o=o -f r=r -F n=7 -f h=3333333333333333333333333333333333333333 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/check-runs\?per_page=100 -i
++gh api --paginate repos/o/r/commits/3333333333333333333333333333333333333333/status\?per_page=100 -i
++gh api repos/o/r/commits/refs/pull/7/merge -i
++gh api repos/o/r/contents/.github/workflows\?ref=3333333333333333333333333333333333333333 -i
++gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml\?ref=3333333333333333333333333333333333333333 -i
++gh api --paginate repos/o/r/actions/workflows\?per_page=100 -i
++gh api repos/o/r/compare/main...3333333333333333333333333333333333333333 -i
++gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_union_pull_first calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+
+```diff
+-gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
+-gh api graphql -f o=o -f r=r -F n=7 -f h=134852b0d3d60f8a1ae2ed700b3f155add7748ce -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh api --paginate repos/o/r/commits/134852b0d3d60f8a1ae2ed700b3f155add7748ce/check-runs\?per_page=100 -i
+-gh api --paginate repos/o/r/commits/134852b0d3d60f8a1ae2ed700b3f155add7748ce/status\?per_page=100 -i
+-gh api repos/o/r/commits/refs/pull/7/merge -i
+-gh api repos/o/r/contents/.github/workflows\?ref=134852b0d3d60f8a1ae2ed700b3f155add7748ce -i
+```
+
+## merge_union_pull_first calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json state\,headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_union_pull_first calls:fg
+
+```diff
+ gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
++gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
++gh api graphql -f o=o -f r=r -F n=7 -f h=134852b0d3d60f8a1ae2ed700b3f155add7748ce -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh api --paginate repos/o/r/commits/134852b0d3d60f8a1ae2ed700b3f155add7748ce/check-runs\?per_page=100 -i
++gh api --paginate repos/o/r/commits/134852b0d3d60f8a1ae2ed700b3f155add7748ce/status\?per_page=100 -i
++gh api repos/o/r/commits/refs/pull/7/merge -i
++gh api repos/o/r/contents/.github/workflows\?ref=134852b0d3d60f8a1ae2ed700b3f155add7748ce -i
++gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_union_resolved calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+
+```diff
+-gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
+-gh api graphql -f o=o -f r=r -F n=7 -f h=f001e7539c3b18530ede9104230d8ac7ac50bc1c -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
+-gh api --paginate repos/o/r/commits/f001e7539c3b18530ede9104230d8ac7ac50bc1c/check-runs\?per_page=100 -i
+-gh api --paginate repos/o/r/commits/f001e7539c3b18530ede9104230d8ac7ac50bc1c/status\?per_page=100 -i
+-gh api repos/o/r/commits/refs/pull/7/merge -i
+-gh api repos/o/r/contents/.github/workflows\?ref=f001e7539c3b18530ede9104230d8ac7ac50bc1c -i
+```
+
+## merge_union_resolved calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json state\,headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json state\,headRefOid
+```
+
+## merge_union_resolved calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=a80ceae5c43c69d5a05113b4da391a5281e936dd repos/o/r/pulls/7/update-branch
++gh api graphql -f o=o -f r=r -F n=7 -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ commits\(last:\ 1\)\ \{\ nodes\ \{\ commit\ \{\ ...C\ \}\ \}\ \}\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh pr view 7 --repo o/r --json headRefOid\,mergeable\,baseRefName\,state\,changedFiles\,headRefName -q \[.headRefOid\,\ .mergeable\,\ .baseRefName\,\ .state\,\ \(.changedFiles\ \|\ tostring\)\,\ .headRefName\]\ \|\ join\(\"\ \"\)
++gh api graphql -f o=o -f r=r -F n=7 -f h=f001e7539c3b18530ede9104230d8ac7ac50bc1c -f query=query\(\$o:\ String\!\,\ \$r:\ String\!\,\ \$n:\ Int\!\,\ \$h:\ GitObjectID\!\)\ \{\ rateLimit\ \{\ remaining\ limit\ resetAt\ \}\ repository\(owner:\ \$o\,\ name:\ \$r\)\ \{\ pullRequest\(number:\ \$n\)\ \{\ headRefOid\ mergeable\ baseRefName\ state\ changedFiles\ headRefName\ \}\ object\(oid:\ \$h\)\ \{\ ...C\ \}\ \}\ \}\ fragment\ C\ on\ Commit\ \{\ oid\ statusCheckRollup\ \{\ contexts\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ __typename\ ...\ on\ CheckRun\ \{\ databaseId\ name\ status\ conclusion\ permalink\ \}\ ...\ on\ StatusContext\ \{\ context\ state\ targetUrl\ \}\ \}\ \}\ \}\ checkSuites\(first:\ 100\)\ \{\ totalCount\ nodes\ \{\ status\ conclusion\ workflowRun\ \{\ databaseId\ event\ url\ file\ \{\ path\ \}\ \}\ \}\ \}\ \}
++gh api --paginate repos/o/r/commits/f001e7539c3b18530ede9104230d8ac7ac50bc1c/check-runs\?per_page=100 -i
++gh api --paginate repos/o/r/commits/f001e7539c3b18530ede9104230d8ac7ac50bc1c/status\?per_page=100 -i
++gh api repos/o/r/commits/refs/pull/7/merge -i
++gh api repos/o/r/contents/.github/workflows\?ref=f001e7539c3b18530ede9104230d8ac7ac50bc1c -i
+```
+
+```diff
+ gh repo view <root>/origin.git --json nameWithOwner
 +gh pr view 7 --repo o/r --json state\,headRefOid
 ```

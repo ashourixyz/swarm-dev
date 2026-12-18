@@ -68,7 +68,8 @@ func baseCIEntry(c *call, getenv func(string) string, catch statusCatch, exit fu
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	a := c.args
-	w := merge.BaseCIWait{Repo: a[0], N: a[1], Old: a[2], New: a[3], Base: a[4]}
+	w := merge.BaseCIWait{Repo: a[0], N: a[1], Old: a[2], New: a[3],
+		Base: a[4]} // outcome-scan: ok _base-ci's own <base> argument, read from no file
 	if a[7] == "" {
 		_, _ = fmt.Fprintln(c.stdout, merge.BaseCIUnkept(w))
 		return 1
@@ -147,7 +148,8 @@ func baseCIPRNowEntry(c *call, host iface.CodeHost) int {
 	if !ok {
 		wait = 0 // the deadline has passed: within starts no gh
 	}
-	call := merge.BasePRNowCall{Repo: a[0], N: a[1], Head: a[2], Base: a[3], URL: a[4], Wait: wait}
+	call := merge.BasePRNowCall{Repo: a[0], N: a[1], Head: a[2], Base: a[3], Wait: wait,
+		URL: a[4]} // outcome-scan: ok _base-pr-now's own <url> argument, read from no file
 	return refsStopped(func(stop context.Context) int {
 		landed, refusal := merge.BasePRNow(stop, host, call)
 		switch {
