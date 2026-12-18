@@ -1,6 +1,6 @@
 // Package listfile decides which files are the append-only list files: the files most Go-port PRs
 // only add rows to. Two rules read it. swarm.sh merge resolves a base conflict in one by keeping both
-// sides (internal/merge's Union, which bash's base_union runs as the binary's _base-union). The clash rule
+// sides (internal/merge's Union, which the binary's _base-update runs as its resolver). The clash rule
 // (touchesrows.Overlap) lets two stories that both name one build at once, as merge keeps both
 // sides of what they add. Both read Set, so the two cannot drift. bin/lib/touches_rows.py keeps a
 // Python copy of Set while it is what runs, and touchesrows' comparison test keeps the copies the same.

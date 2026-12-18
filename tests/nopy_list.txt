@@ -207,3 +207,4 @@ origin_repo_body python3 awk sed perl curl
 base_moved_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
 base_union_body python3 awk sed perl curl
+base_update_body python3 awk sed perl curl
