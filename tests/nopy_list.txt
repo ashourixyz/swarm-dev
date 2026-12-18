@@ -206,3 +206,5 @@ resume_start_body python3 awk sed perl
 origin_repo_body python3 awk sed perl curl
 base_moved_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
+tell_body python3 awk sed perl curl
+tell_queue_body python3 awk sed perl curl

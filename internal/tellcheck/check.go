@@ -1,7 +1,8 @@
 // Package tellcheck is the queued-tell check (bin/lib/agents.sh, tell_queue_check and the functions it
 // runs): the process a queued tell leaves behind, which looks at one agent's queue every NOTE_WAKE_SECS,
-// sends its oldest tell once the agent reads idle, and hands the lead each tell it cannot send. Nothing
-// runs it yet: check-wire fills its Deps from internal/tells and internal/tellhandoff.
+// sends its oldest tell once the agent reads idle, and hands the lead each tell it cannot send. The
+// binary's _tell-queue-check entry (cmd/swarm/tell_check.go) fills its Deps from internal/tells and
+// internal/tellhandoff.
 package tellcheck
 
 import (

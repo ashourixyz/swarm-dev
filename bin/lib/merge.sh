@@ -2123,12 +2123,13 @@ live_at() {
 }
 
 # conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
-# - is the backlog's) with <file>, through its inbox (tell_agent); [slugs] are the stories it says are
-# ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
+# - is the backlog's) with <file>, through its inbox (the binary's _tell); [slugs] are the stories it
+# says are ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
 # With none running, or only that one, print the ready now: line for [slugs], or nothing without
 # them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
 # runs after merge has merged the PR, or after review has set the story's state, so its herdr calls,
-# the list here and those tell_agent makes, are bounded (bound_herdr): neither command hangs on herdr.
+# the list here (bound_herdr) and those the tell makes (_tell's --herdr-wait, at the same bound), are
+# bounded: neither command hangs on herdr.
 # The conductor's pane is read from that one list (herdr_from), checked to parse (note_agents), so a
 # list that does not, or a read that fails after it, is a warning, never a conductor taken for gone.
 # Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
@@ -2158,7 +2159,7 @@ conductor_note() {
         [[ -z "${note}" ]] || rm -f "${note}"; note="$2"
       fi
     fi
-    ( set -e; tell_agent "${name}" note "${note}" ) &
+    binary_run _tell --herdr-wait "${SWARM_NOTE_HERDR_WAIT:-${HERDR_LIST_WAIT}}" "${name}" note "${note}" &
     wait $! || echo "warning: could not note ${name} ${what} (exit $?); ${later}"
     [[ "${note}" == "$2" ]] || rm -f "${note}"
   )
@@ -3702,8 +3703,8 @@ queued_line() {
 
 # queued_prs <owner/repo> <heads> — queued_line for each open, mergeable story/* PR in <heads> (empty:
 # every one), leaving out heads already sent to their conductor (watch-seen's queued <sha7>, from
-# watch or queued_sent). next's lines. Its list (queued_read) goes through the report cache, so it
-# can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
+# watch or a tell's note: internal/notes' QueuedSent). next's lines. Its list (queued_read) goes
+# through the report cache, so it can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
 # `not checked:` line in place of the repo's lines when the list was cut at the deadline.
 queued_prs() {
   local rows n sha br argv rc=0
@@ -3729,17 +3730,6 @@ queued_read() {
 # watch entry's reads take it: one under a poll (WATCH_POLL, scaled as nap: 59 s), 0 (off) for a scaled
 # poll under 2 s.
 watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; print (n > 0 ? n : 0) }'; }
-
-# queued_sent <file> — when the lead sends a conductor queued: lines (tell note), record each line's
-# head in watch-seen as watch records one it reports (queued <sha7>, the line's own), so neither watch
-# nor next sends that head's line again.
-queued_sent() {
-  local seen="${STATE_DIR}/watch-seen" s
-  mkdir -p "${STATE_DIR}"; touch "${seen}"
-  sed -n 's/^queued: .* with no review on \([^ (]*\).*/\1/p' "$1" | while IFS= read -r s; do
-    grep -qx "queued ${s}" "${seen}" || echo "queued ${s}" >> "${seen}"
-  done
-}
 
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
 # git cannot tell (a missing ref, or a merge-base cut at its bound), and 128 plus the signal when a TERM,
