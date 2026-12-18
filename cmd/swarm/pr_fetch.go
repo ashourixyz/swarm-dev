@@ -77,7 +77,7 @@ func prFetchEntry(c *call, repo func(context.Context) iface.Repo, host iface.Cod
 			RepoDir: func(name string) (string, error) {
 				return base.RepoDir(c.store, c.frame.project, c.frame.setting(reposDirKey), name)
 			},
-		}, merge.PRFetchArgs{Who: a[0], Repo: a[1], N: a[2], Head: a[3], Base: a[4], ID: a[5], Fetch: fetch, FetchSpec: a[6], Moved: moved})
+		}, merge.PRFetchArgs{Who: a[0], Repo: a[1], N: a[2], Head: a[3], Base: a[4], ID: a[5], Fetch: fetch, FetchSpec: a[6], Moved: moved}) // outcome-scan: ok the entry's own arguments, no file
 		if stop.Err() != nil {
 			if err == nil {
 				merge.DropRefs(drop, got.Dir, got.Ref) // bash, stopped too, never reads them

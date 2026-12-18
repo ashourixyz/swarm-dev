@@ -206,8 +206,10 @@ func DropRefs(repo iface.Repo, dir, ref string) {
 // RemergeGit is remerge_git: git's version, cut at its first space (Apple git's `2.39.5 (Apple
 // Git-154)` reads 2.39.5), and whether it is min or newer by its first two numbers, each read as awk's
 // +0 reads it. A git that fails gives RemergeUnknown, compared as an empty version, as bash compared it.
+// It runs `git version` as bash did, with no -C before it and stderr dropped (RunSigner, as Run puts
+// -C <dir> first), so a wrapper that reads git's first word, as the tests' old git does, still sees it.
 func RemergeGit(repo iface.Repo, min string) (string, bool) {
-	got, err := repo.Run(iface.GitCall{Bound: droppedGitBound, Args: []string{"version"}})
+	got, err := repo.RunSigner(iface.SignerCall{Bound: droppedGitBound, Argv: []string{"git", "version"}})
 	known := err == nil && !got.TimedOut && got.Code == 0
 	ver := ""
 	if known {

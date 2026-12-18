@@ -295,26 +295,28 @@ func TestDropRefs(t *testing.T) {
 	}
 }
 
-// prFetchVersionRepo is a git double that answers git version with its out, or fails.
+// prFetchVersionRepo is a git double that answers git version, run as bash ran it, with its out, or
+// fails. Any other call fails the test.
 type prFetchVersionRepo struct {
 	out   string
 	fail  bool
-	calls []iface.GitCall
+	calls []iface.SignerCall
 }
 
-func (g *prFetchVersionRepo) Run(call iface.GitCall) (iface.GitResult, error) {
+func (g *prFetchVersionRepo) RunSigner(call iface.SignerCall) (iface.SignerResult, error) {
 	g.calls = append(g.calls, call)
 	if g.fail {
-		return iface.GitResult{Code: 1, Stdout: "git version 9.9.9\n"}, nil
+		return iface.SignerResult{Code: 1, Stdout: "git version 9.9.9\n"}, nil
 	}
-	return iface.GitResult{Stdout: g.out}, nil
+	return iface.SignerResult{Stdout: g.out}, nil
 }
 
-func (*prFetchVersionRepo) RunSigner(iface.SignerCall) (iface.SignerResult, error) {
-	panic(doubleRanSigner)
-}
-func (*prFetchVersionRepo) LookPath(string) (string, error)                { panic(doubleRanSigner) }
-func (*prFetchVersionRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic(doubleRanSigner) }
+// prFetchVersionOnly is the panic of a call the version double does not answer.
+const prFetchVersionOnly = "RemergeGit ran something other than git version"
+
+func (*prFetchVersionRepo) Run(iface.GitCall) (iface.GitResult, error)     { panic(prFetchVersionOnly) }
+func (*prFetchVersionRepo) LookPath(string) (string, error)                { panic(prFetchVersionOnly) }
+func (*prFetchVersionRepo) Probe(iface.Probe, time.Duration) (bool, error) { panic(prFetchVersionOnly) }
 
 // RemergeGit against 2.38: its version cut at the first space, a minor below refused and an equal or
 // newer one passed, and a git version that fails is of unknown version, refused.
@@ -339,8 +341,8 @@ func TestRemergeGit(t *testing.T) {
 		if ver != tc.wantVer || ok != tc.wantOK {
 			t.Errorf("git answering %q (failing %v): %q, %v; want %q, %v", tc.out, tc.fail, ver, ok, tc.wantVer, tc.wantOK)
 		}
-		if len(g.calls) != 1 || strings.Join(g.calls[0].Args, " ") != "version" || g.calls[0].Bound <= 0 {
-			t.Errorf("git ran %+v, want one bounded git version", g.calls)
+		if len(g.calls) != 1 || strings.Join(g.calls[0].Argv, " ") != "git version" || g.calls[0].Bound <= 0 || g.calls[0].Dir != "" {
+			t.Errorf("git ran %+v, want one bounded git version, with no -C, in this folder", g.calls)
 		}
 	}
 	if ver, ok := RemergeGit(git.Repo{}, "2.0"); !ok || ver == RemergeUnknown {
