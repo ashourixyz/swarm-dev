@@ -120,7 +120,7 @@ SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.js
 SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh
 SWARM_STUCK_MINUTES	setting	cmd/swarm/lead_stuck.go
 SWARM_TABS	handoff	cmd/swarm/panes_env.go
-SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh
+SWARM_TELL_QUEUED	handoff	bin/lib/agents.sh internal/tell/tell.go
 SWARM_TIP	handoff	bin/lib/lifecycle.sh
 SWARM_UNBLOCK_SECONDS	seam	cmd/swarm/unblock.go
 SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
