@@ -681,6 +681,18 @@ dispatch() {
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
     _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
+    # tell's reads and writes: those its bash runs in $( ) or a condition run so here; findings_goal and
+    # record_incident it runs bare, under set -e; top_rung_hold under set +e, as tell_agent runs it.
+    _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
+    _conduct-epic) conduct_epic "${1:?name}" || exit $? ;;
+    _review-round) review_round "${1:?slug}" || exit $? ;;
+    _top-rung) top_rung "${1:?slug}" || exit $? ;;
+    _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
+    _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
+    _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
+    _record-incident) record_incident "${1:?name}" "${2:?outcome}" ;;
+    _restart-session) restart_session "${1:?session}" || exit $? ;;
+    _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
               [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
