@@ -113,6 +113,10 @@ _origin-repo	0	printed the project's origin as gh names it, owner/name in lower 
 _origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	143	a TERM (129 a HUP, 130 an INT) stopped gh's read: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/origin_test.go
+_pr-fetch	0	fetched PR <n>'s head and <base> into refs/swarm/dropped-lines/<n>-<id>/head and /base, the head the one given, and printed the refs' stem, the base commit and the clone on three lines	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
+_pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no such repo, a clone with no origin or another repo's, a fetch past its wait or failing, a ref left with no commit, a head that is not <head>	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
+_pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go
+_pr-fetch	143	a TERM (129 a HUP, 130 an INT) stopped the fetch or the GitHub lookup: its group is killed and the refs deleted, as within's kill and the EXIT trap did	cmd/swarm/refs.go:refsStopped	cmd/swarm/pr_fetch_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
@@ -135,9 +139,14 @@ _ref-in	1	the ref's head is not in the branch	internal/base/refs.go:RefIn	cmd/sw
 _ref-in	2	git cannot tell: a ref that does not resolve, a merge-base cut at its bound, or a git that did not start	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	2	not three arguments, an empty dir, or a ref or branch starting with -; says so	cmd/swarm/refs.go:refsRefIn	cmd/swarm/refs_test.go
 _ref-in	130	an INT (129 a HUP, 143 a TERM) stopped the read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
+_refs-drop	0	deleted <ref>/head and <ref>/base in <dir>, or found them gone	internal/merge/prfetch.go:DropRefs	internal/merge/prfetch_test.go
+_refs-drop	1	not two arguments, an empty <dir> or a <ref> outside refs/swarm/dropped-lines/; says so on stderr and deletes nothing	cmd/swarm/pr_fetch.go:prFetchRefsDrop	cmd/swarm/pr_fetch_test.go
 _release-upgrade	0	the release's plugin update and agent move ran, or a line said which step it skipped and why, a failed claude or upgrade among them	cmd/swarm/release_upgrade.go:releaseUpgrade	tests/merge_rules_own_release_test.sh tests/merge_release_queue_test.sh
 _release-upgrade	2	the binary's entry run with other than eighteen arguments, which release_upgrade never passes; says so	cmd/swarm/release_upgrade.go:releaseUpgrade	cmd/swarm/release_upgrade_test.go
 _release-upgrade	143	a TERM (129 a HUP, 130 an INT) stopped the child it ran (claude, build.sh, a gh read, herdr's list or a project's upgrade), and that child's group is gone	cmd/swarm/refs.go:refsStopped	cmd/swarm/release_upgrade_test.go
+_remerge-git	0	printed git's version, cut at its first space, which is <min> or newer	internal/merge/prfetch.go:RemergeGit	internal/merge/prfetch_test.go
+_remerge-git	1	printed git's version, below <min>, or `of unknown version` when git failed	internal/merge/prfetch.go:RemergeGit	internal/merge/prfetch_test.go
+_remerge-git	1	not one argument; says so on stderr	cmd/swarm/pr_fetch.go:prFetchRemerge	cmd/swarm/pr_fetch_test.go
 _reported-lines	0	printed the reported: lines	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
 _reported-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	none
 _reported-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
