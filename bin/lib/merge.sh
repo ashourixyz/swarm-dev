@@ -40,14 +40,6 @@ UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which bas
 UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
-# A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
-# handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
-# broken stream. Matched as whole words in any case, against the error with every word holding a / (a
-# URL, a repo path) taken out, as wait-pr matches its transient errors (internal/merge's TransientFold),
-# and only in an error that names no HTTP status.
-NET_ERRORS='timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|server misbehaving|check your internet connection|network is unreachable|stream error'
-NET_TRIES=3             # tries of a read net_read retries, when each fails on the network
-NET_WAITS="2 5"         # seconds before the second and the third of those tries, scaled (nap)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
 
@@ -132,7 +124,7 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
 # ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
 # rebase, else an empty line. A read that fails on the network (net_error's rule) is made again as
-# net_read makes one, NET_TRIES reads NET_WAITS apart; when the last fails there too it prints net_read's
+# net_read makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints net_read's
 # "the read failed on the network after <n> tries: <line>" and exits NET_FAILED (5). Any other failure is 3.
 # ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
@@ -188,48 +180,27 @@ queue_main() {
 }
 
 # net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
-# the network: it names one of NET_ERRORS, as whole words in any case, and no HTTP status. A 404, a 422
-# or a 403 rate limit names its status, so none of them is one. Every word holding a / (a URL, a repo
-# path) is taken out first, as the epic guard does, so a repo named timeout makes no error a network one.
-net_error() {
-  local t
-  t="$(sed -E 's#[^[:space:]]*/[^[:space:]]*##g' <<< "$1")"
-  ! grep -qwE 'HTTP [0-9]{3}' <<< "${t}" && grep -qiwE "${NET_ERRORS}" <<< "${t}"
-}
+# the network: it names one of internal/merge's NetErrors, as whole words in any case, and no HTTP status.
+# A 404, a 422 or a 403 rate limit names its status, so none of them is one. Every word holding a / (a
+# URL, a repo path) is taken out first, as the epic guard does, so a repo named timeout makes no error a
+# network one. The binary's _net-error entry (cmd/swarm/net_read.go, internal/merge's NetError) reads it.
+net_error() { binary_run _net-error "$1"; }
 
-# net_read <seconds> <code> <command>... — run <command> with stdin from /dev/null, print its stdout and
-# then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first (within's
-# @ deadline, at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try
-# the deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0
-# and 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none)
-# runs again after a nap of the next of NET_WAITS, NET_TRIES tries in all. When the last of them fails
-# on the network too, it prints one line on stdout in place of that try's output, "the read failed on
-# the network after <n> tries: <that line>", and exits NET_FAILED. merge_gh and ci_green read through it.
-net_read() {
-  local secs="$1" code="$2" i rc out err msg naps=() run=()
-  shift 2
-  read -r -a naps <<< "${NET_WAITS}"
-  [[ "${secs}" == - ]] || run=(within "@$(($(date +%s) + (secs > 0 ? secs : 1)))")
-  err="$(mktemp)" || { echo "cannot make a temp file for the error of $1" >&2; return 1; }
-  for ((i = 1; ; i++)); do
-    rc=0; out="$(${run[@]+"${run[@]}"} "$@" < /dev/null 2> "${err}")" || rc=$?
-    [[ ${rc} -ne 0 && ${rc} -ne 142 && ( "${code}" == - || ${rc} -eq ${code} ) ]] || break
-    msg="$(awk 'NF { l = $0 } END { print l }' "${err}")"; [[ -n "${msg}" ]] || msg="${out##*$'\n'}"
-    net_error "${msg}" || break
-    if [[ ${i} -ge ${NET_TRIES} ]]; then
-      rm -f "${err}"; echo "the read failed on the network after ${i} tries: ${msg}"; return "${NET_FAILED}"
-    fi
-    nap "${naps[i - 1]}"
-  done
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  cat "${err}" >&2; rm -f "${err}"
-  return "${rc}"
-}
+# net_read <seconds> <code> gh <args>...|ci_gate <args>... — run gh, or ci_gate in the binary, print its
+# stdout and then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first
+# (at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try the
+# deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0 and
+# 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none) runs
+# again after a scaled nap of 2 s, then 5 s, 3 tries in all. When the last of them fails on the
+# network too, it prints one line on stdout in place of that try's output, "the read failed on the
+# network after <n> tries: <that line>", and exits NET_FAILED. merge_gh, ci_green and red_base read
+# through it. The binary's _net-read entry (cmd/swarm/net_read.go, internal/merge's NetRead) runs it.
+net_read() { binary_run _net-read "$@"; }
 
 # merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
 # first: merge's reads of a PR's commits for the dropped-lines check (dropped_hold, dropped_lines,
 # merged_parent), whose callers name a failure by its last line, so one on the network after
-# NET_TRIES tries says so.
+# 3 tries says so.
 merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
 
 # gh_answer <command>... — run <command> (a gh call, or merge_gh's) and print what it wrote on stdout alone
@@ -1289,7 +1260,7 @@ merged_parent() {
 }
 
 # pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
-# commits (dropped_lines, base_union, base_merges_only), through the binary's _pr-fetch entry
+# commits (dropped_lines, base_union), through the binary's _pr-fetch entry
 # (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
 # BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
 # <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
@@ -1311,64 +1282,31 @@ pr_fetch() {
 }
 
 # remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
-# git show --remerge-diff (the _dropped-lines check's read, and base_merges_only's). The binary's
+# git show --remerge-diff (the _dropped-lines check's read). The binary's
 # _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
 # version` when git fails. base_union's DROPPED_GIT_MIN=${UNION_GIT_MIN} prefix sets the minimum.
 remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
 
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
-# <reviewed> may merge <head> with no new review (merge_pr). It needs git at DROPPED_GIT_MIN or newer,
-# fetches as dropped_lines does (pr_fetch), and walks <head>'s first parents back to <reviewed>, which
-# must be on that walk, not only somewhere in <head>'s history. Every commit on the walk must have two
-# parents, the second on the fetched <base>, and an empty git show --remerge-diff: its tree is the one
-# git's own merge of its parents makes, so it holds no resolved conflict, no dropped base line and no
-# edit; --no-show-signature keeps a signed merge's gpg lines (log.showSignature) out of that diff, and
-# --ignore-submodules=none keeps a submodule pointer set by hand in it whatever diff.ignoreSubmodules
-# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds. A merge whose
-# remerge-diff is not empty still carries the review when the PR's own diff is the same on both heads:
-# `binary_run _review-carry` (cmd/swarm/carry.go, internal/merge's CarryReview) compares each head's
-# git diff-tree -r from its merge base with the fetched <base>, paths, modes and blob SHAs, and the
-# subshell then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's line on
-# stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
-# (dropped_refs_drop), as dropped_hold's is: merge_pr's own EXIT trap is base_wait's to replace.
-base_merges_only() (
-  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges="" why rc
-  trap dropped_refs_drop EXIT
-  ver="$(remerge_git)" \
-    || { echo "git ${ver:-of unknown version} is below ${DROPPED_GIT_MIN}, the first with git show --remerge-diff, which reads its merges"; exit 1; }
-  pr_fetch base-merges "${gh_repo}" "${pr}" "${new}" "${into}"
-  git -C "${DROPPED_DIR}" merge-base --is-ancestor "${want}" "${new}" 2>/dev/null \
-    || { echo "${want:0:7} is not in its history"; exit 1; }
-  # Each line a commit and its parents, newest first, from <head> down to the child of <reviewed>.
-  chain="$(git -C "${DROPPED_DIR}" rev-list --first-parent --parents "${want}..${new}" --)" \
-    || { echo "git cannot list its commits since ${want:0:7}"; exit 1; }
-  read -r c p1 _ <<< "${chain##*$'\n'}"
-  [[ "${p1}" == "${want}" ]] || { echo "${want:0:7} is not on its first-parent chain"; exit 1; }
-  while read -r c p1 p2 more; do
-    [[ -n "${p2}" ]] || { echo "${c:0:7}, after ${want:0:7}, is a commit of its own, not a merge of ${into}"; exit 1; }
-    [[ -z "${more}" ]] || { echo "${c:0:7}, after ${want:0:7}, merges more than two parents"; exit 1; }
-    git -C "${DROPPED_DIR}" merge-base --is-ancestor "${p2}" "${DROPPED_TIP}" 2>/dev/null \
-      || { echo "merge ${c:0:7}'s second parent ${p2:0:7} is not on ${into}"; exit 1; }
-    merges="${c}${merges:+ ${merges}}"
-  done <<< "${chain}"
-  for c in ${merges}; do
-    out="$(git -C "${DROPPED_DIR}" -c merge.conflictStyle=merge show --remerge-diff --format= --no-color --no-ext-diff \
-      --no-textconv --no-show-signature --ignore-submodules=none "${c}" -- 2>&1)" || { echo "git cannot remerge ${c:0:7}: ${out##*$'\n'}"; exit 1; }
-    [[ -n "${out}" ]] || continue
-    rc=0; why="$(binary_run _review-carry "${DROPPED_DIR}" "${DROPPED_TIP}" "${want}" "${new}" 2>&1)" || rc=$?
-    [[ ${rc} -ne 0 ]] || { echo carried; exit 0; }
-    why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
-    if [[ ${rc} -eq 1 ]]; then why="is not the same: ${why:-the compare said nothing}"; else why="cannot be compared: ${why:-the compare said nothing}"; fi
-    echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit), and the PR's own diff ${why}"; exit 1
-  done
-  echo "${merges}"
-)
+# <reviewed> may merge <head> with no new review (merge_pr), through the binary's _base-merges-only entry
+# (cmd/swarm/merges_only.go, internal/merge's MergesOnly), with git at DROPPED_GIT_MIN or newer, the
+# fetch within DROPPED_FETCH_WAIT and its GitHub lookup within BASE_MOVED_WAIT. It fetches as dropped_lines
+# does and walks <head>'s first parents back to <reviewed>, which must be on that walk. Every commit on
+# the walk must have two parents, the second on the fetched <base>, and an empty git show
+# --remerge-diff. It prints those merges, oldest first, and succeeds. A merge whose remerge-diff is not
+# empty still carries the review when the PR's own diff is the same on both heads, as _review-carry
+# compares them: it then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's
+# line on stderr) and fails. The entry deletes the refs it fetched on every return.
+base_merges_only() {
+  binary_run _base-merges-only "$1" "$2" "$3" "$4" "$5" "${DROPPED_GIT_MIN}" \
+    "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
+}
 
 # dropped_refs_drop — delete the two refs pr_fetch made (DROPPED_REF's head and base, in the clone
 # DROPPED_DIR) through the binary's _refs-drop entry (internal/merge's DropRefs); a ref that is not
-# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so do the subshells
-# dropped_hold and base_merges_only run their reads in. The entry runs in a subshell of its own and
+# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so does the subshell
+# dropped_hold runs its read in. The entry runs in a subshell of its own and
 # says nothing, so a die there (binary_run's, with no binary) cannot turn a stop into dropped-lines'
 # exit 1 from inside an EXIT trap.
 dropped_refs_drop() {
@@ -1616,7 +1554,7 @@ short_shas() {
 # under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
 # and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
 # head, or one not finished, is pending, so the merge refuses it as not green. That read is one GraphQL
-# query first (head_green), else ci_green, so one that fails on the network is read again, NET_TRIES
+# query first (head_green), else ci_green, so one that fails on the network is read again, 3
 # tries in all, and after the last the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
 # (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
 # too when its base has commits the head lacks that change a path off the board (base_moved): the
@@ -2840,7 +2778,7 @@ red_base() {
     merge_fail "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
   fi
   bin="$(gate_bin 2>&1)" || merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
-  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" "${bin}" _ci-gate base "$1" "${sha}")" || rc=$?
+  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
   case ${rc} in
     0|2) return 0 ;;
     1) checks="$(red_names_only "${out%%$'\n'*}" | ci_data)"

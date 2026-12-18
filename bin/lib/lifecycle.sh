@@ -2373,6 +2373,8 @@ tidy_panes() {
 # (worktree_for) that hold nothing to lose. One is removable when, checked in this order:
 # - its folder name is no story on the board (stories/<name>.md)
 # - git has not locked it
+# - it is not a board-pr worktree whose PR is not opened yet: a board/<name> branch with no
+#   origin/board/<name> ref, as board-pr start leaves it at origin's base until the first push
 # - no herdr pane is open in it or in a folder under it
 # - its branch has no open PR (close_heads), so a board-pr or release worktree still in use stays
 # - `git status --porcelain` in it prints nothing
@@ -2410,6 +2412,8 @@ tidy_worktrees() {
     [[ -d "${path}" ]] || continue
     if [[ -f "${BOARD}/stories/${name}.md" ]]; then why="its story is on the board"
     elif [[ "${locked}" == 1 ]]; then why="it is locked (git worktree unlock it first)"
+    elif [[ "${branch}" == board/* ]] && ! git -C "${PROJECT_DIR}" show-ref -q --verify "refs/remotes/origin/${branch}"; then
+      why="its board PR is not opened yet"
     fi
     if [[ -z "${why}" ]]; then
       if [[ -z "${read_panes}" ]]; then
