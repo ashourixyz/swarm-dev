@@ -100,6 +100,8 @@ _no-agent-granted	1	it grants no merge, or its grants: cannot be read	cmd/swarm/
 _no-agent-granted	2	not one argument; says so	cmd/swarm/no_agent.go:noAgentGrantedCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	0	checked, and printed the no-agent:, step-up failed: and no-review: lines	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
 _no-agent-lines	2	could not check, printing no line: no herdr list, a list it cannot read or a ps that failed, or a bridge read that failed, which it names on stderr; also bad arguments, which it says	cmd/swarm/no_agent.go:noAgentLinesCmd	cmd/swarm/no_agent_test.go
+_note-wake	0	the later check ran: it woke the conductor or found no wake due; it writes no outcome, as its detached start drops its output	cmd/swarm/note_wake.go:noteWakeCmd	cmd/swarm/note_wake_test.go
+_note-wake	2	not <name> <base> <token> after an optional --herdr-wait <secs>, a --herdr-wait under 1 or no whole number, or a SWARM_NOTE_WAKE_SECS that is no whole number; says so	cmd/swarm/note_wake.go:noteWakeCmd	cmd/swarm/note_wake_test.go
 _origin-repo	0	printed the project's origin as gh names it, owner/name in lower case: the name .swarm/repo-names keeps for its URL, else gh repo view's, then kept	internal/merge/origin.go:OriginRepo	cmd/swarm/origin_test.go
 _origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go

@@ -728,6 +728,9 @@ internal/tells/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/
 # internal/notes, tell's note to a conductor and the prompt that wakes it in Go, has no caller yet: CI's go-checks
 # job runs its Go tests. tell_note_test.sh drives the bash it ports, and port_locks_test.sh holds its take sites' rows.
 internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# cmd/swarm/note_wake.go, the _note-wake entry (note_wake_later's check through internal/notes), has no caller yet:
+# CI's go-checks job runs its Go tests, and tell_note_test.sh drives the bash it ports.
+cmd/swarm/note_wake*.go	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/tellcheck, the queued-tell check in Go, has no caller yet: CI's go-checks job runs its Go tests, and the tell
 # queue tests drive the bash it ports.
 internal/tellcheck/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
