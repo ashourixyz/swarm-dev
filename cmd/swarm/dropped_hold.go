@@ -66,7 +66,7 @@ func droppedHoldEntry(c *call, repo func(context.Context) iface.Repo, host iface
 	if err != nil || !mergesOnlyRepo.MatchString(a[0]) || !prFetchNumber(a[1]) || !fullSHA(a[2]) || !mergesOnlyBase.MatchString(into) {
 		return c.die(1, droppedHoldUsage+", and was given "+refsGiven(a))
 	}
-	pr := merge.DroppedHoldPR{Repo: a[0], N: a[1], Head: a[2], Base: into, URL: a[4], Wait: a[5]}
+	pr := merge.DroppedHoldPR{Repo: a[0], N: a[1], Head: a[2], Base: into, URL: a[4], Wait: a[5]} // outcome-scan: ok the entry's own <url> argument, no file
 	if len(a) == droppedHoldStoryArgs {
 		pr.Story = a[6]
 	}

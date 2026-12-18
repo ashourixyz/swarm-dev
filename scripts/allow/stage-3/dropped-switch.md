@@ -8,7 +8,7 @@ kind: stage
 dropped-lines is a binary command now (cmd/swarm/dropped_cmd.go, internal/merge's DroppedCmd), and bash's dropped_hold is glue around the binary's `_dropped-hold` entry (cmd/swarm/dropped_hold.go, internal/merge's DroppedHold), which makes every read.
 When gh's list of the PR's commits lacks the pinned head, bash read the head again with `within <wait> gh pr view <n> --repo <repo> --json headRefOid | json ...`, gh on the left of a pipe, which the run places as a background step of its own.
 The Go makes the same call, with the same arguments, in the foreground, right after the list.
-So on the three fixtures that reach that read it moves from its own step to calls:fg.
+So on the four fixtures that reach that read (diff_fixtures_dropped.sh's three moved, stale and unread lists, and merge_readers_grant_moved) it moves from its own step to calls:fg.
 
 When that read fails, bash's json helper printed a traceback on the empty answer, since only gh's stderr went to /dev/null.
 The Go reads the failure as no head, as bash's exit code did, and prints no traceback: the held line is the same.
@@ -49,6 +49,19 @@ Nothing else changes: the stdout, the exit, events.tsv and the board state are t
 ```
 
 ## dropped_merge_list_unread calls:fg
+
+```diff
+ gh api --paginate --jq .\[\]\ \|\ \"\\\(.sha\)\ \\\(.parents\ \|\ length\)\" repos/o/r/pulls/7/commits\?per_page=100
++gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_readers_grant_moved calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_readers_grant_moved calls:fg
 
 ```diff
  gh api --paginate --jq .\[\]\ \|\ \"\\\(.sha\)\ \\\(.parents\ \|\ length\)\" repos/o/r/pulls/7/commits\?per_page=100
