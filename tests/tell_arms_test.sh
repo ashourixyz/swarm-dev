@@ -26,7 +26,7 @@ check() { # <name> <want> <got>
 }
 
 # herdr: logs every call; panes are w:<n>; agents lists "<name> <pane> [<session>|-] [<status>]" lines
-# (idle by default); agent read prints screen. A prompt to a started session (sid) writes, for a /goal,
+# (idle by default); agent read <pane> prints screen-<pane>. A prompt to a started session (sid) writes, for a /goal,
 # its goal_status set entry, and else an assistant entry, then Claude Code lists the session idle.
 printf '#!/bin/sh\nH="%s"\n' "${ROOT}" > "${STUB_BIN}/herdr"
 cat >> "${STUB_BIN}/herdr" <<'EOF'
@@ -40,7 +40,7 @@ case "$1 $2" in
   "tab close")    : > "$H/agents" ;;
   "agent start")  echo "$*" | sed -n 's/.*--session-id \([^ ]*\).*/\1/p' > "$H/sid"
                   echo "$3 $(echo "$*" | sed 's/.*--pane \([^ ]*\).*/\1/')" >> "$H/agents" ;;
-  "agent read")   cat "$H/screen" 2>/dev/null ;;
+  "agent read")   cat "$H/screen-$3" 2>/dev/null ;;
   "agent prompt") if [ -s "$H/sid" ]; then
                     sid=$(cat "$H/sid")
                     python3 -c 'import datetime, json, sys
@@ -157,11 +157,11 @@ check "_restart-session of an argv of another shape prints nothing and exits 1" 
 
 # _api-stopped: the pane's turn ended on an API Error, and herdr reads the agent idle.
 echo "s1 w:1 sess-1 idle" > "${ROOT}/agents"
-printf '%s\n' '> fix it' '⏺ API Error: 500 {"type":"error","error":{"type":"api_error"}}' > "${ROOT}/screen"
+printf '%s\n' '> fix it' '⏺ API Error: 500 {"type":"error","error":{"type":"api_error"}}' > "${ROOT}/screen-w:1"
 check "_api-stopped of a turn ended on an API Error exits 0" "|0" "$(arm _api-stopped s1 w:1)"
-printf '%s\n' '> fix it' '⏺ Done.' > "${ROOT}/screen"
+printf '%s\n' '> fix it' '⏺ Done.' > "${ROOT}/screen-w:1"
 check "_api-stopped of a turn that ended on a reply exits 1" "|1" "$(arm _api-stopped s1 w:1)"
-rm -f "${ROOT}/screen"
+rm -f "${ROOT}/screen-w:1"
 check "no arm above logged a line of its own" "$((before + 1))" "$(lines)"
 
 # _findings-goal: with goal on, the /goal naming the review agent's findings goes to TELL_PANE, and the
