@@ -23,6 +23,11 @@ _base	2	no repo dir or an empty one, other than one or three arguments, or a dea
 _base-merged	0	events.tsv records the sha as a merge of the base into the story's PR (any story's, for an empty slug)	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	1	it does not	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	2	other than two arguments	cmd/swarm/red_scan.go:redScanBaseMerged	none
+_base-merges-only	0	printed the merges after <reviewed>, oldest first, each git's own clean merge of <base>, or `carried` for a merge of it that leaves the PR's own diff as it was; the refs deleted	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
+_base-merges-only	1	printed why on stdout, the refs deleted: git below <git min>, <reviewed> off the head's history or its first-parent chain, a commit of its own, more than two parents, a second parent off <base>, a remerge that fails, or a PR diff that is not the same or cannot be compared	internal/merge/mergesonly.go:MergesOnly	internal/merge/mergesonly_test.go cmd/swarm/merges_only_test.go
+_base-merges-only	1	the fetch stopped: its `base-merges: ` line on stderr after `swarm: `, as pr_fetch's die wrote it, the refs deleted	internal/merge/prfetch.go:PRFetch	cmd/swarm/merges_only_test.go
+_base-merges-only	1	not eight arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a head that is no full SHA or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/merges_only.go:mergesOnlyEntry	cmd/swarm/merges_only_test.go
+_base-merges-only	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	cmd/swarm/merges_only_test.go
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none

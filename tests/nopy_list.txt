@@ -204,3 +204,4 @@ agent_body python3 awk sed perl
 resume_start_body python3 awk sed perl
 origin_repo_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
+merges_only_body python3 awk sed perl curl
