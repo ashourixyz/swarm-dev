@@ -48,13 +48,10 @@ esac
 
 // tellCase is one tell: what Claude Code (session: its status for b1's session sb, "" for none on
 // record, "fail" for a claude that fails) and herdr (status, and live at the prompt) read, the pane's
-// screen (a tests/fixtures/panes file), the tell's kind and file (the fixture's msg for ""), and setup,
-// run on the fixture before the tell.
+// screen (a tests/fixtures/panes file), and setup, run on the fixture before the tell.
 type tellCase struct {
-	name, session, status, live, screen string
-	kind, file                          string
-	setup                               func(t *testing.T, f tellFx)
-	env                                 []string
+	session, status, live, screen string
+	setup                         func(t *testing.T, f tellFx)
 }
 
 // tellFx is one tell's fixture: root holds the stubs and herdr's files, proj the project.
@@ -412,7 +409,7 @@ func TestTellEventLineKeepsNoNestedField(t *testing.T) {
 	body, err = os.ReadFile(life)
 	tellMust(t, err)
 	tellWrite(t, life, string(body)+"upgrade_state() { event_fields nested=yes; echo gone; }\n")
-	tc := tellCase{session: "idle", status: "idle", kind: "note", setup: func(t *testing.T, f tellFx) { tellConductor(t, f) }}
+	tc := tellCase{session: "idle", status: "idle", setup: func(t *testing.T, f tellFx) { tellConductor(t, f) }}
 	root := t.TempDir()
 	f := tellSetup(t, root, tc)
 	cmd := exec.Command("bash", sh, "tell", "conduct-e", "note", filepath.Join(root, "msg"))
