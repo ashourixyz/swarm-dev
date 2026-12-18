@@ -54,10 +54,10 @@ type SendDeps struct {
 }
 
 // SendArgs are send_goal's: the story's slug, its builder's agent name, KindBrief or KindFindings, the
-// since epoch, and PROMPT_TIMEOUT_MS.
+// since epoch (to the sub-second, as tell's findings pass it), and PROMPT_TIMEOUT_MS.
 type SendArgs struct {
 	Slug, Name, Kind string
-	Since            int64
+	Since            float64
 	TimeoutMs        int
 }
 
@@ -114,7 +114,7 @@ func sendWait(d SendDeps, a SendArgs, secs int) (string, error) {
 	for {
 		state := d.State()
 		if state == stateIdle && a.Kind == KindBrief {
-			if t, ok := d.Mtime(); ok && t >= a.Since {
+			if t, ok := d.Mtime(); ok && float64(t) >= a.Since {
 				state = stateRan
 			}
 		}

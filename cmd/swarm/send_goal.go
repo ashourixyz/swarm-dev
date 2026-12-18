@@ -31,8 +31,9 @@ func init() {
 // <goal-file> <brief|findings> <since> <pane> <message>`: <pane> is TELL_PANE, empty for own_target's,
 // and <message> is goal_message's line for the goal file's condition. It runs goal.Send for <slug>'s
 // builder (agent_name's cut of it) with PROMPT_TIMEOUT_MS from the frame, and exits 0 once the /goal set;
-// on a failure it exits 1 with send_goal's die line. It prints nothing on stdout. Other arguments, a
-// since that is no whole number or a frame without its fields exit exitUsage with one line.
+// on a failure it exits 1 with send_goal's die line. It prints nothing on stdout. <since> is an epoch,
+// to the sub-second when tell's findings give it so. Other arguments, a since that is no number or a
+// frame without its fields exit exitUsage with one line.
 func sendGoal(c *call) int {
 	if len(c.args) != sendGoalArgs {
 		return c.die(exitUsage, "_send-goal takes <slug> <goal-file> <brief|findings> <since> <pane> <message>, and was given "+
@@ -42,9 +43,9 @@ func sendGoal(c *call) int {
 	if kind != goal.KindBrief && kind != goal.KindFindings {
 		return c.die(exitUsage, "_send-goal: the kind is "+goal.KindBrief+" or "+goal.KindFindings+", not '"+kind+"'")
 	}
-	at, err := strconv.ParseInt(since, 10, 64)
+	at, err := strconv.ParseFloat(since, 64)
 	if err != nil {
-		return c.die(exitUsage, "_send-goal: the since "+strconv.Quote(since)+" is not a whole number")
+		return c.die(exitUsage, "_send-goal: the since "+strconv.Quote(since)+" is not a number")
 	}
 	ms, err := c.frame.promptTimeoutMs()
 	if err != nil {

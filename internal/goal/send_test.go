@@ -51,12 +51,15 @@ func TestSend(t *testing.T) {
 		states, entries []string
 		mtime           int64
 		hasMtime        bool
-		want            string // "" for nil
+		since           float64 // sendSince when 0
+		want            string  // "" for nil
 		delivered       int
 	}{
 		{name: "busy", kind: KindBrief, states: []string{"gone", "busy"}, entries: []string{"set"}, delivered: 1},
 		{name: "idle with work", kind: KindBrief, states: []string{"idle"}, mtime: sendSince, hasMtime: true,
 			entries: []string{"continuing"}, delivered: 1},
+		{name: "idle with work just before a sub-second since", kind: KindBrief, states: []string{"idle"}, mtime: sendSince, hasMtime: true, since: sendSince + 0.5, entries: []string{"set"},
+			want: "gl1: the brief was delivered, but its session did not read busy, or idle with work since the brief, within 3s (idle), so no /goal was sent; do not send it again"},
 		{name: "idle with none", kind: KindBrief, states: []string{"idle"}, mtime: sendSince - 1, hasMtime: true, entries: []string{"set"},
 			want: "gl1: the brief was delivered, but its session did not read busy, or idle with work since the brief, within 3s (idle), so no /goal was sent; do not send it again"},
 		{name: "findings idle with work", kind: KindFindings, states: []string{"idle"}, mtime: sendSince, hasMtime: true, entries: []string{"set"},
@@ -77,7 +80,11 @@ func TestSend(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &sendFake{states: tc.states, entries: tc.entries, mtime: tc.mtime, hasMtime: tc.hasMtime, now: time.Unix(0, 0)}
-			err := Send(f.deps(), sendArgs(tc.kind))
+			a := sendArgs(tc.kind)
+			if tc.since != 0 {
+				a.Since = tc.since
+			}
+			err := Send(f.deps(), a)
 			got := ""
 			if err != nil {
 				got = err.Error()

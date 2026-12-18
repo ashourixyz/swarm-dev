@@ -214,7 +214,7 @@ _role	1	no story file, or attempts: is not a whole number	bin/lib/build.sh:story
 _role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatch	none
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
-_send-goal	2	not six arguments, a kind not brief or findings, or a since, prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
+_send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
 _sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
 _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
