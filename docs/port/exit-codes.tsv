@@ -20,9 +20,18 @@ _archive	0	the story's session log was copied	bin/swarm.sh:main	none
 _base	0	printed the repo's base branch	cmd/swarm/base.go:basePrint	none
 _base	1	origin cannot be listed or fetched, or has no wanted branch; says why	internal/base/base.go:Pick	none
 _base	2	no repo dir or an empty one, other than one or three arguments, or a deadline that is no number	cmd/swarm/base.go:baseByDir	none
+_base-accepted-from	0	printed the head events.tsv records review --head as taking the sha in place of, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-accepted-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
+_base-accepted-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
 _base-merged	0	events.tsv records the sha as a merge of the base into the story's PR (any story's, for an empty slug)	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	1	it does not	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	2	other than two arguments	cmd/swarm/red_scan.go:redScanBaseMerged	none
+_base-merged-from	0	printed the head events.tsv records the sha's base merge into the story's PR as made from, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-merged-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
+_base-merged-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-resolved	0	events.tsv records the sha as merge's own merge of the base, keeping both sides of a list-file conflict, for any story	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
+_base-resolved	1	it does not	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
+_base-resolved	2	events.tsv cannot be read, with nothing on stderr; or other than one argument, which it says	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none

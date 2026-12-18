@@ -1374,10 +1374,13 @@ h3_at() {
 }
 # review_h3 — review h3 --head REV PRC, as a review agent runs it: output, then rc:<exit>.
 review_h3() { (cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" PATH="${MGH}:${STUB_BIN}:${PATH}" bash "${SWARM}" review h3 --head "${REV}" "${PRC}" 2>&1; echo "rc:$?"); }
-# h3_pass <sha> — whether review_pass counts <sha> as reviewed for h3, as the lead's unmerged: line reads it.
-# shellcheck source=/dev/null
-h3_pass() { (PROJECT_DIR="${p}"; . "${SWARM%/*}/lib/agents.sh"; . "${SWARM%/*}/lib/merge.sh"; . "${SWARM%/*}/lib/build.sh"
-  if review_pass h3 "$1"; then echo pass; else echo none; fi); }
+# h3_pass <sha> — whether review_pass counts <sha> as reviewed for h3, as the lead's unmerged: line reads it:
+# through swarm.sh _lead-reads review-pass, whose frame the binary's base reads that review_pass runs need.
+h3_pass() {
+  local out
+  out="$(cd "${ROOT}/svc" && env -u SWARM_PROJECT SWARM_PROJECT="${p}" PATH="${MGH}:${STUB_BIN}:${PATH}" bash "${SWARM}" _lead-reads review-pass h3 "$1" 2>&1)"
+  if [[ "${out}" == "review-pass"$'\t'"h3"$'\t'"$1"$'\t'"0" ]]; then echo pass; else echo none; fi
+}
 accepted_lines() { awk -F'\t' '$2 == "base-accepted" && $3 == "h3" { sub(/ ~~ .*/, "", $5); print $5 }' "${p}/.swarm/events.tsv"; }
 "${GIT[@]}" -C "${W}" checkout -q -b story/h3; REV="$(wc3 h3.txt one)"
 "${GIT[@]}" -C "${W}" checkout -q main; wc3 g.txt g1 > /dev/null; "${GIT[@]}" -C "${W}" push -q origin main
