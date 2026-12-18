@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# tell_queue_fixture.sh — sourced by tell_queue_test.sh and tell_queue_reach_test.sh, so that neither
+# tell_queue_fixture.sh — sourced by tell_queue_test.sh, tell_queue_reach_test.sh and tell_lock_test.sh, so that none
 # runs long: a project, the stubs, and the helpers their cases use. A file that sources it first sets
 # HERE, SWARM, ROOT (its own mktemp root), p and Q, and exports HOME and CLAUDE_CONFIG_DIR under ROOT
 # (sleep_scale_test reads each test file for that). herdr and claude are stubs on PATH. herdr lists the
@@ -95,9 +95,9 @@ tell() {
 }
 prompts() { grep -c '^agent prompt ' "${ROOT}/keys.log" || true; }
 sent() { grep -qF -- "$1" "${ROOT}/keys.log" && echo yes || echo no; }
-# EVENT_AWK: agents.sh's EVENT_OUTCOME_AWK, read by sourcing it as swarm.sh does: outcome($5) is the
-# outcome without its key=value tail (a refusal's state=).
-EVENT_AWK="$(PROJECT_DIR="${ROOT}/src" bash -c 'source "$1/agents.sh"; printf %s "${EVENT_OUTCOME_AWK}"' _ "${HERE}/../bin/lib")"
+# EVENT_AWK: outcome($5) is an events.tsv outcome without its key=value tail (a refusal's state=): the
+# text before the first " ~~ ", which append_event writes between the two.
+EVENT_AWK='function outcome(s,  i) { i = index(s, " ~~ "); return i ? substr(s, 1, i - 1) : s }'
 # outcomes — the outcome of each tell:findings line for b1 in events.tsv, in order, joined by |.
 outcomes() { awk -F'\t' "${EVENT_AWK}"' $2 == "tell:findings" && $3 == "b1" { printf "%s%s", (n++ ? "|" : ""), outcome($5) }' "${p}/.swarm/events.tsv" 2>/dev/null; }
 # rounds — b1's findings rounds as findings_told counts them: its tell:findings lines logged ok, or
