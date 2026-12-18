@@ -48,13 +48,10 @@ esac
 
 // tellCase is one tell: what Claude Code (session: its status for b1's session sb, "" for none on
 // record, "fail" for a claude that fails) and herdr (status, and live at the prompt) read, the pane's
-// screen (a tests/fixtures/panes file), the tell's kind and file (the fixture's msg for ""), and setup,
-// run on the fixture before the tell.
+// screen (a tests/fixtures/panes file), the tell's kind, and setup, run on the fixture before the tell.
 type tellCase struct {
-	name, session, status, live, screen string
-	kind, file                          string
+	session, status, live, screen, kind string
 	setup                               func(t *testing.T, f tellFx)
-	env                                 []string
 }
 
 // tellFx is one tell's fixture: root holds the stubs and herdr's files, proj the project.
