@@ -50,7 +50,8 @@ func baseMovedEntry(c *call, repo func(context.Context) iface.Repo, host iface.C
 	if !ok {
 		wait = 0 // the deadline has passed: within starts no gh
 	}
-	call := merge.BaseMovedCall{Repo: a[0], Head: a[1], Base: a[2], Board: a[4], Wait: wait, Limit: a[5], ReadWait: a[6],
+	call := merge.BaseMovedCall{Repo: a[0], Head: a[1], Base: a[2], Wait: wait, Limit: a[5], ReadWait: a[6],
+		Board:   a[4], // outcome-scan: ok _base-moved's own <board paths> argument, read from no file
 		Project: c.frame.project, Merged: n > baseMovedArgs && a[7] != ""}
 	return refsStopped(func(stop context.Context) int {
 		gate := ciGateDeps(c)
