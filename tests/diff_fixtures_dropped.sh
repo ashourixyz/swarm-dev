@@ -24,7 +24,9 @@ dropped_git() {
 # ${ROOT}/fx/state, its merge commit then ${DROPPED_MERGE_SHA}; one green check run on <head> and on
 # that commit, and on that commit a green run of ci.yml, the one workflow, which runs on push to main,
 # and on <head> no run (its pull_request types skip synchronize); the base's head 7777777, with no
-# check run or status yet, which reads pending;
+# check run or status yet, which reads pending; a read of the head alone (gh pr view --json headRefOid,
+# dropped_hold's and review's) the head in ${ROOT}/fx/now while a fixture has written it, and a failed
+# read when that holds fail, gh pr merge then pinned to that head; gh pr list PR 7 as story/s's one open PR;
 # its commits from ${ROOT}/fx/prcommits through --jq; the PRs that hold any commit
 # (commits/<sha>/pulls, merged_parent's read) from ${ROOT}/fx/pulls through --jq, while a fixture has
 # written it; its one file the story's; no merge queue, no rules and no branch protection; the base
@@ -40,9 +42,16 @@ files='[{"filename":"docs/stories/s.md","status":"modified"}]'
 for a in "$@"; do path="${a}"; done
 q=.; prev=""; for a in "$@"; do [ "${prev}" != --jq ] || q="${a}"; prev="${a}"; done
 case "$1 $2" in
-  "pr view") printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isDraft":false}\n' "${st}" "${H}" "${mc}" ;;
+  "pr view") case "$*" in
+               *" --json headRefOid") now="${H}"; [ ! -f "${FX}/now" ] || now="$(cat "${FX}/now")"
+                                      [ "${now}" != fail ] || { echo "stub: gh pr view failed" >&2; exit 1; }
+                                      printf '{"headRefOid":"%s"}\n' "${now}"; exit ;;
+             esac
+             printf '{"state":"%s","headRefOid":"%s","baseRefName":"main","mergeCommit":%s,"changedFiles":1,"body":null,"commits":[{}],"mergeable":"MERGEABLE","headRefName":"story/s","isDraft":false}\n' "${st}" "${H}" "${mc}" ;;
+  "pr list") echo '[{"url":"https://github.com/o/r/pull/7"}]' ;;
   "pr merge") want=""; prev=""; for a in "$@"; do [ "${prev}" != --match-head-commit ] || want="${a}"; prev="${a}"; done
-              [ "${want}" = "${H}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
+              now="${H}"; [ ! -f "${FX}/now" ] || now="$(cat "${FX}/now")"
+              [ "${want}" = "${now}" ] || { echo "GraphQL: Head branch was modified. Review and try the merge again." >&2; exit 1; }
               echo MERGED > "${FX}/state" ;;
   "repo view") case "$*" in *nameWithOwner*) echo '{"nameWithOwner":"o/r"}' ;;
                  *) echo '{"squashMergeAllowed":true,"mergeCommitAllowed":true,"rebaseMergeAllowed":true}' ;; esac ;;
@@ -106,13 +115,15 @@ dropped_pr() {
 # dropped_project — a project ${ROOT}/proj under merge = agent, its board docs/ in its own repo, with
 # story s in review on PR 7, and its origin a local bare repo that gh names o/r. The user's settings
 # allow swarm.sh merge. Beside it, the bare ${ROOT}/o/r.git and its clone ${ROOT}/r, which
-# dropped-lines reads. A work repo ${ROOT}/w pushes main there with docs/stories/s.md; its branch own
+# dropped-lines reads. With DROPPED_TOP set, the project and the clone are <top>/proj and <top>/r
+# instead (repos_dir is the project's parent). A work repo ${ROOT}/w pushes main there with docs/stories/s.md; its branch own
 # deletes that file, main then adds `fix: true` to it (as board PR #1002 did), and own's merge of main
 # keeps the deletion. PR 7's head is that merge (OWN): pushed to refs/pull/7/head, and gh lists
 # main..OWN as its commits (dropped_pr). The command's cwd is the project, with no waits for merge's polls and reads
 # and 5 s for its CI waits.
 dropped_project() {
-  local p="${ROOT}/proj" w="${ROOT}/w"
+  local top="${DROPPED_TOP:-${ROOT}}" w="${ROOT}/w" p
+  p="${top}/proj"
   mkdir -p "${p}/.claude/swarm" "${p}/docs/stories" "${p}/.swarm" "${ROOT}/claude-config" "${ROOT}/o"
   echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${ROOT}/claude-config/settings.json"
   echo "merge = agent" > "${p}/.claude/swarm/config"
@@ -124,7 +135,7 @@ dropped_project() {
   dropped_git -C "${w}" checkout -q -b own; dropped_git -C "${w}" rm -q docs/stories/s.md; dropped_git -C "${w}" commit -qm 'the story is done'
   dropped_git -C "${w}" checkout -q main; printf '%s\n' 'status: ready' 'fix: true' x > "${w}/docs/stories/s.md"
   dropped_git -C "${w}" commit -qam 'fix: true'; dropped_git -C "${w}" push -q "${ROOT}/o/r.git" main
-  dropped_git clone -q "${ROOT}/o/r.git" "${ROOT}/r"
+  dropped_git clone -q "${ROOT}/o/r.git" "${top}/r"
   dropped_git -C "${w}" checkout -q own; dropped_git -C "${w}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
   rm -f "${w}/docs/stories/s.md"; dropped_git -C "${w}" add -A; dropped_git -C "${w}" commit -q --no-edit
   OWN="$(dropped_git -C "${w}" rev-parse HEAD)"
@@ -210,4 +221,136 @@ fx_dropped_merged_parent() {
   dropped_pr "${PMD}"
   printf '[{"number":6,"merged_at":"2026-11-22T00:00:00Z","merge_commit_sha":"%s"}]\n' "${sq}" > "${ROOT}/fx/pulls"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dropped-lines o/r 7 "${PMD}" main)
+}
+
+# The fixtures below run their command through DROPPED_RUN_CMD: bash -c with the clone's path, then
+# the command's words. Once the command exits, it masks each hold record's time as DROPPED_MERGE_CMD
+# does, reads the protected: records back onto stdout, and prints how many refs/swarm/dropped-lines
+# refs the run left in the clone, so a fetch's refs left behind are red. It exits with the command's code.
+# shellcheck disable=SC2016 # bash -c's own arguments
+DROPPED_RUN_CMD='clone="$1"; shift; rc=0; "$@" || rc=$?
+for s in .swarm/board-state/stories/*; do
+  [ ! -f "${s}" ] || perl -pi -e '"'"'s/(^protected: | \| )(\S+ [0-9a-f]{40}) \d+ /$1$2 <epoch> /g'"'"' "${s}"
+done
+echo "protected records: $(cat .swarm/board-state/stories/* 2>/dev/null | grep "^protected:" || echo none)"
+echo "refs/swarm/dropped-lines refs left: $(git -C "${clone}" for-each-ref refs/swarm/dropped-lines | grep -c "" || true)"
+exit "${rc}"'
+
+# dropped_run <swarm.sh args>... — FX_CMD runs swarm.sh with them through DROPPED_RUN_CMD.
+dropped_run() { FX_CMD=(bash -c "${DROPPED_RUN_CMD}" _ "${DROPPED_TOP:-${ROOT}}/r" bash "${TREE}/bin/swarm.sh" "$@"); }
+
+# dropped_commit <file> <line>... — w's <file> holds the lines, committed on the branch checked out;
+# prints the commit.
+dropped_commit() {
+  local w="${ROOT}/w"
+  mkdir -p "$(dirname "${w}/$1")"; printf '%s\n' "${@:2}" > "${w}/$1"
+  dropped_git -C "${w}" add -A; dropped_git -C "${w}" commit -qm "$1"; dropped_git -C "${w}" rev-parse HEAD
+}
+
+# dropped_land <file> <line>... — a commit on w's main that writes <file>, pushed to o/r.
+dropped_land() {
+  dropped_git -C "${ROOT}/w" checkout -q main; dropped_commit "$@" > /dev/null
+  dropped_git -C "${ROOT}/w" push -q "${ROOT}/o/r.git" main
+}
+
+# merge of story s's PR, its head a commit off main: gh lists no merge in it, so dropped_hold passes
+# with no fetch and the PR merges.
+fx_dropped_merge_no_merge() {
+  dropped_project; dropped_git -C "${ROOT}/w" checkout -q -b nm main
+  dropped_pr "$(dropped_commit n.txt n1)"; dropped_run merge "${DROPPED_URL}"
+}
+
+# dropped_moved_list <now> — dropped_project, then PR 7's head is A, a commit off main, while gh lists
+# the commits of B, a commit off main beside A, which lack A; a read of the head alone gives <now>:
+# B, A or fail.
+dropped_moved_list() {
+  local w="${ROOT}/w" a b
+  dropped_project
+  dropped_git -C "${w}" checkout -q -b mb main; b="$(dropped_commit b.txt b1)"
+  dropped_pr "${b}"; mv "${ROOT}/fx/prcommits" "${ROOT}/fx/b"
+  dropped_git -C "${w}" checkout -q -b ma main; a="$(dropped_commit a.txt a1)"
+  dropped_pr "${a}"; mv "${ROOT}/fx/b" "${ROOT}/fx/prcommits"
+  case "$1" in B) echo "${b}" ;; A) echo "${a}" ;; *) echo "$1" ;; esac > "${ROOT}/fx/now"
+}
+# merge with gh's list lacking the pinned head while gh pr view reads another head: the PR moved, so
+# dropped_hold passes, and the merge pinned to the old head is refused.
+fx_dropped_merge_list_moved() { dropped_moved_list B; dropped_run merge "${DROPPED_URL}"; }
+# The same, gh pr view reading the pinned head: held unchecked, its why ending `yet`.
+fx_dropped_merge_list_stale() { dropped_moved_list A; dropped_run merge "${DROPPED_URL}"; }
+# The same, gh pr view failing: held unchecked, with no `yet`.
+fx_dropped_merge_list_unread() { dropped_moved_list fail; dropped_run merge "${DROPPED_URL}"; }
+
+# merge with gh listing PR_COMMITS_MAX (250) commits, none a merge: held unchecked, as gh lists no more.
+fx_dropped_merge_max_commits() {
+  local i json=""
+  dropped_project
+  for i in $(seq 1 250); do json+="${json:+,}{\"sha\":\"$(printf '%040x' "${i}")\",\"parents\":[{\"sha\":\"${OWN}\"}]}"; done
+  echo "[${json}]" > "${ROOT}/fx/prcommits"
+  dropped_run merge "${DROPPED_URL}"
+}
+
+# merge of OWN while o/r's refs/pull/7/head is main's head: the fetch finds the PR moved, so merge
+# refuses it for a new review, with no hold and no record.
+fx_dropped_merge_moved_ref() {
+  dropped_project; dropped_git -C "${ROOT}/w" push -q -f "${ROOT}/o/r.git" "main:refs/pull/7/head"
+  dropped_run merge "${DROPPED_URL}"
+}
+
+# merge of a head whose merge of main drops main's line t-main: d, off main, adds d.txt; main then
+# appends t-main to t; d's merge of main keeps t without it. Held, and the hold's protected: record,
+# read back, names the line.
+fx_dropped_merge_held_record() {
+  local w="${ROOT}/w"
+  dropped_project; dropped_land t t1 t2
+  dropped_git -C "${w}" checkout -q -b d main; dropped_commit d.txt d1 > /dev/null
+  dropped_land t t1 t2 t-main
+  dropped_git -C "${w}" checkout -q d; dropped_merge main t1 t2
+  dropped_pr "$(dropped_git -C "${w}" rev-parse HEAD)"; dropped_run merge "${DROPPED_URL}"
+}
+
+# dropped_head <case> [<top>] — dropped_project (under <top>, when given), then <case> sets REV, the
+# head a review passed, and PR 7's head past it:
+#   clean    a, off main, adds a.txt (REV); main then adds g; a merges main, git's own merge
+#   carried  main adds d1/a; c, off main, adds d1/new (REV); main then renames d1 to d2; c merges main,
+#            keeping d1/new where it was where git's merge would move it: its remerge-diff is not
+#            empty, and the PR's own diff is the same
+#   own      n, off main, writes n.txt (REV), then writes it again: a commit of its own
+dropped_head() {
+  local w="${ROOT}/w"
+  DROPPED_TOP="${2:-}"; dropped_project
+  case "$1" in
+    clean) dropped_git -C "${w}" checkout -q -b a main; REV="$(dropped_commit a.txt a1)"
+           dropped_land g g1; dropped_git -C "${w}" checkout -q a; dropped_merge main ;;
+    carried) dropped_land d1/a a
+             dropped_git -C "${w}" checkout -q -b c main; REV="$(dropped_commit d1/new n)"
+             dropped_git -C "${w}" checkout -q main; dropped_git -C "${w}" mv d1 d2; dropped_git -C "${w}" commit -qm 'd1 to d2'
+             dropped_git -C "${w}" push -q "${ROOT}/o/r.git" main
+             dropped_git -C "${w}" checkout -q c; dropped_git -C "${w}" merge -q --no-ff --no-commit main > /dev/null 2>&1 || true
+             mkdir -p "${w}/d1"; echo n > "${w}/d1/new"; rm -f "${w}/d2/new"
+             dropped_git -C "${w}" add -A; dropped_git -C "${w}" commit -q --no-edit ;;
+    own) dropped_git -C "${w}" checkout -q -b n main; REV="$(dropped_commit n.txt n1)"; dropped_commit n.txt n2 > /dev/null ;;
+  esac
+  dropped_pr "$(dropped_git -C "${w}" rev-parse HEAD)"
+}
+# merge --head REV: a head past it by git's clean merges of main is accepted and merged; one whose
+# merge leaves the PR's own diff as it was carries the review; one with a commit of its own is refused
+# for a new review.
+fx_dropped_merge_head_clean() { dropped_head clean; dropped_run merge --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_merge_head_carried() { dropped_head carried; dropped_run merge --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_merge_head_own() { dropped_head own; dropped_run merge --head "${REV}" "${DROPPED_URL}"; }
+# review s --head REV on the same three heads: taken, taken as carried, refused.
+fx_dropped_review_head_clean() { dropped_head clean; dropped_run review s --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_review_head_carried() { dropped_head carried; dropped_run review s --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_review_head_own() { dropped_head own; dropped_run review s --head "${REV}" "${DROPPED_URL}"; }
+# Both again with the project and the clone under a path that holds a space: each leaves no ref.
+fx_dropped_merge_head_space_clean() { dropped_head clean "${ROOT}/a b"; dropped_run merge --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_merge_head_space_own() { dropped_head own "${ROOT}/a b"; dropped_run merge --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_review_head_space_clean() { dropped_head clean "${ROOT}/a b"; dropped_run review s --head "${REV}" "${DROPPED_URL}"; }
+fx_dropped_review_head_space_own() { dropped_head own "${ROOT}/a b"; dropped_run review s --head "${REV}" "${DROPPED_URL}"; }
+
+# dropped-lines on OWN with the clone's origin another repo's: a stop after the argument check, exit 2,
+# and no refs/swarm/dropped-lines ref left.
+fx_dropped_lines_other_origin() {
+  dropped_project; dropped_git -C "${ROOT}/r" remote set-url origin "${ROOT}/o/x.git"
+  dropped_run dropped-lines o/r 7 "${OWN}" main
 }
