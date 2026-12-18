@@ -39,7 +39,6 @@ DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the bin
 UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which base_union merges with
 UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
-BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (internal/merge's unlistedExit)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 # A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
 # handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
@@ -125,7 +124,7 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # rule, but a README.md there counts as outside; a renamed file's old path too), one a line. A transient
 # gh error is read again, three reads in all, <wait> apart. A read that fails otherwise fails (3); a
 # compare listing 300 files or more (GitHub lists no more), or no file for its commits, fails
-# BEHIND_UNLISTED (4), which merging the base in clears.
+# 4 (internal/merge's unlistedExit), which merging the base in clears.
 # ci_gate merged <owner/repo> <head> <new> <second> — succeed when every file <new>, a merge of <second>
 # into <head>, changes is <second>'s version of a file the PR left alone: compare <head>...<new> lists
 # the files compare <head>...<second> does, each with the same status, old path and blob, and none that
@@ -718,42 +717,22 @@ merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flis
 # commits run no tests, as CI's board-only gate has it. Conservative on purpose: GitHub ran the PR's CI on a merge ref that may hold
 # some of them, and the price is one more CI run. A compare it cannot read refuses too, and so does a
 # board-only gain when the board's repo cannot be read, naming the read. That refusal, and a compare that
-# cannot list what the base gained (BEHIND_UNLISTED), say to merge the base in, and why: merge cannot go
+# cannot list what the base gained (ci_gate behind's 4), say to merge the base in, and why: merge cannot go
 # ahead without it, and the head is then up to date, so nothing is left to read. With <merged> set, <head> is GitHub's merge of the
 # base, which the builder's worktree lacks, so each refusal says to pull the branch first. Each read stops after
 # BASE_MOVED_WAIT. Within one project, merge_pr holds merge_lock from this compare through the merge and
 # its read back, so two direct merges into one base cannot both pass it; merges from two projects, or by
-# hand, still can: only a merge queue closes that.
+# hand, still can: only a merge queue closes that. The binary's _base-moved entry (internal/merge's
+# BaseMoved) makes the compare and the board repo's read, and prints the count (exit 3) or the refusal (exit 1).
 base_moved() {
-  local out n p own why rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" fix="merge origin/$3 in, push, and merge the new head" tail=""
-  why="cannot tell whether $3 moved past ${2:0:7}'s CI"
-  [[ -z "${5:-}" ]] || { fix="pull the branch first (it holds GitHub's merge ${2:0:7}), then ${fix}"; tail="; $(pull_first)"; }
-  fix="merge cannot go ahead until the head has $3 in it, and then nothing is left to check: ${fix}"
-  out="$(within "${limit}" "$(gate_bin)" _ci-gate behind "$1" "$2" "$3" "$(board_paths)" \
-    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" </dev/null)" || rc=$?
+  local out rc=0
+  out="$(binary_run _base-moved "$1" "$2" "$3" "$4" "$(board_paths)" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
+    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${5:-}" </dev/null)" || rc=$?
   case ${rc} in
-    0) ;;
-    "${BEHIND_UNLISTED}") merge_fail "${why}: ${out#error }: ${fix}" ;;
-    142) merge_fail "${why}: the compare took over ${limit}s${tail}" ;;
-    *) merge_fail "${why}: ${out#error }${tail}" ;;
+    0) return 0 ;;
+    3) BASE_BEHIND="${out}"; return 1 ;;
+    *) merge_fail "${out:-_base-moved exited ${rc} and said nothing}" ;;
   esac
-  n="${out%%$'\n'*}"
-  [[ "${n}" =~ ^[0-9]+$ ]] || merge_fail "${why}: ${out}${tail}"
-  [[ ${n} -gt 0 ]] || return 0
-  # Only board paths changed. They are the board's repo's alone: in another repo a stories/ file is code.
-  if [[ "${out}" != *$'\n'* ]]; then
-    why+=": its ${n} commits change only board paths, and"
-    p="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" \
-      || merge_fail "${why} ${PROJECT_DIR}, the board's repo, has no origin: ${fix}"
-    # gh's own error line goes in the refusal; on success gh_answer keeps its JSON alone.
-    rc=0; own="$(gh_answer within "${limit}" gh repo view "${p}" --json nameWithOwner </dev/null)" || rc=$?
-    [[ ${rc} -ne 142 ]] || merge_fail "${why} gh did not say within ${limit}s which GitHub repo the board's origin is: ${fix}"
-    [[ ${rc} -eq 0 ]] || merge_fail "${why} gh repo view failed (${own##*$'\n'}): ${fix}"
-    own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || merge_fail "${why} gh repo view named no GitHub repo: ${fix}"
-    [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" != "${own}" ]] || return 0
-  fi
-  BASE_BEHIND="${n}"
-  return 1
 }
 
 # merge_base_update <owner/repo> <pr> <head> <base> <n> [<merged>] — base_moved found <n> commits <head> lacks:
@@ -1079,8 +1058,9 @@ base_pr_now() {
 }
 
 # pull_first — what each refusal after a base merge tells the builder: GitHub's merge commit is on the
-# PR's branch but not in the builder's worktree, so a push from there would be refused.
-pull_first() { echo "the builder pulls its branch (git pull --ff-only) before it pushes: GitHub's merge commit is not in its worktree"; }
+# PR's branch but not in the builder's worktree, so a push from there would be refused. The binary's
+# _pull-first entry prints it (internal/merge's PullFirst).
+pull_first() { binary_run _pull-first; }
 
 # pull_forward <old> <new> <branch> — after GitHub, or base_union keeping both sides of a list-file
 # conflict (base_resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
