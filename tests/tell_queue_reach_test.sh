@@ -2,8 +2,8 @@
 # tell_queue_reach_test.sh — tell_queue_test.sh's other cases. Five looks in a row while herdr's list
 # fails hand a queued tell to the lead, counted afresh by each check. Queued findings due a step-up or a
 # top-rung hold while the story's lock is held go back in the queue; with no lock held, a top-rung hold
-# takes them into its block and kept file, never sent nor handed to the lead. tell_requeue (agents.sh
-# sourced) puts a tell on its way back once: under the queue's lock when it is free, and with another
+# takes them into its block and kept file, never sent nor handed to the lead. A check (swarm.sh
+# _tell-queue-check) puts a tell left on its way back once: under the queue's lock when it is free, and with another
 # caller's lock held all the same, leaving that lock; never over a newer one. One herdr sent but never
 # showed taken up (${ROOT}/nosend: no status in its reply, idle on every read) is not to be sent again
 # as findings: its line says it may have arrived, and it counts as one round. One herdr refused as
@@ -84,35 +84,57 @@ check "queued findings a top-rung hold takes: in its block and its kept file, th
 : > "${p}/.claude/swarm/config"; git -C "${p}" remote remove origin
 rm -rf "${ROOT}/bin/gh" "${ROOT}/proj-wt" "${p}/docs/stories/b1.md" "${p}/.swarm/escalated" "${p}/.swarm/briefs" "${p}/.swarm/board-state"
 
-# tell_requeue, called as the check calls it (agents.sh sourced): it puts a tell on its way
-# (.sending.<token>) back in the queue under the queue's lock. With the lock free it takes it for the
-# move (${ROOT}/mv.log: whether b1.lock was there when mv ran) and lets it go after; with another
-# caller's lock held past note_lock's wait it puts the tell back all the same and leaves that lock as it
-# was. A newer tell queued meanwhile is kept, never overwritten (mv -n): the tell is not doubled.
-# requeue — tell_requeue b1's findings entry and its .sending.t5.
+# tell_requeue, driven from outside: a check (swarm.sh _tell-queue-check b1 t9, its token in b1.later)
+# finds a tell left on its way (.sending.t5) and puts it back in the queue under its name, keeping its
+# age, before it reads herdr's list (b1 busy, so nothing is sent). With the lock free it takes it for the
+# move (an mv stub first on the check's PATH logs to ${ROOT}/mv.log whether b1.lock was there when the
+# put-back's mv ran) and lets it go after. With another caller's lock held (made
+# as note_lock makes it) it puts the tell back all the same, after note_lock's wait, and leaves that lock
+# as it was. A newer tell queued meanwhile is kept, never overwritten (mv -n): the tell is not doubled.
+mkdir -p "${ROOT}/mvbin"
+printf '#!/bin/sh\ncase "$*" in *.sending.t5*) if [ -d "%s/b1.lock" ]; then echo locked; else echo unlocked; fi >> "%s/mv.log" ;; esac\nexec %s "$@"\n' \
+  "${Q}" "${ROOT}" "$(command -v mv)" > "${ROOT}/mvbin/mv"
+chmod +x "${ROOT}/mvbin/mv"
+# requeue — seed b1.later and a .sending.t5 dated 2020 (its age, also on ${ROOT}/aged), run the check
+# in the background and wait (60 s at most) until the .sending is gone.
 requeue() {
-  PROJECT_DIR="${p}" SWARM_HOME="${HERE}/.." MVLOG="${ROOT}/mv.log" bash -c 'source "$1/agents.sh"
-    mv() { if [[ -d "${TELL_QUEUE}/b1.lock" ]]; then echo locked; else echo unlocked; fi >> "${MVLOG}"; command mv "$@"; }
-    tell_requeue b1 "${TELL_QUEUE}/b1.findings" "${TELL_QUEUE}/b1.findings.sending.t5"' _ "${HERE}/../bin/lib"
+  mkdir -p "${Q}"; echo "$(date +%s) t9 -" > "${Q}/b1.later"; : > "${ROOT}/mv.log"
+  printf 'b1 w:9 conductor\nfix round back\n' > "${Q}/b1.findings.sending.t5"
+  touch -t 202001010000 "${Q}/b1.findings.sending.t5" "${ROOT}/aged"
+  (cd "${p}" && exec env -u SWARM_PROJECT -u HERDR_PANE_ID HERDR_ENV=1 SWARM_NOTE_WAKE_SECS=1 PATH="${ROOT}/mvbin:${ROOT}/bin:${PATH}" \
+    bash "${SWARM}" _tell-queue-check b1 t9 </dev/null >/dev/null 2>&1) &
+  CHECK=$!
+  until_ok test ! -e "${Q}/b1.findings.sending.t5" || true
 }
-# requeued — the queue's findings entries, then the text of b1.findings and whether b1.lock is there.
-requeued() { echo "$(cd "${Q}" && compgen -G 'b1.findings*' | tr '\n' ' ')|$(tail -n +2 "${Q}/b1.findings" 2>/dev/null)|$([[ -d "${Q}/b1.lock" ]] && echo locked || echo free)"; }
-fresh; mkdir -p "${Q}"; : > "${ROOT}/mv.log"
-printf 'b1 w:9 conductor\nfix round back\n' > "${Q}/b1.findings.sending.t5"
-requeue
-check "tell_requeue with the queue's lock free: puts the tell back once, under the lock, and lets it go" "b1.findings |fix round back|free|locked" \
-  "$(requeued)|$(cat "${ROOT}/mv.log")"
-fresh; mkdir -p "${Q}/b1.lock"; : > "${ROOT}/mv.log"   # another caller holds the lock past note_lock's wait
-printf 'b1 w:9 conductor\nfix round back\n' > "${Q}/b1.findings.sending.t5"
-requeue
-check "tell_requeue with another caller's lock held: puts the tell back once all the same, that lock left as it was" "b1.findings |fix round back|locked" \
-  "$(requeued)"
-rmdir "${Q}/b1.lock"
-fresh; mkdir -p "${Q}"
-printf 'b1 w:9 conductor\nfix round newer\n' > "${Q}/b1.findings"; printf 'b1 w:9 conductor\nfix round back\n' > "${Q}/b1.findings.sending.t5"
-requeue
-check "tell_requeue with a newer tell queued meanwhile: keeps the newer, the older not put back over it or left on its way" "b1.findings |fix round newer|free" \
-  "$(requeued)"
+# stop_check — end the check: with the queue's lock taken, remove its b1.later (its next look then ends
+# it), and wait for it, so no look holds the lock when the case reads the queue.
+stop_check() {
+  until_ok mkdir "${Q}/b1.lock" 2>/dev/null || true
+  rm -f "${Q}/b1.later"; rmdir "${Q}/b1.lock"
+  wait "${CHECK}" || true
+}
+# requeued — the queue's findings entries, the text of b1.findings, whether it kept the age the .sending
+# had, and whether b1.lock is there.
+requeued() {
+  local aged=no
+  [[ "${Q}/b1.findings" -nt "${ROOT}/aged" || "${Q}/b1.findings" -ot "${ROOT}/aged" ]] || aged=yes
+  echo "$(cd "${Q}" && compgen -G 'b1.findings*' | tr '\n' ' ')|$(tail -n +2 "${Q}/b1.findings" 2>/dev/null)|${aged}|$([[ -d "${Q}/b1.lock" ]] && echo locked || echo free)"
+}
+fresh; state busy
+requeue; stop_check
+check "a check that finds a tell left on its way, the queue's lock free: puts it back once under its name, its age kept, under the lock, then lets it go" \
+  "b1.findings |fix round back|yes|free|locked" "$(requeued)|$(cat "${ROOT}/mv.log")"
+fresh; state busy; mkdir -p "${Q}/b1.lock"; touch -r "${Q}/b1.lock" "${ROOT}/lockmade"
+requeue   # another caller holds the lock past note_lock's wait
+check "a check that finds a tell left on its way, another caller's lock held: puts it back once all the same, that lock left as it was" \
+  "b1.findings |fix round back|yes|locked|yes" \
+  "$(requeued)|$([[ "${Q}/b1.lock" -nt "${ROOT}/lockmade" || "${Q}/b1.lock" -ot "${ROOT}/lockmade" ]] && echo no || echo yes)"
+rmdir "${Q}/b1.lock"; stop_check
+fresh; state busy; mkdir -p "${Q}"
+printf 'b1 w:9 conductor\nfix round newer\n' > "${Q}/b1.findings"
+requeue; stop_check
+check "a check that finds a tell left on its way, a newer one queued meanwhile: keeps the newer, the older not put back over it or left on its way" \
+  "b1.findings |fix round newer|no|free" "$(requeued)"
 
 fresh; state busy
 tell "fix round one" >/dev/null
