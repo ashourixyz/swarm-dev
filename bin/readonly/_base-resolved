@@ -1,0 +1,1 @@
+writes nothing: it reads whether events.tsv records a sha as merge's own merge of the base
