@@ -37,6 +37,16 @@ func (c Conductors) Full(st iface.Store, label string) string {
 	return conductorPrefix + label
 }
 
+// InPane is the full name of the conductor whose tab record, under state, is the line "<pane> conductor",
+// by that tab's label (Full), or "" when pane has no such record.
+func (c Conductors) InPane(st iface.Store, state, pane string) string {
+	label := conductorLabel(st, state, pane)
+	if label == "" {
+		return ""
+	}
+	return c.Full(st, label)
+}
+
 // conductorOverflow is label without a trailing -<digits>, and whether it had one: bash's -[0-9]+$ and
 // ${l%-*}.
 func conductorOverflow(label string) (string, bool) {

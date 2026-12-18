@@ -31,6 +31,9 @@ const (
 	notesBusy = "busy"
 )
 
+// notesLead is who a note with no Sender is from.
+const notesLead = "the lead"
+
 // notesStamp is the note's header time, date -u +%Y-%m-%dT%H:%M:%SZ.
 const notesStamp = "2006-01-02T15:04:05Z"
 
@@ -42,6 +45,9 @@ type Deps struct {
 	Sleep    func(time.Duration)
 	Project  string
 	WakeSecs int
+	// Sender is the full name of the agent that sends the note, conduct-<epic> or review-<slug>, and ""
+	// for the lead.
+	Sender string
 	// Lock and Unlock are note_lock and its rmdir: tells.Dir's Lock and Unlock over <base>.lock.
 	Lock   func(base string) error
 	Unlock func(base string) error
@@ -74,7 +80,7 @@ func (d Deps) Inbox(name string) string {
 
 // Note is tell_agent's note branch: name is a conductor of this project in pane, file the note. A gone
 // state (UpgradeState, not cut) refuses it with ErrGone before anything lands. Otherwise it appends
-// `From the lead (<UTC time>):`, a blank line, the file and a blank line to the inbox in one write, built
+// `From <sender> (<UTC time>):` (Sender, or `the lead` for none), a blank line, the file and a blank line to the inbox in one write, built
 // first so the conductor's mv never takes half a note, marks each queued: head seen (QueuedSent), gives a
 // review agent's .swarm/reviews/*.stop.md its .told marker, and wakes the conductor (Wake). It gives the
 // noted line, which says when the wake prompt went.
@@ -87,7 +93,11 @@ func Note(d Deps, name, pane, file string) (string, error) {
 		return "", err
 	}
 	base := d.Inbox(name)
-	head := "From the lead (" + d.Now().UTC().Format(notesStamp) + "):\n\n"
+	sender := d.Sender
+	if sender == "" {
+		sender = notesLead
+	}
+	head := "From " + sender + " (" + d.Now().UTC().Format(notesStamp) + "):\n\n"
 	msg := strings.TrimRight(head+string(body), "\n")
 	if err := d.Store.AppendLine(base+".md", msg+"\n"); err != nil {
 		return "", err

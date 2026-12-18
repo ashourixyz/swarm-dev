@@ -15,11 +15,13 @@ import (
 // UnreadNoteMinutes is how long a note may sit in a conductor's inbox before it counts as unread.
 const UnreadNoteMinutes = 60
 
-// The inbox's path and the header swarm.sh tell writes on each note, `From the lead (<UTC time>):`.
+// The inbox's path and the header swarm.sh tell writes on each note, `From <sender> (<UTC time>):`,
+// where the sender is `the lead`, conduct-<epic> or review-<slug>.
 const (
 	unreadInboxDir  = "inbox"
 	unreadInboxExt  = ".md"
-	unreadNoteHead  = "From the lead ("
+	unreadNoteHead  = "From "
+	unreadNoteOpen  = " ("
 	unreadNoteTail  = "):"
 	unreadTimeForm  = "2006-01-02T15:04:05Z"
 	unreadSecsInMin = 60
@@ -31,7 +33,7 @@ func UnreadInbox(project, name string) string {
 }
 
 // UnreadSince is when the oldest note in an inbox was written, in seconds since the epoch, given the
-// inbox's text and its mtime: the time on its first `From the lead (<time>):` line. A later note's
+// inbox's text and its mtime: the time on its first `From <sender> (<time>):` line. A later note's
 // append moves the file's mtime, so the mtime counts only when no such line parses.
 func UnreadSince(text string, mtime float64) float64 {
 	for _, l := range strings.Split(text, "\n") {
@@ -39,6 +41,7 @@ func UnreadSince(text string, mtime float64) float64 {
 		if !ok {
 			continue
 		}
+		_, rest, _ = strings.Cut(rest, unreadNoteOpen)
 		stamp, ok := strings.CutSuffix(strings.TrimRight(rest, " \r"), unreadNoteTail)
 		if !ok {
 			continue

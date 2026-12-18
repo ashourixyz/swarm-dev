@@ -21,7 +21,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
-	"github.com/redscaresu/swarm-dev/internal/pyjson"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/redscan"
 )
 
@@ -47,13 +47,8 @@ const (
 	redScanNot     = 1
 )
 
-// redScanReviewName is pane_review_name's test of the one name the pane's records give, and
-// redScanRetired its test of a retired name.
-var (
-	redScanReviewName = regexp.MustCompile(`^review-[a-z0-9-]+$`)
-	redScanRetired    = regexp.MustCompile(`-done[0-9]*$`)
-	redScanOwnerName  = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
-)
+// redScanOwnerName is an owner/name, as repo_name keeps it.
+var redScanOwnerName = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
 
 func init() {
 	// wait-pr's red arm runs _review-red-scan in a swarm.sh of its own under within; the watch entry runs
@@ -212,86 +207,22 @@ func redScanReadState(c *call, runner iface.AgentRunner, name string) string {
 }
 
 // redScanReviewPane is review_pane over one read of herdr's agent list, which bash read before it
-// looked at anything else: <slug> when every tab record of HERDR_PANE_ID names review-<slug>, not a
-// retired name, the newest agents.tsv line for that agent name has role review, and herdr lists an
-// agent of that name in the pane. Else "".
+// looked at anything else: <slug> when the pane running this (HERDR_PANE_ID) is review-<slug>'s by exact
+// record (paneagent's Name), else "".
 func redScanReviewPane(c *call, runner iface.AgentRunner, name func(string) string) string {
 	list, err := runner.Agents(redScanBound)
 	if err != nil {
 		list = nil
 	}
-	pane := os.Getenv("HERDR_PANE_ID")
-	review := redScanPaneName(c, pane)
-	if review == "" || redScanRole(c, name(review)) != "review" || !redScanInPane(list, pane, name(review)) {
-		return ""
-	}
-	return strings.TrimPrefix(review, "review-")
+	p := redScanPane(c, os.Getenv("HERDR_PANE_ID"), name)
+	return strings.TrimPrefix(p.Name(paneagent.Review, func() []byte { return list }), "review-")
 }
 
-// redScanPaneName is pane_review_name: the one name the tab records give pane (lines of two words,
-// the first the pane), when it is review-<slug> and not retired; else "".
-func redScanPaneName(c *call, pane string) string {
-	files, err := c.store.Glob(c.frame.project+redScanState, "*")
-	if err != nil {
-		return ""
-	}
-	names := map[string]bool{}
-	for _, f := range files {
-		if strings.HasSuffix(f, ".tmp") || !c.store.IsFile(f) {
-			continue
-		}
-		data, err := c.store.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		for l := range strings.SplitSeq(string(data), "\n") {
-			if w := strings.Fields(l); len(w) == 2 && w[0] == pane {
-				names[w[1]] = true
-			}
-		}
-	}
-	if len(names) != 1 {
-		return ""
-	}
-	for n := range names {
-		if redScanReviewName.MatchString(n) && !redScanRetired.MatchString(n) {
-			return n
-		}
-	}
-	return ""
-}
-
-// redScanRole is the role column of agents.tsv's newest line for the agent name, "" with none.
-func redScanRole(c *call, name string) string {
-	data, err := c.store.ReadFile(c.frame.agentsLog)
-	if err != nil {
-		return ""
-	}
-	role := ""
-	for l := range strings.SplitSeq(string(data), "\n") {
-		if f := strings.Split(l, "\t"); len(f) >= 3 && f[2] == name {
-			role = f[1]
-		}
-	}
-	return role
-}
-
-// redScanInPane is review_pane's Python any(): an agent of herdr's list in pane holds name. A list
-// that is no JSON, has no result.agents, or an entry before the match that is no object, is false,
-// where the Python raised.
-func redScanInPane(list []byte, pane, name string) bool {
-	for _, e := range leadStuckAgentList(list) {
-		a, ok := e.(pyjson.Object)
-		if !ok {
-			return false
-		}
-		p, _ := a.Get(leadStuckPane)
-		n, _ := a.Get(leadStuckName)
-		if p == pane && n == name {
-			return true
-		}
-	}
-	return false
+// redScanPane is the pane id and the project's records of it, with name agent_name. A note's sender
+// (tell.go) is read from it too.
+func redScanPane(c *call, id string, name func(string) string) paneagent.Pane {
+	return paneagent.Pane{Store: c.store, ID: id, State: c.frame.project + redScanState, AgentsLog: c.frame.agentsLog,
+		Conductors: agentnamesConductors(c), Cut: name}
 }
 
 // redScanStoryEnv is `story_env <file> >/dev/null` as the review scan reads it. A story whose front

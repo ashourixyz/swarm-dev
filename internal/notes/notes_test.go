@@ -130,6 +130,17 @@ func TestNoteAppendsToTheInbox(t *testing.T) {
 	notesEq(t, "the inbox", "From the lead (2026-12-18T09:00:00Z):\n\none\n\nFrom the lead (2026-12-18T09:00:01Z):\n\ntwo\n\n", r.read(r.base()+".md"))
 }
 
+// A note with a Sender is headed with it, and the next, with none, with the lead.
+func TestNoteIsHeadedWithItsSender(t *testing.T) {
+	r := newNotesRig(t)
+	r.state = notesBusy
+	r.deps.Sender = "conduct-f"
+	r.note("one")
+	r.deps.Sender = ""
+	r.note("two")
+	notesEq(t, "the inbox", "From conduct-f (2026-12-18T09:00:00Z):\n\none\n\nFrom the lead (2026-12-18T09:00:00Z):\n\ntwo\n\n", r.read(r.base()+".md"))
+}
+
 func TestAGoneConductorIsRefusedBeforeTheNoteLands(t *testing.T) {
 	r := newNotesRig(t)
 	r.state = notesGone

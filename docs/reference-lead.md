@@ -1563,7 +1563,7 @@ Its lines take the forms of next's `idle:` lines and wait --lead's `unmerged:` l
 - `unread-note: <conductor> (note <age> old, not read), exit: swarm.sh close <conductor>, then swarm.sh conduct <epic>`: a running conductor whose inbox, `.swarm/inbox/<conductor>.md`, has held a note for over 60 minutes.
   `swarm.sh tell <conductor> note` appends each note there, and the conductor moves the file to `.reading.md` when it reads it, so a note still there is unread.
   A conductor on its own long background wait reads its inbox only between turns, so another note would go unread too.
-  The age runs from the first note's `From the lead (<time>):` line, since each later note moves the file's mtime.
+  The age runs from the first note's `From <sender> (<time>):` line, since each later note moves the file's mtime.
   The exit is the restart that `/swarm-dev:swarm`'s restart rule gives a conductor, which saves the inbox first; the backlog's conductor restarts with `swarm.sh conduct --backlog`.
 
 It prints nothing when nothing stalls, and exits 0.
