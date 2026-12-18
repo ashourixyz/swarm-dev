@@ -331,7 +331,7 @@ func redScanRepoSlug(c *call, host iface.CodeHost, repo iface.Repo, name string)
 }
 
 // redScanKept is `repo_name get <origin>`: the last owner/name the memory keeps for origin, "" with
-// none.
+// none. A last line with no newline is still being written, and read -r never reads it.
 func redScanKept(c *call, origin string) string {
 	if origin == "" || strings.ContainsAny(origin, " \t\n\v\f\r") {
 		return ""
@@ -340,6 +340,7 @@ func redScanKept(c *call, origin string) string {
 	if err != nil {
 		return ""
 	}
+	data = data[:bytes.LastIndexByte(data, '\n')+1]
 	got := ""
 	for l := range strings.SplitSeq(string(data), "\n") {
 		// read -r url own: a third word stays in own, which then is no owner/name.
