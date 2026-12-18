@@ -86,9 +86,9 @@ rm -rf "${ROOT}/bin/gh" "${ROOT}/proj-wt" "${p}/docs/stories/b1.md" "${p}/.swarm
 
 # The put-back (internal/tellhandoff's Requeue), driven from outside: a check (swarm.sh _tell-queue-check
 # b1 t9, its token in b1.later) finds a tell left on its way (.sending.t5) and puts it back in the queue
-# under its name, keeping its age, before it reads herdr's list (b1 busy, so nothing is sent), and lets
-# the lock go after. That it holds the lock for the move is TestRequeue's (internal/tellhandoff): the
-# move runs in the binary, where no stub on PATH sees it. With another caller's lock held (made as the
+# under its name, keeping its age, before it reads herdr's list (b1 busy, so nothing is sent). That it
+# holds the queue's lock for the move and lets it go after is TestRequeue's (internal/tellhandoff): the
+# move runs in the binary, where no stub on PATH sees it, and stop_check below clears any lock left. With another caller's lock held (made as the
 # queue's lock is made, a mkdir) it puts the tell back all the same, after the lock's wait, and leaves
 # that lock as it was. A newer tell queued meanwhile is kept, never overwritten: the tell is not doubled.
 # requeue — seed b1.later and a .sending.t5 dated 2020 (its age, also on ${ROOT}/aged), run the check
@@ -118,7 +118,7 @@ requeued() {
 }
 fresh; state busy
 requeue; stop_check
-check "a check that finds a tell left on its way, the queue's lock free: puts it back once under its name, its age kept, then lets the lock go" \
+check "a check that finds a tell left on its way, the queue's lock free: puts it back once under its name, its age kept" \
   "b1.findings |fix round back|yes|free" "$(requeued)"
 fresh; state busy; mkdir -p "${Q}/b1.lock"; touch -r "${Q}/b1.lock" "${ROOT}/lockmade"
 requeue   # another caller holds the lock past the lock's wait
