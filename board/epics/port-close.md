@@ -30,6 +30,24 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-18):** the stories were re-read against main at 158a6edc (reread-port-close). 2 kept (close-frame-fields, close-idle-switch), 0 dropped, 28 re-scoped. Every bin/lib line the plan cited at 64e19a7d has moved, by 100 to 1,700 lines. Most bodies are unchanged, and the re-scoped stories carry their new lines. Bash that changed or landed since the plan, each now in its story:
+- close_agent's lead hold (under_lead_hold, `_hold --why`): close-agent-go, close-fixtures.
+- conductor_busy's and close_idle_wait's between-turns read (`_bg-running --between`): close-keep-go, close-idle-go, close-idle-wire, close-fixtures, close-idle-fixtures.
+- close_pane through `_pane-gone` (#1656) and close_cut's `_close-cut` (#1650), which put internal/closepanes and internal/closeagent on main, so neither story adds a doc.go: close-panes-go, close-agent-go, close-agent-wire, close-fixtures, close-switch.
+- internal/agentnames' Cut (#1601) and Conductors.Full (#2366), on main, so close-fields-go adds no Cut and no TabConductor.
+- tidy_panes through `_tidy-panes` with keep lines, tidy_worktrees' board-PR keep reason, and tidy_board's batched depends_on read and decided list: close-tidy-go, close-tidy-fixtures, close-board-go, tidy-switch.
+- report_collected and conductor_report are Go (internal/next, internal/boardstate), so close-arms drops `_conductor-report` and `_report-collected`, and close-idle-go and close-idle-wire call them in process.
+- epic_built, worktree_for and heads_green are Go (internal/boardstate, cmd/swarm/lead_heads.go), so the contradictions that named their port's slug are settled: close-board-go, close-tidy-wire, close-clear-wire, close-agent-wire.
+- A read-only entry is a file bin/readonly/<name> with an empty tests/readonly/<name> (bin/swarm.sh:785), not a READ_ONLY_COMMANDS and RO_EXPECTED line: close-arms, close-switch.
+- has_records' and label_record's callers outside close are now lead_bridge_reads and next_bridge_reads: close-records-go, close-switch.
+
+No story carries a fix: each is `port: true` and ports bash only. No depends_on line changed. No changed story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:, so this gate lists no carve-out. Every story stays `blocked` on this gate, through the epic's depends_on, until `swarm.sh finish reread-port-close`.
+
+Re-checks in this gate's scope:
+- close-agent-wire and close-idle-wire, on bridge-starts and tell-arms: both have merged (#2391, #2390), and this re-read read the two stories against them.
+- close-arms and close-switch, on tell-arms and tell-switch: tell-arms has merged and was read. tell-switch (#2424) is open, and the lead reads both stories against main once it merges.
+- close-frame-fields, on story-frame-fields (port-story): still on the board, and the lead reads the story against main once it merges.
+
 **Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
 - size. The epic says about 850 lines, three port stories after one tests-only story (board/epics/port-close.md:23). The bash is about 1,050 lines plus 90 of tidy_panes.py, and close calls rules from five later epics. After the reviews, the plan is 30 stories: 1 tests-only, 4 fixture stories, 1 bash arms story, 1 frame story, 14 Go rules stories, 6 wiring stories and 3 switch stories. Each is near 300 lines or less, since stories like these landed at 2.6 to 3.4 times their estimate. Accept, or raise the cap?
 - failed_build, clear_build and impossible_refused move from port-step-up's range (lifecycle.sh:748-1741) into close-decide-go and close-clear-go. failed_build and impossible_refused have only close's callers; clear_build's others are board.sh's merged_build and reconcile, which run `_clear-build`. port-step-up's Done when still holds: they are gone. The other way is to bridge them through close-arms, and then no close that counts a build could pass the harness.
@@ -59,4 +77,3 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - P8: The file lists shrink with the files: the shellcheck list (Makefile:37; .github/workflows/ci.yml:41; AGENTS.md), py_compile (ci.yml:44), LINT_FILES (Makefile:47) and scripts/test-map.tsv's rows.
 - P13: A port's check that it starts no python3, awk, sed, perl or curl covers the ported body. The frame's own starts, such as the awk that checks SWARM_SLEEP_SCALE (bin/swarm.sh:120), are port-frame's, and the full check with a failing python3 on PATH is bash-retired's.
 - P14: Any story, in any stage, that changes output on purpose adds its entry to its stage's allow list in its own PR, citing the story and the exact lines. port-checks writes the entries for the stories that merged before the list existed, ship-gates' two at least.
-
