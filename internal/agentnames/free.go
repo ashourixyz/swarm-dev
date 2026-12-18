@@ -137,7 +137,7 @@ func freeFinished(name, state string) error {
 	case state == "busy" || state == "herdr:working":
 		return errors.New(name + ": an agent with this name is still working; wait for it, or use another name")
 	case strings.HasPrefix(state, "waiting") || state == "herdr:blocked":
-		return errors.New(name + ": an agent with this name is waiting on " + freeWaitingFor(state) +
+		return errors.New(name + ": an agent with this name is waiting on " + WaitingFor(state) +
 			"; answer it (herdr agent read " + name + "), or use another name")
 	case state == "unknown":
 		return errors.New(name + ": Claude Code gives no state for the session holding this name (unknown)" + look)
@@ -147,9 +147,9 @@ func freeFinished(name, state string) error {
 	return errors.New(name + ": the agent holding this name is '" + strings.TrimPrefix(state, freeHerdr) + "', not finished, so it is not retired" + look)
 }
 
-// freeWaitingFor is waiting_for (bin/lib/agents.sh): what a waiting state says it waits for, or
+// WaitingFor is waiting_for (bin/lib/agents.sh): what a waiting state says it waits for, or
 // "a prompt" when it does not say.
-func freeWaitingFor(state string) string {
+func WaitingFor(state string) string {
 	if w, ok := strings.CutPrefix(state, "waiting: "); ok {
 		return w
 	}
