@@ -1,14 +1,17 @@
 package main
 
 // The tell and _tell entries' tests. Most run the Go entry alone, over a stub swarm.sh whose arms log
-// their calls; TestTellEventLineKeepsNoNestedField runs swarm.sh's tell, through a copy of the plugin.
+// their calls; TestTellEventLineKeepsNoNestedField and TestTellQueuedGoesPastAHungTask run swarm.sh's
+// tell, through a copy of the plugin.
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -462,5 +465,41 @@ func TestTellPastAHungTask(t *testing.T) {
 				t.Errorf("the tell ended %+v, want %q", d, tc.want)
 			}
 		})
+	}
+}
+
+// If a tell queued for a busy agent is no longer sent once its turn ends on a shell that has run past
+// stall_minutes (2026-12-17: two tells queued this way were never sent), this goes red. The plugin's own
+// swarm.sh tell queues it and starts the check, and the check sends it through swarm.sh tell: nothing
+// here runs the check or the delivery.
+func TestTellQueuedGoesPastAHungTask(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	f := tellSetup(t, root, tellCase{session: "busy", status: "idle"})
+	log := filepath.Join(root, "claude-config", "projects", "p", "sb.jsonl")
+	hung := tellTestHungLog("2020-01-01T00:00:00.000Z")
+	// The shell's launch and its result alone are a turn under way, so the tell is queued.
+	tellWrite(t, log, strings.Join(strings.SplitAfter(hung, "\n")[:2], ""))
+	cmd := exec.Command("bash", filepath.Join(tellPlugin(t), "bin", "swarm.sh"), "tell", "b1", "nudge", filepath.Join(root, "msg"))
+	cmd.Dir, cmd.Env = f.proj, tellEnv(root)
+	out, err := cmd.CombinedOutput()
+	if want := "queued: b1 (busy); delivered when its turn ends, so do not tell it again\n"; err != nil || string(out) != want {
+		t.Fatalf("the tell ended %v with %q, want %q", err, out, want)
+	}
+	later := filepath.Join(f.proj, ".swarm", "tells", "b1.later")
+	t.Cleanup(func() { _ = os.Remove(later) }) // a check still looking ends once its .later is gone
+	line, err := os.ReadFile(later)
+	tellMust(t, err)
+	check, err := strconv.Atoi(strings.TrimSpace(string(line[bytes.LastIndexByte(line, ' ')+1:])))
+	if err != nil {
+		t.Fatalf("the check's .later is %q, want its pid last", line)
+	}
+	tellWrite(t, log, hung) // the turn ends, the shell still live
+	for until := time.Now().Add(tellCheckTestBound); bridgeAlive(check) && time.Now().Before(until); {
+		time.Sleep(200 * time.Millisecond)
+	}
+	keys, _ := os.ReadFile(filepath.Join(root, "keys.log"))
+	if !strings.Contains(string(keys), "agent prompt w:9") {
+		t.Errorf("herdr's prompts are %q, want the queued nudge sent to w:9 by the check tell started", keys)
 	}
 }
