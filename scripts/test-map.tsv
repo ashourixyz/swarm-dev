@@ -814,6 +814,10 @@ internal/adapter/herdr/lists*.go internal/adapter/herdr/procs*.go	tests/where_te
 # The herdr adapter's ps -p of one pid (pid_command.go), which next's no-wait: line reads: its Go tests drive it
 # through a stub ps and the real one, and next_test.sh's no-wait cases drive it through next.
 internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The queued tell's handoff to the lead (internal/tellhandoff) and the store's MoveNew (iface/move.go,
+# adapter/store/move.go), which nothing runs yet: their Go tests, which go-checks runs, drive them over a
+# temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
+internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
