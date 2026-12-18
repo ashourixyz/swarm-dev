@@ -1289,7 +1289,7 @@ merged_parent() {
 }
 
 # pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
-# commits (dropped_lines, base_union, base_merges_only), through the binary's _pr-fetch entry
+# commits (dropped_lines, base_union), through the binary's _pr-fetch entry
 # (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
 # BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
 # <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
@@ -1311,64 +1311,31 @@ pr_fetch() {
 }
 
 # remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
-# git show --remerge-diff (the _dropped-lines check's read, and base_merges_only's). The binary's
+# git show --remerge-diff (the _dropped-lines check's read). The binary's
 # _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
 # version` when git fails. base_union's DROPPED_GIT_MIN=${UNION_GIT_MIN} prefix sets the minimum.
 remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
 
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
-# <reviewed> may merge <head> with no new review (merge_pr). It needs git at DROPPED_GIT_MIN or newer,
-# fetches as dropped_lines does (pr_fetch), and walks <head>'s first parents back to <reviewed>, which
-# must be on that walk, not only somewhere in <head>'s history. Every commit on the walk must have two
-# parents, the second on the fetched <base>, and an empty git show --remerge-diff: its tree is the one
-# git's own merge of its parents makes, so it holds no resolved conflict, no dropped base line and no
-# edit; --no-show-signature keeps a signed merge's gpg lines (log.showSignature) out of that diff, and
-# --ignore-submodules=none keeps a submodule pointer set by hand in it whatever diff.ignoreSubmodules
-# or a .gitmodules ignore = all says. It prints those merges, oldest first, and succeeds. A merge whose
-# remerge-diff is not empty still carries the review when the PR's own diff is the same on both heads:
-# `binary_run _review-carry` (cmd/swarm/carry.go, internal/merge's CarryReview) compares each head's
-# git diff-tree -r from its merge base with the fetched <base>, paths, modes and blob SHAs, and the
-# subshell then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's line on
-# stderr) and fails. Its body is a subshell whose EXIT trap drops the refs pr_fetch made
-# (dropped_refs_drop), as dropped_hold's is: merge_pr's own EXIT trap is base_wait's to replace.
-base_merges_only() (
-  local gh_repo="$1" pr="$2" want="$3" new="$4" into="$5" ver chain c p1 p2 more out merges="" why rc
-  trap dropped_refs_drop EXIT
-  ver="$(remerge_git)" \
-    || { echo "git ${ver:-of unknown version} is below ${DROPPED_GIT_MIN}, the first with git show --remerge-diff, which reads its merges"; exit 1; }
-  pr_fetch base-merges "${gh_repo}" "${pr}" "${new}" "${into}"
-  git -C "${DROPPED_DIR}" merge-base --is-ancestor "${want}" "${new}" 2>/dev/null \
-    || { echo "${want:0:7} is not in its history"; exit 1; }
-  # Each line a commit and its parents, newest first, from <head> down to the child of <reviewed>.
-  chain="$(git -C "${DROPPED_DIR}" rev-list --first-parent --parents "${want}..${new}" --)" \
-    || { echo "git cannot list its commits since ${want:0:7}"; exit 1; }
-  read -r c p1 _ <<< "${chain##*$'\n'}"
-  [[ "${p1}" == "${want}" ]] || { echo "${want:0:7} is not on its first-parent chain"; exit 1; }
-  while read -r c p1 p2 more; do
-    [[ -n "${p2}" ]] || { echo "${c:0:7}, after ${want:0:7}, is a commit of its own, not a merge of ${into}"; exit 1; }
-    [[ -z "${more}" ]] || { echo "${c:0:7}, after ${want:0:7}, merges more than two parents"; exit 1; }
-    git -C "${DROPPED_DIR}" merge-base --is-ancestor "${p2}" "${DROPPED_TIP}" 2>/dev/null \
-      || { echo "merge ${c:0:7}'s second parent ${p2:0:7} is not on ${into}"; exit 1; }
-    merges="${c}${merges:+ ${merges}}"
-  done <<< "${chain}"
-  for c in ${merges}; do
-    out="$(git -C "${DROPPED_DIR}" -c merge.conflictStyle=merge show --remerge-diff --format= --no-color --no-ext-diff \
-      --no-textconv --no-show-signature --ignore-submodules=none "${c}" -- 2>&1)" || { echo "git cannot remerge ${c:0:7}: ${out##*$'\n'}"; exit 1; }
-    [[ -n "${out}" ]] || continue
-    rc=0; why="$(binary_run _review-carry "${DROPPED_DIR}" "${DROPPED_TIP}" "${want}" "${new}" 2>&1)" || rc=$?
-    [[ ${rc} -ne 0 ]] || { echo carried; exit 0; }
-    why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
-    if [[ ${rc} -eq 1 ]]; then why="is not the same: ${why:-the compare said nothing}"; else why="cannot be compared: ${why:-the compare said nothing}"; fi
-    echo "merge ${c:0:7} is not git's own merge of its parents: its remerge-diff is not empty (a resolved conflict, a dropped line or an edit), and the PR's own diff ${why}"; exit 1
-  done
-  echo "${merges}"
-)
+# <reviewed> may merge <head> with no new review (merge_pr), through the binary's _base-merges-only entry
+# (cmd/swarm/merges_only.go, internal/merge's MergesOnly), with git at DROPPED_GIT_MIN or newer, the
+# fetch within DROPPED_FETCH_WAIT and its GitHub lookup within BASE_MOVED_WAIT. It fetches as dropped_lines
+# does and walks <head>'s first parents back to <reviewed>, which must be on that walk. Every commit on
+# the walk must have two parents, the second on the fetched <base>, and an empty git show
+# --remerge-diff. It prints those merges, oldest first, and succeeds. A merge whose remerge-diff is not
+# empty still carries the review when the PR's own diff is the same on both heads, as _review-carry
+# compares them: it then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's
+# line on stderr) and fails. The entry deletes the refs it fetched on every return.
+base_merges_only() {
+  binary_run _base-merges-only "$1" "$2" "$3" "$4" "$5" "${DROPPED_GIT_MIN}" \
+    "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
+}
 
 # dropped_refs_drop — delete the two refs pr_fetch made (DROPPED_REF's head and base, in the clone
 # DROPPED_DIR) through the binary's _refs-drop entry (internal/merge's DropRefs); a ref that is not
-# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so do the subshells
-# dropped_hold and base_merges_only run their reads in. The entry runs in a subshell of its own and
+# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so does the subshell
+# dropped_hold runs its read in. The entry runs in a subshell of its own and
 # says nothing, so a die there (binary_run's, with no binary) cannot turn a stop into dropped-lines'
 # exit 1 from inside an EXIT trap.
 dropped_refs_drop() {
