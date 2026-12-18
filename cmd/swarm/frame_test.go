@@ -443,3 +443,42 @@ func TestFixturePrintsTheWriterFields(t *testing.T) {
 		t.Errorf("wrapper-fixture %s with the board's paths unset: stdout %q; want a line %q", fixtureWriterForm, r.stdout, "board_paths unset")
 	}
 }
+
+// frameOutcomeCall is a call whose frame's die file is dieFile, over the real store.
+func frameOutcomeCall(dieFile string) (*call, *bytes.Buffer, *bytes.Buffer) {
+	out, errs := &bytes.Buffer{}, &bytes.Buffer{}
+	return &call{stdout: out, stderr: errs, frame: frame{dieFile: dieFile}, store: store.Files{}}, out, errs
+}
+
+// If outcome drops the line from stdout, the die file or the file the caller names, prints on
+// stderr, or fails the run, this goes red.
+func TestOutcomeLeavesTheBareLine(t *testing.T) {
+	dir := t.TempDir()
+	line := "queued: review-x (busy); delivered when its turn ends, so do not tell it again"
+	for name, tc := range map[string]struct{ dieFile, named string }{
+		"the die file":   {dieFile: filepath.Join(dir, "die")},
+		"the named file": {named: filepath.Join(dir, "named")},
+	} {
+		c, out, errs := frameOutcomeCall(tc.dieFile)
+		if code := c.outcome(line, tc.named); code != 0 || out.String() != line+"\n" || errs.Len() != 0 {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want 0, the line, nothing", name, code, out, errs)
+		}
+		for _, f := range []string{tc.dieFile, tc.named} {
+			if got, err := os.ReadFile(f); f != "" && (err != nil || string(got) != line+"\n") {
+				t.Errorf("%s: %s holds %q, %v; want the line", name, f, got, err)
+			}
+		}
+	}
+}
+
+// If dieQuiet prints on stderr, or leaves another line or exit, this goes red.
+func TestDieQuietWritesTheDieFileAlone(t *testing.T) {
+	die := filepath.Join(t.TempDir(), "die")
+	c, out, errs := frameOutcomeCall(die)
+	if code := c.dieQuiet(4, "the rule's die\nmore"); code != 4 || out.Len() != 0 || errs.Len() != 0 {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 4 and nothing", code, out, errs)
+	}
+	if got, err := os.ReadFile(die); err != nil || string(got) != "the rule's die\n" {
+		t.Errorf("the die file holds %q, %v", got, err)
+	}
+}

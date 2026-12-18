@@ -17,6 +17,7 @@
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	herdr_wait	pane_check "${name}" "${target}"	1
 .swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 20 s	internal/nextpane/lead_agents.go	agentsWorkspace	dirlock.Take(dirlock.Deps{Store: d.Store, Now: d.Now, Sleep: d.Sleep}, dirlock.Lock{Path: lock, Wait: lockWait, StaleAfter: lockStale})	1
 <caller's path>.lock	perl-mkdir	older than a minute (find -mmin +1): removed; the take fails after 5 s	bin/lib/agents.sh	note_lock	"$1.lock"	1
+<caller's path>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 50 tries, a sleep of 0.1 s after each	internal/tells/files.go	Lock	dirlock.Take(deps, lock)	1
 .swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake	note_wake_later "$1" "$2"	1
 .swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake_later	"${later}"	1
 .swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	note_wake_later	note_lock "$2"	1
@@ -102,3 +103,4 @@
 .swarm/tells/<agent>.<kind>	link	never: it is no lock but a queued tell put back from its .sending.<token> name, as mv -n does; a newer tell queued there meanwhile is kept and the one on its way removed	internal/tellhandoff/handoff.go	Requeue	MoveNew(sending, entry)	1
 .swarm/tells/<agent>.<kind>	link	never: it is no lock but a tell on its way put back before the handoff, as mv -n does; a newer tell queued there is kept and the one on its way removed	internal/tellhandoff/handoff.go	handoffTake	MoveNew(f, f[:strings.LastIndex(f, sendingPart)])	1
 .swarm/tells/<agent>.<kind>.undelivered.md	o-excl	never: it is no lock but an undelivered tell's text, made afresh at 0600 with any file there removed first, as mv -f of its mktemp file leaves it	internal/tellhandoff/handoff.go	undeliveredWrite	WritePrivate(m+bodySuffix, body)	1
+<caller's path>	o-excl	never: it is no lock but a bridged child run's stdout and stderr, made afresh at 0600 once the run ends, as tell_queue_send's mktemp file holds them	cmd/swarm/bridge.go	bridgeChild	WritePrivate(out, both.bytes())	1
