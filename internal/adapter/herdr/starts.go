@@ -1,10 +1,6 @@
 package herdr
 
-import (
-	"strconv"
-
-	"github.com/redscaresu/swarm-dev/internal/iface"
-)
+import "github.com/redscaresu/swarm-dev/internal/iface"
 
 var _ iface.Starts = Runner{}
 
@@ -15,11 +11,8 @@ func (r Runner) AgentStart(a iface.AgentStartArgs) iface.HerdrCall {
 	return panesRun(r, a.Timeout+shellsMargin, args...)
 }
 
-// ReportAgent runs herdr pane report-agent pane --source rep.Source --agent rep.Agent --state
-// rep.State --seq rep.Seq --agent-session-id rep.Session -- rep.Argv... from PATH, as start_agent reports the command
-// that resumes its agent, killing herdr once panesWait passes.
+// ReportAgent reports as ReportAgentWithin does, killing herdr once panesWait passes, as start_agent
+// reports the command that resumes its agent.
 func (r Runner) ReportAgent(pane string, rep iface.AgentReport) iface.HerdrCall {
-	args := append([]string{"pane", "report-agent", pane, "--source", rep.Source, "--agent", rep.Agent, "--state", rep.State,
-		"--seq", strconv.FormatInt(rep.Seq, 10), "--agent-session-id", rep.Session, "--"}, rep.Argv...)
-	return panesRun(r, panesWait, args...)
+	return r.ReportAgentWithin(panesWait, pane, rep)
 }
