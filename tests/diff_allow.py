@@ -23,8 +23,9 @@ file:<path> the content of one written file. scripts/allow/README.md gives the e
 --base applies the entries of the --story slugs alone, from every stage, and a slug with no entry is
 no error: a story that changes no output has none.
 --tree-a, with --stage, names the old tree's checkout: an entry whose path under the allow dir's
-checkout (scripts/allow/stage-<n>/<slug>.md) is a file in that tree too is a change the old tree
-already has, so it is skipped, neither applied nor counted, and the summary's skipped (in tree a):
+checkout (scripts/allow/stage-<n>/<slug>.md) is a file in that tree too, or whose PR that tree's git
+history has a commit for (a subject ending (#<pr>)), is a change the old tree already has, so it is
+skipped, neither applied nor counted, and the summary's skipped (in tree a):
 line names it. check parses every entry with it, so a malformed
 one is an error whichever applies. An out/ directory compare cannot find is an error, never an empty
 run. A background step's calls, which diff_run.sh leaves in step.<k> with the step's label on line
@@ -117,9 +118,32 @@ class Entry:
         return f"#{self.pr}" if self.pr is not None else f"the PR of story/{self.slug}"
 
 
+def own_git(path):
+    """git -C <path>'s argv when path is the top of its own git checkout, else None."""
+    repo = os.path.realpath(path)
+    git = ["git", "-C", repo]
+    try:
+        top = subprocess.run(git + ["rev-parse", "--show-toplevel"], capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return git if os.path.realpath(top.decode().strip()) == repo else None
+
+
 def in_tree(tree_a, entry):
-    """True when tree_a holds entry's file at the path it has in the allow dir's checkout."""
-    return os.path.isfile(os.path.join(tree_a, os.path.relpath(entry.path, REL_ROOT[0])))
+    """True when tree_a holds entry's file at the path it has in the allow dir's checkout, or, as a git
+    checkout, has a commit whose subject ends (#<pr>): the entry's PR merged, its file added later."""
+    if os.path.isfile(os.path.join(tree_a, os.path.relpath(entry.path, REL_ROOT[0]))):
+        return True
+    git = own_git(tree_a) if entry.pr is not None else None
+    if git is None:
+        return False
+    try:
+        out = subprocess.run(git + ["log", "-E", "--format=%s", rf"--grep=\(#{entry.pr}\)$"],
+                             capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    # --grep matches any line of a message, so a body line naming the PR is dropped here.
+    return any(s.endswith(b"(#%d)" % entry.pr) for s in out.splitlines())
 
 
 def split(data):
@@ -280,11 +304,10 @@ def merge_order(allow_dir):
     first; {} when allow_dir's repo is no git checkout of its own. On main that is the order the PRs
     merged; an entry one commit brought with others (a merge of main into a branch) ties with them."""
     repo = os.path.realpath(os.path.dirname(os.path.dirname(allow_dir)))
-    git = ["git", "-C", repo]
+    git = own_git(repo)
+    if git is None:
+        return {}
     try:
-        top = subprocess.run(git + ["rev-parse", "--show-toplevel"], capture_output=True, check=True).stdout
-        if os.path.realpath(top.decode().strip()) != repo:
-            return {}
         out = subprocess.run(git + ["log", "-m", "--first-parent", "--reverse", "--diff-filter=A", "--name-only",
                                     "--format=%x01", "HEAD", "--", "scripts/allow/"], capture_output=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
