@@ -39,7 +39,6 @@ DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the bin
 UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which base_union merges with
 UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
-BEHIND_UNLISTED=4       # ci_gate behind's exit when the compare cannot list what the base gained (internal/merge's unlistedExit)
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 # A gh error on the network (net_error): a timeout, a connection reset or refused, an EOF, a TLS
 # handshake, a DNS lookup that failed (gh's own line for one is "check your internet connection"), a
@@ -125,7 +124,7 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # rule, but a README.md there counts as outside; a renamed file's old path too), one a line. A transient
 # gh error is read again, three reads in all, <wait> apart. A read that fails otherwise fails (3); a
 # compare listing 300 files or more (GitHub lists no more), or no file for its commits, fails
-# BEHIND_UNLISTED (4), which merging the base in clears.
+# 4 (internal/merge's unlistedExit), which merging the base in clears.
 # ci_gate merged <owner/repo> <head> <new> <second> — succeed when every file <new>, a merge of <second>
 # into <head>, changes is <second>'s version of a file the PR left alone: compare <head>...<new> lists
 # the files compare <head>...<second> does, each with the same status, old path and blob, and none that
@@ -718,42 +717,22 @@ merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flis
 # commits run no tests, as CI's board-only gate has it. Conservative on purpose: GitHub ran the PR's CI on a merge ref that may hold
 # some of them, and the price is one more CI run. A compare it cannot read refuses too, and so does a
 # board-only gain when the board's repo cannot be read, naming the read. That refusal, and a compare that
-# cannot list what the base gained (BEHIND_UNLISTED), say to merge the base in, and why: merge cannot go
+# cannot list what the base gained (ci_gate behind's 4), say to merge the base in, and why: merge cannot go
 # ahead without it, and the head is then up to date, so nothing is left to read. With <merged> set, <head> is GitHub's merge of the
 # base, which the builder's worktree lacks, so each refusal says to pull the branch first. Each read stops after
 # BASE_MOVED_WAIT. Within one project, merge_pr holds merge_lock from this compare through the merge and
 # its read back, so two direct merges into one base cannot both pass it; merges from two projects, or by
-# hand, still can: only a merge queue closes that.
+# hand, still can: only a merge queue closes that. The binary's _base-moved entry (internal/merge's
+# BaseMoved) makes the compare and the board repo's read, and prints the count (exit 3) or the refusal (exit 1).
 base_moved() {
-  local out n p own why rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" fix="merge origin/$3 in, push, and merge the new head" tail=""
-  why="cannot tell whether $3 moved past ${2:0:7}'s CI"
-  [[ -z "${5:-}" ]] || { fix="pull the branch first (it holds GitHub's merge ${2:0:7}), then ${fix}"; tail="; $(pull_first)"; }
-  fix="merge cannot go ahead until the head has $3 in it, and then nothing is left to check: ${fix}"
-  out="$(within "${limit}" "$(gate_bin)" _ci-gate behind "$1" "$2" "$3" "$(board_paths)" \
-    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" </dev/null)" || rc=$?
+  local out rc=0
+  out="$(binary_run _base-moved "$1" "$2" "$3" "$4" "$(board_paths)" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
+    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${5:-}" </dev/null)" || rc=$?
   case ${rc} in
-    0) ;;
-    "${BEHIND_UNLISTED}") merge_fail "${why}: ${out#error }: ${fix}" ;;
-    142) merge_fail "${why}: the compare took over ${limit}s${tail}" ;;
-    *) merge_fail "${why}: ${out#error }${tail}" ;;
+    0) return 0 ;;
+    3) BASE_BEHIND="${out}"; return 1 ;;
+    *) merge_fail "${out:-_base-moved exited ${rc} and said nothing}" ;;
   esac
-  n="${out%%$'\n'*}"
-  [[ "${n}" =~ ^[0-9]+$ ]] || merge_fail "${why}: ${out}${tail}"
-  [[ ${n} -gt 0 ]] || return 0
-  # Only board paths changed. They are the board's repo's alone: in another repo a stories/ file is code.
-  if [[ "${out}" != *$'\n'* ]]; then
-    why+=": its ${n} commits change only board paths, and"
-    p="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" \
-      || merge_fail "${why} ${PROJECT_DIR}, the board's repo, has no origin: ${fix}"
-    # gh's own error line goes in the refusal; on success gh_answer keeps its JSON alone.
-    rc=0; own="$(gh_answer within "${limit}" gh repo view "${p}" --json nameWithOwner </dev/null)" || rc=$?
-    [[ ${rc} -ne 142 ]] || merge_fail "${why} gh did not say within ${limit}s which GitHub repo the board's origin is: ${fix}"
-    [[ ${rc} -eq 0 ]] || merge_fail "${why} gh repo view failed (${own##*$'\n'}): ${fix}"
-    own="$(json "d['nameWithOwner'].lower()" <<< "${own}")" || merge_fail "${why} gh repo view named no GitHub repo: ${fix}"
-    [[ "$(tr '[:upper:]' '[:lower:]' <<< "$1")" != "${own}" ]] || return 0
-  fi
-  BASE_BEHIND="${n}"
-  return 1
 }
 
 # merge_base_update <owner/repo> <pr> <head> <base> <n> [<merged>] — base_moved found <n> commits <head> lacks:
@@ -1079,8 +1058,9 @@ base_pr_now() {
 }
 
 # pull_first — what each refusal after a base merge tells the builder: GitHub's merge commit is on the
-# PR's branch but not in the builder's worktree, so a push from there would be refused.
-pull_first() { echo "the builder pulls its branch (git pull --ff-only) before it pushes: GitHub's merge commit is not in its worktree"; }
+# PR's branch but not in the builder's worktree, so a push from there would be refused. The binary's
+# _pull-first entry prints it (internal/merge's PullFirst).
+pull_first() { binary_run _pull-first; }
 
 # pull_forward <old> <new> <branch> — after GitHub, or base_union keeping both sides of a list-file
 # conflict (base_resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
@@ -1309,48 +1289,32 @@ merged_parent() {
 }
 
 # pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
-# commits (dropped_lines, base_merges_only). In the clone repo_dir names for <owner/repo>'s name, whose
-# origin URL must end in <owner/repo> (compared lower case), or name the repo GitHub's
-# repos/<owner/repo> answers with (its full_name, read once within BASE_MOVED_WAIT): a repo that moved
-# keeps its old name as a redirect, so a PR URL under the old name is origin's. It fetches refs/pull/<n>/head and <base>
-# into refs of this run's own, refs/swarm/dropped-lines/<n>-<pid>/head and /base. It writes no
-# FETCH_HEAD and, with an empty --refmap, no origin/<base>: two runs share neither, and another fetch
-# cannot move the base read against. The fetched head must be <head>, else it stops naming both. It
-# sets DROPPED_DIR (the clone) and DROPPED_REF, whose refs dropped_refs_drop deletes, and DROPPED_TIP,
-# the fetched base commit. Every stop is a die whose line starts `<who>: `.
+# commits (dropped_lines, base_union, base_merges_only), through the binary's _pr-fetch entry
+# (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
+# BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
+# <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
+# full_name): a repo that moved keeps its old name as a redirect, so a PR URL under the old name is
+# origin's. It fetches refs/pull/<n>/head and <base> into refs of this run's own,
+# refs/swarm/dropped-lines/<n>-<pid>/head and /base. It writes no FETCH_HEAD and, with an empty --refmap,
+# no origin/<base>: two runs share neither, and another fetch cannot move the base read against. The
+# fetched head must be <head>, else it stops naming both. It sets DROPPED_REF, whose refs
+# dropped_refs_drop deletes, DROPPED_TIP, the fetched base commit, and DROPPED_DIR, the clone, from the
+# entry's three lines. Every stop is a die whose line starts `<who>: `; the entry has deleted the refs
+# by then, so DROPPED_REF stays empty.
 pr_fetch() {
-  local who="$1" repo="$2" n="$3" head="$4" base="$5" url="https://github.com/$2/pull/$3" src origin own name out got rc=0
-  local fetch="${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" moved
-  src="$(repo_dir "${repo#*/}")" || die "${who}: ${src}"
-  origin="$(git -C "${src}" remote get-url origin 2>/dev/null)" || die "${who}: ${src} has no origin, so it is not ${repo}'s clone"
-  # owner/name from the URL's last two parts: https://host/o/r(.git), git@host:o/r(.git) or a path.
-  own="${origin%/}"; own="${own%.git}"; name="${own##*/}"; own="${own%/*}"; own="${own##*[/:]}/${name}"
-  if [[ "$(tr '[:upper:]' '[:lower:]' <<< "${own}")" != "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" ]]; then
-    moved="$(gh_answer merge_gh "${limit}" api "repos/${repo}" --jq .full_name 2>/dev/null)" || moved=""
-    [[ -n "${moved}" && "$(tr '[:upper:]' '[:lower:]' <<< "${moved}")" == "$(tr '[:upper:]' '[:lower:]' <<< "${own}")" ]] \
-      || die "${who}: ${src}'s origin is ${origin} (${own}), not ${repo}"
-  fi
-  # shellcheck disable=SC2034 # read by dropped_refs_drop, from an EXIT trap
-  DROPPED_DIR="${src}"; DROPPED_REF="refs/swarm/dropped-lines/${n}-$$"
-  out="$(within "${fetch}" git -C "${src}" fetch --quiet --no-tags --no-write-fetch-head --refmap= origin \
-    "+refs/pull/${n}/head:${DROPPED_REF}/head" "+refs/heads/${base}:${DROPPED_REF}/base" < /dev/null 2>&1)" || rc=$?
-  [[ ${rc} -ne 142 ]] || die "${who}: git did not fetch ${url}'s head and ${base} from ${origin} within ${fetch}s"
-  [[ ${rc} -eq 0 ]] || die "${who}: git cannot fetch ${url}'s head and ${base} from ${origin}: ${out##*$'\n'}"
-  got="$(git -C "${src}" rev-parse --verify --quiet "${DROPPED_REF}/head^{commit}")" || die "${who}: the fetch of ${url}'s head left no commit at ${DROPPED_REF}/head"
-  DROPPED_TIP="$(git -C "${src}" rev-parse --verify --quiet "${DROPPED_REF}/base^{commit}")" || die "${who}: the fetch of ${base} left no commit at ${DROPPED_REF}/base"
-  [[ "${got}" == "${head}" ]] \
-    || die "${who}: ${url}'s head on ${origin} (refs/pull/${n}/head) is ${got}, not ${head}: the PR moved, or GitHub has not updated the ref yet; run it on the head the PR has"
+  local out rc=0
+  out="$(binary_run _pr-fetch "$1" "$2" "$3" "$4" "$5" "$$" "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" \
+    "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}")" || rc=$?
+  [[ ${rc} -eq 0 ]] || die "${out:-$1: _pr-fetch exited ${rc} on https://github.com/$2/pull/$3, so its head and $5 were not fetched}"
+  # shellcheck disable=SC2034 # DROPPED_TIP and DROPPED_DIR are read by pr_fetch's callers, DROPPED_REF by dropped_refs_drop
+  { IFS= read -r DROPPED_REF; IFS= read -r DROPPED_TIP; IFS= read -r DROPPED_DIR; } <<< "${out}"
 }
 
 # remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
-# git show --remerge-diff (the _dropped-lines check's read, and base_merges_only's).
-remerge_git() {
-  local ver
-  ver="$(git version 2>/dev/null)" || ver=""; ver="${ver#git version }"; ver="${ver%% *}"
-  echo "${ver}"
-  awk -v v="${ver}" -v min="${DROPPED_GIT_MIN}" 'BEGIN { split(v, a, "."); split(min, b, ".")
-    exit !(a[1] + 0 > b[1] + 0 || (a[1] + 0 == b[1] + 0 && a[2] + 0 >= b[2] + 0)) }'
-}
+# git show --remerge-diff (the _dropped-lines check's read, and base_merges_only's). The binary's
+# _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
+# version` when git fails. base_union's DROPPED_GIT_MIN=${UNION_GIT_MIN} prefix sets the minimum.
+remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
 
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
@@ -1402,12 +1366,14 @@ base_merges_only() (
 )
 
 # dropped_refs_drop — delete the two refs pr_fetch made (DROPPED_REF's head and base, in the clone
-# DROPPED_DIR); a ref that is not there is no error. swarm.sh's EXIT trap runs it once the run ends, and
-# so do the subshells dropped_hold and base_merges_only run their reads in.
+# DROPPED_DIR) through the binary's _refs-drop entry (internal/merge's DropRefs); a ref that is not
+# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so do the subshells
+# dropped_hold and base_merges_only run their reads in. The entry runs in a subshell of its own and
+# says nothing, so a die there (binary_run's, with no binary) cannot turn a stop into dropped-lines'
+# exit 1 from inside an EXIT trap.
 dropped_refs_drop() {
   [[ -n "${DROPPED_REF}" ]] || return 0
-  git -C "${DROPPED_DIR}" update-ref -d "${DROPPED_REF}/head" 2>/dev/null || true
-  git -C "${DROPPED_DIR}" update-ref -d "${DROPPED_REF}/base" 2>/dev/null || true
+  ( binary_run _refs-drop "${DROPPED_DIR}" "${DROPPED_REF}" ) 2> /dev/null || true
 }
 
 # dropped_hold — merge's hold on a PR whose own merges of the base dropped base lines (#693), on the

@@ -34,8 +34,8 @@ const (
 	ciCovered = 4
 )
 
-// unlistedExit is behind's exit when the compare cannot list what the base gained (UNLISTED, which
-// merge.sh names BEHIND_UNLISTED).
+// unlistedExit is behind's exit when the compare cannot list what the base gained (UNLISTED), which
+// BaseMoved reads.
 const unlistedExit = 4
 
 // compareFiles is the most files the compare API lists; the PR files API lists 3000 (COMPARE_FILES).
