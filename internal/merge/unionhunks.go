@@ -1,7 +1,7 @@
 package merge
 
-// union_hunks (bin/lib/merge.sh:953-970): how base_union resolves a list file's conflict hunks.
-// Nothing runs it yet: union-switch's Union will, through UnionTree.
+// union_hunks, as bin/lib/merge.sh had it: how base_union resolves a list file's conflict hunks.
+// Union (union.go) runs it, through UnionTree.
 
 import (
 	"errors"
