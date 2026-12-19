@@ -1470,14 +1470,8 @@ holding it back is your call, not the builder's."
 }
 
 # tab_pane <tab> <pane-name> — the last pane <tab>'s records (next_pane's, <tab> and <tab>-<n>) hold
-# under <pane-name> that herdr still lists, or nothing.
-tab_pane() {
-  local live
-  live=$(herdr pane list 2>/dev/null | json "' '.join(p['pane_id'] for p in d['result']['panes'])" 2>/dev/null) || return 0
-  # A tab with no <tab>-<n> record is the usual case: cat's failure on the unmatched glob is no error.
-  { cat "${STATE_DIR}/$1" "${STATE_DIR}/$1"-[0-9]* 2>/dev/null || true; } \
-    | awk -v n="$2" -v live=" ${live} " 'NF == 2 && $2 == n && index(live, " " $1 " ") { p = $1 } END { if (p != "") print p }'
-}
+# under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
+tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
 # stop_back [stop] — put back the stop note review_agent moved aside to <stop>.prev, unless <stop> is
 # empty or a stop note is there again (the new agent's).
