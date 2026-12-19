@@ -1,8 +1,8 @@
-// Package notes is tell's note to a conductor (bin/lib/agents.sh, tell_agent's note branch): the note
-// appended to the conductor's inbox, the queued: heads it marks seen (merge.sh's queued_sent), a review
-// agent's stop note's .told marker, and the prompt that wakes the conductor to read its inbox now or
-// once the minute is up (wake.go, note_wake's family). Nothing runs it yet: the tell and _note-wake
-// entries fill its Deps.
+// Package notes is tell's note to a conductor (from bash's tell_agent's note branch, bin/lib/agents.sh,
+// until tell-switch): the note appended to the conductor's inbox, the queued: heads it marks seen
+// (merge.sh's queued_sent), a review agent's stop note's .told marker, and the prompt that wakes the
+// conductor to read its inbox now or once the minute is up (wake.go, note_wake's family). The binary's
+// tell and _note-wake entries fill its Deps.
 package notes
 
 import (
