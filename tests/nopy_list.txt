@@ -227,3 +227,4 @@ tab_pane_body python3 awk
 brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
+close_idle_body python3 awk sed perl

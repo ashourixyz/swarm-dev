@@ -20,18 +20,21 @@ import (
 // closeIdleEvent is the command the waiter's events.tsv lines carry, as record_event close-when-idle.
 const closeIdleEvent = "close-when-idle"
 
+// closeIdleDone is herdr's status, beside idle, of an agent whose turn is over.
+const closeIdleDone = "done"
+
 // closeIdleWait bounds each herdr agent list and claude agents --json the waiter reads, as
 // HERDR_LIST_WAIT (bin/lib/merge.sh) bounds a list; bash's waiter read both with no bound.
 const closeIdleWait = 30 * time.Second
 
-// runCloseWhenIdle is `_close-when-idle <name> <pane> <pid>` as its dispatch arm runs close_idle_wait
+// runCloseWhenIdle is `_close-when-idle <name> <pane> <pid>`, close_when_idle's waiter
 // (bin/lib/lifecycle.sh): require_herdr's die outside a herdr pane, then idleclose.Wait over args,
 // each missing one empty and any past the third ignored, closing with closers. Its log is stdout, as
 // close_when_idle sends the waiter's to CLOSING_DIR/<name>.log. The pid the waiter's pid file must
-// hold is its parent's: binary_run runs the binary from a subshell of the swarm.sh whose $$
-// close_when_idle wrote there (bin/lib/binary.sh). Wait's usage die, and a die in ClosePane, exit 1
-// as die() does; a frame without the close fields exits exitUsage. No entry runs it yet:
-// close-idle-switch registers one beside its marker.
+// hold is its parent's: binary_run runs the binary as a job of the swarm.sh whose pid close_when_idle
+// wrote there, and sends it each TERM, HUP and INT that pid gets (BINARY_RELAY_ENTRIES in
+// bin/lib/binary.sh). Wait's usage die, and a die in ClosePane, exit 1 as die() does; a frame
+// without the close fields exits exitUsage.
 func runCloseWhenIdle(c *call, args []string, closers idleclose.Closers) int {
 	if c.frame.env["HERDR_ENV"] != "1" {
 		return c.die(1, tellNoHerdr)
@@ -95,8 +98,7 @@ func closeIdleFrame(c *call) (idleclose.Deps, error) {
 	if d.CmdSecs, err = c.frame.closeCmdSeconds(); err != nil {
 		return d, err
 	}
-	poll, err := c.frame.closeIdlePoll()
-	d.Poll = time.Duration(poll) * time.Second
+	d.Poll, err = c.frame.closeIdlePoll()
 	return d, err
 }
 
@@ -111,17 +113,24 @@ func closeIdleStatus(c *call, state string, list []byte, agent string) string {
 }
 
 // closeIdleBetween is between_turns <name> with no status or session given: herdr's status and pane
-// for name, from one agent list, then tell's between read (tellCheckBetween: upgrade_sid's session and
-// bgtasks' Between). A list herdr fails to give reads as not between, as agent_status's empty did.
+// for name, then tellCheckBetween's read of the session upgrade_sid finds, which no task but a swarm.sh
+// wait passes, at any age. Each of the three reads herdr's list afresh, as bash's did, the last two only
+// when the status is done or idle. A list herdr fails to give reads as not between, or as no pane or
+// session.
 func closeIdleBetween(c *call, runner herdr.Runner, s sessions.Sessions, state, name string) bool {
-	list, err := runner.Agents(closeIdleWait)
-	if err != nil {
+	own := agentnames.OwnPanes(c.store, state)
+	field := func(want string) string {
+		list, _ := runner.Agents(closeIdleWait)
+		v, _ := agentnames.Field(list, own, agentnames.Query{Name: name, Field: want})
+		return v
+	}
+	status := field(agentnames.FieldStatus)
+	if status != sessions.StateIdle && status != closeIdleDone {
 		return false
 	}
-	own := agentnames.OwnPanes(c.store, state)
-	status, _ := agentnames.Field(list, own, agentnames.Query{Name: name, Field: agentnames.FieldStatus})
-	pane, _ := agentnames.Field(list, own, agentnames.Query{Name: name, Field: agentnames.FieldPane})
-	return tellCheckBetween(c, runner, s, list, pane, name, status)
+	pane := field(agentnames.FieldPane)
+	list, _ := runner.Agents(closeIdleWait)
+	return tellCheckBetween(c, runner, s, list, pane, name, status, false)
 }
 
 // closeIdleConductEpic is conduct_epic <name> through the `_conduct-epic` arm: what it printed, less
