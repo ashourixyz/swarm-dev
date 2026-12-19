@@ -60,7 +60,7 @@ SWARM_LEAD_HEADS_EVERY	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_HERDR_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_LIST_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/next.go
 SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
-SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh
+SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
