@@ -39,7 +39,7 @@ func sendGoal(c *call) int {
 		return c.die(exitUsage, "_send-goal takes <slug> <goal-file> <brief|findings> <since> <pane> <message>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	slug, file, kind, since, pane, msg := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]
+	slug, file, kind, since, pane, msg := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok _send-goal's command line, no file's columns
 	if kind != goal.KindBrief && kind != goal.KindFindings {
 		return c.die(exitUsage, "_send-goal: the kind is "+goal.KindBrief+" or "+goal.KindFindings+", not '"+kind+"'")
 	}
