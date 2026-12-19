@@ -2502,23 +2502,40 @@ main_red() {
   [[ -z "${pick}" ]] || echo "${pick}"
 }
 
+# red_required <red checks> <required names> — those of the red checks (red_names_only's line, joined by
+# "; ") that the base requires: the ones whose name is a line of ci_gate required's answer, or all of
+# them when it requires none. One whose conclusion is not in CI_CONCLUSIONS has no name to compare, so
+# it counts. Prints an empty line when none does.
+red_required() {
+  local c hard=""
+  if [[ -z "$2" ]]; then printf '%s\n' "$1"; return; fi
+  while IFS= read -r c; do
+    if [[ "${c}" =~ ^(.*)\ \((${CI_CONCLUSIONS})\)$ ]] \
+      && ! grep -qxF -- "${BASH_REMATCH[1]}" <<< "$2"; then continue; fi   # loose-match: ok CI_CONCLUSIONS is a regex on purpose
+    hard+="${hard:+; }${c}"
+  done <<< "${1//; /$'\n'}"
+  printf '%s\n' "${hard}"
+}
+
 # red_base <owner/repo> <base> — merge's freeze on a red base, for a story PR (merge_pr's locals f and
 # MERGE_TARGET: the item in review and its slug). A fix-main story's PR is the fix, and goes on: its
 # slug is fix-main-<short sha>, and events.tsv has a main-red under this repo and base (main_key) for a
 # sha that starts with it. Any other PR refuses, exit 1, with no merge or enqueue, when:
 # - a fix-main story is on the board for a red of this repo and base that no main-green has cleared
 #   (key_reds live): the line names the story (reconcile takes a fix-main story off once its PR merges);
-# - else <base>'s head reads red by ci_gate base, the rule wait --lead's heads pass reads a base by
-#   (every check run and commit status on the head, so a scheduled workflow's run counts as a push
-#   run's does): the line names the head and its red checks, URLs taken off.
-# An events.tsv that is there but cannot be read refuses, as does a head or CI that cannot be read,
-# each saying so: each gh read is made again on the network as net_read makes one, within
-# BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right before its merge or
-# enqueue, so it reads the base after every wait. A head that is pending, or has no check
-# run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
+# - else a check <base> requires is red at its head, the red _fix-main (main_red_run) writes a story for:
+#   ci_gate base lists the head's red checks (every check run and commit status on it, so a scheduled
+#   workflow's run counts as a push run's does), and ci_gate required, read only when one is red, says
+#   which of them count (red_required). The line names the head and those checks, URLs taken off. A head
+#   red only on checks <base> does not require goes on, as no story would ever turn it green.
+# An events.tsv that is there but cannot be read refuses, as does a head, its CI or a red head's
+# required checks that cannot be read, each saying so: each gh read is made again on the network as
+# net_read makes one, within BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right
+# before its merge or enqueue, so it reads the base after every wait. A head that is pending, or has no
+# check run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
 # (port-merge) carries it into Go.
 red_base() {
-  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks
+  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks req
   key="$(main_key "$1" "$2")"
   # No events.tsv is no red; one that cannot be read is not known to hold none.
   if [[ -e "${EVENTS_LOG}" ]]; then
@@ -2546,7 +2563,15 @@ red_base() {
   rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
   case ${rc} in
     0|2) return 0 ;;
-    1) checks="$(red_names_only "${out%%$'\n'*}" | ci_data)"
+    1) checks="$(red_names_only "${out%%$'\n'*}")"
+       rc=0; req="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate required "$1" "$2")" || rc=$?
+       if (( rc != 0 )); then
+         out="$(ci_data <<< "${req%%$'\n'*}")"; out="${out#error }"
+         [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_CI_WAIT} s"
+         merge_fail "cannot tell whether $2 is green at ${sha:0:7}: $(ci_data <<< "${checks}") is red there, and the checks $2 requires cannot be read: ${out:-ci_gate required exited ${rc}}; run swarm.sh merge again"
+       fi
+       checks="$(red_required "${checks}" "${req}" | ci_data)"
+       [[ -n "${checks}" ]] || return 0
        merge_fail "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
     142) out="no answer within ${BASE_CI_WAIT} s" ;;
     *) out="$(ci_data <<< "${out%%$'\n'*}")"; out="${out#error }"; out="${out:-ci_gate base exited ${rc}}" ;;
