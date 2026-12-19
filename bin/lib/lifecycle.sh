@@ -1,10 +1,8 @@
 # shellcheck shell=bash
 
-# config_trailers — commit_trailers from the config, one trailer per line.
-config_trailers() {
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ -z "${CFG_commit_trailers}" ]] || tr ';' '\n' <<< "${CFG_commit_trailers}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
-}
+# config_trailers — commit_trailers from the config, one trailer per line: the binary's
+# `_rule config-trailers` (internal/brief's ConfigTrailers).
+config_trailers() { binary_run _rule config-trailers; }
 
 # brief_trailers — the commit trailers: commit_trailers, then those the project's brief names, wherever
 # a line has one (quoted or backticked in a sentence too): a <Word>-by: token, a name with a letter in

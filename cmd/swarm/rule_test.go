@@ -2,13 +2,17 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/brief"
 )
 
 // _rule prints the named rule's text on stdout and its warning on stderr, exits 0 and writes nothing;
 // with no name, a name the table lacks or the wrong number of arguments it exits exitUsage with one
-// line. If the entry reads home or project from anywhere but the frame, drops the warning or takes
-// another arity, a row goes red.
+// line. If the entry reads home, project or a setting from anywhere but the frame, drops the warning or
+// takes another arity, a row goes red. The usage lines name the table's rules from brief.Names, so a rule
+// a story adds edits no line here.
 func TestRuleEntry(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(root+"/brief.md", []byte("B"), 0o644); err != nil {
@@ -19,6 +23,7 @@ func TestRuleEntry(t *testing.T) {
 	}
 	env := []string{"SWARMDEV_HOME=" + root + "/plugin", "SWARMDEV_PROJECT=" + root, "SWARMDEV_BOARD=" + root + "/docs"}
 	missing := "swarm: " + root + "/plugin/rules.md is missing, so this brief carries none of swarm-dev's rules\n"
+	names := strings.Join(brief.Names(), ", ")
 	for _, c := range []struct {
 		name           string
 		args           []string
@@ -26,8 +31,8 @@ func TestRuleEntry(t *testing.T) {
 		stdout, stderr string
 	}{
 		{"project-rules", []string{"_rule", "project-rules", root + "/brief.md"}, 0, "B\nx <!-- lesson: k -->\n", missing},
-		{"no rule", []string{"_rule"}, exitUsage, "", "swarm: _rule takes a rule (project-rules), and was given none\n"},
-		{"an unknown rule", []string{"_rule", "nope"}, exitUsage, "", "swarm: _rule has no rule 'nope' (rules: project-rules)\n"},
+		{"no rule", []string{"_rule"}, exitUsage, "", "swarm: _rule takes a rule (" + names + "), and was given none\n"},
+		{"an unknown rule", []string{"_rule", "nope"}, exitUsage, "", "swarm: _rule has no rule 'nope' (rules: " + names + ")\n"},
 		{"no brief path", []string{"_rule", "project-rules"}, exitUsage, "",
 			"swarm: usage: _rule project-rules <brief path> (takes 1, was given 0)\n"},
 		{"two brief paths", []string{"_rule", "project-rules", root + "/brief.md", root + "/brief.md"}, exitUsage, "",

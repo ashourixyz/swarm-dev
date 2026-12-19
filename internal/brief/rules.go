@@ -9,11 +9,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// This file is the builder brief's rules, bin/lib/build.sh's guard_rule, sign_rule, merge_rule,
+// This file is the builder brief's rules, once bin/lib/build.sh's guard_rule, sign_rule, merge_rule,
 // wait_pr_rule, base_merge_rule, codex_review_cmd, codex_rule, mutation_rule, load_rule,
-// review_tests_rule, stop_run_rule and reply_sentence, each printing what the bash prints, byte for
-// byte. testdata/rules/record.sh records the bash's output that rules_test.go compares them with.
-// Nothing calls them yet: brief-go wires them into the brief and deletes the bash.
+// review_tests_rule, stop_run_rule and reply_sentence, each printing what the bash printed, byte for
+// byte. testdata/rules/record.sh recorded the bash's output that rules_test.go compares them with.
+// StoryBrief (story.go) prints them, and shared.go's rows of _rule's table the ones other briefs share.
 
 // Rules is what the builder brief's rules read, each as bash holds it: Home is SWARM_HOME, Project
 // PROJECT_DIR and Board BOARD; the rest are the CFG_ settings of the same names. Store reads the
@@ -135,8 +135,8 @@ func (r Rules) CodexRule(base, slug string) (string, error) {
 	return text, err
 }
 
-// SecurityKinds is build.sh's SECURITY_KINDS: the security pass's finding kinds, one per item of its
-// checklist.
+// SecurityKinds is the security pass's finding kinds, one per item of its checklist (build.sh's
+// SECURITY_CHECKLIST), as bash's SECURITY_KINDS held them.
 const SecurityKinds = "security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
 
 // rulesSecurity is codex_rule's security_story check: whether story is a regular file that
