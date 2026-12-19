@@ -96,6 +96,11 @@ internal/base/refs*.go internal/base/testdata/refs/** cmd/swarm/refs*.go	tests/r
 # base_moved and pull_first run: the merges whose moved base they decide or whose refusals they end, and nopy_test.sh,
 # which runs their body fixture. It comes before the internal/base/** row, which would take base_moved.go, and the internal/merge/** row, which would take basemoved.go.
 internal/merge/basemoved*.go cmd/swarm/base_moved*.go	tests/merge_base_moved_test.sh tests/merge_base_update_test.sh tests/merge_base_update_wait_test.sh tests/merge_pull_forward_test.sh tests/merge_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# base_ci's and base_pr_now's Go (internal/merge's BaseCI and BasePRNow) and their _base-ci and _base-pr-now entries, which
+# bash's base_ci and base_pr_now run: the merges that wait on the head a base merge made and read the PR after it,
+# nopy_test.sh, which runs their body fixture, and events_test.sh, which checks their bin/readonly/ files.
+# It comes before the internal/base/** row, which would take base_ci.go, and the internal/merge/** row, which would take baseci.go.
+internal/merge/baseci*.go cmd/swarm/base_ci*.go tests/diff_fixtures_base_ci.sh	tests/merge_base_update_wait_test.sh tests/merge_ci_budget_test.sh tests/merge_base_update_test.sh tests/merge_pull_forward_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # base_for's and repo_dir's Go (internal/base's Pick and RepoDir), the base and _base entries and _reader's
 # repo-dir form: config_test.sh runs _base on real origins, the other tests assert one of their lines (no
 # repo at, bad repo, cannot fetch) through a command that reaches repo_dir or base_for, the status and
@@ -280,6 +285,10 @@ internal/allowrule/** cmd/swarm/merge_rule*.go	tests/nopy_test.sh tests/doc_chec
 # The poll cache's Go and its _poll-cache entry: poll_cache_lock_test.sh runs the entry's command form,
 # and two of its reads on one key against each other's lock.
 internal/merge/waiter_ends*.go cmd/swarm/merge_waiter*.go	tests/merge_waiter_test.sh tests/merge_lock_test.sh tests/merge_queue_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# pull_forward's git step (internal/merge's PullForward) and its _pull-forward entry, which bash's pull_forward
+# runs: the merges that bring a builder's worktree along after a base merge, and nopy_test.sh, which runs its
+# body fixture. It comes before the internal/merge/** row, which would take pullforward.go.
+internal/merge/pullforward*.go cmd/swarm/pull_forward*.go tests/diff_fixtures_pull_forward.sh	tests/merge_pull_forward_test.sh tests/merge_base_update_wait_test.sh tests/merge_base_moved_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # origin_repo's Go (internal/merge's OriginRepo) and its _origin-repo entry, which bash's origin_repo runs:
 # the merges whose own-repo checks read it (merge_pr's --board and --release, story_elsewhere, dropped_lines'
 # --own), and nopy_test.sh, which runs its body fixture. It comes before the internal/merge/** row, which would take origin.go.

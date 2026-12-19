@@ -25,6 +25,11 @@ _base	2	no repo dir or an empty one, other than one or three arguments, or a dea
 _base-accepted-from	0	printed the head events.tsv records review --head as taking the sha in place of, or nothing for none or no events.tsv	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
 _base-accepted-from	1	stdout cannot take the head; says so	cmd/swarm/base_reads.go:baseReadsFrom	none
 _base-accepted-from	2	other than two arguments; says so	cmd/swarm/base_reads.go:baseReadsFrom	cmd/swarm/base_reads_test.go
+_base-ci	0	the wait on the head a base merge made ended green	internal/merge/baseci.go:BaseCI	cmd/swarm/base_ci_test.go tests/merge_base_update_wait_test.sh
+_base-ci	1	the wait ended red, timed out, with no check runs, on a conflict, on a moved head or on a read it could not make: the refusal in <why-file>, for BASE_CI_WHY; with an empty <why-file> (bash's mktemp failed) it waits on nothing and prints the unread refusal	internal/merge/baseci.go:BaseCI	cmd/swarm/base_ci_test.go internal/merge/baseci_test.go tests/merge_base_update_wait_test.sh
+_base-ci	1	not eight arguments; says so on stderr	cmd/swarm/base_ci.go:baseCIEntry	cmd/swarm/base_ci_test.go
+_base-ci	3	the wait ended on a pull_request workflow with no run on the new head: the refusal in <why-file>, which bash's base_wait lets pass while the base has moved since	cmd/swarm/base_ci.go:baseCIEntry	tests/merge_base_update_wait_test.sh
+_base-ci	143	a TERM (129 a HUP, 130 an INT) stops the wait as it stops wait-pr: the reads in flight end and its temp files go	cmd/swarm/wait_pr.go:waitPrRun	none
 _base-merged	0	events.tsv records the sha as a merge of the base into the story's PR (any story's, for an empty slug)	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	1	it does not	cmd/swarm/red_scan.go:redScanBaseMerged	none
 _base-merged	2	other than two arguments	cmd/swarm/red_scan.go:redScanBaseMerged	none
@@ -41,6 +46,11 @@ _base-moved	1	a refusal, printed for merge_fail: a compare that fails, cannot li
 _base-moved	1	not seven or eight arguments; says so on stderr	cmd/swarm/base_moved.go:baseMovedEntry	cmd/swarm/base_moved_test.go
 _base-moved	3	the base gained commits merge must merge in first (code, or board paths in another repo): printed their count, for BASE_BEHIND	cmd/swarm/base_moved.go:baseMovedEntry	cmd/swarm/base_moved_test.go
 _base-moved	143	a TERM (129 a HUP, 130 an INT) stopped a read: gh's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	none
+_base-pr-now	0	the PR is open at the head merge waited on, or the read failed, ran past its wait or gave no state and full head: merge goes on	internal/merge/baseci.go:BasePRNow	cmd/swarm/base_ci_test.go internal/merge/baseci_test.go
+_base-pr-now	1	the PR closed, or its head moved during the wait: the refusal printed for merge_fail	internal/merge/baseci.go:BasePRNow	cmd/swarm/base_ci_test.go internal/merge/baseci_test.go tests/merge_base_update_wait_test.sh
+_base-pr-now	1	not six arguments; says so on stderr	cmd/swarm/base_ci.go:baseCIPRNowEntry	cmd/swarm/base_ci_test.go
+_base-pr-now	3	the PR merged elsewhere meanwhile, for BASE_LANDED	cmd/swarm/base_ci.go:baseCIPRNowEntry	cmd/swarm/base_ci_test.go tests/merge_base_update_wait_test.sh
+_base-pr-now	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	none
 _base-resolved	0	events.tsv records the sha as merge's own merge of the base, keeping both sides of a list-file conflict, for any story	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _base-resolved	1	it does not	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _base-resolved	2	events.tsv cannot be read, with nothing on stderr; or other than one argument, which it says	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
@@ -162,6 +172,10 @@ _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
+_pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go
+_pull-forward	1	stdout cannot take the lines; says so	cmd/swarm/pull_forward.go:pullForwardEntry	none
+_pull-forward	2	not seven arguments; says so on stderr	cmd/swarm/pull_forward.go:pullForwardEntry	cmd/swarm/pull_forward_test.go
+_pull-forward	143	a TERM (129 a HUP, 130 an INT) stopped git: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	none
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh

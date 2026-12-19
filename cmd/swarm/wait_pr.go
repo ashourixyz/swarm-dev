@@ -23,8 +23,8 @@ import (
 
 // The wait-pr entry is swarm.sh wait-pr: bash's wait_pr (bin/lib/merge.sh), wired to internal/waitpr's
 // loop. dispatch execs it (EXEC_PORTED), so a TERM, HUP or INT to swarm.sh's pid or group reaches it,
-// and its exit code is final: 0 green, 1 red, 2 for anything else. merge's base_ci runs it too, through
-// binary_run, with WAIT_PR_FRESH and merge's own grace set.
+// and its exit code is final: 0 green, 1 red, 2 for anything else. The _base-ci entry (base_ci.go), which
+// merge's base_ci runs, runs it in process, with WAIT_PR_FRESH and merge's own grace in its getenv.
 
 // waitPrEnd is the exit for anything but green or red, wait_pr_fail's.
 const waitPrEnd = 2
@@ -33,7 +33,7 @@ const waitPrEnd = 2
 // helpers.
 const waitPrLoop = "wait-pr"
 
-// waitPrFresh is WAIT_PR_FRESH, set by merge's own wait (base_ci): no poll cache, and no pause stretched
+// waitPrFresh is WAIT_PR_FRESH, set by merge's own wait (_base-ci): no poll cache, and no pause stretched
 // for the budget.
 const waitPrFresh = "WAIT_PR_FRESH"
 
@@ -50,7 +50,7 @@ const waitPrFloor = time.Second
 
 func init() {
 	register("wait-pr", entry{needsFrame: true, run: func(c *call) int {
-		return waitPrRun(c, signalsReportCatch, os.Exit)
+		return waitPrRun(c, os.Getenv, signalsReportCatch, os.Exit)
 	}})
 }
 
@@ -68,10 +68,11 @@ type waitPrWire struct {
 	said   bool   // the GraphQL read's failure is said, until one succeeds (POLL_SAID's repo)
 }
 
-// waitPrRun is the wait-pr entry over c, its TERM, HUP and INT caught by catch, which ends every read
-// in flight, the pause and the red scan's bridge, removes the temp files and exits 128+N.
-func waitPrRun(c *call, catch statusCatch, exit func(int)) int {
-	a, err := waitpr.ParseArgs(c.args, os.Getenv)
+// waitPrRun is the wait-pr entry over c, its settings read through getenv, its TERM, HUP and INT caught
+// by catch, which ends every read in flight, the pause and the red scan's bridge, removes the temp files
+// and exits 128+N.
+func waitPrRun(c *call, getenv func(string) string, catch statusCatch, exit func(int)) int {
+	a, err := waitpr.ParseArgs(c.args, getenv)
 	if err != nil {
 		return waitPrFail(c, err.Error())
 	}
@@ -84,8 +85,8 @@ func waitPrRun(c *call, catch statusCatch, exit func(int)) int {
 	ctx, stop := catch(context.Background(), cleanup, exit)
 	defer stop()
 	c.ctx = ctx
-	w := waitPrNew(c, a, tmp)
-	code := waitpr.Loop(ctx, w.deps(), waitPrLoopArgs(a, os.Getenv))
+	w := waitPrNew(c, a, tmp, getenv)
+	code := waitpr.Loop(ctx, w.deps(), waitPrLoopArgs(a, getenv))
 	if code == waitpr.LoopStopped {
 		return waitPrEnd // the catch exits with the signal's code
 	}
@@ -104,9 +105,9 @@ func waitPrFail(c *call, why string) int {
 	return waitPrEnd
 }
 
-// waitPrNew wires one wait over c: both hosts in process groups of their own, each run also ended by
-// the catch's context, and ci_gate in process.
-func waitPrNew(c *call, a waitpr.Args, tmp string) *waitPrWire {
+// waitPrNew wires one wait over c with getenv as its environment: both hosts in process groups of their
+// own, each run also ended by the catch's context, and ci_gate in process.
+func waitPrNew(c *call, a waitpr.Args, tmp string, getenv func(string) string) *waitPrWire {
 	plain, cond := ghEnvHosts(c.frame.project)
 	plain.Group, cond.Group = true, true
 	w := &waitPrWire{c: c, a: a, plain: watchHost{host: plain, ctx: c.ctx}, cond: watchHost{host: cond, ctx: c.ctx},
@@ -114,9 +115,9 @@ func waitPrNew(c *call, a waitpr.Args, tmp string) *waitPrWire {
 	w.rate = &ghrate.Loop{Name: waitPrLoop, Stderr: c.stderr,
 		File: ghrate.File{Store: c.store, Path: filepath.Join(c.frame.project, rateBackoffFile)}}
 	w.checks = waitpr.ChecksDeps{
-		CIGate: w.ciGate, Host: w.cond, Store: c.store, Getenv: os.Getenv, Context: c.ctx,
+		CIGate: w.ciGate, Host: w.cond, Store: c.store, Getenv: getenv, Context: c.ctx,
 		PollGetenv: func(seconds int, ageFile string) func(string) string {
-			return ghEnvPollGetenv(os.Getenv, c.frame.project, seconds, ageFile)
+			return ghEnvPollGetenv(getenv, c.frame.project, seconds, ageFile)
 		},
 	}
 	return w
