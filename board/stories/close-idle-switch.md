@@ -6,7 +6,7 @@ risk: high
 port: true
 depends_on: [close-idle-wire, close-panes-wire, close-idle-fixtures, close-tests-outside, readers-exit, port-agent-starts]
 needs: close-idle-wire: runCloseWhenIdle; close-panes-wire: newIdleClosers; close-idle-fixtures: the fixtures; close-tests-outside: conductor_close_test.sh's events reader; the epics this one waits on (readers-exit, port-agent-starts): this epic is planned ahead of them, so every story waits until they land
-touches: [bin/ported/_close-when-idle, cmd/swarm/close_idle_entry.go, bin/lib/lifecycle.sh:close_idle_wait, bin/swarm.sh:_close-when-idle dispatch arm, tests/agent_state_test.sh:close_idle_wait row, tests/nopy_list.txt:close idle body line, docs/port/exit-codes.tsv:_close-when-idle rows]
+touches: [bin/ported/_close-when-idle, cmd/swarm/close_idle_entry.go, bin/lib/lifecycle.sh:close_idle_wait, bin/swarm.sh:_close-when-idle dispatch arm, tests/agent_state_test.sh:close_idle_wait row, tests/binary_dispatch_test.sh:close fields check, tests/conductor_close_test.sh:waiter pid case, tests/diff_fixtures_close_idle.sh:conductor fixtures, tests/nopy_list.txt:close idle body line, docs/port/exit-codes.tsv:_close-when-idle rows]
 estimate_lines: 110
 easy: false
 ---
