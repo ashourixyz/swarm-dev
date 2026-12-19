@@ -218,5 +218,7 @@ dropped_body python3 awk sed perl curl
 builder_state_body python3 awk
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
+story_items_body python3 awk sed perl
+security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
 role_body python3 awk sed

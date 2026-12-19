@@ -696,6 +696,10 @@ internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tes
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and
 # review_agent_test.sh drives review-agent to the _unreviewed entry. The Go row's tests are its floor.
 internal/review/repos*.go internal/review/unreviewed*.go cmd/swarm/story_repos*.go cmd/swarm/unreviewed*.go	tests/board_pr_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# story_items and security_story (internal/brief's Items and SecurityStory, which the _story-items and _security-story
+# entries in cmd/swarm/story_readers.go run): the codex prompt's tests, the review agent's and its brief's, the builder
+# brief's codex rule, and the body fixtures' nopy run. The Go row's tests are its floor.
+internal/brief/items*.go internal/brief/testdata/items/** cmd/swarm/story_readers*.go tests/diff_fixtures_story_readers.sh	tests/codex_test.sh tests/fallback_reviewer_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/epic_briefs_test.sh tests/wait_lead_lines_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A passed story's red runs: review_handoff_gaps_test.sh checks the pass step runs the _red-runs entry. The Go row's tests are its floor.
 internal/review/redruns*.go cmd/swarm/red_runs*.go	tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story PR goes ready when its review passes: review_handoff_gaps_test.sh checks the pass step runs the

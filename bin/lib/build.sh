@@ -1563,10 +1563,8 @@ review_stack_note() {
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
 # SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
-# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
-# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
+# flow reviewers counts each apart.
 SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
-SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
 # SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
 # a story security_story picks.
 # shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
@@ -1578,14 +1576,11 @@ SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secr
 - security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
 # security_story <story file> — whether the story gets the security pass: it is risk: high, or its
 # touches, its title or its scope (the text above its first bold line) name credentials, tokens,
-# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
-# the same questions of a risk: high story's plan.
-security_story() {
-  local scope
-  [[ "$(fm "$1" risk)" == high ]] && return 0
-  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
-  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
-}
+# secrets, auth, identity or permissions (internal/brief's SecurityWordsRE, matched case-blind; auth
+# not followed by o, so author and authored stay out). The binary's _security-story entry
+# (cmd/swarm/story_readers.go, internal/brief's SecurityStory) answers. The skeptic of
+# commands/plan-epic.md asks the same questions of a risk: high story's plan.
+security_story() { binary_run _security-story "$1"; }
 
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past

@@ -236,6 +236,9 @@ _review-state	1	its depends_on could not be read, or its state could not be writ
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
+_security-story	0	the story is risk: high, or SecurityWordsRE matches its touches or scope	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
+_security-story	1	the story gets no security pass	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
+_security-story	2	not one argument, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
@@ -262,6 +265,8 @@ _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	
 _story-env	0	printed the story's env: names on one line, nothing for none	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here), or the story cannot be read; prints why on stdout	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
+_story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
+_story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
