@@ -1,8 +1,8 @@
 package main
 
-// base_union.go is the _base-union entry: bash's base_union (bin/lib/merge.sh) runs it in one
-// binary_run line, so internal/merge's Union is the one copy of merge's own merge of the base on a
-// conflict only in list files.
+// base_union.go is the _base-union entry: merge's own merge of the base on a conflict only in list
+// files, internal/merge's Union, on its own. bash's base_union ran it until base-update-switch; the
+// _base-update entry (base_update.go) now runs Union in-process as its resolver, through baseUnionDeps.
 
 import (
 	"context"
@@ -24,7 +24,7 @@ import (
 // <owner/repo> <pr> <head> <base> <branch> <fetch wait> <moved wait>.
 const baseUnionArgs = 7
 
-// baseUnionLine starts the line a pushed merge prints, which base_union_try reads.
+// baseUnionLine starts the line the entry prints for a merge it pushed.
 const baseUnionLine = "union: "
 
 // baseUnionDeadline starts an @<epoch> deadline, which <fetch wait> must not be.
@@ -35,8 +35,8 @@ func init() {
 }
 
 // baseUnionEntry is the _base-union entry, `<owner/repo> <pr> <head> <base> <branch> <fetch wait>
-// <moved wait>` with the brief's trailers on stdin, which bash's base_union runs: merge.Union for the
-// frame's project, with listfile.Is as the list-file test. <fetch wait> is within's seconds, at least
+// <moved wait>` with the brief's trailers on stdin: merge.Union for the frame's project, with
+// listfile.Is as the list-file test. <fetch wait> is within's seconds, at least
 // one (DROPPED_FETCH_WAIT), never an @<epoch> deadline, which the push after the signed commit could
 // pass, and <moved wait> whole seconds (BASE_MOVED_WAIT). It prints `union: <new commit> <file>...`
 // and exits 0, or prints why on one line and exits 1, the refs it fetched deleted either way. A wrong
@@ -58,16 +58,10 @@ func baseUnionEntry(c *call, repo func(context.Context) iface.Repo, host iface.C
 		_, _ = fmt.Fprintln(c.stdout, "cannot read the brief's trailers: "+err.Error())
 		return 1
 	}
-	drop := repo(context.Background()) // no stop ends the drop, so a signal's stop still leaves no ref
 	return refsStopped(func(stop context.Context) int {
-		got, err := merge.Union(merge.UnionDeps{
-			Fetch: merge.PRFetchDeps{Repo: repo(stop), Drop: drop, Host: host, Nap: clock.Nap, Stop: stop,
-				RepoDir: func(name string) (string, error) {
-					return base.RepoDir(c.store, c.frame.project, c.frame.setting(reposDirKey), name)
-				}},
-			Store: c.store, IsList: listfile.Is,
-		}, merge.UnionArgs{Repo: a[0], N: a[1], Head: a[2], Base: a[3], Branch: a[4], ID: strconv.Itoa(os.Getpid()), // outcome-scan: ok the entry's own arguments, no file
-			FetchWait: fetch, FetchSpec: a[5], Moved: moved, Trailers: string(trailers)})
+		got, err := merge.Union(baseUnionDeps(c, repo, host, stop),
+			merge.UnionArgs{Repo: a[0], N: a[1], Head: a[2], Base: a[3], Branch: a[4], ID: strconv.Itoa(os.Getpid()), // outcome-scan: ok the entry's own arguments, no file
+				FetchWait: fetch, FetchSpec: a[5], Moved: moved, Trailers: string(trailers)})
 		switch {
 		case stop.Err() != nil:
 			return 1 // refsStopped gives the signal's code
@@ -80,4 +74,18 @@ func baseUnionEntry(c *call, repo func(context.Context) iface.Repo, host iface.C
 		}
 		return 0
 	})
+}
+
+// baseUnionDeps is what merge.Union reads through for the frame's project: git through repo under
+// stop, the refs dropped through a git no stop ends, so a signal's stop still leaves no ref, gh
+// through host, the clone repos_dir names, and listfile.Is as the list-file test. _base-update's
+// resolver runs Union through it too.
+func baseUnionDeps(c *call, repo func(context.Context) iface.Repo, host iface.CodeHost, stop context.Context) merge.UnionDeps {
+	return merge.UnionDeps{
+		Fetch: merge.PRFetchDeps{Repo: repo(stop), Drop: repo(context.Background()), Host: host, Nap: clock.Nap, Stop: stop,
+			RepoDir: func(name string) (string, error) {
+				return base.RepoDir(c.store, c.frame.project, c.frame.setting(reposDirKey), name)
+			}},
+		Store: c.store, IsList: listfile.Is,
+	}
 }
