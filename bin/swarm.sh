@@ -721,7 +721,6 @@ dispatch() {
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
-    _brief) src="$(repo_dir "$(fm "${BOARD}/stories/${1:?slug}.md" repo)")" || die "${src}"; story_brief "$1" "${src}" main ;;   # test hook: a story's builder brief
     _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
@@ -886,11 +885,9 @@ stop_codex() {
 }
 
 # story_items <story file> <heading> — the items under a story's bold **<heading>** line: any text on
-# that line, then the non-blank lines under it, up to the next bold line or markdown heading.
-story_items() {
-  awk -v h="$2" 'index($0, "**" h) == 1 { on = 1; sub(/^\*\*[^*]*\*\*[[:space:]]*/, ""); if ($0 != "") print; next }
-    on && /^(\*\*|#+[[:space:]])/ { exit } on && /[^[:space:]]/' "$1"
-}
+# that line, then the non-blank lines under it, up to the next bold line or markdown heading. The
+# binary's _story-items entry (cmd/swarm/story_readers.go, internal/brief's Items) prints them.
+story_items() { binary_run _story-items "$1" "$2"; }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
 # goal_condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
@@ -905,9 +902,9 @@ codex_story_prompt() {
   [[ -n "${done_when}" ]] || return 1
   from_review="$(story_items "$2" 'From review')"
   [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  # The binary prints the list (cmd/swarm/declines.go). With no binary (one gone since load_settings ran
-  # it), its die ends only this $(...):
-  # the prompt goes out with no list, and stderr has the binary's line.
+  # The binary prints the list (cmd/swarm/declines.go). A _declines that fails ends only this $(...):
+  # the prompt goes out with no list, and stderr has its line. With no binary at all, story_items and
+  # security_story fail too, and so does the prompt.
   [[ -z "${SWARM_PR:-}" ]] \
     || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
   [[ -z "${declines}" ]] || declines=$'\n\n'"${DECLINES_LINE}"$'\n'"${declines}"
@@ -971,6 +968,7 @@ codex_review() {
       || die "SWARM_STORY=${SWARM_STORY}: ${story} has no **Done when** with an item under it"
     args=("${prompt}")
   fi
+  # shellcheck disable=SC2154 # assigned in another file
   left=$((CFG_codex_minutes * 60))
   [[ ! "${SWARM_CODEX_SECONDS:-}" =~ ^[1-9][0-9]*$ ]] || left="${SWARM_CODEX_SECONDS}"
   budget="${left}"

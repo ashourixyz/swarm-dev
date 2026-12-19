@@ -1,23 +1,8 @@
 # shellcheck shell=bash
 
-# config_trailers — commit_trailers from the config, one trailer per line.
-config_trailers() {
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ -z "${CFG_commit_trailers}" ]] || tr ';' '\n' <<< "${CFG_commit_trailers}" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
-}
-
-# brief_trailers — the commit trailers: commit_trailers, then those the project's brief names, wherever
-# a line has one (quoted or backticked in a sentence too): a <Word>-by: token, a name with a letter in
-# it and no colon or quote (so a match starts at the last token before the email, never in the prose
-# ahead of it), and <an email>. A placeholder such as Co-Authored-By: <who> <email> has no name, so it
-# is not one. One per line, in that order, each once.
-brief_trailers() {
-  {
-    config_trailers
-    # shellcheck disable=SC2016 # the backticks are literal: a name holds none
-    [[ ! -f "${PROJECT_BRIEF}" ]] || grep -oE '[A-Z][A-Za-z]*(-[A-Za-z]+)*-[Bb]y: [^<>"`:]*[A-Za-z][^<>"`:]* <[^<>[:space:]]+@[^<>[:space:]]+>' "${PROJECT_BRIEF}" || true
-  } | awk '!seen[$0]++'
-}
+# brief_trailers — the commit trailers, one per line, each once: commit_trailers, then those the project's
+# brief names, wherever a line has one: the binary's `_brief-trailers` (internal/brief's BriefTrailers).
+brief_trailers() { binary_run _brief-trailers; }
 
 # BOARD_PR_WAIT, BOARD_PR_LOCAL_WAIT: how long, in seconds, each git and gh call of board_pr, origin_has,
 # board_read and board_changes may run (within): BOARD_PR_WAIT for one that reaches origin or GitHub (the

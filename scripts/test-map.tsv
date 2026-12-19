@@ -644,6 +644,10 @@ internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tes
 # A story in two repos: board_pr_test.sh drives board-pr open to the _story-repos entry, and
 # review_agent_test.sh drives review-agent to the _unreviewed entry. The Go row's tests are its floor.
 internal/review/repos*.go internal/review/unreviewed*.go cmd/swarm/story_repos*.go cmd/swarm/unreviewed*.go	tests/board_pr_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# story_items and security_story (internal/brief's Items and SecurityStory, which the _story-items and _security-story
+# entries in cmd/swarm/story_readers.go run): the codex prompt's tests, the review agent's and its brief's, the builder
+# brief's codex rule, and the body fixtures' nopy run. The Go row's tests are its floor.
+internal/brief/items*.go internal/brief/testdata/items/** cmd/swarm/story_readers*.go tests/diff_fixtures_story_readers.sh	tests/codex_test.sh tests/fallback_reviewer_test.sh tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/epic_briefs_test.sh tests/wait_lead_lines_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A passed story's red runs: review_handoff_gaps_test.sh checks the pass step runs the _red-runs entry. The Go row's tests are its floor.
 internal/review/redruns*.go cmd/swarm/red_runs*.go	tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story PR goes ready when its review passes: review_handoff_gaps_test.sh checks the pass step runs the
@@ -882,6 +886,23 @@ internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.s
 # adapter/store/move.go), which nothing runs yet: their Go tests, which go-checks runs, drive them over a
 # temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
 internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The trailers of the commits swarm.sh makes (internal/brief's BriefTrailers) and the binary's _brief-trailers
+# entry, which bash's brief_trailers runs: board-pr open's commit (board_pr_test.sh), merge's own merge of the
+# base (merge_base_moved_test.sh), and nopy_test.sh, which runs fx_brief_trailers_body with python3, awk, sed
+# and grep stubbed. It comes before the builder's brief row, which would take cmd/swarm/brief_trailers.go, and
+# the internal/brief row. The Go row's tests are its floor.
+internal/brief/trailers*.go internal/brief/testdata/trailers/** cmd/swarm/brief_trailers*.go tests/diff_fixtures_brief_trailers.sh	tests/board_pr_test.sh tests/merge_base_moved_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The builder's brief (internal/brief's StoryBrief) and the rules it shares with the other briefs through
+# _rule (shared.go), and the binary's _brief entry, which bash's story_brief runs: the tests that read the
+# builder's brief (swarm.sh _brief) or a rule it shares, and nopy_test.sh, which runs fx_brief_body with
+# python3, awk and sed stubbed. It comes before the internal/brief row. The Go row's tests are its floor.
+internal/brief/story*.go internal/brief/shared*.go cmd/swarm/brief*.go	tests/fail_lines_test.sh tests/next_agents_test.sh tests/next_test.sh tests/guard_forms_test.sh tests/epic_briefs_test.sh tests/pr_removes_story_test.sh tests/board_rel_test.sh tests/board_pr_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/codex_test.sh tests/review_agent_test.sh tests/review_test.sh tests/review_handoff_gaps_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The briefs' rules (internal/brief) and the binary's _rule entry, which prints one by name: project-rules
+# ends the builder's, review agent's, conductor's and codex fallback's briefs, which epic_briefs_test.sh,
+# review_test.sh, review_handoff_gaps_test.sh, guard_forms_test.sh, codex_test.sh and fallback_reviewer_test.sh
+# read; nopy_test.sh runs fx_project_rules_body with python3 and awk stubbed, and
+# diff_fixtures_project_rules.sh's fixtures compare the briefs with the base's. The Go row's tests are its floor.
+internal/brief/** cmd/swarm/rule.go cmd/swarm/rule_test.go tests/diff_fixtures_project_rules.sh	tests/epic_briefs_test.sh tests/review_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/codex_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
