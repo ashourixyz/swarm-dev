@@ -690,18 +690,9 @@ EOF
 }
 
 # project_rules — swarm-dev's own rules (rules.md at the plugin root), the brief, then only the
-# tagged rule lines (the grep below) of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md,
-# those it has: a builder in another repo's worktree never reads them. These are the files the
-# removed lessons_file could name, so its rules still land. A missing rules.md is said on stderr.
-project_rules() {
-  local f
-  if [[ -f "${SWARM_HOME}/rules.md" ]]; then cat "${SWARM_HOME}/rules.md"; echo
-  else echo "swarm: ${SWARM_HOME}/rules.md is missing, so this brief carries none of swarm-dev's rules" >&2; fi
-  [[ ! -f "${PROJECT_BRIEF}" ]] || { cat "${PROJECT_BRIEF}"; echo; }   # a brief may lack its final newline
-  for f in AGENTS.md CLAUDE.md .claude/CLAUDE.md; do
-    grep -hE -- '<!--[[:space:]]*lesson:[[:space:]]*[a-z0-9-]+[[:space:]]*-->' "${PROJECT_DIR}/${f}" 2>/dev/null || true
-  done | awk '!seen[$0]++'   # once each, as when CLAUDE.md links to AGENTS.md
-}
+# lesson-tagged lines of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md, each once: the
+# binary's `_rule project-rules` (internal/brief's ProjectRules). A missing rules.md is said on stderr.
+project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
 # agent_kind — true for a kind a swarm agent may build (AGENT_KINDS); an empty kind means code.
 # Anything else, lead or a typo, stays with the lead, so an unknown kind can never reach an agent.

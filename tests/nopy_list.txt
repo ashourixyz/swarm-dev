@@ -210,3 +210,4 @@ base_moved_body python3 awk sed perl curl
 base_ci_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
+project_rules_body python3 awk
