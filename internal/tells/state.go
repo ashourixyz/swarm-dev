@@ -43,8 +43,9 @@ type Reads struct {
 	// Status is list_field <name> agent_status over the agent list the caller read: herdr's status
 	// for this project's agent called name, "" for none.
 	Status func(list []byte, name string) string
-	// Between is between_turns: herdr reads the agent done or idle (status, or a fresh read when it is
-	// "") with only swarm.sh waits live.
+	// Between is between_turns for a tell's delivery: herdr reads the agent done or idle (status, or a
+	// fresh read when it is "") with only swarm.sh waits live, or tasks launched stall_minutes or more ago
+	// (bgtasks' BetweenPast), which Claude Code takes a prompt beside.
 	Between func(name, status string) bool
 	// ReadPane is the runner's ReadPane: herdr agent read <pane> --source recent-unwrapped, within bound.
 	ReadPane func(pane string, bound time.Duration) (text string, cut bool, err error)
