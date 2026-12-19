@@ -196,6 +196,10 @@ fresh; hook 1 "$(hook_push conduct-x)"
 got="$(waitrc --stall --past "${OLD}" conduct-x 2250)"
 check "a builder whose slug starts with conduct-: a push ends wait --stall --past with pushed <new sha>" \
   "pushed $(cat "${ROOT}/head")|exit 0|1|" "${got}|$(count '^agent wait' "${ROOT}/herdr.log")|$(cat "${ROOT}/wait.err")"
+# Only a builder's wait --idle exits 5 when it ends on anything but idle or done: a conductor's exits 0.
+fresh; push conduct-x
+got="$(waitrc --stall --idle --past "${OLD}" conduct-x 2250)"
+check "a builder whose slug starts with conduct-: --idle is a builder's, exit 5 on a push" "pushed $(cat "${ROOT}/head")|exit 5" "${got}"
 # Idle with a report written, so that a wait that took it for a conductor would end, not hang.
 fresh; touch "${ROOT}/idle"; : > "${p}/.swarm/conduct-x.report.md"; got="$(waitrc --until-report conduct-x)"
 check "a builder whose slug starts with conduct-: --until-report refuses it, with no herdr call" \
