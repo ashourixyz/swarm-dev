@@ -692,9 +692,9 @@ dispatch() {
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" ;;
     _restart-session) restart_session "${1:?session}" || exit $? ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    # tidy's pane-closed line for each pane it closed (cmd/swarm/tidy_entry.go), while pane_closed is bash.
-    _pane-closed) pane_closed "${1:?pane}" "${2-}" "${3-}" ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
+    # tidy's pane-closed lines (cmd/swarm/tidy_entry.go), three words a pane closed, while pane_closed is bash.
+    _pane-closed) while [[ $# -ge 3 ]]; do pane_closed "$1" "$2" "$3"; shift 3; done ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;

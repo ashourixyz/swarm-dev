@@ -63,18 +63,29 @@ func TestTidyEntryHeads(t *testing.T) {
 	}
 }
 
-// PaneClosed hands each pane to bash's _pane-closed arm, pane, name and record name in that order, an
-// empty one kept. If the form's name, an argument or its order changed, the stub's record differs.
+// PaneClosed keeps each pane, its name and its record name, in order and an empty one kept, and
+// tidyEntryLog hands them all to one run of bash's _pane-closed arm; with none closed it runs nothing.
+// If the form's name, an argument or its order changed, or each pane ran bash on its own, the stub's
+// record differs.
 func TestTidyEntryPaneClosed(t *testing.T) {
 	home := stubHome(t)
 	var stdout, stderr bytes.Buffer
 	c := &call{stdin: strings.NewReader(""), stdout: &stdout, stderr: &stderr, frame: readFrame(withHome(home))}
-	newTidyClosers(c).PaneClosed("w:2", "sa-done", "")
-	got, err := os.ReadFile(filepath.Join(home, "bin", "record"))
+	record := filepath.Join(home, "bin", "record")
+	tidyEntryLog(c, nil)
+	if _, err := os.Stat(record); !os.IsNotExist(err) {
+		t.Fatalf("no pane closed ran bash (%v); want no run", err)
+	}
+	var closed []string
+	cl := newTidyClosers(&closed)
+	cl.PaneClosed("w:2", "sa-done", "")
+	cl.PaneClosed("w:3", "", "sb")
+	tidyEntryLog(c, closed)
+	got, err := os.ReadFile(record)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "arg [_pane-closed]\narg [w:2]\narg [sa-done]\narg []\n"
+	want := "arg [_pane-closed]\narg [w:2]\narg [sa-done]\narg []\narg [w:3]\narg []\narg [sb]\nstdin"
 	if !strings.HasPrefix(string(got), want) {
 		t.Errorf("the bridge gave %q; want it to start %q", got, want)
 	}
