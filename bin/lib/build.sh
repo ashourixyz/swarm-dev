@@ -306,100 +306,33 @@ EOF
 # agents make or hand to the user (review_rule): it merges no story PR, starts what each merge note in
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
 # or finishes it; with backlog the backlog conductor's, whose stories have no epic to review or finish.
-conduct_merge_rule() {
-  local epic_end="" backlog="" kept waits=" (a \`costs: money\` one waits for the user's merge)" money
-  [[ "$1" != backlog ]] || backlog=1
-  kept="A story \`swarm.sh status\` lists as \`kept:\` is not in review for this: a close kept its PR
-unreviewed, so it waits for the review agent you start for it (above)."
-  if [[ "${CFG_merge}" == human ]]; then
-    [[ -n "${backlog}" ]] || epic_end=" When every story left
-in the epic is in review and the epic's **Done when** will hold once they merge, run
-\`swarm.sh review <epic> <every PR URL still waiting>\`: the epic leaves the board once they all merge.
-${kept}"
-    cat <<EOF
-Never merge a PR, by any route: not \`gh pr merge\`, not \`gh api\`, not the web page. A human merges.
-A story's review agent hands its PR to the user itself, with \`swarm.sh review\`, unless an HLD
-grants merge, when it merges the PR itself. A note that says \`Story <slug> is in review: ...\` is
-that handover: unless \`swarm.sh grants <PR URL>\` lists \`merge\` (the review agent then merges
-it, and the merge closes the builder), close the story's builder with a bare \`swarm.sh close
-<slug>\`, which counts nothing for a story in review, since the user may take days.
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule)${epic_end}
-EOF
-  else
-    # merge_costs = on: swarm.sh merge merges a costs: money story's PR too (costs_lifted).
-    money="A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
-to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
-money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
-\`(dropped base lines)\`) in your report under Waits on the user."
-    if costs_lifted; then
-      waits=""
-      money="A story whose front matter says \`costs: money\` (merging it can spend money) merges like any
-other: with merge_costs = on, \`swarm.sh merge\` merges it and says so. When \`swarm.sh merge\` holds a
-PR for the user, its review agent leaves the PR there: list each such PR (\`swarm.sh status\` shows it
-as \`awaiting your merge (protected path)\` or \`(dropped base lines)\`) in your report under Waits on
-the user."
-    fi
-    [[ -n "${backlog}" ]] || epic_end=" On a board in the project's repo,
-the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run
-\`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after
-the last story merged and the epic's **Done when** holds; on a board in the repo it opens a board PR,
-which you land with the \`swarm.sh merge --board\` line it prints. Never finish the epic while a story
-of it is still in review${waits}: once the Done when will
-hold when they merge, run \`swarm.sh review <epic> <every PR URL still waiting>\` instead, and the
-epic leaves the board once they all merge. ${kept}"
-    cat <<EOF
-A story's review agent merges its PR itself, with \`swarm.sh merge\`: never merge a story's PR
-yourself. ${money}
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule) After a
-cleared-on-error close or a give-up, start nothing more in this wave. Write your report only as the
-stop rule below says: never while agent work is left, unless $(base_stop).${epic_end}
-EOF
-  fi
-}
+# The binary's `_rule conduct-merge` prints it (internal/brief/conduct_merge.go).
+conduct_merge_rule() { binary_run _rule conduct-merge "$1"; }
 
 # merge_note_rule <epic>|backlog — a merge note in the conductor's inbox (story_note) is its cue to start
 # what the merge made ready, through the startable pass after each inbox pass. A note's finish: line
 # (conductor_note) is the stop rule's cue.
-merge_note_rule() {
-  printf '%s' "A note in your inbox that a story's PR just merged is the cue to start what that merge made ready. After each inbox pass, $(startable_rule "$1") A merge or handover note that ends with a \`finish:\` line is the stop rule's cue (below): act on the rest of the note first."
-}
+# The binary's `_rule merge-note` prints it (internal/brief/conduct_merge.go).
+merge_note_rule() { binary_run _rule merge-note "$1"; }
 
 # fix_main_rule — a review agent's merge that turns the base red (merge = agent, or under merge = human
 # an HLD's merge grant) writes a fix-main story, which next names to the lead, whose note asks a running
 # conductor to build it. It is outside
 # every epic, and watch says no fix-main PR opened (internal/watch's opened rule), so the conductor starts its review agent
 # from the builder's reply.
-fix_main_rule() {
-  printf '%s' "When a note names a \`fix-main-<short sha>\` story (CI on the base went red after a merge, and \`swarm.sh merge\` wrote that story), start its builder at once with \`swarm.sh story --strict fix-main-<short sha>\`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. \`swarm.sh watch\` prints no \`opened\` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL."
-}
+# The binary's `_rule fix-main` prints it (internal/brief/conduct_merge.go).
+fix_main_rule() { binary_run _rule fix-main; }
 
 # startable_rule <epic>|backlog — after a merge, and after each wait's inbox pass, start every ready story
 # in scope with no build, not only the ones this unblock readied: a board PR can add one already ready.
-startable_rule() {
-  local arg="$1" which="story of this epic"
-  [[ "$1" != backlog ]] || { arg=--backlog; which="backlog story"; }
-  printf '%s' "run \`swarm.sh unblock --startable ${arg}\`, and start each story it prints as \`startable:\` (every ready ${which} whose build has not started, whether or not this unblock readied it) that clashes with no running one, with \`swarm.sh story --strict <slug>\`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a \`not held:\` line left \`ready\` for the lead. Never start a line that ends \`(its PR <url> was closed unmerged)\`: list it in your report for the lead. For each \`startable:\` story you do not start, other than a closed-unmerged one, run \`swarm.sh hold <slug> '<why>'\`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, \`not held:\`). Run it at most once per wave for a story, and in a later wave only when the reason changed."
-}
+# The binary's `_rule startable` prints it (internal/brief/conduct_merge.go).
+startable_rule() { binary_run _rule startable "$1"; }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
 # costs_lifted, where no refusal ends so (money_walk).
-costs_wait_rule() {
-  [[ "${CFG_merge}" == agent ]] || return 0
-  ! costs_lifted || return 0
-  printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
-}
+# The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
+costs_wait_rule() { binary_run _rule costs-wait; }
 
 # max_load_rule — with max_load set, what a conductor does on story --strict's load refusal (load_hold).
 max_load_rule() {
@@ -410,28 +343,14 @@ max_load_rule() {
 
 # held_ready_rule — what to do when unblock readies a child review held, for both merge modes: its
 # build is kept, so story would refuse it.
-held_ready_rule() {
-  cat <<EOF
-When \`swarm.sh unblock\` prints \`ready: <slug> (held: merge origin/<base>, review again)\`, the
-story's parents have merged and its build is kept: never run \`swarm.sh story\` for it. Its merge
-of the base is the Stacked line \`<slug>: merge origin/<base> (<parents> merged)\` that
-\`swarm.sh status\` prints for it: the same instruction, so act on that line alone, as the Stacked
-rule above says, and start at most one builder for it. A \`<slug>: could not check ...\` line in its
-place means nothing is known: read status again after your next wait. Only with no Stacked line for
-it at all does its branch have the base already. Then start its review agent, as the review rule
-above says for an opened PR.
-EOF
-}
+# The binary's `_rule held-ready` prints it (internal/brief/conduct_merge.go).
+held_ready_rule() { binary_run _rule held-ready; }
 
 # stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
 # stack_on_clash = on, also that the one story such a line names may be one it only clashes with
 # (clash_parent), which then holds it back no more.
-stacked_start_rule() {
-  printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead. A \`started elsewhere: origin/story/<slug> has no worktree here\` line names a story another machine built: never start it, and list it in your report for the lead."
-  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
-  [[ "${CFG_stack_on_clash}" != on ]] \
-    || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
-}
+# The binary's `_rule stacked-start` prints it (internal/brief/conduct_merge.go).
+stacked_start_rule() { binary_run _rule stacked-start; }
 
 # A test that passes with its fix removed proves nothing; a builder shows each one can fail, and
 # findings names each new test whose FAIL line the PR body lacks. Once the PR is open, a proof in

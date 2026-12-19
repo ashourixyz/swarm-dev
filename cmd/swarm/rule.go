@@ -10,7 +10,8 @@ import (
 
 func init() {
 	// bash runs `binary_run _rule <name> [args]` where a brief's rule moved to Go: project_rules
-	// (bin/lib/build.sh) runs project-rules.
+	// (bin/lib/build.sh) runs project-rules, and the conductor's merge, start and hold rules
+	// (conduct_merge_rule and the six it reads) the names internal/brief/conduct_merge.go registers.
 	register("_rule", entry{needsFrame: true, run: ruleEntry})
 }
 
@@ -31,7 +32,7 @@ func ruleEntry(c *call) int {
 	if len(args) != r.Arity {
 		return c.die(exitUsage, "usage: _rule "+c.args[0]+" "+r.Args+" (takes "+strconv.Itoa(r.Arity)+", was given "+strconv.Itoa(len(args))+")")
 	}
-	out, warn := r.Text(brief.Input{Store: c.store, Home: c.frame.home, Project: c.frame.project}, args)
+	out, warn := r.Text(brief.Input{Store: c.store, Home: c.frame.home, Project: c.frame.project, Setting: c.frame.setting}, args)
 	// The rule's text is the run's whole answer; a stream that fails to take it cannot be told so, as
 	// bash's echo and cat went on too.
 	_, _ = fmt.Fprint(c.stderr, warn)

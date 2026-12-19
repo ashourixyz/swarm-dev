@@ -10,10 +10,11 @@ import (
 )
 
 // Input is what a rule reads: the store, the plugin's root (the frame's home) and the project's
-// (PROJECT_DIR), as the frame gives them.
+// (PROJECT_DIR), and Setting, a setting's value by key (bash's CFG_<key>), as the frame gives them.
 type Input struct {
 	Store         iface.Store
 	Home, Project string
+	Setting       func(key string) string
 }
 
 // Rule is one name in _rule's table. Args names its arguments for a usage line, and Arity is how many
