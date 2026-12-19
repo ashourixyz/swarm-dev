@@ -112,17 +112,11 @@ event_fields() {
 # as it makes DIE_FILE's; never taken from the environment.
 EV_FIELDS_FILE=""
 
-# wait-pr's exit 1 means a check is red, so a die before dispatch execs the binary (EXEC_PORTED), such as
-# a bad config line or no binary, exits 2. The binary's own exit code is final: no trap runs after the exec.
-if [[ "${1:-}" == wait-pr ]]; then
+# wait-pr's exit 1 means a check is red, and dropped-lines' that base lines were dropped, so a die before
+# dispatch execs the binary (EXEC_PORTED), such as a bad config line, no binary or no swarm project,
+# exits 2. The binary's own exit code is final: no trap runs after the exec.
+if [[ "${1:-}" == wait-pr || "${1:-}" == dropped-lines ]]; then
   trap 'rc=$?; [[ ${rc} -eq 0 ]] || exit 2' EXIT
-fi
-# dropped-lines' exit 1 means base lines were dropped (DROPPED_FOUND), so any other stop, a die or a set
-# -e stop, exits 2; the refs its fetch made (dropped_refs_drop) go either way. A stop before merge.sh is
-# sourced (outside a swarm project, say) has no dropped_refs_drop, and no refs to drop.
-DROPPED_FOUND=""; DROPPED_REF=""; DROPPED_DIR=""
-if [[ "${1:-}" == dropped-lines ]]; then
-  trap 'rc=$?; ! declare -F dropped_refs_drop >/dev/null || dropped_refs_drop; [[ ${rc} -eq 0 || -n "${DROPPED_FOUND}" ]] || exit 2' EXIT
 fi
 
 # SWARM_SLEEP_SCALE multiplies the fixed sleeps (nap; default 1, make test sets 0.01). It is checked
@@ -629,9 +623,9 @@ under_lead_hold() {
 
 # EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
 # swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
-# binary, and its exit code is final: wait-pr's EXIT trap does not run after the exec. main runs them
+# binary, and its exit code is final: wait-pr's and dropped-lines' EXIT trap does not run after the exec. main runs them
 # with nothing after dispatch, so the exec skips nothing.
-EXEC_PORTED="wait-pr watch"
+EXEC_PORTED="wait-pr watch dropped-lines"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
@@ -703,7 +697,6 @@ dispatch() {
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
-    dropped-lines) dropped_lines "$@" ;;
     board-pr) board_pr "$@" ;;
     init)   case "$*" in
               "") init_project ;;
@@ -758,7 +751,7 @@ dispatch() {
 # _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
 # _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
 # _clashes reads the board's stories and writes nothing.
-# _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
+# _dropped-lines is the dropped-lines check, which the dropped-lines command runs in-process: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
