@@ -1,0 +1,57 @@
+2026-10-29T02:00:00Z	incident	zzlogin-open	-	login: Login expired
+2026-10-29T02:00:01Z	incident	zzlogin-told	-	login: Login expired
+2026-10-29T02:00:02Z	tell:findings	zzlogin-told	-	ok
+2026-10-29T02:00:03Z	incident	zzlogin-kept	-	login: Login expired
+2026-10-29T02:00:04Z	incident	zzlogin-kept	-	api-error: API Error: 500
+2026-10-29T02:00:05Z	incident	review-zzlr	-	login: Login expired
+2026-10-29T02:00:06Z	review-agent	zzlr	-	ok
+2026-10-29T02:00:07Z	incident	zzsb	-	sign-blocked: zzsb (unsigned work since no commit)
+2026-10-29T02:00:08Z	incident	zzsc	-	sign-blocked: zzsc (unsigned work since no commit)
+2026-10-29T02:00:09Z	incident	zzsc	-	sign-clear: zzsc
+2026-10-29T02:00:10Z	incident	zzlogin-nudged	-	login: Login expired
+2026-10-29T02:00:11Z	tell:nudge	zzlogin-nudged	-	ok
+2026-10-29T02:00:12Z	incident	zzlogin-resumed	-	login: Login expired
+2026-10-29T02:00:13Z	tell:resume	zzlogin-resumed	-	ok
+2026-10-29T02:00:14Z	incident	zzlogin-bare	-	login: Login expired
+2026-10-29T02:00:15Z	tell	zzlogin-bare	-	ok
+2026-10-29T02:00:16Z	incident	zzlogin-story	-	login: Login expired
+2026-10-29T02:00:17Z	story	zzlogin-story	-	ok
+2026-10-29T02:00:18Z	incident	zzlogin-agent	-	login: Login expired
+2026-10-29T02:00:19Z	agent	zzlogin-agent	-	ok
+2026-10-29T02:00:20Z	incident	zzlogin-noted	-	login: Login expired
+2026-10-29T02:00:21Z	tell:note	zzlogin-noted	-	ok
+2026-10-29T02:00:22Z	incident	zzlogin-other	-	login: Login expired
+2026-10-29T02:00:23Z	close	zzlogin-other	-	ok
+2026-10-29T02:00:24Z	incident	zzlogin-refused	-	login: Login expired
+2026-10-29T02:00:25Z	tell:findings	zzlogin-refused	-	failed (exit 1)
+2026-10-29T02:00:26Z	incident	zzlogin-model-error	-	login: Login expired
+2026-10-29T02:00:27Z	incident	zzlogin-model-error	-	model-error: x
+2026-10-29T02:00:28Z	incident	zzlogin-auto-denied	-	login: Login expired
+2026-10-29T02:00:29Z	incident	zzlogin-auto-denied	-	auto-denied: x
+2026-10-29T02:00:30Z	incident	zzlogin-stalled	-	login: Login expired
+2026-10-29T02:00:31Z	incident	zzlogin-stalled	-	stalled: x
+2026-10-29T02:00:32Z	incident	zzlogin-sign-blocked	-	login: Login expired
+2026-10-29T02:00:33Z	incident	zzlogin-sign-blocked	-	sign-blocked: x
+2026-10-29T02:00:34Z	incident	zzlogin-sign-clear	-	login: Login expired
+2026-10-29T02:00:35Z	incident	zzlogin-sign-clear	-	sign-clear: x
+2026-10-29T02:00:36Z	incident	zzlogin-timeout	-	login: Login expired
+2026-10-29T02:00:37Z	incident	zzlogin-timeout	-	wait-timeout: idle
+2026-10-29T02:00:38Z	incident	zzlogin-again	-	login: Login expired
+2026-10-29T02:00:39Z	tell:resume	zzlogin-again	-	ok
+2026-10-29T02:00:40Z	incident	zzlogin-again	-	login: Login expired
+2026-10-29T02:00:41Z	incident	zz-a-long-slug-that-runs-past-th	-	login: Login expired
+2026-10-29T02:00:42Z	tell:resume	zz-a-long-slug-that-runs-past-thirty-two-characters	-	ok
+2026-10-29T02:00:43Z	incident	s9zz	-	login: Login expired
+2026-10-29T02:00:44Z	tell:resume	9zz	-	ok
+2026-10-29T02:00:45Z	incident	conduct-zzep	-	login: Login expired
+2026-10-29T02:00:46Z	conduct	zzep	-	ok
+2026-10-29T02:00:47Z	incident	conduct-zzep2	-	login: Login expired
+2026-10-29T02:00:48Z	tell:note	conduct-zzep2	-	ok
+2026-10-29T02:00:49Z	incident	conduct-backlog-proj-abc123	-	login: Login expired
+2026-10-29T02:00:50Z	conduct	--backlog	-	ok
+2026-10-29T02:00:51Z	incident	conduct---backlog	-	login: Login expired
+2026-10-29T02:00:52Z	conduct	--backlog	-	ok
+2026-10-29T02:00:53Z	incident	review-zzself	-	login: Login expired
+2026-10-29T02:00:54Z	review-agent	review-zzself	-	ok
+2026-10-29T02:00:55Z	incident	review---backlog	-	login: Login expired
+2026-10-29T02:00:56Z	review-agent	--backlog	-	ok
