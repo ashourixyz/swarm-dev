@@ -33,7 +33,7 @@ REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take before a red main is cleared (clear_red_main)
 BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base_update's and pinned_files', and each contents read of the epic guard's, may take, retries included (SWARM_BASE_MOVED_WAIT, for tests)
 PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
-DROPPED_FETCH_WAIT=120  # how long base_union's and base_merges_only's fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests); cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
+DROPPED_FETCH_WAIT=120  # how long _base-update's and base_merges_only's fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests); cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
 DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which base_merges_only reads; cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
@@ -711,7 +711,7 @@ base_moved() {
 # (internal/merge's Union, on merge_pr's local branch, the PR's branch, with the brief's trailers from
 # brief_trailers on its stdin): when every conflicted file is an append-only list file and every hunk only
 # added lines, it pushes a signed merge keeping both sides. The entry logs `merge <slug> base-resolved
-# <new>` (base_resolved) for that merge, then `merge <slug> base-merged <new> from <head>` for either
+# <new>` (the binary's _base-resolved reads it) for that merge, then `merge <slug> base-merged <new> from <head>` for either
 # head, and prints its `resolved:`, `not resolved:` and `base merged:` lines; this prints them, then sets
 # BASE_NEW to the new head, and BASE_RESOLVED when merge made it itself, for base_rounds to wait on and
 # merge. Any refusal (a conflict merge cannot resolve, which alone needs the builder's merge of the base
@@ -905,24 +905,11 @@ base_merged() { binary_run _base-merged "$1" "$2"; }
 # binary's _base-merged-from (cmd/swarm/base_reads.go, internal/eventreads' BaseMergedFrom).
 base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 
-# base_resolved <sha> — succeed when events.tsv records <sha> as a head merge made itself, keeping both
-# sides of a conflict in list files (_base-update's `merge <slug> base-resolved <sha>`, read without its
-# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it. The binary's
-# _base-resolved (cmd/swarm/base_reads.go, internal/eventreads' BaseResolved), which exits 2 when it
-# cannot read events.tsv.
-base_resolved() { binary_run _base-resolved "$1"; }
-
 # base_accepted_from <slug> <sha> — the reviewed head review --head took <sha> in place of, as adding
 # to it only git's own clean merges of the base (mark_review's `base-accepted <slug> <sha> from <head>`,
 # read without its key=value tail), or nothing. The binary's _base-accepted-from (cmd/swarm/base_reads.go,
 # internal/eventreads' BaseAcceptedFrom).
 base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
-
-# remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
-# git show --remerge-diff (the _dropped-lines check's read). The binary's
-# _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
-# version` when git fails. Merge's own merge of the base (internal/merge's Union) runs RemergeGit itself, against merge.UnionGitMin.
-remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
 
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
