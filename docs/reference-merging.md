@@ -582,7 +582,7 @@ refuse.
 **Merging the base in.** For a PR whose base moved, `merge` sends `PUT
 repos/<owner>/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head it read, so
 GitHub refuses if the branch moved since. GitHub merges in the background, so `merge` then reads the
-PR's head up to 20 times, 3 seconds apart (`MERGE_UPDATE_READS`, `MERGE_READ_WAIT`), until it moves.
+PR's head up to 20 times, 3 seconds apart (`MERGE_READ_WAIT`), until it moves.
 It accepts the new head only when GitHub made it, its first parent is the old head, its second is a
 commit on the base (the base's head, or a commit behind it: `compare <parent>...<base's head>` says
 `ahead` or `identical`), and every file it changes is that commit's own version of a file the PR
