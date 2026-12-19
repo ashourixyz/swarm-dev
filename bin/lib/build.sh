@@ -1036,24 +1036,9 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
-# another failure) never make one of herdr's texts.
-start_retryable() {
-  local line pane_re='(^|[^[:alnum:]_])pane [^[:space:]]+ not found'
-  if start_unclear "$1"; then
-    case "${2:-}" in none|gone|herdr:) echo "an unclear start with no agent running (${2})"; return 0 ;; esac
-    return 1
-  fi
-  while IFS= read -r line; do
-    if [[ "${line}" == *pane_not_found* || "${line}" =~ ${pane_re} ]]; then   # loose-match: ok a constant regex, herdr's pane <id> not found
-      echo "pane not found"; return 0
-    fi
-    case "${line}" in
-      *"the pane's shell did not take the agent's environment"*) echo "the pane's shell did not take the agent's environment"; return 0 ;;
-      *agent_not_found*) echo "agent_not_found with nothing sent"; return 0 ;;
-    esac
-  done <<< "$1"
-  return 1
-}
+# another failure) never make one of herdr's texts. The binary's _start-retryable entry
+# (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
+start_retryable() { binary_run _start-retryable "$@"; }
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a

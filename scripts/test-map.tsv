@@ -476,6 +476,10 @@ internal/startcheck/** cmd/swarm/startcheck*.go internal/iface/versions.go inter
 # flow_start_failures_test.sh drive review_start_failed's and start_retryable's unclear starts, and
 # escalate_ladder_test.sh calls start_unclear itself.
 internal/startretry/** cmd/swarm/start_unclear*.go	tests/review_agent_test.sh tests/escalate_ladder_test.sh tests/flow_start_failures_test.sh tests/review_handoff_gaps_test.sh tests/step_up_slow_start_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# start_retryable's _start-retryable entry (internal/startretry's Retryable, which the row above maps):
+# review_agent_test.sh and flow_start_failures_test.sh drive review_start_failed's starts, and
+# step_up_slow_start_test.sh drives build_story's.
+cmd/swarm/start_retryable*.go	tests/review_agent_test.sh tests/escalate_ladder_test.sh tests/flow_start_failures_test.sh tests/review_handoff_gaps_test.sh tests/step_up_slow_start_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next's superseded check (next_lead.go), which reads the lead file through internal/leadfile before next
 # reads anything else: next_test.sh drives it through swarm.sh next and pins commands/swarm.md's step 1
 # sentence. It comes before the next row, which would take it. The Go row's tests are its floor.
