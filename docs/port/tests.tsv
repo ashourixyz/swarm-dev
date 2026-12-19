@@ -70,9 +70,10 @@ tests/diff_allow_test.sh	text	rewrite-from-outside	retired-with: port-status	por
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, the command half to port-frame with the Go dispatch table, and the bin/ported markers stand in for the table until then (agreed by the user on 2026-11-22)	board-store
 tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
+tests/dropped_hold_glue_test.sh	lib	rewrite-from-outside		port-merge
 tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
-tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-conduct
+tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
 tests/epic_finish_test.sh		rewrite-from-outside		port-next
 tests/epic_goal_test.sh		rewrite-from-outside		port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
@@ -156,7 +157,7 @@ tests/port_sites_test.sh	text	rewrite-from-outside	retired-with: helpers-panes	h
 tests/port_swarm_names_test.sh	text	rewrite-from-outside	the same test finds a SWARM_ name the Go code reads	port-inventory
 tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/pr_contents_test.sh	lib	rewrite-from-outside		port-board-readers
-tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the conductor brief's board-pr and epic-end lines, which the test now reads out of bin/lib/build.sh	port-conduct
+tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the conductor brief's board-pr and epic-end lines, which the test now reads out of bin/lib/build.sh	port-story
 tests/protected_hold_queue_test.sh	lib	rewrite-from-outside		port-status
 tests/reconcile_combined_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/reconcile_pull_test.sh	lib,py	rewrite-from-outside		helpers-shared

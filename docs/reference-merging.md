@@ -348,14 +348,17 @@ When GitHub refuses the merge for a required review (gh's output says `REVIEW_RE
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
 It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.
-Every check run and commit status on the head counts.
+Only the checks the base requires count, as its rulesets and classic branch protection list them, since `swarm.sh _fix-main` writes a fix-main story only for a red one of those ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+A head red only on checks the base does not require merges as before, since no fix-main story would turn it green.
+When the base requires no checks, every check run and commit status on the head counts.
 A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
-A red head refuses with `<base> is red at <sha7>: <red checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
+A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
 An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
 Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
 A head that is pending, or has no check run or status yet, merges as before.
 A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
 When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
+When the head is red and the checks the base requires cannot be read, the `<why>` names the red checks and that read's error.
 A read that fails on the network is tried again first, as the PR's head is.
 An `events.tsv` that is there but cannot be read refuses with `cannot tell whether a fix-main story is open for <base>: <path> cannot be read; run swarm.sh merge again once it can`.
 A fix-main story's own PR merges over the red, since it is the fix: its slug is `fix-main-<sha7>`, and `events.tsv` has a `main-red` for the same repo and base at a commit that starts with `<sha7>`.
@@ -582,7 +585,7 @@ refuse.
 **Merging the base in.** For a PR whose base moved, `merge` sends `PUT
 repos/<owner>/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head it read, so
 GitHub refuses if the branch moved since. GitHub merges in the background, so `merge` then reads the
-PR's head up to 20 times, 3 seconds apart (`MERGE_UPDATE_READS`, `MERGE_READ_WAIT`), until it moves.
+PR's head up to 20 times, 3 seconds apart (`MERGE_READ_WAIT`), until it moves.
 It accepts the new head only when GitHub made it, its first parent is the old head, its second is a
 commit on the base (the base's head, or a commit behind it: `compare <parent>...<base's head>` says
 `ahead` or `identical`), and every file it changes is that commit's own version of a file the PR
