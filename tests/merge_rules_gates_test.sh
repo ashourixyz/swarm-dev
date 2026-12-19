@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # merge_rules_gates_test.sh — merge_rules_test.sh's cases on merge's stage gate, its hold on a PR whose
 # merge of the base dropped a base line, the hold= field of a hold, the pull_request workflows merge
-# waits on at the head (as wait-pr does), reads that fail on the network, and the minor note. On merge_fixture.sh, as merge_test.sh is.
+# waits on at the head (as wait-pr does), reads that fail on the network, the minor note, and the tests/
+# files a port: true story's PR changes and its touches do not list. On merge_fixture.sh, as merge_test.sh is.
 # shellcheck disable=SC2153,SC2154 # merge_fixture.sh sets URL, rc and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -408,5 +409,71 @@ check "the minor note, a tests-only change: no note" bash -c "! grep -qF 'note: 
 fresh; merge "${URL}"
 check "the minor note, a story with neither flag in another repo: merged" merged
 check "the minor note, a story with neither flag in another repo: no note" bash -c "! grep -qF 'note: s has' '${ROOT}/out'"
+
+# --- Unlisted test files: in the plugin's own repo, the PR of a port: true story that changes a tests/
+# file the story's touches on the base do not list is refused before it merges, as the patch gate would
+# refuse the next patch over it (port_unlisted). ${OWNC} is the clone of the plugin's own repo beside the
+# project, ${OWNW} the work repo that pushes to its origin. If merge_pr stops calling port_unlisted the
+# refusals go red; if the rule stops passing a fix: true story or a tests-only PR, or a failed read starts
+# to refuse, a case after them does.
+OWNO="${ROOT}/${OWN_REPO}.git"; OWNC="${ROOT}/${OWN_REPO#*/}"; OWNW="${ROOT}/ownw"
+mkdir -p "${OWNO%/*}"; wg init -q --bare "${OWNO}"; wg init -q -b main "${OWNW}"; wg init -q "${OWNC}"; wg -C "${OWNC}" remote add origin "${OWNO}"
+# own_main <front-matter line>... — origin's main holds story s with those lines, as a board PR leaves it.
+own_main() {
+  wg -C "${OWNW}" checkout -q main 2>/dev/null || true; mkdir -p "${OWNW}/docs/stories"
+  { echo ---; printf '%s\n' "$@"; echo ---; echo; echo "# s"; } > "${OWNW}/docs/stories/s.md"
+  wg -C "${OWNW}" add -A; wg -C "${OWNW}" commit -q --allow-empty -m board; wg -C "${OWNW}" push -q -f "${OWNO}" main
+}
+# own_pr <file>... — PR 7 is a branch off main that changes the files and deletes story s; sets PRH, its head.
+own_pr() {
+  local p
+  wg -C "${OWNW}" checkout -q -B story/s main; rm "${OWNW}/docs/stories/s.md"
+  mkdir -p "${OWNW}/bin" "${OWNW}/tests"; for p in "$@"; do echo pr >> "${OWNW}/${p}"; done
+  wg -C "${OWNW}" add -A; wg -C "${OWNW}" commit -q -m pr; own_head
+}
+# own_head — the work repo's HEAD is PR 7's head on origin.
+own_head() { PRH="$(wg -C "${OWNW}" rev-parse HEAD)"; wg -C "${OWNW}" push -q -f "${OWNO}" "HEAD:refs/pull/7/head"; }
+# own_green [front-matter line]... — own_story, with PR 7 at ${PRH}, green, on branch story/s.
+own_green() {
+  own_story "$@"; echo story/s > "${FX}/headref"; echo "${PRH}" > "${FX}/head"; echo '[]' > "${FX}/workflows.${PRH}"
+  checks "${FX}/${PRH}.checks" "$(run test completed success)"; statuses "${FX}/${PRH}.status"
+}
+quiet() { ! grep -qE "touches|^warning:" "${ROOT}/out"; }
+# merged_quiet <case> — the last merge went through and said nothing of the touches.
+merged_quiet() {
+  is "unlisted test files, $1: exits 0" 0 "${rc}"; check "unlisted test files, $1: merged" merged
+  check "unlisted test files, $1: no line on the touches" quiet
+}
+PORT=("kind: code" "port: true")
+UNLISTED="merge: #7 changes tests/b_test.sh, tests/c_test.sh, not in docs/stories/s.md's touches on main, so merge --release would refuse the next patch: add each to the story's touches in a board PR, merge main into the PR's branch, and run swarm.sh merge again"
+own_main "${PORT[@]}" "touches: [bin/x, tests/a_test.sh]"; own_pr bin/x tests/a_test.sh tests/b_test.sh tests/c_test.sh
+own_green "port: true"; merge "${OWN}"
+refused "unlisted test files, a port story's PR with two" "${UNLISTED}"
+is "unlisted test files: the fetched refs are dropped" "" "$(wg -C "${OWNC}" for-each-ref)"
+own_green "port: true"; echo '{"data":{"repository":{"mergeQueue":{"id":"MQ"}}}}' > "${FX}/mq"; merge "${OWN}"
+refused "unlisted test files, a port story's PR with two, on a base with a merge queue" "${UNLISTED}"
+# The board PR that lists them lands, and the base is merged into the PR: the same PR merges.
+own_main "${PORT[@]}" "touches: [bin/x, tests/a_test.sh, tests/b_test.sh, tests/c_test.sh:case c]"
+wg -C "${OWNW}" checkout -q story/s; wg -C "${OWNW}" merge -q main >/dev/null 2>&1 || wg -C "${OWNW}" rm -q docs/stories/s.md; wg -C "${OWNW}" commit -q -m "merge main"; own_head
+own_green "port: true"; merge "${OWN}"; merged_quiet "the same PR once the base's touches name both"
+own_main "${PORT[@]}" "touches: [bin/x]"; own_pr tests/b_test.sh
+own_green "port: true"; merge "${OWN}"; merged_quiet "a port story's PR that changes only tests/ and the board"
+own_main "kind: code" "fix: true" "touches: [bin/x]"; own_pr bin/x tests/b_test.sh
+own_green "fix: true"; merge "${OWN}"; merged_quiet "a fix: true story's PR"
+own_main "${PORT[@]}" "touches: [bin/x]"; own_pr bin/x tests/b_test.sh
+own_green "port: true"; rm "${S}"; merge --board "${OWN}"; merged_quiet "a --board PR"
+fresh; item s "status: review" "prs: ${URL}" "port: true"; merge "${URL}"; merged_quiet "a port story's PR in another repo"
+# A read that fails warns once and merges: the PR's head origin does not have (the diff), and a base with
+# no story file (the touches).
+WARN="warning: merge: cannot tell whether the story's touches list each tests/ file ${OWN} changes ("
+warned() { # <case> <why>
+  is "unlisted test files, $1: exits 0" 0 "${rc}"; check "unlisted test files, $1: merged" merged
+  is "unlisted test files, $1: one warning" 1 "$(grep -c '^warning:' "${ROOT}/out" || true)"
+  check "unlisted test files, $1: the warning says why" said "${WARN}$2"
+}
+PRH="${H1}"; own_green "port: true"; merge "${OWN}"; warned "the PR's diff cannot be read" "${OWN}'s head on "
+wg -C "${OWNW}" checkout -q main; wg -C "${OWNW}" rm -q docs/stories/s.md; wg -C "${OWNW}" commit -q -m gone; wg -C "${OWNW}" push -q -f "${OWNO}" main
+wg -C "${OWNW}" checkout -q story/s; own_head
+own_green "port: true"; merge "${OWN}"; warned "the story's touches cannot be read" "git cannot read docs/stories/s.md at "
 
 finish merge-rules

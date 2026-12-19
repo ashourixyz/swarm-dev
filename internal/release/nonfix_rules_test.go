@@ -530,3 +530,105 @@ func nonfixRulesUnreadBase(t *testing.T, f *nonfixRulesRepo) {
 		t.Errorf("got %q keep %v, want %q keep false", line, keep, want)
 	}
 }
+
+// TestPortUnlisted gives each recorded change that has a PR to PortUnlisted, as merge asks it before the
+// merge, and to JudgeChange, as the release gate asks it after: the paths PortUnlisted names are none
+// exactly when the gate has no touches line, and its first is the path that line names. Two PRs past the
+// recorded ones pin every unlisted path named, in order, and a base that moved and conflicts since the
+// PR branched. It goes red when either side stops calling the one touches rule, when PortUnlisted judges
+// a change the gate passes first (a fix-main build, fix: true), and when it reads the PR's branch in place
+// of the merge. merge_rules_gates_test.sh holds the pass for a change only under tests/.
+func TestPortUnlisted(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	data := nonfixRulesRead(t)
+	f := nonfixRulesFixture(t, data)
+	d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+	named := 0
+	same := func(name string, r NonFixRow) []string {
+		t.Helper()
+		_, paths, err := d.PortUnlisted(r.Head, r.Base, r.Change)
+		if err != nil {
+			t.Errorf("%s: PortUnlisted: %v", name, err)
+			return nil
+		}
+		line, _ := d.JudgeChange(true, r.Base, r)
+		_, gate, _ := strings.Cut(line, ": port: true, but it changes ")
+		gate, _, _ = strings.Cut(gate, ", not in ")
+		first := ""
+		if len(paths) > 0 {
+			first, named = paths[0], named+1
+		}
+		if first != gate {
+			t.Errorf("%s: PortUnlisted's first path is %q, the release gate's %q (%q)", name, first, gate, line)
+		}
+		return paths
+	}
+	for _, c := range data.Cases {
+		for _, r := range nonfixRulesRows(t, f.shas, c) {
+			if r.Number != "" && r.Parent == r.Base && r.Parent != "-" && !c.TouchesFails && nonfixRulesHasStory(d, r) {
+				same("case "+c.Name, r)
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no recorded change names an unlisted path, so the two were never compared on one")
+	}
+
+	// The PR branches here; main then changes a file the PR changes too, and a tests/ file it does not.
+	f.git("checkout", "-q", "-b", "story/s-port")
+	for _, p := range []string{"tests/z_test.sh", "tests/a_test.sh", "tests/listed_test.sh", "bin/p"} {
+		f.write(p, "pr\n")
+	}
+	f.commit("pr")
+	f.git("checkout", "-q", "main")
+	f.write("bin/p", "main\n")
+	f.write("tests/main_test.sh", "main\n")
+	f.commit("moved-base")
+	want := []string{"tests/a_test.sh", "tests/z_test.sh"}
+	story, got, err := d.PortUnlisted("story/s-port", f.shas["moved-base"], f.shas["pr"])
+	if err != nil || story != "docs/stories/s-port.md" || !slices.Equal(got, want) {
+		t.Errorf("a base that moved: got %q %q, %v; want docs/stories/s-port.md %q", story, got, err, want)
+	}
+	// Merged, bin/p resolved, the same PR gives the release gate the same first path.
+	f.git("merge", "-q", "--no-commit", "-s", "ours", "story/s-port")
+	for _, p := range append(want, "tests/listed_test.sh", "bin/p") {
+		f.write(p, "pr\n")
+	}
+	f.commit("merged")
+	r := NonFixRow{Change: f.shas["merged"], Base: f.shas["moved-base"], Parent: f.shas["moved-base"], Number: "9", Head: "story/s-port", Author: "t"}
+	if got := same("the merged PR", r); !slices.Equal(got, want) {
+		t.Errorf("the merged PR: got %q, want %q", got, want)
+	}
+
+	// The same change on a branch the gate passes first, or refuses on another rule, names no path.
+	for _, head := range []string{"story/fix-main-1234567", "story/s-fixport", "story/s-none", "feature/x"} {
+		if _, got, err := d.PortUnlisted(head, r.Base, r.Change); err != nil || got != nil {
+			t.Errorf("%s: got %q, %v; want no path and no error", head, got, err)
+		}
+	}
+
+	// Each read that fails is an error, never an answer.
+	d.Reads = nonfixRulesReads{projectDir: f.dir, pluginRepo: "o/r", touchesFail: true}
+	if _, got, err := d.PortUnlisted(r.Head, r.Base, r.Change); err == nil || got != nil {
+		t.Errorf("touches that cannot be read: got %q, %v; want an error", got, err)
+	}
+	for _, cmd := range []string{"show", "merge-tree", "diff-tree"} {
+		var calls []iface.GitCall
+		d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+		d.Repo = nonfixRulesCutRepo{cut: nonfixRulesFirst(cmd), calls: &calls}
+		if _, got, err := d.PortUnlisted(r.Head, r.Base, r.Change); err == nil || got != nil {
+			t.Errorf("git %s cut: got %q, %v; want an error", cmd, got, err)
+		}
+	}
+}
+
+// nonfixRulesHasStory reports whether r's head is a story branch whose file is at r's base: PortUnlisted fails to
+// read any other story, where the release gate prints its own line for it.
+func nonfixRulesHasStory(d Deps, r NonFixRow) bool {
+	m := nonfixRulesStory.FindStringSubmatch(r.Head)
+	if m == nil {
+		return true
+	}
+	res, ok := d.Git("show", r.Base+":"+d.BoardRel+"stories/"+m[1]+".md")
+	return ok && res.Code == 0
+}

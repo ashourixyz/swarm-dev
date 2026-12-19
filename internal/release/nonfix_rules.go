@@ -1,6 +1,7 @@
 package release
 
 import (
+	"errors"
 	"regexp"
 	"strings"
 )
@@ -196,13 +197,13 @@ func (j *nonfixRulesJudge) story(own bool, line, p, at, txt string, r NonFixRow)
 		return line + " " + why
 	}
 	// A port: true story's tests/ changes must all be files its touches list at the base.
-	path, ok := j.unlisted(r.Parent, r.Change, txt)
+	paths, ok := j.unlisted(r.Parent, r.Change, txt)
 	if !ok {
 		j.keep = false
 		return line + " port: true, but git cannot list the tests/ files it changes, or " + p + "'s touches cannot be read"
 	}
-	if path != "" {
-		return line + " port: true, but it changes " + nonfixRulesDropControls(path) + ", not in " + p + "'s touches " + at
+	if len(paths) > 0 {
+		return line + " port: true, but it changes " + nonfixRulesDropControls(paths[0]) + ", not in " + p + "'s touches " + at
 	}
 	return ""
 }
@@ -270,18 +271,19 @@ func (j *nonfixRulesJudge) botBump(r NonFixRow) bool {
 	return answered && code == 1
 }
 
-// unlisted is port_unlisted <parent> <change> <story text>: the first tests/ path change changes from
-// parent (--no-renames, so both sides of a rename) that is no file of an own-repo entry (Repo "") in
-// the story's touches, compared byte for byte; "" when every one is there. ok is false when git
-// cannot list the paths or the touches cannot be read.
-func (j *nonfixRulesJudge) unlisted(parent, change, txt string) (path string, ok bool) {
+// unlisted is port_unlisted <parent> <change> <story text>: each tests/ path change changes from
+// parent (--no-renames, so both sides of a rename), in git's order, that is no file of an own-repo
+// entry (Repo "") in the story's touches, compared byte for byte; none when every one is there. The
+// judge names the first, and PortUnlisted gives them all. ok is false when git cannot list the paths or
+// the touches cannot be read.
+func (j *nonfixRulesJudge) unlisted(parent, change, txt string) (paths []string, ok bool) {
 	code, out, answered := j.git("diff-tree", "-r", "-z", "--no-renames", "--name-only", parent, change, "--", nonfixRulesTests)
 	if !answered || code != 0 {
-		return "", false
+		return nil, false
 	}
 	entries, err := j.d.Reads.Touches(txt)
 	if err != nil {
-		return "", false
+		return nil, false
 	}
 	listed := map[string]bool{}
 	for _, e := range entries {
@@ -292,10 +294,52 @@ func (j *nonfixRulesJudge) unlisted(parent, change, txt string) (path string, ok
 	for _, p := range strings.Split(out, "\x00") {
 		if p != "" && !listed[p] {
 			// The Python prints the path and a newline, which the command substitution takes off.
-			return nonfixRulesSubst(p), true
+			paths = append(paths, nonfixRulesSubst(p))
 		}
 	}
-	return "", true
+	return paths, true
+}
+
+// PortUnlisted asks the judge's touches rule (unlisted) of a PR that has not merged, so merge can refuse
+// it while a board PR can still mend the touches: branch is its head branch, and base and head the
+// commits it would merge. The change judged is git's own merge of the two, as the gate will read it from
+// the base. It gives the story's path and every tests/ path the PR changes that the story's touches at
+// base do not list, and no path for a PR the gate lets through without that rule: a fix-main build, a
+// branch that is no story/<slug>, a story with any fix: value or with no port: true, and a change only
+// under tests/. The caller asks only for the own repo (Own). The error is a read git or the touches did
+// not answer.
+func (d Deps) PortUnlisted(branch, base, head string) (story string, paths []string, err error) {
+	m := nonfixRulesStory.FindStringSubmatch(branch)
+	if m == nil || nonfixRulesFixMain.MatchString(branch) {
+		return "", nil, nil
+	}
+	j := nonfixRulesJudge{d: d, keep: true}
+	story = d.BoardRel + "stories/" + m[1] + ".md"
+	code, txt, answered := j.git("show", base+":"+story)
+	if !answered || code != 0 {
+		return story, nil, errors.New("git cannot read " + story + " at " + nonfixRulesCut(base) + ", the base")
+	}
+	txt = nonfixRulesSubst(txt)
+	if nonfixRulesValue(d.Reads.FMText(txt, "fix")) != "" || nonfixRulesValue(d.Reads.FMText(txt, "port")) != "true" {
+		return story, nil, nil
+	}
+	// Exit 1 is a conflict: the tree still holds every path the PR changes, and merge may yet resolve it.
+	code, out, answered := j.git("merge-tree", "--write-tree", base, head)
+	tree, _, _ := strings.Cut(out, "\n")
+	if !answered || code != 0 && code != 1 || !nonfixOid.MatchString(tree) {
+		return story, nil, errors.New("git merge-tree cannot merge " + nonfixRulesCut(head) + " into " + nonfixRulesCut(base))
+	}
+	if j.testsOnly(base, tree) {
+		return story, nil, nil
+	}
+	paths, ok := j.unlisted(base, tree, txt)
+	if !ok {
+		return story, nil, errors.New("git cannot list the tests/ files it changes, or " + story + "'s touches cannot be read")
+	}
+	for i, p := range paths {
+		paths[i] = nonfixRulesDropControls(p)
+	}
+	return story, paths, nil
 }
 
 // nonfixRulesValue is a fix: or port: value as the gate trims it: cut at its first #, then its
