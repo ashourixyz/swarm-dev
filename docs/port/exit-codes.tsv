@@ -63,6 +63,8 @@ _brief	0	printed the story's builder brief, and on stderr what it said meanwhile
 _brief	1	given the slug alone, the story's repo could not be found; prints why	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	cmd/swarm/brief_test.go
 _brief	2	not one or three arguments, or no project brief field in the frame; says so	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
+_brief-trailers	0	printed the trailers swarm.sh's own commits end with, one per line, nothing for none; a brief that cannot be read is said on stderr and names none	cmd/swarm/brief_trailers.go:briefTrailersEntry	cmd/swarm/brief_trailers_test.go
+_brief-trailers	2	an argument, or no project brief field in the frame; says so	cmd/swarm/brief_trailers.go:briefTrailersEntry	cmd/swarm/brief_trailers_test.go
 _build-started	0	printed when the story's current build started, an empty line for none	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	2	other than one argument	cmd/swarm/red_scan.go:redScanBuildStarted	none
