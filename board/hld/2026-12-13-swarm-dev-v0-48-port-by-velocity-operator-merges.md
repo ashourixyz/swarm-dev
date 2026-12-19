@@ -550,6 +550,14 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 - `max_load` goes from 3 to 4 (the user: "sure"). The idle agent sessions alone kept load near 3 a core, so conductors held starts for hours.
 - `merge_protected` stays `on` (the user: "yes its fine"): the swarm keeps merging PRs that touch protected paths itself.
 
+2026-12-19, later, as v0.48.3 shipped:
+
+- v0.48.3 is patch 2. `merge --release` refused it at the patch gate, as it did v0.48.2: #2387, a `port: true` story, changed tests/review_agent_test.sh, which its touches did not name. The user merged the release PR (#2506) by hand.
+- The lead moves the running agents onto v0.48.3 (the user: "yes to all").
+- Stable moved to v0.48.3 (the user: "happy for you to move stable to that version too"). The lead ran `swarm.sh stable v0.48.3` (its checks passed), turned the `locked` ruleset off, pushed stable from v0.48.2 (bd4f2b0) to v0.48.3 (61b26ed) as a fast-forward, and turned `locked` back on. `swarm.sh stable --after v0.48.3` exited 0.
+- A push to a PR cancels the CI runs of its older head: ci-cancel-superseded.
+- The merge queue's `check_response_timeout_minutes` stays at 60. The lead proposed 180, and the user found it too long.
+
 ## Open questions
 
 The user answered the design's questions on 2026-12-13. These are for the plan, each with who answers it and when.
