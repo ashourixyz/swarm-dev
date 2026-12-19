@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# workflow_triggers_test.sh — no workflow under .github/workflows/ runs on ready_for_review.
+# workflow_triggers_test.sh — no workflow under .github/workflows/ runs on ready_for_review, and each one
+# that runs on pull_request cancels its run of a PR's older head, and no other event's run.
 # A story PR opens as a draft, and every job already runs on its head; its review's pass marks it ready.
 # A workflow that runs on ready_for_review starts again on that passed head: it doubles CI, a timing
 # flake there turns a passed head red, and swarm.sh merge refuses a pending head. If someone puts
 # ready_for_review back into a workflow's types, this fails and names the file.
+# A push to a PR starts every workflow again, and nothing reads the older head's runs, so they only hold
+# runners. The concurrency block is matched whole: keyed by the PR number, or by the run's own id on any
+# other event, so a merge_group or push run is never cancelled and never waits on another.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -14,10 +18,25 @@ trap 'rm -rf "${tmp}"' EXIT
 export CLAUDE_CONFIG_DIR="${tmp}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 fails=0
 
+# uncommented <file>: its text with every comment cut.
+uncommented() { sed -E 's/(^|[[:space:]])#.*$//' "$1"; }
+# block <file> <key>: the top-level <key> of the file, its own line and the lines under it, blank ones dropped.
+block() {
+  uncommented "$1" | awk -v key="$2" '/^[^[:space:]]/ { k = $0; sub(/:.*/, "", k); gsub(/["\047]/, "", k); in_key = (k == key) } in_key && NF'
+}
+# runs_on_pr <file>: true when pull_request is one of its triggers.
+runs_on_pr() { grep -qw 'pull_request' <<<"$(block "$1" on)"; }
+# shellcheck disable=SC2016 # the ${{ }} are the workflow's
+WANT_CONCURRENCY='concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}'
+# cancels_old_head <file>: true when its concurrency block is WANT_CONCURRENCY.
+cancels_old_head() { [ "$(block "$1" concurrency)" = "${WANT_CONCURRENCY}" ]; }
+
 # lists_ready <file>: true when the file names ready_for_review outside a comment, in a [flow] list or
 # a block list. A comment that says why the type is left out does not count.
 lists_ready() {
-  grep -qw 'ready_for_review' <<<"$(sed -E 's/(^|[[:space:]])#.*$//' "$1")"
+  grep -qw 'ready_for_review' <<<"$(uncommented "$1")"
 }
 
 # Self-check: the reader must find the type in both YAML list forms and pass a comment that names it,
@@ -32,8 +51,28 @@ done
 if lists_ready "${tmp}/comment.yml"; then echo "FAIL the reader counts ready_for_review in a comment"; fails=$((fails + 1))
 else echo "ok   the reader passes ready_for_review in a comment"; fi
 
+# The same for the concurrency reader: no block, a block that cancels every event's run and one keyed by
+# the branch must each fail, and a workflow that only names pull_request outside on: is not one to check.
+printf 'on: [push, pull_request]\njobs: {}\n' >"${tmp}/none.yml"
+printf 'on:\n  pull_request:\n%s\njobs: {}\n' "${WANT_CONCURRENCY}" >"${tmp}/good.yml"
+sed 's/cancel-in-progress: .*/cancel-in-progress: true/' "${tmp}/good.yml" >"${tmp}/always.yml"
+sed 's/github.run_id/github.ref/' "${tmp}/good.yml" >"${tmp}/ref.yml"
+printf 'on:\n  push: # not pull_request\njobs:\n  a:\n    if: github.event_name != '"'pull_request'"'\n' >"${tmp}/push.yml"
+for f in none good always ref; do
+  if runs_on_pr "${tmp}/${f}.yml"; then echo "ok   the reader finds pull_request in ${f}.yml"
+  else echo "FAIL the reader misses pull_request in ${f}.yml"; fails=$((fails + 1)); fi
+done
+if runs_on_pr "${tmp}/push.yml"; then echo "FAIL the reader takes a push workflow for a pull_request one"; fails=$((fails + 1))
+else echo "ok   the reader passes over a push workflow"; fi
+if cancels_old_head "${tmp}/good.yml"; then echo "ok   the concurrency block wanted passes"
+else echo "FAIL the concurrency block wanted does not pass"; fails=$((fails + 1)); fi
+for f in none always ref; do
+  if cancels_old_head "${tmp}/${f}.yml"; then echo "FAIL the concurrency check passes ${f}.yml"; fails=$((fails + 1))
+  else echo "ok   the concurrency check fails ${f}.yml"; fi
+done
+
 # The real workflows. A glob that matched nothing would pass vacuously, so ci.yml must be among them.
-seen=0 ci=no
+seen=0 ci=no ci_on_pr=no uncancelled=0
 for f in "${ROOT}"/.github/workflows/*.yml "${ROOT}"/.github/workflows/*.yaml; do
   [ -f "${f}" ] || continue
   seen=$((seen + 1))
@@ -43,7 +82,15 @@ for f in "${ROOT}"/.github/workflows/*.yml "${ROOT}"/.github/workflows/*.yaml; d
     echo "FAIL ${rel} lists ready_for_review: marking a reviewed draft ready would run it again on a head CI already passed"
     fails=$((fails + 1))
   fi
+  runs_on_pr "${f}" || continue
+  [ "${rel}" != .github/workflows/ci.yml ] || ci_on_pr=yes
+  if ! cancels_old_head "${f}"; then
+    echo "FAIL ${rel} runs on pull_request without the concurrency block that cancels only a PR's older head (want ci.yml's)"
+    fails=$((fails + 1)) uncancelled=$((uncancelled + 1))
+  fi
 done
+if [ "${ci_on_pr}" != yes ]; then echo "FAIL the reader finds no pull_request trigger in .github/workflows/ci.yml"; fails=$((fails + 1))
+elif [ "${uncancelled}" -eq 0 ]; then echo "ok   each workflow that runs on pull_request cancels only a PR's older head"; fi
 if [ "${ci}" = yes ]; then echo "ok   ${seen} workflows read, ci.yml among them"
 else echo "FAIL the workflow glob did not reach .github/workflows/ci.yml (${seen} files read)"; fails=$((fails + 1)); fi
 [ "${fails}" -gt 0 ] || echo "ok   no workflow lists ready_for_review"
