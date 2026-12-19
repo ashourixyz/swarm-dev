@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/policy"
+	"github.com/redscaresu/swarm-dev/internal/story"
 )
 
 // The repo's root, from this package's folder.
@@ -22,9 +23,6 @@ var (
 	rolesCheckMDComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
 	rolesCheckStartLit   = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* ([a-z-]+)(?: |$)`)
 	rolesCheckStartRole  = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* "\$\{role\}"`)
-	rolesCheckStoryRole  = regexp.MustCompile(`(?ms)^story_role\(\) \{$(.*?)^\}$`)
-	rolesCheckEcho       = regexp.MustCompile(`echo ([a-z-]+)(?:;|$)`)
-	rolesCheckEchoKind   = regexp.MustCompile(`echo "\$\{kind\}"`)
 	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
 	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
 	rolesCheckGoStart    = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
@@ -67,8 +65,8 @@ func rolesCheckCommands(t *testing.T) []string {
 }
 
 // rolesCheckBash is every role bash's start_agent calls pass, their comments left out: a literal
-// role, and for a call that passes "${role}", every role story_role gives a story (its literal
-// echoes, and the kinds in AGENT_KINDS when it echoes the story's kind).
+// role, and for a call that passes "${role}", every role story_role gives a story (story.Roles, and
+// the kinds in AGENT_KINDS).
 func rolesCheckBash(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "bin", "lib", "*.sh"))
@@ -89,17 +87,11 @@ func rolesCheckBash(t *testing.T) []string {
 	if !rolesCheckStartRole.MatchString(bash) {
 		return roles
 	}
-	body := rolesCheckGroups(rolesCheckStoryRole, bash)
-	if len(body) != 1 {
-		t.Fatalf("a start_agent call passes \"${role}\", but bin/lib has %d story_role functions, not 1", len(body))
-	}
-	for _, line := range strings.Split(body[0], "\n") {
-		roles = append(roles, rolesCheckGroups(rolesCheckEcho, line)...)
-	}
-	if rolesCheckEchoKind.MatchString(body[0]) {
-		for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, bash) {
-			roles = append(roles, strings.Fields(kinds)...)
-		}
+	// story_role runs the binary's _role: its fixed roles are internal/story's, and its kind arm gives
+	// a story's own kind, of which an agent builds the kinds in AGENT_KINDS.
+	roles = append(roles, story.Roles()...)
+	for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, bash) {
+		roles = append(roles, strings.Fields(kinds)...)
 	}
 	return roles
 }
