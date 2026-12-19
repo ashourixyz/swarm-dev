@@ -1,0 +1,1 @@
+writes the story's block in .swarm/escalated/ and its kind: and escalated_from: (impossible_story, lead_block); logs nothing
