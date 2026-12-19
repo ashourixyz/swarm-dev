@@ -124,87 +124,12 @@ codex_rule() {
   [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
     || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
 }
-# finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
-# are logged too, with their reason, and never count toward it. A deferred one (held back by the round
-# cap or demote_kinds) that proves real is logged escaped, its text copied from the deferred row, so the two rows match.
-finding_rule() {
-  local proj sw
-  proj="$(printf '%q' "${PROJECT_DIR}")"; sw="$(printf '%q' "${SWARM_HOME}/bin/swarm.sh")"
-  cat <<EOF
-Log each finding that was fixed, and each one declined (rebutted with a reason), from any directory, with:
-
-    SWARM_PROJECT=${proj} ${sw} log-finding --reviewer <who> --round <n> <kind> <PR URL> "<one line>"
-    SWARM_PROJECT=${proj} ${sw} log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> "<the finding, and why it was declined>"
-
-<n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,
-the one that passes included, so a nit the passing review raised and you declined is logged under its
-own round. A review started again (head moved, no \`## Findings\` section, timed out or crashed) is
-no new round. <n> is 0 for a finding on a plan or a board PR.
-
-<reason> is out-of-scope when the finding is outside the story's touches and **Done when**, nit when
-it is real but not worth the change, wrong when it is mistaken, and deferred when the round cap held
-it back (from review round ${CAP_ROUND}) or demote_kinds did (a kind it lists, before that round).
-<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from
-\`swarm.sh codex-review\` (fallback when it printed "reviewed by fallback"), ci for the PR review bot's or a
-\`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review
-agent's check keeps the conductor's old value), and lead only for one from the lead's own reading.
-When a fix finds a defect in work that already merged, log it as \`--reviewer escaped\` against the
-PR that merged it, not the PR that fixes it.
-A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as
-escaped too, against the PR it was deferred on, never as declined (an escaped row is always fixed),
-and its one line copied exactly from the deferred row's text, so the two rows match:
-\`awk -F'\\t' '\$3 == "<PR URL>" && \$7 == "deferred" { print \$4 }' ${proj}/.swarm/${FINDINGS_LOG_NAME}\`
-prints that text.
-The kind is a short kebab-case name for the class of mistake, not this instance (vacuous-test,
-denylist, docs-misstate-code, fails-open); reuse one that
-\`awk -F'\\t' 'NF < 5 || \$5 == "fixed" || \$5 == "escaped" { print \$2 }' ${proj}/.swarm/${FINDINGS_LOG_NAME} 2>/dev/null | sort -u\`
-already lists when it fits.
-EOF
-}
-# dropped_lines_cmd <PR URL> <head> <base> — the dropped-lines check of <PR URL> at <head> against
-# <base>, with the PR's owner/repo and number taken from its URL, as review_brief and review_next write it.
-dropped_lines_cmd() {
-  local path="${1#https://}"
-  path="${path#*/}"
-  printf 'SWARM_PROJECT=%q %q dropped-lines %s %s %s %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "${path%/pull/*}" "${1##*/}" "$2" "$3"
-}
-# dropped_lines_rule <PR URL> <head> <base> <findings file> — the review agent's check, after the green
-# step, that the PR's own merges dropped no base line, each round on that round's head (round 1's is
-# <head>; review_next prints the command on its own), run in the background: its gh read, fetch and git
-# calls can outlast a foreground Bash call. The _dropped-lines check counts the head's copies of each line a merge
-# dropped, so a line a later commit put back no longer prints. Each line of an exit 1 is a finding to fix
-# that round, restored by the builder in a commit of its own, and logged as finding_rule says with the kind
-# dropped-lines once a later round no longer prints it. A run killed or ending other
-# than 0 or 1 is an exit 2 (cannot check), run once more; a second goes to the builder as a nudge and
-# stops the round with no pass, the line under <findings file>'s head: line.
-dropped_lines_rule() {
-  local sw
-  sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
-  cat <<EOF
-Once the head is green, check that the PR's own merges dropped no line of the base: run
-\`$(dropped_lines_cmd "$1" "$2" "$3")\` on this first round, and after each
-\`review-agent --next\` the command it prints, on the head it names. Run it in the background (Bash
-run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash
-call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2.
-Exit 0: no base line is missing at that head: nothing was dropped, or each dropped line is back.
-Exit 1: each line it printed (\`<sha7> <file>: <text>\`) is a base line one of the PR's own merge
-commits dropped and the head it ran on has not put back: the check counts that head's copies of
-the line, so a line the builder restored no longer prints. Each line it printed is a regression this
-PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round:
-list it under \`## Findings\`, from conductor, and send it to the builder with the round's findings,
-telling it to restore the line in a commit of its own (never by rewriting the merge). Once a later
-round's run no longer prints it, log it as below:
-\`${sw} log-finding --reviewer conductor --round <n> dropped-lines $1 "<the first line it printed>"\`.
-When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it
-declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever
-merges sees it first.
-Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
-not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the
-builder with its last line as the green step says, without waiting on the builder, then stop as above:
-${4} holds \`head: <the round's head>\`, then \`dropped-lines unchecked: <its last line>\`, then
-\`stopped: dropped-lines could not check <the round's head>\`.
-EOF
-}
+# finding_rule, dropped_lines_cmd <PR URL> <head> <base> and dropped_lines_rule <PR URL> <head> <base>
+# <findings file> — the review brief's rules on logging findings and on the dropped-lines check, which
+# review_brief and review_next print; their text is internal/brief/review_rules.go's.
+finding_rule() { binary_run _rule finding-rule; }
+dropped_lines_cmd() { binary_run _rule dropped-lines-cmd "$@"; }
+dropped_lines_rule() { binary_run _rule dropped-lines-rule "$@"; }
 # conduct_merge_rule <epic>|backlog — what a conductor does about its stories' merges, which their review
 # agents make or hand to the user (review_rule): it merges no story PR, starts what each merge note in
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
@@ -518,8 +443,9 @@ load_hold() {
 # --porcelain` in it prints anything; its HEAD, or the branch's tip, is on neither origin/story/<slug>
 # as this clone last saw it (a push sets that ref, and a branch GitHub deleted once its PR merged
 # leaves it behind) nor origin/<base>, which base_for has fetched; the branch has an open PR, or gh
-# cannot tell. These are tidy_worktrees' checks, all but the folder name, as the story is on the board
-# here. The port-story epic's build-exists-go story moves this to Go with build_exists.
+# cannot tell. These are tidy's worktree checks (internal/tidy's Worktrees), all but the folder name,
+# as the story is on the board here. The port-story epic's build-exists-go story moves this to Go with
+# build_exists.
 old_build_hold() {
   local slug="$1" src="$2" base="$3" wt real branch="story/$1" agents panes n locked st tip url pr
   wt="$(worktree_for "${src}" "${slug}")"
