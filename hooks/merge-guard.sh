@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# merge-guard.sh — the plugin's PreToolUse hook on Bash (hooks/hooks.json). Inside a swarm project
+# merge-guard.sh — the plugin's PreToolUse hook on Bash and Monitor (hooks/hooks.json), the tools that run
+# a shell command, each in its input's command field. Claude Code before 2.1.314 runs a hook matching Bash alone on no
+# Monitor command. Inside a swarm project
 # (a .claude/swarm/ at or above the call's cwd, or above its main checkout when the cwd is a git
 # worktree) it stops careless merges, so a PR merges through a lone `swarm.sh merge <PR URL>`; it is
 # no defence against deliberate evasion. It reads the tool call's JSON on stdin and exits 2, naming
@@ -17,6 +19,7 @@
 # kill $(pgrep ...) / $(pidof ...) is refused too, as is a kill of PID 0 or a negative one (every
 # process, or a group): either can hit another session's process, so the message says to kill by PID. So is its gh pr checks --watch, or a
 # gh pr checks in a while/until loop's condition or body (not a while read loop): swarm.sh wait-pr exits on red, a conflict and a deadline.
+# That rule reads past env, timeout, nohup, time or exec before gh.
 # So is its make test (or make -C <dir> test) with no TESTS=, where make runs in a checkout with
 # scripts/select-tests.sh: select-tests.sh --run runs the tests a change maps to, and CI's sharded run is the full suite.
 # So is its git merge or pull of another story's branch (story/<slug>, behind a remote or not) that no Stacked line or
@@ -390,7 +393,7 @@ def guard(code, cwd, stories_only=False):
             continue
         elif name == "git":
             check_git(d, args[1:], home)
-        elif home and inner and os.path.basename(inner[0]) == "gh" and gh_words(inner[1:])[:2] == ["pr", "checks"] and (LOOPS & set(loops) or any(w.startswith("--watch") for w in inner)):
+        elif home and polls_checks(d, cmd["words"], LOOPS & set(loops)):
             raise Unsafe("gh pr checks loop", "Wait on CI with `swarm.sh wait-pr <PR URL>` in the background: it exits on red, on a conflict and at a deadline")
         elif home and runs_suite(d, cmd["words"]):
             raise Unsafe("make test with no TESTS", "It runs the whole suite, for an hour or more: run `scripts/select-tests.sh --run` for the tests your change maps to, or `make test TESTS=<files>`. CI's sharded run is the full suite")
@@ -417,6 +420,14 @@ def unwrap(d, words):
             else:
                 break
     return d, k
+
+
+def polls_checks(d, words, looped):
+    """Whether words, one simple command run from d, are a gh pr checks that polls: in a while or until
+    loop (looped), or with --watch. It reads past what unwrap reads past (timeout 600 gh pr checks)."""
+    gh = words[unwrap(d, words)[1]:]
+    return (bool(gh) and os.path.basename(gh[0]) == "gh" and gh_words(gh[1:])[:2] == ["pr", "checks"]
+            and (bool(looped) or any(w.startswith("--watch") for w in gh)))
 
 
 def runs_suite(d, words):

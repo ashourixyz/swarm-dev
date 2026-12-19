@@ -1,0 +1,28 @@
+Log each finding that was fixed, and each one declined (rebutted with a reason), from any directory, with:
+
+    SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --reviewer <who> --round <n> <kind> <PR URL> "<one line>"
+    SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> "<the finding, and why it was declined>"
+
+<n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,
+the one that passes included, so a nit the passing review raised and you declined is logged under its
+own round. A review started again (head moved, no `## Findings` section, timed out or crashed) is
+no new round. <n> is 0 for a finding on a plan or a board PR.
+
+<reason> is out-of-scope when the finding is outside the story's touches and **Done when**, nit when
+it is real but not worth the change, wrong when it is mistaken, and deferred when the round cap held
+it back (from review round 3) or demote_kinds did (a kind it lists, before that round).
+<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from
+`swarm.sh codex-review` (fallback when it printed "reviewed by fallback"), ci for the PR review bot's or a
+`swarm.sh findings` note's, conductor for a line the dropped-lines check printed (the review
+agent's check keeps the conductor's old value), and lead only for one from the lead's own reading.
+When a fix finds a defect in work that already merged, log it as `--reviewer escaped` against the
+PR that merged it, not the PR that fixes it.
+A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as
+escaped too, against the PR it was deferred on, never as declined (an escaped row is always fixed),
+and its one line copied exactly from the deferred row's text, so the two rows match:
+`awk -F'\t' '$3 == "<PR URL>" && $7 == "deferred" { print $4 }' /p\ r/proj/.swarm/findings.tsv`
+prints that text.
+The kind is a short kebab-case name for the class of mistake, not this instance (vacuous-test,
+denylist, docs-misstate-code, fails-open); reuse one that
+`awk -F'\t' 'NF < 5 || $5 == "fixed" || $5 == "escaped" { print $2 }' /p\ r/proj/.swarm/findings.tsv 2>/dev/null | sort -u`
+already lists when it fits.

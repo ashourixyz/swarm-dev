@@ -356,18 +356,19 @@ check "the installed copy: per call, one _settings-load of its own settings, the
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 
-# The report constants and log paths. Two test arms go into the copy's dispatch, before _conductor:
+# The report constants and log paths. Three test arms go into the copy's dispatch, before _conductor:
 # _frame-values prints each as bash holds it, and _frame-twice runs binary_run wrapper-fixture twice, each
-# in its own $(...).
+# in its own $(...). _frame-ifs runs it once under a caller's IFS of a comma.
 cat > "${ROOT}/arms" <<'ARMS'
     _frame-values) printf '%s\n' "claude_projects = ${CLAUDE_PROJECTS}" "agents_log = ${AGENTS_LOG}" "events_log = ${EVENTS_LOG}" \
       "sessions_dir = ${SESSIONS_DIR}" "findings_log = ${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
       "finding_reviewers = ${FINDING_REVIEWERS}" "builder_roles = ${BUILDER_ROLES}" "agent_kinds = ${AGENT_KINDS}" \
       "no_agent_starts = ${NO_AGENT_STARTS}" "agent_name_max = ${AGENT_NAME_MAX}" "gh_cache = ${GH_CACHE}" ;;
     _frame-twice) _ft1="$(binary_run wrapper-fixture one)"; _ft2="$(binary_run wrapper-fixture two)"; printf '%s\n' "${_ft1}" "${_ft2}" ;;
+    _frame-ifs) ( IFS=,; binary_run wrapper-fixture t-ifs ) ;;
 ARMS
 ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
-check "the copy's dispatch has the two test arms" 2 "$(grep -cE '^    _frame-(values|twice)\) ' "${T}/bin/swarm.sh" || true)"
+check "the copy's dispatch has the three test arms" 3 "$(grep -cE '^    _frame-(values|twice|ifs)\) ' "${T}/bin/swarm.sh" || true)"
 CP="${ROOT}/claude-projects"
 sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- _frame-values; bash_values="${out}"
 check "_frame-values: bash holds all eleven, none of them empty" "11|0|0" \
@@ -380,6 +381,10 @@ check "report fields: wrapper-fixture exits 0" 0 "${rc}"
 check "report fields: each reaches the binary as bash holds it" "${bash_values}" "$(grep -E "${REPORT_RE}" <<< "${out}" || true)"
 check "report fields: wrapper-fixture is not in BINARY_BACKLOG_ENTRIES, so its backlog conductor's name is unset" \
   "backlog_conductor unset" "$(grep '^backlog_conductor' <<< "${out}" || true)"
+# A caller's IFS: bash 3.2 runs the $( ) in `IFS=$'\t' read ... <<< "$(binary_run ...)"` under the tab.
+sw "${T}" -- wrapper-fixture t-ifs; plain="${out}"
+sw "${T}" -- _frame-ifs
+check "a caller's IFS changes nothing the binary gets" "0|${plain}" "${rc}|${out}"
 sw "${T}" SWARM_GH_CACHE= -- wrapper-fixture t-cache-off
 check "report fields: with SWARM_GH_CACHE set empty, the gh cache reaches the binary empty" "gh_cache = " "$(grep '^gh_cache = ' <<< "${out}" || true)"
 sw "${T}" SWARMDEV_EVENTS_LOG=stale SWARMDEV_BACKLOG_CONDUCTOR=stale -- wrapper-fixture t-stale
@@ -445,6 +450,15 @@ sw "${T}" SWARMDEV_PROJECT_BRIEF=stale SWARMDEV_STARTS_PER_REVIEW=stale SWARMDEV
 check "story fields: with a brief file, each reaches the binary as bash holds it, never a caller's" \
   "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
 rm -f "${BRIEF}"
+# The cap round check: finding_rule's round cap is the frame's CAP_ROUND, never a number of the binary's
+# own. A test arm _frame-cap sets CAP_ROUND to 3 and runs finding_rule, which prints round 3.
+ARM='    _frame-cap) CAP_ROUND=3; finding_rule ;;' \
+  perl -0pi -e 's/^(    _conductor\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+check "the copy's dispatch has the _frame-cap test arm" 1 "$(grep -c '^    _frame-cap) ' "${T}/bin/swarm.sh" || true)"
+sw "${T}" SWARMDEV_CAP_ROUND=stale -- _frame-cap
+check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to 3" \
+  "0|it back (from review round 3) or demote_kinds did (a kind it lists, before that round)." \
+  "${rc}|$(grep -F 'it back (from review round' <<< "${out}" || true)"
 
 # The close fields: close_when_idle's waits and dir, and step-up's two exit statuses, as bash holds them
 # (bin/lib/lifecycle.sh); SWARM_CLOSE_IDLE_SECONDS and SWARM_CLOSE_IDLE_POLL change the first and the third.

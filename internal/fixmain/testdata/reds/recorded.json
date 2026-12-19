@@ -1,0 +1,331 @@
+[
+ {
+  "name": "events_tail_merge_test.sh's events",
+  "red_mains": [
+   "0000000000000000000000000000000000000002 zzbp/swarm-dev main test (failure)",
+   "c200000000000000000000000000000000000000 o/r main test (failure)",
+   "d200000000000000000000000000000000000000 o/s main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "c100000000000000000000000000000000000000",
+    "c200000000000000000000000000000000000000"
+   ],
+   "o/s main": [
+    "d100000000000000000000000000000000000000",
+    "d200000000000000000000000000000000000000"
+   ],
+   "zzbp/swarm-dev main": [
+    "0000000000000000000000000000000000000002"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "c200000000000000000000000000000000000000"
+   ],
+   "o/s main": [
+    "d100000000000000000000000000000000000000",
+    "d200000000000000000000000000000000000000"
+   ],
+   "zzbp/swarm-dev main": [
+    "0000000000000000000000000000000000000002"
+   ]
+  }
+ },
+ {
+  "name": "a green that names a red clears that one alone",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "a green that names the last red leaves the base green",
+  "red_mains": [],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a green that names no red clears each one before it",
+  "red_mains": [
+   "cccccccccccccccccccccccccccccccccccccccc o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ]
+  }
+ },
+ {
+  "name": "a red again after its green is live",
+  "red_mains": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a key is matched whole",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r mai": [],
+   "o/r main": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/r main2": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  "live": {
+   "o/r mai": [],
+   "o/r main": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/r main2": []
+  }
+ },
+ {
+  "name": "oldest first, a base's last red alone",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/s main test (failure)",
+   "cccccccccccccccccccccccccccccccccccccccc o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ],
+   "o/s main": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ],
+   "o/s main": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "a superseded red gives way to the one that covers it, at the retired line",
+  "red_mains": [
+   "cccccccccccccccccccccccccccccccccccccccc o/s main test (failure)",
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/s main": [
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/s main": [
+    "cccccccccccccccccccccccccccccccccccccccc"
+   ]
+  }
+ },
+ {
+  "name": "a superseded red that is not the last changes nothing",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)",
+   "cccccccccccccccccccccccccccccccccccccccc o/s main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "a red superseded by one a green cleared stays",
+  "red_mains": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a red superseded by one an older green cleared stays",
+  "red_mains": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a red superseded by one red again after its green gives way",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "a red superseded by one this base never logged stays",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/s main test (failure)",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a green for the covering red after the retired line",
+  "red_mains": [],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ]
+  }
+ },
+ {
+  "name": "a red moved into another's story changes nothing",
+  "red_mains": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa o/r main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "one retired line moves two bases' reds",
+  "red_mains": [
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/r main test (failure)",
+   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb o/s main test (failure)"
+  ],
+  "key_reds": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/s main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  },
+  "live": {
+   "o/r main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ],
+   "o/s main": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+   ]
+  }
+ },
+ {
+  "name": "no event",
+  "red_mains": [],
+  "key_reds": {
+   "o/r main": []
+  },
+  "live": {
+   "o/r main": []
+  }
+ }
+]

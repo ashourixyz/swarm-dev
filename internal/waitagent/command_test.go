@@ -229,6 +229,22 @@ func TestCommandRetiredConductor(t *testing.T) {
 	commandSame(t, "waits", f.waits, []CommandWait{{Name: "conduct-e1-done2", Timeout: CommandTimeoutMs}})
 }
 
+// A builder whose slug starts conduct- is a builder by its recorded role: it is waited on with its
+// --stall and --past, not as a conductor, and --until-report refuses it.
+func TestCommandConductSlugBuilder(t *testing.T) {
+	f := commandNew(t, "pushed x\n", 0)
+	f.roles["conduct-x"] = "code"
+	o, err := f.run("--stall", "--past", commandSha, "conduct-x", "1000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commandSame(t, "outcome", o, CommandOutcome{Out: "pushed x\n"})
+	commandSame(t, "waits", f.waits, []CommandWait{{Name: "conduct-x", Timeout: 1000, Stall: true}})
+
+	o, err = f.run("--until-report", "conduct-x")
+	commandRefused(t, o, err, "wait --until-report waits only on a conductor (conduct-<epic>), not conduct-x")
+}
+
 // A review agent idle at the timeout without its findings file fails with its line; with the
 // file it is idle and 0. The file is named from the full slug, the agent by the cut name.
 func TestCommandReviewAgent(t *testing.T) {

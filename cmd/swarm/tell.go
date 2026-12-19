@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadqueue"
 	"github.com/redscaresu/swarm-dev/internal/notes"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -251,16 +252,17 @@ func (w *tellWire) reads(list []byte, pane string) tells.Reads {
 			v, _ := agentnames.Field(list, agentnames.OwnPanes(c.store, w.state), agentnames.Query{Name: name, Field: agentnames.FieldStatus})
 			return v
 		},
-		Between:  func(name, status string) bool { return w.between(list, pane, name, status) },
+		Between:  func(name, status string) bool { return w.between(list, pane, name, status, true) },
 		ReadPane: w.runner.ReadPane,
 	}
 }
 
 // between is between_turns <name> <status>: herdr reads the agent done or idle, and its session's log
-// (bgtasks' Between) shows only swarm.sh waits live. The session is upgrade_sid's: the one list names for
-// pane, else where a /clear moved agents.tsv's (`_restart-session`), else agents.tsv's. With no list it
-// reads one, and with no status it takes the agent's from it, as agent_status does.
-func (w *tellWire) between(list []byte, pane, name, status string) bool {
+// (bgtasks' Between) shows only swarm.sh waits live, or with past, for a tell's delivery, those and tasks
+// launched stall_minutes or more ago (tellBetweenPast). The session is upgrade_sid's: the one list names
+// for pane, else where a /clear moved agents.tsv's (`_restart-session`), else agents.tsv's. With no list
+// it reads one, and with no status it takes the agent's from it, as agent_status does.
+func (w *tellWire) between(list []byte, pane, name, status string, past bool) bool {
 	c := w.c
 	if list == nil {
 		list, _ = w.runner.Agents(w.listBound())
@@ -293,7 +295,18 @@ func (w *tellWire) between(list []byte, pane, name, status string) bool {
 	if !ok {
 		return false
 	}
+	if past {
+		return tellBetweenPast(c, lines, status, w.runner)
+	}
 	between, _ := bgtasks.Between(lines, status, w.runner) // outcome-scan: ok herdr's status argument; no file is read
+	return between
+}
+
+// tellBetweenPast is bgtasks' BetweenPast at the clock's now, with stall_minutes as its past: a tell
+// reaches an agent whose turn is over while a task of its runs past stall_minutes, hung or not.
+func tellBetweenPast(c *call, lines []string, status string, runner iface.AgentRunner) bool {
+	past := int64((time.Duration(stallsRead{c: c}.stallMinutes()) * time.Minute).Seconds())
+	between, _ := bgtasks.BetweenPast(lines, status, runner, clock.Real().Unix(), past) // outcome-scan: ok herdr's status argument; no file is read
 	return between
 }
 
@@ -410,6 +423,25 @@ func (w *tellWire) note(name, file, pane string) tell.Result {
 	return tell.Result{Line: line}
 }
 
+// noteSender is who a note is from, by the pane running this (HERDR_PANE_ID): the full name of the
+// conductor or the review agent paneagent's Name finds there, else "", the lead.
+func (w *tellWire) noteSender() string {
+	p := redScanPane(w.c, w.deps.PaneID, report.AgentName)
+	list := func() []byte {
+		data, err := w.runner.Agents(w.listBound())
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	for _, role := range []string{paneagent.Conduct, paneagent.Review} {
+		if name := p.Name(role, list); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // noteDeps is notes' Deps: the queue's note_lock, the conductor's state through `_upgrade-state` (its
 // first read NoteGone's), between_turns, `_conduct-epic`, a prompt sent once, cut at --herdr-wait when
 // the tell has it (bound_herdr cut bash's there), and the later wake started as a detached
@@ -421,7 +453,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 		secs = n
 	}
 	return notes.Deps{
-		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs,
+		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs, Sender: w.noteSender(),
 		Lock: w.queue.Lock, Unlock: w.queue.Unlock,
 		UpgradeState: func(name, pane string) (string, bool) {
 			if u := w.upgraded; u != nil {
@@ -430,7 +462,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 			}
 			return w.upgradeState(name, pane)
 		},
-		Between: func(name string) bool { return w.between(nil, "", name, "") },
+		Between: func(name string) bool { return w.between(nil, "", name, "", false) },
 		ConductEpic: func(name string) string {
 			out, _ := w.read(c, 0, "_conduct-epic", name)
 			return out

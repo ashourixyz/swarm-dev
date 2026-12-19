@@ -90,7 +90,7 @@ const (
 	driveReportExt  = ".report.md"
 	driveLeadKind   = "lead"
 	driveTidyKey    = "tidy_minutes"
-	driveTurnIdle   = "idle" // herdr's statuses for an agent whose turn ended, as turn_ended reads them
+	driveTurnIdle   = "idle" // herdr's statuses for an agent whose turn ended, as panecheck's TurnEnded reads them
 	driveTurnDone   = "done"
 )
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # agent_state_test.sh — structural: herdr's agent_status is read only where the agent-state epic
-# allows, so a Claude agent's state always comes from its session (tidy_panes, the one caller with no
-# session, is also run below: its pane-closed lines). An awk walk over swarm.sh,
+# allows, so a Claude agent's state always comes from its session (tidy --yes, which closes retired
+# panes no session reports, is also run below: its pane-closed lines). An awk walk over swarm.sh,
 # bin/lib/*.sh and bin/lib/*.py tracks the enclosing bash function (a .py file is named for the one it runs for);
 # every non-comment line naming
-# agent_status must sit in an allowlisted place. Also: agent_state is called without a session only
-# from tidy_panes, and no `herdr agent read ... |` pipeline scrapes a pane. Run on another file with
+# agent_status must sit in an allowlisted place. Also: agent_state is never called without a session,
+# and no `herdr agent read ... |` pipeline scrapes a pane. Run on another file with
 # `bash tests/agent_state_test.sh <swarm.sh>`.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -37,8 +37,7 @@ herdr_events    herdr_wait's event stream (the binary's _herdr-events): codex, o
 close_lists     close's guard, read once per close: herdr's word for an agent no session answers for
 merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as close_lists reads it
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
-turn_ended      an API-error or auto-denied stop: herdr's done or idle, while open background shells keep the session busy
-upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and turn_ended's done or idle for upgrade_api_stopped
+upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and herdr's done or idle for upgrade_api_stopped, as stop_kind (the binary's _stop-kind) reads it
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
 turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
@@ -50,18 +49,13 @@ next_bridge_reads the _next-reads arm's report kind: agent_field's agent_status 
 #   `-z "$(agent_field <name> agent_status any)"`, or list_field's on a list already read
 #   (`-z "$(list_field <name> agent_status any <<< "${list}")"`) — a name check: does any agent hold
 #   the name. Any other use of the `any` form reads herdr's status.
-# The one function that may call agent_state with no session (its no-entry fallback):
-#   tidy_panes — closes empty panes and retired ones, and retired is retire_agent's rename in
-#   herdr, which no session reports. herdr's done or idle closes a pane only once its story or epic
-#   has left the board and its worktree holds nothing to lose.
-NO_SESSION_CALLER=tidy_panes
 # The one function that may call herdr_wait, which has no session guard of its own:
 #   settle — calls it only when session_state answered `herdr` (codex, or no session recorded).
 HERDR_WAIT_CALLER=settle
 
 # walk — one line per violation: "<file>:<line>: <function>: <what>".
 walk() {
-  awk -v allowed="$(awk 'NF {print $1}' <<< "${ALLOWED}" | tr '\n' ' ')" -v nosess="${NO_SESSION_CALLER}" -v hwait="${HERDR_WAIT_CALLER}" '
+  awk -v allowed="$(awk 'NF {print $1}' <<< "${ALLOWED}" | tr '\n' ' ')" -v hwait="${HERDR_WAIT_CALLER}" '
     BEGIN { n = split(allowed, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
     # no_session(line) — the line calls agent_state with fewer than three arguments, or a None third.
     function no_session(line,   args, f) {
@@ -79,7 +73,7 @@ walk() {
         l = $0; gsub(/-z "\$\((agent_field|list_field) "[^"]*" agent_status any( <<< "\$[^"]*")?\)"/, "", l)
         if (l ~ /agent_status/ && !ok[fn])
           print FILENAME ":" FNR ": " where ": reads agent_status"
-        if ($0 !~ /^def / && no_session($0) && fn != nosess)
+        if ($0 !~ /^def / && no_session($0))
           print FILENAME ":" FNR ": " where ": calls agent_state with no session"
         if ($0 ~ /(^|[^A-Za-z0-9_])herdr_wait([ \t]|$)/ && fn != hwait)
           print FILENAME ":" FNR ": " where ": calls herdr_wait"
@@ -99,15 +93,15 @@ out="$(walk)"
 [[ -z "${out}" ]] || printf '%s\n' "${out}"
 none() { ! grep -q "$1" <<< "${out}"; }
 check "agent_status is read only in allowlisted places" none ': reads agent_status$'
-check "agent_state is called with no session only from ${NO_SESSION_CALLER}" none ': calls agent_state with no session$'
+check "agent_state is never called with no session" none ': calls agent_state with no session$'
 check "herdr_wait is called only from ${HERDR_WAIT_CALLER}" none ': calls herdr_wait$'
 check "no herdr agent read output is piped" none ': pipes herdr agent read$'
 # The walk is only as good as its anchors: each allowlisted place must exist, or a rename would pass.
-for fn in $(awk 'NF {print $1}' <<< "${ALLOWED}") "${NO_SESSION_CALLER}" "${HERDR_WAIT_CALLER}"; do
+for fn in $(awk 'NF {print $1}' <<< "${ALLOWED}") "${HERDR_WAIT_CALLER}"; do
   check "allowlisted ${fn} is defined" grep -Eq "^${fn}\(\) *\{" "${SWARM}" "${LIB}"/*.sh
 done
 
-# --- tidy --yes, tidy_panes run: one pane-closed line per pane it closes, its target the retired
+# --- tidy --yes: one pane-closed line per pane it closes, its target the retired
 # agent's name, with pane= and agent_fields' slug= and role= (a -done name reads the name before it).
 # w:2 and w:3 hold retired builders; herdr refuses to close w:4 (its pane id is in ${iso}/stuck), which
 # gets no line. herdr is a stub on PATH that answers from the files under ${iso}.
@@ -177,7 +171,7 @@ echo "{\"result\":{\"agents\":[$(done_agent w:21 "${q}/proj-wt/gone"),$(done_age
 echo '{"result":{"panes":[{"pane_id":"w:21"},{"pane_id":"w:22"},{"pane_id":"w:23"},{"pane_id":"w:24"},{"pane_id":"w:25"},{"pane_id":"w:26"},{"pane_id":"w:27"}]}}' > "${iso}/panes.json"
 printf '#!/bin/sh\nexit 1\n' > "${iso}/bin/gh"; chmod +x "${iso}/bin/gh"
 run_tidy() { (cd "${p}" && env -u SWARM_PROJECT -u CLAUDE_PROJECTS_DIR CLAUDE_CONFIG_DIR="${q}/claude" GIT_CONFIG_GLOBAL="${q}/home/.gitconfig" GIT_CONFIG_NOSYSTEM=1 HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:0 PATH="${iso}/bin:${PATH}" bash "${SWARM}" tidy "$@" 2>&1) || true; }
-# A pane line ends with its [<tab> <pane>]; tidy_worktrees' own keep lines do not.
+# A pane line ends with its [<tab> <pane>]; tidy's worktree keep lines do not.
 listed="$(run_tidy | grep -E ' \[[^ ]+ w:[0-9]+\]$' || true)"
 want="  close gone (done; its story left the board)  [epic-a w:21]
   close review-gone (done; its story left the board)  [epic-a w:22]

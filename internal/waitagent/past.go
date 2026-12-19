@@ -48,17 +48,28 @@ type PastTarget struct {
 	Sha, Worktree, Branch, Origin string
 }
 
+// pastConductor is waits_conductor <name>: whether name is a live conductor's, conduct-* and not
+// retired (-done<n>), with role, the one agents.tsv last records for it, conduct or "" (no line). A
+// story's slug may start with conduct- too, and its builder then has that name.
+func pastConductor(name string, role func(name string) string) bool {
+	if !strings.HasPrefix(name, "conduct-") || pastDone.MatchString(name) {
+		return false
+	}
+	r := role(name)
+	return r == "" || r == "conduct"
+}
+
 // Target is past_target <slug> <sha> <name>: wait --past's refusals, each an error naming the form,
 // which the entry dies with, waiting on nothing. It refuses a sha that is not 40 hex characters, a
-// conductor (a conduct-* name that is no -done one), a review agent (a review-* slug whose newest
-// agents.tsv line for name has role review), a slug with no story file on the board, a story whose
-// repo is bad, one with no worktree (WorktreeFor), and a repo with no origin. Otherwise it gives the
-// worktree, branch story/<slug>, origin and sha.
+// conductor (pastConductor), a review agent (a review-* slug whose newest agents.tsv line for name has
+// role review), a slug with no story file on the board, a story whose repo is bad, one with no
+// worktree (WorktreeFor), and a repo with no origin. Otherwise it gives the worktree, branch
+// story/<slug>, origin and sha.
 func Target(slug, sha, name string, d PastDeps) (PastTarget, error) {
 	if !pastSha.MatchString(sha) {
 		return PastTarget{}, errors.New(pastForm + ": <sha> is a full 40-character commit sha, not '" + sha + "'")
 	}
-	if strings.HasPrefix(name, "conduct-") && !pastDone.MatchString(name) {
+	if pastConductor(name, func(n string) string { return builderRole(d.Agents, n) }) {
 		return PastTarget{}, errors.New(pastForm + " waits on a builder, not the conductor " + name)
 	}
 	if pastReview.MatchString(slug) && IsBuilder(d.Agents, name, "review") {

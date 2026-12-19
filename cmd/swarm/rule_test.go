@@ -44,4 +44,13 @@ func TestRuleEntry(t *testing.T) {
 				c.name, got.code, got.stdout, got.stderr, got.writes, c.code, c.stdout, c.stderr)
 		}
 	}
+	// A rule reads the frame's settings: costs-wait says its line under merge = agent alone.
+	costsWait := " If the refusal ends `(costs money)`, only the user merges the named story, maybe days later: do not wait for it, and report yours as `not started: <slug> (waits on <other>'s merge)`."
+	for merge, want := range map[string]string{"agent": costsWait, "human": ""} {
+		got := runFixture(t, append(env, "SWARMDEV_CFG_merge="+merge), "", "_rule", "costs-wait")
+		if got.code != 0 || got.stdout != want || got.stderr != "" {
+			t.Errorf("costs-wait under merge = %s: code %d, stdout %q, stderr %q; want 0, %q and no stderr",
+				merge, got.code, got.stdout, got.stderr, want)
+		}
+	}
 }

@@ -49,7 +49,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 
 - Never merge a PR whose checks are not all green on its head commit: a red head ships a broken main.
 - Merge only with `swarm.sh merge <PR URL>`, run alone: the guard refuses any other merge, and `swarm.sh merge` pins the head and waits for CI on main ([merging](docs/reference-merging.md#merging)).
-- While a base is red or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
+- While a check a base requires is red at its head (any check, when it requires none), or its fix-main story is open, `swarm.sh merge` refuses every story PR into it but that fix-main story's own: wait for the fix, never merge around it. `tests/merge_test.sh`'s red base cases hold this.
 - With `merge = human` (the default), never merge: the user does.
   Two exceptions: a PR whose agreed HLD grants `merge` (`swarm.sh grants <PR URL>`), and the version bump when every story merged since the last tag is under an HLD that grants `release`.
   Otherwise `swarm.sh review <slug> <PR URL>` hands the PR to the user.
@@ -248,6 +248,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      disk.go's DiskUsage gives a folder's size on disk in KB, each inode counted once, as du -sk does
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
@@ -506,6 +507,10 @@ Nothing is cached: a warm Go build cache did not shorten the run.
 It runs on the merge queue and on `main`, not on a PR push: on a PR it is a quick Linux job that passes, and the queue holds the PR until the macOS run passes on its merge group.
 It is required on `main` too.
 Marking a PR ready for review starts no workflow: no `pull_request` trigger lists `ready_for_review`, since a draft already runs every job on its head, and `tests/workflow_triggers_test.sh` fails, naming the file, on a workflow that lists it.
+A push to a PR cancels the runs of its older head: each workflow that runs on `pull_request` has a `concurrency` group keyed by the workflow and the PR number.
+On any other event the group is the run's own id, so a merge queue or `main` run is never cancelled by it and never waits on another.
+`tests/workflow_triggers_test.sh` fails, naming the file, on a `pull_request` workflow without that block, or with a job that has `if: always()`.
+Such a job still starts on a cancelled run, and the new head's run waits until it has had a runner.
 Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`, and the lead goes
 through the retro with the user first.
 When `swarm.sh next` prints `release` (`main` has changes since the last `v<version>` tag and, for a numeric `x.y.z` tag, every one is a fix: a patch), the lead cuts a

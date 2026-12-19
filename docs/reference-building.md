@@ -258,7 +258,7 @@ naming its note, which nobody reads. When a note gets no answer, check the condu
 `swarm.sh status`: `swarm.sh next` starts a conductor for ready work that has none, or you can run
 `swarm.sh story --strict <slug>` yourself.
 While a note has sat unread in that conductor's inbox, `.swarm/inbox/<conductor>.md`, for over an hour, the exit is the conductor's restart in place of another note: `swarm.sh close <conductor>, then swarm.sh conduct <epic>`, or `--backlog` for the backlog's.
-To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From the lead (<time>):` line.
+To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From <sender> (<time>):` line.
 
 **`next`'s idle epic lines.** `next` prints `idle: epic <epic> can start, exit: <exit>` for a draft
 or later epic in the current stage that has nothing left to wait on. The current stage is the lowest `stage:` an epic on the board carries, whatever its status. An
@@ -637,6 +637,7 @@ wait starts ends it on its first read. A builder `wait` follows through herdr (n
 session) gets the same check. `--past` refuses a `<sha>` that is not 40 hex characters, a conductor,
 a review agent, `--until-report`, `--lead`, and a name with no story file on the board or no
 worktree. A refused wait waits on nothing.
+`wait` tells a conductor from a builder whose slug starts with `conduct-` by the role on the name's newest `.swarm/agents.tsv` line, and takes a `conduct-` name with no line there for a conductor.
 A codex agent, or one with no recorded session, is waited on through herdr's status. `wait`
 listens on herdr's event stream (the socket at `HERDR_SOCKET_PATH`, which herdr sets in every pane)
 and returns the moment herdr says the agent is `idle`, `blocked` or `done`, or `gone` when its pane
@@ -821,7 +822,7 @@ opened (recorded in `.swarm/state`); an agent started by hand is not watched.
 **The goal.** With `goal = N`, once the builder has taken up its brief, `story` sends it `/goal`
 followed by the condition in `.swarm/briefs/<slug>.goal.md`, joined onto one line, once, through
 `herdr agent prompt`. The condition names the story by its path, so the line stays under
-`GOAL_SEND_MAX`, the length past which Claude Code takes it as pasted text. The builder is mid-turn by then; Claude Code still sets the goal straight
+`GOAL_SEND_MAX` (`SendMax` in internal/goal, 700 characters), the length past which Claude Code takes it as pasted text. The builder is mid-turn by then; Claude Code still sets the goal straight
 away, and runs one extra short turn after the brief's turn ends. From then on Claude Code's judge
 keeps the builder working until the story's **Done when** holds, the builder replies
 `IMPOSSIBLE: <why>`, or N more turns have passed. The judge records all three as met, and only its
@@ -889,6 +890,8 @@ events.tsv logs that line as the tell's outcome instead of `ok`, so queued findi
 review round. An agent whose turn is over counts as idle even while background shells keep its
 session busy: its session log ends on the reply that ended the turn, as for a note's wake. So a
 builder at its prompt with a test running in the background is told.
+So is an agent whose turn is over while each background task it has running is a `swarm.sh` wait or was started `stall_minutes` or more ago: on 2026-12-17 two tells waited on hung background shells until the lead typed them in.
+Close, tidy and status still count such a task as work at any age, since a close would kill it.
 A resume to an agent whose pane shows its turn ended on a network error goes at once while the network answers, whatever herdr lists: after the 2026-12-08 outage, two resumes to such agents were queued as busy.
 A newer tell of the same kind
 replaces a queued one that has not been sent. So does a tell of that kind sent at once after the

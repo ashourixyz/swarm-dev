@@ -3,21 +3,17 @@ package brief
 import (
 	"path"
 	"strings"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stacktext"
+	"github.com/redscaresu/swarm-dev/internal/story"
 )
 
 // This file is the builder's brief, bash's story_brief (bin/lib/build.sh), with draft_rule, whose one
-// caller it was, and story_path's test of whether git tracks the story.
-
-// storyGitBound bounds story_path's git ls-files. Bash ran it with no bound; a run cut at it reads as
-// a story git does not track.
-const storyGitBound = 30 * time.Second
+// caller it was.
 
 // The front-matter keys the brief reads: the story's epic and touches, and its epic's check.
 const (
@@ -104,11 +100,11 @@ func (s Story) StoryBrief(slug, src, base string) (text, warn string) {
 }
 
 // storyCleanup is the story as the brief names it and the brief's line on what its PR deletes. With the
-// board in this repo and the story tracked (storyPath relative), the PR takes the story off it, and the
+// board in this repo and the story tracked (story.Path relative), the PR takes the story off it, and the
 // epic with its last story. Else the board is elsewhere or git does not track the story: the builder
 // reads it there and leaves it for the lead (reconcile deletes an untracked one once its PR merges).
 func (s Story) storyCleanup(fm frontmatter.Reader, slug, src, epic string, inEpic bool, note func(error)) (ref, cleanup string) {
-	ref = s.storyPath(slug, src)
+	ref = story.Path(story.Board{Store: s.Store, Repo: s.Repo, Board: s.Board, ProjectDir: s.Project, BoardRel: s.BoardRel, InRepo: s.BoardInRepo}, slug, src)
 	if strings.HasPrefix(ref, "/") {
 		return ref + " (this worktree is " + path.Base(src) + ")", "Do not touch the story file; the lead takes it off the board after your PR merges."
 	}
@@ -122,23 +118,6 @@ func (s Story) storyCleanup(fm frontmatter.Reader, slug, src, epic string, inEpi
 		}
 	}
 	return ref, "Delete " + rel + "stories/" + slug + ".md in your PR, and nothing else under " + rel + "stories/."
-}
-
-// storyPath is story_path <slug> <src>: the story file as its builder names it, relative to the
-// worktree (BoardRel + stories/<slug>.md) when the board is in the repo it builds (src is the project)
-// and git tracks the story, the copy it reads and its PR deletes; else the board's own, as an untracked
-// story (fix_main's) is not in the worktree. A git that fails, cannot start or runs past storyGitBound
-// reads as untracked.
-func (s Story) storyPath(slug, src string) string {
-	file := s.Board + "/stories/" + slug + ".md"
-	if !s.BoardInRepo || src != s.Project {
-		return file
-	}
-	got, err := s.Repo.Run(iface.GitCall{Dir: s.Project, Bound: storyGitBound, Args: []string{"ls-files", "--error-unmatch", "--", file}})
-	if err != nil || got.TimedOut || got.Code != 0 {
-		return file
-	}
-	return s.BoardRel + "stories/" + slug + ".md"
 }
 
 // storySiblings is the brief's lines for a story whose touches name a .go file: the stories building

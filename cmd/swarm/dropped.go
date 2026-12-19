@@ -13,22 +13,23 @@ import (
 
 // droppedCrash is _dropped-lines' exit when the check fails rather than answers: an error from
 // merge.Dropped, or a panic. It is 1, the exit of a Python traceback, with no dropped line on stdout,
-// so dropped_lines in bin/lib/merge.sh dies and merge's hold stays unchecked. Go's own exit on a
-// panic, 2, would read there as the check's own stop, an answer.
+// so a caller that maps the check's exit as the dropped-lines command does (internal/merge's
+// DroppedCmd) stops and merge's hold stays unchecked. Go's own exit on a panic, 2, would read there as
+// the check's own stop, an answer.
 const droppedCrash = 1
 
 // droppedBreaks turns each line break in a failure's text into a space, so the failure is one line.
 var droppedBreaks = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
 
 func init() {
-	// dropped_lines in bin/lib/merge.sh runs it in place of the Python helper it replaced.
+	// The check alone, with its own arguments: tests/dropped_lines_test.sh drives it so. The dropped-lines
+	// command (dropped_cmd.go) runs the check in-process.
 	register("_dropped-lines", entry{needsFrame: true, run: func(c *call) int {
 		return droppedLines(c, merge.DroppedDeps{Repo: git.Repo{}, Host: gh.Host{}, Parents: stackparents.Parents})
 	}})
 }
 
-// droppedLines is the _dropped-lines entry, which dropped_lines in bin/lib/merge.sh runs as
-// `binary_run _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]`.
+// droppedLines is the _dropped-lines entry, `swarm.sh _dropped-lines <repo-dir> <base> <head> [--own <path>] [--merged <sha>:<squash>]... [--pr <PR URL>] [<merge sha>...]`.
 // It runs merge.Dropped with its arguments over deps, which reads <repo-dir> through git and changes
 // nothing there. With --pr it may also read gh: the PR's body, the PRs it is stacked on and the PRs
 // that hold a merge's second parent, for a merge of a parent's branch no merged PR lists. It prints each line the check gives on stdout and exits with the check's code: 0 with
