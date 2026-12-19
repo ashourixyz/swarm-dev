@@ -8,7 +8,6 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
-SH=("${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)   # swarm.sh and the bin/lib/*.sh it sources
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
@@ -63,7 +62,8 @@ goal_path() {
   ref="${ref%% (this worktree is *}"
   if [[ -n "${ref}" ]] && grep -qF -- "in ${ref} (your brief's story" "$2"; then echo "${ref}"; else echo "brief: '${ref}', goal: $(cat "$2")"; fi
 }
-GOAL_SEND_MAX="$(sed -n 's/^GOAL_SEND_MAX=\([0-9]*\).*/\1/p' "${SH[@]}")"
+# The longest /goal message story sends, as a literal: Claude Code 2.1.301 pasted a longer one as text.
+GOAL_SEND_MAX=700
 STORY_REPLY="When CI is green, reply with the PR URL, what changed in three lines, and the codex findings and the mutation, then stay open: the conductor may send review findings to fix on the same PR."
 
 # herdr: logs every call; each new pane is w:<n>, each new tab t<n>, and tab list shows their labels.
@@ -251,6 +251,28 @@ check "a Done when of over 2,500 characters: story exits 0, and the /goal it sen
   "over 2500|0|fits|yes|yes" "$( (( ${#dw} > 2500 )) && echo "over 2500" || echo "${#dw} characters")|${rc}|$(
     (( ${#sent} > 0 && ${#sent} <= GOAL_SEND_MAX )) && echo fits || echo "${#sent} characters, max ${GOAL_SEND_MAX}")|$(
     has "${b}/stories/gl8.md" "${sent}")|$([[ "${sent}" == *"or stop after 7 more turns." ]] && echo yes || echo "no, ends: ${sent: -60}")"
+# The cap by length: gl8's /goal (a 3-character slug) sets the base, and each character of slug adds
+# one to the message, as the story's path is in it once. A /goal of exactly GOAL_SEND_MAX characters
+# starts; one character more is refused, naming its length, with nothing sent or made.
+pad() { printf "%${1}s" "" | tr ' ' x; }
+gm="gm$(pad $((GOAL_SEND_MAX - ${#sent} + 1)))"; gn="gn$(pad $((GOAL_SEND_MAX - ${#sent} + 2)))"
+goal_story "${b}" "${gm}" "status: ready" "kind: code" "repo: svc"
+: > "${ROOT}/herdr.log"; rm -f "${ROOT}/goal.txt"
+rc=0; out="$(run story "${gm}")" || rc=$?
+sent="$(cat "${ROOT}/goal.txt" 2>/dev/null || true)"
+check "a /goal of exactly 700 characters starts: story exits 0 and sends it" "0|${GOAL_SEND_MAX}|1" "${rc}|${#sent}|$(goals)"
+[[ ${rc} -eq 0 ]] || echo "story ${gm}: ${out}"
+goal_story "${b}" "${gn}" "status: ready" "kind: code" "repo: svc"
+: > "${ROOT}/herdr.log"
+rc=0; out="$(run story "${gn}")" || rc=$?
+check "a /goal of 701 characters is refused naming its length; nothing sent, no goal file, worktree or branch" \
+  "fail|yes|nothing sent|no|no|no|no" \
+  "$([[ ${rc} -ne 0 ]] && echo fail || echo "exit ${rc}")|$(has "${gn}: its /goal message is $((GOAL_SEND_MAX + 1)) characters, over" "${out}")|$(
+    grep -qE '^agent (start|prompt) ' "${ROOT}/herdr.log" && echo sent || echo "nothing sent")|$(
+    [[ -e "${p}/.swarm/briefs/${gn}.goal.md" ]] && echo yes || echo no)|$([[ -e "${ROOT}/svc-wt/${gn}" ]] && echo yes || echo no)|$(
+    git -C "${ROOT}/svc" show-ref -q --verify "refs/heads/story/${gn}" && echo yes || echo no)|$(
+    git -C "${ROOT}/svc.git" show-ref -q --verify "refs/heads/story/${gn}" && echo yes || echo no)"
+rm -f "${b}/stories/${gm}.md" "${b}/stories/${gn}.md"
 # A blank line under a heading does not end its block; the next bold line that is not one does.
 item "${b}" stories/gl2.md "status: ready" "kind: code" "repo: svc"
 printf '%s\n' "" "**Done when:**" "" "- DW-ONE holds" "- DW-TWO holds" "**Out of scope:** OUT-ONE" "" \
