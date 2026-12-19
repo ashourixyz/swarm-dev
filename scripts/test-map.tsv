@@ -172,6 +172,10 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# wait's reads of an agent's pane (internal/panecheck: pane_check, turn_ended, stop_kind and pane_quiet): nothing runs
+# them yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
+# which would take it.
+internal/panecheck/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Which findings tells count as rounds, and the ladder's gates on them (internal/tellrounds): nothing runs them
 # yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
 # which would take it.
