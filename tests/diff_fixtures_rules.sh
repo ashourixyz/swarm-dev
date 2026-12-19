@@ -12,19 +12,24 @@
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
-# rules_project <config line>... — callers_project's ready code story s of epic e with that config;
-# under merge = agent the user's settings allow swarm.sh merge, which conduct's merge-rule check needs.
+# rules_project <status> <config line>... — callers_project's code story s of epic e with <status>, its
+# config the <config line>s, written after the commit, so the project's head (which a brief names) is
+# the same for every setting; under merge = agent the user's settings allow swarm.sh merge, which
+# conduct's merge-rule check needs.
 rules_project() {
-  callers_project ready code "$@"
+  callers_project "$1" code
+  shift 2
+  printf '%s\n' "$@" > "${P}/.claude/swarm/config"
   [[ " $* " != *" merge = agent "* ]] \
     || merge_rule_settings "${ROOT}/claude-config/settings.json" '"Bash(swarm.sh merge *)"'
 }
 
 # rules_review <round> <config line>... — the review brief of story s's PR, CALLERS_PR, at its head on
-# base main, for <round>.
+# base main, for <round>. Story s is in review, as fx_start_review_agent's is, so the head the brief
+# names is that fixture's too, and an allow entry's hunk for one fits the other.
 rules_review() {
   local round="$1"; shift
-  rules_project "$@"
+  rules_project review code "$@"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" _review-brief s "${CALLERS_PR}" main "${P}/.swarm/reviews/s.md"
     "$(git -C "${P}" rev-parse HEAD)" "${round}")
 }
@@ -43,12 +48,12 @@ fx_rules_review_verify_r2() { rules_review 2 "review_verify = full"; }
 
 # The builder's brief of story s (`swarm.sh _brief`), under each merge setting: merge_rule, which
 # neither the review brief nor the conductor's expands, is story_brief's.
-fx_rules_builder_human() { rules_project; FX_CMD=(bash "${TREE}/bin/swarm.sh" _brief s); }
-fx_rules_builder_agent() { rules_project "merge = agent"; FX_CMD=(bash "${TREE}/bin/swarm.sh" _brief s); }
+fx_rules_builder_human() { rules_project ready code; FX_CMD=(bash "${TREE}/bin/swarm.sh" _brief s); }
+fx_rules_builder_agent() { rules_project ready code "merge = agent"; FX_CMD=(bash "${TREE}/bin/swarm.sh" _brief s); }
 
 # rules_conduct <config line>... — the conductor of epic e, up to its workspace, which no herdr makes.
 rules_conduct() {
-  rules_project "$@"
+  rules_project ready code "$@"
   FX_HERDR=""
   FX_CMD=(bash "${TREE}/bin/swarm.sh" conduct e)
   FX_CALLS=("herdr workspace list")
@@ -69,7 +74,7 @@ fx_rules_conduct_stack() { rules_conduct "stack_on_clash = on"; }
 # workspace. Its name ends in a hash of the project's path (conductor_name), which each fixture root
 # changes, so once conduct exits the brief's copies of it are masked as <hash>, conduct's exit kept.
 rules_backlog() {
-  rules_project "$@"
+  rules_project ready code "$@"
   sed -i.bak '/^epic: e$/d' "${P}/docs/stories/s.md" && rm "${P}/docs/stories/s.md.bak"
   FX_HERDR=""
   # shellcheck disable=SC2016 # the inner bash expands $1 and $f
