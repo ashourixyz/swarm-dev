@@ -1,0 +1,83 @@
+b	batch-merged	batch=merged
+b	batch-none	batch=dash
+b	not-asked	batch=unasked
+b	gh-merged	batch=asked
+b	gh-open	batch=asked	gh_open=1
+b	gh-no-merged	batch=asked	gh_row=none
+b	gh-open-fails	batch=asked	gh_fail=open
+b	gh-merged-fails	batch=asked	gh_fail=merged
+b	head-past-the-prs	batch=merged	wt=ahead
+b	head-fetched	batch=merged	wt=behind
+b	fetch-fails	batch=merged	wt=missing
+b	no-worktree	batch=merged	wt=none
+b	no-repo	batch=merged	repo=gone
+k	uncommitted	batch=merged	wt=dirty
+k	held	batch=merged
+k	unheld-commits	batch=merged	wt=ahead
+k	no-merged-pr	batch=dash
+k	unread	batch=asked	gh_fail=open
+k	fetch-fails	batch=merged	wt=missing
+k	no-worktree	batch=merged	wt=none
+k	no-repo	batch=merged	repo=gone
+u	has-one	upstream=current
+u	has-none	upstream=none
+u	board-outside	upstream=current	in_repo=0
+h	behind	upstream=behind
+h	current	upstream=current
+h	no-upstream	upstream=none
+h	fetch-fails	upstream=gone
+h	board-outside	upstream=behind	in_repo=0
+m	builder-open	agents=s w:p2 working
+m	builder-none	agents=
+m	builder-unknown	list=fail
+m	builder-unknown-unparsed	list=bad
+m	builder-kept	agents=s w:p2 working;review-s w:p1 idle	close=kept
+m	builder-dies	agents=s w:p2 working;review-s w:p1 idle	close=die
+m	clear-dies	list=fail	clear=die
+m	review-too	agents=s w:p2 working;review-s w:p1 idle
+m	review-kept	agents=review-s w:p1 idle	shut=kept
+m	outside-herdr	env=0	agents=s w:p2 working;review-s w:p1 idle
+r	idle
+r	busy	state=busy
+r	waiting	state=waiting: approve Bash
+r	unknown	state=unknown
+r	gone-herdr-idle	state=gone
+r	gone-herdr-working	state=gone	agents=review-s w:p1 working
+r	herdr-done	state=herdr	agents=review-s w:p1 done
+r	herdr-blocked	state=herdr	agents=review-s w:p1 blocked
+r	builder-role	roles=builder
+r	newest-role-builder	roles=review,builder
+r	newest-role-review	roles=builder,review
+r	no-role	roles=
+r	no-list	list=fail
+r	list-unparsed	list=bad
+r	no-agent	agents=
+r	other-project	agents=review-s x:1 idle
+r	record-names-another	records=w:p1 review-sx
+r	record-two-names	records=w:p1 review-s;w:p1 review-sx
+r	record-other-words	records=w:p1 review-s;w:p1 is the pane
+r	record-tmp	tmp=w:p1 review-sx
+r	slug-ends-done	slug=s-done	agents=review-s-done w:p1 idle	records=w:p1 review-s-done
+r	shut-kept	shut=kept
+r	shut-refused	shut=refused
+r	shut-dies	shut=die
+r	own-pane-busy	pane=w:p1	state=busy
+r	own-pane-retire-fails	pane=w:p1	retire=fail
+r	own-pane-waiter-fails	pane=w:p1	idle=3
+r	outside-herdr	env=0
+n	own-pane	pane=w:p1
+n	other-pane	pane=w:p3
+n	other-pane-no-list	pane=w:p3	list=fail
+n	no-pane	pane=
+n	outside-herdr	pane=w:p1	env=0
+n	no-list	pane=w:p1	list=fail
+n	list-unparsed	pane=w:p1	list=bad
+n	list-no-list	pane=w:p1	list=object
+n	builder-role	pane=w:p1	roles=builder
+n	record-stale	pane=w:p1	agents=other w:p1 idle
+n	record-two-names	pane=w:p1	records=w:p1 review-s;w:p1 review-sx
+n	record-tmp	pane=w:p1	tmp=w:p1 review-sx
+n	slug-ends-done	pane=w:p1	slug=s-done	agents=review-s-done w:p1 idle	records=w:p1 review-s-done
+n	long-slug	pane=w:p1	slug=a-story-with-a-slug-past-the-cut	agents=review-a-story-with-a-slug-past- w:p1 idle	records=w:p1 review-a-story-with-a-slug-past-the-cut
+n	retire-fails	pane=w:p1	retire=fail
+n	waiter-fails	pane=w:p1	idle=3

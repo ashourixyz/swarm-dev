@@ -3,8 +3,8 @@
 // caller yet: next's uncollected line and the drive tick will call it.
 //
 // The lead collected a report when events.tsv has, at or after the report's time, an ok close of the
-// conductor (swarm.sh close, collect's last step), or a close-when-idle line saying close_idle_wait
-// closed it, which it does only once that close was tried. The tried form counts any close of the
+// conductor (swarm.sh close, collect's last step), or a close-when-idle line saying the idle waiter
+// (internal/idleclose) closed it, which it does only once that close was tried. The tried form counts any close of the
 // conductor too, a refused one included: collect ran its close, whatever the close said.
 package collected
 
@@ -27,7 +27,7 @@ const (
 const timeLayout = "2006-01-02T15:04:05Z"
 
 // Commands and outcomes the rule reads: swarm.sh close logs close (or close:<form>), ok on success;
-// close_idle_wait logs close-when-idle, "closed (pane <pane>)" once it closed the conductor.
+// the idle waiter logs close-when-idle, "closed (pane <pane>)" once it closed the conductor.
 const (
 	closeCommand     = "close"
 	closeFormPrefix  = closeCommand + ":"
@@ -55,7 +55,7 @@ func Collected(name string, at time.Time, rows [][]string) bool {
 }
 
 // CollectedTried is Collected, but any close of name at or after at counts, a refused one too
-// (report_collected's tried form, which close_idle_wait reads).
+// (report_collected's tried form, which the idle waiter reads).
 func CollectedTried(name string, at time.Time, rows [][]string) bool {
 	return collected(name, at, rows, true)
 }

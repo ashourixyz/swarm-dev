@@ -1,0 +1,14 @@
+2026-10-29T02:00:00Z	merge	zzx	wz:pz	base-merged b100000000000000000000000000000000000000
+2026-10-29T02:00:00Z	merge	zzx	wz:pz	base-merged b200000000000000000000000000000000000000 from b000000000000000000000000000000000000000
+2026-10-29T03:00:00Z	main-red	c100000000000000000000000000000000000000	wz:pz	o/r main test (failure)
+2026-10-29T03:00:00Z	main-green	e000000000000000000000000000000000000000	wz:pz	o/r main
+2026-10-29T03:00:00Z	main-red	c200000000000000000000000000000000000000	wz:pz	o/r main test (failure)
+2026-10-29T04:00:00Z	main-red	d200000000000000000000000000000000000000	wz:pz	o/s main test (failure)
+2026-10-29T04:00:00Z	main-red	d100000000000000000000000000000000000000	wz:pz	o/s main test (failure)
+2026-10-29T04:00:00Z	fix-main	fix-main-d100000	wz:pz	retired: superseded by fix-main-d200000
+2026-10-29T05:00:00Z	merge	zzh	wz:pz	held: https://github.com/o/r/pull/90 (costs money); the user merges it
+2026-10-29T05:00:00Z	review	zzh	wz:pz	ok (https://github.com/o/r/pull/90)
+2026-10-29T06:00:00Z	reset	zzr	wz:pz	ok (re-scoped)
+2026-10-29T06:00:00Z	reconcile	zzr	wz:pz	ok (reopened)
+2026-10-29T07:00:00Z	stacked	zzc	wz:pz	ok (on zzd)
+2026-10-29T07:00:00Z	close	zzc	wz:pz	ok
