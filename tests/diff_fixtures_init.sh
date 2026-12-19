@@ -12,7 +12,7 @@
 # shellcheck disable=SC2016 # fx.sh and each command expand their own variables
 
 # INIT_FX_PAST: a commit whose templates/docs/Board.base is a past template nobody edited (its sha256
-# is in lifecycle.sh's BOARD_BASE_PAST), the oldest in git history.
+# is in internal/initproject/board.go's boardBasePast), the oldest in git history.
 INIT_FX_PAST=db657b7c20a8bae4004b16c82fdbad598c75000a
 INIT_FX_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -148,4 +148,28 @@ fx_init_refused() {
   mkdir -p "${ROOT}/ref/sub" "${ROOT}/plain" "${ROOT}/ref-other/.claude/swarm"
   : > "${ROOT}/ref-other/.claude/swarm/config"
   init_fx_cmd 'at ref/sub run_init; at plain run_init; SWARM_PROJECT="${R}/ref-other" at ref run_init; at ref show'
+}
+
+# The body: init on a fresh repo without swarm.sh, whose own start runs awk (bin/swarm.sh's
+# SWARM_SLEEP_SCALE check), so tests/nopy_list.txt can bar every program the bash init started. A tree
+# with bin/ported/init runs its binary's init entry directly, with the frame binary_run hands it; an older
+# tree runs bash's init_project with merge.sh's within, binary.sh's binary_run and lifecycle.sh sourced.
+# Neither logs an events.tsv line, as swarm.sh's main would. Its FX_EXPECT is init's last line, with ROOT
+# as diff_run.sh prints it.
+fx_init_body() {
+  local p bin
+  init_fx_setup body
+  p="$(cd "${ROOT}/body" && pwd -P)"
+  bin="$(merge_rule_bin)"
+  FX_CWD="${ROOT}/body"
+  FX_EXPECT="Last step: run claude once in <root>/body and accept the folder trust prompt. Agents won't start until it is trusted."
+  if [[ ! -f "${TREE}/bin/ported/init" ]]; then
+    FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$2/docs" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
+      export SWARMDEV_BIN="$3"; die() { echo "swarm: $*" >&2; exit 1; }
+      board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
+      . "$1/bin/lib/binary.sh" && . "$1/bin/lib/merge.sh" && . "$1/bin/lib/lifecycle.sh" && init_project' _ "${TREE}" "${p}" "${bin}")
+    return 0
+  fi
+  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs")
+  FX_CMD=("${bin}" init)
 }

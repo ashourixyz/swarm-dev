@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// mergeForms are the forms of swarm.sh merge an agent runs before its PR URL, as merge_allowed
-// (bin/lib/lifecycle.sh) lists them: --head and --board (a conductor), --release --head and the plain
+// mergeForms are the forms of swarm.sh merge an agent runs before its PR URL, as
+// internal/allowrule lists them: --head and --board (a conductor), --release --head and the plain
 // form (the lead). %s is a head SHA.
 var mergeForms = []string{"--head %s ", "--board ", "--release --head %s ", ""}
 
@@ -21,7 +21,7 @@ var mergeSamples = []struct {
 // MergeAllowed reports whether the permissions.allow lists of the settings files (their bytes, the
 // user's first, then the project's shared and local ones), pooled, let through every form of
 // swarm.sh merge an agent runs on PRs of origin's repo (o/r when origin is not on GitHub), as
-// merge_allowed decides it. A rule is Bash(<command>), with * for any text and the older :* suffix;
+// internal/allowrule decides it. A rule is Bash(<command>), with * for any text and the older :* suffix;
 // Bash alone, or a pattern of only *, does not count, since auto mode sets such broad rules aside. A
 // file that is missing, not JSON or holds no list there adds no rule.
 func MergeAllowed(settings [][]byte, origin string) bool {

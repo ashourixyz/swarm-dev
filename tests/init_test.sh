@@ -116,7 +116,7 @@ check "a missing one is copied back" "yes" "$(has "${out}" "copied docs/Board.ba
 
 # --- Board.base: every past template in git history, unedited, becomes the current one; an edited one is
 # left with a note. Run against every version, so a template change that leaves its old sha256 out of
-# BOARD_BASE_PAST goes red here.
+# boardBasePast (internal/initproject/board.go) goes red here.
 repo="$(dirname "${SWARM}")/.."
 current="$(cat "${TEMPLATES}/Board.base")"
 past=0

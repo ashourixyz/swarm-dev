@@ -1,7 +1,7 @@
 // Package allowrule decides whether Claude Code's settings let an agent run swarm.sh merge, as
 // merge_allowed's inline Python decided it before the port deleted it, and gives the line
-// merge_rule_stop printed when they do not. cmd/swarm's _merge-rule entry calls it, and bash's
-// merge_rule_stop, merge_allowed and claude_settings run that entry.
+// merge_rule_stop printed when they do not. cmd/swarm's _merge-rule entry, which bash's merge_rule_stop
+// runs, its init entry and its next call it.
 //
 // It reads only the permissions.allow lists of the settings files, so a deny or ask rule, or managed
 // settings, can still block a merge it passes. It prints no byte of any settings file (they can hold
@@ -73,14 +73,14 @@ var probes = []struct {
 type Reader struct {
 	Store iface.Store
 	Repo  iface.Repo
-	// ConfigDir is the user's Claude Code config dir: CLAUDE_CONFIG_DIR, or HOME/.claude. bash passes
-	// it, since a rules package reads no environment.
+	// ConfigDir is the user's Claude Code config dir: CLAUDE_CONFIG_DIR, or HOME/.claude. The
+	// caller passes it, since a rules package reads no environment.
 	ConfigDir string
 	// Project is the project's root, which holds .claude/ and whose origin names the PRs.
 	Project string
 }
 
-// Files is claude_settings: the settings files that can hold Rule, the user's first, then the
+// Files is the settings files that can hold Rule, the user's first, then the
 // project's shared and local ones. Each path is joined as bash joined it, never cleaned.
 func (r Reader) Files() []string {
 	return []string{
@@ -90,7 +90,7 @@ func (r Reader) Files() []string {
 	}
 }
 
-// Allowed is merge_allowed: whether the permissions.allow lists of Files, pooled, let through every
+// Allowed is whether the permissions.allow lists of Files, pooled, let through every
 // form on both probes, against the project's GitHub origin (o/r with none). A rule that is Bash
 // alone, or whose pattern is only *, does not count: agents run in auto mode, which sets such broad
 // rules aside. A file that cannot be read, or is not JSON, counts as no rule. A file nested past
