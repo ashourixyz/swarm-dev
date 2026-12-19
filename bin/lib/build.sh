@@ -3,18 +3,13 @@
 # findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
 # are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
+# once and costs one extra short turn, as build_story's does. send_goal's rules confirm it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
-# the goal names the review agent's findings, or the conductor's review findings, to match.
-findings_goal() {
-  local what="the conductor's review findings"
-  [[ "$4" != review ]] || what="the review agent's findings"
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s %s %s\n' "The goal: ${what}, sent to you just before this goal, are addressed (each fixed, or declined with a reason in your reply) and you have replied." \
-    "$(reply_sentence)" "It is met once both hold, or stop after ${CFG_goal} more turns." > "$3"
-  send_goal "$1" "$3" findings "$2"
-}
+# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
+# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
+# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
+# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
+findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
 
 # The merge and review rules, shared by the briefs. merge_rule ends with guard_rule, so a builder's
 # brief has the guard's forms, with the wait-pr form its other rules use.
@@ -55,114 +50,17 @@ wait_pr_rule() {
     "Its other exit 2s print why: on a timeout or no check runs, read the checks once (\`gh pr checks <PR URL>\`), fix a workflow that never started, else run wait-pr again; on a gh error, run it again." \
     "If it ends the same way twice, stop and $2."
 }
-# stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope (what
-# agent_work_left counts), which the finish: line on a merge or handover note says (conductor_note). It
-# then closes the review agents it left and writes its report. A story blocked only on the lead's work
-# (held for the lead) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
-stop_rule() {
-  local scope="of this epic" fin="epic $1"
-  [[ "$1" != backlog ]] || { scope="with no \`epic:\`"; fin="the backlog"; }
-  printf '%s' "Never write your report while agent work is left: a story ${scope} of a kind an agent builds that is ready (to start, building, or with its PR open and not yet in review), blocked on work an agent builds (not blocked by hand, and not blocked only on a story reconcile reopened), or in review with its review agent still to merge it (not one \`swarm.sh merge\` has held for the user or the lead since), or kept by a close with one PR and still to be reviewed $(fix_running)." \
-    " A merge or handover note that ends \`finish: ${fin} has no agent work left\` says none is: on it, close each \`review-<slug>\` of yours that \`herdr agent list\` still lists as idle, with \`swarm.sh close review-<slug>\` (leave a working one: it is still handing its PR on, and reconcile or tidy closes it), then write your report." \
-    " With no such note, write it only once you find none left by the same rule." \
-    " A story another rule here has you list in your report for the lead (a build that died, a \`not held:\` line, a PR closed unmerged, a story in review with several PRs, kept or not) is not agent work either." \
-    " A story blocked only on a \`kind: lead\` story, a hand step, a story reconcile reopened after its PR closed unmerged, or stories that themselves wait on the lead that way (or in a depends_on cycle) waits on the user, not on you: list it in your report under Waits on the user; it holds nothing up."
-  if [[ "${CFG_merge}" == agent ]]; then echo " The one exception: stop and report at once when $(base_stop)."; else echo; fi
-}
-# fix_running — a fix-main story an epic conductor started has no epic, yet the conductor built it:
-# until its PR merges, the epic's stop and report rules count it as running.
-fix_running() { printf '%s' "(a fix-main story you started counts as running until its PR merges)"; }
-# base_stop — the broken base a conductor stops on under merge = agent: a red one has a fix-main story
-# to build.
-base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-main:\` line"; }
-# review_rule — who reviews a story's PR: its own review agent (review_agent, review_brief), which waits
-# for green, triages, reviews each head, tells the builder its findings, logs them, and merges the PR or
-# hands it to the user. The conductor starts it on watch's opened line (or a queued: line, or for a kept:
-# story with one PR; a story in review with several PRs, kept or not, is the lead's, as next's review-agent rule (internal/next's ReviewAgentOwns)
-# counts it), and again on each new head's checks-finished line, which review-agent refuses while the last one
-# still reviews or once the head has passed; it is never in the loop otherwise: two in it would send
-# findings and count rounds twice. A review agent's stop note hands the story back: on head moved: it
-# starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on its
-# own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on as a
-# stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
-# builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes.
-# A PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report
-# as not reviewed.
-review_rule() {
-  local sw="${SWARM_HOME}/bin/swarm.sh"
-  cat <<EOF
-A story is reviewed only by its review agent, review-<slug>, which you start and then leave alone.
-When \`swarm.sh watch\` prints \`<repo> #<n> story/<slug> opened\`, a PR of yours has opened: start
-its review agent once, at once, with \`${sw} review-agent <slug> <PR URL>\`. It returns at once.
-Start one for every PR that opens, with no cap, and never hold one back for other PRs or reviews.
-When \`swarm.sh watch\` prints, or the lead sends you, \`queued: <repo> #<n> <branch> green <m>m
-with no review on <sha>\`, that head has had no review: start its review agent then, the same way.
-When \`swarm.sh watch\` prints \`<repo> #<n> story/<slug> checks finished on <sha>\` for a PR of
-yours, start its review agent again the same way: the one before may have stopped on an older head
-(a push it did not review, a base merged in, a nudge to the builder after a failed merge). While it
-still reviews, review-agent refuses and nothing starts; the stop note below starts it once that one
-stops. When review-agent refuses because its findings file is a pass of that head and the story is no
-longer ready, the review passed and its hand-off has the PR: start nothing for that head.
-A story \`swarm.sh status\` lists as \`kept:\` (a close kept its PR unreviewed) gets one the same
-way: first make sure its builder is open, since the review agent sends it the findings (with none,
-start one in its worktree as the Stacked rule says for \`(no builder)\`, with a brief that names the
-story and its PR), then start the review agent on the line's PR. A story in review with more than
-one PR is the lead's, kept or not: list it in your report.
-When review-agent refuses a PR because it is in another repo than the story's worktree, no review
-agent can review it: start nothing for it, and name it in your report as not reviewed. swarm.sh has
-recorded it, and the copy of your report the lead's drive keeps names it too.
-When review-agent refuses because review-<slug> is
-still reviewing, that agent has the PR: start nothing. When it refuses because the story's worktree
-is not at the PR's head or has uncommitted changes, the builder is still at work: whatever the
-refusal says to do next, start it again once \`swarm.sh wait <slug>\` on that builder returns, or
-on \`swarm.sh watch\`'s next line for that PR, whichever comes first. When the refusal says the PR's
-head is GitHub's merge of the base (events.tsv's \`base-merged <sha>\`), start nothing for that head:
-the review agent merging the PR waits on it itself. If it refuses so again on the same head with the
-builder idle and no such line, nudge the builder once, with a file telling it, when the refusal says
-its worktree is at another commit (behind the PR), to pull the PR's head
-(\`git pull --ff-only origin story/<slug>\`), or, when it says the worktree has uncommitted changes, to
-commit and push them, or discard each by copying its file aside, as
-\`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background, and start
-the review agent again once the next \`swarm.sh wait <slug>\` on it returns.
-The review agent waits for the PR's checks, triages them, reviews each head, sends its findings to
-the builder, logs them, and merges the PR or hands it to the user. Never wait on a PR or a review
-agent (but the one wait the stop note below names), read a review file, triage, tell a builder findings, log a finding, close a review agent or
-merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
-count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
-\`finish:\` line.
-A note that says \`review-<slug> passed on <sha>: held: ...\` is a pass \`swarm.sh merge\` held
-for the user: act on that \`held:\` line as on a stop note's (below).
-A note in your inbox that says \`review-<slug> stopped on <sha>: <why>\` is a review agent that
-stopped before a pass, and the story is yours again. A why that starts \`head moved:\` names a head
-that review agent never reviewed: start the review agent again on the PR at once, as above (on
-review-agent's refusals, do as above; one that says review-<slug> is still working is that agent
-ending the turn that sent the note: start it again once \`swarm.sh wait review-<slug>\` returns,
-in the background, the one wait on a review agent you run). A why that holds \`held: <slug> waits
-for <p> to merge\` (swarm.sh review's refusal, which it prints after \`swarm: \`) is a stacked story
-\`swarm.sh review\` held until its parents merge: nudge no
-builder and start no review agent; once <p> merges, the Stacked rule above has its builder merge it
-in, and that new head gets its review agent then. Otherwise act on <why> as on your own wait on that builder:
-a stalled or stuck builder by the give-up and stuck rules above. When the builder is idle and pushed
-nothing (\`no fix pushed\`, or a red head left as it was), nudge it once, with a file naming the stop
-line, as \`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background
-(the clash rule above says how that form sends). Once that tell has gone, start the review agent
-again when the next \`swarm.sh wait <slug>\` on the builder returns. A note whose why is the merge's
-comes after the review passed: for a \`dequeued\` merge, nudge the builder with a file naming the
-failing checks, telling it to merge origin/<base> in, fix them and push, since the queue ran them on the
-PR with the base merged in and the PR's own CI did not, in the same form,
-\`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background, and its
-new head gets a new review agent as above; for \`base merged, red:\`, \`base merged, conflict:\` or a
-moved base that ends \`merge origin/<base> in, push, and merge the new head\`, the review agent has
-nudged the builder already, so wait on it and start the review agent again on the head it pushes; one
-that ends \`run merge --head <sha> <PR URL> again\` the review agent has run twice, so it goes in your
-report for the lead; for a \`held:\` line of \`swarm.sh merge\` (\`costs money\`, or one that
-ends \`the user merges it\`), the user merges the PR, maybe days later, so close its builder with a
-bare \`swarm.sh close <slug>\`, which counts nothing for a story in review, and list the PR under
-Waits on the user; an \`unconfirmed\` merge or a base red or timed out after it goes in your report
-for the lead. A second stop of the story for the same reason, a story held for the lead, a refused
-tell or a failed step-up goes in your report for the lead.
-EOF
-}
+# stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope, and with
+# merge = agent on a broken base too (internal/brief/conduct_stop.go's conductStopRule).
+stop_rule() { binary_run _rule stop-rule "$1" "${CFG_merge}"; }
+# fix_running — a fix-main story an epic conductor started counts as running until its PR merges
+# (internal/brief/conduct_stop.go).
+fix_running() { binary_run _rule fix-running; }
+# base_stop — the broken base a conductor stops on under merge = agent (internal/brief/conduct_stop.go).
+base_stop() { binary_run _rule base-stop; }
+# review_rule — who reviews a story's PR: its own review agent, which the conductor starts and then
+# leaves alone (internal/brief/conduct_stop.go's conductStopReview).
+review_rule() { binary_run _rule review-rule; }
 
 # base_merge_rule <base> — when a builder merges the base in: only on a conflict or a swarm.sh line,
 # since swarm.sh merge brings the base in itself (base_rounds) and every merge-in reruns CI.
@@ -236,100 +134,33 @@ dropped_lines_rule() { binary_run _rule dropped-lines-rule "$@"; }
 # agents make or hand to the user (review_rule): it merges no story PR, starts what each merge note in
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
 # or finishes it; with backlog the backlog conductor's, whose stories have no epic to review or finish.
-conduct_merge_rule() {
-  local epic_end="" backlog="" kept waits=" (a \`costs: money\` one waits for the user's merge)" money
-  [[ "$1" != backlog ]] || backlog=1
-  kept="A story \`swarm.sh status\` lists as \`kept:\` is not in review for this: a close kept its PR
-unreviewed, so it waits for the review agent you start for it (above)."
-  if [[ "${CFG_merge}" == human ]]; then
-    [[ -n "${backlog}" ]] || epic_end=" When every story left
-in the epic is in review and the epic's **Done when** will hold once they merge, run
-\`swarm.sh review <epic> <every PR URL still waiting>\`: the epic leaves the board once they all merge.
-${kept}"
-    cat <<EOF
-Never merge a PR, by any route: not \`gh pr merge\`, not \`gh api\`, not the web page. A human merges.
-A story's review agent hands its PR to the user itself, with \`swarm.sh review\`, unless an HLD
-grants merge, when it merges the PR itself. A note that says \`Story <slug> is in review: ...\` is
-that handover: unless \`swarm.sh grants <PR URL>\` lists \`merge\` (the review agent then merges
-it, and the merge closes the builder), close the story's builder with a bare \`swarm.sh close
-<slug>\`, which counts nothing for a story in review, since the user may take days.
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule)${epic_end}
-EOF
-  else
-    # merge_costs = on: swarm.sh merge merges a costs: money story's PR too (costs_lifted).
-    money="A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
-to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
-money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
-\`(dropped base lines)\`) in your report under Waits on the user."
-    if costs_lifted; then
-      waits=""
-      money="A story whose front matter says \`costs: money\` (merging it can spend money) merges like any
-other: with merge_costs = on, \`swarm.sh merge\` merges it and says so. When \`swarm.sh merge\` holds a
-PR for the user, its review agent leaves the PR there: list each such PR (\`swarm.sh status\` shows it
-as \`awaiting your merge (protected path)\` or \`(dropped base lines)\`) in your report under Waits on
-the user."
-    fi
-    [[ -n "${backlog}" ]] || epic_end=" On a board in the project's repo,
-the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run
-\`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after
-the last story merged and the epic's **Done when** holds; on a board in the repo it opens a board PR,
-which you land with the \`swarm.sh merge --board\` line it prints. Never finish the epic while a story
-of it is still in review${waits}: once the Done when will
-hold when they merge, run \`swarm.sh review <epic> <every PR URL still waiting>\` instead, and the
-epic leaves the board once they all merge. ${kept}"
-    cat <<EOF
-A story's review agent merges its PR itself, with \`swarm.sh merge\`: never merge a story's PR
-yourself. ${money}
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule) After a
-cleared-on-error close or a give-up, start nothing more in this wave. Write your report only as the
-stop rule below says: never while agent work is left, unless $(base_stop).${epic_end}
-EOF
-  fi
-}
+# The binary's `_rule conduct-merge` prints it (internal/brief/conduct_merge.go).
+conduct_merge_rule() { binary_run _rule conduct-merge "$1"; }
 
 # merge_note_rule <epic>|backlog — a merge note in the conductor's inbox (story_note) is its cue to start
 # what the merge made ready, through the startable pass after each inbox pass. A note's finish: line
 # (conductor_note) is the stop rule's cue.
-merge_note_rule() {
-  printf '%s' "A note in your inbox that a story's PR just merged is the cue to start what that merge made ready. After each inbox pass, $(startable_rule "$1") A merge or handover note that ends with a \`finish:\` line is the stop rule's cue (below): act on the rest of the note first."
-}
+# The binary's `_rule merge-note` prints it (internal/brief/conduct_merge.go).
+merge_note_rule() { binary_run _rule merge-note "$1"; }
 
 # fix_main_rule — a review agent's merge that turns the base red (merge = agent, or under merge = human
 # an HLD's merge grant) writes a fix-main story, which next names to the lead, whose note asks a running
 # conductor to build it. It is outside
 # every epic, and watch says no fix-main PR opened (internal/watch's opened rule), so the conductor starts its review agent
 # from the builder's reply.
-fix_main_rule() {
-  printf '%s' "When a note names a \`fix-main-<short sha>\` story (CI on the base went red after a merge, and \`swarm.sh merge\` wrote that story), start its builder at once with \`swarm.sh story --strict fix-main-<short sha>\`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. \`swarm.sh watch\` prints no \`opened\` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL."
-}
+# The binary's `_rule fix-main` prints it (internal/brief/conduct_merge.go).
+fix_main_rule() { binary_run _rule fix-main; }
 
 # startable_rule <epic>|backlog — after a merge, and after each wait's inbox pass, start every ready story
 # in scope with no build, not only the ones this unblock readied: a board PR can add one already ready.
-startable_rule() {
-  local arg="$1" which="story of this epic"
-  [[ "$1" != backlog ]] || { arg=--backlog; which="backlog story"; }
-  printf '%s' "run \`swarm.sh unblock --startable ${arg}\`, and start each story it prints as \`startable:\` (every ready ${which} whose build has not started, whether or not this unblock readied it) that clashes with no running one, with \`swarm.sh story --strict <slug>\`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a \`not held:\` line left \`ready\` for the lead. Never start a line that ends \`(its PR <url> was closed unmerged)\`: list it in your report for the lead. For each \`startable:\` story you do not start, other than a closed-unmerged one, run \`swarm.sh hold <slug> '<why>'\`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, \`not held:\`). Run it at most once per wave for a story, and in a later wave only when the reason changed."
-}
+# The binary's `_rule startable` prints it (internal/brief/conduct_merge.go).
+startable_rule() { binary_run _rule startable "$1"; }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
 # costs_lifted, where no refusal ends so (money_walk).
-costs_wait_rule() {
-  [[ "${CFG_merge}" == agent ]] || return 0
-  ! costs_lifted || return 0
-  printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
-}
+# The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
+costs_wait_rule() { binary_run _rule costs-wait; }
 
 # max_load_rule — with max_load set, what a conductor does on story --strict's load refusal (load_hold).
 max_load_rule() {
@@ -340,28 +171,14 @@ max_load_rule() {
 
 # held_ready_rule — what to do when unblock readies a child review held, for both merge modes: its
 # build is kept, so story would refuse it.
-held_ready_rule() {
-  cat <<EOF
-When \`swarm.sh unblock\` prints \`ready: <slug> (held: merge origin/<base>, review again)\`, the
-story's parents have merged and its build is kept: never run \`swarm.sh story\` for it. Its merge
-of the base is the Stacked line \`<slug>: merge origin/<base> (<parents> merged)\` that
-\`swarm.sh status\` prints for it: the same instruction, so act on that line alone, as the Stacked
-rule above says, and start at most one builder for it. A \`<slug>: could not check ...\` line in its
-place means nothing is known: read status again after your next wait. Only with no Stacked line for
-it at all does its branch have the base already. Then start its review agent, as the review rule
-above says for an opened PR.
-EOF
-}
+# The binary's `_rule held-ready` prints it (internal/brief/conduct_merge.go).
+held_ready_rule() { binary_run _rule held-ready; }
 
 # stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
 # stack_on_clash = on, also that the one story such a line names may be one it only clashes with
 # (clash_parent), which then holds it back no more.
-stacked_start_rule() {
-  printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead. A \`started elsewhere: origin/story/<slug> has no worktree here\` line names a story another machine built: never start it, and list it in your report for the lead."
-  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
-  [[ "${CFG_stack_on_clash}" != on ]] \
-    || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
-}
+# The binary's `_rule stacked-start` prints it (internal/brief/conduct_merge.go).
+stacked_start_rule() { binary_run _rule stacked-start; }
 
 # A test that passes with its fix removed proves nothing; a builder shows each one can fail, and
 # findings names each new test whose FAIL line the PR body lacks. Once the PR is open, a proof in
@@ -473,28 +290,6 @@ story_unpushed() {
   die "$1: ${BOARD}/stories/$1.md in the main checkout has an edit origin/$3 lacks (uncommitted or in a local commit), and its builder reads the copy on origin/$3, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start $1 again"
 }
 
-# goal_condition <slug> <src> — the builder's /goal, on one line: the story's **Done when**
-# and **From review** items named by the path its brief gives (story_path; inlined, a long Done when
-# made the /goal arrive as pasted text), the reply its brief asks for, an escape for a
-# story that cannot be done, and the goal's turn bound. Fails, printing why, with no Done when or no
-# item under it: a blank line under the heading is skipped, and a bold line before any item ends it.
-goal_condition() {
-  local f="${BOARD}/stories/$1.md"
-  awk '/^\*\*Done when/ { on = 1; rest = $0; sub(/^\*\*[^*]*\*\*[[:space:]]*/, "", rest); if (rest != "") { found = 1; exit }; next }
-    on && /^\*\*/ { on = 0; next }
-    on && /[^[:space:]]/ { found = 1; exit }
-    END { exit !found }' "${f}" \
-    || { echo "$1 has no **Done when** with an item under it, so its goal would have nothing to meet"; return 1; }
-  printf '%s %s %s\n' "Every item under **Done when:** and **From review**, if any, in $(story_path "$1" "$2") (your brief's story, already in this session) holds and is shown in this session." \
-    "$(reply_sentence)" \
-    "If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after ${CFG_goal} more turns."
-}
-# goal_message <condition> — the line send_goal types: /goal and the condition, whitespace squeezed.
-goal_message() { local c; c="$(tr -s '[:space:]' ' ' <<< "$1")"; c="${c# }"; printf '/goal %s' "${c% }"; }
-# GOAL_SEND_MAX: the longest /goal message story sends. Claude Code collapses a longer paste into a
-# "[Pasted text]" block and queues it as a prompt, so the /goal never runs.
-GOAL_SEND_MAX=700   # Claude Code 2.1.301, measured in a herdr pane: 800 ran, 801 pasted
-
 # goal_entry <name> <since-epoch> [<goal-file>] — the kind of the newest goal entry written at or
 # after <since> in <name>'s session log (its agents.tsv session id, its log under CLAUDE_PROJECTS),
 # or nothing. The binary's _goal-entry entry (cmd/swarm/goal_entry.go) reads it. Never the pane. The kinds, as the goal spike (Claude Code 2.1.299)
@@ -511,8 +306,8 @@ goal_entry() {
 }
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
-# once mode) and confirm it set from its session log (goal_entry, for this condition), polling up to
-# PROMPT_TIMEOUT_MS. The condition goes on one line: the spike only saw a one-line /goal set, and a
+# once mode, to TELL_PANE, else own_target's pane) and confirm it set from its session log (goal_entry, for this condition), polling up to
+# PROMPT_TIMEOUT_MS. The condition goes on one line (internal/goal's Message): the spike only saw a one-line /goal set, and a
 # multi-line paste could be split or become a "[Pasted text]" placeholder; goal_entry compares it
 # whitespace aside. Any goal_status newer than <since> means it set: the judge may already have
 # written its own after the sentinel. A refusal, or no entry, fails naming the story and why (a /goal
@@ -524,30 +319,10 @@ goal_entry() {
 # turn that ended before this read took the brief. Findings get no such shortcut: their /goal must go
 # mid-turn (findings_goal). It fails with nothing sent if it reads waiting (a dialog, where Enter could
 # approve what auto mode flagged) or neither. Each failure says the brief or the findings were
-# delivered, so they are not sent again.
+# delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
+# internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
 send_goal() {
-  local slug="$1" goal="$2" name since="${4:-$(date +%s)}" entry deadline state pre post t want="read busy, or idle with work since the brief,"
-  name="$(agent_name "${slug}")"
-  pre="${slug}: the brief was delivered, but"; post="; do not send it again"
-  [[ "$3" != findings ]] || { pre="${slug}: the findings were delivered, but"; post="; do not send them again"; want="read busy"; }
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  while state="$(session_state "${name}")"
-    if [[ "${state}" == idle && "$3" == brief ]]; then t="$(session_mtime "${name}")"; [[ -n "${t}" && "${t}" -ge "${since}" ]] && state=ran; fi
-    [[ "${state}" != busy && "${state}" != ran && "${state}" != waiting* && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${state}" in
-    busy|ran) ;;
-    waiting*) die "${pre} its builder is waiting on $(waiting_for "${state}"), so no /goal was sent; answer it (herdr agent read ${name})${post}" ;;
-    *) die "${pre} its session did not ${want} within $((PROMPT_TIMEOUT_MS / 1000))s (${state}), so no /goal was sent${post}" ;;
-  esac
-  deliver_prompt "${name}" <(goal_message "$(cat "${goal}")") "" once   # read once, so a pipe will do
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  # A queued paste waits out the deadline: a goal_status may still follow it.
-  while entry="$(goal_entry "${name}" "${since}" "${goal}")"; [[ ( -z "${entry}" || "${entry}" == pasted ) && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${entry}" in
-    pasted) die "${pre} its /goal was pasted as text, not run: its session log shows it queued as a prompt and no goal set; its builder is still open${post}" ;;
-    refused:*) die "${pre} Claude Code refused its /goal (${entry#refused: }); its builder is still open${post}" ;;
-    "") die "${pre} its session log shows no goal set for its condition $((PROMPT_TIMEOUT_MS / 1000))s after the /goal; its builder is still open${post}" ;;
-  esac
+  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" || exit 1
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
@@ -630,50 +405,23 @@ agent_kind() {
   return 1
 }
 
-# story_role <slug> — the role a story is built as: escalate for a kind an agent builds once its
-# attempts: reaches escalate_after (> 0), else its kind, code-risky for code with risk: high, and with
-# sonnet_share = N, code-sonnet for the other code stories marked easy: true whose slug's cksum mod N
-# is 0, so a slug always lands in the same arm. Only a first attempt is sampled: a slug with an
-# agents.tsv line already goes back to code. A missing story or a bad attempts: prints the reason and returns 1.
-story_role() {
-  local slug="$1" story="${BOARD}/stories/$1.md" kind risk attempts easy sum
-  [[ -f "${story}" ]] || { echo "no story ${story}"; return 1; }
-  kind="$(fm "${story}" kind)"; kind="${kind:-code}"; risk="$(fm "${story}" risk)"
-  attempts="$(get_fm "${story}" attempts)"; attempts="${attempts:-0}"
-  # Checked before any arithmetic, which would evaluate it.
-  [[ "${attempts}" =~ ^(0|[1-9][0-9]*)$ ]] \
-    || { echo "${story}: attempts must be a non-negative whole number, not '${attempts}'"; return 1; }
-  # shellcheck disable=SC2154 # assigned in another file
-  if agent_kind "${kind}" && (( CFG_escalate_after > 0 && attempts >= CFG_escalate_after )); then echo escalate; return; fi
-  if [[ "${kind}" != code ]]; then echo "${kind}"; return; fi
-  if [[ "${risk}" == high ]]; then echo code-risky; return; fi
-  # Trailing spaces and a CRLF line's \r are trimmed; any value but true stays on code.
-  easy="$(get_fm "${story}" easy)"; easy="${easy%"${easy##*[![:space:]]}"}"
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${easy}" != true || ${CFG_sonnet_share} -eq 0 ]]; then echo code; return; fi
-  sum="$(printf '%s' "${slug}" | cksum)"; sum="${sum%% *}"
-  if (( sum % CFG_sonnet_share == 0 )) \
-     && ! awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    echo code-sonnet
-  else
-    echo code
-  fi
-}
+# story_role <slug> — the role a story is built as, from the binary's _role entry (internal/story's
+# Role): escalate for a kind an agent builds once its attempts: reaches escalate_after (> 0), else its
+# kind, code-risky for code with risk: high, and with sonnet_share = N, code-sonnet for the other code
+# stories marked easy: true whose slug's cksum mod N is 0, so a slug always lands in the same arm. Only
+# a first attempt is sampled: a slug with an agents.tsv line already goes back to code. A missing story
+# or a bad attempts: prints the reason and returns 1.
+story_role() { binary_run _role --reason "$1"; }
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
-# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition, refused when its /goal message is
-# over GOAL_SEND_MAX or Claude Code is older than GOAL_MIN_CLAUDE. Run in the caller's shell, so a die
-# is the command's own.
-goal_preflight() {
-  local msg
-  PREFLIGHT_GOAL=""
-  if [[ "${CFG_goal}" == off ]]; then require_claude; return; fi
-  PREFLIGHT_GOAL="$(goal_condition "$1" "$2")" || die "${PREFLIGHT_GOAL}"
-  msg="$(goal_message "${PREFLIGHT_GOAL}")"
-  (( ${#msg} <= GOAL_SEND_MAX )) \
-    || die "$1: its /goal message is ${#msg} characters, over GOAL_SEND_MAX (${GOAL_SEND_MAX}), past which Claude Code pastes it as text and never runs it; shorten its board path or slug"
-  require_claude "${GOAL_MIN_CLAUDE}"
-}
+# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
+# **Done when** and **From review** named by story_path, reply_sentence, an IMPOSSIBLE escape and the
+# turn bound), refused when its /goal message is over internal/goal's SendMax or Claude Code is older
+# than its MinClaude. The binary's _goal-preflight entry (cmd/swarm/goal_preflight.go) decides and prints
+# the condition, or the refusal for die, so a die is its caller's own; CLAUDE_CHECKED goes in and is set
+# once it passes.
+# shellcheck disable=SC2154 # assigned in another file
+goal_preflight() { PREFLIGHT_GOAL="$(binary_run _goal-preflight "${CLAUDE_CHECKED}" "$1" "$([[ "${CFG_goal}" == off ]] || story_path "$1" "$2")" "$(reply_sentence)")" || die "${PREFLIGHT_GOAL}"; CLAUDE_CHECKED=1; }
 
 # load_hold <slug> — with max_load set, the binary's _load-hold (internal/loadhold) dies when the
 # machine's 1-minute load per core is over it, counting each build of this project started in the last
@@ -983,13 +731,9 @@ STARTS_PER_REVIEW=3
 
 # start_unclear <err> — true when <err>, start_agent's stderr, says the brief may have gone out:
 # deliver_prompt's sent or unread tries, in sent_note's words. Something else that could not be read
-# (its pane, origin's default branch) says nothing about the brief.
-start_unclear() {
-  case "$1" in
-    *"may or may not have the brief"*|*"herdr sent it the brief"*|*"reply to the brief could not be read"*) return 0 ;;
-  esac
-  return 1
-}
+# (its pane, origin's default branch) says nothing about the brief. The binary's _start-unclear entry
+# (cmd/swarm/start_unclear.go, internal/startretry's Unclear) decides.
+start_unclear() { binary_run _start-unclear "$1"; }
 
 # start_retryable <err> [state] — print the class and succeed when a start that failed with <err>
 # (start_agent's stderr) ran nothing and left no agent that can hold the brief, so another start loses
@@ -998,24 +742,9 @@ start_unclear() {
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
-# another failure) never make one of herdr's texts.
-start_retryable() {
-  local line pane_re='(^|[^[:alnum:]_])pane [^[:space:]]+ not found'
-  if start_unclear "$1"; then
-    case "${2:-}" in none|gone|herdr:) echo "an unclear start with no agent running (${2})"; return 0 ;; esac
-    return 1
-  fi
-  while IFS= read -r line; do
-    if [[ "${line}" == *pane_not_found* || "${line}" =~ ${pane_re} ]]; then   # loose-match: ok a constant regex, herdr's pane <id> not found
-      echo "pane not found"; return 0
-    fi
-    case "${line}" in
-      *"the pane's shell did not take the agent's environment"*) echo "the pane's shell did not take the agent's environment"; return 0 ;;
-      *agent_not_found*) echo "agent_not_found with nothing sent"; return 0 ;;
-    esac
-  done <<< "$1"
-  return 1
-}
+# another failure) never make one of herdr's texts. The binary's _start-retryable entry
+# (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
+start_retryable() { binary_run _start-retryable "$@"; }
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
@@ -1432,14 +1161,8 @@ holding it back is your call, not the builder's."
 }
 
 # tab_pane <tab> <pane-name> — the last pane <tab>'s records (next_pane's, <tab> and <tab>-<n>) hold
-# under <pane-name> that herdr still lists, or nothing.
-tab_pane() {
-  local live
-  live=$(herdr pane list 2>/dev/null | json "' '.join(p['pane_id'] for p in d['result']['panes'])" 2>/dev/null) || return 0
-  # A tab with no <tab>-<n> record is the usual case: cat's failure on the unmatched glob is no error.
-  { cat "${STATE_DIR}/$1" "${STATE_DIR}/$1"-[0-9]* 2>/dev/null || true; } \
-    | awk -v n="$2" -v live=" ${live} " 'NF == 2 && $2 == n && index(live, " " $1 " ") { p = $1 } END { if (p != "") print p }'
-}
+# under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
+tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
 # stop_back [stop] — put back the stop note review_agent moved aside to <stop>.prev, unless <stop> is
 # empty or a stop note is there again (the new agent's).
@@ -1559,10 +1282,8 @@ review_stack_note() {
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
 # SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
-# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
-# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
+# flow reviewers counts each apart.
 SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
-SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
 # SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
 # a story security_story picks.
 # shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
@@ -1574,14 +1295,11 @@ SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secr
 - security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
 # security_story <story file> — whether the story gets the security pass: it is risk: high, or its
 # touches, its title or its scope (the text above its first bold line) name credentials, tokens,
-# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
-# the same questions of a risk: high story's plan.
-security_story() {
-  local scope
-  [[ "$(fm "$1" risk)" == high ]] && return 0
-  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
-  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
-}
+# secrets, auth, identity or permissions (internal/brief's SecurityWordsRE, matched case-blind; auth
+# not followed by o, so author and authored stay out). The binary's _security-story entry
+# (cmd/swarm/story_readers.go, internal/brief's SecurityStory) answers. The skeptic of
+# commands/plan-epic.md asks the same questions of a risk: high story's plan.
+security_story() { binary_run _security-story "$1"; }
 
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past
@@ -2468,6 +2186,7 @@ give_up_rule() {
 A builder idle short of its reply is not one to give up on here: it is the goal rule's, which picks
 its close and whether the story is started again."
   fi
+  # shellcheck disable=SC2154 # assigned in another file
   if (( CFG_escalate_after > 0 )); then
     retry="swarm.sh picks Fable for build $((CFG_escalate_after + 1)) (escalate_after = ${CFG_escalate_after})."
   else

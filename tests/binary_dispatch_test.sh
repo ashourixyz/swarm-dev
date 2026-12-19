@@ -46,6 +46,8 @@
 # the board's paths unset where board_paths is not defined (a test arm _frame-nopaths).
 # The story fields: wrapper-fixture story-fields prints the project brief's path, with no brief file and
 # with one, and STARTS_PER_REVIEW and CAP_ROUND, as bash holds them; never a caller's.
+# The close fields: wrapper-fixture close-fields prints CLOSE_IDLE_SECONDS (SWARM_CLOSE_IDLE_SECONDS, or 1200),
+# CLOSE_CMD_SECONDS, CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY as bash holds them.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -354,18 +356,19 @@ check "the installed copy: per call, one _settings-load of its own settings, the
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 
-# The report constants and log paths. Two test arms go into the copy's dispatch, before _conductor:
+# The report constants and log paths. Three test arms go into the copy's dispatch, before _conductor:
 # _frame-values prints each as bash holds it, and _frame-twice runs binary_run wrapper-fixture twice, each
-# in its own $(...).
+# in its own $(...). _frame-ifs runs it once under a caller's IFS of a comma.
 cat > "${ROOT}/arms" <<'ARMS'
     _frame-values) printf '%s\n' "claude_projects = ${CLAUDE_PROJECTS}" "agents_log = ${AGENTS_LOG}" "events_log = ${EVENTS_LOG}" \
       "sessions_dir = ${SESSIONS_DIR}" "findings_log = ${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" \
       "finding_reviewers = ${FINDING_REVIEWERS}" "builder_roles = ${BUILDER_ROLES}" "agent_kinds = ${AGENT_KINDS}" \
       "no_agent_starts = ${NO_AGENT_STARTS}" "agent_name_max = ${AGENT_NAME_MAX}" "gh_cache = ${GH_CACHE}" ;;
     _frame-twice) _ft1="$(binary_run wrapper-fixture one)"; _ft2="$(binary_run wrapper-fixture two)"; printf '%s\n' "${_ft1}" "${_ft2}" ;;
+    _frame-ifs) ( IFS=,; binary_run wrapper-fixture t-ifs ) ;;
 ARMS
 ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
-check "the copy's dispatch has the two test arms" 2 "$(grep -cE '^    _frame-(values|twice)\) ' "${T}/bin/swarm.sh" || true)"
+check "the copy's dispatch has the three test arms" 3 "$(grep -cE '^    _frame-(values|twice|ifs)\) ' "${T}/bin/swarm.sh" || true)"
 CP="${ROOT}/claude-projects"
 sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- _frame-values; bash_values="${out}"
 check "_frame-values: bash holds all eleven, none of them empty" "11|0|0" \
@@ -378,6 +381,10 @@ check "report fields: wrapper-fixture exits 0" 0 "${rc}"
 check "report fields: each reaches the binary as bash holds it" "${bash_values}" "$(grep -E "${REPORT_RE}" <<< "${out}" || true)"
 check "report fields: wrapper-fixture is not in BINARY_BACKLOG_ENTRIES, so its backlog conductor's name is unset" \
   "backlog_conductor unset" "$(grep '^backlog_conductor' <<< "${out}" || true)"
+# A caller's IFS: bash 3.2 runs the $( ) in `IFS=$'\t' read ... <<< "$(binary_run ...)"` under the tab.
+sw "${T}" -- wrapper-fixture t-ifs; plain="${out}"
+sw "${T}" -- _frame-ifs
+check "a caller's IFS changes nothing the binary gets" "0|${plain}" "${rc}|${out}"
 sw "${T}" SWARM_GH_CACHE= -- wrapper-fixture t-cache-off
 check "report fields: with SWARM_GH_CACHE set empty, the gh cache reaches the binary empty" "gh_cache = " "$(grep '^gh_cache = ' <<< "${out}" || true)"
 sw "${T}" SWARMDEV_EVENTS_LOG=stale SWARMDEV_BACKLOG_CONDUCTOR=stale -- wrapper-fixture t-stale
@@ -452,6 +459,18 @@ sw "${T}" SWARMDEV_CAP_ROUND=stale -- _frame-cap
 check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to 3" \
   "0|it back (from review round 3) or demote_kinds did (a kind it lists, before that round)." \
   "${rc}|$(grep -F 'it back (from review round' <<< "${out}" || true)"
+
+# The close fields: close_when_idle's waits and dir, and step-up's two exit statuses, as bash holds them
+# (bin/lib/lifecycle.sh); SWARM_CLOSE_IDLE_SECONDS and SWARM_CLOSE_IDLE_POLL change the first and the third.
+CLOSE_RE='^(close_idle_seconds|close_cmd_seconds|close_idle_poll|closing_dir|step_up_partway|step_up_busy)'
+sw "${T}" -- wrapper-fixture close-fields
+check "close fields: unset, each reaches the binary with bash's default" \
+  "0|close_idle_seconds = 1200|close_cmd_seconds = 1200|close_idle_poll = 5|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
+  "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
+sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=2 SWARMDEV_CLOSE_IDLE_SECONDS=stale SWARMDEV_STEP_UP_BUSY=stale -- wrapper-fixture close-fields
+check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=2 gives 2, never a caller's SWARMDEV_ name" \
+  "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
+  "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
 # the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum

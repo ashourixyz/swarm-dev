@@ -21,12 +21,12 @@ BR_TAIL=" ~~ version=0.48.1"
 # br_row <events file> <command> <target> <outcome> — one events.tsv line.
 br_row() { printf '2026-12-01T00:00:00Z\t%s\t%s\tw:me\t%s\n' "$2" "$3" "$4" >> "$1"; }
 
-# --- dropped-lines: o/r PR 7's one merge, OWN, keeps the story file's deletion and drops main's `fix: true`.
+# --- dropped-lines: o/r PR 7's one merge, OWN, deletes the story file and drops main's `fix: true`.
 
-# br_dropped — dropped_project's PR, with no events.tsv, and the command
+# br_dropped — dropped_project's PR (DROPPED_LATE, so a scan prints the line), with no events.tsv, and the command
 # `swarm.sh dropped-lines o/r 7 OWN main`. A fixture then adds its lines (br_ev).
 br_dropped() {
-  dropped_project
+  DROPPED_LATE=1 dropped_project
   BR_EVENTS="${ROOT}/proj/.swarm/events.tsv"
   FX_CMD=(bash "${TREE}/bin/swarm.sh" dropped-lines o/r 7 "${OWN}" main)
 }

@@ -54,7 +54,7 @@ tests/board_pr_kinds_test.sh	lib	rewrite-from-outside		port-board-pr
 tests/board_pr_test.sh		rewrite-from-outside		port-board-pr
 tests/board_state_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/ci_gate_cases_test.sh	py	rewrite-from-outside		helpers-ci-gate-switch
-tests/close_test.sh	lib,text	rewrite-from-outside	retired-with: port-close	port-close
+tests/close_test.sh	text	rewrite-from-outside	retired-with: port-close	port-close
 tests/codex_rate_limit_test.sh	py	rewrite-from-outside		helpers-shared
 tests/codex_retry_test.sh	py	rewrite-from-outside		helpers-shared
 tests/codex_test.sh	py	rewrite-from-outside		helpers-shared
@@ -62,7 +62,7 @@ tests/codex_unavailable_test.sh	py	rewrite-from-outside		helpers-shared
 tests/codex_unavailable_timeout_test.sh	py	rewrite-from-outside		helpers-shared
 tests/command_names_test.sh	text	rewrite-from-outside	the bare /swarm scan also reads every Go file under cmd/ and internal/, so no message a user reads tells them to type /swarm	binary-wrapper
 tests/concurrency_check_test.sh	py	rewrite-from-outside		helpers-shared
-tests/conductor_close_test.sh	lib	rewrite-from-outside		port-close
+tests/conductor_close_test.sh		rewrite-from-outside		port-close
 tests/config_test.sh	text,python3-stub	rewrite-from-outside	a Go test reads the setting list from the Go config package and fails a key with no parse case, as the test now does with CONFIG_KEYS and load_config's arms; moved to board-store, which ports load_config (agreed by the user on 2026-11-22)	board-store
 tests/cost_test.sh	py	rewrite-from-outside		helpers-flow-reviews
 tests/dataset_test.sh	py,python3-stub	rewrite-from-outside		helpers-reports
@@ -70,11 +70,12 @@ tests/diff_allow_test.sh	text	rewrite-from-outside	retired-with: port-status	por
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, the command half to port-frame with the Go dispatch table, and the bin/ported markers stand in for the table until then (agreed by the user on 2026-11-22)	board-store
 tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
+tests/dropped_hold_glue_test.sh	lib	rewrite-from-outside		port-merge
 tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
 tests/epic_finish_test.sh		rewrite-from-outside		port-next
-tests/epic_goal_test.sh		rewrite-from-outside		port-story
+tests/epic_goal_test.sh		rewrite-from-outside	internal/goal's TestPreflightSendMax reads the /goal length cap from SendMax, the Go constant that replaces GOAL_SEND_MAX, and holds it to 700	port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_reconcile_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/epic_wait_session_test.sh		rewrite-from-outside		helpers-panes
@@ -156,7 +157,7 @@ tests/port_sites_test.sh	text	rewrite-from-outside	retired-with: helpers-panes	h
 tests/port_swarm_names_test.sh	text	rewrite-from-outside	the same test finds a SWARM_ name the Go code reads	port-inventory
 tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/pr_contents_test.sh	lib	rewrite-from-outside		port-board-readers
-tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the conductor brief's board-pr and epic-end lines, which the test now reads out of bin/lib/build.sh	port-story
+tests/pr_removes_story_test.sh	text	rewrite-from-outside	TestConductMergeEpicEnd in internal/brief/conduct_merge_test.go checks the conductor brief's epic-end lines, which the test reads from the brief conduct writes; a Go test checks its board-pr lines, which it still reads out of bin/lib/build.sh	port-story
 tests/protected_hold_queue_test.sh	lib	rewrite-from-outside		port-status
 tests/reconcile_combined_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/reconcile_pull_test.sh	lib,py	rewrite-from-outside		helpers-shared
@@ -166,7 +167,7 @@ tests/report_deadline_test.sh	lib	rewrite-from-outside		port-status
 tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/restart_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/resume_report_test.sh	python3-stub	rewrite-from-outside		port-agent-starts
-tests/retire_fixes_ancestry_test.sh	lib	rewrite-from-outside		port-reconcile
+tests/retire_fixes_ancestry_test.sh		rewrite-from-outside		port-reconcile
 tests/retro_done_test.sh	lib,text	becomes-a-Go-test	TestRetroDone in internal/release/retro_test.go runs retro_done's cases on the same git fixture, each want recorded from the bash, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
 tests/retro_findings_test.sh		rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared

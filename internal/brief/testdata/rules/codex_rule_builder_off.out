@@ -1,0 +1,1 @@
+codex is off for this project's builders (`builder_codex = off`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write `codex: off (review bot)` in the PR body, where the record of a codex loop would go.

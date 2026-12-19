@@ -4,6 +4,9 @@
 archive_session
 base_pick
 bg_running_monitor
+close_conductor
+close_idle_review
+close_review
 codex_declines
 config_show
 flow_incidents
@@ -11,6 +14,7 @@ dataset
 dialog
 dropped_entry_scan
 findings
+fix_main_run
 fix_main_slug_story_planner
 flow_ci_health
 flow_epic_totals
@@ -79,6 +83,7 @@ stuck_rows_blocked
 swarms
 test_running_pane
 tidy
+tidy_worktrees
 trusted_git
 turn_over_ended
 unblock_scan
@@ -105,5 +110,8 @@ deliver_body
 story_env_body
 agent_claude_builder
 resume_start_body
+dropped_own_story
 tell_body
+reconcile_merged
+pane_stop
 init_fresh

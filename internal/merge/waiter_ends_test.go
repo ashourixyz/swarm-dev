@@ -93,7 +93,7 @@ func TestWaiterCheckEndsOnAClosedPR(t *testing.T) {
 // If someone drops the limit, a wait that has gone on for hours never ends: red.
 func TestWaiterCheckEndsPastTheLimit(t *testing.T) {
 	w, _, _ := waiterRig(t)
-	want := "limit timed out: this run has waited on " + waiterURL + " for 2h0m5s, past merge's limit of 2h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again"
+	want := "limit timed out: this run has waited on " + waiterURL + " for 4h0m5s, past merge's limit of 4h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again"
 	if got := waiterCheck(w, waiterNow.Add(-WaitLimit-5*time.Second)); got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -108,17 +108,17 @@ func TestWaiterCheckEndsPastTheLimit(t *testing.T) {
 // would get the wrong time: red.
 func TestWaiterCheckOpenGivesTheSecondsLeft(t *testing.T) {
 	w, _, h := waiterRig(t)
-	if got, want := waiterCheck(w, waiterNow.Add(-10*time.Minute)), "on 6600"; got != want {
+	if got, want := waiterCheck(w, waiterNow.Add(-10*time.Minute)), "on 13800"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	h.result = iface.GhResult{Exit: -1, CutShort: true}
-	if got, want := waiterCheck(w, waiterNow.Add(-10*time.Minute)), "on 6600"; got != want {
+	if got, want := waiterCheck(w, waiterNow.Add(-10*time.Minute)), "on 13800"; got != want {
 		t.Fatalf("a read cut short: got %q, want %q", got, want)
 	}
 	// Without a read, only the clock: a PR that merged reads as open, and the limit still counts.
 	h.result = waiterState("MERGED")
 	h.calls = nil
-	if got, want := w.WaiterCheck(context.Background(), WaiterPR{Repo: "o/r", N: 7}, waiterNow.Add(-10*time.Minute).Unix(), false), "on 6600"; got != want || len(h.calls) != 0 {
+	if got, want := w.WaiterCheck(context.Background(), WaiterPR{Repo: "o/r", N: 7}, waiterNow.Add(-10*time.Minute).Unix(), false), "on 13800"; got != want || len(h.calls) != 0 {
 		t.Fatalf("no read: got %q with %d gh calls, want %q with none", got, len(h.calls), want)
 	}
 	// With no start known, there is no limit to pass.

@@ -431,7 +431,8 @@ BINARY_RELAY_ENTRIES="status"
 # SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
 # the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX, and what a story's start
 # and review brief read: PROJECT_BRIEF (its path, whether or not the file exists), STARTS_PER_REVIEW and
-# CAP_ROUND. Each is empty where bash
+# CAP_ROUND. So too the constants close and step-up keep in bash: CLOSE_IDLE_SECONDS, CLOSE_CMD_SECONDS,
+# CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
 # swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
@@ -444,8 +445,10 @@ BINARY_RELAY_ENTRIES="status"
 # bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
 # settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
 # names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
+# It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
+# `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
 binary_run() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
   ( binary_frame_exec "${bin}" "$@" )
@@ -460,7 +463,7 @@ binary_run() {
 # and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
 # lead's `swarm.sh wait --lead` checks (lead_holder, internal/next's NoWaitCommand) and upgrade_holder.
 binary_exec() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
 }
@@ -514,6 +517,9 @@ binary_frame_exec() {
   export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
   export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
     SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
+  export SWARMDEV_CLOSE_IDLE_SECONDS="${CLOSE_IDLE_SECONDS-}" SWARMDEV_CLOSE_CMD_SECONDS="${CLOSE_CMD_SECONDS-}" \
+    SWARMDEV_CLOSE_IDLE_POLL="${CLOSE_IDLE_POLL-}" SWARMDEV_CLOSING_DIR="${CLOSING_DIR-}" \
+    SWARMDEV_STEP_UP_PARTWAY="${STEP_UP_PARTWAY-}" SWARMDEV_STEP_UP_BUSY="${STEP_UP_BUSY-}"
   unset SWARMDEV_BOARD_PATHS
   if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
   unset SWARMDEV_BACKLOG_CONDUCTOR
