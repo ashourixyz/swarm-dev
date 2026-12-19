@@ -1,0 +1,13 @@
+exit 0
+--- out
+closed pane story-a
+--- err
+--- calls
+pane_close w:p1
+pane_closed w:p1 story-a story-a
+archive story-a
+--- tree
+state
+state/epic-a
+  w:p2 story-b
+zdotdir

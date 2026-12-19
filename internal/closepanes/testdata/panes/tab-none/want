@@ -1,0 +1,10 @@
+exit 0
+--- out
+closed pane story-a
+--- err
+--- calls
+tab_ids epic-a
+pane_close w:p1
+pane_closed w:p1 story-a story-a
+--- tree
+state

@@ -1,0 +1,14 @@
+exit 0
+--- out
+closed pane conduct-backlog-myproject-abc123
+--- err
+--- calls
+lists
+close_tabs backlog w:c9 all=
+close_tabs conduct-backlog-myproject-abc123 w:c9 all=
+pane_close w:c9
+pane_closed w:c9 conduct-backlog-myproject-abc123 conductor
+--- tree
+state
+state/backlog
+  w:p4 story-q

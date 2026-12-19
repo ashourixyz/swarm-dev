@@ -1,0 +1,15 @@
+exit 3
+--- out
+--- err
+swarm: could not close pane story-a (w:p1): it is still open, and its tab record keeps it
+--- calls
+pane_close w:p1
+--- tree
+state
+state/epic-a
+  w:p1 story-a
+  w:p2 story-b
+zdotdir
+zdotdir/story-a
+zdotdir/story-a/.zshrc
+  x
