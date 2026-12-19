@@ -31,8 +31,8 @@ const (
 )
 
 func init() {
-	// merge_rule_stop, merge_allowed and claude_settings (bin/lib/merge.sh and lifecycle.sh) run it in
-	// place of the Python, and init_claude reads the rule from it.
+	// merge_rule_stop (bin/lib/merge.sh) runs its stop form. No bash runs the other three: init, their
+	// one caller, reads internal/allowrule itself (cmd/swarm/init.go).
 	register("_merge-rule", entry{needsFrame: true, run: func(c *call) int { return mergeRule(c, git.Repo{}) }})
 }
 
@@ -42,9 +42,9 @@ func init() {
 //
 //	stop <dir>     merge_rule_stop: under merge = agent with no allow rule, its line on stdout and exit
 //	               0; otherwise nothing and mergeRuleMayStart. It reads no file unless merge = agent.
-//	allowed <dir>  merge_allowed: exit 0 when the settings let swarm.sh merge run, else
+//	allowed <dir>  exit 0 when the settings let swarm.sh merge run, else
 //	               mergeRuleNotAllowed. It prints nothing.
-//	files <dir>    claude_settings: the settings files it reads, one per line, the user's first.
+//	files <dir>    the settings files it reads, one per line, the user's first.
 //	rule           the rule to add, allowrule.Rule.
 //
 // No form prints a byte of a settings file or writes a file. Any other arguments die with exitUsage.

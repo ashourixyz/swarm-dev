@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -14,19 +13,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// BoardStore is iface.Store with WriteFilePerm, which init-store-methods adds to iface.Store: a new
-// file made with perm before the umask, as cp makes its copy with its source's mode, and a file
-// already there truncated, keeping its mode.
-type BoardStore interface {
-	iface.Store
-	WriteFilePerm(path string, data []byte, perm fs.FileMode) error
-}
-
 // Board is what init's board steps take from their caller: the store, the templates folder
 // (<home>/templates/docs), the project's root and the board's folder, both physical paths, the board
 // made, and bash's printf %q, which quotes the paths in Board.base's compare line.
 type Board struct {
-	Store     BoardStore
+	Store     iface.Store
 	Templates string
 	Project   string
 	Dir       string
@@ -36,10 +27,9 @@ type Board struct {
 // boardBaseName is the Obsidian view init replaces when it holds an older template nobody edited.
 const boardBaseName = "Board.base"
 
-// boardBasePast is bin/lib/lifecycle.sh's BOARD_BASE_PAST: the sha256 of each Board.base the plugin
-// shipped before the current one (git log -- templates/docs/Board.base). When the template changes,
-// add the outgoing version's sha256 here and to BOARD_BASE_PAST. tests/init_test.sh checks that every
-// past version in git history is in BOARD_BASE_PAST, and TestBoardBasePastIsBashs that this list is.
+// boardBasePast is the sha256 of each Board.base the plugin shipped before the current one (git log --
+// templates/docs/Board.base). When the template changes, add the outgoing version's sha256 here.
+// tests/init_test.sh runs init over every past version in git history, so one left out goes red there.
 var boardBasePast = []string{
 	"2da305247898d622618058c62cd705560ea90b83ce9b225687e565080f255103",
 	"302798ca551553b5d24d68577a24630f5d31dd7b6b9d006c66981a0810d02d62",

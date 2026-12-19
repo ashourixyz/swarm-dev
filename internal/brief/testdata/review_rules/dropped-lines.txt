@@ -1,0 +1,22 @@
+Once the head is green, check that the PR's own merges dropped no line of the base: run
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh dropped-lines o/r 7 abc123 main` on this first round, and after each
+`review-agent --next` the command it prints, on the head it names. Run it in the background (Bash
+run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash
+call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2.
+Exit 0: no base line is missing at that head: nothing was dropped, or each dropped line is back.
+Exit 1: each line it printed (`<sha7> <file>: <text>`) is a base line one of the PR's own merge
+commits dropped and the head it ran on has not put back: the check counts that head's copies of
+the line, so a line the builder restored no longer prints. Each line it printed is a regression this
+PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round:
+list it under `## Findings`, from conductor, and send it to the builder with the round's findings,
+telling it to restore the line in a commit of its own (never by rewriting the merge). Once a later
+round's run no longer prints it, log it as below:
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --reviewer conductor --round <n> dropped-lines https://github.com/o/r/pull/7 "<the first line it printed>"`.
+When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it
+declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever
+merges sees it first.
+Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
+not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the
+builder with its last line as the green step says, without waiting on the builder, then stop as above:
+/p r/proj/.swarm/reviews/s.md holds `head: <the round's head>`, then `dropped-lines unchecked: <its last line>`, then
+`stopped: dropped-lines could not check <the round's head>`.

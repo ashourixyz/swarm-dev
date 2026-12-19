@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# init_bounds_test.sh — swarm.sh init bounds its local git reads and its make -n check (INIT_WAIT, here
-# SWARM_INIT_WAIT=1). A make that hangs, and a git that hangs on rev-parse --show-toplevel, each a stub
-# that starts a sleeping child, end init within 10 s with the line a failing call prints: the
-# no-check-target line, and 'not in a git repo'. Each leaves no process of the hung call's group. A git
-# that hangs on config core.hooksPath ends init too, with no hook written, since the setting is unknown.
+# init_bounds_test.sh — swarm.sh init bounds its local git reads and its make -n check (SWARM_INIT_WAIT,
+# here 1). A make that hangs, and a git that hangs on rev-parse --show-toplevel, each a stub that starts
+# a sleeping child, end init within 10 s with the line a failing call prints: the no-check-target line,
+# and 'not in a git repo'. Each leaves no process of the hung call's group. A git that hangs on config
+# core.hooksPath ends init too, with no hook written, since the setting is unknown. The binary runs each
+# git as git -C <dir> <args>, the form the git stubs match: _init-check's is -C . (swarm.sh itself runs
+# rev-parse --show-toplevel on the project as it starts, under no bound, so that one is let through).
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -89,7 +91,7 @@ check "no process of the hung make's group is left" none "$(left make)"
 
 # --- A git that hangs on rev-parse --show-toplevel: init ends with 'not in a git repo'.
 p="${ROOT}/git"; git init -q "${p}"
-stub "${ROOT}/git-bin" git '[[ "$*" == "rev-parse --show-toplevel" ]]'
+stub "${ROOT}/git-bin" git '[[ "$*" == "-C . rev-parse --show-toplevel" ]]'
 bounded "${p}" "${ROOT}/git-bin"
 check "a git rev-parse --show-toplevel that hangs ends init within ${LIMIT} s" ended "${BOUNDED}"
 check "init says it is not in a git repo" yes "$(grep -qF 'not in a git repo' "${ROOT}/out" && echo yes || echo no)"
@@ -97,7 +99,7 @@ check "no process of the hung git's group is left" none "$(left git)"
 
 # --- A git that hangs on config core.hooksPath: init ends and writes no hook.
 p="${ROOT}/hooks"; git init -q "${p}"
-stub "${ROOT}/hooks-bin" git '[[ "$*" == "config core.hooksPath" ]]'
+stub "${ROOT}/hooks-bin" git '[[ "$*" == "-C "*" config core.hooksPath" ]]'
 bounded "${p}" "${ROOT}/hooks-bin"
 check "a git config core.hooksPath that hangs ends init within ${LIMIT} s" ended "${BOUNDED}"
 check "init writes no hook when it cannot read core.hooksPath, and says so" "yes|no" \
