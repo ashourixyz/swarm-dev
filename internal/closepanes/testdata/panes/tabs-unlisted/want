@@ -1,0 +1,14 @@
+exit 3
+--- out
+kept pane story-a (w:p1) in tab epic-a: herdr could not list its workspace's tabs, so neither was checked nor closed
+--- err
+--- calls
+tab_ids epic-a
+--- tree
+state
+state/epic-a
+  w:p1 story-a
+zdotdir
+zdotdir/story-a
+zdotdir/story-a/.zshrc
+  x
