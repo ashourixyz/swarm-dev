@@ -12,7 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The wants are bash's: merge_base_update and base_union_try as bin/lib/merge.sh has them, run with
+// The wants are bash's: merge_base_update and base_union_try as bin/lib/merge.sh had them, run with
 // the real json, within and short_shas, on a stub gh with these answers, a base_union that prints the
 // resolver's why (or its `union: <sha> <file>...` line) and exits its code, a record_event that prints
 // `record: <outcome>`, and the binary's `_ci-gate merged` (the PR shows the harness and its output).
