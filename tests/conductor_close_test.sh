@@ -7,8 +7,7 @@
 # has tried collect's close (for a long epic, under its full name); with no such close tried, or with
 # herdr's agent list unparseable, it is left open, with a line saying why. A review agent's pane retired by
 # its own merge closes the same way, even when the archive of its session fails.
-# herdr's agent list unparseable, it is left open, with a line saying why. A kill of the pid in the
-# waiter's pid file ends the waiter's binary too.
+# A kill of the pid in the waiter's pid file ends the waiter's binary too.
 # herdr, gh and claude are stubs on PATH: herdr lists the agents in <dir>/h/agents ("<name> <pane>
 # <status> [tab]" lines, tab t1 unless given: e's; t2 is the long epic's; agent list fails while
 # <dir>/h/agentfail exists) and logs each call to <dir>/h/calls, and a pane or tab close drops its agents; the first

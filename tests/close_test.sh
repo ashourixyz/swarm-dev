@@ -864,7 +864,9 @@ rm -f "${P}/.swarm/state/x" "${P}/.swarm/state/other"
 # A review start that fails leaves the pane it opened to close. close_pane returns 1 for one no tab record
 # holds, and the start then closes it through herdr itself, with its pane-closed line. ${ROOT}/rv-bin's
 # herdr fails the start as it opens the pane, listing review-rn in w:p131 and recording it, then drops
-# that record at its second agent list after, between the start's read of the pane and its close.
+# that record at its second agent list after, between the start's read of the pane and its close. With
+# ${ROOT}/rv-keep it keeps the record and fails its first pane close: close_pane then returns 0 with the pane
+# kept, so the start says so and never closes it again behind its record.
 item rn "status: ready" "kind: code"; printf '\n**Done when:**\n- it is.\n' >> "${P}/docs/stories/rn.md"; started rn; rm "${ROOT}/proj-wt/rn/untracked"
 git -C "${ROOT}/origin.git" symbolic-ref HEAD refs/heads/main   # origin's default branch, which the start reads
 mkdir -p "${ROOT}/rv-bin"; rnhead="$(git -C "${ROOT}/proj-wt/rn" rev-parse HEAD)"
@@ -878,16 +880,23 @@ case "$1 $2" in
   "tab create") echo "review-rn w:p131" > "$H/agents"; echo "w:p131 review-rn" > "$R"; echo 0 > "$H/rv-lists"; echo "herdr: no tab" >&2; exit 1 ;;
   "agent list") if [ -e "$H/rv-lists" ]; then
                   n=$(($(cat "$H/rv-lists") + 1)); echo "$n" > "$H/rv-lists"
-                  [ "$n" -lt 2 ] || rm -f "$R"
+                  [ "$n" -lt 2 ] || [ -e "$H/rv-keep" ] || rm -f "$R"
                 fi ;;
+  "pane close") echo "$3" >> "$H/rv-closes"; if [ -e "$H/rv-keep" ] && [ "$(wc -l < "$H/rv-closes")" -eq 1 ]; then exit 1; fi ;;
 esac
 exec "$H/bin/herdr" "$@"
 STUB
 chmod +x "${ROOT}/rv-bin/gh" "${ROOT}/rv-bin/herdr"; : > "${ROOT}/agents"; : > "${ROOT}/panes"; : > "${ROOT}/panes-closed"
-rc=0; out="$(cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me HERDR_WORKSPACE_ID=w PATH="${ROOT}/rv-bin:${ROOT}/bin:${PATH}" bash "${SWARM}" review-agent rn https://github.com/o/proj/pull/41 2>&1)" || rc=$?
+rv() { rc=0; out="$(cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me HERDR_WORKSPACE_ID=w PATH="${ROOT}/rv-bin:${ROOT}/bin:${PATH}" bash "${SWARM}" review-agent rn https://github.com/o/proj/pull/41 2>&1)" || rc=$?; }
+rv
 is "a review start that fails with its pane in no tab record closes that pane through herdr, and logs its pane-closed line" \
   "1|1|w:p131|ok ~~ pane=w:p131 slug=rn" \
   "${rc}|$(grep -c "review-rn did not start (its pane w:p131 is closed)" <<< "${out}")|$(cat "${ROOT}/panes-closed")|$(pane_closed_lines review-rn)"
+: > "${ROOT}/agents"; : > "${ROOT}/panes-closed"; rm -f "${ROOT}/rv-lists" "${ROOT}/rv-closes"; touch "${ROOT}/rv-keep"; rv
+is "a review start whose pane herdr could not close asks once, leaves its record, and says to close it by hand" \
+  "1|1|w:p131||w:p131 review-rn" \
+  "${rc}|$(grep -c "review-rn did not start (its pane w:p131 could not be closed: close it by hand)" <<< "${out}")|$(cat "${ROOT}/rv-closes")|$(cat "${ROOT}/panes-closed")|$(cat "${P}/.swarm/state/rn" 2>/dev/null)"
+rm -f "${P}/.swarm/state/rn"
 # reconcile from that agent's own pane, once its story merged, retires it (<its first 27>-done, in herdr
 # and its tab record); tidy --yes then closes the pane, and its line carries the whole slug that
 # retire_agent kept in .swarm/retired.tsv.
