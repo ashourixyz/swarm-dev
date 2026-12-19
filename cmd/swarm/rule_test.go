@@ -21,10 +21,8 @@ func TestRuleEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{"SWARMDEV_HOME=" + root + "/plugin", "SWARMDEV_PROJECT=" + root, "SWARMDEV_BOARD=" + root + "/docs"}
-	// names is the table's list as the usage lines give it, read from the table, so a rule another
-	// file registers changes no row here.
-	names := strings.Join(brief.Names(), ", ")
 	missing := "swarm: " + root + "/plugin/rules.md is missing, so this brief carries none of swarm-dev's rules\n"
+	names := strings.Join(brief.Names(), ", ")
 	for _, c := range []struct {
 		name           string
 		args           []string
