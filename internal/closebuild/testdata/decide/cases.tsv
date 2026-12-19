@@ -1,0 +1,47 @@
+# rule	case	slug	drop	pane	origin	gh_exit	gh_out	gh_err	story
+f	bad-slug	Bad_Slug	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	no-file	cd-none	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	-
+f	status-done	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: done\n---\n\n# A story\n
+f	no-status	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\n---\n\n# A story\n
+f	review	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: review\n---\n\n# A story\n
+f	review-drop	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: review\n---\n\n# A story\n
+f	review-drop-closed	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"ccc1","number":2,"state":"CLOSED","url":"https://github.com/o/r/pull/2"}]	-	---\nkind: code\nstatus: review\n---\n\n# A story\n
+f	held	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: blocked\nheld_by: cd-p\n---\n\n# A story\n
+f	held-drop	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: blocked\nheld_by: cd-p\n---\n\n# A story\n
+f	blocked-drop	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: blocked\n---\n\n# A story\n
+f	kind-lead	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: lead\nstatus: ready\n---\n\n# A story\n
+f	kind-verify	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: verify\nstatus: ready\n---\n\n# A story\n
+f	kind-docs	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: docs\nstatus: ready\n---\n\n# A story\n
+f	kind-chore	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: chore\nstatus: ready\n---\n\n# A story\n
+f	kind-empty	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nstatus: ready\n---\n\n# A story\n
+f	no-builder	cd-a	0	0	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	no-builder-drop	cd-a	1	0	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	no-builder-drop-closed	cd-a	1	0	ok	0	[{"autoMergeRequest":null,"headRefOid":"ccc1","number":2,"state":"CLOSED","url":"https://github.com/o/r/pull/2"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	no-builder-drop-none	cd-a	1	0	ok	0	[]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	ready-drop-closed	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"ccc1","number":2,"state":"CLOSED","url":"https://github.com/o/r/pull/2"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	ready-none	cd-a	0	1	ok	0	[]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	ready-open-and-closed	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"ccc3","number":6,"state":"CLOSED","url":"https://github.com/o/r/pull/6"},{"autoMergeRequest":{},"headRefOid":"aaa3","number":7,"state":"OPEN","url":"https://github.com/o/r/pull/7"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	repo-missing	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: ready\nrepo: ghost\n---\n\n# A story\n
+f	origin-fail	cd-a	0	1	fail	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-fail	cd-a	0	1	ok	1	-	HTTP 502: Bad Gateway (https://api.github.com/graphql)\n	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-fail-quiet	cd-a	0	1	ok	1	-	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-warn	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"aaa1","number":1,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	warning: a gh warning\n	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-bad-json	cd-a	0	1	ok	0	not json	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-empty	cd-a	0	1	ok	0	-	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-object	cd-a	0	1	ok	0	{"state":"OPEN"}	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	gh-empty-object	cd-a	0	1	ok	0	{}	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	merged	cd-a	0	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"mmm1","number":3,"state":"MERGED","url":"https://github.com/o/r/pull/3"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	merged-review-drop	cd-a	1	1	ok	0	[{"autoMergeRequest":null,"headRefOid":"mmm1","number":3,"state":"MERGED","url":"https://github.com/o/r/pull/3"}]	-	---\nkind: code\nstatus: review\n---\n\n# A story\n
+f	auto-open	cd-a	0	1	ok	0	[{"autoMergeRequest":{"enabledAt":"2026-12-18T00:00:00Z","mergeMethod":"SQUASH"},"headRefOid":"aaa2","number":4,"state":"OPEN","url":"https://github.com/o/r/pull/4"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	auto-closed	cd-a	0	1	ok	0	[{"autoMergeRequest":{"enabledAt":"2026-12-18T00:00:00Z","mergeMethod":"SQUASH"},"headRefOid":"ccc2","number":5,"state":"CLOSED","url":"https://github.com/o/r/pull/5"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	merged-then-bad	cd-a	0	1	ok	0	[{"state":"MERGED"},5]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	bad-then-merged	cd-a	0	1	ok	0	[5,{"state":"MERGED"}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+f	no-state	cd-a	0	1	ok	0	[{"number":1}]	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+i	bad-slug	Bad_Slug	-	-	-	-	-	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+i	no-file	cd-none	-	-	-	-	-	-	-
+i	review	cd-a	-	-	-	-	-	-	---\nkind: code\nstatus: review\n---\n\n# A story\n
+i	no-status	cd-a	-	-	-	-	-	-	---\nkind: code\n---\n\n# A story\n
+i	kind-lead	cd-a	-	-	-	-	-	-	---\nkind: lead\nstatus: ready\n---\n\n# A story\n
+i	kind-empty	cd-a	-	-	-	-	-	-	---\nstatus: ready\n---\n\n# A story\n
+i	code	cd-a	-	-	-	-	-	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+i	docs	cd-a	-	-	-	-	-	-	---\nkind: docs\nstatus: ready\n---\n\n# A story\n
