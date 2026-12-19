@@ -5,9 +5,6 @@ package costsdiff
 
 import "strings"
 
-// costsKey starts a costs: line, or the key a block-list line sits under, once lower-cased.
-const costsKey = "costs:"
-
 // devNull is the side of a --- or +++ header that names no file: the old side of a new file and
 // the new side of a deleted one.
 const devNull = "/dev/null"
@@ -103,6 +100,7 @@ func carries(text string) bool {
 // isCosts reports whether key starts costs: once lower-cased. It folds ASCII letters only: awk's
 // tolower turns no other letter into one of costs:, where Unicode folding would (ſ folds to s).
 func isCosts(key string) bool {
+	const costsKey = "costs:"
 	if len(key) < len(costsKey) {
 		return false
 	}
