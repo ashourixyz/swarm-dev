@@ -3,11 +3,11 @@
 # SWARM_REPORT_SECONDS set and herdr, gh and claude stubs that answer at once or sleep, gives its reads
 # that many seconds from the report's start. A read that finishes in time keeps its output and its own
 # status; one that sleeps past the time left is cut at the report's deadline, not REPORT_SECONDS from
-# its own start, keeping what it printed; a read or section due after the deadline is skipped at once,
+# its own start (a pane read's part is then no read of it); a read or section due after the deadline is skipped at once,
 # never run, its heading saying so. The last line names each cut or skipped read once, in order, as
 # report_wrappers names it, and status leaves no skip file in TMPDIR, even when a TERM ends it.
 # Each stub that sleeps notes "<pid> <start time>" first, so the test sees when the cut ended it.
-# Inside, from bin/lib/merge.sh: report_read with no deadline, and a HUP, INT or TERM to within, which
+# Inside, from bin/lib/merge.sh: report_read keeping what a cut read printed, and with no deadline, and a HUP, INT or TERM to within, which
 # end the read under it too.
 # swarm.sh next, run from outside with slow gh and claude stubs, names its cut reads as status does,
 # and never a read that finished in time.
@@ -144,10 +144,11 @@ is "a read in time: its own status" "Agents: herdr gave no pane list, so their s
 
 # --- A read past the time left is cut at the report's deadline, not REPORT_SECONDS from its own start.
 # herdr's agent list takes 10 of the report's 24 s; a1's pane read (pane_check's) then prints "partial"
-# and sleeps past the deadline. status keeps what a pane read printed as the pane's checksum in
-# .swarm/panes/a1, a cut one too. A per-read limit would cut it REPORT_SECONDS from its start, less the
+# and sleeps past the deadline. A cut pane read reads as none, so status keeps no record of the part it
+# printed in .swarm/panes/a1. A per-read limit would cut it REPORT_SECONDS from its start, less the
 # moment its stub takes to note itself: CUT_MARGIN s covers that moment.
 REPORT_SECONDS=24 CUT_MARGIN=4
+rm -f "${SP}/.swarm/panes/a1"   # the runs before this one read a1's pane in full
 status_bg cut "${REPORT_SECONDS}" LIST_SLEEP=10 READ_SLOW=1 AFTER_SLEEP=20
 read -r rpid t1 <<< "$(noted "${NOTES}/read")"
 t2="$(gone "${rpid}")"
@@ -155,8 +156,8 @@ status_end
 is "a read that uses part of the time: its output" "Agents: 0 need a look or are working, 1 idle or done" \
   "$(head -n 1 "${ROOT}/cut.out")"
 cut_last="$(tail -n 1 "${ROOT}/cut.out")"
-is "a cut read: 142, keeping what it printed" "$(printf partial | cksum)|named" \
-  "$(cut -f1 "${SP}/.swarm/panes/a1" 2>/dev/null)|$([[ "${cut_last}" == "skipped (over ${REPORT_SECONDS} s): herdr agent read"* ]] && echo named || echo "not named")"
+is "a cut pane read: no record of the part it printed, and named" "no record|named" \
+  "$([[ -e "${SP}/.swarm/panes/a1" ]] && echo "a record" || echo "no record")|$([[ "${cut_last}" == "skipped (over ${REPORT_SECONDS} s): herdr agent read"* ]] && echo named || echo "not named")"
 holds "a cut read is never cut before the deadline" "a >= b - 0.05" "${t2}" "$(awk -v t="${STATUS_T0}" -v s="${REPORT_SECONDS}" 'BEGIN { printf "%.3f", t + s }')"
 holds "a cut read ends before REPORT_SECONDS from its own start: the deadline is the report's" \
   "a < b + ${REPORT_SECONDS} - ${CUT_MARGIN}" "${t2}" "${t1}"
@@ -176,6 +177,10 @@ Next: skipped (over ${REPORT_SECONDS} s)" "$(grep -E '^(Stacked|Waiting on you|N
 is "the skipped line names each skipped read once, in order" \
   "skipped (over ${REPORT_SECONDS} s): herdr agent read, herdr workspace list, herdr tab list, Stacked, Waiting on you, Next" "${cut_last}"
 is "the skipped line leaves no file behind" "" "$(files)"
+
+# --- report_read itself: a cut read ends 142 and keeps what it printed.
+rc=0; REPORT_END="$(perl -MTime::HiRes=time -e 'printf "%.3f", time + 2')" report_read partial perl -e '$| = 1; print "partial\n"; sleep 30' > "${ROOT}/partial" || rc=$?
+is "a cut read: 142, keeping what it printed" "142|partial" "${rc}|$(cat "${ROOT}/partial")"
 
 # --- A read with no report deadline ends the shell it runs in rather than run unbounded.
 rc=0; ( unset REPORT_END; report_read orphan true; echo "not reached" ) > "${ROOT}/orphan" 2>/dev/null || rc=$?
