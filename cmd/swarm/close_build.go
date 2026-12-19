@@ -1,9 +1,8 @@
 package main
 
 // This file holds newCloseBuilds, closeagent.Builds over the adapters and the frame, and the
-// _clear-build form (runClearBuild), clear_build for board.sh's merged_build and reconcile. Neither is
-// registered: an entry with no marker fails TestTableMatchesMarkers, so close-switch registers
-// _clear-build beside its marker and passes newCloseBuilds to the close entries.
+// _clear-build form (runClearBuild), which bash's clear_build runs for merged_build and reconcile.
+// close_entries.go registers it, and passes newCloseBuilds to the close entries.
 
 import (
 	"bytes"
@@ -34,7 +33,7 @@ const (
 	closeBuildItem       = ".md"
 	closeBuildDied       = 1 // die()'s exit
 	closeBuildHerdrBound = 10 * time.Second
-	// closeBuildNothing is clear_build's line for a repo that is not found (bin/lib/lifecycle.sh).
+	// closeBuildNothing is clear_build's line for a repo that is not found.
 	closeBuildNothing = "swarm: %s: %s; nothing cleared\n"
 )
 

@@ -133,7 +133,7 @@ fx_close_idle_herdr() {
 # A collected conductor (a close of it logged after its report) whose session Claude Code reads busy
 # while herdr says idle, and whose log shows its turn ended with only its own swarm.sh watch live:
 # between turns (between_turns), so it closes as collect's close would, its epic's tab and all, and its
-# session log is archived (its time fixed, so the gzip is the same on every run).
+# session log is archived, compared by its content (archive_plain, tests/diff_fixtures_archive.sh).
 fx_close_idle_conductor_between() {
   local p="${ROOT}/proj" log="${ROOT}/claude-config/projects/p/${CI_SID}.jsonl"
   close_idle_project conduct-e claude "${CI_SID}" idle
@@ -147,6 +147,7 @@ fx_close_idle_conductor_between() {
   echo "# e's report" > "${p}/.swarm/conduct-e.report.md"
   touch -t 202612010000 "${p}/.swarm/conduct-e.report.md"
   printf '2026-12-02T00:00:00Z\tclose\tconduct-e\tw:lead\tok\n' > "${p}/.swarm/events.tsv"
+  archive_plain
   FX_CALLS=("herdr agent list" "herdr tab close w:t1")
 }
 

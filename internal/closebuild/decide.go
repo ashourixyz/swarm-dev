@@ -73,7 +73,7 @@ type Deps struct {
 	Stderr   io.Writer
 }
 
-// FailedBuild is failed_build (bin/lib/lifecycle.sh): whether closing slug's builder ends a failed
+// FailedBuild is failed_build, once bash's: whether closing slug's builder ends a failed
 // build, and gh's list of the PRs on story/<slug>, its trailing newlines cut, for the caller to print
 // with one. drop is CLOSE_DROP.
 // It is Failed when slug is a story on the board, still ready, of a kind an agent builds (an empty
@@ -120,7 +120,7 @@ func (d Deps) FailedBuild(slug string, drop bool) (string, int) {
 	return prs, Failed
 }
 
-// ImpossibleRefused is impossible_refused (bin/lib/lifecycle.sh): why `close <name> impossible`
+// ImpossibleRefused is impossible_refused, once bash's: why `close <name> impossible`
 // cannot hand name's story on, and true; or "" and false when it can: a story on the board, still
 // ready, of a kind an agent builds. Whether its build can be cleared does not matter.
 func (d Deps) ImpossibleRefused(name string) (string, bool) {

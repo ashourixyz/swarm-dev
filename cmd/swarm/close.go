@@ -1,13 +1,10 @@
 package main
 
 // This file holds the binary's close, _close-agent and _close-cause forms (runClose, runCloseAgent and
-// runCloseCause), with closeagent's Close, Keep and Busy deps filled. None is registered: an entry with
-// no marker fails TestTableMatchesMarkers, so close-switch registers each beside its marker and passes
-// newClosePanes and newCloseBuilds for the two parameters the first two take.
+// runCloseCause), with closeagent's Close, Keep and Busy deps filled. close_entries.go registers them.
 //
-// The bash rules close_agent calls run through their arms (bin/swarm.sh), each as close_agent ran it
-// under set -e: a failure ends the close with the arm's exit code, its die already on stderr becoming
-// the die file's line. Board state is written under state_lock (frontmatter.Writer over stateLockAs).
+// The rules of a close still in bash run through their arms (bin/swarm.sh), each as under set -e: a
+// failure ends the close with the arm's exit code, its die already on stderr becoming the die file's line. Board state is written under state_lock (frontmatter.Writer over stateLockAs).
 
 import (
 	"bytes"
@@ -110,7 +107,7 @@ func runClose(c *call, panes closeOpener, builds closeagent.Builds) int {
 	return 0
 }
 
-// runCloseAgent is `_close-agent <name> [cause]`, merged_build's close_agent: Close with no --drop and
+// runCloseAgent is `_close-agent <name> [cause]`, which bash's close_agent runs for merged_build: Close with no --drop and
 // no --all, exiting as the last Shut left the pane, closepanes' ExitClosed, ExitKept or ExitRefused. A
 // die exits 1. With no name, or more than a cause after it, it exits exitUsage.
 func runCloseAgent(c *call, panes closeOpener, builds closeagent.Builds) int {
@@ -138,7 +135,7 @@ func runCloseAgent(c *call, panes closeOpener, builds closeagent.Builds) int {
 	return closepanes.ExitClosed
 }
 
-// runCloseCause is `_close-cause <word>`, main's is_close_cause: 0 for a cause close takes, else
+// runCloseCause is `_close-cause <word>`, which main runs to log a close with its cause: 0 for a cause close takes, else
 // closeNotCause. With any other number of arguments it exits exitUsage.
 func runCloseCause(c *call) int {
 	if len(c.args) != closeCauseArgs {
@@ -221,7 +218,7 @@ func closeArm(c *call, out io.Writer, name string, args ...string) error {
 	return &closeArmError{code: code, line: last}
 }
 
-// closeListed is close_agent's counted, as `_impossible-story` takes it.
+// closeListed is whether the close listed the story's PRs, as `_impossible-story` takes it.
 func closeListed(listed bool) string {
 	if listed {
 		return closeListedYes
@@ -240,7 +237,7 @@ type closeWire struct {
 
 // deps fills Close's deps: panes(all)'s Panes, each Shut kept in w.shut, builds, the frame's step-up
 // statuses, the item writer whose lock's holder file names holder ("" for the caller's command), and
-// the rules close_agent calls.
+// the rules a close calls.
 func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, holder string) (closeagent.CloseDeps, error) {
 	c := w.c
 	partway, err := c.frame.stepUpPartway()

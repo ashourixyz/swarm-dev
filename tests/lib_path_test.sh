@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # lib_path_test.sh — swarm.sh's python never imports a file named like a bin/lib module it had (panes, stall,
-# report, recurring, events_outcome) from the directory it runs from (a project root). archive_session (`_archive`),
-# which finds the log through the binary's _session-log entry now, and outcomes, whose join and recurring block
+# report, recurring, events_outcome) from the directory it runs from (a project root). close's archive (`_archive`),
+# which the binary makes now, and outcomes, whose join and recurring block
 # are the binary's now, run from a project root holding shadow modules, each of which records its import in shadowed.
-# _archive with SWARMDEV_BIN naming a missing file exits 0 and copies nothing. The other
+# _archive with SWARMDEV_BIN naming a missing file fails naming it, as every ported command does, and copies nothing. The other
 # python3 -c sites run only under herdr, so each is checked by its text: a site that imports from
 # bin/lib runs under -I (no cwd on sys.path), sets SWARM_LIB, and puts it first on sys.path before its
 # first import.
@@ -30,12 +30,12 @@ check() { # <name> <want> <got>
 }
 run() { (cd "${R}" && env -u HERDR_ENV CLAUDE_PROJECTS_DIR="${C}" bash "${SWARM}" "$@"); }
 
-# No binary: binary_run's die ends the $(...) alone, so the close it is part of goes on with nothing copied.
+# No binary: _archive runs in it, so the command dies with binary_find's line and copies nothing. A close or a
+# handover goes on past a failing _archive all the same (archive_session; conductor_close_test.sh).
 # load_only_bin's stand-in answers load_settings, which every call runs first, then is gone for the rest of the call.
 load_only_bin "${dir}/no-such-binary"
 code=0; out="$(SWARMDEV_BIN="${dir}/no-such-binary" run _archive story-a 2>&1)" || code=$?
-check "_archive with no binary exits 0" 0 "${code}"
-check "_archive with no binary prints nothing" "" "${out}"
+check "_archive with no binary fails, naming it" "1|swarm: binary: SWARMDEV_BIN names '${dir}/no-such-binary', which is not a file" "${code}|${out}"
 check "_archive with no binary copies nothing" 0 "$(find "${R}/.swarm" -name '*.jsonl.gz' | wc -l | tr -d ' ')"
 run _archive story-a
 check "_archive copies the session through the binary" 1 "$(find "${R}/.swarm/sessions" -name '*-s1.jsonl.gz' 2>/dev/null | wc -l | tr -d ' ')"

@@ -1,5 +1,5 @@
-// This file holds close_panes, close_epic, cut_live, own_pane, close_pane and shut_agent
-// (bin/lib/lifecycle.sh): which of an agent's panes and tabs a close takes, and what it says.
+// This file holds close_panes, close_epic, cut_live, own_pane, close_pane and shut_agent, once bash's:
+// which of an agent's panes and tabs a close takes, and what it says.
 
 package closepanes
 

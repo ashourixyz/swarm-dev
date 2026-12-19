@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # record.sh — rewrites expected.tsv, kinds and namemax from bin/lib/lifecycle.sh's failed_build and
-# impossible_refused, the bash that decide.go replaces. Run it from anywhere, with no argument:
-# `/bin/bash internal/closebuild/testdata/decide/record.sh`.
+# impossible_refused, the bash that decide.go replaced. Run it from anywhere, with no argument, in a
+# checkout whose lifecycle.sh still has both, from before swarm.sh close ran in the binary (such as
+# e1bdad44): `/bin/bash internal/closebuild/testdata/decide/record.sh`.
 #
 # It cuts the two functions out of lifecycle.sh, with what they run in the shell (agent_kind,
 # agent_name, json, BUILD_MERGING, AGENT_KINDS, AGENT_NAME_MAX), and runs each row of cases.tsv in a

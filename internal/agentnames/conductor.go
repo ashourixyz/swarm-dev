@@ -1,4 +1,4 @@
-// This file holds tab_conductor (bin/lib/lifecycle.sh) as name_clash needs it: the full name of the
+// This file holds tab_conductor, as a close and name_clash need it: the full name of the
 // conductor whose tab record line holds the word conductor in place of its name.
 
 package agentnames

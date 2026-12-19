@@ -112,12 +112,12 @@ The stall rule skips those lines, because none is a sign of life.
   They are read from the name the pane's tab record held, which is never cut, so a name of 32 characters or more keeps its slug.
   A retired `<name>-done` reads the name it had before.
   When `swarm.sh` retires an agent, it keeps that name in `.swarm/retired.tsv`, one line per retirement: the pane, the new name and the old one.
-  `close_pane` writes one line for a pane it closes by itself, and `close_tab` writes one for each pane in the tab record of a tab it closes.
+  A close writes one line for a pane it closes by itself, and one for each pane in the tab record of a tab it closes.
   That covers `close`, by an agent's name or by a tab's label (a conductor's epic tab, tabs that share a label), the same closes inside `merge`, `reconcile` and `step-up`, and the pane of a review agent's start that went wrong.
   A tab record's `conductor` line is logged under its conductor's name.
   `tidy --yes` writes one line for each pane it closes.
   A pane herdr could not close gets no line.
-  When herdr answers a pane close with `pane_not_found`, the pane is already gone: `close_pane` drops it from its tab record, logs it as it logs a pane it closed, and says it was gone.
+  When herdr answers a pane close with `pane_not_found`, the pane is already gone: the close drops it from its tab record, logs it as it logs a pane it closed, and says it was gone.
   Nor does a pane in a closed tab that no tab record holds, or a pane closed after a failed `restart` or a failed start of any agent but a review agent.
   The stall rule does not count a `pane-closed` line as a sign of life.
   `unblock --startable`, `hold` and a conductor's check for work left skip it when they read a story's last line for a reopen.
