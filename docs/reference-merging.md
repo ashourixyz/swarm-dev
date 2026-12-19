@@ -443,7 +443,7 @@ rebuild the branch as one commit on the base.
 A story PR deletes its own story file, so on a story PR no line of that file counts when the PR's head deletes it.
 A line the base added to the file after the branch was cut, such as a board PR setting a field, goes with the file and is no drop.
 Counting such a line held 3 of the 8 v0.31.2 story PRs ([#1003](https://github.com/redscaresu/swarm-dev/pull/1003), [#1006](https://github.com/redscaresu/swarm-dev/pull/1006) and [#1008](https://github.com/redscaresu/swarm-dev/pull/1008)), and each was cleared by a commit that put the file back.
-The story's own file still counts when the head keeps it, and so does every other story's file.
+The story's own file still counts when the head keeps it, and so does every other story's file that no commit of the PR's own deleted.
 A `--board` PR, or one an epic lists, counts every file.
 A line the PR's own merge drops while the base still has it still
 prints. A line the PR's head still holds does not count, so a commit that puts a dropped line back
@@ -498,7 +498,7 @@ So does a line that only a merge changed, which no commit of the PR's own touche
 The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
 A line that a commit of the PR's own removed does not count either, for the copies that commit removed.
 The commit must be an ordinary one, not a merge, and its parent must hold at least as many copies of the line as the base side of the merge that dropped it.
-So a copy the base added that the PR's side never held still prints.
+So a copy the base added that the PR's side never held still prints, unless it sits inside code the PR's own commit deleted (below).
 That covers a stacked build whose own commit deleted or rewrote its parent's lines before the parent's squash reached the base, and whose merge of the base kept that change, as on [#1083](https://github.com/ashourixyz/swarm-dev/pull/1083).
 It also covers a builder who puts a dropped line back and then removes it in a commit of its own, as on [#1649](https://github.com/ashourixyz/swarm-dev/pull/1649).
 So a change to a base line that a merge's resolution made can be made again in an ordinary commit, where the PR's own diff shows it.
@@ -511,6 +511,17 @@ The file is read only under the head's name for it, or the merge's where the hea
 So a removal from a file the PR renamed is not seen, and another file at that name, before or after, never stands for it.
 A merge counts as a merge by its own parents, so a merge's resolution never passes as the PR's own removal.
 A line that only a merge's resolution rewrote still prints, since the base's own change to it may be lost.
+A base line inside code that an ordinary commit of the PR's own deleted does not count either, when the merge kept that deletion.
+Two cases count: the commit deleted the whole file, or it deleted the base's change and everything around it.
+In the second case the commit must have deleted the 3 lines each way around the base's change, as well as any line the change replaced.
+Fewer than 6 deleted lines in a row count as an edit of those lines and not as deleted code, unless they are the whole file.
+A line the base added beside the deleted code, such as a new function after the file's last one, still prints.
+A line of the deleted code itself clears too, as when a parent's squash brings to the base a file that a stacked build's own commit had deleted.
+Every later commit of the PR must still lack the deleted lines, the merge and the head included.
+So a deletion that a later commit undid clears nothing, even once the code is taken out again, and neither does one that only a merge made.
+Code that the PR's diff adds elsewhere, in any file and at any indent, was moved or rewritten and not deleted, so a line the base added to it still prints.
+It counts as moved when the PR's diff adds at least half of the lines of three words or more around the base's change, or at least half of all those lines where none is that long.
+Before this, the check held [#2363](https://github.com/ashourixyz/swarm-dev/pull/2363) on 305 lines of code its own commit had deleted, and the builder cleared them with a commit that put them back and another that deleted them again.
 When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
@@ -1736,7 +1747,7 @@ That holds only when the board is in the project's repo and gh names that repo `
 It works in the clone of `<owner/repo>` (the project, or `<repos_dir>/<name>`), whose origin must be that repo.
 An `<owner/repo>` that is not origin's still passes when `gh api repos/<owner/repo>` names origin's repo, as GitHub does for a moved repo's former owner (one read within 60 seconds, `BASE_MOVED_WAIT`); a read that fails, or names another repo, stops it as before.
 It checks that gh lists `<head>` among the PR's commits, fetches `refs/pull/<n>/head` and `<base>` into refs of its own, and checks that the fetched commit is `<head>`.
-Then it scans each merge on `<head>`'s first-parent chain since the fetched `<base>`, with `git show --remerge-diff`, for a line the base side had that the merge dropped and the PR's own commits had not removed.
+Then it scans each merge on `<head>`'s first-parent chain since the fetched `<base>`, with `git show --remerge-diff`, for a line the base side had that the merge dropped, and that the PR's own commits had neither removed nor deleted the code around.
 A line counts only while the base still has it, both at the fetched `<base>` and at the PR's merge base with it.
 It also counts only while `<head>` has not put it back: `<head>`'s file must hold at least the copies the merge kept plus the ones it dropped, and at least as many as the base's file has at the PR's merge base with it, less any the PR's own commits had removed before the merge. The line prints once for each copy `<head>` is short.
 A line the head extends does not count either: a line that `<head>` added, beyond the base's own copies, holds all of its words in the same order, and they are more than half of that line's words, so a line only re-indented counts as extended too. Each such line stands in for one dropped line, and a dropped line of fewer than three words always counts.
