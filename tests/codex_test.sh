@@ -331,13 +331,24 @@ for bad in o/r#12 https://github.com/o/r/pull/12x "https://github.com/o/r/pull/1
 done
 SWARM_PR=bad review
 check "review drops a caller's SWARM_PR" "0|[exec][review]${SAFE}[--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
-# The binary lists the declines. With none to run, its die ends only the list's $(...): codex still
-# reviews, with the plain prompt, and the output names the missing binary. load_only_bin's stand-in
-# answers load_settings, which every call runs first, then is gone by the time the list is read.
+# The binary lists the declines. A _declines that fails ends only the list's $(...): codex still
+# reviews, with the plain prompt, and the output has the entry's line. The stand-in fails _declines
+# alone and hands every other entry to make test's binary.
+# shellcheck disable=SC2016 # the $1 and $@ are the stand-in script's own
+printf '#!/bin/sh\n[ "$1" = _declines ] && { echo "declines-failed" >&2; exit 1; }\nexec "%s" "$@"\n' \
+  "${SWARMDEV_BIN}" > "${ROOT}/declines-fails"
+chmod +x "${ROOT}/declines-fails"
+SWARMDEV_BIN="${ROOT}/declines-fails" STORY=s1 PR="${U}" review
+check "with a failing _declines, codex gets the prompt with no declined list, and the output has its line" "0|same|yes" \
+  "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(has "declines-failed" "${out}")"
+# The story's items and the security pass are read by the binary too, so with no binary at all the
+# prompt cannot be built: codex-review fails, codex never runs, and the output names the missing
+# binary. load_only_bin's stand-in answers load_settings, which every call runs first, then is gone.
 load_only_bin "${ROOT}/no-such-swarm"
+rm -f "${BIN}/args"
 SWARMDEV_BIN="${ROOT}/no-such-swarm" STORY=s1 PR="${U}" review
-check "with no binary, codex gets the prompt with no declined list, and the output has the binary's line" "0|same|yes" \
-  "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(
+check "with no binary, codex-review fails, codex never runs, and the output has the binary's line" "fails|no|yes" \
+  "$([[ ${rc} -ne 0 ]] && echo fails || echo "exit 0")|$([[ -e "${BIN}/args" ]] && echo yes || echo no)|$(
     has "swarm: binary: SWARMDEV_BIN names '${ROOT}/no-such-swarm', which is not a file" "${out}")"
 left "SWARM_PR's declines case"
 
