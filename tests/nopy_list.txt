@@ -219,3 +219,4 @@ tell_queue_body python3 sed curl
 story_items_body python3 awk sed perl
 security_story_body python3 awk sed perl grep
 brief_body python3 awk sed
+role_body python3 awk sed
