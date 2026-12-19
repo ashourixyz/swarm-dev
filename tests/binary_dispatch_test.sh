@@ -445,6 +445,15 @@ sw "${T}" SWARMDEV_PROJECT_BRIEF=stale SWARMDEV_STARTS_PER_REVIEW=stale SWARMDEV
 check "story fields: with a brief file, each reaches the binary as bash holds it, never a caller's" \
   "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
 rm -f "${BRIEF}"
+# The cap round check: finding_rule's round cap is the frame's CAP_ROUND, never a number of the binary's
+# own. A test arm _frame-cap sets CAP_ROUND to 3 and runs finding_rule, which prints round 3.
+ARM='    _frame-cap) CAP_ROUND=3; finding_rule ;;' \
+  perl -0pi -e 's/^(    _conductor\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+check "the copy's dispatch has the _frame-cap test arm" 1 "$(grep -c '^    _frame-cap) ' "${T}/bin/swarm.sh" || true)"
+sw "${T}" SWARMDEV_CAP_ROUND=stale -- _frame-cap
+check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to 3" \
+  "0|it back (from review round 3) or demote_kinds did (a kind it lists, before that round)." \
+  "${rc}|$(grep -F 'it back (from review round' <<< "${out}" || true)"
 
 # The close fields: close_when_idle's waits and dir, and step-up's two exit statuses, as bash holds them
 # (bin/lib/lifecycle.sh); SWARM_CLOSE_IDLE_SECONDS and SWARM_CLOSE_IDLE_POLL change the first and the third.
