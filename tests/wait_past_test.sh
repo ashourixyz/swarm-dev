@@ -38,7 +38,7 @@ cat >> "${STUB_BIN}/herdr" <<'EOF'
 echo "$*" >> "$H/herdr.log"
 case "$1 $2" in
   "agent list") st=working; [ -e "$H/idle" ] && st=idle
-                printf '{"result":{"agents":[{"name":"s1","agent_status":"%s","pane_id":"w:1"},{"name":"s2","agent_status":"%s","pane_id":"w:2"}]}}\n' "$st" "$st" ;;
+                printf '{"result":{"agents":[{"name":"s1","agent_status":"%s","pane_id":"w:1"},{"name":"s2","agent_status":"%s","pane_id":"w:2"},{"name":"conduct-x","agent_status":"%s","pane_id":"w:3"}]}}\n' "$st" "$st" "$st" ;;
   "agent wait") n=$(($(cat "$H/waits" 2>/dev/null || echo 0) + 1)); echo "$n" > "$H/waits"
                 [ ! -x "$H/onwait-$n" ] || "$H/onwait-$n"
                 [ -e "$H/idle" ] && { echo '{"result":{"agent":{"agent_status":"idle"}}}'; exit 0; }
@@ -61,23 +61,24 @@ chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh"
 
 # A repo svc, stories s1 (a Claude builder) and s2 (no recorded session: herdr answers for it), each
 # with a worktree on story/<slug> at OLD, which the PR's head names; s3 has a story but no worktree.
+# conduct-x is s2's like, under a conductor's kind of name.
 "${GIT[@]}" init -q --bare "${ROOT}/svc.git"
 "${GIT[@]}" clone -q "${ROOT}/svc.git" "${ROOT}/svc" 2>/dev/null
 "${GIT[@]}" -C "${ROOT}/svc" commit -q --allow-empty -m init && "${GIT[@]}" -C "${ROOT}/svc" push -q origin main
 OLD="$(git -C "${ROOT}/svc" rev-parse HEAD)"
 p="${ROOT}/proj"; b="${p}/docs"
 mkdir -p "${p}/.claude/swarm" "${b}/stories" "${p}/.swarm/state"; : > "${p}/.claude/swarm/config"
-for s in s1 s2 s3; do
+for s in s1 s2 s3 conduct-x; do
   printf '%s\n' --- "status: review" "kind: code" "repo: svc" "touches: [bin/${s}.sh:fn]" --- "" "# ${s}" > "${b}/stories/${s}.md"
 done
-for s in s1 s2; do "${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b "story/${s}" "${ROOT}/svc-wt/${s}" origin/main; done
-printf 'w:1 s1\nw:2 s2\n' > "${p}/.swarm/state/wait-past"   # this project's panes
+for s in s1 s2 conduct-x; do "${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b "story/${s}" "${ROOT}/svc-wt/${s}" origin/main; done
+printf 'w:1 s1\nw:2 s2\nw:3 conduct-x\n' > "${p}/.swarm/state/wait-past"   # this project's panes
 printf '2026-11-01\tcode\ts1\tclaude\topus\thigh\tsess-s1\n2026-11-01\tcode\ts2\tclaude\topus\thigh\t-\n' > "${p}/.swarm/agents.tsv"
 
-# fresh — the PR and both worktrees at OLD and clean, the s1 session busy, herdr working, and no logs or hooks.
+# fresh — the PR and each worktree at OLD and clean, the s1 session busy, herdr working, and no logs or hooks.
 fresh() {
   local s
-  for s in s1 s2; do "${GIT[@]}" -C "${ROOT}/svc-wt/${s}" reset -q --hard "${OLD}"; rm -f "${ROOT}/svc-wt/${s}/dirty"; done
+  for s in s1 s2 conduct-x; do "${GIT[@]}" -C "${ROOT}/svc-wt/${s}" reset -q --hard "${OLD}"; rm -f "${ROOT}/svc-wt/${s}/dirty"; done
   echo "${OLD}" > "${ROOT}/head"
   echo '[{"sessionId":"sess-s1","status":"busy"}]' > "${ROOT}/claude.json"
   rm -f "${ROOT}/idle" "${ROOT}/ghhang" "${ROOT}/ghdirty" "${ROOT}/waits" "${ROOT}"/onwait-* "${ROOT}/herdr.log" "${ROOT}/gh.log"
@@ -179,12 +180,26 @@ refused() { # <name> <reason the line gives> <wait args...>
 }
 refused "a short sha" "is a full 40-character commit sha" --stall --past "${OLD:0:12}" s1 450
 refused "a conductor" "not the conductor conduct-e" --past "${OLD}" conduct-e 450
+printf '2026-11-01\tcode\tconduct-x\tclaude\topus\thigh\t-\n2026-11-02\tconduct\tconduct-x\tclaude\topus\thigh\t-\n' >> "${p}/.swarm/agents.tsv"
+refused "a conductor whose name is a story's slug too" "waits on a builder, not the conductor conduct-x" --stall --past "${OLD}" conduct-x 450
 refused "a review agent" "not the review agent review-s1" --past "${OLD}" review-s1 450
 refused "a name with no story file" "no story file" --past "${OLD}" nosuch 450
 refused "a story with no worktree" "s3 has no worktree" --past "${OLD}" s3 450
 refused "--past with --lead" "it takes no --lead" --past "${OLD}" --lead 450
 refused "--lead with --past after it" "it takes no --lead" --lead --past "${OLD}" 450
 refused "--past with --until-report" "it takes no --until-report" --until-report --past "${OLD}" conduct-e
+
+# A builder whose story's slug starts with conduct-: by the role on its newest agents.tsv line it is no
+# conductor, so --past waits on it as on s2, and --until-report refuses it.
+printf '2026-11-03\tcode\tconduct-x\tclaude\topus\thigh\t-\n' >> "${p}/.swarm/agents.tsv"
+fresh; hook 1 "$(hook_push conduct-x)"
+got="$(waitrc --stall --past "${OLD}" conduct-x 2250)"
+check "a builder whose slug starts with conduct-: a push ends wait --stall --past with pushed <new sha>" \
+  "pushed $(cat "${ROOT}/head")|exit 0|1|" "${got}|$(count '^agent wait' "${ROOT}/herdr.log")|$(cat "${ROOT}/wait.err")"
+# Idle with a report written, so that a wait that took it for a conductor would end, not hang.
+fresh; touch "${ROOT}/idle"; : > "${p}/.swarm/conduct-x.report.md"; got="$(waitrc --until-report conduct-x)"
+check "a builder whose slug starts with conduct-: --until-report refuses it, with no herdr call" \
+  "|exit 1|swarm: wait --until-report waits only on a conductor (conduct-<epic>), not conduct-x|0" "${got}|$(cat "${ROOT}/wait.err")|$(count . "${ROOT}/herdr.log")"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

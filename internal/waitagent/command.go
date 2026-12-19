@@ -24,10 +24,6 @@ var ErrCommandOutsideHerdr = errors.New("wait: HERDR_ENV is not 1")
 // commandUsage is the missing-name refusal's form.
 const commandUsage = "wait [--stall] [--idle] [--past <sha>] <name> [timeout-ms] | --until-report <name>"
 
-// commandDone is a retired conductor's name ending (conduct-<epic>-done<n>), which no wait takes as a
-// conductor.
-var commandDone = regexp.MustCompile(`-done[0-9]*$`)
-
 // commandReview is a review agent's slug, review-<slug>, with the story's slug as its group.
 var commandReview = regexp.MustCompile(`^review-([a-z0-9-]+)$`)
 
@@ -54,10 +50,10 @@ type CommandOutcome struct {
 // is refused (ErrCommandOutsideHerdr) before any agent is looked up; then --until-report as the first
 // argument, then --stall, --idle and --past <sha> in any order, then the name, cut to an agent name,
 // and its timeout. --past runs past_target. --until-report waits on a live conductor with no
-// deadline; a live conductor (conduct-*, not -done<n>) is waited on with its report; a review agent,
-// by its recorded role, with .swarm/reviews/<slug>.md from the full slug given, and an idle one
-// whose file never came fails; any other agent through wait_agent, with --idle mapping a 0 on
-// anything but idle or done to CommandNotIdle.
+// deadline; a live conductor (pastConductor) is waited on with its report; a review agent, by its
+// recorded role, with .swarm/reviews/<slug>.md from the full slug given, and an idle one whose file
+// never came fails; any other agent through wait_agent, with --idle mapping a 0 on anything but idle
+// or done to CommandNotIdle.
 func Command(args []string, herdrEnv string, d CommandDeps) (CommandOutcome, error) {
 	if err := commandPastOther(args); err != nil {
 		return CommandOutcome{}, err
@@ -75,7 +71,7 @@ func Command(args []string, herdrEnv string, d CommandDeps) (CommandOutcome, err
 			return CommandOutcome{}, err
 		}
 	}
-	live := strings.HasPrefix(n, "conduct-") && !commandDone.MatchString(n)
+	live := pastConductor(n, d.Role)
 	if f.until {
 		if !live {
 			return CommandOutcome{}, fmt.Errorf("wait --until-report waits only on a conductor (conduct-<epic>), not %s", n)
