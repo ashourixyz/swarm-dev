@@ -14,8 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-live="" first=""
-trap '[[ -z "${first}" ]] || kill "${first}" 2>/dev/null || true; [[ -z "${live}" ]] || kill "${live}" 2>/dev/null || true; stop_test_group; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
+live=""
+trap '[[ -z "${live}" ]] || kill "${live}" 2>/dev/null || true; stop_groups "${ROOT}/groups"; stop_test_group; stop_named "${ROOT}"; chmod -R u+rwx "${ROOT}" 2>/dev/null; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=merge_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/merge_fixture.sh"
@@ -72,9 +72,9 @@ unhold
 
 # --- A second merge of the PR while the first still waits on it: refuses at once, naming the first.
 fresh; hold; rm -f "${ROOT}/pr-state"
-(cd "${P}" && exec env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT "${WPATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 \
+(cd "${P}" && in_new_group env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT "${WPATH}" SWARM_MERGE_POLL=0 SWARM_MERGE_READ_WAIT=0 \
   SWARM_MERGE_CI_GRACE=0 SWARM_MERGE_CI_SECONDS=5 SWARM_MERGE_LOCK_WAIT=60 bash "${SWARM}" merge --head "${H1}" "${URL}") > "${ROOT}/first.out" 2>&1 &
-first=$!
+first=$!; group_record "${first}" "${ROOT}/groups"
 for _ in $(seq 100); do [[ ! -s "${CLAIM}" ]] || break; sleep 0.1; done
 check "the first merge claims the PR" test -s "${CLAIM}"
 timed "${URL}"
@@ -82,7 +82,10 @@ refused "a second merge of the same PR" "merge: another swarm.sh merge already w
 check "a second merge: says the first says how the merge ends" said "this run did nothing, and that one says how the merge ends"
 check "a second merge: the first's claim is left as it was" test "$(cut -d' ' -f1 "${CLAIM}" 2>/dev/null)" = "${first}"
 quick "a second merge"
-kill "${first}" 2>/dev/null || true; wait "${first}" 2>/dev/null || true; first=""
+# A gh read the merge had in flight can outlive its TERM and write into ${FX} while the next fresh removes it, so
+# wait for all it started: the rest of its group, then a gh stub in a group of within's making.
+kill "${first}" 2>/dev/null || true; wait "${first}" 2>/dev/null || true
+stop_group "${first}" "${ROOT}/groups"; stop_named "${ROOT}"
 unhold
 
 # --- After a base merge's wait for the new head's CI, a whole wait past its limit refuses before the merge.

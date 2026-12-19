@@ -32,8 +32,10 @@ P="${ROOT}/proj"
 mkdir -p "${P}/.claude/swarm" "${P}/.swarm/state" "${ROOT}/bin"; : > "${P}/.claude/swarm/config"
 echo "w:1 a" > "${P}/.swarm/state/wait-a"
 printf '#!/bin/sh\necho "[]"\n' > "${ROOT}/bin/gh"
-# herdr logs each call. Its agent wait first leaves ${UNDER_WAY}, then hangs on a sleep whose
-# argument carries this run's pid, so the pgrep below never sees another copy of this test.
+# herdr logs each call. Its agent wait waits for its parent, within's perl, to sleep, leaves ${UNDER_WAY}, then
+# hangs on a sleep whose argument carries this run's pid, so the pgrep below never sees another copy of this test.
+# The perl forks herdr before it sets its signal handlers, and sleeps only in the waitpid after them: a signal sent
+# to the group before that ends the perl by default, and leaves herdr, in a group of its own, running.
 UNDER_WAY="${ROOT}/under-way"
 cat > "${ROOT}/bin/herdr" <<EOF
 #!/bin/sh
@@ -42,6 +44,8 @@ case "\$1 \$2" in
   "agent list") echo '{"result":{"agents":[{"name":"a","agent_status":"working","pane_id":"w:1"}]}}' ;;
   "pane list")  echo '{"result":{"panes":[{"pane_id":"w:1"}]}}' ;;
   "agent wait") [ "\$HERDR_ENV" = 1 ] || { echo '{"result":{"agent":{"agent_status":"idle"}}}'; exit 0; }
+                i=0
+                while [ \$i -lt 200 ]; do case "\$(ps -o stat= -p \$PPID)" in [SI]*) break ;; esac; i=\$((i + 1)); sleep 0.1; done
                 : > "${UNDER_WAY}"; exec sleep 39.$$ ;;
 esac
 EOF
@@ -58,7 +62,7 @@ ended() { local s; s="$(ps -o stat= -p "$1" 2>/dev/null || true)"; [[ -z "${s}" 
 # signal_wait <SIG> <pid|group> — start `wait a` as the leader of a process group of its own, with INT
 # and QUIT at their defaults (a script's background job starts with both ignored, and bash cannot trap
 # a signal ignored at its start), send <SIG> to its pid or to its group once herdr's wait hangs, and
-# print "<exit> <seconds> <hang left after 3 s: yes|no>".
+# print "<exit> <seconds> <hang left after 10 s: yes|no>".
 signal_wait() {
   local pid code=0 t0 to
   rm -f "${UNDER_WAY}"
@@ -74,8 +78,8 @@ signal_wait() {
   # A wait the signal did not end is KILLed past AT_ONCE, so a broken trap fails here (137) and never hangs the test.
   until_ok $((AT_ONCE + 5)) ended "${pid}" || stop_group "${pid}" "${ROOT}/groups" || true
   { wait "${pid}"; } 2>/dev/null || code=$?
-  # 3 s, far under the 39 s the hang lasts: a sleep the signal left running is still there.
-  until_ok 3 gone || true
+  # 10 s, far under the 39 s the hang lasts: a sleep the signal left running is still there.
+  until_ok 10 gone || true
   echo "${code} $((SECONDS - t0)) $(left && echo yes || echo no)"
   stop_group "${pid}" "${ROOT}/groups" || true
   # A hang left running leads a group of within's making, outside the run's: end it by its pid.

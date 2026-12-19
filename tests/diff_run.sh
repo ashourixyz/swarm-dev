@@ -170,6 +170,8 @@
 # in a check's argv (past a --herdr-wait <secs>), <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
 # line `<epoch>.<digits>` <epoch>.<token>, as is that token after `_note-wake <name> <inbox> ` in a later
 # wake's argv (past a --herdr-wait <secs>).
+# wait --lead's stuck record (.swarm/lead/stuck): in an agent's key, `<status>:<epoch>`, 10 digits no earlier than
+# the start of the run's build become <epoch>. One the fixture wrote as a fixed, earlier time stays, so it is compared.
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
@@ -415,9 +417,9 @@ written() {
 # normalize <tree> <tree as given> <run dir> <version> [file] — stdin with the replacements and masks
 # above; with [file], stdin is that file's content, and its own masks apply.
 # A calls:<name> stream in place of [file] gets a call's masks. The UUID mask's state is the file
-# run_one's UUIDS names (none, and no mask, when it is unset).
+# run_one's UUIDS names (none, and no mask, when it is unset), and the stuck record's mask starts at its SINCE.
 normalize() {
-  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" perl -pe '
+  DR_T="$1" DR_TL="$2" DR_R="$3/root" DR_D="$3" DR_V="$4" DR_F="${5-}" DR_U="${UUIDS-}" DR_S="${SINCE-}" perl -pe '
     BEGIN { @r = sort { length($b->[0]) <=> length($a->[0]) } grep { length $_->[0] }
               ([$ENV{DR_T}, "<tree>"], [$ENV{DR_TL}, "<tree>"], [$ENV{DR_R}, "<root>"], [$ENV{DR_D}, "<run>"]); $f = $ENV{DR_F};
             # The UUIDs of the run: those its fixture wrote (DR_U.fixed), and those seen so far, in order (DR_U).
@@ -445,6 +447,7 @@ normalize() {
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)(?:\.(?:sending|claimed)\.[^/]+)?$} && $. == 1) { s/^(\S+ \S+ \S+ )\d{19}$/$1<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)\.sent$}) { s/^\d{19}$/<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.later$}) { s/^\d{10} \d+\.\d+ \d+$/<epoch> <token> <pid>/; s/^\d{10} \d+\.\d+ -$/<epoch> <token> -/ }
+    if ($f =~ m{/\.swarm/lead/stuck$} && length $ENV{DR_S}) { s/\t[a-z-]+:\K(\d{10})(?=\t|$)/$1 >= $ENV{DR_S} ? "<epoch>" : $1/e }
     if ($f =~ m{/\.swarm/inbox/[^/]+\.woke$}) { s/^\d{10}$/<epoch>/ }
     if ($f =~ m{/\.swarm/inbox/[^/]+\.later$}) { s/^\d{10}\.\d+$/<epoch>.<token>/ }
     if ($f =~ m{/\.swarm/run-times\.tsv$}) {
@@ -879,11 +882,12 @@ holders() {
 # outlived the bound, watch_group killed the group or a call could not be placed.
 # A named call it did not make returns 3 too.
 run_one() {
-  local fx="$1" side="$2" n="$3" tag="$2" UUIDS tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS
+  local fx="$1" side="$2" n="$3" tag="$2" UUIDS SINCE tree tree_l dir root meta pid kind why rc=0 red="" left="" i s v g base_path missing="" envs=() FX_CMD FX_ENV FX_STDIN FX_CWD FX_GH FX_HERDR FX_CALLS FX_STEPS
   if [[ "${side}" == a ]]; then tree="${TREE_A}" tree_l="${TREE_A_L}"; else tree="${TREE_B}" tree_l="${TREE_B_L}"; fi
   [[ "${n}" -eq 1 ]] || tag="${side} run ${n}"
   dir="${WORK}/${fx}.${side}.${n}"; root="${dir}/root"; meta="${dir}/meta"
   mkdir -p "${root}" "${meta}/shims" "${meta}/gh-config" "${dir}/out"
+  SINCE="$(date +%s)"
   ( set -e; build "${fx}" "${root}" "${tree}" "${meta}/vars" ) > "${meta}/build.log" 2>&1 &
   echo "$!" > "${meta}/build.pid"
   wait "$!" || rc=$?
