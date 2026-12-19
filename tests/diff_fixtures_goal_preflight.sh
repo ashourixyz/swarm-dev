@@ -13,7 +13,7 @@
 
 # The body: goal_preflight for story s, whose Done when has an item, in project ROOT/proj with its board
 # outside git's reach (BOARD_IN_REPO=0), so the goal names the board's own path. Its stdout is the
-# condition, whole, on one line (FX_EXPECT).
+# condition, whole, on one line (FX_EXPECT, with the fixture root as diff_run.sh masks it, <root>).
 fx_goal_preflight_body() {
   local p bin reply
   reply="When CI is green, reply with the PR URL, what changed in three lines, and the codex findings and the mutation, then stay open: the conductor may send review findings to fix on the same PR."
@@ -25,7 +25,7 @@ fx_goal_preflight_body() {
   start_claude_stub "${ROOT}/bin"
   FX_CWD="${p}"
   FX_ENV=("PATH=${ROOT}/bin:${PATH}")
-  FX_EXPECT="Every item under **Done when:** and **From review**, if any, in ${p}/docs/stories/s.md (your brief's story, already in this session) holds and is shown in this session. ${reply} If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after 3 more turns."
+  FX_EXPECT="Every item under **Done when:** and **From review**, if any, in <root>/proj/docs/stories/s.md (your brief's story, already in this session) holds and is shown in this session. ${reply} If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after 3 more turns."
   FX_CALLS=("herdr agent list")
   bin="$(moved_bin)"
   if [[ -f "${TREE}/bin/ported/_goal-preflight" ]]; then
