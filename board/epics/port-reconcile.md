@@ -31,6 +31,29 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-19):** the stories were re-read against main at 19ba193f (reread-port-reconcile). 0 kept, 0 dropped, 29 re-scoped. The plan was written at b617c67a. Every bin/lib line it cited has moved, and each story ports or tests bash that main still runs, so none is dropped. What changed since the plan, each now in its story:
+- fix-main: the repo: line on a board outside its repo, and the move of an open story into a newer red's (fix_open, fix_movable, fix_carry): mainfix-go, red-log-go, mainfix-fixtures, mainfix-switch. drop_story now calls fix_unstarted, which stays as a shim (mainfix-switch).
+- the red-base freeze (red_base) is a new caller of the red readers: red-log-go, fix-reads-switch.
+- review: the thread gate, the held-review record and review_state's die: review-mark-go, review-fixtures, review-switch.
+- reconcile: a closed PR combined into another (`_combined-into`): reconcile-board-go, reconcile-switch, reconcile-fixtures.
+- story_note's epic depends_on and its failed-read line: story-note-go. merge_landed is a second caller of reconcile and story_note: merge-calls-swap, merge-after-fixtures, story-note-switch.
+- tell is Go: conductor-note-port calls it in process.
+- next and lead_bases are Go and reach the red readers and clear_red_main through bash: fix-reads-switch, merge-calls-swap.
+- locks: state_lock is internal/dirlock, so a test holds a lock with a holder file: merge-after-fixtures, reconcile-fixtures, reconcile-switch, mainfix-switch, reconcile-read-bounds.
+- `_fetch-branch` is Go and a read-only command is a file of its own: reconcile-arms, mainfix-switch.
+- port-next's rules are on main, so the stories that took them as funcs name where they are.
+- tests/ files and bin/readonly/ markers that a port story changes and its touches missed: fix-reads-switch, merge-calls-swap, reconcile-arms, reconcile-switch, review-switch.
+
+The gate's fixes: mainfix-go keeps issue 2036's repo: line and its Done when line. review-mark-go gains a line for review's note on a costs: money story, and reconcile-reads-go one for the rate-limited read; both stay port: true with Go tests. reconcile-read-bounds stays, as a loop exception. No depends_on line changed.
+
+Carve-out: no story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:. merge-calls-swap changes merge_pr and merge_landed (bin/lib/merge.sh), so it stays the story this epic lists under Your part.
+
+Re-checks in this gate's scope. The lead reads each story against main once its upstream merges:
+- merge-calls-swap, on close-idle-switch.
+- reconcile-arms, reconcile-switch and review-switch, on close-switch. close-arms, which all three also name, has merged (#2444) and was read.
+- review-fixtures, on review-gaps-outside.
+- review-heads-go and review-mark-go, on review-rounds-go. This gate cannot wait for it: port-review-agent waits, through port-story, port-board-writers and port-board-pr, on reconcile-arms.
+
 **Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
 - how the 300-line cap counts. This plan's estimate_lines counts the lines a story adds; the bash a switch deletes is said in its scope (reconcile-switch about 470, review-switch about 265, mainfix-switch about 230, merge-calls-swap about 250), as sibling plans count it (close-switch: 260, deleting about 35 functions, board/stories/close-switch.md:9). The four skeptics and codex counted deletions. If the cap counts them, reconcile-switch cannot fit in 3 deep: the reads and the loop share the shell globals PR_STATES and BRANCH_ASKED (bin/lib/board.sh:3651-3655,3681-3682), so they cannot switch apart, and moving merged_build and drop_gone_state out first leaves two live copies (P3) unless reconcile-switch waits on that story. That is the one 4-deep chain: reconcile-board-go -> reconcile-merged-switch -> reconcile-switch -> merge-calls-swap. Accept counting added lines, or take that chain?
 - size. The epic says about 1,370 lines in five port stories after two tests-only ones (board/epics/port-reconcile.md:27). The bash is about 1,510 lines (bin/lib/board.sh:3329-4089, bin/lib/merge.sh:2072-2676, bin/lib/lifecycle.sh:4223-4275). The plan is 29 stories: 5 tests-only, 2 bash (reconcile-arms, and the fix reconcile-read-bounds), 15 Go stories in wave 1 (13 with nothing running yet, conductor-note-port and pr-words-port full ports), 6 switches and the carve-out.
