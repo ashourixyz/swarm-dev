@@ -1,0 +1,9 @@
+❯ Run the tests.
+⏺ Running the tests.
+⏺ API Error: 529 overloaded
+❯ Your last turn stopped on an API error; carry on where you stopped.
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

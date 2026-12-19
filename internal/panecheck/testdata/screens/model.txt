@@ -1,0 +1,7 @@
+❯ Run the tests.
+⏺ API Error: 404 model_not_found: claude-nope
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

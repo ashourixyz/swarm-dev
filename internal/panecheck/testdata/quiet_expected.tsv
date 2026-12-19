@@ -1,0 +1,7 @@
+# record.sh's rows for quiet_steps.tsv, from the bash before the port.
+one-less	~
+at-stall	stuck: no output for 30m (w1:p1)
+one-more	stuck: no output for 31m (w1:p1)
+one-more-testing	~
+one-more-background	~
+empty-read	~

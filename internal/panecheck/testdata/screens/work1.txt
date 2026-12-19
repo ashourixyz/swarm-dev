@@ -1,0 +1,8 @@
+❯ Run the tests.
+⏺ Running the tests.
+✻ Running… (3s · esc to interrupt)
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

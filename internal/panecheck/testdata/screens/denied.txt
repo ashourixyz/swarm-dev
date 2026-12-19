@@ -1,0 +1,8 @@
+❯ Clean up.
+⏺ Bash(rm -rf /tmp/scratch)
+  ⎿  Error: Permission for this action was denied by the Claude Code auto mode classifier. Ask the user.
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

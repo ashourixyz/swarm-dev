@@ -1,0 +1,49 @@
+# record.sh's rows for steps.tsv, from the bash before the port.
+first-started	~	~	99000	~	3048347499 372\t99000\t\n	gone	~
+first-now	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+first-seen	~	~	99000	~	3048347499 372\t99000\t\n	gone	~
+first-stop	api-error	api-error	99000	API Error: 529 overloaded	7941018 362\t99000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+unchanged	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+unchanged	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+changed	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+changed	~	~	100060	~	3299275648 372\t100060\t\n	gone	~
+seen-newer	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+seen-newer	~	~	100030	~	3299275648 372\t100030\t\n	gone	~
+seen-newer	~	~	100030	~	3299275648 372\t100030\t\n	gone	~
+seen-newer	~	~	100030	~	3299275648 372\t100030\t\n	gone	~
+before-ended	~	~	100000	~	7941018 362\t100000\t\n	gone	~
+before-ended	~	~	100000	~	7941018 362\t100000\t\n	gone	~
+before-ended	~	~	100000	~	7941018 362\t100000\t\n	gone	~
+before-ended	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+before-ended	~	~	100000	~	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	~
+before-ended	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	~
+resumed-sum	api-error	~	100000	~	7941018 362\t100000\t\n	gone	~
+resumed-sum	api-error	api-error	100010	API Error: 529 overloaded	1224708799 351\t100010\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+same-twice	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+same-twice	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	~
+same-twice	api-error	api-error	100020	API Error: 529 overloaded	1224708799 351\t100020\t3511124830-72/792811927-25\n	gone	~
+after-resume	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+after-resume	api-error	~	100000	~	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	~
+after-resume	api-error	api-error	100020	API Error: 529 overloaded	3110595990 464\t100020\t657074440-102/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+after-resume	api-error	api-error	100020	API Error: 529 overloaded	3110595990 464\t100020\t657074440-102/792811927-25\n	gone	~
+stop-free-between	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+stop-free-between	~	~	100010	~	211506759 434\t100010\t\n	gone	~
+stop-free-between	api-error	api-error	100020	API Error: 529 overloaded	7941018 362\t100020\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+scrolls	api-error	api-error	100000	API Error: 529 overloaded	521724430 363\t100000\t-/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+scrolls	api-error	api-error	100010	API Error: 529 overloaded	680159796 336\t100010\t-/792811927-25\n	gone	~
+scrolls	api-error	api-error	100020	API Error: 500 internal error	2820817797 340\t100020\t-/3011709658-29\n	gone	story-a\tapi-error: API Error: 500 internal error ~~ slug=story-a role=code-opus\n
+prompt-scrolls-off	api-error	api-error	100000	API Error: 529 overloaded	7941018 362\t100000\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+prompt-scrolls-off	api-error	api-error	100010	API Error: 529 overloaded	521724430 363\t100010\t-/792811927-25\n	gone	~
+prompt-scrolls-off	api-error	api-error	100020	API Error: 529 overloaded	7941018 362\t100020\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+empty	~	~	~	~	~	gone	~
+empty	api-error	api-error	100010	API Error: 529 overloaded	7941018 362\t100010\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n
+empty	~	~	~	~	7941018 362\t100010\t3511124830-72/792811927-25\n	gone	~
+empty	~	~	~	~	7941018 362\t100010\t3511124830-72/792811927-25\n	gone	~
+kinds	model-error	model-error	100000	API Error: 404 model_not_found: claude-nope	188740800 357\t100000\t2839666423-67/1555736673-43\n	gone	review-story-a\tmodel-error: API Error: 404 model_not_found: claude-nope ~~ slug=story-a role=review\n
+kinds	~	auto-denied	100010	Error: Permission for this action was denied by the Claude Code auto mode classifier. Ask the user.	1938638305 441\t100010\t2781022980-151/3186365441-99\n	gone	review-story-a\tauto-denied: Error: Permission for this action was denied by the Claude Code auto mode classifier. Ask the user. ~~ slug=story-a role=review\n
+kinds	api-error	api-error	100020	API Error: 529 over\tloaded	2498067117 341\t100020\t2646814091-51/1776998661-26\n	gone	plan-x\tapi-error: API Error: 529 over loaded\n
+held	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+held	api-error	api-error	100030	API Error: 529 overloaded	3048347499 372\t100000\t\n	there	~
+held-first	api-error	api-error	99000	API Error: 529 overloaded	~	there	~
+stale	~	~	100000	~	3048347499 372\t100000\t\n	gone	~
+stale	api-error	api-error	100030	API Error: 529 overloaded	7941018 362\t100030\t3511124830-72/792811927-25\n	gone	story-a\tapi-error: API Error: 529 overloaded ~~ slug=story-a role=code-opus\n

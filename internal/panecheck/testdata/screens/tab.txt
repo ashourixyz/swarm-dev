@@ -1,0 +1,7 @@
+❯ Run the tests.
+⏺ API Error: 529 over	loaded	
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

@@ -1,0 +1,8 @@
+  a reply that scrolled up
+  its last line
+⏺ API Error: 529 overloaded
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
