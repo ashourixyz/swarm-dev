@@ -1,0 +1,1 @@
+_note-wake writes only a conductor's .woke and .later under .swarm/inbox, under its .lock there, and sends the conductor its wake prompt once: a note's later wake, which a tell starts detached (internal/notes' Run)
