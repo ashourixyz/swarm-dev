@@ -3,18 +3,13 @@
 # findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
 # are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
+# once and costs one extra short turn, as build_story's does. send_goal's rules confirm it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
-# the goal names the review agent's findings, or the conductor's review findings, to match.
-findings_goal() {
-  local what="the conductor's review findings"
-  [[ "$4" != review ]] || what="the review agent's findings"
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s %s %s\n' "The goal: ${what}, sent to you just before this goal, are addressed (each fixed, or declined with a reason in your reply) and you have replied." \
-    "$(reply_sentence)" "It is met once both hold, or stop after ${CFG_goal} more turns." > "$3"
-  send_goal "$1" "$3" findings "$2"
-}
+# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
+# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
+# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
+# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
+findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
 
 # The merge and review rules, shared by the briefs. merge_rule ends with guard_rule, so a builder's
 # brief has the guard's forms, with the wait-pr form its other rules use.
@@ -560,6 +555,7 @@ goal_condition() {
     on && /[^[:space:]]/ { found = 1; exit }
     END { exit !found }' "${f}" \
     || { echo "$1 has no **Done when** with an item under it, so its goal would have nothing to meet"; return 1; }
+  # shellcheck disable=SC2154 # assigned in another file
   printf '%s %s %s\n' "Every item under **Done when:** and **From review**, if any, in $(story_path "$1" "$2") (your brief's story, already in this session) holds and is shown in this session." \
     "$(reply_sentence)" \
     "If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after ${CFG_goal} more turns."

@@ -93,8 +93,9 @@ _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the bran
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	2	the fetch failed and origin answered that it has no such branch	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
-_findings-goal	0	the builder's /goal was sent and its session log shows it set	bin/lib/build.sh:findings_goal	tests/tell_arms_test.sh
-_findings-goal	1	the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/send_goal.go:sendGoal	none
+_findings-goal	0	the builder's /goal was sent and its session log shows it set	cmd/swarm/findings_goal.go:findingsGoal	tests/tell_arms_test.sh
+_findings-goal	1	the goal file could not be written, the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/findings_goal.go:findingsGoal	none
+_findings-goal	2	not five arguments, or a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/findings_goal.go:findingsGoal	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
 _fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
