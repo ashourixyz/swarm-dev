@@ -4,6 +4,8 @@
 archive_session
 base_pick
 bg_running_monitor
+close_conductor
+close_review
 codex_declines
 config_show
 flow_incidents
