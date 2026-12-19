@@ -633,6 +633,25 @@ minor_note() {
   echo "note: ${MERGE_TARGET} has no fix: true or port: true, so the next release after it is a minor"
 }
 
+# port_unlisted — merge_pr's refusal, before it merges a story PR in this plugin's own repo, when the
+# story is port: true and the PR changes a tests/ file that the story's touches on the base do not list:
+# merge --release would refuse the next patch over it, and by then no touches line is left to mend. The
+# binary's _reader port-unlisted (cmd/swarm/reader_nonfix.go) asks the patch gate's own rule and prints
+# the refusal. Only a line that starts as that refusal does refuses. Anything else, a read that fails or
+# a conflict with the base included, warns on one line and refuses nothing, since a wrong refusal would
+# hold a good PR and merge --release still checks it. A TERM, HUP or INT (128 plus its number) stops merge.
+port_unlisted() {
+  local out rc=0
+  out="$(release_reader --failed-line port-unlisted "${repo}" "${n}" "${head}" "${base}" "${headref}" 2>/dev/null)" || rc=$?
+  case "${rc}:${out}" in
+    0:) ;;
+    "0:#${n} changes "*) merge_fail "${out}" ;;
+    129:*|130:*|143:*) merge_fail "stopped while it read whether the story's touches list each tests/ file ${url} changes" ;;
+    *) out="${out##*$'\n'}"
+      echo "warning: merge: cannot tell whether the story's touches list each tests/ file ${url} changes (${out#failed: }); merge --release checks it again" >&2 ;;
+  esac
+}
+
 # pinned_files — a story PR's files read as <base>...<head> at the pinned head (ci_gate files-status on
 # merge_pr's locals repo, n, changed, base and head), so a push after the pin cannot hide one, each
 # "<status> <path>", a renamed or removed file's old path too. The read tries a transient gh error
@@ -1159,6 +1178,8 @@ short_shas() {
 # changes only plugin.json under release_check.
 # Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
+# There too, a port: true story's PR that changes a tests/ file its touches on the base do not list is
+# refused (port_unlisted), as merge --release would refuse the next patch over it.
 # Then a PR that is still a draft (story PRs open as drafts) is marked ready for review (_pr-ready
 # --merge), as gh pr merge refuses a draft, and the merge refuses for a run once CI on the head is green
 # again, as a workflow that runs when a PR is marked ready may start on it; one that cannot be marked refuses too.
@@ -1355,6 +1376,8 @@ merge_pr() {
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
   # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
   [[ -n "${only}" ]] || minor_note
+  # There too, a port: true story whose touches miss a tests/ file the PR changes is refused, not merged.
+  [[ -n "${only}" ]] || port_unlisted
   # Story PRs open as drafts, and gh pr merge refuses one: the binary's _pr-ready marks a draft ready
   # now that every check above has passed, then fails, so this run merges nothing: a workflow that runs
   # when a PR is marked ready starts again on the head (cmd/swarm/pr_ready.go; a failed read only warns).
