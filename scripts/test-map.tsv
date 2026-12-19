@@ -939,6 +939,12 @@ internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.s
 # adapter/store/move.go), which nothing runs yet: their Go tests, which go-checks runs, drive them over a
 # temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
 internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The briefs' rules (internal/brief) and the binary's _rule entry, which prints one by name: project-rules
+# ends the builder's, review agent's, conductor's and codex fallback's briefs, which epic_briefs_test.sh,
+# review_test.sh, review_handoff_gaps_test.sh, guard_forms_test.sh, codex_test.sh and fallback_reviewer_test.sh
+# read; nopy_test.sh runs fx_project_rules_body with python3 and awk stubbed, and
+# diff_fixtures_project_rules.sh's fixtures compare the briefs with the base's. The Go row's tests are its floor.
+internal/brief/** cmd/swarm/rule.go cmd/swarm/rule_test.go tests/diff_fixtures_project_rules.sh	tests/epic_briefs_test.sh tests/review_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/codex_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/panes' tab-record writers and tab_ids (write.go, its recorded testdata/write.json) and herdr's TabList
 # (iface/tabs.go, adapter/herdr/tabs.go), which nothing runs yet: their Go tests, which go-checks runs, replay
 # bash's recorded outputs over a temp dir. The Go row's tests are its floor.
