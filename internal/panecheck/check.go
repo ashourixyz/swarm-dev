@@ -3,7 +3,8 @@
 //   - TurnEnded is turn_ended, and StopKind is stop_kind.
 //   - QuietDeps.Quiet is pane_quiet: the line for a pane that has shown nothing new for stall_minutes.
 //
-// Nothing runs it yet: wait-agent-pane-wire fills Deps from internal/screen and the adapters.
+// cmd/swarm/pane_check.go runs Check and StopKind for bash, over internal/screen and the adapters.
+// Nothing runs Quiet yet: pane_quiet is still bash.
 package panecheck
 
 import (
