@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadqueue"
 	"github.com/redscaresu/swarm-dev/internal/notes"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -422,6 +423,25 @@ func (w *tellWire) note(name, file, pane string) tell.Result {
 	return tell.Result{Line: line}
 }
 
+// noteSender is who a note is from, by the pane running this (HERDR_PANE_ID): the full name of the
+// conductor or the review agent paneagent's Name finds there, else "", the lead.
+func (w *tellWire) noteSender() string {
+	p := redScanPane(w.c, w.deps.PaneID, report.AgentName)
+	list := func() []byte {
+		data, err := w.runner.Agents(w.listBound())
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	for _, role := range []string{paneagent.Conduct, paneagent.Review} {
+		if name := p.Name(role, list); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // noteDeps is notes' Deps: the queue's note_lock, the conductor's state through `_upgrade-state` (its
 // first read NoteGone's), between_turns, `_conduct-epic`, a prompt sent once, cut at --herdr-wait when
 // the tell has it (bound_herdr cut bash's there), and the later wake started as a detached
@@ -433,7 +453,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 		secs = n
 	}
 	return notes.Deps{
-		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs,
+		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs, Sender: w.noteSender(),
 		Lock: w.queue.Lock, Unlock: w.queue.Unlock,
 		UpgradeState: func(name, pane string) (string, bool) {
 			if u := w.upgraded; u != nil {

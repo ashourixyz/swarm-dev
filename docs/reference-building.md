@@ -258,7 +258,7 @@ naming its note, which nobody reads. When a note gets no answer, check the condu
 `swarm.sh status`: `swarm.sh next` starts a conductor for ready work that has none, or you can run
 `swarm.sh story --strict <slug>` yourself.
 While a note has sat unread in that conductor's inbox, `.swarm/inbox/<conductor>.md`, for over an hour, the exit is the conductor's restart in place of another note: `swarm.sh close <conductor>, then swarm.sh conduct <epic>`, or `--backlog` for the backlog's.
-To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From the lead (<time>):` line.
+To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From <sender> (<time>):` line.
 
 **`next`'s idle epic lines.** `next` prints `idle: epic <epic> can start, exit: <exit>` for a draft
 or later epic in the current stage that has nothing left to wait on. The current stage is the lowest `stage:` an epic on the board carries, whatever its status. An
