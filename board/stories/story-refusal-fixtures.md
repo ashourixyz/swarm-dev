@@ -21,7 +21,7 @@ Tests only, on the bash (P2 step 1). story-port replaces build_story (bin/lib/bu
 - The retry loop's two stops, each after a first try that ran nothing: fx_story_refuse_retry_unlisted (herdr cannot list its agents or panes) and fx_story_refuse_retry_pane (the failed try's pane will not close).
 
 **Done when:**
-- (1) Each fixture runs `swarm.sh story` from outside, and prints its own refusal, exits non-zero and leaves no worktree, branch or brief that was not there before. The old build ones leave the old build as it was. The retry ones make one start.
+- (1) Each fixture runs `swarm.sh story` from outside, prints its own refusal and exits non-zero. The nine refused before the start loop leave no worktree, branch or brief that was not there before, and the old build ones leave the old build as it was. The two retry ones stop after the worktree, the branch and the brief are made: they keep all three, as the bash does, and make no second start.
 - (2) tests/diff_run.sh, head against head, is clean on all eleven.
 - (3) On a worktree copy without .git, with that refusal taken out of the bash, each fixture shows a difference. The PR quotes one DIFF line for each.
 - (4) The file has a scripts/test-map.tsv row. `git diff --name-only origin/main...HEAD -- tests` lists only tests/diff_fixtures_story_refusals.sh. No file under bin/ changes.
