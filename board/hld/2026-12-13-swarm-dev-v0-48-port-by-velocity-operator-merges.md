@@ -547,6 +547,8 @@ Decisions the user gave the lead ahead of time, so a lead on any machine reads t
 2026-12-19 ("approved", on the lead's recommendation):
 
 - The user approved three of the five `later` fix stories filed in #2406: guard-watch-monitor, red-base-required-only and dropped-own-delete. Each is set `ready`, since none has a depends_on entry. patch-gate-accept and decisions-block stay `later`.
+- `max_load` goes from 3 to 4 (the user: "sure"). The idle agent sessions alone kept load near 3 a core, so conductors held starts for hours.
+- `merge_protected` stays `on` (the user: "yes its fine"): the swarm keeps merging PRs that touch protected paths itself.
 
 ## Open questions
 
