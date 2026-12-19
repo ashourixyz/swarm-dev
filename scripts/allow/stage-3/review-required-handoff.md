@@ -644,3 +644,25 @@ The conductor's review rule gains the sentence that acts on that note, so the co
  reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
  it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
 ```
+
+## project_rules_review stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
++`review-s1 passed on abc1234: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s1.held.md`.
+```
+
+## project_rules_review_no_rules stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
++`review-s1 passed on abc1234: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s1.held.md`.
+```

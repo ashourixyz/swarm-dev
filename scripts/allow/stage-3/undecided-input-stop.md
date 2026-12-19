@@ -346,3 +346,29 @@ The login_review fixtures start a review agent, so its brief, the prompt herdr s
  To wait for the builder, run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh wait --stall s` in the background and wait for it to exit,
  never a loop of your own. It prints `idle`, or `done` for a builder with no Claude session, once
 ```
+
+## project_rules_review stdout
+
+```diff
+ Judge each finding against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.
++
++Check the inputs the PR leaves open before any round passes. Read the PR body (`gh pr view https://github.com/o/r/pull/1
++--json body --jq .body`) and each file its description names. This check reads that text, never
++the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
++by nothing yet, find the story under <root>/proj/docs/stories/ that supplies it, and check that the `depends_on:` of <root>/proj/docs/stories/s1.md names that story. When no story supplies
++it, or s1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with
++`stopped: <the input> is not supplied by any story s1 depends on`, as below.
+```
+
+## project_rules_review_no_rules stdout
+
+```diff
+ Judge each finding against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.
++
++Check the inputs the PR leaves open before any round passes. Read the PR body (`gh pr view https://github.com/o/r/pull/1
++--json body --jq .body`) and each file its description names. This check reads that text, never
++the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
++by nothing yet, find the story under <root>/proj/docs/stories/ that supplies it, and check that the `depends_on:` of <root>/proj/docs/stories/s1.md names that story. When no story supplies
++it, or s1 does not depend on the one that does, the PR does not pass, whatever else holds: stop with
++`stopped: <the input> is not supplied by any story s1 depends on`, as below.
+```
