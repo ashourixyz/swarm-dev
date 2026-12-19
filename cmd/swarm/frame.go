@@ -90,6 +90,18 @@ const (
 	frameEnvCapRound        = "SWARMDEV_CAP_ROUND"         // build.sh's CAP_ROUND
 )
 
+// What close and step-up read, as bash holds it and keeps it (close_when_idle, its waiter and step-up's exit
+// statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
+// fails when the name is unset, and for the five numbers when the value is no whole number.
+const (
+	frameEnvCloseIdleSeconds = "SWARMDEV_CLOSE_IDLE_SECONDS" // bin/lib/lifecycle.sh's CLOSE_IDLE_SECONDS, 1200 unless the user sets it
+	frameEnvCloseCmdSeconds  = "SWARMDEV_CLOSE_CMD_SECONDS"  // lifecycle.sh's CLOSE_CMD_SECONDS
+	frameEnvCloseIdlePoll    = "SWARMDEV_CLOSE_IDLE_POLL"    // lifecycle.sh's CLOSE_IDLE_POLL, 5 unless the user sets it
+	frameEnvClosingDir       = "SWARMDEV_CLOSING_DIR"        // lifecycle.sh's CLOSING_DIR, <project>/.swarm/closing
+	frameEnvStepUpPartway    = "SWARMDEV_STEP_UP_PARTWAY"    // lifecycle.sh's STEP_UP_PARTWAY
+	frameEnvStepUpBusy       = "SWARMDEV_STEP_UP_BUSY"       // lifecycle.sh's STEP_UP_BUSY
+)
+
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
 // into _.
 const fieldSpace = " \t\n\v\f\r"
@@ -175,6 +187,24 @@ func (f frame) startsPerReview() (int, error) { return f.frameWholeField(frameEn
 
 // capRound is the review round from which the round cap holds findings back.
 func (f frame) capRound() (int, error) { return f.frameWholeField(frameEnvCapRound) }
+
+// closeIdleSeconds is how long close_when_idle's waiter waits for a retired review agent's turn to end.
+func (f frame) closeIdleSeconds() (int, error) { return f.frameWholeField(frameEnvCloseIdleSeconds) }
+
+// closeCmdSeconds is how long that waiter waits for the command that retired the agent to exit.
+func (f frame) closeCmdSeconds() (int, error) { return f.frameWholeField(frameEnvCloseCmdSeconds) }
+
+// closeIdlePoll is how often, in seconds, that waiter looks.
+func (f frame) closeIdlePoll() (int, error) { return f.frameWholeField(frameEnvCloseIdlePoll) }
+
+// closingDir holds each waiter's <name>.pid and <name>.log; an empty path is a value.
+func (f frame) closingDir() (string, error) { return f.frameStartField(frameEnvClosingDir) }
+
+// stepUpPartway is step-up's exit status when it failed after closing the builder.
+func (f frame) stepUpPartway() (int, error) { return f.frameWholeField(frameEnvStepUpPartway) }
+
+// stepUpBusy is ladder_step's status when another step-up of the story, or a restart, holds its lock.
+func (f frame) stepUpBusy() (int, error) { return f.frameWholeField(frameEnvStepUpBusy) }
 
 // frameWholeField is the frame field name as a whole number, or an error when it is unset or no whole number.
 func (f frame) frameWholeField(name string) (int, error) {
@@ -352,10 +382,13 @@ const fixtureWriterForm = "writer-fields"
 // fixtureStoryForm is wrapper-fixture's first argument that prints the story fields alone (fixtureStoryFields).
 const fixtureStoryForm = "story-fields"
 
+// fixtureCloseForm is wrapper-fixture's first argument that prints the close fields alone (fixtureCloseFields).
+const fixtureCloseForm = "close-fields"
+
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
 // form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
 // with fixtureWriterForm the writers' fields alone (fixtureWriterFields), and with fixtureStoryForm the
-// story fields alone (fixtureStoryFields).
+// story fields alone (fixtureStoryFields), and with fixtureCloseForm the close fields alone (fixtureCloseFields).
 // Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
@@ -377,6 +410,9 @@ func wrapperFixture(c *call) int {
 	}
 	if len(c.args) > 0 && c.args[0] == fixtureStoryForm {
 		return fixtureStoryFields(c)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureCloseForm {
+		return fixtureCloseFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -446,6 +482,18 @@ func fixtureStoryFields(c *call) int {
 		{"project_brief", f.projectBrief},
 		{"starts_per_review", fixtureWhole(f.startsPerReview)},
 		{"cap_round", fixtureWhole(f.capRound)},
+	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureCloseFields prints the close fields through their accessors, one `<name> = <value>` line each,
+// or `<name> unset` where the accessor fails: the three waits, the closing dir, then the two step-up statuses.
+func fixtureCloseFields(c *call) int {
+	f := c.frame
+	fields := []fixtureField{
+		{"close_idle_seconds", fixtureWhole(f.closeIdleSeconds)}, {"close_cmd_seconds", fixtureWhole(f.closeCmdSeconds)},
+		{"close_idle_poll", fixtureWhole(f.closeIdlePoll)}, {"closing_dir", f.closingDir},
+		{"step_up_partway", fixtureWhole(f.stepUpPartway)}, {"step_up_busy", fixtureWhole(f.stepUpBusy)},
 	}
 	return fixturePrintFields(c, fields)
 }
