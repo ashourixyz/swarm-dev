@@ -152,8 +152,15 @@ is "an idle conduct-e with no Finish PR closes, as before, reading Claude Code's
 merge_fails=0
 ( set -e
   ROOT="${ROOT}/m"; mkdir -p "${ROOT}"
+  # The fixture reads no bin/lib for its events reader (FIXTURE_OWN_EVENTS): this test has its own.
+  # shellcheck disable=SC2034 # merge_fixture.sh reads it
+  FIXTURE_OWN_EVENTS=1
   # shellcheck source=tests/merge_fixture.sh
   . "${TESTS}/merge_fixture.sh"
+  # events — each events.tsv line's command, target and outcome, the outcome without its key=value tail
+  # (the fifth field cut at its first " ~~ ", where the key=value tail starts). It replaces the fixture's,
+  # which reads the outcome through bin/lib/agents.sh's EVENT_OUTCOME_AWK.
+  events() { awk -F'\t' '{ o = $5; i = index(o, " ~~ "); if (i) o = substr(o, 1, i - 1); print $2 " " $3 " " o }' "${P}/.swarm/events.tsv" 2>/dev/null || true; }
   herdr_stub "${ROOT}"
   # working <status> — conduct-e's herdr status.
   working() { perl -pi -e "s/^conduct-e w:c \\S+\$/conduct-e w:c $1/" "${ROOT}/h/agents"; }
