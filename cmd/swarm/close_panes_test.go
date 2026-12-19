@@ -9,6 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/closepanes"
+	"github.com/redscaresu/swarm-dev/internal/idleclose"
 )
 
 // herdr's answers the fixtures share: a tab x in workspace w holding panes w:p1 and w:p2, a working
@@ -204,5 +205,61 @@ func TestClosePanesShutResult(t *testing.T) {
 		if got, err := closePanesShut(tc.o); got != tc.want || (err != nil) != tc.err {
 			t.Errorf("%+v: %v, error %v; want %v, error %v", tc.o, got, err, tc.want, tc.err)
 		}
+	}
+}
+
+// If the idle waiter's Shut said true for a kept or refused pane, ClosePane gave another end, or a
+// call reused another's lists, a check goes red: the waiter logs a kept pane as closed, or reads a
+// herdr list minutes stale.
+func TestIdleClosers(t *testing.T) {
+	long := "story-" + strings.Repeat("a", 27)
+	refuse := `"agent list") echo '{"result":{"agents":[{"pane_id":"w:p5","agent_status":"idle","name":"` + long[:32] + `"}]}}' ;;`
+	for _, tc := range []struct {
+		name, agent, herdr string
+		records            map[string]string
+		want               bool
+	}{
+		{"a closed pane", "x", closePanesTestClose1, map[string]string{"x": "w:p1 x\nw:p3 y\n"}, true},
+		{"a kept pane", "x", "", map[string]string{"x": "w:p1 x\nw:p3 y\n"}, false},
+		{"a refused cut name", long, refuse, map[string]string{"other": "w:p5 other\n"}, false},
+	} {
+		f := closePanesTestSetup(t, tc.herdr, tc.records)
+		closers, err := newIdleClosers(f.call())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := closers.Shut(tc.agent); got != tc.want {
+			t.Errorf("Shut over %s: %v; want %v", tc.name, got, tc.want)
+		}
+	}
+
+	for _, tc := range []struct {
+		name, herdr string
+		records     map[string]string
+		want        idleclose.PaneEnd
+	}{
+		{"a closed pane", closePanesTestClose1, map[string]string{"x": "w:p1 x\nw:p3 y\n"}, idleclose.PaneClosed},
+		{"a pane herdr could not close", "", map[string]string{"x": "w:p1 x\nw:p3 y\n"}, idleclose.PaneKept},
+		{"a pane no record holds", "", nil, idleclose.PaneNoRecord},
+	} {
+		f := closePanesTestSetup(t, tc.herdr, tc.records)
+		closers, err := newIdleClosers(f.call())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := closers.ClosePane("w:p1", "x"); got != tc.want || err != nil {
+			t.Errorf("ClosePane over %s: %v, %v; want %v and no error", tc.name, got, err, tc.want)
+		}
+	}
+
+	f := closePanesTestSetup(t, `"agent list") echo '{"result":{"agents":[]}}' ;;`, nil)
+	closers, err := newIdleClosers(f.call())
+	if err != nil {
+		t.Fatal(err)
+	}
+	closers.Shut("nobody")
+	closers.Shut("nobody")
+	if n := strings.Count(f.calls(t), "herdr agent list\n"); n != 2 {
+		t.Errorf("two Shut calls read herdr's agent list %d times; want 2, one fresh read each", n)
 	}
 }

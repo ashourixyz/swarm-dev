@@ -1,9 +1,10 @@
 package main
 
 // This file wires internal/closepanes to the adapters and the frame, in one place: newClosePanes, the
-// closeagent.Panes one close reads and closes through, and the _shut-agent and _close-pane forms
-// (runShutAgent, runClosePane). It registers no entry: close-switch, tidy-switch and close-idle-switch
-// register these beside their markers, as TestTableMatchesMarkers wants each entry to have one.
+// closeagent.Panes one close reads and closes through, newIdleClosers, the idle waiter's closers, and
+// the _shut-agent and _close-pane forms (runShutAgent, runClosePane). It registers no entry:
+// close-switch, tidy-switch and close-idle-switch register these beside their markers, as
+// TestTableMatchesMarkers wants each entry to have one.
 
 import (
 	"context"
@@ -21,6 +22,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/closepanes"
 	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/idleclose"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/sessionarchive"
 )
@@ -61,6 +63,38 @@ func newClosePanes(c *call, all bool) (closeagent.Panes, error) {
 		Session: l.Session,
 		Herdr:   l.Herdr,
 	}, nil
+}
+
+// newIdleClosers is the idle waiter's closers. As bash ran each shut_agent and close_pane in its own
+// subshell, with CLOSE_READ unset, each call reads herdr's and Claude Code's lists afresh: the waiter
+// polls for minutes, and one read would go stale. Shut is true only when no pane was kept, a refusal
+// and a die included. The error is a frame field the close needs that binary_run did not set, checked
+// once here, since the frame does not change between calls.
+func newIdleClosers(c *call) (idleclose.Closers, error) {
+	if _, _, err := closePanesDeps(c); err != nil {
+		return idleclose.Closers{}, err
+	}
+	fresh := func() closepanes.PanesDeps {
+		d, _, _ := closePanesDeps(c) // checked above
+		return d
+	}
+	return idleclose.Closers{
+		Shut: func(name string) bool { return !fresh().Shut(name, false).Kept },
+		ClosePane: func(pane, who string) (idleclose.PaneEnd, error) {
+			return closePanesIdleEnd(fresh().ClosePane(closepanes.PaneTarget{Pane: pane, Name: who}, false)), nil
+		},
+	}, nil
+}
+
+// closePanesIdleEnd is a close_pane outcome as the idle waiter reads it.
+func closePanesIdleEnd(o closepanes.Outcome) idleclose.PaneEnd {
+	switch {
+	case o.NoRecord:
+		return idleclose.PaneNoRecord
+	case o.Kept:
+		return idleclose.PaneKept
+	}
+	return idleclose.PaneClosed
 }
 
 // closePanesShut is a Shut outcome as closeagent reads it: a die is its error with the pane kept, a
