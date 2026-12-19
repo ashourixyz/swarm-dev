@@ -690,35 +690,13 @@ agent_kind() {
   return 1
 }
 
-# story_role <slug> — the role a story is built as: escalate for a kind an agent builds once its
-# attempts: reaches escalate_after (> 0), else its kind, code-risky for code with risk: high, and with
-# sonnet_share = N, code-sonnet for the other code stories marked easy: true whose slug's cksum mod N
-# is 0, so a slug always lands in the same arm. Only a first attempt is sampled: a slug with an
-# agents.tsv line already goes back to code. A missing story or a bad attempts: prints the reason and returns 1.
-story_role() {
-  local slug="$1" story="${BOARD}/stories/$1.md" kind risk attempts easy sum
-  [[ -f "${story}" ]] || { echo "no story ${story}"; return 1; }
-  kind="$(fm "${story}" kind)"; kind="${kind:-code}"; risk="$(fm "${story}" risk)"
-  attempts="$(get_fm "${story}" attempts)"; attempts="${attempts:-0}"
-  # Checked before any arithmetic, which would evaluate it.
-  [[ "${attempts}" =~ ^(0|[1-9][0-9]*)$ ]] \
-    || { echo "${story}: attempts must be a non-negative whole number, not '${attempts}'"; return 1; }
-  # shellcheck disable=SC2154 # assigned in another file
-  if agent_kind "${kind}" && (( CFG_escalate_after > 0 && attempts >= CFG_escalate_after )); then echo escalate; return; fi
-  if [[ "${kind}" != code ]]; then echo "${kind}"; return; fi
-  if [[ "${risk}" == high ]]; then echo code-risky; return; fi
-  # Trailing spaces and a CRLF line's \r are trimmed; any value but true stays on code.
-  easy="$(get_fm "${story}" easy)"; easy="${easy%"${easy##*[![:space:]]}"}"
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${easy}" != true || ${CFG_sonnet_share} -eq 0 ]]; then echo code; return; fi
-  sum="$(printf '%s' "${slug}" | cksum)"; sum="${sum%% *}"
-  if (( sum % CFG_sonnet_share == 0 )) \
-     && ! awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    echo code-sonnet
-  else
-    echo code
-  fi
-}
+# story_role <slug> — the role a story is built as, from the binary's _role entry (internal/story's
+# Role): escalate for a kind an agent builds once its attempts: reaches escalate_after (> 0), else its
+# kind, code-risky for code with risk: high, and with sonnet_share = N, code-sonnet for the other code
+# stories marked easy: true whose slug's cksum mod N is 0, so a slug always lands in the same arm. Only
+# a first attempt is sampled: a slug with an agents.tsv line already goes back to code. A missing story
+# or a bad attempts: prints the reason and returns 1.
+story_role() { binary_run _role --reason "$1"; }
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
 # PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition, refused when its /goal message is
@@ -2528,6 +2506,7 @@ give_up_rule() {
 A builder idle short of its reply is not one to give up on here: it is the goal rule's, which picks
 its close and whether the story is started again."
   fi
+  # shellcheck disable=SC2154 # assigned in another file
   if (( CFG_escalate_after > 0 )); then
     retry="swarm.sh picks Fable for build $((CFG_escalate_after + 1)) (escalate_after = ${CFG_escalate_after})."
   else
