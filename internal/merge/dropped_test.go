@@ -364,8 +364,7 @@ func TestDroppedCheckOwn(t *testing.T) {
 		r.git("branch", "-f", "pr", "main")
 		r.commit("fix", droppedStory, "status: ready\nfix: true\nx\n")
 		r.on("pr")
-		r.git("rm", "-q", droppedStory)
-		r.git("commit", "-q", "-m", "the story is done")
+		r.commit("the story's work", "g", "g1\n") // the merge deletes the story, as an own commit's deletion clears it
 		r.start("main")
 		if err := os.Remove(filepath.Join(r.dir, droppedStory)); err != nil {
 			t.Fatal(err)
@@ -810,4 +809,281 @@ func TestDroppedAdded(t *testing.T) {
 	if _, _, ok := droppedHunkAt(hunks[2], '+'); ok {
 		t.Errorf("droppedHunkAt(%q) read a line of the file as an @@ line", hunks[2])
 	}
+}
+
+// droppedShell is sh, a file of three functions, with each line of in standing after `  two words here`
+// in the second; del leaves the second out, and tail ends the file.
+func droppedShell(del bool, in, tail string) string {
+	second := "second() {\n  local first second third\n  two words here\n" + in + "  three more words here\n  return the second answer\n}\n"
+	if del {
+		second = ""
+	}
+	return "first() {\n  a line of the first\n}\n" + second + "third() {\n  a line of the third\n}\n" + tail
+}
+
+// droppedOwnDelete is a repo whose sh main and pr start with, with pr's own commit deleting the second
+// function, pr checked out.
+func droppedOwnDelete(t *testing.T) *droppedRepo {
+	t.Helper()
+	r := droppedNewRepo(t)
+	r.commit("sh", "sh", droppedShell(false, "", ""))
+	r.git("checkout", "-q", "-b", "pr")
+	r.commit("pr deletes the second function", "sh", droppedShell(true, "", ""))
+	return r
+}
+
+// mainSh commits sh on main, and leaves pr checked out.
+func (r *droppedRepo) mainSh(sh string) {
+	r.t.Helper()
+	r.on("main")
+	r.commit("main's sh", "sh", sh)
+	r.on("pr")
+}
+
+const droppedInside = "  main adds this line\n"
+
+// The PR's own commit deleted a file that main then added lines to, and the merge kept the deletion. If a
+// deleted file did not count as deleted code, main's lines would print; the last one, past the file's last
+// line, also would if the rule for a file's ends held there. If the deletion counted once a later commit
+// made the file again, or where the merge and no commit deleted it, nothing would print for those. If a
+// deletion counted only by its lines, main's lines in a file that was empty would print.
+func TestDroppedCheckOwnDeleteFile(t *testing.T) {
+	const mainG = "alpha one\nbeta two\nmain's own line\ngamma three\ndelta four\nepsilon five main\n"
+	build := func(t *testing.T, own bool) (*droppedRepo, string) {
+		t.Helper()
+		r := droppedNewRepo(t)
+		r.commit("g", "g", droppedG)
+		r.git("checkout", "-q", "-b", "pr")
+		if own {
+			r.git("rm", "-q", "g")
+		}
+		r.commit("pr's work", "h", "h1\n")
+		r.on("main")
+		r.commit("main's g", "g", mainG)
+		r.on("pr")
+		r.start("main")
+		r.git("rm", "-q", "-f", "g")
+		return r, r.finish()
+	}
+	r, m := build(t, true)
+	r.expect("a file the PR's own commit deleted, main's lines in it: nothing", nil, 0, "main", "pr")
+	want := []string{droppedSeven(m) + " g: main's own line", droppedSeven(m) + " g: epsilon five main"}
+	r.commit("pr makes g again", "g", droppedG)
+	r.expect("the same file made again by a later commit, without main's lines: they print", want, 1, "main", "pr")
+	r, m = build(t, false)
+	want = []string{droppedSeven(m) + " g: main's own line", droppedSeven(m) + " g: epsilon five main"}
+	r.expect("a file only the merge deleted: main's lines print", want, 1, "main", "pr")
+	r = droppedNewRepo(t)
+	r.commit("an empty g", "g", "")
+	r.git("checkout", "-q", "-b", "pr")
+	r.git("rm", "-q", "g")
+	r.commit("pr deletes it", "h", "h1\n")
+	r.on("main")
+	r.commit("main's g", "g", mainG)
+	r.on("pr")
+	r.start("main")
+	r.git("rm", "-q", "-f", "g")
+	r.finish()
+	r.expect("an empty file the PR's own commit deleted, main's lines in it: nothing", nil, 0, "main", "pr")
+}
+
+// The PR's own commit deleted a function, main edited inside it, and the merge kept the deletion. If a
+// line the base added inside deleted code did not clear, it would print.
+func TestDroppedCheckOwnDeleteFunction(t *testing.T) {
+	r := droppedOwnDelete(t)
+	r.mainSh(droppedShell(false, droppedInside, ""))
+	r.resolve("main", "sh", droppedShell(true, "", ""))
+	r.expect("a line main added inside a function the PR's own commit deleted: nothing", nil, 0, "main", "pr")
+}
+
+// main adds a line beside the code the PR's own commit deleted. If a line by code the PR kept
+// counted as inside it, the first would not print; if the 3 lines each way were not all read, the second
+// would not; if a line past the file's last line counted as inside it, the last would not.
+func TestDroppedCheckOwnDeleteBeside(t *testing.T) {
+	t.Run("before code the PR kept", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(strings.Replace(droppedShell(false, "", ""), "third() {", "# main's note on the third\nthird() {", 1))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.expect("a line main added between the deleted function and the next: it prints",
+			[]string{droppedSeven(m) + " sh: # main's note on the third"}, 1, "main", "pr")
+	})
+	t.Run("in the deleted code, by code the PR kept", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(strings.Replace(droppedShell(false, "", ""), "second() {\n", "second() {\n"+droppedInside, 1))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.expect("a line main added at the top of the deleted function, with a kept line in its context: it prints",
+			[]string{droppedSeven(m) + " sh:   main adds this line"}, 1, "main", "pr")
+	})
+	t.Run("at the file's end", func(t *testing.T) {
+		const last = "last() {\n  a line of the last\n  another line of it\n  a third line here\n  a fourth line here\n  and a fifth one\n}\n"
+		r := droppedNewRepo(t)
+		r.commit("sh", "sh", droppedShell(false, "", last))
+		r.git("checkout", "-q", "-b", "pr")
+		r.commit("pr deletes the last function", "sh", droppedShell(false, "", ""))
+		r.mainSh(droppedShell(false, "", last+"main_new() { true; }\n"))
+		m := r.resolve("main", "sh", droppedShell(false, "", ""))
+		r.expect("a function main added after the deleted last one: it prints",
+			[]string{droppedSeven(m) + " sh: main_new() { true; }"}, 1, "main", "pr")
+	})
+}
+
+// The deletion was undone: by a commit before the merge, which then dropped main's whole function, or by
+// one after it, which put back the function without main's line. If the commits after the deletion
+// were not read, no line of main's would print, for these or for a file main deleted and then made again.
+func TestDroppedCheckOwnDeletePutBack(t *testing.T) {
+	dropped := func(m string) string { return droppedSeven(m) + " sh: " + strings.TrimSuffix(droppedInside, "\n") }
+	t.Run("before the merge", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.commit("pr puts it back", "sh", droppedShell(false, "", ""))
+		r.mainSh(droppedShell(false, droppedInside, ""))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		if got := droppedOutput(t, git.Repo{}, r.dir, "main", "pr"); !strings.Contains(got, dropped(m)) {
+			t.Errorf("a deletion undone before the merge: got:\n%s\nwant a line %q", got, dropped(m))
+		}
+	})
+	t.Run("by the merge", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(droppedShell(false, droppedInside, ""))
+		m := r.resolve("main", "sh", droppedShell(false, "", ""))
+		r.commit("pr deletes it again", "sh", droppedShell(true, "", ""))
+		r.expect("a merge that kept main's function without main's line: it prints", []string{dropped(m)}, 1, "main", "pr")
+	})
+	t.Run("before the merge, then deleted by a merge", func(t *testing.T) {
+		r := droppedNewRepo(t)
+		r.commit("g", "g", droppedG)
+		r.git("checkout", "-q", "-b", "pr")
+		r.git("rm", "-q", "g")
+		r.commit("pr deletes g", "h", "h1\n")
+		r.commit("pr puts it back", "g", droppedG)
+		r.on("main")
+		r.git("rm", "-q", "g")
+		r.commit("main deletes g", "k", "k1\n")
+		r.on("pr")
+		r.resolve("main")
+		r.on("main")
+		r.commit("main makes g again", "g", droppedG+"epsilon five main\n")
+		r.on("pr")
+		r.start("main")
+		r.git("rm", "-q", "-f", "g")
+		m := r.finish()
+		var want []string
+		for _, line := range strings.Split(strings.TrimSpace(droppedG)+"\nepsilon five main", "\n") {
+			want = append(want, droppedSeven(m)+" g: "+line)
+		}
+		r.expect("a file whose deletion was undone, then deleted by main and made again: main's lines print", want, 1, "main", "pr")
+	})
+	t.Run("after the merge", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(droppedShell(false, droppedInside, ""))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.commit("pr puts it back", "sh", droppedShell(false, "", ""))
+		r.expect("a deletion undone after the merge, without main's line: it prints", []string{dropped(m)}, 1, "main", "pr")
+		r.commit("pr deletes it again", "sh", droppedShell(true, "", ""))
+		r.expect("the same, then made again after the merge: it prints", []string{dropped(m)}, 1, "main", "pr")
+	})
+}
+
+// The PR's own commit moved the function to another file, or re-indented it, and the merge lost main's edit
+// of it. If code the PR's diff adds elsewhere counted as deleted, nothing would print; nor would the last case
+// if that were read only over a whole run of deleted lines, and not around main's edit.
+func TestDroppedCheckOwnDeleteMoved(t *testing.T) {
+	second := strings.TrimSuffix(strings.TrimPrefix(droppedShell(false, "", ""), "first() {\n  a line of the first\n}\n"),
+		"third() {\n  a line of the third\n}\n")
+	indented := strings.Replace(droppedShell(false, "", ""), second, "  "+strings.ReplaceAll(strings.TrimSuffix(second, "\n"), "\n", "\n  ")+"\n", 1)
+	for _, tc := range []struct{ name, sh, lib string }{
+		{"moved to another file", droppedShell(true, "", ""), second},
+		{"re-indented where it stands", indented, "lib\n"},
+	} {
+		r := droppedNewRepo(t)
+		r.commit("sh", "sh", droppedShell(false, "", ""))
+		r.git("checkout", "-q", "-b", "pr")
+		r.commit("pr's move", "sh", tc.sh, "lib", tc.lib)
+		r.mainSh(droppedShell(false, droppedInside, ""))
+		m := r.resolve("main", "sh", tc.sh)
+		r.expect("a function the PR's own commit "+tc.name+", main's edit of it lost: it prints",
+			[]string{droppedSeven(m) + " sh:   main adds this line"}, 1, "main", "pr")
+	}
+	first := "first() {\n  a line of the first\n}\n"
+	r := droppedNewRepo(t)
+	r.commit("sh", "sh", droppedShell(false, "", ""))
+	r.git("checkout", "-q", "-b", "pr")
+	third := strings.TrimPrefix(droppedShell(true, "", ""), first)
+	r.commit("pr moves the first and deletes the second", "sh", third, "lib", first)
+	r.mainSh(strings.Replace(droppedShell(false, "", ""), "of the first\n", "of the first\n"+droppedInside, 1))
+	m := r.resolve("main", "sh", third)
+	r.expect("a function moved by the commit that deleted the longer one after it, main's edit of it lost: it prints",
+		[]string{droppedSeven(m) + " sh:   main adds this line"}, 1, "main", "pr")
+}
+
+// main adds the same line inside the deleted function and after the file's last line, in one merge or in
+// two, and the merge drops both. If the deletion cleared every copy, or a later merge counted again the
+// copy an earlier one cleared, nothing would print.
+func TestDroppedCheckOwnDeleteOneCopy(t *testing.T) {
+	line := strings.TrimSuffix(droppedInside, "\n")
+	t.Run("one merge", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(droppedShell(false, droppedInside, droppedInside))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.expect("main's line inside the deleted function and beside it: one prints", []string{droppedSeven(m) + " sh: " + line}, 1, "main", "pr")
+	})
+	t.Run("two merges", func(t *testing.T) {
+		r := droppedOwnDelete(t)
+		r.mainSh(droppedShell(false, droppedInside, ""))
+		r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.mainSh(droppedShell(false, droppedInside, droppedInside))
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.expect("the copy beside it, which a second merge dropped: it prints", []string{droppedSeven(m) + " sh: " + line}, 1, "main", "pr")
+	})
+}
+
+// A stacked build's own commit deletes part of a file its parent made, the parent's squash brings the file
+// to main, and the build's merge of main keeps the deletion, as on #2363. The } has a copy in the merge
+// base, so no count says which copy went. If a line of the deleted code that main's file has too did not
+// count as inside the deletion, the } would print.
+func TestDroppedCheckOwnDeleteParentsCode(t *testing.T) {
+	r := droppedNewRepo(t)
+	r.commit("sh", "sh", droppedShell(true, "", ""))
+	r.git("checkout", "-q", "-b", "par")
+	r.commit("the parent's second function", "sh", droppedShell(false, "", ""))
+	r.git("checkout", "-q", "-b", "pr")
+	r.commit("the child deletes it", "sh", droppedShell(true, "", ""), "c", "c1\n")
+	r.squash("par")
+	r.on("pr")
+	r.resolve("main", "sh", droppedShell(true, "", "# the child's own note\n"))
+	r.expect("the parent's function, which the child deleted and main's squash brought back: nothing", nil, 0, "main", "pr")
+}
+
+// A stacked build deletes a function its parent's branch keeps and edits beside, then merges that branch,
+// keeping the deletion. If a commit on that branch, which does not come after the deletion, counted as
+// putting the function back, main's line in it would print.
+func TestDroppedCheckOwnDeleteParallelBranch(t *testing.T) {
+	parent := func(sh string) string { return strings.Replace(sh, "a line of the third", "the parent's line", 1) }
+	r := droppedOwnDelete(t)
+	r.git("checkout", "-q", "-b", "par", "main")
+	r.commit("the parent's third", "sh", parent(droppedShell(false, "", "")))
+	r.on("pr")
+	r.resolve("par", "sh", parent(droppedShell(true, "", "")))
+	sq := r.squash("par")
+	r.mainSh(parent(droppedShell(false, droppedInside, "")))
+	r.resolve("main", "sh", parent(droppedShell(true, "", "")))
+	r.expect("main's line in a function the build deleted, its parent's branch merged after: nothing", nil, 0,
+		"main", "pr", "--merged", r.git("rev-parse", "par")+":"+sq)
+}
+
+// The PR deletes a file git takes as binary, and main makes it a shorter text file. git gives no hunks
+// between the two, so if none were read as the same file, the check would panic on a line main's lacks.
+func TestDroppedCheckOwnDeleteBinary(t *testing.T) {
+	r := droppedNewRepo(t)
+	r.commit("a binary g", "g", "a\x00b\ntwo\nthree\nfour\n")
+	r.git("checkout", "-q", "-b", "pr")
+	r.git("rm", "-q", "g")
+	r.commit("pr deletes it", "h", "h1\n")
+	r.on("main")
+	r.commit("main's g is text", "g", "main's text\n")
+	r.on("pr")
+	r.start("main")
+	r.git("rm", "-q", "-f", "g")
+	m := r.finish()
+	r.expect("a binary file the PR deleted, which main made text: its line prints",
+		[]string{droppedSeven(m) + " g: main's text"}, 1, "main", "pr")
 }
