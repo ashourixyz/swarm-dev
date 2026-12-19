@@ -358,8 +358,8 @@ for wf, names in GATED.items():
             check("%s: '%s' runs only when %s, never under ||" % (at, field(s, "name"), want), says_no(field(s, "if"), want))
 jobs = wfs["ci.yml"]
 agg = jobs.get("test", {"head": [], "steps": []})
-check("ci.yml test: needs every test-shard, runs always and passes only on their success",
-      {"needs: test-shard", "if: always()"} <= set(agg["head"])
+check("ci.yml test: needs every test-shard, runs whatever they did but on a cancelled PR run, and passes only on their success",
+      {"needs: test-shard", "if: ${{ !cancelled() || github.event_name != 'pull_request' }}"} <= set(agg["head"])
       and any("${{ needs.test-shard.result }}" in "\n".join(s) and field(s, "run") == "'[ \"${RESULT}\" = success ]'"
               for s in agg["steps"]))
 total = sum(len(n) for n in GATED.values())

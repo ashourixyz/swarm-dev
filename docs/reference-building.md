@@ -637,6 +637,7 @@ wait starts ends it on its first read. A builder `wait` follows through herdr (n
 session) gets the same check. `--past` refuses a `<sha>` that is not 40 hex characters, a conductor,
 a review agent, `--until-report`, `--lead`, and a name with no story file on the board or no
 worktree. A refused wait waits on nothing.
+`wait` tells a conductor from a builder whose slug starts with `conduct-` by the role on the name's newest `.swarm/agents.tsv` line, and takes a `conduct-` name with no line there for a conductor.
 A codex agent, or one with no recorded session, is waited on through herdr's status. `wait`
 listens on herdr's event stream (the socket at `HERDR_SOCKET_PATH`, which herdr sets in every pane)
 and returns the moment herdr says the agent is `idle`, `blocked` or `done`, or `gone` when its pane
@@ -889,6 +890,8 @@ events.tsv logs that line as the tell's outcome instead of `ok`, so queued findi
 review round. An agent whose turn is over counts as idle even while background shells keep its
 session busy: its session log ends on the reply that ended the turn, as for a note's wake. So a
 builder at its prompt with a test running in the background is told.
+So is an agent whose turn is over while each background task it has running is a `swarm.sh` wait or was started `stall_minutes` or more ago: on 2026-12-17 two tells waited on hung background shells until the lead typed them in.
+Close, tidy and status still count such a task as work at any age, since a close would kill it.
 A resume to an agent whose pane shows its turn ended on a network error goes at once while the network answers, whatever herdr lists: after the 2026-12-08 outage, two resumes to such agents were queued as busy.
 A newer tell of the same kind
 replaces a queued one that has not been sent. So does a tell of that kind sent at once after the

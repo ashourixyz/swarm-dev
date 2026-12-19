@@ -24,13 +24,13 @@ NET_READ_LINE='Get "https://api.github.com/repos/o/r/pulls/7/commits?per_page=10
 # NET_READ_BODY_LINE: what the body prints on both trees, and nopy_test.sh's FX_EXPECT.
 NET_READ_BODY_LINE="net_read_body: answer"
 
-# net_read_project <once|every|slow> — dropped_project, with a gh of its own in front of dropped_stubs':
+# net_read_project <once|every|slow> — dropped_project with DROPPED_LATE, and a gh of its own in front of dropped_stubs':
 # its reads of PR 7's commits fail on the network on the first read (once) or on every read (every), or
 # sleep 30 s, past a SWARM_BASE_MOVED_WAIT of 5 s (slow), each read within BASE_MOVED_WAIT's 60 s
 # otherwise. Every other call goes to dropped_stubs' gh. The command is dropped-lines on OWN with no
 # --story, which reads those commits first.
 net_read_project() {
-  dropped_project
+  DROPPED_LATE=1 dropped_project
   {
     printf '#!/usr/bin/env bash\nONCE=%q NEXT=%q MODE=%q NET=%q\n' "${ROOT}/fx/net-once" "${ROOT}/bin/gh" "$1" "${NET_READ_LINE}"
     cat <<'NET_READ_GH'
@@ -53,7 +53,7 @@ NET_READ_GH
 }
 
 # The read fails on the network once, then answers: dropped-lines goes on to the scan, and finds
-# fx_dropped_no_story's drop.
+# main's dropped line.
 fx_net_read_once() { net_read_project once; }
 # Every read fails on the network: after 3, dropped-lines stops naming the read's last line.
 fx_net_read_every_try() { net_read_project every; }

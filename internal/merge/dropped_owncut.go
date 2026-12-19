@@ -8,7 +8,8 @@ package merge
 // before the parent's squash reached the base, and whose merge of the base kept the rewrite
 // (https://github.com/ashourixyz/swarm-dev/pull/1083). It also covers a build that put a dropped line
 // back and then removed it in a commit of its own (https://github.com/ashourixyz/swarm-dev/pull/1649).
-// A copy the base added that the PR's side never held still prints, since no commit's parent held it.
+// A copy the base added that the PR's side never held clears only inside code the PR's own commit deleted
+// (droppedDeletion, the last part of this file); any other still prints, since no commit's parent held it.
 // A removal that a later commit or merge undid, by adding copies of the line back, clears nothing, and
 // neither does one whose copies the PR's own edits already cleared (droppedExtended). A removal the
 // merge's PR side holds clears a line only where the merge base of the merge's sides has no copy of
@@ -22,6 +23,7 @@ package merge
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 )
 
@@ -40,6 +42,8 @@ type droppedCuts struct {
 	files   map[droppedAt]*droppedCounts  // each path read at a commit, counted; nil where it has none
 	on      map[[2]string]bool            // whether a commit is on another
 	short   map[droppedSideKey]int        // per merge's PR side and line, the removals it holds used so far
+	inside  map[droppedInsideKey]*droppedCounts
+	added   map[string]bool // the words of each line the PR's diff adds; nil until read
 }
 
 // droppedSideKey is a merge's PR side and one head key: a key of droppedCuts' short.
@@ -61,13 +65,14 @@ type droppedRemoval struct {
 // reads the removals of the PR's own commits from the key's file, under the key's name for it. Each
 // cleared entry of the key first uses up one copy of a removal it could stand for (use), since an edit
 // that cleared it also removed the line. Then, in kept's order, an entry that can use one does not
-// print.
+// print. Of those left, an entry that can use up a line the base added inside code the PR's own commits
+// deleted (useInside) does not print either, once each entry cleared before has used up one.
 func droppedOwnCut(kept, cleared []droppedEntry, own *droppedOwn) ([]droppedEntry, error) {
 	if own == nil || len(kept) == 0 {
 		return kept, nil
 	}
 	c := &droppedCuts{own: own, commits: map[string][]droppedCutCommit{}, files: map[droppedAt]*droppedCounts{},
-		on: map[[2]string]bool{}, short: map[droppedSideKey]int{}}
+		on: map[[2]string]bool{}, short: map[droppedSideKey]int{}, inside: map[droppedInsideKey]*droppedCounts{}}
 	cuts := map[droppedHeadKey][]*droppedRemoval{}
 	for _, e := range kept {
 		k := e.key()
@@ -86,16 +91,19 @@ func droppedOwnCut(kept, cleared []droppedEntry, own *droppedOwn) ([]droppedEntr
 		}
 	}
 	var left []droppedEntry
+	done := slices.Clone(cleared)
 	for _, e := range kept {
 		used, err := c.use(cuts[e.key()], e)
 		if err != nil {
 			return nil, err
 		}
-		if !used {
+		if used {
+			done = append(done, e)
+		} else {
 			left = append(left, e)
 		}
 	}
-	return left, nil
+	return c.outside(left, done)
 }
 
 // use uses up one copy of the first of cuts that can stand for e, and reports whether there was one. A
@@ -268,4 +276,374 @@ func (c *droppedCuts) read(rev string, path []byte) (*droppedCounts, error) {
 	}
 	c.files[key] = got
 	return got, nil
+}
+
+// droppedDeletion is the code one ordinary commit of the PR's own deleted from a file, as far as the
+// deletion still stands. What the base's file then holds inside it goes with it: a line the base added
+// there, as to bash that a port deletes, and the deleted code itself, as where a parent's squash brings the
+// base a file the build's own commit had deleted (https://github.com/ashourixyz/swarm-dev/pull/2363).
+type droppedDeletion struct {
+	parent string          // the commit's first parent
+	name   string          // the file's name there
+	lines  [][]byte        // its lines there
+	gone   map[int]bool    // the numbers of those the commit removed and every later commit of the PR (since) lacks
+	whole  bool            // the commit deleted the file, and no later one has it
+	added  map[string]bool // the lines the PR's diff adds, by their words (adds)
+}
+
+// droppedInsideKey is a key of droppedCuts' inside: a merge and a file.
+type droppedInsideKey struct {
+	merge string
+	file  droppedFile
+}
+
+// outside is left less the entries whose line stands inside code the PR's own commits deleted (useInside).
+// done, the entries cleared before, first use up such lines, since one of them may be that line.
+func (c *droppedCuts) outside(left, done []droppedEntry) ([]droppedEntry, error) {
+	if len(left) == 0 {
+		return nil, nil
+	}
+	for _, e := range done {
+		if _, err := c.useInside(e); err != nil {
+			return nil, err
+		}
+	}
+	var out []droppedEntry
+	for _, e := range left {
+		used, err := c.useInside(e)
+		if err != nil {
+			return nil, err
+		}
+		if !used {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// useInside uses up one copy of e's line that the base side of e's merge has gained, since the merge base
+// of the merge's sides, inside code the PR's own commits deleted, and reports whether there was one.
+func (c *droppedCuts) useInside(e droppedEntry) (bool, error) {
+	if e.origin == nil {
+		return false, nil
+	}
+	s := e.origin.scan
+	key := droppedInsideKey{merge: s.merge, file: droppedFileOf(e.origin.path, e.origin.after)}
+	lines, read := c.inside[key]
+	if !read {
+		var err error
+		if lines, err = c.insideOf(s, e.origin.path, e.origin.after); err != nil {
+			return false, err
+		}
+		c.inside[key] = lines
+	}
+	if lines.of(e.text) == 0 {
+		return false, nil
+	}
+	lines.take(e.text)
+	return true, nil
+}
+
+// insideOf is the lines of a file that stand inside code the PR's own commits deleted at the base side of
+// s's merge, less those that stood there at the merge base of its sides, which an earlier merge answers
+// for. There are none where the sides, or base and head, have no merge base.
+func (c *droppedCuts) insideOf(s *droppedScan, path, after []byte) (*droppedCounts, error) {
+	if !s.hasMB || s.mergeBase == "" {
+		return nil, nil
+	}
+	name := path
+	if len(after) > 0 {
+		name = after
+	}
+	dels, err := c.deletions(s, name)
+	if err != nil || len(dels) == 0 {
+		return nil, err
+	}
+	var at [2]*droppedCounts
+	for i, rev := range []string{s.sides.base, s.mb} {
+		if at[i], err = c.insideAt(s, dels, rev, path, after); err != nil {
+			return nil, err
+		}
+	}
+	return at[0].minus(at[1]), nil
+}
+
+// droppedAround is how many lines each way around a change must be deleted for it to sit inside a deletion:
+// the context git diff gives a hunk.
+const droppedAround = 3
+
+// deletions is what each ordinary commit of the PR's own that the PR side of s's merge holds deleted from
+// the file at name and that still stands, less what is no block of deleted code (blocks). A line that
+// stands again in a later commit's file, the merge's and any after it included (since), was put back, so it
+// does not count, even where a commit then took it out again. Each change to the file on the way from the
+// deletion to the head is one of those commits, so the merge and the head need no read of their own.
+func (c *droppedCuts) deletions(s *droppedScan, name []byte) ([]droppedDeletion, error) {
+	commits, err := c.touching(string(name))
+	if err != nil {
+		return nil, err
+	}
+	added, err := c.adds(s)
+	if err != nil {
+		return nil, err
+	}
+	var got []droppedDeletion
+	for i, x := range commits {
+		if x.merge {
+			continue
+		}
+		held, err := c.holds(s.sides.pr, x.sha)
+		if err != nil {
+			return nil, err
+		}
+		if !held {
+			continue
+		}
+		lines, err := s.reads.read(x.parent, name)
+		if err != nil {
+			return nil, err
+		}
+		if lines == nil { // the commit made the file
+			continue
+		}
+		lines = droppedNoEnd(lines)
+		d := droppedDeletion{parent: x.parent, name: string(name), lines: lines, gone: map[int]bool{}, whole: true, added: added}
+		for n := range lines {
+			d.gone[n+1] = true
+		}
+		since, err := c.since(x.sha, commits[i+1:])
+		if err != nil {
+			return nil, err
+		}
+		for _, rev := range append([]string{x.sha}, since...) {
+			if !d.stands() {
+				break
+			}
+			if err := d.lacking(s, rev); err != nil {
+				return nil, err
+			}
+		}
+		d.blocks()
+		if d.stands() {
+			got = append(got, d)
+		}
+	}
+	return got, nil
+}
+
+// since is each of later, commits of the PR that touch one file, that comes after rev in its history.
+func (c *droppedCuts) since(rev string, later []droppedCutCommit) ([]string, error) {
+	var got []string
+	for _, x := range later {
+		after, err := c.holds(x.sha, rev)
+		if err != nil {
+			return nil, err
+		}
+		if after {
+			got = append(got, x.sha)
+		}
+	}
+	return got, nil
+}
+
+// stands reports whether anything d deleted is still gone: a line, or a whole file, which may be empty.
+func (d *droppedDeletion) stands() bool { return d.whole || len(d.gone) > 0 }
+
+// lacking keeps in d only the lines that git diff removes from d's file to rev's file of the same name:
+// all of them where rev has no such file.
+func (d *droppedDeletion) lacking(s *droppedScan, rev string) error {
+	now, err := s.reads.read(rev, []byte(d.name))
+	if err != nil || now == nil {
+		return err
+	}
+	d.whole = false
+	hunks, err := s.hunks(droppedNoContext, d.parent, []byte(d.name), rev, []byte(d.name))
+	if err != nil {
+		return err
+	}
+	still, at := map[int]bool{}, 0
+	for _, line := range hunks {
+		if start, _, ok := droppedHunkAt(line, '-'); ok {
+			at = start
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "-"):
+			still[at] = d.gone[at]
+			at++
+		case strings.HasPrefix(line, " "): // a config can add context
+			at++
+		}
+	}
+	for n := range d.gone {
+		if !still[n] {
+			delete(d.gone, n)
+		}
+	}
+	return nil
+}
+
+// insideAt is the lines of rev's file, under rev's own name for it, that stand inside one of dels (holds):
+// each line once, however many of dels it is inside. It is nil where rev has no such file.
+func (c *droppedCuts) insideAt(s *droppedScan, dels []droppedDeletion, rev string, path, after []byte) (*droppedCounts, error) {
+	name, lines, err := s.reads.named(rev, path, after)
+	if err != nil || lines == nil {
+		return nil, err
+	}
+	at := map[int]bool{}
+	for _, d := range dels {
+		hunks, err := s.hunks(droppedNoContext, d.parent, []byte(d.name), rev, name)
+		if err != nil {
+			return nil, err
+		}
+		if len(hunks) == 0 && !slices.EqualFunc(d.lines, droppedNoEnd(lines), bytes.Equal) {
+			continue // git gives no lines for files it takes as binary, so none can be placed
+		}
+		for _, n := range d.holds(hunks) {
+			at[n] = true
+		}
+	}
+	got := droppedCount(nil)
+	for n := range at {
+		got.add(lines[n-1], 1)
+	}
+	return got, nil
+}
+
+// droppedNoEnd is lines, a file split at each newline, less the empty one a split leaves after the last.
+func droppedNoEnd(lines [][]byte) [][]byte {
+	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
+		return lines[:n-1]
+	}
+	return lines
+}
+
+// holds is the numbers, in the file hunks (-U0) leads to from d's file, of each line inside d's deletion:
+// each line of the deleted code that file has too, as a parent's squash brings it, and each line a hunk
+// adds inside it (surrounds).
+func (d *droppedDeletion) holds(hunks []string) []int {
+	var got []int
+	old, now, in := 1, 1, false
+	both := func() { // a line both files have
+		if d.gone[old] {
+			got = append(got, now)
+		}
+		old, now = old+1, now+1
+	}
+	for _, line := range hunks {
+		if start, n, ok := droppedHunkAt(line, '-'); ok {
+			if n == 0 { // git names the line before a hunk that removes none
+				start++
+			}
+			for old < start {
+				both()
+			}
+			in = d.surrounds(start, start+n)
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "+"):
+			if in {
+				got = append(got, now)
+			}
+			now++
+		case strings.HasPrefix(line, "-"):
+			old++
+		case strings.HasPrefix(line, " "): // a config can add context
+			both()
+		}
+	}
+	for old <= len(d.lines) {
+		both()
+	}
+	return got
+}
+
+// surrounds reports whether a change to d's file that takes the place of its lines from up to to, none
+// where the two are the same, sits inside the code d deleted: d deleted those lines, the
+// droppedAround lines each way around them, and the line just before and just after, so a line added past
+// the file's first or last line is beside the deletion, unless d deleted the whole file. It does not where
+// the PR's diff adds those lines elsewhere (droppedMoved), as the change may then be lost.
+func (d *droppedDeletion) surrounds(from, to int) bool {
+	if !d.whole && (!d.gone[from-1] || !d.gone[to]) {
+		return false
+	}
+	first, end := max(1, from-droppedAround), min(len(d.lines)+1, to+droppedAround)
+	for n := first; n < end; n++ {
+		if !d.gone[n] {
+			return false
+		}
+	}
+	return !droppedMoved(d.lines[first-1:end-1], d.added)
+}
+
+// blocks takes out of d each run of lines too short to hold a change with droppedAround lines each way:
+// that is an edit of those lines and no block of deleted code. A whole file is one however short.
+func (d *droppedDeletion) blocks() {
+	if d.whole {
+		return
+	}
+	for from := 1; from <= len(d.lines); from++ {
+		to := from
+		for d.gone[to] {
+			to++
+		}
+		if to-from < 2*droppedAround {
+			for n := from; n < to; n++ {
+				delete(d.gone, n)
+			}
+		}
+		from = to
+	}
+}
+
+// droppedMoved reports whether added, the PR's diff's added lines by their words (adds), holds at least
+// half of lines: of those of droppedExtendedWords words or more, as a } or a fi is added anywhere, or
+// where there are none, of those with a word.
+func droppedMoved(lines [][]byte, added map[string]bool) bool {
+	for _, least := range []int{droppedExtendedWords, 1} {
+		n, back := 0, 0
+		for _, line := range lines {
+			if len(droppedWords(line)) < least {
+				continue
+			}
+			n++
+			if added[droppedWording(line)] {
+				back++
+			}
+		}
+		if n > 0 {
+			return 2*back >= n
+		}
+	}
+	return false
+}
+
+// droppedWording is line's words joined by one space, so a line re-indented reads the same.
+func droppedWording(line []byte) string {
+	return string(bytes.Join(droppedWords(line), []byte(" ")))
+}
+
+// adds is the wording of each line the PR's diff, from the merge base of base and head to the head, adds
+// in any file, a renamed file's lines all counted as added, and a binary one's read as text. Read once.
+func (c *droppedCuts) adds(s *droppedScan) (map[string]bool, error) {
+	if c.added != nil {
+		return c.added, nil
+	}
+	d := c.own.git.run("diff", "-U0", "--text", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+		"--src-prefix=a/", "--dst-prefix=b/", "--end-of-options", s.mergeBase, s.head, "--")
+	if d.code != 0 {
+		return nil, droppedStopf("cannot read the PR's diff from %s to %s: %s",
+			droppedShort(s.mergeBase), droppedArgText(droppedShort(s.head)), d.errLine)
+	}
+	changes, err := droppedHunks(d.stdout)
+	if err != nil {
+		return nil, err
+	}
+	c.added = map[string]bool{}
+	for _, h := range changes {
+		for _, line := range h.put {
+			c.added[droppedWording(line)] = true
+		}
+	}
+	return c.added, nil
 }

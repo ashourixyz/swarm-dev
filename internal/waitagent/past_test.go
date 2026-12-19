@@ -164,6 +164,35 @@ func TestPastTargetGivesTheStory(t *testing.T) {
 	}
 }
 
+// A conduct-* name is a conductor's or a story's builder's by the role on its newest agents.tsv line,
+// and a conductor's with no line. If Target goes by the name alone, or by an older line, this goes red.
+func TestPastTargetConductSlug(t *testing.T) {
+	const name = "conduct-x"
+	refusal := pastForm + " waits on a builder, not the conductor " + name
+	for _, c := range []struct{ what, agents, want string }{
+		{"its builder", builderLine("code", name), ""},
+		{"its stepped-up builder", builderLine("code", name) + builderLine("escalate", name), ""},
+		{"a builder after a conductor", builderLine("conduct", name) + builderLine("code", name), ""},
+		{"a conductor", builderLine("conduct", name), refusal},
+		{"a conductor after a builder", builderLine("code", name) + builderLine("conduct", name), refusal},
+		{"no line", builderLine("code", "s1"), refusal},
+	} {
+		d := pastDeps(&pastRepo{origin: pastS1.Origin}, &pastHost{})
+		d.Agents = c.agents
+		d.IsFile = func(p string) bool { return p == pastBoard+"/stories/"+name+".md" }
+		d.StoryRepo = func(string) string { return "svc" }
+		d.IsDir = func(p string) bool { return p == "/r/svc-wt/"+name }
+		want := PastTarget{}
+		if c.want == "" {
+			want = PastTarget{Sha: pastOld, Worktree: "/r/svc-wt/" + name, Branch: "story/" + name, Origin: pastS1.Origin}
+		}
+		got, err := Target(name, pastOld, name, d)
+		if got != want || pastErrText(err) != c.want {
+			t.Errorf("Target(%s), %s = %+v, %q; want %+v, %q", name, c.what, got, pastErrText(err), want, c.want)
+		}
+	}
+}
+
 func pastErrText(err error) string {
 	if err == nil {
 		return ""
