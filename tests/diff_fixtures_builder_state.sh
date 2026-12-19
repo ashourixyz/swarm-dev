@@ -5,7 +5,8 @@
 # (bin/ported/_builder-state) runs its binary straight, as `<binary> _builder-state <slug>` with the frame
 # binary_run hands it set here, never through swarm.sh, whose own start runs awk. An older tree runs its
 # own builder_state, the function's lines out of that tree's bin/lib/board.sh, after bin/swarm.sh's
-# agent_name and json, with own_panes the tree's binary's _own-panes, as its bin/lib/agents.sh runs it.
+# agent_name and json, and its own_panes: the tree's binary's _own-panes where its bin/lib/agents.sh
+# runs that, else the bash function's own lines (a tag such as v0.47.2, before _own-panes).
 # The state folder's tab record puts builder s in pane w1:p1. The cases: outside herdr (none, no call);
 # herdr's list with s in w1:p1 (open), with s in another project's pane and another name in w1:p1
 # (none), and a list herdr fails to give (unknown). The command prints `<case>: <state>` for each, then
@@ -47,9 +48,23 @@ bs_herdr() {
   FX_HERDR="${ROOT}/herdr-bs"
 }
 
+# bs_own_panes — the older tree's own_panes, as bash -c's program text: one that runs the binary's
+# _own-panes in its bin/lib/agents.sh runs the tree's binary straight, with STATE_DIR from the
+# environment; else the function's own lines.
+# shellcheck disable=SC2016 # the program expands BS_BIN and STATE_DIR
+bs_own_panes() {
+  local agents="${TREE}/bin/lib/agents.sh" fn
+  if grep -q '^own_panes() {.*_own-panes' "${agents}"; then
+    echo 'own_panes() { "${BS_BIN}" _own-panes "${STATE_DIR}" 2>/dev/null || true; }'; return
+  fi
+  fn="$(sed -n '/^own_panes() {/,/^}/p' "${agents}")"
+  [[ -n "${fn}" ]] || { echo "builder state body: no own_panes() in ${agents}" >&2; return 1; }
+  printf '%s\n' "${fn}"
+}
+
 # The cases, through the tree's binary, or its bash builder_state on an older tree.
 fx_builder_state_body() {
-  local p="${ROOT}/proj" lists="${ROOT}/lists" bin fn
+  local p="${ROOT}/proj" lists="${ROOT}/lists" bin fn own
   mkdir -p "${p}/.swarm/state" "${p}/docs" "${lists}"
   printf 'w1:p1 s\n' > "${p}/.swarm/state/t-tab"
   printf '{"result":{"agents":[{"name":"s","pane_id":"w1:p1"}]}}\n' > "${lists}/open.json"
@@ -69,10 +84,10 @@ fx_builder_state_body() {
     fn="$(sed -n -e '/^builder_state() {/,/^}/p' -e '/^agent_name() {/,/^}/p' -e '/^json() /p' \
       "${TREE}/bin/lib/board.sh" "${TREE}/bin/swarm.sh")"
     [[ -n "${fn}" ]] || { echo "builder state body: no builder_state() in ${TREE}/bin/lib/board.sh" >&2; return 1; }
-    # shellcheck disable=SC2016 # the program expands BS_BIN and STATE_DIR
+    own="$(bs_own_panes)" || return 1
     FX_CMD=(bash -c "AGENT_NAME_MAX=32
-${fn}"'
-own_panes() { "${BS_BIN}" _own-panes "${STATE_DIR}" 2>/dev/null || true; }
+${fn}
+${own}"'
 bs_state() { builder_state s; }
 '"${BS_CHECK}" _ "${BS_DONE}" "${lists}")
   fi
