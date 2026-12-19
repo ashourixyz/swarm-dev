@@ -1,0 +1,1 @@
+writes nothing but the two refs under refs/swarm/dropped-lines/ its check fetches into in the PR's clone, which it deletes itself on every return

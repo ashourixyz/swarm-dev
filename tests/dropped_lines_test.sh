@@ -1259,7 +1259,7 @@ check "dropped-lines: a die (a head that is no SHA) exits 2, not 1" \
 check "dropped-lines: a --story that is no slug: the usage line, exit 2" \
   "swarm: dropped-lines: usage: swarm.sh dropped-lines [--story <slug>] <owner/repo> <n> <40-character head SHA> <base>"$'\n'"exit 2" \
   "$(DL_STORY=../s dl "${DROP}")"
-# A stop before merge.sh is sourced: outside any swarm project, the EXIT trap has no dropped_refs_drop.
+# A stop before the binary runs: outside any swarm project, swarm.sh's EXIT trap makes it exit 2.
 check "dropped-lines: outside a swarm project, a stop at startup exits 2 with only its own line" \
   "swarm: not in a swarm project: no .claude/swarm/config above here and not in a git repo"$'\n'"exit 2" \
   "$(rc=0; out="$(cd "${ROOT}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" dropped-lines acme/widget 7 "${DROP}" main 2>&1)" || rc=$?
@@ -1306,7 +1306,7 @@ echo '[]' > "${ROOT}/pulls.json"
 check "dropped-lines: the same, gh listing no PR that holds the second parent: exit 2, saying so" \
   "$(unchecked "no PR")" "$(dl "${KID}")"
 # PR 7's body says it is stacked on #6, whose squash SQ holds s as PM brought it in, as after the parent's
-# branch was rewritten: PM is checked against SQ. Through --pr, which dropped_lines passes.
+# branch was rewritten: PM is checked against SQ. Through --pr, which the dropped-lines command passes.
 printf '{"body":"Merge after https://github.com/acme/widget/pull/6"}\n' > "${ROOT}/view-7.json"
 printf '{"state":"MERGED","mergeCommit":{"oid":"%s"}}\n' "${SQ}" > "${ROOT}/view-6.json"
 check "dropped-lines: the same, PR 7 stacked on #6, whose squash holds what PM brought in: exit 0" \
