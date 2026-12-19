@@ -2,7 +2,10 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/brief"
 )
 
 // _rule prints the named rule's text on stdout and its warning on stderr, exits 0 and writes nothing;
@@ -18,6 +21,9 @@ func TestRuleEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := []string{"SWARMDEV_HOME=" + root + "/plugin", "SWARMDEV_PROJECT=" + root, "SWARMDEV_BOARD=" + root + "/docs"}
+	// names is the table's list as the usage lines give it, read from the table, so a rule another
+	// file registers changes no row here.
+	names := strings.Join(brief.Names(), ", ")
 	missing := "swarm: " + root + "/plugin/rules.md is missing, so this brief carries none of swarm-dev's rules\n"
 	for _, c := range []struct {
 		name           string
@@ -26,8 +32,8 @@ func TestRuleEntry(t *testing.T) {
 		stdout, stderr string
 	}{
 		{"project-rules", []string{"_rule", "project-rules", root + "/brief.md"}, 0, "B\nx <!-- lesson: k -->\n", missing},
-		{"no rule", []string{"_rule"}, exitUsage, "", "swarm: _rule takes a rule (project-rules), and was given none\n"},
-		{"an unknown rule", []string{"_rule", "nope"}, exitUsage, "", "swarm: _rule has no rule 'nope' (rules: project-rules)\n"},
+		{"no rule", []string{"_rule"}, exitUsage, "", "swarm: _rule takes a rule (" + names + "), and was given none\n"},
+		{"an unknown rule", []string{"_rule", "nope"}, exitUsage, "", "swarm: _rule has no rule 'nope' (rules: " + names + ")\n"},
 		{"no brief path", []string{"_rule", "project-rules"}, exitUsage, "",
 			"swarm: usage: _rule project-rules <brief path> (takes 1, was given 0)\n"},
 		{"two brief paths", []string{"_rule", "project-rules", root + "/brief.md", root + "/brief.md"}, exitUsage, "",

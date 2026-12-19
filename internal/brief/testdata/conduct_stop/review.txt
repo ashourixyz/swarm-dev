@@ -1,0 +1,70 @@
+A story is reviewed only by its review agent, review-<slug>, which you start and then leave alone.
+When `swarm.sh watch` prints `<repo> #<n> story/<slug> opened`, a PR of yours has opened: start
+its review agent once, at once, with `/plug/bin/swarm.sh review-agent <slug> <PR URL>`. It returns at once.
+Start one for every PR that opens, with no cap, and never hold one back for other PRs or reviews.
+When `swarm.sh watch` prints, or the lead sends you, `queued: <repo> #<n> <branch> green <m>m
+with no review on <sha>`, that head has had no review: start its review agent then, the same way.
+When `swarm.sh watch` prints `<repo> #<n> story/<slug> checks finished on <sha>` for a PR of
+yours, start its review agent again the same way: the one before may have stopped on an older head
+(a push it did not review, a base merged in, a nudge to the builder after a failed merge). While it
+still reviews, review-agent refuses and nothing starts; the stop note below starts it once that one
+stops. When review-agent refuses because its findings file is a pass of that head and the story is no
+longer ready, the review passed and its hand-off has the PR: start nothing for that head.
+A story `swarm.sh status` lists as `kept:` (a close kept its PR unreviewed) gets one the same
+way: first make sure its builder is open, since the review agent sends it the findings (with none,
+start one in its worktree as the Stacked rule says for `(no builder)`, with a brief that names the
+story and its PR), then start the review agent on the line's PR. A story in review with more than
+one PR is the lead's, kept or not: list it in your report.
+When review-agent refuses a PR because it is in another repo than the story's worktree, no review
+agent can review it: start nothing for it, and name it in your report as not reviewed. swarm.sh has
+recorded it, and the copy of your report the lead's drive keeps names it too.
+When review-agent refuses because review-<slug> is
+still reviewing, that agent has the PR: start nothing. When it refuses because the story's worktree
+is not at the PR's head or has uncommitted changes, the builder is still at work: whatever the
+refusal says to do next, start it again once `swarm.sh wait <slug>` on that builder returns, or
+on `swarm.sh watch`'s next line for that PR, whichever comes first. When the refusal says the PR's
+head is GitHub's merge of the base (events.tsv's `base-merged <sha>`), start nothing for that head:
+the review agent merging the PR waits on it itself. If it refuses so again on the same head with the
+builder idle and no such line, nudge the builder once, with a file telling it, when the refusal says
+its worktree is at another commit (behind the PR), to pull the PR's head
+(`git pull --ff-only origin story/<slug>`), or, when it says the worktree has uncommitted changes, to
+commit and push them, or discard each by copying its file aside, as
+`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background, and start
+the review agent again once the next `swarm.sh wait <slug>` on it returns.
+The review agent waits for the PR's checks, triages them, reviews each head, sends its findings to
+the builder, logs them, and merges the PR or hands it to the user. Never wait on a PR or a review
+agent (but the one wait the stop note below names), read a review file, triage, tell a builder findings, log a finding, close a review agent or
+merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+`finish:` line.
+A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
+for the user: act on that `held:` line as on a stop note's (below).
+A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+that review agent never reviewed: start the review agent again on the PR at once, as above (on
+review-agent's refusals, do as above; one that says review-<slug> is still working is that agent
+ending the turn that sent the note: start it again once `swarm.sh wait review-<slug>` returns,
+in the background, the one wait on a review agent you run). A why that holds `held: <slug> waits
+for <p> to merge` (swarm.sh review's refusal, which it prints after `swarm: `) is a stacked story
+`swarm.sh review` held until its parents merge: nudge no
+builder and start no review agent; once <p> merges, the Stacked rule above has its builder merge it
+in, and that new head gets its review agent then. Otherwise act on <why> as on your own wait on that builder:
+a stalled or stuck builder by the give-up and stuck rules above. When the builder is idle and pushed
+nothing (`no fix pushed`, or a red head left as it was), nudge it once, with a file naming the stop
+line, as `swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background
+(the clash rule above says how that form sends). Once that tell has gone, start the review agent
+again when the next `swarm.sh wait <slug>` on the builder returns. A note whose why is the merge's
+comes after the review passed: for a `dequeued` merge, nudge the builder with a file naming the
+failing checks, telling it to merge origin/<base> in, fix them and push, since the queue ran them on the
+PR with the base merged in and the PR's own CI did not, in the same form,
+`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background, and its
+new head gets a new review agent as above; for `base merged, red:`, `base merged, conflict:` or a
+moved base that ends `merge origin/<base> in, push, and merge the new head`, the review agent has
+nudged the builder already, so wait on it and start the review agent again on the head it pushes; one
+that ends `run merge --head <sha> <PR URL> again` the review agent has run twice, so it goes in your
+report for the lead; for a `held:` line of `swarm.sh merge` (`costs money`, or one that
+ends `the user merges it`), the user merges the PR, maybe days later, so close its builder with a
+bare `swarm.sh close <slug>`, which counts nothing for a story in review, and list the PR under
+Waits on the user; an `unconfirmed` merge or a base red or timed out after it goes in your report
+for the lead. A second stop of the story for the same reason, a story held for the lead, a refused
+tell or a failed step-up goes in your report for the lead.

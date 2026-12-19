@@ -10,7 +10,8 @@ import (
 
 func init() {
 	// bash runs `binary_run _rule <name> [args]` where a brief's rule moved to Go: project_rules
-	// (bin/lib/build.sh) runs project-rules.
+	// (bin/lib/build.sh) runs project-rules, and stop_rule, fix_running, base_stop and review_rule run
+	// stop-rule, fix-running, base-stop and review-rule.
 	register("_rule", entry{needsFrame: true, run: ruleEntry})
 }
 
