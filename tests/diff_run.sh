@@ -124,14 +124,15 @@
 #     output from a pipe until it ends. Where /proc names what the parent sleeps in (Linux), a wait or
 #     a pipe read counts and a FIFO open does not, in any of the parent's threads, and every thread's
 #     list of children is read (a Go binary forks and waits off its first thread). A
-#     parent that has not yet reached its wait by the subshell's first call (the subshell has forked
-#     and started a gh by that time) would leave it a step of its own, and a parent blocked reading a
+#     subshell is waited on when any of its calls, or the start probe of a bash it starts, finds its
+#     parent waiting on it: a parent slow to reach its wait (bin/swarm.sh's, on a loaded machine) is seen
+#     waiting by a later call. One none of whose calls finds that would be a step of its own, and a parent blocked reading a
 #     pipe while an `&` job is its youngest child would make that job look waited on. A job the parent joins later is a step: one whose parent made a
 #     call through a newer child before its last call (`( ... ) & gh ...; wait`) was not waited on at
-#     once. One joined with no such call in between (`( ... ) & sleep 1; wait`) is placed by when its
-#     first call comes.
+#     once. One joined with no such call in between (`( ... ) & sleep 1; wait`) is on the foreground
+#     path when any of its calls comes during the wait.
 #   - A run that such a subshell starts in the background (bin/lib/lifecycle.sh's nohup'd and setsid'd
-#     runs, which swarm.sh's dispatch starts, and note_wake_later's subshell) is a step of its own,
+#     runs, which swarm.sh's dispatch starts, and the later wake a tell's note starts, _note-wake) is a step of its own,
 #     labelled by its argv, and keeps its calls made after the command exits.
 #   - A `gh ... &` the command itself runs is a step (hooks/agent-state.sh runs herdr so, unwaited);
 #     one that a bash below the command runs and never waits on would be a foreground call.
@@ -161,13 +162,14 @@
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
 # (1.234) <seconds> and the load column (0.52, or -) <load>; in .swarm/step-cache, the first line's key
 # (64 hex digits) <key> and the second line's time (Unix nanoseconds) <ns>. A value of another shape is left as it is.
-# The tell queue's (bin/lib/agents.sh's TELL_QUEUE, .swarm/tells): a queued tell's born, the 19 digits
+# The tell queue's (.swarm/tells, internal/tells' Dir): a queued tell's born, the 19 digits
 # that end its file's first line after `<slug> <pane> <from> ` (.sending.<token> and .claimed.<token>
 # too), and a .sent file's line of 19 digits, <born>; its check's .later line `<epoch> <token> <pid>`,
 # 10 digits, <pid>.<digits> and digits (or -, kept), <epoch> <token> <pid>; and in every stream, the
 # token `<pid>.<digits>` after .sending. or .claimed. in a name, or after `_tell-queue-check <name> `
-# in a check's argv, <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
-# line `<epoch>.<digits>` <epoch>.<token>.
+# in a check's argv (past a --herdr-wait <secs>), <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
+# line `<epoch>.<digits>` <epoch>.<token>, as is that token after `_note-wake <name> <inbox> ` in a later
+# wake's argv (past a --herdr-wait <secs>).
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
@@ -438,7 +440,8 @@ normalize() {
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
     if ($f =~ m{/\.swarm/step-cache$}) { s/^[0-9a-f]{64}$/<key>/ if $. == 1; s/^\d+$/<ns>/ if $. == 2 }
     s/\.(sending|claimed)\.\d+\.\d+\b/.$1.<token>/g;
-    s/\b(_tell-queue-check \S+ )\d+\.\d+\b/$1<token>/g;
+    s/\b(_tell-queue-check (?:--herdr-wait \d+ )?\S+ )\d+\.\d+\b/$1<token>/g;
+    s/\b(_note-wake (?:--herdr-wait \d+ )?\S+ \S+ )\d{10}\.\d+\b/$1<epoch>.<token>/g;
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)(?:\.(?:sending|claimed)\.[^/]+)?$} && $. == 1) { s/^(\S+ \S+ \S+ )\d{19}$/$1<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)\.sent$}) { s/^\d{19}$/<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.later$}) { s/^\d{10} \d+\.\d+ \d+$/<epoch> <token> <pid>/; s/^\d{10} \d+\.\d+ -$/<epoch> <token> -/ }
@@ -623,7 +626,7 @@ watch_group() {
 # made their first calls, each an "@@ [<argv>] <first call>" line and then the step's calls in order;
 # and <meta>/unplaced a "<call>\t<why>" line for each call the run cannot place. A process is on the
 # foreground path when it is the command, a bash that <meta>/starts says started with SIGINT or
-# SIGQUIT as it was, a process in a foreground call's chain, or one marked waited on (=w) by the first
+# SIGQUIT as it was, a process in a foreground call's chain, or one marked waited on (=w) by any
 # call that saw it. A background call's step is the first process of its chain, walked down from the
 # command, that is none of these; with none, or with only its leaf below a process on the foreground
 # path that is not the command, it is a foreground call. A chain the shim cut short, as a process
@@ -636,7 +639,7 @@ place_calls() {
   DR_TOP="$2" DR_ONE="${3:+${ONE_STEP}}" perl -e '
     my $m = shift; my $g = $ENV{DR_TOP}; my $one = $ENV{DR_ONE} // "";
     require "$m/waited.pl";
-    my (%argv, %first_up, @calls, %fg_proc, %bg_start, %step, %waited_first, %probe_waited, @order);
+    my (%argv, %first_up, @calls, %fg_proc, %bg_start, %step, %waited, %probe_waited, @order);
     if (open(my $f, "<", "$m/procs")) { while (<$f>) { chomp; my ($p, $u, $a) = split /\t/, $_, 3; $argv{$p} //= $a // ""; $first_up{$p} //= $u if ($u // 0) > 1 } }
     if (open(my $f, "<", "$m/starts")) {
       my %starts;
@@ -644,7 +647,7 @@ place_calls() {
         chomp; my ($p, $s, $rest) = split /\t/, $_, 3; $s //= ""; $rest //= "";
         if ($s eq "up") { $rest =~ s/^\s+//; my ($u, $a) = split /\s+/, $rest, 2; $argv{$p} //= $a // ""; $first_up{$p} //= $u if ($u // 0) > 1; next }
         if ($s eq "shim") { pop @{$starts{$p}}; next }
-        if ($s eq "w" || $s eq "nw") { $probe_waited{$p} //= $s eq "w" ? 1 : 0; next }
+        if ($s eq "w" || $s eq "nw") { $probe_waited{$p} ||= $s eq "w" ? 1 : 0; next }
         push @{$starts{$p}}, [$s, $rest];
       }
       for my $p (keys %starts) {
@@ -663,15 +666,16 @@ place_calls() {
       push @calls, { flag => $flag, chain => \@c, waited => \%w, end => $end // "", call => $call // "" };
     }
     for my $c (@calls) { next unless $c->{flag} eq "fg"; $fg_proc{$_} = 1 for @{$c->{chain}} }
-    # Whether each process was waited on, as the first call that saw it found it. A parent waiting on
+    # Whether each process was waited on, as any call that saw it found it (a parent may reach its wait
+    # only after the first call). A parent waiting on
     # a process at once forks nothing until it ends, so one whose parent made a call through a newer
     # child (a newer pid, as dr_newer reads them) before its own last call was joined later (`( ... ) & gh ...; wait`), not
-    # waited on at once: it stays off the foreground path, whenever its first call came.
+    # waited on at once: it stays off the foreground path, whenever its calls came.
     my (%parent, %last, @kid_calls);
     for my $n (0 .. $#calls) {
       my @ch = @{$calls[$n]{chain}};
       for my $i (0 .. $#ch) {
-        $waited_first{$ch[$i]} //= $calls[$n]{waited}{$ch[$i]} ? 1 : 0;
+        $waited{$ch[$i]} ||= $calls[$n]{waited}{$ch[$i]} ? 1 : 0;
         $last{$ch[$i]} = $n;
         my $u = $i < $#ch ? $ch[$i + 1] : ($calls[$n]{end} eq "top" ? $g : undef);
         next unless defined $u;
@@ -680,13 +684,13 @@ place_calls() {
       }
     }
     # A start probe saw the parent of a background bash while it ran, before that bash made any call,
-    # and a launcher that exits before its worker calls is known only so: its view comes first.
-    $waited_first{$_} = $probe_waited{$_} for keys %probe_waited;
+    # and a launcher that exits before its worker calls is known only so: its view counts as one more call.
+    $waited{$_} ||= $probe_waited{$_} for keys %probe_waited;
     for my $k (@kid_calls) {
       my ($u, $e, $n) = @$k;
-      for my $x (keys %waited_first) {
-        next unless $waited_first{$x} && ($parent{$x} // "") eq $u && dr_newer($e, $x) && $n < $last{$x};
-        $waited_first{$x} = 0;
+      for my $x (keys %waited) {
+        next unless $waited{$x} && ($parent{$x} // "") eq $u && dr_newer($e, $x) && $n < $last{$x};
+        $waited{$x} = 0;
       }
     }
     open(my $fg, ">", "$m/fg") or die "diff_run: cannot write $m/fg\n";
@@ -710,7 +714,7 @@ place_calls() {
         # a step, whether the command has exited by the call or not, and so is a leaf that began as a
         # background bash and then ran exec gh (as bash -c "...; exec gh ..." & does).
         my $k = $#$chain;
-        $k-- while $k >= 0 && ($fg_proc{$chain->[$k]} || $waited_first{$chain->[$k]});
+        $k-- while $k >= 0 && ($fg_proc{$chain->[$k]} || $waited{$chain->[$k]});
         if ($k < 0 || ($k == 0 && @$chain > 1 && !$bg_start{$chain->[0]})) { $path = "fg" } else { $root = $chain->[$k] }
       }
       if ($path eq "fg") {

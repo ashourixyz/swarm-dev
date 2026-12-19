@@ -767,26 +767,26 @@ internal/herdrwait/poll_loop*.go cmd/swarm/poll_loop*.go	tests/wait_poll_loop_te
 # internal/dirlock, the perl-mkdir lock in Go: CI's go-checks job runs its Go tests, internal/nextpane takes it for the
 # lead-agents workspace, which workspace_labels_test.sh drives, and port_locks_test.sh holds its take site's row.
 internal/dirlock/**	tests/workspace_labels_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/tells, the tell queue's names, lock, order and state reads in Go, has no caller yet: CI's go-checks job runs
-# its Go tests. The tell tests drive the bash it ports, and port_locks_test.sh holds its take site's row.
+# internal/tells, the tell queue's names, lock, order and state reads in Go, which the binary's tell and queued-tell
+# check run: CI's go-checks job runs its Go tests, the tell tests drive it, and port_locks_test.sh holds its take site's row.
 internal/tells/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_lock_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/flow_tell_refusals_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/tell, what tell decides before it sends in Go, has no caller yet: CI's go-checks job runs its Go tests.
-# The tell tests drive the bash it ports.
+# internal/tell, what tell decides before it sends in Go, which the binary's tell runs: CI's go-checks job runs its Go
+# tests, and the tell tests drive it.
 internal/tell/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/flow_tell_refusals_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/telldeliver, tell_deliver's two tries and the idle report over a stale blocked in Go, has no caller yet:
-# CI's go-checks job runs its Go tests. tell_blocked_test.sh drives the bash it ports.
+# internal/telldeliver, tell_deliver's two tries and the idle report over a stale blocked in Go, which the binary's
+# tell runs: CI's go-checks job runs its Go tests, and tell_blocked_test.sh drives it.
 internal/telldeliver/**	tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/notes, tell's note to a conductor and the prompt that wakes it in Go, has no caller yet: CI's go-checks
-# job runs its Go tests. tell_note_test.sh drives the bash it ports, and port_locks_test.sh holds its take sites' rows.
+# internal/notes, tell's note to a conductor and the prompt that wakes it in Go, which the binary's tell runs: CI's
+# go-checks job runs its Go tests, tell_note_test.sh drives it, and port_locks_test.sh holds its take sites' rows.
 internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# cmd/swarm/note_wake.go, the _note-wake entry (note_wake_later's check through internal/notes), has no caller yet:
-# CI's go-checks job runs its Go tests, and tell_note_test.sh drives the bash it ports.
+# cmd/swarm/note_wake.go, the _note-wake entry (the note's later wake through internal/notes), which the
+# binary's tell starts: CI's go-checks job runs its Go tests, and tell_note_test.sh drives it.
 cmd/swarm/note_wake*.go	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/tellcheck, the queued-tell check in Go, has no caller yet: CI's go-checks job runs its Go tests, and the tell
-# queue tests drive the bash it ports.
+# internal/tellcheck, the queued-tell check in Go, which the binary's _tell-queue-check runs: CI's go-checks job runs
+# its Go tests, and the tell queue tests drive it.
 internal/tellcheck/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The queued-tell check's entries (_tell-queue-check, _tell-strays) have no marker yet, so bash runs the check: CI's
-# go-checks job runs their Go tests, and the tell queue tests drive the bash they port.
+# The queued-tell check's entries (_tell-queue-check, _tell-strays), which a queued tell and wait --lead run: CI's
+# go-checks job runs their Go tests, and the tell queue tests drive them.
 cmd/swarm/tell_check*.go	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # rate_backoff's Go (the _rate-backoff entry, internal/ghrate's Backoff) and its fixtures: watch, wait-pr and
 # wait --lead reach it, which the rate tests and wait_pr_test.sh drive, and nopy_test.sh runs fx_rate_backoff_body.
@@ -825,12 +825,13 @@ internal/initproject/doc.go internal/initproject/board*.go internal/initproject/
 # internal/stable, swarm.sh stable's rules in Go, which the stable entry (cmd/swarm/stable.go) runs: CI's
 # go-checks job runs its Go tests, whose contract test reads scripts/build.sh --list.
 internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/tellqueue, tell_queue to tell_queue_later in Go, has no caller yet: CI's go-checks job runs its Go tests,
-# and the tell tests drive the bash it ports.
+# internal/tellqueue, tell_queue to tell_queue_later in Go, which the binary's tell runs: CI's go-checks job runs its
+# Go tests, and the tell tests drive it.
 internal/tellqueue/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The tell and _tell entries (cmd/swarm/tell.go), which nothing runs yet: their Go tests, which go-checks runs, compare
-# the Go's tell with bash's, and tell_mixed_test.sh runs both on one queue lock. The Go row's tests are its floor.
-cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_mixed_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The tell and _tell entries (cmd/swarm/tell.go), which swarm.sh tell and bash's tell_agent and conductor_note run:
+# go-checks runs their Go tests, the tell tests drive them, and tell_lock_test.sh holds the queue lock's protocol.
+# The Go row's tests are its floor.
+cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_arms_test.sh tests/merge_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/swarms, swarm.sh swarms' rules in Go, which the swarms entry runs: CI's go-checks job runs its Go
 # test, which replays testdata/ that agents.sh's swarms recorded, and swarms_test.sh drives swarm.sh swarms
 # through it. The floor is the tests that read every Go file by a glob.

@@ -28,7 +28,7 @@ check() { # <name> <test...>
 ALLOWED="
 deliver_prompt  the taken-up gate: herdr's working or blocked after a prompt, for any agent (out of the epic's scope; the binary's _deliver-prompt, internal/prompt's Deliver)
 agent_field     the definition: the one reader of herdr's agent list
-list_field      agent_field's reader, for a caller that reads herdr's list once and must tell a failed read from a gone agent (tell_queue_pass)
+list_field      agent_field's reader, for a caller that reads herdr's list once and must tell a failed read from a gone agent
 agent_status    the definition: herdr's status for an agent, used only by the fallbacks here
 read_state      the reader's herdr fallback for tell and free_agent_name: codex, or no session recorded
 herdr_wait      wait's herdr fallback: codex, or no session recorded
@@ -39,7 +39,6 @@ merged_review   reconcile's close of a merged story's review agent: herdr's word
 close_idle_wait close_when_idle's close of a review pane retired under its own merge: herdr's word when no session answers for it (none recorded, or gone), as merged_review reads it
 turn_ended      an API-error or auto-denied stop: herdr's done or idle, while open background shells keep the session busy
 upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and turn_ended's done or idle for upgrade_api_stopped
-tell_state      tell's between-turns check: herdr's done or idle in tell's one list, while background shells keep the session busy; the session log (between_turns) decides
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
 turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
