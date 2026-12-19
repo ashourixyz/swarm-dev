@@ -648,7 +648,8 @@ dispatch() {
   [[ "${cmd}" == _* ]] || lead_rename
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
-  # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e.
+  # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
+  # with its marker, the _findings-goal arm below is never reached.
   if is_ported "${cmd}"; then
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
@@ -683,13 +684,14 @@ dispatch() {
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
     _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
-    # record_incident it ran bare, under set -e; top_rung_hold under set +e.
+    # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
     _conduct-epic) conduct_epic "${1:?name}" || exit $? ;;
     _review-round) review_round "${1:?slug}" || exit $? ;;
     _top-rung) top_rung "${1:?slug}" || exit $? ;;
     _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
+    _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" ;;
     _restart-session) restart_session "${1:?session}" || exit $? ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
