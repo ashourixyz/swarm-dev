@@ -442,9 +442,11 @@ check "a findings tell herdr sent but not seen taken up counts toward round 3; o
 # does: another thing that could not be read (its pane, origin's default branch) says nothing about it.
 # unclear_reads <err> — "<start_unclear>|<rung_late>", yes when each takes start_agent's stderr <err> as a
 # brief that may have gone out. rung_late's pane read is stubbed to find the agent working, so it succeeds
-# only once its match lets it past.
+# only once its match lets it past. binary.sh, die and the settings are binary_run's frame, as swarm.sh
+# sets it, for start_unclear's _start-unclear entry; BOARD is the harness's own.
 unclear_reads() {
-  bash -c 'source "$1/bin/lib/build.sh"; source "$1/bin/lib/lifecycle.sh"
+  PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"; source "$1/bin/lib/lifecycle.sh"
+    source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     agent_name() { echo "$1"; }; agent_field() { echo w:9; }; prompt_settle() { echo taken; }; SLOW_PROMPT_TIMEOUT_MS=5000
     if start_unclear "$2"; then printf yes; else printf no; fi
     if rung_late u1 opus "$2" 2>/dev/null; then echo "|yes"; else echo "|no"; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
