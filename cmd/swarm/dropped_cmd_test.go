@@ -9,15 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The dropped-lines command in-process, over a bare origin at <root>/o/r.git, its clone <root>/r, which
 // repos_dir (<root>) names for o/r, and a project <root>/proj whose board docs/ is in its repo. W, a work
-// repo, pushes main with docs/stories/s.md; its branch own deletes that file, main then adds `fix: true`
-// to it, and own's merge of main keeps the deletion: PR 7's head, own. gh is droppedCmdTestHost.
+// repo, pushes main with docs/stories/s.md; its branch own adds a file, main then adds `fix: true` to s.md,
+// and own's merge of main deletes s.md: PR 7's head, own. No commit of own's deletes it, as the check then
+// clears main's line whatever the story, and these could not tell its own file's skip. gh is
+// droppedCmdTestHost.
 // internal/merge's dropped_cmd_test.go holds the rules; these hold what the frame hands them and what
 // the command prints and exits.
 
@@ -73,16 +74,16 @@ func droppedCmdTestSetup(t *testing.T) droppedCmdTestWorld {
 	refsGit(t, work, "add", "-A")
 	refsGit(t, work, "commit", "-q", "-m", "main0")
 	refsGit(t, work, "checkout", "-q", "-b", "own")
-	refsGit(t, work, "rm", "-q", "docs/stories/s.md")
-	refsGit(t, work, "commit", "-q", "-m", "the story is done")
+	droppedCmdTestWrite(t, work, "ownwork", "w\n")
+	refsGit(t, work, "add", "ownwork")
+	refsGit(t, work, "commit", "-q", "-m", "the story's work")
 	refsGit(t, work, "checkout", "-q", "main")
 	droppedCmdTestWrite(t, work, "docs/stories/s.md", "status: ready\nfix: true\nx\n")
 	refsGit(t, work, "commit", "-q", "-am", "fix: true")
 	refsGit(t, work, "push", "-q", origin, "main")
 	refsGit(t, work, "checkout", "-q", "own")
-	// own deleted s.md and main changed it: the merge stops on that conflict, which the deletion resolves.
-	_, _ = git.Repo{}.Run(iface.GitCall{Dir: work, Bound: refsTestBound, Args: []string{"merge", "-q", "--no-ff", "--no-commit", "main"}})
-	refsGit(t, work, "rm", "-q", "docs/stories/s.md")
+	refsGit(t, work, "merge", "-q", "--no-ff", "--no-commit", "main")
+	refsGit(t, work, "rm", "-q", "-f", "docs/stories/s.md")
 	refsGit(t, work, "commit", "-q", "--no-edit")
 	own := refsGit(t, work, "rev-parse", "HEAD")
 	refsGit(t, work, "push", "-q", origin, own+":refs/pull/7/head")
