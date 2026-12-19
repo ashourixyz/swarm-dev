@@ -724,7 +724,6 @@ dispatch() {
               --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
               *) review_agent "${1:-}" "${2:-}" ;;
             esac ;;
-    _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
