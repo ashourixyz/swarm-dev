@@ -114,8 +114,8 @@ A claim whose pid no longer runs, or one more than an hour past the limit below,
 While a merge waits for the lock, it reads its PR when it first finds the lock held, every 20 seconds (`MERGE_POLL`) after that, and once more as it takes the lock.
 A PR merged meanwhile ends the wait with `already merged: <PR URL> merged while this run waited, by another swarm.sh merge or by hand; this run merged nothing`, as after a base merge's wait (§ Merging, Waiting for the new head).
 A PR closed meanwhile refuses.
-The whole wait, from the merge's start until the PR merges, has a limit of 2 hours (`WaitLimit` in `internal/merge/waiter_ends.go`).
-A merge past it merges nothing and refuses with `timed out: this run has waited on <PR URL> for <time>, past merge's limit of 2h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again`.
+The whole wait, from the merge's start until the PR merges, has a limit of 4 hours (`WaitLimit` in `internal/merge/waiter_ends.go`).
+A merge past it merges nothing and refuses with `timed out: this run has waited on <PR URL> for <time>, past merge's limit of 4h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again`.
 The lock's wait checks the limit on each read of the PR, and a merge checks it again before it enqueues and before each wait for a new head's CI (§ Merging, Waiting for the new head).
 That wait for a new head's CI gets no more than the whole wait has left, and one cut short there refuses with the limit's line.
 In the merge queue the wait ends at the limit as for a signal: `merge` turns auto-merge off, takes the PR out of the queue, and adds what that did to the line (§ Merge queue).
@@ -837,11 +837,12 @@ The queue tests the PR on top of the base and the PRs queued ahead of it, so two
 green alone but red together never land. `merge` reads the PR back even when gh fails, since an
 error can follow an enqueue GitHub made, and a PR already in the queue is waited on as if it had
 just joined it. It prints `merge queue: <base> has one` first, whatever happens next. Then it reads
-the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read. The
-30 minutes for CI start when the PR's own merge group starts, and again for each group the queue
-rebuilds; waiting its turn behind other PRs, or for auto-merge to enqueue it, has a bound of its own,
-six times that (3 hours), which starts again when the queue takes its group apart.
-The whole wait's limit of 2 hours (§ Merging) ends a longer wait first.
+the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read.
+Once the PR's own merge group starts, the queue's own limit ends the wait for its checks: the ruleset's `check_response_timeout_minutes`, 60 in swarm-dev's own repo.
+GitHub drops a PR whose checks are still queued or running then, with the reason `checks_timed_out`, and `merge` reports it as a dequeue.
+The 30 minutes `merge` waits for CI elsewhere (`MERGE_CI_SECONDS`) do not apply to a merge group.
+Waiting its turn behind other PRs, or for auto-merge to enqueue it, has a bound of 3 hours, six times those 30 minutes, which starts again when the queue takes its group apart.
+Past the whole wait's limit of 4 hours (§ Merging), `merge` takes the PR out of the queue itself, even while a group's checks run.
 A head other than the one it checked stops the wait:
 `merge` turns auto-merge off and takes the PR out of the queue (GraphQL
 `disablePullRequestAutoMerge` and `dequeuePullRequest`), so a push made before the PR reached the
@@ -854,8 +855,8 @@ The queue pushes a batch of PRs at its last commit, so `merge` waits on the base
 the PR's merge commit, not on that commit itself. A PR that reads merged
 before GitHub shows its merge commit is read again, up to three times.
 A removal whose reason is `merged` is the queue merging the PR, which GitHub can still read as open: `merge` reads it again, and calls it a dequeue only when three reads find it still open.
-When a read fails because GitHub's GraphQL budget is spent, `merge` does not count it as a failed read: it prints `rate limited: GitHub's GraphQL budget resets at <time>; #<pr> stays queued with auto-merge on, and a push is seen only after the wait; waiting until then`, sleeps until the reset that `gh api rate_limit` names, and moves the 30-minute and 3-hour bounds above on by that sleep.
-Once those sleeps add up to more than 2 hours, such a read counts as failed again.
+When a read fails because GitHub's GraphQL budget is spent, `merge` does not count it as a failed read: it prints `rate limited: GitHub's GraphQL budget resets at <time>; #<pr> stays queued with auto-merge on, and a push is seen only after the wait; waiting until then`, sleeps until the reset that `gh api rate_limit` names, and moves the 3-hour bound above, and its own 4-hour bound on a running group, on by that sleep; the whole wait's limit does not move.
+Once those sleeps add up to more than 4 hours, such a read counts as failed again.
 A push made during the sleep is seen only when the sleep ends, by the first read after it.
 A rate limit with GraphQL budget left (GitHub's secondary limit) does not count either, and the next read comes a minute later.
 A PR that leaves the queue

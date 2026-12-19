@@ -125,8 +125,9 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
-# <head> (<since>, epoch seconds before the enqueue), <seconds> of CI from when its own merge group
-# starts: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
+# <head> (<since>, epoch seconds before the enqueue), for six times <seconds> while it waits its turn, and
+# for WaitLimit (internal/merge/waiter_ends.go) from when its own merge group starts, since GitHub drops a
+# group whose checks take too long itself: merged <commit> (0), dequeued (<reason>): <checks red on the merge group's commit>, closed,
 # or a conflict with no queue entry, which ends in the merge-in the builder makes (1), timeout (2), error
 # (3), never read as queued (4), an open PR at a head that is not <head> (5), a merge at such a head (6),
 # or a TERM, HUP or INT (7). On 2, 3, 4, 5 and 7 it has turned auto-merge off and taken the PR out of
@@ -2382,9 +2383,15 @@ red_base() {
   merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
 }
 
+# queue_term <pid> — TERM ci_gate queued until it is gone. One TERM can be lost: a forked bash holds its
+# parent's trap until it has put the signals back, and a TERM that lands before then is dropped. The
+# binary ignores each TERM after the first it catches, so a repeat never cuts its stop short. A signal
+# to the whole group, or kill_tree's, ends the sleep too: || true keeps set -e from ending merge there.
+queue_term() { while kill -TERM "$1" 2>/dev/null; do sleep 0.2 || true; done; }
+
 # queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
-# head with --auto pinned by --match-head-commit (the queue picks the method), wait up to
-# MERGE_CI_SECONDS for it to merge (ci_gate queued, which reads the head on every poll) and log merge
+# head with --auto pinned by --match-head-commit (the queue picks the method), wait for it to merge, with
+# no MERGE_CI_SECONDS on its merge group's checks (ci_gate queued, which reads the head on every poll), and log merge
 # ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
 # however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
 # waited on again. A dequeue fails naming the checks red on the merge group's commit, unless it was a
@@ -2426,10 +2433,12 @@ queue_merge() {
   # timer sleeps a second at a time, forking nothing, and ends with no TERM once this shell is gone, so a
   # merge killed meanwhile leaves no timer to signal a pid another process may have taken. It starts
   # before ci_gate, whose pid it reads from <out>.pid, so ci_gate is this shell's youngest child while
-  # it is waited on.
+  # it is waited on. It sleeps a second at least once it has the pid: its one TERM must not land while
+  # ci_gate is still a forked bash (queue_term says why).
   if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
-    perl -e 'my ($t, $f) = @ARGV; my $up = getppid; for (1 .. $t) { sleep 1; exit 0 if getppid != $up }
+    perl -e 'my ($t, $f) = @ARGV; my $up = getppid;
       until (-s $f) { exit 0 if getppid != $up; select(undef, undef, undef, 0.1) }
+      for (1 .. ($t || 1)) { sleep 1; exit 0 if getppid != $up }
       open(my $h, "<", $f) or exit 0; my $p = <$h>; kill "TERM", $1 if defined $p && $p =~ /^(\d+)/' "${MERGE_LEFT}" "${out}.pid" &
     timer=$!
   fi
@@ -2439,8 +2448,8 @@ queue_merge() {
   [[ -z "${timer}" ]] || echo "${pid}" > "${out}.pid"
   # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
   # shellcheck disable=SC2064 # the pid is fixed now
-  trap "QUEUE_SIG=TERM; kill -TERM ${pid} 2>/dev/null || true" TERM HUP INT
-  [[ -z "${QUEUE_SIG}" ]] || kill -TERM "${pid}" 2>/dev/null || true
+  trap "QUEUE_SIG=TERM; queue_term ${pid}" TERM HUP INT
+  [[ -z "${QUEUE_SIG}" ]] || queue_term "${pid}"
   # A trap cuts a wait short (128+N): wait until ci_gate is gone, then once more for its own status,
   # which the shell keeps.
   while kill -0 "${pid}" 2>/dev/null; do wait "${pid}" || true; done

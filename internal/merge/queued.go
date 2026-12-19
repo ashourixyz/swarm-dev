@@ -66,7 +66,7 @@ type queuedWait struct {
 	d                   Deps
 	repo, n, head, base string
 	since, secs, poll   float64
-	turnEnd, end        float64 // end is 0 while no merge group of the PR runs, as Python's None
+	turnEnd, end        float64 // end is 0 while no merge group of the PR runs, as Python's None, else WaitLimit past its start
 	running, group, pr  any     // the group whose CI end bounds, the last group seen, the last read
 	missed, absent, out int
 	nocommit            int
@@ -231,8 +231,10 @@ func (w *queuedWait) onRead(ctx context.Context, pr *Object) (int, string, bool,
 	}
 	switch {
 	case pyTruthy(g) && !isStr(pyGet(entry.(*Object), "state"), "QUEUED"): // a truthy g came from an object
+		// Its checks may wait hours for a runner. GitHub ends that wait itself, at the queue's own
+		// check_response_timeout_minutes (checks_timed_out), so only the whole wait's limit bounds it here.
 		if !pyEqual(g, w.running) {
-			w.running, w.end = g, w.now()+w.secs
+			w.running, w.end = g, w.now()+WaitLimit.Seconds()
 		}
 	case pyTruthy(w.running):
 		// Its group was taken apart (a PR ahead failed): it waits its turn again, afresh.
