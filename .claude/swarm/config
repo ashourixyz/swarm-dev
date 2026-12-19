@@ -23,5 +23,5 @@ stack_on_clash = on
 stall_minutes = 105
 
 # On 2026-12-10 the readers conductor started 11 builders at once and load reached 55 on 14 cores (about 4 per core).
-# Conductors start no new build above 3 per core, about 42 here; running builds carry on.
-max_load = 3
+# Conductors start no new build above 4 per core (3 until 2026-12-19), about 56 here; running builds carry on.
+max_load = 4

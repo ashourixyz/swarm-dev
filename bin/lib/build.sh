@@ -489,8 +489,8 @@ goal_entry() {
 }
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
-# once mode) and confirm it set from its session log (goal_entry, for this condition), polling up to
-# PROMPT_TIMEOUT_MS. The condition goes on one line: the spike only saw a one-line /goal set, and a
+# once mode, to TELL_PANE, else own_target's pane) and confirm it set from its session log (goal_entry, for this condition), polling up to
+# PROMPT_TIMEOUT_MS. The condition goes on one line (goal_message): the spike only saw a one-line /goal set, and a
 # multi-line paste could be split or become a "[Pasted text]" placeholder; goal_entry compares it
 # whitespace aside. Any goal_status newer than <since> means it set: the judge may already have
 # written its own after the sentinel. A refusal, or no entry, fails naming the story and why (a /goal
@@ -502,30 +502,10 @@ goal_entry() {
 # turn that ended before this read took the brief. Findings get no such shortcut: their /goal must go
 # mid-turn (findings_goal). It fails with nothing sent if it reads waiting (a dialog, where Enter could
 # approve what auto mode flagged) or neither. Each failure says the brief or the findings were
-# delivered, so they are not sent again.
+# delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
+# internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
 send_goal() {
-  local slug="$1" goal="$2" name since="${4:-$(date +%s)}" entry deadline state pre post t want="read busy, or idle with work since the brief,"
-  name="$(agent_name "${slug}")"
-  pre="${slug}: the brief was delivered, but"; post="; do not send it again"
-  [[ "$3" != findings ]] || { pre="${slug}: the findings were delivered, but"; post="; do not send them again"; want="read busy"; }
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  while state="$(session_state "${name}")"
-    if [[ "${state}" == idle && "$3" == brief ]]; then t="$(session_mtime "${name}")"; [[ -n "${t}" && "${t}" -ge "${since}" ]] && state=ran; fi
-    [[ "${state}" != busy && "${state}" != ran && "${state}" != waiting* && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${state}" in
-    busy|ran) ;;
-    waiting*) die "${pre} its builder is waiting on $(waiting_for "${state}"), so no /goal was sent; answer it (herdr agent read ${name})${post}" ;;
-    *) die "${pre} its session did not ${want} within $((PROMPT_TIMEOUT_MS / 1000))s (${state}), so no /goal was sent${post}" ;;
-  esac
-  deliver_prompt "${name}" <(goal_message "$(cat "${goal}")") "" once   # read once, so a pipe will do
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  # A queued paste waits out the deadline: a goal_status may still follow it.
-  while entry="$(goal_entry "${name}" "${since}" "${goal}")"; [[ ( -z "${entry}" || "${entry}" == pasted ) && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${entry}" in
-    pasted) die "${pre} its /goal was pasted as text, not run: its session log shows it queued as a prompt and no goal set; its builder is still open${post}" ;;
-    refused:*) die "${pre} Claude Code refused its /goal (${entry#refused: }); its builder is still open${post}" ;;
-    "") die "${pre} its session log shows no goal set for its condition $((PROMPT_TIMEOUT_MS / 1000))s after the /goal; its builder is still open${post}" ;;
-  esac
+  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" "$(goal_message "$(cat "$2")")" || exit 1
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
@@ -939,13 +919,9 @@ STARTS_PER_REVIEW=3
 
 # start_unclear <err> — true when <err>, start_agent's stderr, says the brief may have gone out:
 # deliver_prompt's sent or unread tries, in sent_note's words. Something else that could not be read
-# (its pane, origin's default branch) says nothing about the brief.
-start_unclear() {
-  case "$1" in
-    *"may or may not have the brief"*|*"herdr sent it the brief"*|*"reply to the brief could not be read"*) return 0 ;;
-  esac
-  return 1
-}
+# (its pane, origin's default branch) says nothing about the brief. The binary's _start-unclear entry
+# (cmd/swarm/start_unclear.go, internal/startretry's Unclear) decides.
+start_unclear() { binary_run _start-unclear "$1"; }
 
 # start_retryable <err> [state] — print the class and succeed when a start that failed with <err>
 # (start_agent's stderr) ran nothing and left no agent that can hold the brief, so another start loses
@@ -954,24 +930,9 @@ start_unclear() {
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
-# another failure) never make one of herdr's texts.
-start_retryable() {
-  local line pane_re='(^|[^[:alnum:]_])pane [^[:space:]]+ not found'
-  if start_unclear "$1"; then
-    case "${2:-}" in none|gone|herdr:) echo "an unclear start with no agent running (${2})"; return 0 ;; esac
-    return 1
-  fi
-  while IFS= read -r line; do
-    if [[ "${line}" == *pane_not_found* || "${line}" =~ ${pane_re} ]]; then   # loose-match: ok a constant regex, herdr's pane <id> not found
-      echo "pane not found"; return 0
-    fi
-    case "${line}" in
-      *"the pane's shell did not take the agent's environment"*) echo "the pane's shell did not take the agent's environment"; return 0 ;;
-      *agent_not_found*) echo "agent_not_found with nothing sent"; return 0 ;;
-    esac
-  done <<< "$1"
-  return 1
-}
+# another failure) never make one of herdr's texts. The binary's _start-retryable entry
+# (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
+start_retryable() { binary_run _start-retryable "$@"; }
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
@@ -1388,14 +1349,8 @@ holding it back is your call, not the builder's."
 }
 
 # tab_pane <tab> <pane-name> — the last pane <tab>'s records (next_pane's, <tab> and <tab>-<n>) hold
-# under <pane-name> that herdr still lists, or nothing.
-tab_pane() {
-  local live
-  live=$(herdr pane list 2>/dev/null | json "' '.join(p['pane_id'] for p in d['result']['panes'])" 2>/dev/null) || return 0
-  # A tab with no <tab>-<n> record is the usual case: cat's failure on the unmatched glob is no error.
-  { cat "${STATE_DIR}/$1" "${STATE_DIR}/$1"-[0-9]* 2>/dev/null || true; } \
-    | awk -v n="$2" -v live=" ${live} " 'NF == 2 && $2 == n && index(live, " " $1 " ") { p = $1 } END { if (p != "") print p }'
-}
+# under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
+tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
 # stop_back [stop] — put back the stop note review_agent moved aside to <stop>.prev, unless <stop> is
 # empty or a stop note is there again (the new agent's).
