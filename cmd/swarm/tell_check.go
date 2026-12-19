@@ -40,19 +40,19 @@ const (
 )
 
 func init() {
-	// No marker yet: bash's own tell_queue_check and tell_queue_strays run until tell-switch adds
-	// bin/ported/_tell-queue-check and wait --lead's call of _tell-strays. fixture keeps the marker
-	// check off them until then.
-	register(tellCheckEntry, entry{needsFrame: true, fixture: true, run: tellCheckRun})
-	register(tellCheckStrays, entry{needsFrame: true, fixture: true, run: tellCheckStraysRun})
+	register(tellCheckEntry, entry{needsFrame: true, run: tellCheckRun})
+	register(tellCheckStrays, entry{needsFrame: true, run: tellCheckStraysRun})
 }
 
 // tellCheckRun is `_tell-queue-check [--herdr-wait <secs>] <name> <token>`, tell_queue_check: the
 // queued-tell check tell_queue_later starts, run until its queue is empty or another check holds
 // <name>.later (tellcheck's Check). --herdr-wait bounds its herdr agent list, which bash reads bare;
 // without it the list gets HERDR_LIST_WAIT. A missing name or token, or a --herdr-wait that is no
-// whole number of seconds over 0, dies with 1 and the usage, as bash's die does.
+// whole number of seconds over 0, dies with 1 and the usage, as bash's die does. Started as a
+// background job (the tell's), it keeps SIGQUIT ignored with SIGINT (signalsKeepBackground), so its
+// herdr reads and deliveries run with both ignored, as bash's check's did.
 func tellCheckRun(c *call) int {
+	signalsKeepBackground()
 	wait, args := tellCheckListWait, c.args
 	if len(args) > 0 && args[0] == tellCheckWaitFlag {
 		secs, err := strconv.Atoi(tellCheckArg(args, 1))

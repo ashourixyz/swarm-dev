@@ -1,7 +1,7 @@
 package merge
 
-// base_union's commit and push (bin/lib/merge.sh:964-973): merge's own signed merge of the base into
-// a PR's head, pushed to the PR's branch. Nothing runs it yet: union-switch's Union will.
+// base_union's commit and push, as bin/lib/merge.sh had them: merge's own signed merge of the base into
+// a PR's head, pushed to the PR's branch. Union (union.go) runs it.
 
 import (
 	"fmt"

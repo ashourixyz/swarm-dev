@@ -98,8 +98,8 @@ func prFetchEntry(c *call, repo func(context.Context) iface.Repo, host iface.Cod
 
 // prFetchRemerge is the _remerge-git entry, `<min>`, which bash's remerge_git runs: it prints git's
 // version (merge.RemergeGit: cut at its first space, or `of unknown version` when git fails) and exits 0
-// when it is <min> or newer, else 1. <min> has no default here: bash's DROPPED_GIT_MIN, or base_union's
-// UNION_GIT_MIN, is its one copy. A wrong number of arguments exits 1 with one line on stderr.
+// when it is <min> or newer, else 1. <min> has no default here: bash's DROPPED_GIT_MIN is its one copy, and
+// _base-union reads merge.UnionGitMin in-process. A wrong number of arguments exits 1 with one line on stderr.
 func prFetchRemerge(c *call, repo iface.Repo) int {
 	if len(c.args) != prFetchGitMin {
 		return c.die(1, "_remerge-git takes <min>, and was given "+refsGiven(c.args))
