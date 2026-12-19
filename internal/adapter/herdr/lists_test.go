@@ -90,7 +90,13 @@ func listsChildAlive(t *testing.T, path string, gone bool) (int, bool) {
 	}
 }
 
-// If a list under Group killed only herdr at its cut, a child herdr started (a wrapper's, a stub's
+// listsReadPane is ReadPane in the lists' form, for the group kill it shares with them.
+func listsReadPane(r Runner, bound time.Duration) ([]byte, error) {
+	text, _, err := r.ReadPane("w1-2", bound)
+	return []byte(text), err
+}
+
+// If a list or ReadPane under Group killed only herdr at its cut, a child herdr started (a wrapper's, a stub's
 // sleep) would run on past the bound, as bash's within never let one: under Group the child must be
 // gone, and with no Group it must still run, so the test tells the two apart.
 func TestListsGroupKillsChildAtCut(t *testing.T) {
@@ -98,7 +104,7 @@ func TestListsGroupKillsChildAtCut(t *testing.T) {
 		for _, c := range []struct {
 			name string
 			call func(Runner, time.Duration) ([]byte, error)
-		}{{"Panes", Runner.Panes}, {"Workspaces", Runner.Workspaces}, {"Tabs", Runner.Tabs}} {
+		}{{"Panes", Runner.Panes}, {"Workspaces", Runner.Workspaces}, {"Tabs", Runner.Tabs}, {"ReadPane", listsReadPane}} {
 			t.Run(c.name+"/group="+strconv.FormatBool(group), func(t *testing.T) {
 				pidFile := filepath.Join(t.TempDir(), "child.pid")
 				stub(t, "herdr", "sleep "+sleepSecs+" & echo $! > '"+pidFile+"'; wait")

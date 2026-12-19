@@ -112,3 +112,4 @@ resume_start_body
 dropped_own_story
 tell_body
 reconcile_merged
+pane_stop

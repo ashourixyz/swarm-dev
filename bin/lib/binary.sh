@@ -445,8 +445,10 @@ BINARY_RELAY_ENTRIES="status"
 # bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
 # settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
 # names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
+# It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
+# `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
 binary_run() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
   ( binary_frame_exec "${bin}" "$@" )
@@ -461,7 +463,7 @@ binary_run() {
 # and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
 # lead's `swarm.sh wait --lead` checks (lead_holder, internal/next's NoWaitCommand) and upgrade_holder.
 binary_exec() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
 }
