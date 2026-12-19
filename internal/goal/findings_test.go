@@ -17,10 +17,3 @@ func TestFindings(t *testing.T) {
 		}
 	}
 }
-
-// goal_message's line: whitespace runs squeezed to one space, none at either end.
-func TestFindingsMessage(t *testing.T) {
-	if got := FindingsMessage(" a \t\n b  c\n"); got != "/goal a b c" {
-		t.Errorf("got %q", got)
-	}
-}

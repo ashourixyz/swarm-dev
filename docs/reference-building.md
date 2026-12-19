@@ -822,7 +822,7 @@ opened (recorded in `.swarm/state`); an agent started by hand is not watched.
 **The goal.** With `goal = N`, once the builder has taken up its brief, `story` sends it `/goal`
 followed by the condition in `.swarm/briefs/<slug>.goal.md`, joined onto one line, once, through
 `herdr agent prompt`. The condition names the story by its path, so the line stays under
-`GOAL_SEND_MAX`, the length past which Claude Code takes it as pasted text. The builder is mid-turn by then; Claude Code still sets the goal straight
+`GOAL_SEND_MAX` (`SendMax` in internal/goal, 700 characters), the length past which Claude Code takes it as pasted text. The builder is mid-turn by then; Claude Code still sets the goal straight
 away, and runs one extra short turn after the brief's turn ends. From then on Claude Code's judge
 keeps the builder working until the story's **Done when** holds, the builder replies
 `IMPOSSIBLE: <why>`, or N more turns have passed. The judge records all three as met, and only its

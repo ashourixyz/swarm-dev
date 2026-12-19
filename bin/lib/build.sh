@@ -462,29 +462,6 @@ story_unpushed() {
   die "$1: ${BOARD}/stories/$1.md in the main checkout has an edit origin/$3 lacks (uncommitted or in a local commit), and its builder reads the copy on origin/$3, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start $1 again"
 }
 
-# goal_condition <slug> <src> — the builder's /goal, on one line: the story's **Done when**
-# and **From review** items named by the path its brief gives (story_path; inlined, a long Done when
-# made the /goal arrive as pasted text), the reply its brief asks for, an escape for a
-# story that cannot be done, and the goal's turn bound. Fails, printing why, with no Done when or no
-# item under it: a blank line under the heading is skipped, and a bold line before any item ends it.
-goal_condition() {
-  local f="${BOARD}/stories/$1.md"
-  awk '/^\*\*Done when/ { on = 1; rest = $0; sub(/^\*\*[^*]*\*\*[[:space:]]*/, "", rest); if (rest != "") { found = 1; exit }; next }
-    on && /^\*\*/ { on = 0; next }
-    on && /[^[:space:]]/ { found = 1; exit }
-    END { exit !found }' "${f}" \
-    || { echo "$1 has no **Done when** with an item under it, so its goal would have nothing to meet"; return 1; }
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s %s %s\n' "Every item under **Done when:** and **From review**, if any, in $(story_path "$1" "$2") (your brief's story, already in this session) holds and is shown in this session." \
-    "$(reply_sentence)" \
-    "If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after ${CFG_goal} more turns."
-}
-# goal_message <condition> — the line send_goal types: /goal and the condition, whitespace squeezed.
-goal_message() { local c; c="$(tr -s '[:space:]' ' ' <<< "$1")"; c="${c# }"; printf '/goal %s' "${c% }"; }
-# GOAL_SEND_MAX: the longest /goal message story sends. Claude Code collapses a longer paste into a
-# "[Pasted text]" block and queues it as a prompt, so the /goal never runs.
-GOAL_SEND_MAX=700   # Claude Code 2.1.301, measured in a herdr pane: 800 ran, 801 pasted
-
 # goal_entry <name> <since-epoch> [<goal-file>] — the kind of the newest goal entry written at or
 # after <since> in <name>'s session log (its agents.tsv session id, its log under CLAUDE_PROJECTS),
 # or nothing. The binary's _goal-entry entry (cmd/swarm/goal_entry.go) reads it. Never the pane. The kinds, as the goal spike (Claude Code 2.1.299)
@@ -502,7 +479,7 @@ goal_entry() {
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
 # once mode, to TELL_PANE, else own_target's pane) and confirm it set from its session log (goal_entry, for this condition), polling up to
-# PROMPT_TIMEOUT_MS. The condition goes on one line (goal_message): the spike only saw a one-line /goal set, and a
+# PROMPT_TIMEOUT_MS. The condition goes on one line (internal/goal's Message): the spike only saw a one-line /goal set, and a
 # multi-line paste could be split or become a "[Pasted text]" placeholder; goal_entry compares it
 # whitespace aside. Any goal_status newer than <since> means it set: the judge may already have
 # written its own after the sentinel. A refusal, or no entry, fails naming the story and why (a /goal
@@ -517,7 +494,7 @@ goal_entry() {
 # delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
 # internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
 send_goal() {
-  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" "$(goal_message "$(cat "$2")")" || exit 1
+  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" || exit 1
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
@@ -609,19 +586,14 @@ agent_kind() {
 story_role() { binary_run _role --reason "$1"; }
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
-# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition, refused when its /goal message is
-# over GOAL_SEND_MAX or Claude Code is older than GOAL_MIN_CLAUDE. Run in the caller's shell, so a die
-# is the command's own.
-goal_preflight() {
-  local msg
-  PREFLIGHT_GOAL=""
-  if [[ "${CFG_goal}" == off ]]; then require_claude; return; fi
-  PREFLIGHT_GOAL="$(goal_condition "$1" "$2")" || die "${PREFLIGHT_GOAL}"
-  msg="$(goal_message "${PREFLIGHT_GOAL}")"
-  (( ${#msg} <= GOAL_SEND_MAX )) \
-    || die "$1: its /goal message is ${#msg} characters, over GOAL_SEND_MAX (${GOAL_SEND_MAX}), past which Claude Code pastes it as text and never runs it; shorten its board path or slug"
-  require_claude "${GOAL_MIN_CLAUDE}"
-}
+# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
+# **Done when** and **From review** named by story_path, reply_sentence, an IMPOSSIBLE escape and the
+# turn bound), refused when its /goal message is over internal/goal's SendMax or Claude Code is older
+# than its MinClaude. The binary's _goal-preflight entry (cmd/swarm/goal_preflight.go) decides and prints
+# the condition, or the refusal for die, so a die is its caller's own; CLAUDE_CHECKED goes in and is set
+# once it passes.
+# shellcheck disable=SC2154 # assigned in another file
+goal_preflight() { PREFLIGHT_GOAL="$(binary_run _goal-preflight "${CLAUDE_CHECKED}" "$1" "$([[ "${CFG_goal}" == off ]] || story_path "$1" "$2")" "$(reply_sentence)")" || die "${PREFLIGHT_GOAL}"; CLAUDE_CHECKED=1; }
 
 # load_hold <slug> — with max_load set, the binary's _load-hold (internal/loadhold) dies when the
 # machine's 1-minute load per core is over it, counting each build of this project started in the last
