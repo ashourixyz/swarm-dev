@@ -214,3 +214,4 @@ base_union_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
+pane_stop_body python3 awk sed perl cksum tr

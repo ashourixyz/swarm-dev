@@ -1,0 +1,52 @@
+# Each line is one pane_check, the lines of a scene in order over one PANE_DIR; ~ is none.
+# scene	name	screen	status	now	started	resumed	seen	seensum	lock
+# screen: screens/<screen>.txt, ~ a read herdr fails. status: herdr's for the agent, ~ not in its list.
+# resumed and seensum name the screen whose pane_sum they are. lock: one another reader left, its age in seconds.
+first-started	story-a	work1	working	100000	99000	~	~	~	~
+first-now	story-a	work1	working	100000	~	~	~	~	~
+first-seen	story-a	work1	working	100000	99000	~	98000	work1	~
+first-stop	story-a	stop	idle	100000	99000	~	~	~	~
+unchanged	story-a	work1	working	100000	~	~	~	~	~
+unchanged	story-a	work1	working	100060	99000	~	~	~	~
+changed	story-a	work1	working	100000	~	~	~	~	~
+changed	story-a	work2	working	100060	99000	~	~	~	~
+seen-newer	story-a	work1	working	100000	~	~	~	~	~
+seen-newer	story-a	work2	working	100060	~	~	100030	work2	~
+seen-newer	story-a	work2	working	100090	~	~	100010	work2	~
+seen-newer	story-a	work2	working	100120	~	~	100100	work1	~
+before-ended	story-a	stop	working	100000	~	~	~	~	~
+before-ended	story-a	stop	blocked	100010	~	~	~	~	~
+before-ended	story-a	stop	~	100020	~	~	~	~	~
+before-ended	story-a	stop	done	100030	~	~	~	~	~
+before-ended	story-a	stop	working	100040	~	~	~	~	~
+before-ended	story-a	stop	idle	100050	~	~	~	~	~
+resumed-sum	story-a	stop	idle	100000	~	stop	~	~	~
+resumed-sum	story-a	stop-typed	idle	100010	~	stop	~	~	~
+same-twice	story-a	stop	idle	100000	~	~	~	~	~
+same-twice	story-a	stop	idle	100010	~	~	~	~	~
+same-twice	story-a	stop-typed	idle	100020	~	~	~	~	~
+after-resume	story-a	stop	idle	100000	~	~	~	~	~
+after-resume	story-a	stop	idle	100010	~	stop	~	~	~
+after-resume	story-a	stop-again	idle	100020	~	stop	~	~	~
+after-resume	story-a	stop-again	idle	100030	~	stop	~	~	~
+stop-free-between	story-a	stop	idle	100000	~	~	~	~	~
+stop-free-between	story-a	resumed	working	100010	~	stop	~	~	~
+stop-free-between	story-a	stop	idle	100020	~	~	~	~	~
+scrolls	story-a	scrolled1	idle	100000	~	~	~	~	~
+scrolls	story-a	scrolled2	idle	100010	~	~	~	~	~
+scrolls	story-a	scrolled3	idle	100020	~	~	~	~	~
+prompt-scrolls-off	story-a	stop	idle	100000	~	~	~	~	~
+prompt-scrolls-off	story-a	scrolled1	idle	100010	~	~	~	~	~
+prompt-scrolls-off	story-a	stop	idle	100020	~	~	~	~	~
+empty	story-a	~	idle	100000	99000	~	~	~	~
+empty	story-a	stop	idle	100010	~	~	~	~	~
+empty	story-a	~	idle	100020	~	~	~	~	~
+empty	story-a	blank	idle	100030	~	~	~	~	~
+kinds	review-story-a	model	idle	100000	~	~	~	~	~
+kinds	review-story-a	denied	done	100010	~	~	~	~	~
+kinds	plan-x	tab	idle	100020	~	~	~	~	~
+held	story-a	work1	working	100000	~	~	~	~	~
+held	story-a	stop	idle	100030	~	~	~	~	30
+held-first	story-a	stop	idle	100000	99000	~	~	~	30
+stale	story-a	work1	working	100000	~	~	~	~	~
+stale	story-a	stop	idle	100030	~	~	~	~	120
