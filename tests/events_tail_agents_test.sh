@@ -2,7 +2,7 @@
 # events_tail_agents_test.sh — agents.sh's and build.sh's events.tsv readers read the outcome column
 # through EVENT_OUTCOME_AWK's outcome(), so a key=value tail on a row changes nothing they decide.
 # Over the fixture (events_tail_helpers.sh) plus synthetic rows for what it lacks, once plain and once
-# with a tail on every row: login_incident, findings_told and review_rounds give the same answer for
+# with a tail on every row: login_incident and review_rounds give the same answer for
 # every target, and the plain run gives a non-trivial one for some target; sign_held over sign-blocked:
 # and sign-clear: incidents holds and fails as expected, appends no duplicate on repeated blocked polls
 # and one line on a clear, alike in both. And the writer contract: every fixture outcome written
@@ -95,16 +95,16 @@ zzlogin-told logged"
 check "login_incident keeps an open login (across an api-error too) and logs after an ok tell or start, plain" \
   same "$(grep -E '^(zzlogin-|review-zzlr )' <<< "${plain}")" "${want}"
 
-# --- findings_told and review_rounds: "<target> <findings_told> <review_rounds>".
+# --- review_rounds: "<target> <review_rounds>". findings_told's count is the Go's now
+# (internal/tellrounds' FindingsTold), whose own tests hold it over a tailed row.
 COUNTS_SH="$(cat <<'SH'
-while IFS= read -r t; do printf '%s %s %s\n' "${t}" "$(findings_told "${t}")" "$(review_rounds "${t}")"; done <<< "$1"
+while IFS= read -r t; do printf '%s %s\n' "${t}" "$(review_rounds "${t}")"; done <<< "$1"
 SH
 )"
 pair counts
 plain="$(cd "${ROOT}/counts/plain/proj" && in_swarm "${COUNTS_SH}" "${TARGETS}")"
 tailed="$(cd "${ROOT}/counts/tailed/proj" && in_swarm "${COUNTS_SH}" "${TARGETS}")"
-check "findings_told and review_rounds give the same for every target, plain and tailed" same "${tailed}" "${plain}"
-check "findings_told counts a tell for some target, plain" grep -qE ' [1-9][0-9]* [0-9]+ [0-9]+$' <<< "${plain}"
+check "review_rounds gives the same for every target, plain and tailed" same "${tailed}" "${plain}"
 check "review_rounds is past round 1 with a review started for some target, plain" \
   grep -qE ' ([2-9]|[1-9][0-9]+) [1-9][0-9]*$' <<< "${plain}"
 
