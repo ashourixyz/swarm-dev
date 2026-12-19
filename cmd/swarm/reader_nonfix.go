@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/listfile"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/release"
 )
@@ -120,19 +121,21 @@ func readerNonfixPortForm(c *call) int {
 }
 
 // readerNonfixPortLine is port-unlisted's refusal for args, its form's own arguments, "" for none. The
-// rule runs in the clone the fetch went to, with its git under stop, and the refs are dropped whatever
-// it answers.
+// rule runs in the project, as the release gate does, so both read a touches entry's repo alike: a project
+// whose origin is not the PR's repo is an error. Its git runs under stop, and the refs are dropped
+// whatever it answers.
 func readerNonfixPortLine(c *call, d release.Deps, args []string, wait int, stop context.Context) (string, error) {
 	n, into, branch := args[1], args[3], args[4] // outcome-scan: ok the form's own arguments, no file
 	o, deps := droppedCmdOpts(c, wait), droppedCmdDeps(c, prFetchRepo, prFetchHost, stop).Fetch
+	deps.RepoDir = func(string) (string, error) { return d.ProjectDir, nil }
 	got, err := merge.PRFetch(deps, merge.PRFetchArgs{Who: readerNonfixPort, Repo: args[0], N: n, Head: args[2], Base: into,
 		ID: o.ID, Fetch: o.Fetch, FetchSpec: o.FetchSpec, Moved: wait})
 	if err != nil {
 		return "", errors.New(strings.TrimPrefix(err.Error(), readerNonfixPort+": "))
 	}
 	defer merge.DropRefs(deps.Drop, got.Dir, got.Ref)
-	d.Repo, d.ProjectDir = deps.Repo, got.Dir
-	story, paths, err := d.PortUnlisted(branch, got.Tip, args[2])
+	d.Repo = deps.Repo
+	story, paths, err := d.PortUnlisted(branch, got.Tip, args[2], listfile.Is)
 	if err != nil || len(paths) == 0 {
 		return "", err
 	}

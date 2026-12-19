@@ -533,9 +533,9 @@ func nonfixRulesUnreadBase(t *testing.T, f *nonfixRulesRepo) {
 
 // TestPortUnlisted gives each recorded change that has a PR to PortUnlisted, as merge asks it before the
 // merge, and to JudgeChange, as the release gate asks it after: the paths PortUnlisted names are none
-// exactly when the gate has no touches line, and its first is the path that line names. Two PRs past the
-// recorded ones pin every unlisted path named, in order, and a base that moved and conflicts since the
-// PR branched. It goes red when either side stops calling the one touches rule, when PortUnlisted judges
+// exactly when the gate has no touches line, and its first is the path that line names. PRs past the
+// recorded ones pin every unlisted path named, in order, a base that moved since the PR branched, and
+// that a conflict or a failed read is an error, never a path. It goes red when either side stops calling the one touches rule, when PortUnlisted judges
 // a change the gate passes first (a fix-main build, fix: true), and when it reads the PR's branch in place
 // of the merge. merge_rules_gates_test.sh holds the pass for a change only under tests/.
 func TestPortUnlisted(t *testing.T) {
@@ -546,7 +546,7 @@ func TestPortUnlisted(t *testing.T) {
 	named := 0
 	same := func(name string, r NonFixRow) []string {
 		t.Helper()
-		_, paths, err := d.PortUnlisted(r.Head, r.Base, r.Change)
+		_, paths, err := d.PortUnlisted(r.Head, r.Base, r.Change, func(string) bool { return false })
 		if err != nil {
 			t.Errorf("%s: PortUnlisted: %v", name, err)
 			return nil
@@ -574,50 +574,131 @@ func TestPortUnlisted(t *testing.T) {
 		t.Error("no recorded change names an unlisted path, so the two were never compared on one")
 	}
 
-	// The PR branches here; main then changes a file the PR changes too, and a tests/ file it does not.
-	f.git("checkout", "-q", "-b", "story/s-port")
+	// The PR branches here; main then changes a file it does not, and renames a listed test it changes.
+	f.story("s-sides", "port: true", "touches: [tests/renamed_test.sh, tests/nopy_list.txt]")
+	f.write("tests/torename_test.sh", strings.Repeat("a line\n", 20))
+	f.write("tests/nopy_list.txt", "one\n")
+	f.commit("plan")
+	f.git("checkout", "-q", "-b", "pr")
 	for _, p := range []string{"tests/z_test.sh", "tests/a_test.sh", "tests/listed_test.sh", "bin/p"} {
 		f.write(p, "pr\n")
 	}
 	f.commit("pr")
+	f.git("checkout", "-q", "-b", "pr-renamed", "main")
+	f.write("tests/torename_test.sh", strings.Repeat("a line\n", 20)+"pr\n")
+	f.write("bin/p", "pr\n")
+	f.commit("pr-renamed")
+	f.git("checkout", "-q", "-b", "pr-list", "main")
+	f.write("tests/nopy_list.txt", "one\npr\n")
+	f.write("tests/a_test.sh", "pr\n")
+	f.write("bin/p", "pr\n")
+	f.commit("pr-list")
 	f.git("checkout", "-q", "main")
-	f.write("bin/p", "main\n")
+	f.git("mv", "tests/torename_test.sh", "tests/renamed_test.sh")
+	f.write("tests/nopy_list.txt", "one\nmain\n")
 	f.write("tests/main_test.sh", "main\n")
 	f.commit("moved-base")
-	want := []string{"tests/a_test.sh", "tests/z_test.sh"}
-	story, got, err := d.PortUnlisted("story/s-port", f.shas["moved-base"], f.shas["pr"])
-	if err != nil || story != "docs/stories/s-port.md" || !slices.Equal(got, want) {
-		t.Errorf("a base that moved: got %q %q, %v; want docs/stories/s-port.md %q", story, got, err, want)
+	base, want := f.shas["moved-base"], []string{"tests/a_test.sh", "tests/z_test.sh"}
+	isList := func(p string) bool { return p == "tests/nopy_list.txt" }
+	ask := func(slug, change string) ([]string, error) {
+		_, got, err := d.PortUnlisted("story/"+slug, base, f.shas[change], isList)
+		return got, err
 	}
-	// Merged, bin/p resolved, the same PR gives the release gate the same first path.
-	f.git("merge", "-q", "--no-commit", "-s", "ours", "story/s-port")
-	for _, p := range append(want, "tests/listed_test.sh", "bin/p") {
-		f.write(p, "pr\n")
+	if got, err := ask("s-port", "pr"); err != nil || !slices.Equal(got, want) {
+		t.Errorf("a base that moved: got %q, %v; want %q", got, err, want)
 	}
-	f.commit("merged")
-	r := NonFixRow{Change: f.shas["merged"], Base: f.shas["moved-base"], Parent: f.shas["moved-base"], Number: "9", Head: "story/s-port", Author: "t"}
+	// Merged, the same PR gives the release gate the same first path.
+	f.git("merge", "-q", "--no-ff", "-m", "merged", "pr")
+	f.shas["merged"] = f.git("rev-parse", "HEAD")
+	r := NonFixRow{Change: f.shas["merged"], Base: base, Parent: base, Number: "9", Head: "story/s-port", Author: "t"}
 	if got := same("the merged PR", r); !slices.Equal(got, want) {
 		t.Errorf("the merged PR: got %q, want %q", got, want)
 	}
+	// The user's merge config does not change which path the PR is read to change.
+	f.git("config", "merge.renames", "false")
+	if got, err := ask("s-sides", "pr-renamed"); err != nil || got != nil {
+		t.Errorf("a test the base renamed, with merge.renames = false: got %q, %v; want none", got, err)
+	}
+	// A conflict only in a list file is one merge resolves, so the other paths are known.
+	if got, err := ask("s-sides", "pr-list"); err != nil || !slices.Equal(got, []string{"tests/a_test.sh"}) {
+		t.Errorf("a conflict in a list file: got %q, %v; want tests/a_test.sh", got, err)
+	}
+	// Any other conflict is no answer: git's tree names files the merged PR may never change.
+	isList = func(string) bool { return false }
+	if got, err := ask("s-sides", "pr-list"); err == nil || !strings.Contains(err.Error(), "conflicts with the base in tests/nopy_list.txt") || got != nil {
+		t.Errorf("a conflict in no list file: got %q, %v; want an error naming it", got, err)
+	}
 
 	// The same change on a branch the gate passes first, or refuses on another rule, names no path.
-	for _, head := range []string{"story/fix-main-1234567", "story/s-fixport", "story/s-none", "feature/x"} {
-		if _, got, err := d.PortUnlisted(head, r.Base, r.Change); err != nil || got != nil {
-			t.Errorf("%s: got %q, %v; want no path and no error", head, got, err)
+	for _, slug := range []string{"fix-main-1234567", "s-fixport", "s-none"} {
+		if got, err := ask(slug, "merged"); err != nil || got != nil {
+			t.Errorf("story/%s: got %q, %v; want no path and no error", slug, got, err)
 		}
 	}
+	if _, got, err := d.PortUnlisted("feature/x", base, f.shas["merged"], isList); err != nil || got != nil {
+		t.Errorf("feature/x: got %q, %v; want no path and no error", got, err)
+	}
 
-	// Each read that fails is an error, never an answer.
+	// Each read that fails is an error, never an answer, and one that only tells a tests-only change too.
 	d.Reads = nonfixRulesReads{projectDir: f.dir, pluginRepo: "o/r", touchesFail: true}
-	if _, got, err := d.PortUnlisted(r.Head, r.Base, r.Change); err == nil || got != nil {
+	if got, err := ask("s-port", "merged"); err == nil || got != nil {
 		t.Errorf("touches that cannot be read: got %q, %v; want an error", got, err)
 	}
-	for _, cmd := range []string{"show", "merge-tree", "diff-tree"} {
+	for _, has := range []string{"show", "merge-tree", "--quiet", nonfixRulesNoTests, "-z"} {
 		var calls []iface.GitCall
-		d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
-		d.Repo = nonfixRulesCutRepo{cut: nonfixRulesFirst(cmd), calls: &calls}
-		if _, got, err := d.PortUnlisted(r.Head, r.Base, r.Change); err == nil || got != nil {
-			t.Errorf("git %s cut: got %q, %v; want an error", cmd, got, err)
+		d = nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+		d.Repo = nonfixRulesCutRepo{cut: func(a []string) bool { return slices.Contains(a, has) }, calls: &calls}
+		if got, err := ask("s-port", "merged"); err == nil || got != nil {
+			t.Errorf("the git call with %s cut: got %q, %v; want an error", has, got, err)
+		}
+	}
+}
+
+// TestPortUnlistedTouches puts one PR, which changes bin/p, adds tests/new_test.sh, deletes
+// tests/keep_test.sh and renames tests/ren_old_test.sh, under each form a touches list takes, and holds
+// PortUnlisted to the release gate's answer on each. It goes red when a part, a repo prefix, a missing
+// touches line, or one side of a rename or a delete reads otherwise before the merge than after it.
+func TestPortUnlistedTouches(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	f := nonfixRulesBuild(t, t.TempDir())
+	const added, deleted, from, to = "tests/new_test.sh", "tests/keep_test.sh", "tests/ren_to_test.sh", "tests/ren_zz_test.sh"
+	f.write(from, "from\n")
+	all := added + ", " + deleted + ", " + from + ", " + to
+	cases := []struct {
+		slug, touches string
+		want          []string
+	}{
+		{"t-none", "", []string{deleted, added, from, to}},
+		{"t-all", "touches: [" + all + "]", nil},
+		{"t-part", "touches: [" + added + ":case one, case two, " + deleted + ":gone, " + from + ", " + to + "]", nil},
+		{"t-own", "touches: [proj: " + added + ", " + deleted + ", " + from + ", " + to + "]", nil},
+		{"t-other", "touches: [other: " + added + ", " + deleted + ", " + from + ", " + to + "]", []string{added}},
+		{"t-delete", "touches: [" + added + ", " + from + ", " + to + "]", []string{deleted}},
+		{"t-rename", "touches: [" + added + ", " + deleted + ", " + to + "]", []string{from}},
+	}
+	for _, c := range cases {
+		lines := []string{"port: true"}
+		if c.touches != "" {
+			lines = append(lines, c.touches)
+		}
+		f.story(c.slug, lines...)
+	}
+	f.commit("plan")
+	f.write("bin/p", "pr\n")
+	f.write(added, "new\n")
+	f.remove(deleted)
+	f.git("mv", from, to)
+	f.commit("pr")
+	d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+	for _, c := range cases {
+		branch := "story/" + c.slug
+		_, got, err := d.PortUnlisted(branch, f.shas["plan"], f.shas["pr"], func(string) bool { return false })
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, %v; want %q", c.slug, got, err, c.want)
+		}
+		line, _ := d.JudgeChange(true, f.shas["plan"], NonFixRow{Change: f.shas["pr"], Base: f.shas["plan"], Parent: f.shas["plan"], Number: "9", Head: branch, Author: "t"})
+		if passed := line == ""; passed != (len(c.want) == 0) || !passed && !strings.Contains(line, "it changes "+c.want[0]+",") {
+			t.Errorf("%s: the release gate says %q; want it to name %q first", c.slug, line, c.want)
 		}
 	}
 }

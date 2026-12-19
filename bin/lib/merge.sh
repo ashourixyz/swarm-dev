@@ -637,14 +637,16 @@ minor_note() {
 # story is port: true and the PR changes a tests/ file that the story's touches on the base do not list:
 # merge --release would refuse the next patch over it, and by then no touches line is left to mend. The
 # binary's _reader port-unlisted (cmd/swarm/reader_nonfix.go) asks the patch gate's own rule and prints
-# the refusal. A read that fails warns on one line and refuses nothing, since merge --release still
-# checks the PR; one a TERM, HUP or INT stopped (128 plus its number) stops merge.
+# the refusal. Only a line that starts as that refusal does refuses. Anything else, a read that fails or
+# a conflict with the base included, warns on one line and refuses nothing, since a wrong refusal would
+# hold a good PR and merge --release still checks it. A TERM, HUP or INT (128 plus its number) stops merge.
 port_unlisted() {
   local out rc=0
   out="$(release_reader --failed-line port-unlisted "${repo}" "${n}" "${head}" "${base}" "${headref}" 2>/dev/null)" || rc=$?
-  case ${rc} in
-    0) [[ -z "${out}" ]] || merge_fail "${out}" ;;
-    129|130|143) merge_fail "stopped while it read whether the story's touches list each tests/ file ${url} changes" ;;
+  case "${rc}:${out}" in
+    0:) ;;
+    "0:#${n} changes "*) merge_fail "${out}" ;;
+    129:*|130:*|143:*) merge_fail "stopped while it read whether the story's touches list each tests/ file ${url} changes" ;;
     *) out="${out##*$'\n'}"
       echo "warning: merge: cannot tell whether the story's touches list each tests/ file ${url} changes (${out#failed: }); merge --release checks it again" >&2 ;;
   esac

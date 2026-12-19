@@ -412,12 +412,12 @@ check "the minor note, a story with neither flag in another repo: no note" bash 
 
 # --- Unlisted test files: in the plugin's own repo, the PR of a port: true story that changes a tests/
 # file the story's touches on the base do not list is refused before it merges, as the patch gate would
-# refuse the next patch over it (port_unlisted). ${OWNC} is the clone of the plugin's own repo beside the
-# project, ${OWNW} the work repo that pushes to its origin. If merge_pr stops calling port_unlisted the
+# refuse the next patch over it (port_unlisted). ${OWNO} is the origin of the plugin's own repo, the
+# project's from here on, and ${OWNW} the work repo that pushes to it. If merge_pr stops calling port_unlisted the
 # refusals go red; if the rule stops passing a fix: true story or a tests-only PR, or a failed read starts
 # to refuse, a case after them does.
-OWNO="${ROOT}/${OWN_REPO}.git"; OWNC="${ROOT}/${OWN_REPO#*/}"; OWNW="${ROOT}/ownw"
-mkdir -p "${OWNO%/*}"; wg init -q --bare "${OWNO}"; wg init -q -b main "${OWNW}"; wg init -q "${OWNC}"; wg -C "${OWNC}" remote add origin "${OWNO}"
+OWNO="${ROOT}/${OWN_REPO}.git"; OWNW="${ROOT}/ownw"
+mkdir -p "${OWNO%/*}"; wg init -q --bare "${OWNO}"; wg init -q -b main "${OWNW}"; git -C "${P}" remote set-url origin "${OWNO}"
 # own_main <front-matter line>... — origin's main holds story s with those lines, as a board PR leaves it.
 own_main() {
   wg -C "${OWNW}" checkout -q main 2>/dev/null || true; mkdir -p "${OWNW}/docs/stories"
@@ -449,7 +449,7 @@ UNLISTED="merge: #7 changes tests/b_test.sh, tests/c_test.sh, not in docs/storie
 own_main "${PORT[@]}" "touches: [bin/x, tests/a_test.sh]"; own_pr bin/x tests/a_test.sh tests/b_test.sh tests/c_test.sh
 own_green "port: true"; merge "${OWN}"
 refused "unlisted test files, a port story's PR with two" "${UNLISTED}"
-is "unlisted test files: the fetched refs are dropped" "" "$(wg -C "${OWNC}" for-each-ref)"
+is "unlisted test files: the fetched refs are dropped" "" "$(wg -C "${P}" for-each-ref refs/swarm)"
 own_green "port: true"; echo '{"data":{"repository":{"mergeQueue":{"id":"MQ"}}}}' > "${FX}/mq"; merge "${OWN}"
 refused "unlisted test files, a port story's PR with two, on a base with a merge queue" "${UNLISTED}"
 # The board PR that lists them lands, and the base is merged into the PR: the same PR merges.
@@ -460,7 +460,10 @@ own_main "${PORT[@]}" "touches: [bin/x]"; own_pr tests/b_test.sh
 own_green "port: true"; merge "${OWN}"; merged_quiet "a port story's PR that changes only tests/ and the board"
 own_main "kind: code" "fix: true" "touches: [bin/x]"; own_pr bin/x tests/b_test.sh
 own_green "fix: true"; merge "${OWN}"; merged_quiet "a fix: true story's PR"
+# A fix-main build: its branch is story/fix-main-<sha7>, and no such story is on origin's main.
 own_main "${PORT[@]}" "touches: [bin/x]"; own_pr bin/x tests/b_test.sh
+own_green; fix_pr "${OWN}" "${OWN_REPO} main"; echo "story/fix-main-${FIXSHA:0:7}" > "${FX}/headref"; merge "${OWN}"
+merged_quiet "a fix-main build"; rm -f "${P}/docs/stories/fix-main-${FIXSHA:0:7}.md"
 own_green "port: true"; rm "${S}"; merge --board "${OWN}"; merged_quiet "a --board PR"
 fresh; item s "status: review" "prs: ${URL}" "port: true"; merge "${URL}"; merged_quiet "a port story's PR in another repo"
 # A read that fails warns once and merges: the PR's head origin does not have (the diff), and a base with
@@ -475,5 +478,13 @@ PRH="${H1}"; own_green "port: true"; merge "${OWN}"; warned "the PR's diff canno
 wg -C "${OWNW}" checkout -q main; wg -C "${OWNW}" rm -q docs/stories/s.md; wg -C "${OWNW}" commit -q -m gone; wg -C "${OWNW}" push -q -f "${OWNO}" main
 wg -C "${OWNW}" checkout -q story/s; own_head
 own_green "port: true"; merge "${OWN}"; warned "the story's touches cannot be read" "git cannot read docs/stories/s.md at "
+
+# A PR that conflicts with the base in a file merge does not resolve: git's tree for it is no answer.
+own_main "${PORT[@]}" "touches: [bin/x]"; own_pr bin/x tests/b_test.sh
+wg -C "${OWNW}" checkout -q main; mkdir -p "${OWNW}/bin"; echo main > "${OWNW}/bin/x"; own_main "${PORT[@]}" "touches: [bin/x]"
+own_green "port: true"; merge "${OWN}"; warned "the PR conflicts with the base" "it conflicts with the base in bin/x)"
+# A project whose origin is another repo: the release gate reads no story of this one there.
+git -C "${P}" remote set-url origin "${OR}"
+own_green "port: true"; merge "${OWN}"; warned "the project is another repo's clone" "${P}'s origin is ${OR} (o/r), not ${OWN_REPO})"
 
 finish merge-rules

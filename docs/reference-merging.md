@@ -369,8 +369,9 @@ A board PR changes only the board, a lead PR may be the fix itself, and a releas
 [The retro gate](#the-retro-gate) would refuse the next patch over that PR, and once the PR has merged its story file is gone, so no touches line is left to mend.
 The refusal comes before the PR is merged or enqueued, and it names every such file: `#<n> changes tests/<a>, tests/<b>, not in <board>/stories/<slug>.md's touches on <base>, so merge --release would refuse the next patch: add each to the story's touches in a board PR, merge <base> into the PR's branch, and run swarm.sh merge again`.
 Both checks run the same rule, so they name the same files.
+This one reads the base as it is now: if another PR lands the same change to a file first, run the merge again and it passes.
 A `fix: true` story, a change only under `tests/` and the board, a fix-main build and a `--board`, `--lead` or `--release` PR are not checked, and neither is a PR in any other repo.
-When the diff or the touches cannot be read, it warns `warning: merge: cannot tell whether the story's touches list each tests/ file <PR URL> changes (<why>); merge --release checks it again` on stderr, and merges.
+When the diff or the touches cannot be read, or the PR conflicts with the base in a file merge does not resolve itself, it warns `warning: merge: cannot tell whether the story's touches list each tests/ file <PR URL> changes (<why>); merge --release checks it again` on stderr, and merges.
 
 **A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
 Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
