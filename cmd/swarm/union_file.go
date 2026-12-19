@@ -13,14 +13,14 @@ const unionFileArgs = 1
 const unionFileNo = 1
 
 func init() {
-	// bash's union_file (bin/lib/merge.sh) runs it in place of the case statement it held.
+	// scripts/select-tests.sh runs it as `swarm.sh _union-file <path>`.
 	register("_union-file", entry{needsFrame: true, run: unionFile})
 }
 
-// unionFile is the _union-file entry, which bash's union_file (bin/lib/merge.sh) runs as
-// `binary_run _union-file <path>` for each file a base merge conflicts in. It prints nothing and exits
-// 0 when <path> is one of listfile.Set's append-only list files, whose conflict base_union may resolve
-// by keeping both sides, and unionFileNo when it is not. The clash rule reads the same set
+// unionFile is the _union-file entry, which scripts/select-tests.sh's gs_union runs as
+// `swarm.sh _union-file <path>` for each file its merge of a sibling conflicts in. It prints nothing and
+// exits 0 when <path> is one of listfile.Set's append-only list files, whose base conflict merge's Union
+// may resolve by keeping both sides, and unionFileNo when it is not. The clash rule reads the same set
 // (touchesrows.Overlap). With any other number of arguments it exits exitUsage with one line.
 func unionFile(c *call) int {
 	if len(c.args) != unionFileArgs {
