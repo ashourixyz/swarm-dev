@@ -340,3 +340,329 @@ The conductor's review rule gains the sentence that acts on that note, so the co
 +conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
 +`review-s1 passed on abc1234: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s1.held.md`.
 ```
+
+## rules_conduct_human file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_agent file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_agent_costs file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_sign file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_goal file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_escalate_off file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_ladder file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_max_load file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_conduct_stack file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_backlog_human file:<root>/proj/.swarm/briefs/conduct-backlog.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_backlog_agent file:<root>/proj/.swarm/briefs/conduct-backlog.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_backlog_agent_costs file:<root>/proj/.swarm/briefs/conduct-backlog.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
+## rules_review_r1 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_r2 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_demote_r1 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_demote_r2 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_agent stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_codex_off stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_builder_codex_off stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_ladder stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_verify_r1 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
+
+## rules_review_verify_r2 stdout
+
+```diff
+ wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+ the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+ of the other refusals below.
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+ Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+ reply with <root>/proj/.swarm/reviews/s.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+ it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+```
