@@ -208,7 +208,9 @@ jobs:
   # the single job was, so a required check of that name still reads it.
   diff-run:
     needs: [diff-run-shard, diff-run-repeat]
-    if: always()
+    # Runs whatever its needs did, but not on a cancelled PR run: it would wait there for a runner, and the
+    # new head's run starts only once the cancelled one has ended.
+    if: ${{ !cancelled() || github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

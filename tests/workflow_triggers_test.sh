@@ -8,6 +8,8 @@
 # A push to a PR starts every workflow again, and nothing reads the older head's runs, so they only hold
 # runners. The concurrency block is matched whole: keyed by the PR number, or by the run's own id on any
 # other event, so a merge_group or push run is never cancelled and never waits on another.
+# A job with if: always() starts on a cancelled run too: it waits for a runner, and the new head's run
+# waits for it. So no job of these workflows has one; a step may, as its job already has a runner.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -32,6 +34,9 @@ WANT_CONCURRENCY='concurrency:
   cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}'
 # cancels_old_head <file>: true when its concurrency block is WANT_CONCURRENCY.
 cancels_old_head() { [ "$(block "$1" concurrency)" = "${WANT_CONCURRENCY}" ]; }
+
+# always_job <file>: true when a job's own if: (indented four spaces, where a step's is deeper) calls always().
+always_job() { grep -qE '^    if:.*always\(\)' <<<"$(uncommented "$1")"; }
 
 # lists_ready <file>: true when the file names ready_for_review outside a comment, in a [flow] list or
 # a block list. A comment that says why the type is left out does not count.
@@ -71,6 +76,14 @@ for f in none always ref; do
   else echo "ok   the concurrency check fails ${f}.yml"; fi
 done
 
+# shellcheck disable=SC2016 # the ${{ }} is the workflow's
+printf 'jobs:\n  a:\n    needs: b\n    if: ${{ always() }}\n' >"${tmp}/job.yml"
+printf 'jobs:\n  a:\n    # Not if: always()\n    steps:\n      - run: x\n        if: always()\n' >"${tmp}/step.yml"
+if always_job "${tmp}/job.yml"; then echo "ok   the reader finds a job's always()"
+else echo "FAIL the reader misses a job's always()"; fails=$((fails + 1)); fi
+if always_job "${tmp}/step.yml"; then echo "FAIL the reader takes a step's always() for a job's"; fails=$((fails + 1))
+else echo "ok   the reader passes a step's always()"; fi
+
 # The real workflows. A glob that matched nothing would pass vacuously, so ci.yml must be among them.
 seen=0 ci=no ci_on_pr=no uncancelled=0
 for f in "${ROOT}"/.github/workflows/*.yml "${ROOT}"/.github/workflows/*.yaml; do
@@ -86,6 +99,10 @@ for f in "${ROOT}"/.github/workflows/*.yml "${ROOT}"/.github/workflows/*.yaml; d
   [ "${rel}" != .github/workflows/ci.yml ] || ci_on_pr=yes
   if ! cancels_old_head "${f}"; then
     echo "FAIL ${rel} runs on pull_request without the concurrency block that cancels only a PR's older head (want ci.yml's)"
+    fails=$((fails + 1)) uncancelled=$((uncancelled + 1))
+  fi
+  if always_job "${f}"; then
+    echo "FAIL ${rel} has a job with if: always(): on a cancelled run it waits for a runner, and the PR's new head waits for it"
     fails=$((fails + 1)) uncancelled=$((uncancelled + 1))
   fi
 done
