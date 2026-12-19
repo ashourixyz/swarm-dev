@@ -1,9 +1,9 @@
 package main
 
-// The tell and _tell entries: tell_agent (bin/lib/agents.sh) through internal/tell, its Deps filled from
-// the packages that port each of its rules (internal/tells, tellqueue, telldeliver, tellrounds, notes)
-// and, for the rules still in bash, tell-arms' arms through the bridge. Nothing runs them yet: they
-// carry no marker under bin/ported/, so bash's tell runs until the switch adds one.
+// The tell and _tell entries: swarm.sh tell, and the _tell that bash's tell_agent and conductor_note
+// run, through internal/tell, its Deps filled from the packages that port each of its rules
+// (internal/tells, tellqueue, telldeliver, tellrounds, notes) and, for the rules still in bash,
+// tell-arms' arms through the bridge.
 
 import (
 	"bytes"
@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadqueue"
 	"github.com/redscaresu/swarm-dev/internal/notes"
+	"github.com/redscaresu/swarm-dev/internal/paneagent"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 	"github.com/redscaresu/swarm-dev/internal/report"
@@ -65,14 +66,15 @@ const (
 )
 
 func init() {
-	// fixture keeps the marker check off both until the switch adds bin/ported/tell and moves the
-	// bash callers of tell (conductor_note, restack's nudge, upgrade_say) to _tell.
-	register("tell", entry{needsFrame: true, fixture: true, run: tellRun})
-	register("_tell", entry{needsFrame: true, fixture: true, run: tellInnerRun})
+	register("tell", entry{needsFrame: true, run: tellRun})
+	register("_tell", entry{needsFrame: true, run: tellInnerRun})
 }
 
-// tellRun is `tell <slug> <kind> <file>`: require_herdr, then the tell.
+// tellRun is `tell <slug> <kind> <file>`: require_herdr, then the tell. Run from a background job (main's
+// dispatch, as for every logged command), it keeps SIGQUIT ignored with SIGINT (signalsKeepBackground),
+// so the queue check and the later wake it starts begin with both ignored, as bash's & started them.
 func tellRun(c *call) int {
+	signalsKeepBackground()
 	if c.frame.env["HERDR_ENV"] != "1" {
 		return c.die(1, tellNoHerdr)
 	}
@@ -85,8 +87,9 @@ func tellRun(c *call) int {
 // tellInnerRun is `_tell [--herdr-wait <secs>] [--outcome-file <file>] <slug> <kind> <file>`: the tell
 // with no HERDR_ENV check, for the bash callers inside a command's own process, which never ran
 // require_herdr. --herdr-wait bounds the herdr calls bash makes bare, --outcome-file takes a queued: or
-// replaced: line too.
+// replaced: line too. It keeps SIGQUIT ignored with SIGINT, as tellRun does.
 func tellInnerRun(c *call) int {
+	signalsKeepBackground()
 	w := &tellWire{c: c}
 	args := c.args
 	for len(args) > 1 && (args[0] == tellWaitFlag || args[0] == tellOutcomeFlag) {
@@ -408,9 +411,29 @@ func (w *tellWire) note(name, file, pane string) tell.Result {
 	return tell.Result{Line: line}
 }
 
+// noteSender is who a note is from, by the pane running this (HERDR_PANE_ID): the full name of the
+// conductor or the review agent paneagent's Name finds there, else "", the lead.
+func (w *tellWire) noteSender() string {
+	p := redScanPane(w.c, w.deps.PaneID, report.AgentName)
+	list := func() []byte {
+		data, err := w.runner.Agents(w.listBound())
+		if err != nil {
+			return nil
+		}
+		return data
+	}
+	for _, role := range []string{paneagent.Conduct, paneagent.Review} {
+		if name := p.Name(role, list); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // noteDeps is notes' Deps: the queue's note_lock, the conductor's state through `_upgrade-state` (its
-// first read NoteGone's), between_turns, `_conduct-epic`, a prompt sent once, and the later wake started
-// as a detached `_note-wake`, given --herdr-wait when the tell has it.
+// first read NoteGone's), between_turns, `_conduct-epic`, a prompt sent once, cut at --herdr-wait when
+// the tell has it (bound_herdr cut bash's there), and the later wake started as a detached
+// `_note-wake`, given --herdr-wait too.
 func (w *tellWire) noteDeps() notes.Deps {
 	c := w.c
 	secs := tellWakeDefault
@@ -418,7 +441,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 		secs = n
 	}
 	return notes.Deps{
-		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs,
+		Store: c.store, Now: clock.Real, Sleep: clock.Sleep, Project: c.frame.project, WakeSecs: secs, Sender: w.noteSender(),
 		Lock: w.queue.Lock, Unlock: w.queue.Unlock,
 		UpgradeState: func(name, pane string) (string, bool) {
 			if u := w.upgraded; u != nil {
@@ -432,7 +455,15 @@ func (w *tellWire) noteDeps() notes.Deps {
 			out, _ := w.read(c, 0, "_conduct-epic", name)
 			return out
 		},
-		Deliver: func(name, pane, text string) error { return prompt.DeliverOnce(w.runner, name, pane, text) },
+		Deliver: func(name, pane, text string) error {
+			r := w.runner
+			if w.wait > 0 {
+				ctx, cancel := context.WithTimeout(context.Background(), w.wait)
+				defer cancel()
+				r.Ctx = ctx
+			}
+			return prompt.DeliverOnce(r, name, pane, text)
+		},
 		StartLater: func(name, base, token string) error {
 			_, err := c.bridgeStart("note-wake", append(w.waitArgs(), name, base, token)...)
 			return err

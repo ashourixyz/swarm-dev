@@ -374,7 +374,12 @@ brief and did not show the turn start, but only if herdr read the agent before t
 it, with no turn finished since, idle both times or done. With no read from before the send, it
 fails, saying the agent may or may not have it. To reach a busy conductor, the lead runs
 `swarm.sh tell conduct-<epic> note <file>`. It appends the file under a timestamped header to
-`.swarm/inbox/conduct-<epic>.md`, and only for a live conductor of this project. A conductor
+`.swarm/inbox/conduct-<epic>.md`, and only for a live conductor of this project.
+
+- The header says who sent the note, by the pane `tell` ran in: `From conduct-<epic> (<UTC time>):` from a conductor's, `From review-<slug> (<UTC time>):` from a review agent's.
+- A note from any other pane is headed `From the lead (<UTC time>):`, and so is one whose pane cannot be matched to a running agent of this project.
+
+A conductor
 whose turn has ended (idle, or busy only with background jobs, as `upgrade` reads it) also gets a
 short prompt telling it to process its inbox now, by the steps below, run `swarm.sh unblock
 --startable <epic>` (or `--backlog`) and start what it prints, then end its turn, leaving any wait or

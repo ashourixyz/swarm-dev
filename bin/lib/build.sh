@@ -5,7 +5,7 @@
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
 # once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell_agent read it (tell_from) for the header:
+# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
 # the goal names the review agent's findings, or the conductor's review findings, to match.
 findings_goal() {
   local what="the conductor's review findings"
@@ -586,8 +586,8 @@ goal_entry() {
 }
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
-# once mode) and confirm it set from its session log (goal_entry, for this condition), polling up to
-# PROMPT_TIMEOUT_MS. The condition goes on one line: the spike only saw a one-line /goal set, and a
+# once mode, to TELL_PANE, else own_target's pane) and confirm it set from its session log (goal_entry, for this condition), polling up to
+# PROMPT_TIMEOUT_MS. The condition goes on one line (goal_message): the spike only saw a one-line /goal set, and a
 # multi-line paste could be split or become a "[Pasted text]" placeholder; goal_entry compares it
 # whitespace aside. Any goal_status newer than <since> means it set: the judge may already have
 # written its own after the sentinel. A refusal, or no entry, fails naming the story and why (a /goal
@@ -599,30 +599,10 @@ goal_entry() {
 # turn that ended before this read took the brief. Findings get no such shortcut: their /goal must go
 # mid-turn (findings_goal). It fails with nothing sent if it reads waiting (a dialog, where Enter could
 # approve what auto mode flagged) or neither. Each failure says the brief or the findings were
-# delivered, so they are not sent again.
+# delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
+# internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
 send_goal() {
-  local slug="$1" goal="$2" name since="${4:-$(date +%s)}" entry deadline state pre post t want="read busy, or idle with work since the brief,"
-  name="$(agent_name "${slug}")"
-  pre="${slug}: the brief was delivered, but"; post="; do not send it again"
-  [[ "$3" != findings ]] || { pre="${slug}: the findings were delivered, but"; post="; do not send them again"; want="read busy"; }
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  while state="$(session_state "${name}")"
-    if [[ "${state}" == idle && "$3" == brief ]]; then t="$(session_mtime "${name}")"; [[ -n "${t}" && "${t}" -ge "${since}" ]] && state=ran; fi
-    [[ "${state}" != busy && "${state}" != ran && "${state}" != waiting* && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${state}" in
-    busy|ran) ;;
-    waiting*) die "${pre} its builder is waiting on $(waiting_for "${state}"), so no /goal was sent; answer it (herdr agent read ${name})${post}" ;;
-    *) die "${pre} its session did not ${want} within $((PROMPT_TIMEOUT_MS / 1000))s (${state}), so no /goal was sent${post}" ;;
-  esac
-  deliver_prompt "${name}" <(goal_message "$(cat "${goal}")") "" once   # read once, so a pipe will do
-  deadline=$((SECONDS + PROMPT_TIMEOUT_MS / 1000))
-  # A queued paste waits out the deadline: a goal_status may still follow it.
-  while entry="$(goal_entry "${name}" "${since}" "${goal}")"; [[ ( -z "${entry}" || "${entry}" == pasted ) && ${SECONDS} -lt ${deadline} ]]; do nap 1; done
-  case "${entry}" in
-    pasted) die "${pre} its /goal was pasted as text, not run: its session log shows it queued as a prompt and no goal set; its builder is still open${post}" ;;
-    refused:*) die "${pre} Claude Code refused its /goal (${entry#refused: }); its builder is still open${post}" ;;
-    "") die "${pre} its session log shows no goal set for its condition $((PROMPT_TIMEOUT_MS / 1000))s after the /goal; its builder is still open${post}" ;;
-  esac
+  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" "$(goal_message "$(cat "$2")")" || exit 1
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
@@ -714,35 +694,13 @@ agent_kind() {
   return 1
 }
 
-# story_role <slug> — the role a story is built as: escalate for a kind an agent builds once its
-# attempts: reaches escalate_after (> 0), else its kind, code-risky for code with risk: high, and with
-# sonnet_share = N, code-sonnet for the other code stories marked easy: true whose slug's cksum mod N
-# is 0, so a slug always lands in the same arm. Only a first attempt is sampled: a slug with an
-# agents.tsv line already goes back to code. A missing story or a bad attempts: prints the reason and returns 1.
-story_role() {
-  local slug="$1" story="${BOARD}/stories/$1.md" kind risk attempts easy sum
-  [[ -f "${story}" ]] || { echo "no story ${story}"; return 1; }
-  kind="$(fm "${story}" kind)"; kind="${kind:-code}"; risk="$(fm "${story}" risk)"
-  attempts="$(get_fm "${story}" attempts)"; attempts="${attempts:-0}"
-  # Checked before any arithmetic, which would evaluate it.
-  [[ "${attempts}" =~ ^(0|[1-9][0-9]*)$ ]] \
-    || { echo "${story}: attempts must be a non-negative whole number, not '${attempts}'"; return 1; }
-  # shellcheck disable=SC2154 # assigned in another file
-  if agent_kind "${kind}" && (( CFG_escalate_after > 0 && attempts >= CFG_escalate_after )); then echo escalate; return; fi
-  if [[ "${kind}" != code ]]; then echo "${kind}"; return; fi
-  if [[ "${risk}" == high ]]; then echo code-risky; return; fi
-  # Trailing spaces and a CRLF line's \r are trimmed; any value but true stays on code.
-  easy="$(get_fm "${story}" easy)"; easy="${easy%"${easy##*[![:space:]]}"}"
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${easy}" != true || ${CFG_sonnet_share} -eq 0 ]]; then echo code; return; fi
-  sum="$(printf '%s' "${slug}" | cksum)"; sum="${sum%% *}"
-  if (( sum % CFG_sonnet_share == 0 )) \
-     && ! awk -F'\t' -v n="$(agent_name "${slug}")" '$3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" 2>/dev/null; then
-    echo code-sonnet
-  else
-    echo code
-  fi
-}
+# story_role <slug> — the role a story is built as, from the binary's _role entry (internal/story's
+# Role): escalate for a kind an agent builds once its attempts: reaches escalate_after (> 0), else its
+# kind, code-risky for code with risk: high, and with sonnet_share = N, code-sonnet for the other code
+# stories marked easy: true whose slug's cksum mod N is 0, so a slug always lands in the same arm. Only
+# a first attempt is sampled: a slug with an agents.tsv line already goes back to code. A missing story
+# or a bad attempts: prints the reason and returns 1.
+story_role() { binary_run _role --reason "$1"; }
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
 # PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition, refused when its /goal message is
@@ -916,7 +874,7 @@ build_story() {
   # failed try's pane is closed, up to STARTS_PER_REVIEW starts in all. Each retried failure is a story
   # event ending (try N of STARTS_PER_REVIEW); the last try's is the command's own, from the die here.
   # OUTER_START_RETRY keeps start_agent's own fresh-pane retry off, so the two never nest.
-  # Not `if start_agent`: there set -e is ignored inside start_agent too (tell_deliver). Its die is the
+  # Not `if start_agent`: there set -e is ignored inside start_agent too. Its die is the
   # subshell's, so it writes no outcome, and the die below gives the command its line.
   for (( try = 1; ; try++ )); do
     since="$(date +%s)"   # before the brief: send_goal counts a turn that ran since as having taken it
@@ -1067,13 +1025,9 @@ STARTS_PER_REVIEW=3
 
 # start_unclear <err> — true when <err>, start_agent's stderr, says the brief may have gone out:
 # deliver_prompt's sent or unread tries, in sent_note's words. Something else that could not be read
-# (its pane, origin's default branch) says nothing about the brief.
-start_unclear() {
-  case "$1" in
-    *"may or may not have the brief"*|*"herdr sent it the brief"*|*"reply to the brief could not be read"*) return 0 ;;
-  esac
-  return 1
-}
+# (its pane, origin's default branch) says nothing about the brief. The binary's _start-unclear entry
+# (cmd/swarm/start_unclear.go, internal/startretry's Unclear) decides.
+start_unclear() { binary_run _start-unclear "$1"; }
 
 # start_retryable <err> [state] — print the class and succeed when a start that failed with <err>
 # (start_agent's stderr) ran nothing and left no agent that can hold the brief, so another start loses
@@ -1103,7 +1057,7 @@ start_retryable() {
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
-# findings tell that is ok or that herdr sent (findings_told), and a findings step-up (escalate's
+# findings tell that is ok or that herdr sent (internal/tellrounds' FindingsTold), and a findings step-up (escalate's
 # `ok (findings-N: ...)`), whose brief carried the findings in place of a tell, and, which the ladder does
 # not count, a wording recheck refused with a full round due (review_rounds). A step-up or a
 # restarted builder (escalate, agent) keeps the same PR, so neither starts the count again, and nor
@@ -2552,6 +2506,7 @@ give_up_rule() {
 A builder idle short of its reply is not one to give up on here: it is the goal rule's, which picks
 its close and whether the story is started again."
   fi
+  # shellcheck disable=SC2154 # assigned in another file
   if (( CFG_escalate_after > 0 )); then
     retry="swarm.sh picks Fable for build $((CFG_escalate_after + 1)) (escalate_after = ${CFG_escalate_after})."
   else
@@ -2891,7 +2846,7 @@ start_conductor() {
   PANE_WORKSPACE="${ws}" start_agent "${tab}" "${name}" "${PROJECT_DIR}" conduct "${prompt}" conductor "${names}"
   # Notes left for an earlier run are not this one's. Only once it started: a refused second conduct
   # must leave a live conductor's notes; this one reads its inbox only after its first wait.
-  inbox="$(conductor_inbox "${name}")"; rm -f "${inbox}.md" "${inbox}.reading.md" "${inbox}.woke" "${inbox}.later" "${inbox}.upgrade"   # a stale .lock note_lock clears itself
+  inbox="$(conductor_inbox "${name}")"; rm -f "${inbox}.md" "${inbox}.reading.md" "${inbox}.woke" "${inbox}.later" "${inbox}.upgrade"   # a stale .lock the next take clears (internal/tells' Lock)
   echo "workspace ${wslabel} (${ws})"
   # An epic being built is active, or status and next list it as a later epic waiting on the user.
   # In BOARD_STATE_DIR, as unblock's is (set_fm), never the epic file; any other status is left as it is.

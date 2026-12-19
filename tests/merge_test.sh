@@ -540,6 +540,16 @@ refused "a red base with a merge queue: no enqueue" "main is red at ${TIP:0:7}: 
 # base's head, so it counts as a push run's would.
 fresh; checks "${FX}/${TIP}.checks" "$(run test completed success)" "$(run 'argo-status (scheduled)' completed failure)"; merge "${URL}"
 refused "a red scheduled run on the base's head" "main is red at ${TIP:0:7}: argo-status (scheduled) (failure);"
+# With checks the base requires, only those count, as _fix-main writes a story only for those: a red that is
+# on no required check would hold every merge with no story to turn it green.
+required_test; base_red; merge "${URL}"
+is "a base red only on a check it does not require: merges" 0 "${rc}"
+check "a base red only on a check it does not require: merged" merged
+required_test; checks "${FX}/${TIP}.checks" "$(run test completed failure)" "$(run lint completed failure)"; merge "${URL}"
+refused "a base red on a check it requires" "main is red at ${TIP:0:7}: test (failure); nothing but a fix-main story's PR merges into main"
+# Classic protection's read fails with a plain Not Found when the token cannot see it: not known to require none.
+fresh; base_red; echo "Not Found" > "${FX}/branch.404"; merge "${URL}"
+refused "a red base whose required checks cannot be read" "cannot tell whether main is green at ${TIP:0:7}: lint (failure) is red there, and the checks main requires cannot be read: gh api repos/o/r/branches/main/protection: gh: Not Found (HTTP 404); run swarm.sh merge again"
 fresh; checks "${FX}/${TIP}.checks" "$(run test completed success)" "$(run lint in_progress)"; merge "${URL}"
 is "a pending base: merges as before" 0 "${rc}"
 check "a pending base: merged" merged

@@ -1,6 +1,6 @@
-// Package telldeliver is tell_deliver, tell_unblock and herdr_idle (bin/lib/agents.sh): tell's
-// delivery of a prompt in up to two tries, with a stale blocked cleared between them by an idle report
-// to herdr. Nothing runs it yet: tell-wire fills its Deps.
+// Package telldeliver is tell_deliver, tell_unblock and herdr_idle (bin/lib/agents.sh, until
+// tell-switch): tell's delivery of a prompt in up to two tries, with a stale blocked cleared between
+// them by an idle report to herdr. The binary's tell entry (cmd/swarm/tell.go) fills its Deps.
 package telldeliver
 
 import (

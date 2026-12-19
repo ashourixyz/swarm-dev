@@ -1,8 +1,8 @@
 // Package tells is the tell queue's base (bin/lib/agents.sh, TELL_QUEUE): the names of its files under
 // .swarm/tells, the lock the queue and the inbox share (note_lock), the order of a name's queued tells,
 // whether a check still holds a name, the counts the checks keep, and the state reads that tell and its
-// check share. Nothing runs it yet: the tell epic's other packages take its methods as funcs in their
-// Deps, and the wiring fills them.
+// check share. The tell epic's other packages take its methods as funcs in their Deps, and the
+// binary's tell and queued-tell check entries (cmd/swarm/tell.go, tell_check.go) fill them.
 package tells
 
 import (

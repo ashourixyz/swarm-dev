@@ -2,8 +2,10 @@ package merge
 
 // BaseUpdate, merge_base_update's request to GitHub to merge a PR's base in, its reads of the head
 // after it and its hand-off of a conflict to a resolver (bin/lib/merge.sh:783-820,850-852), with
-// base_union_try's lines around the resolver (:862-879). The checks on the head GitHub made are
-// NewHeadCheck's (basecheck.go). Nothing runs it yet: base-update-switch's _base-update entry does.
+// base_union_try's lines around the resolver (:862-879), as bin/lib/merge.sh had them before
+// base-update-switch. The checks on the head GitHub made are NewHeadCheck's (basecheck.go). The
+// binary's _base-update entry (cmd/swarm/base_update.go) runs it for bash's merge_base_update, with
+// Union as its resolver.
 
 import (
 	"cmp"
@@ -15,8 +17,8 @@ import (
 	"time"
 )
 
-// baseupdateReads is how many times BaseUpdate reads the head after GitHub takes the request
-// (MERGE_UPDATE_READS).
+// baseupdateReads is how many times BaseUpdate reads the head after GitHub takes the request (bash's
+// MERGE_UPDATE_READS, before base-update-switch).
 const baseupdateReads = 20
 
 // baseupdate422 is gh's mark for a 422 on its error line, after a space at the line's end.
@@ -143,9 +145,10 @@ func baseupdateResolve(d Deps, a BaseUpdateArgs, w baseupdateText, out string) (
 }
 
 // baseupdatePoll reads the head until it moves from a.Head, as GitHub merges in the background: the
-// head moves a moment after it says yes. A read that gives "" ends the reads, as bash's does.
+// head moves a moment after it says yes. A read that gives "" ends the reads, as bash's does. Each
+// sleep between reads ends with d.Context, so a stop ends the reads at once.
 func baseupdatePoll(d Deps, a BaseUpdateArgs, w baseupdateText) (string, error) {
-	seen, head := false, ""
+	seen, head, sleep := false, "", cigateSleep(cigateContext(d), d.Sleep)
 	for i := 1; i <= baseupdateReads; i++ {
 		if out, ok := baseupdateHead(d, a); ok {
 			seen = true
@@ -155,7 +158,7 @@ func baseupdatePoll(d Deps, a BaseUpdateArgs, w baseupdateText) (string, error) 
 			}
 		}
 		if i < baseupdateReads {
-			d.Sleep(a.ReadWait)
+			sleep(a.ReadWait)
 		}
 	}
 	if head != "" {

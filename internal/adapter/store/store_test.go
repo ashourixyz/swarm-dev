@@ -1051,6 +1051,10 @@ func TestWriteFilePermTruncatesAFileAndKeepsItsMode(t *testing.T) {
 // pids on a loaded machine, and short enough that a stub that sleeps is cut well before its own end.
 const storeTestMakeBound = 2 * time.Second
 
+// storeTestRealMakeBound is the bound the real make runs under, which a loaded macOS runner took past
+// storeTestMakeBound. A make that answers ends well inside it, so it costs no time.
+const storeTestRealMakeBound = time.Minute
+
 // If HasMakeTarget ran another target, or read make's failure as a yes, init would not say a Makefile
 // lacks its check target, which CI's make check needs: this goes red. It runs the real make.
 func TestHasMakeTargetIsTrueOnlyForAMakefileWithTheTarget(t *testing.T) {
@@ -1069,11 +1073,11 @@ func TestHasMakeTargetIsTrueOnlyForAMakefileWithTheTarget(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if got := (Files{}).HasMakeTarget(dir, "check", storeTestMakeBound); got != row.want {
+		if got := (Files{}).HasMakeTarget(dir, "check", storeTestRealMakeBound); got != row.want {
 			t.Errorf("HasMakeTarget for %s = %v, want %v", row.name, got, row.want)
 		}
 	}
-	if (Files{}).HasMakeTarget(filepath.Join(t.TempDir(), "missing"), "check", storeTestMakeBound) {
+	if (Files{}).HasMakeTarget(filepath.Join(t.TempDir(), "missing"), "check", storeTestRealMakeBound) {
 		t.Error("HasMakeTarget in a missing folder = true, want false")
 	}
 }

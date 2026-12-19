@@ -442,9 +442,11 @@ check "a findings tell herdr sent but not seen taken up counts toward round 3; o
 # does: another thing that could not be read (its pane, origin's default branch) says nothing about it.
 # unclear_reads <err> — "<start_unclear>|<rung_late>", yes when each takes start_agent's stderr <err> as a
 # brief that may have gone out. rung_late's pane read is stubbed to find the agent working, so it succeeds
-# only once its match lets it past.
+# only once its match lets it past. binary.sh, die and the settings are binary_run's frame, as swarm.sh
+# sets it, for start_unclear's _start-unclear entry; BOARD is the harness's own.
 unclear_reads() {
-  bash -c 'source "$1/bin/lib/build.sh"; source "$1/bin/lib/lifecycle.sh"
+  PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"; source "$1/bin/lib/lifecycle.sh"
+    source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
     agent_name() { echo "$1"; }; agent_field() { echo w:9; }; prompt_settle() { echo taken; }; SLOW_PROMPT_TIMEOUT_MS=5000
     if start_unclear "$2"; then printf yes; else printf no; fi
     if rung_late u1 opus "$2" 2>/dev/null; then echo "|yes"; else echo "|no"; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
@@ -486,11 +488,11 @@ check "a findings tell herdr sent to a builder with no session to read, showing 
 # --- A failed step-up notes the story's conductor. f10 (epic rl) has had two findings rounds, and its
 # review agent tells it a third from its own pane (w:r10): the step-up closes f10's builder and its
 # start fails. conduct-rl, this project's (its tab recorded) and idle in w:c1, gets a note through
-# tell's note arm: a tell:note line, the note in its inbox, and note_wake's prompt. The lead's own
+# tell's note: a tell:note line, the note in its inbox, and its wake prompt (internal/notes' Wake). The lead's own
 # step-up --resume of f10, failing the same way, notes no one. f11's has no conductor listed: nothing
 # is sent, and wait --lead still shows it. f13's conductor has written its report: nothing is sent.
 # f14 has no epic, so the backlog's conductor gets the note. f12's close dies (a refusal): nothing is
-# sent either. SWARM_NOTE_WAKE_SECS=1 keeps note_wake's later check short.
+# sent either. SWARM_NOTE_WAKE_SECS=1 keeps the note's later wake check short.
 # rl_story <slug> — f_story, in epic rl, with a second findings round, its review agent in w:r<n>.
 rl_story() {
   f_story "$1"
