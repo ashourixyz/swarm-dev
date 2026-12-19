@@ -44,6 +44,10 @@
 # The writers' fields: wrapper-fixture writer-fields prints board_paths' lines for a board at the root, in
 # docs/ and outside the repo (none), and the finding kind rule, as bash holds them; never a caller's, and
 # the board's paths unset where board_paths is not defined (a test arm _frame-nopaths).
+# The story fields: wrapper-fixture story-fields prints the project brief's path, with no brief file and
+# with one, and STARTS_PER_REVIEW and CAP_ROUND, as bash holds them; never a caller's.
+# The close fields: wrapper-fixture close-fields prints CLOSE_IDLE_SECONDS (SWARM_CLOSE_IDLE_SECONDS, or 1200),
+# CLOSE_CMD_SECONDS, CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY as bash holds them.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -427,6 +431,32 @@ sw "${T}" SWARMDEV_STATE_DIR=stale SWARMDEV_CLAUDE_JSON=stale -- wrapper-fixture
 check "start fields: a caller's SWARMDEV_STATE_DIR and SWARMDEV_CLAUDE_JSON never reach the binary" \
   "state_dir = ${P}/.swarm/state|claude_json = ${CLAUDE_CONFIG_DIR}/.claude.json" \
   "$(grep -E '^(state_dir|claude_json) = ' <<< "${out}" | paste -sd '|' -)"
+
+# The story fields: the project brief's path, whether or not the file exists, and STARTS_PER_REVIEW and
+# CAP_ROUND as bash holds them (bin/lib/build.sh); never a caller's.
+STORY_RE='^(project_brief|starts_per_review|cap_round)'
+BRIEF="${P}/.claude/swarm/brief.md"
+rm -f "${BRIEF}"
+sw "${T}" -- wrapper-fixture story-fields
+check "story fields: with no brief file, each reaches the binary as bash holds it" \
+  "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
+printf 'a brief\n' > "${BRIEF}"
+sw "${T}" SWARMDEV_PROJECT_BRIEF=stale SWARMDEV_STARTS_PER_REVIEW=stale SWARMDEV_CAP_ROUND=stale -- wrapper-fixture story-fields
+check "story fields: with a brief file, each reaches the binary as bash holds it, never a caller's" \
+  "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
+rm -f "${BRIEF}"
+
+# The close fields: close_when_idle's waits and dir, and step-up's two exit statuses, as bash holds them
+# (bin/lib/lifecycle.sh); SWARM_CLOSE_IDLE_SECONDS and SWARM_CLOSE_IDLE_POLL change the first and the third.
+CLOSE_RE='^(close_idle_seconds|close_cmd_seconds|close_idle_poll|closing_dir|step_up_partway|step_up_busy)'
+sw "${T}" -- wrapper-fixture close-fields
+check "close fields: unset, each reaches the binary with bash's default" \
+  "0|close_idle_seconds = 1200|close_cmd_seconds = 1200|close_idle_poll = 5|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
+  "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
+sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=2 SWARMDEV_CLOSE_IDLE_SECONDS=stale SWARMDEV_STEP_UP_BUSY=stale -- wrapper-fixture close-fields
+check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=2 gives 2, never a caller's SWARMDEV_ name" \
+  "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
+  "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
 # the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum
