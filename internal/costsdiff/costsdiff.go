@@ -1,5 +1,6 @@
-// Package costsdiff finds a change to a costs: line in a unified diff, read as bash's costs_diff
-// (bin/lib/board.sh) reads it with awk.
+// Package costsdiff finds a change to a costs: line in a unified diff. bash's costs_diff
+// (bin/lib/board.sh) runs it through the binary's _costs-diff entry; it reads a diff as the awk that
+// function held did.
 package costsdiff
 
 import "strings"
@@ -19,7 +20,7 @@ const spaces = " \t\n\v\f\r"
 
 // Path returns the path of the first file in diff whose added or removed lines include a costs:
 // line, or a block-list line under one, and "" when no file does. It reads the diff line by line as
-// costs_diff's awk does:
+// costs_diff's awk did:
 //
 //   - a "diff " line clears the file and the key;
 //   - a "--- " or "+++ " line sets the file to awk's $2, less a/ on --- and b/ on +++, unless that

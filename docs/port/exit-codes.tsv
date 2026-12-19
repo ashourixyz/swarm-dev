@@ -80,6 +80,9 @@ _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
+_costs-diff	0	printed the first file in the diff on stdin whose added or removed lines change a costs: line, nothing when no file does	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
+_costs-diff	1	stdin could not be read, or stdout could not take the path; says so	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
+_costs-diff	2	given an argument; says so	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
