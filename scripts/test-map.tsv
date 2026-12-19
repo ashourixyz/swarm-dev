@@ -174,6 +174,9 @@ internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The idle pane's waiter, close_idle_wait in Go (internal/idleclose): nothing runs it yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/idleclose/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The check that keeps work origin lacks, unpushed_work in Go (internal/unpushed): nothing runs it yet, so the Go
+# row's tests are its floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/unpushed/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # wait-pr: the binary's wait-pr entry (cmd/swarm/wait_pr.go) and its rules in internal/waitpr (its arguments,
 # head read, check read, GraphQL pass, bound, loop and first-green), and its body fixtures. The tests that drive
 # swarm.sh wait-pr and merge's base wait run them, nopy_test.sh runs the body fixtures (diff_fixtures_wait_pr_body.sh),
@@ -707,6 +710,11 @@ internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_le
 # flow_sections_test.sh read stories through it, escalate_ladder_test.sh checks the step-up brief's story,
 # and nopy_test.sh runs fx_storytext_body. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/dataset_test.sh tests/flow_test.sh tests/flow_sections_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# story_role's _role entry (internal/story's Role, with its Path and Unpushed, which no entry runs yet):
+# roles_test.sh lists every role through it, sonnet_easy_test.sh holds the sonnet sample, escalate_triggers_test.sh,
+# epic_briefs_test.sh and close_test.sh the escalate arm, events_test.sh holds _role read-only, and nopy_test.sh runs
+# fx_role_body with python3, awk and sed stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/story/** cmd/swarm/role*.go	tests/roles_test.sh tests/sonnet_easy_test.sh tests/escalate_triggers_test.sh tests/epic_briefs_test.sh tests/close_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # board_pr open's _planless-stories entry, the warning for a code story no plan wrote: board_pr_test.sh
 # drives board-pr open through it. The Go row's tests are its floor, since a path takes this row and not that one.
 # The package also holds board-pr's name rule, kinds and start, which no entry runs yet: go-checks runs

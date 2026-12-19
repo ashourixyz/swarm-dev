@@ -431,7 +431,8 @@ BINARY_RELAY_ENTRIES="status"
 # SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
 # the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX, and what a story's start
 # and review brief read: PROJECT_BRIEF (its path, whether or not the file exists), STARTS_PER_REVIEW and
-# CAP_ROUND. Each is empty where bash
+# CAP_ROUND. So too the constants close and step-up keep in bash: CLOSE_IDLE_SECONDS, CLOSE_CMD_SECONDS,
+# CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
 # swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
@@ -514,6 +515,9 @@ binary_frame_exec() {
   export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
   export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
     SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
+  export SWARMDEV_CLOSE_IDLE_SECONDS="${CLOSE_IDLE_SECONDS-}" SWARMDEV_CLOSE_CMD_SECONDS="${CLOSE_CMD_SECONDS-}" \
+    SWARMDEV_CLOSE_IDLE_POLL="${CLOSE_IDLE_POLL-}" SWARMDEV_CLOSING_DIR="${CLOSING_DIR-}" \
+    SWARMDEV_STEP_UP_PARTWAY="${STEP_UP_PARTWAY-}" SWARMDEV_STEP_UP_BUSY="${STEP_UP_BUSY-}"
   unset SWARMDEV_BOARD_PATHS
   if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
   unset SWARMDEV_BACKLOG_CONDUCTOR
