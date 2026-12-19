@@ -13,6 +13,7 @@ dropped_merge_own_story's own gh stub answers the base's head the same way, as 7
 So does that stub in each later dropped fixture whose merge reaches gh pr merge (tests/diff_fixtures_dropped.sh).
 The merge_base_* fixtures that merge (tests/diff_fixtures_merge_base.sh, added after this story merged) make the same three reads, so the tag run against a tag before this story covers them here.
 merge_union_resolved (tests/diff_fixtures_merge_union.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
+merge_flaky (tests/diff_fixtures_fix_main.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
 
 ## merge_base_board_other files
 
@@ -749,6 +750,68 @@ merge_union_resolved (tests/diff_fixtures_merge_union.sh, added after this story
 
 ```diff
  gh api repos/o/r/compare/f001e7539c3b18530ede9104230d8ac7ac50bc1c...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## merge_flaky files
+
+```diff
+ written <root>/fx/1111111111111111111111111111111111111111.status.n
++written <root>/fx/7777777777777777777777777777777777777777.checks.n
++written <root>/fx/7777777777777777777777777777777777777777.status.n
+```
+
+```diff
+ written <root>/fx/branch.n
++written <root>/fx/commit.main.n
+```
+
+## merge_flaky file:<root>/fx/7777777777777777777777777777777777777777.checks.n
+
+```diff
+^
++1
+```
+
+## merge_flaky file:<root>/fx/7777777777777777777777777777777777777777.status.n
+
+```diff
+^
++1
+```
+
+## merge_flaky file:<root>/fx/commit.main.n
+
+```diff
+^
++1
+```
+
+## merge_flaky file:<root>/gh.log
+
+```diff
+ api repos/o/r/compare/1111111111111111111111111111111111111111...main
++api --jq .sha repos/o/r/commits/main
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs?per_page=100
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status?per_page=100
+```
+
+## merge_flaky file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## merge_flaky calls:fg
+
+```diff
+ gh api repos/o/r/compare/1111111111111111111111111111111111111111...main
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
