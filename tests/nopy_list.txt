@@ -209,4 +209,7 @@ net_read_body python3 awk sed perl curl
 base_moved_body python3 awk sed perl curl
 base_ci_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
+base_union_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
+tell_body python3 awk sed perl curl
+tell_queue_body python3 sed curl
