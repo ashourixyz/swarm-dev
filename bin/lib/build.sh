@@ -3,18 +3,13 @@
 # findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
 # are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
+# once and costs one extra short turn, as build_story's does. send_goal's rules confirm it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
-# the goal names the review agent's findings, or the conductor's review findings, to match.
-findings_goal() {
-  local what="the conductor's review findings"
-  [[ "$4" != review ]] || what="the review agent's findings"
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s %s %s\n' "The goal: ${what}, sent to you just before this goal, are addressed (each fixed, or declined with a reason in your reply) and you have replied." \
-    "$(reply_sentence)" "It is met once both hold, or stop after ${CFG_goal} more turns." > "$3"
-  send_goal "$1" "$3" findings "$2"
-}
+# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
+# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
+# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
+# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
+findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
 
 # The merge and review rules, shared by the briefs. merge_rule ends with guard_rule, so a builder's
 # brief has the guard's forms, with the wait-pr form its other rules use.
@@ -560,6 +555,7 @@ goal_condition() {
     on && /[^[:space:]]/ { found = 1; exit }
     END { exit !found }' "${f}" \
     || { echo "$1 has no **Done when** with an item under it, so its goal would have nothing to meet"; return 1; }
+  # shellcheck disable=SC2154 # assigned in another file
   printf '%s %s %s\n' "Every item under **Done when:** and **From review**, if any, in $(story_path "$1" "$2") (your brief's story, already in this session) holds and is shown in this session." \
     "$(reply_sentence)" \
     "If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after ${CFG_goal} more turns."
@@ -670,18 +666,9 @@ EOF
 }
 
 # project_rules — swarm-dev's own rules (rules.md at the plugin root), the brief, then only the
-# tagged rule lines (the grep below) of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md,
-# those it has: a builder in another repo's worktree never reads them. These are the files the
-# removed lessons_file could name, so its rules still land. A missing rules.md is said on stderr.
-project_rules() {
-  local f
-  if [[ -f "${SWARM_HOME}/rules.md" ]]; then cat "${SWARM_HOME}/rules.md"; echo
-  else echo "swarm: ${SWARM_HOME}/rules.md is missing, so this brief carries none of swarm-dev's rules" >&2; fi
-  [[ ! -f "${PROJECT_BRIEF}" ]] || { cat "${PROJECT_BRIEF}"; echo; }   # a brief may lack its final newline
-  for f in AGENTS.md CLAUDE.md .claude/CLAUDE.md; do
-    grep -hE -- '<!--[[:space:]]*lesson:[[:space:]]*[a-z0-9-]+[[:space:]]*-->' "${PROJECT_DIR}/${f}" 2>/dev/null || true
-  done | awk '!seen[$0]++'   # once each, as when CLAUDE.md links to AGENTS.md
-}
+# lesson-tagged lines of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md, each once: the
+# binary's `_rule project-rules` (internal/brief's ProjectRules). A missing rules.md is said on stderr.
+project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
 # agent_kind — true for a kind a swarm agent may build (AGENT_KINDS); an empty kind means code.
 # Anything else, lead or a typo, stays with the lead, so an unknown kind can never reach an agent.
@@ -1036,24 +1023,9 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
-# another failure) never make one of herdr's texts.
-start_retryable() {
-  local line pane_re='(^|[^[:alnum:]_])pane [^[:space:]]+ not found'
-  if start_unclear "$1"; then
-    case "${2:-}" in none|gone|herdr:) echo "an unclear start with no agent running (${2})"; return 0 ;; esac
-    return 1
-  fi
-  while IFS= read -r line; do
-    if [[ "${line}" == *pane_not_found* || "${line}" =~ ${pane_re} ]]; then   # loose-match: ok a constant regex, herdr's pane <id> not found
-      echo "pane not found"; return 0
-    fi
-    case "${line}" in
-      *"the pane's shell did not take the agent's environment"*) echo "the pane's shell did not take the agent's environment"; return 0 ;;
-      *agent_not_found*) echo "agent_not_found with nothing sent"; return 0 ;;
-    esac
-  done <<< "$1"
-  return 1
-}
+# another failure) never make one of herdr's texts. The binary's _start-retryable entry
+# (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
+start_retryable() { binary_run _start-retryable "$@"; }
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
@@ -1591,10 +1563,8 @@ review_stack_note() {
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
 # SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
-# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
-# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
+# flow reviewers counts each apart.
 SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
-SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
 # SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
 # a story security_story picks.
 # shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
@@ -1606,14 +1576,11 @@ SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secr
 - security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
 # security_story <story file> — whether the story gets the security pass: it is risk: high, or its
 # touches, its title or its scope (the text above its first bold line) name credentials, tokens,
-# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
-# the same questions of a risk: high story's plan.
-security_story() {
-  local scope
-  [[ "$(fm "$1" risk)" == high ]] && return 0
-  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
-  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
-}
+# secrets, auth, identity or permissions (internal/brief's SecurityWordsRE, matched case-blind; auth
+# not followed by o, so author and authored stay out). The binary's _security-story entry
+# (cmd/swarm/story_readers.go, internal/brief's SecurityStory) answers. The skeptic of
+# commands/plan-epic.md asks the same questions of a risk: high story's plan.
+security_story() { binary_run _security-story "$1"; }
 
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past

@@ -93,8 +93,9 @@ _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the bran
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	2	the fetch failed and origin answered that it has no such branch	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
-_findings-goal	0	the builder's /goal was sent and its session log shows it set	bin/lib/build.sh:findings_goal	tests/tell_arms_test.sh
-_findings-goal	1	the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/send_goal.go:sendGoal	none
+_findings-goal	0	the builder's /goal was sent and its session log shows it set	cmd/swarm/findings_goal.go:findingsGoal	tests/tell_arms_test.sh
+_findings-goal	1	the goal file could not be written, the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/findings_goal.go:findingsGoal	none
+_findings-goal	2	not five arguments, or a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/findings_goal.go:findingsGoal	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
 _fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
@@ -242,6 +243,9 @@ _review-state	1	its depends_on could not be read, or its state could not be writ
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
+_security-story	0	the story is risk: high, or SecurityWordsRE matches its touches or scope	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
+_security-story	1	the story gets no security pass	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
+_security-story	2	not one argument, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
@@ -275,6 +279,8 @@ _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	
 _story-env	0	printed the story's env: names on one line, nothing for none	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here), or the story cannot be read; prints why on stdout	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
+_story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
+_story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
