@@ -212,6 +212,8 @@ base_ci_body python3 awk sed perl curl
 pr_fetch_body python3 awk sed perl curl
 base_union_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
+builder_state_body python3 awk
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
+role_body python3 awk sed
 goal_preflight_body python3 awk
