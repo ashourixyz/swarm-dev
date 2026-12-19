@@ -50,6 +50,11 @@ func TestUnreadSince(t *testing.T) {
 	if got := UnreadSince(text, want+3000); got != want {
 		t.Errorf("UnreadSince with headers = %v, want %v, the first note's", got, want)
 	}
+	for _, sender := range []string{"conduct-f", "review-s"} {
+		if got := UnreadSince("From "+sender+" (2026-12-14T09:50:00Z):\n\none\n\n"+text, want+3000); got != want-600 {
+			t.Errorf("UnreadSince with a first note from %s = %v, want %v, its time", sender, got, want-600)
+		}
+	}
 	if got := UnreadSince("a note with no header\n", 42); got != 42 {
 		t.Errorf("UnreadSince with no header = %v, want the mtime 42", got)
 	}

@@ -17,7 +17,8 @@ const (
 )
 
 func init() {
-	// bash's base_merged_from, base_resolved and base_accepted_from (bin/lib/merge.sh) each run one.
+	// bash's base_merged_from and base_accepted_from (bin/lib/merge.sh) each run one. Nothing in bash runs
+	// _base-resolved now: the dropped-lines command and _pull-forward call eventreads.BaseResolved in-process.
 	register("_base-merged-from", entry{needsFrame: true, run: baseReadsMergedFrom})
 	register("_base-resolved", entry{needsFrame: true, run: baseReadsResolved})
 	register("_base-accepted-from", entry{needsFrame: true, run: baseReadsAcceptedFrom})
