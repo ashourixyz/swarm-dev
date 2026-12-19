@@ -148,9 +148,23 @@ func TestUndeliveredLinesMatchBash(t *testing.T) {
 	}
 }
 
-// Requeue puts the tell back with its age, with the lock free or held past its wait, and never over
-// a newer one: a Requeue that skipped a held lock, wrote over the newer tell or let go of another's
-// lock goes red.
+// handoffLockMover is the store's MoveNew, noting at each move whether lock was there.
+type handoffLockMover struct {
+	store.Files
+	lock string
+	held []bool
+}
+
+func (m *handoffLockMover) MoveNew(oldpath, newpath string) error {
+	_, err := os.Stat(m.lock)
+	m.held = append(m.held, err == nil)
+	return m.Files.MoveNew(oldpath, newpath)
+}
+
+// Requeue puts the tell back with its age, under the queue's lock, with the lock free or held past its
+// wait, and never over a newer one: a Requeue that skipped a held lock, moved the tell without the
+// lock, wrote over the newer tell or let go of another's lock goes red. tests/tell_queue_reach_test.sh
+// drives the same put-back from outside, where no stub sees the move.
 func TestRequeue(t *testing.T) {
 	then := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
@@ -173,7 +187,12 @@ func TestRequeue(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			mover := &handoffLockMover{lock: fx.path("b1.lock")}
+			fx.deps.Mover = mover
 			fx.deps.Requeue("b1", fx.path("b1.findings"), sending)
+			if !slices.Equal(mover.held, []bool{true}) {
+				t.Errorf("at each move the queue's lock was there: %v, want [true]", mover.held)
+			}
 			if got := fx.read("b1.findings"); got != tc.want {
 				t.Errorf("b1.findings holds %q, want %q", got, tc.want)
 			}

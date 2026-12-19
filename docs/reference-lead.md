@@ -1441,7 +1441,7 @@ The kinds:
   It prints none of these while a workflow file could not be read, as that file may be the one.
   A required check whose workflow passed 20 of the runs or more and failed none; a cancelled or skipped run counts as neither, and a workflow whose `name:` another file shares gets no such line, as the runs name workflows by `name:`.
 - `clashes`: the file:part entries behind the most clash-hold minutes over 30 days, as `flow`'s holds section counts them, read from each `hold` reason's `on <file>:<part>`.
-  A list file `swarm.sh merge` unions (`union_file` in bin/lib/merge.sh) is counted whole, apart from the rest, and only for holds whose shared files are all list files: a hold that also shares code would still wait.
+  A list file `swarm.sh merge` unions (internal/listfile's set) is counted whole, apart from the rest, and only for holds whose shared files are all list files: a hold that also shares code would still wait.
   For another file that held 3 stories or more, it suggests one file per entry in a folder, as the Go port registers each command from its own file.
 - `holds`: per kind, the merge holds over 30 days that asked for the PR's answer and ended with the PR merged by hand, not by a later `swarm.sh merge`, with no commit on the PR after the hold.
   The user reads the answer before a hand merge, so such a merge with nothing changed is the user ruling the hold false.

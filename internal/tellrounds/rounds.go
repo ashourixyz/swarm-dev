@@ -1,9 +1,9 @@
-// Package tellrounds is tell_agent's findings rounds (bin/lib/agents.sh), rule for rule: which
-// findings tells count as rounds (findings_told), the fields main's line keeps when a tell counts as
-// one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and the
-// step-up, in tell_agent's order, and its goal step. Nothing runs it yet: tell-wire fills Deps, its
-// Rules through tell-arms' bash arms (_review-round, _top-rung, _top-rung-since, _top-rung-hold,
-// _ladder-step and _findings-goal) and BuildStarted through internal/eventreads.
+// Package tellrounds is tell_agent's findings rounds (bin/lib/agents.sh, until tell-switch), rule for
+// rule: which findings tells count as rounds (findings_told), the fields main's line keeps when a tell
+// counts as one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and
+// the step-up, in tell_agent's order, and its goal step. The binary's tell entry (cmd/swarm/tell.go)
+// fills Deps, its Rules through tell-arms' bash arms (_review-round, _top-rung, _top-rung-since,
+// _top-rung-hold, _ladder-step and _findings-goal) and BuildStarted through internal/eventreads.
 package tellrounds
 
 import (
