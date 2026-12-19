@@ -4,7 +4,7 @@ status: blocked
 epic: port-story
 risk: high
 port: true
-depends_on: [readers-exit, port-agent-starts]
+depends_on: [readers-exit, port-agent-starts, rule-fixtures]
 needs: nopy-expect: FX_EXPECT, which the body fixtures set.
 touches: [internal/brief/items.go, internal/brief/items_test.go, internal/brief/testdata/items/, cmd/swarm/story_readers.go, bin/ported/_story-items, bin/ported/_security-story, bin/swarm.sh:story_items, bin/lib/build.sh:security_story, bin/lib/build.sh:SECURITY_WORDS_RE, tests/diff_fixtures_story_readers.sh, tests/nopy_list.txt:story_items_body line, tests/nopy_list.txt:security_story_body line]
 estimate_lines: 220
