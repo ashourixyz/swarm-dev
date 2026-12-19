@@ -91,8 +91,22 @@ qread "${FX}/queue.5" OPEN true null "${G}" -; qread "${FX}/queue.6" MERGED fals
 merge SWARM_MERGE_CI_SECONDS=1 SWARM_MERGE_POLL=0.5 "${URL}"
 is "waiting its turn past the CI deadline: still merges, nothing dequeued" "0|merge s ok|no" \
   "${rc}|$(events | head -1)|$(grep -q 'mutation(' "${ROOT}/gh.log" && echo yes || echo no)"
+# The group's checks stay queued for a runner past MERGE_CI_SECONDS (0.3 s here, four reads 0.4 s apart), then
+# pass: GitHub ends that wait, not merge, so the PR stays in the queue and merges.
+qfresh; checks "${FX}/${G}.checks" "$(run test queued)"; for i in 1 2 3 4; do qread "${FX}/queue.${i}" OPEN true "${WAITING}" "${G}" -; done
+qread "${FX}/queue.5" MERGED false null - "${M}"
+merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.4 "${URL}"
+is "a group's checks queued past MERGE_CI_SECONDS, then green: merges" "0|merge s ok" "${rc}|$(events | head -1)"
+check "a group's checks queued past MERGE_CI_SECONDS: never dequeued, auto-merge never turned off" \
+  bash -c "! grep -qE 'disablePullRequestAutoMerge|dequeuePullRequest' '${ROOT}/gh.log'"
+# GitHub drops it at the queue's own limit instead: a dequeue with GitHub's reason, naming what was unfinished.
+qfresh; checks "${FX}/${G}.checks" "$(run test queued)"; for i in 1 2 3; do qread "${FX}/queue.${i}" OPEN true null "${G}" -; done
+qread "${FX}/queue.4" OPEN false null - - "checks_timed_out"
+merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.4 "${URL}"
+is "a group GitHub times out: exits non-zero" 1 "${rc}"
+check "a group GitHub times out: a dequeue with its reason, naming the unfinished check" logged "^merge s dequeued (checks_timed_out): test (queued)"
 # A group taken apart (a PR ahead failed) after the turn bound has passed: it waits its turn afresh.
-# Seven reads, each a rebuilt group (its 0.3 s deadline restarts), take it past the 1.8 s bound.
+# Seven reads, each a rebuilt group, take it past the 1.8 s bound.
 qfresh; for i in 1 2 3 4 5 6 7; do qread "${FX}/queue.${i}" OPEN true null "c$(printf '%039d' "${i}")" -; done
 QSTATE=QUEUED qread "${FX}/queue.8" OPEN true null - -; qread "${FX}/queue.9" MERGED false null - "${M}"
 merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.4 "${URL}"
@@ -130,14 +144,13 @@ is "a merge of another head: logged as one, then reconciled" \
   "merge s merged at head 2222222, not 1111111, the head that was checked (merge commit aaaaaaa)|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
 check "a merge of another head: says so" said "merge: #7 merged at head 2222222, not 1111111, the head that was checked (merge commit aaaaaaa): review what merged"
 check "a merge of another head: no auto-merge or dequeue call" bash -c "! grep -qE 'mutation\(|--disable-auto' '${ROOT}/gh.log'"
-# A timeout: auto-merge off and out of the queue, as the last read showed them.
-qfresh; qread "${FX}/queue" OPEN true "${WAITING}" "${G}" -
+# A timeout: auto-merge off and out of the queue, as the last read showed them. (A group that never ends
+# is stopped at the whole wait's limit: tests/merge_waiter_test.sh.)
+qfresh; QSTATE=QUEUED qread "${FX}/queue" OPEN true "${WAITING}" - -
 merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.3 "${URL}"
 is "a queue that never merges: exits non-zero" 1 "${rc}"
-check "a queue that never merges: unconfirmed, auto-merge off and out of the queue" \
-  logged "^merge s unconfirmed (timeout (in the merge queue)): #7 did not merge; auto-merge is off and it is out of the merge queue$"
 check "a queue that never merges: both calls made" bash -c "grep -q disablePullRequestAutoMerge '${ROOT}/gh.log' && grep -q dequeuePullRequest '${ROOT}/gh.log'"
-qfresh; touch "${FX}/mutation.fail"; qread "${FX}/queue" OPEN true null "${G}" -
+qfresh; touch "${FX}/mutation.fail"; QSTATE=QUEUED qread "${FX}/queue" OPEN true null - -
 merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.3 "${URL}"
 check "a timeout whose dequeue fails: names it, and says to do it by hand" \
   bash -c "grep -qF 'dequeuePullRequest failed (gh api graphql' '${ROOT}/out' && grep -qF 'take it out of the merge queue and turn auto-merge off by hand' '${ROOT}/out'"

@@ -983,7 +983,7 @@ Where a step starts a review agent, read the new head's diff yourself, then run 
   This run did not wait for CI on the base, so start no story that waits on this one until CI on the base is green.
 - `another swarm.sh merge already waits on <PR URL> (pid <pid>, ...)`: a merge of that PR is already running, and this one did nothing.
   Start no other merge of it: the running one prints how the merge ends.
-- `timed out: this run has waited on <PR URL> for <time>, past merge's limit ...`: merge waited 2 hours on the PR and merged nothing.
+- `timed out: this run has waited on <PR URL> for <time>, past merge's limit ...`: merge waited 4 hours on the PR and merged nothing.
   Run the same `swarm.sh merge` again, in the background.
   If it times out again, tell the user, quoting the line.
 - `base merged, red:`, `base merged, conflict:`, or a refusal that ends `merge origin/<base> in, push, and merge the new head`: merge merged nothing, and only the builder can go on.
