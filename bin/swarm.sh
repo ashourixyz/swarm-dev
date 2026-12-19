@@ -683,9 +683,16 @@ dispatch() {
     _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-    _record-incident) record_incident "${1:?name}" "${2:?outcome}" ;;
+    _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _restart-session) restart_session "${1:?session}" || exit $? ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
+    # close's (port-close): close_agent ran each bare or in a condition, so each runs so here. A PR list is gh's JSON.
+    _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
+    _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
+    _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
+    _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
+    _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
+    _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
               [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
