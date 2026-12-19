@@ -1630,47 +1630,21 @@ live_at() {
 }
 
 # conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
-# - is the backlog's) with <file>, through its inbox (the binary's _tell); [slugs] are the stories it
-# says are ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
+# - is the backlog's) with <file>, through its inbox; [slugs] are the stories it says are ready. One
+# that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
 # With none running, or only that one, print the ready now: line for [slugs], or nothing without
 # them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
-# runs after merge has merged the PR, or after review has set the story's state, so its herdr calls,
-# the list here (bound_herdr) and those the tell makes (_tell's --herdr-wait, at the same bound), are
-# bounded: neither command hangs on herdr.
-# The conductor's pane is read from that one list (herdr_from), checked to parse (note_agents), so a
-# list that does not, or a read that fails after it, is a warning, never a conductor taken for gone.
+# runs after merge has merged the PR, or after review has set the story's state, so each herdr call it
+# and its tell make is cut off after SWARM_NOTE_HERDR_WAIT seconds (default 30): neither command hangs
+# on herdr.
 # Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
 # sets it (as review_note does).
 # With NOTE_FINISH set (a story's merge or handover, story_note and review_note), the note ends with
 # `finish: epic <epic> has no agent work left` (`the backlog` for -) once agent_work_left is false:
 # the conductor's cue to close its review agents left and write its report. A copy carries the line,
 # so <file>, which a caller may send to several conductors, is left as it is.
-conductor_note() {
-  local name list what="that ${3:-} are ready" later="it finds them on its next pass" note="$2" scope="epic $1"
-  name="$(group_conductor "$1")"
-  [[ "$1" != - ]] || scope="the backlog"
-  [[ -n "${3:-}" ]] || { what="${NOTE_WHAT:-of the merge}"; later="it reads the board on its next pass"; }
-  (
-    bound_herdr
-    if ! list="$(note_agents)"; then
-      echo "warning: herdr cannot list its agents, so ${name} was not told ${what}"; exit 0
-    fi
-    if [[ -z "$(herdr_from "${list}" agent_field "${name}" pane_id)" || -f "$(conductor_report "${name}")" ]]; then
-      [[ -z "${3:-}" ]] || echo "ready now: $3 ($(group_of "$1")); no conductor runs for it yet"
-      exit 0
-    fi
-    if [[ -n "${NOTE_FINISH:-}" ]] && ! agent_work_left "$1"; then
-      note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || note=""
-      if [[ -z "${note}" ]] || ! { cat "$2" && echo "finish: ${scope} has no agent work left"; } > "${note}"; then
-        echo "warning: could not add the finish: line, so ${name} was not told ${scope} has no agent work left"
-        [[ -z "${note}" ]] || rm -f "${note}"; note="$2"
-      fi
-    fi
-    binary_run _tell --herdr-wait "${SWARM_NOTE_HERDR_WAIT:-${HERDR_LIST_WAIT}}" "${name}" note "${note}" &
-    wait $! || echo "warning: could not note ${name} ${what} (exit $?); ${later}"
-    [[ "${note}" == "$2" ]] || rm -f "${note}"
-  )
-}
+# The binary's _conductor-note (cmd/swarm/conductor_note.go, internal/conductornote) does it all.
+conductor_note() { NOTE_FINISH="${NOTE_FINISH:-}" NOTE_WHAT="${NOTE_WHAT:-}" binary_run _conductor-note "$@"; }
 
 # bound_herdr — from here on in this shell, `herdr` is a function that cuts each herdr call off after
 # SWARM_NOTE_HERDR_WAIT seconds (default HERDR_LIST_WAIT): the caller's own and those of the functions
@@ -1807,7 +1781,7 @@ ready_tell() {
     note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || return 0
     printf 'The board PR %s just merged, but reconcile failed after it (%s), so which stories it made ready is not known until swarm.sh reconcile succeeds.\n' \
       "${url}" "${why:-exit ${rc}}" > "${note}"
-    # One list, bounded and read as in conductor_note (note_agents), names the conductors. On fd 3, as below.
+    # One list, bounded and checked to parse (note_agents), names the conductors. On fd 3, as below.
     if ! list="$(bound_herdr; note_agents)"; then
       echo "warning: herdr cannot list its agents, so no conductor was told that ${url} merged"
     else
