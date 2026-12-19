@@ -429,7 +429,9 @@ BINARY_RELAY_ENTRIES="status"
 # HERDR_START_MS, ENV_READY_MS, PROMPT_TIMEOUT_MS, SLOW_PROMPT_TIMEOUT_MS, SETTLE_READS (its default,
 # DEFAULT_SETTLE_READS, whatever SETTLE_READS a caller holds), PROMPT_TIMEOUT_SET and AGENT_SHELL, and as
 # SWARMDEV_CLAUDE_JSON the .claude.json require_trusted reads, worked out at each run as it does. So too
-# the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX. Each is empty where bash
+# the finding kind rule log-finding reads, FINDING_KIND_RE and FINDING_KIND_MAX, and what a story's start
+# and review brief read: PROJECT_BRIEF (its path, whether or not the file exists), STARTS_PER_REVIEW and
+# CAP_ROUND. Each is empty where bash
 # has not set it, which only a test that sources this file alone leaves so. Every name is set on
 # each run, empty values included, and any other SWARMDEV_CFG_ or SWARMDEV_SRC_ name is unset, so a
 # swarm.sh the binary runs never takes its parent's die file or settings. SWARMDEV_BOARD_PATHS is
@@ -510,6 +512,8 @@ binary_frame_exec() {
     SWARMDEV_SETTLE_READS="${DEFAULT_SETTLE_READS-}" SWARMDEV_PROMPT_TIMEOUT_SET="${PROMPT_TIMEOUT_SET-}" \
     SWARMDEV_AGENT_SHELL="${AGENT_SHELL-}" SWARMDEV_CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-${HOME-}}/.claude.json"
   export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
+  export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
+    SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
   unset SWARMDEV_BOARD_PATHS
   if declare -F board_paths > /dev/null; then SWARMDEV_BOARD_PATHS="$(board_paths)"; export SWARMDEV_BOARD_PATHS; fi
   unset SWARMDEV_BACKLOG_CONDUCTOR
