@@ -242,8 +242,11 @@ _stuck-lines	1	stdin could not be read, SWARM_STUCK_MINUTES is not a whole numbe
 _stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
 _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
-_tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
-_tell-queue-check	1	missing name or token argument; prints usage	bin/lib/agents.sh:tell_queue_check	none
+_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line also in --outcome-file), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
+_tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/tell_test.go
+_tell	2	no slug, or a --herdr-wait under 1 or no whole number; says so	cmd/swarm/tell.go:tellInnerRun	none
+_tell-queue-check	0	the queued-tell check finished	cmd/swarm/tell_check.go:tellCheckRun	tests/tell_queue_test.sh
+_tell-queue-check	1	missing name or token, or a --herdr-wait under 1 or no whole number; prints usage	cmd/swarm/tell_check.go:tellCheckRun	cmd/swarm/tell_check_test.go
 _tell-strays	0	handed on each queued tell whose check stopped, then printed every .undelivered line, nothing with none	cmd/swarm/tell_check.go:tellCheckStraysRun	cmd/swarm/tell_check_test.go
 _tell-strays	1	the store cannot move a file only where nothing is, which it says, or stdout failed	cmd/swarm/tell_check.go:tellCheckStraysRun	none
 _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStraysRun	none
@@ -378,9 +381,9 @@ story	1	too many arguments or an unknown flag; says which	bin/swarm.sh:dispatch	
 swarms	0	the swarms on this machine listed	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	herdr gave no workspace, pane or agent list, or cut it short, or gave one that is not JSON	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
-tell	0	the findings, nudge or resume was sent, queued, or noted	bin/swarm.sh:main	tests/next_agents_test.sh
-tell	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agents.sh:tell_agent	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
+tell	0	the findings, nudge or resume was sent, queued, or noted	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh
+tell	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tell.go:tellRun	cmd/swarm/tell_test.go
+tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
 tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
 tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
