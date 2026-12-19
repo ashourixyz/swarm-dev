@@ -443,8 +443,9 @@ load_hold() {
 # --porcelain` in it prints anything; its HEAD, or the branch's tip, is on neither origin/story/<slug>
 # as this clone last saw it (a push sets that ref, and a branch GitHub deleted once its PR merged
 # leaves it behind) nor origin/<base>, which base_for has fetched; the branch has an open PR, or gh
-# cannot tell. These are tidy_worktrees' checks, all but the folder name, as the story is on the board
-# here. The port-story epic's build-exists-go story moves this to Go with build_exists.
+# cannot tell. These are tidy's worktree checks (internal/tidy's Worktrees), all but the folder name,
+# as the story is on the board here. The port-story epic's build-exists-go story moves this to Go with
+# build_exists.
 old_build_hold() {
   local slug="$1" src="$2" base="$3" wt real branch="story/$1" agents panes n locked st tip url pr
   wt="$(worktree_for "${src}" "${slug}")"

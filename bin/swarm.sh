@@ -696,10 +696,6 @@ dispatch() {
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
-    tidy)   if [[ "${1:-}" == --board ]]; then
-              [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
-              tidy_board
-            else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
@@ -743,7 +739,7 @@ dispatch() {
 # _session-id and _session-state are the binary's helper entries that recorded_session and session_state run: each reads agents.tsv (and the session list on stdin) and writes nothing.
 # _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
-# _tidy-panes is the binary's helper entry that tidy runs: it reads the tab records and the herdr lists it is given, and writes nothing.
+# _tidy-panes is the binary's pick of the panes tidy closes, run alone: it reads the tab records and the herdr lists it is given, and writes nothing.
 # _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
