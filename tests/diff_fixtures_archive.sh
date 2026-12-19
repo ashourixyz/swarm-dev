@@ -3,7 +3,12 @@
 # of an agent's session log, under .swarm/sessions/, found by its newest agents.tsv line's session under
 # ${ROOT}/claude-config/projects (the CLAUDE_CONFIG_DIR diff_run.sh sets) or CLAUDE_PROJECTS_DIR. Each
 # runs on diff_fixtures_cmds.sh's empty project and makes no gh or herdr call, so FX_CALLS names none.
-# The log's mtime is fixed, since gzip keeps it in the copy's header, so the two trees' copies compare.
+# The command compares each copy it wrote by its file name, its mode and its content decompressed, never
+# its gzip bytes: Go's compress/gzip writes other bytes than gzip for the same content, and gzip keeps
+# the log's name and mtime in its header. The log's mtime is still fixed, so a run is the same each time.
+# fx_archive_body runs the binary's _archive alone, for tests/nopy_list.txt: archive_project's command
+# runs the whole frame, whose own awk runs before dispatch (bin/swarm.sh), so no other fixture here can
+# be listed for awk.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -11,12 +16,24 @@
 # ARCHIVE_MTIME: the log's fixed mtime, as touch -t takes it.
 ARCHIVE_MTIME=202601020304.05
 
+# ARCHIVE_COPIES: the bash, run in the project once the command has exited, that writes each copy
+# under .swarm/sessions/ that gunzip reads as its mode (as ls -l prints it) and then its content
+# decompressed, and leaves any other file there as it was. So a copy compares by its name, mode and
+# content, and not by the bytes of its gzip header.
+# shellcheck disable=SC2016 # the inner bash expands $f
+ARCHIVE_COPIES='for f in .swarm/sessions/*.jsonl.gz; do
+  [ -f "$f" ] && gunzip -c "$f" > "$f.plain" 2> /dev/null || { rm -f "$f.plain"; continue; }
+  { echo "mode $(ls -l "$f" | cut -c1-10)"; cat "$f.plain"; } > "$f.text" && mv "$f.text" "$f"; rm -f "$f.plain"
+done'
+
 # archive_project <name> <session> — the empty project, an agents.tsv line for agent <name> with
-# session <session>, and the command the tree's swarm.sh _archive <name>.
+# session <session>, and the command: the tree's swarm.sh _archive <name>, then ARCHIVE_COPIES, keeping
+# _archive's exit.
 archive_project() {
   diff_empty_project
   printf '2026-09-29\tcode\t%s\tclaude\topus\thigh\t%s\n' "$1" "$2" > "${ROOT}/proj/.swarm/agents.tsv"
-  FX_CMD=(bash "${TREE}/bin/swarm.sh" _archive "$1")
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $3
+  FX_CMD=(bash -c 'rc=0; bash "$1" _archive "$2" || rc=$?; eval "$3"; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "$1" "${ARCHIVE_COPIES}")
 }
 
 # archive_log <projects> <session> — a one-line session log <projects>/p/<session>.jsonl, its mtime fixed.
@@ -45,3 +62,35 @@ fx_archive_odd_projects() {
 }
 # An agent with no session (codex): nothing copied.
 fx_archive_no_session() { archive_project story-a -; archive_log "${ROOT}/claude-config/projects" -; }
+
+# ARCHIVE_BODY_LINE: what fx_archive_body prints on both trees, and nopy_test.sh's FX_EXPECT.
+ARCHIVE_BODY_LINE="archive_body: the session copied"
+
+# fx_archive_body — fx_archive_session's session, with the binary's _archive run alone. On a tree with
+# bin/ported/_archive, the tree's binary (nxf_bin) runs straight as `_archive story-a`, with the frame
+# that tree's swarm.sh hands it (read in the build through a stand-in binary that writes its
+# environment for _archive and passes every other call to the real one, as tlf_body reads tell's), its
+# output and exit dropped; it prints ARCHIVE_BODY_LINE when the copy is there. A tree without the marker
+# runs no _archive and prints the line, so the two trees match, as fx_pane_clear_body does. Against a
+# tree from before the marker, the body adds the copy, which the port's allow entry names.
+fx_archive_body() {
+  local bin="" line
+  archive_project story-a s1
+  archive_log "${ROOT}/claude-config/projects" s1
+  FX_CALLS=()
+  FX_EXPECT="${ARCHIVE_BODY_LINE}"
+  if [[ ! -f "${TREE}/bin/ported/_archive" ]]; then FX_CMD=(echo "${ARCHIVE_BODY_LINE}"); return 0; fi
+  bin="$(nxf_bin)"
+  # shellcheck disable=SC2016 # the stand-in expands $1 and $@
+  printf '#!/bin/sh\n[ "$1" = _archive ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
+  chmod +x "${ROOT}/frame-dump"
+  (cd "${ROOT}/proj" && env -u CLAUDE_PROJECTS_DIR CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
+    SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${ROOT}/proj" bash "${TREE}/bin/swarm.sh" _archive story-a > /dev/null)
+  while IFS= read -r line; do
+    case "${line}" in SWARMDEV_BIN=*) ;; SWARMDEV_*) FX_ENV+=("${line}") ;; esac
+  done < "${ROOT}/frame.env"
+  rm -f "${ROOT}/frame.env" "${ROOT}/frame-dump"
+  # shellcheck disable=SC2016 # the inner bash expands $1 and $2
+  FX_CMD=(bash -c '(exec -a swarm.sh "$1" _archive story-a) > /dev/null 2>&1
+for f in .swarm/sessions/*-story-a-s1.jsonl.gz; do [ ! -f "$f" ] || { echo "$2"; break; }; done; exit 0' _ "${bin}" "${ARCHIVE_BODY_LINE}")
+}

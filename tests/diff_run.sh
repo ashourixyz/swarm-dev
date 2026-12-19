@@ -132,7 +132,7 @@
 #     once. One joined with no such call in between (`( ... ) & sleep 1; wait`) is on the foreground
 #     path when any of its calls comes during the wait.
 #   - A run that such a subshell starts in the background (bin/lib/lifecycle.sh's nohup'd and setsid'd
-#     runs, which swarm.sh's dispatch starts, and note_wake_later's subshell) is a step of its own,
+#     runs, which swarm.sh's dispatch starts, and the later wake a tell's note starts, _note-wake) is a step of its own,
 #     labelled by its argv, and keeps its calls made after the command exits.
 #   - A `gh ... &` the command itself runs is a step (hooks/agent-state.sh runs herdr so, unwaited);
 #     one that a bash below the command runs and never waits on would be a foreground call.
@@ -162,13 +162,14 @@
 # swarm-<name>. (bin/lib/merge.sh's names) <tmp>; and, in .swarm/run-times.tsv, the seconds column
 # (1.234) <seconds> and the load column (0.52, or -) <load>; in .swarm/step-cache, the first line's key
 # (64 hex digits) <key> and the second line's time (Unix nanoseconds) <ns>. A value of another shape is left as it is.
-# The tell queue's (bin/lib/agents.sh's TELL_QUEUE, .swarm/tells): a queued tell's born, the 19 digits
+# The tell queue's (.swarm/tells, internal/tells' Dir): a queued tell's born, the 19 digits
 # that end its file's first line after `<slug> <pane> <from> ` (.sending.<token> and .claimed.<token>
 # too), and a .sent file's line of 19 digits, <born>; its check's .later line `<epoch> <token> <pid>`,
 # 10 digits, <pid>.<digits> and digits (or -, kept), <epoch> <token> <pid>; and in every stream, the
 # token `<pid>.<digits>` after .sending. or .claimed. in a name, or after `_tell-queue-check <name> `
-# in a check's argv, <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
-# line `<epoch>.<digits>` <epoch>.<token>.
+# in a check's argv (past a --herdr-wait <secs>), <token>. A note's (.swarm/inbox): a .woke line of 10 digits <epoch>, and a .later
+# line `<epoch>.<digits>` <epoch>.<token>, as is that token after `_note-wake <name> <inbox> ` in a later
+# wake's argv (past a --herdr-wait <secs>).
 # In a calls stream, a herdr call's value after --seq of 19 digits (agent-state.sh's time.time_ns())
 # becomes <seq>, and a value of another shape there is left as it is too.
 # In every stream, the pid in clean_env's marker (`swarm: agent environment ready <pid>.<try>`, bin/lib/agents.sh,
@@ -439,7 +440,8 @@ normalize() {
     if ($f =~ /^calls:/ && /^@@ \[/) { s/(?<= --seq )\d{19}(?=[\s\]]|$)/<seq>/g }
     if ($f =~ m{/\.swarm/step-cache$}) { s/^[0-9a-f]{64}$/<key>/ if $. == 1; s/^\d+$/<ns>/ if $. == 2 }
     s/\.(sending|claimed)\.\d+\.\d+\b/.$1.<token>/g;
-    s/\b(_tell-queue-check \S+ )\d+\.\d+\b/$1<token>/g;
+    s/\b(_tell-queue-check (?:--herdr-wait \d+ )?\S+ )\d+\.\d+\b/$1<token>/g;
+    s/\b(_note-wake (?:--herdr-wait \d+ )?\S+ \S+ )\d{10}\.\d+\b/$1<epoch>.<token>/g;
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)(?:\.(?:sending|claimed)\.[^/]+)?$} && $. == 1) { s/^(\S+ \S+ \S+ )\d{19}$/$1<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.(?:findings|nudge|resume)\.sent$}) { s/^\d{19}$/<born>/ }
     if ($f =~ m{/\.swarm/tells/[^/.]+\.later$}) { s/^\d{10} \d+\.\d+ \d+$/<epoch> <token> <pid>/; s/^\d{10} \d+\.\d+ -$/<epoch> <token> -/ }

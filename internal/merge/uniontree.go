@@ -1,8 +1,8 @@
 package merge
 
-// base_union's tree step (bin/lib/merge.sh:924-963): git's merge of the fetched base into a PR's head,
-// with each conflict in an append-only list file resolved by keeping both sides. Nothing runs it yet:
-// union-switch's Union will.
+// base_union's tree step, as bin/lib/merge.sh had it: git's merge of the fetched base into a PR's head,
+// with each conflict in an append-only list file resolved by keeping both sides. Union (union.go) runs
+// it.
 
 import (
 	"errors"
