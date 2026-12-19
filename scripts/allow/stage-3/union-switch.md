@@ -1,6 +1,5 @@
 ---
 story: union-switch
-pr: 2423
 kind: stage
 ---
 
