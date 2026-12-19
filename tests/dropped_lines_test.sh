@@ -1300,7 +1300,7 @@ echo '[]' > "${ROOT}/pulls.json"
 check "dropped-lines: the same, gh listing no PR that holds the second parent: exit 2, saying so" \
   "$(unchecked "no PR")" "$(dl "${KID}")"
 # PR 7's body says it is stacked on #6, whose squash SQ holds s as PM brought it in, as after the parent's
-# branch was rewritten: PM is checked against SQ. Through --pr, which dropped_lines passes.
+# branch was rewritten: PM is checked against SQ. Through --pr, which the dropped-lines command passes.
 printf '{"body":"Merge after https://github.com/acme/widget/pull/6"}\n' > "${ROOT}/view-7.json"
 printf '{"state":"MERGED","mergeCommit":{"oid":"%s"}}\n' "${SQ}" > "${ROOT}/view-6.json"
 check "dropped-lines: the same, PR 7 stacked on #6, whose squash holds what PM brought in: exit 0" \
