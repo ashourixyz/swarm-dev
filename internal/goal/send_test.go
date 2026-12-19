@@ -15,6 +15,7 @@ type sendFake struct {
 	deliverErr      error
 	now             time.Time
 	delivered       int
+	sent            string
 	entryReads      int
 }
 
@@ -22,7 +23,7 @@ func (f *sendFake) deps() SendDeps {
 	return SendDeps{
 		State:   func() string { return sendNext(&f.states) },
 		Mtime:   func() (int64, bool) { return f.mtime, f.hasMtime },
-		Deliver: func() error { f.delivered++; return f.deliverErr },
+		Deliver: func(msg string) error { f.delivered++; f.sent = msg; return f.deliverErr },
 		Entry:   func() string { f.entryReads++; return sendNext(&f.entries) },
 		Nap:     func(float64) error { f.now = f.now.Add(time.Second); return nil },
 		Now:     func() time.Time { return f.now },
@@ -41,7 +42,21 @@ func sendNext(l *[]string) string {
 const sendSince = 1000
 
 func sendArgs(kind string) SendArgs {
-	return SendArgs{Slug: "gl1", Name: "gl1", Kind: kind, Since: sendSince, TimeoutMs: 3000}
+	return SendArgs{Slug: "gl1", Name: "gl1", Kind: kind, Condition: sendCondition, Since: sendSince, TimeoutMs: 3000}
+}
+
+// sendCondition is the goal file's text every case passes, as bash wrote it: the condition and a newline.
+const sendCondition = "Every item  holds.\n\tReply when done.\n"
+
+// Send types Message's line for the goal file's condition: one line, its whitespace squeezed.
+func TestSendTypesTheMessage(t *testing.T) {
+	f := &sendFake{states: []string{"busy"}, entries: []string{"set"}, now: time.Unix(0, 0)}
+	if err := Send(f.deps(), sendArgs(KindBrief)); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if want := "/goal Every item holds. Reply when done."; f.sent != want {
+		t.Errorf("Send typed %q, want %q", f.sent, want)
+	}
 }
 
 // The outcomes bash's send_goal recorded, its die lines word for word without "swarm: ".

@@ -40,35 +40,36 @@ const msPerSecond = 1000
 const napSeconds = 1
 
 // SendDeps are Send's reads and writes: the builder's session state as session_state prints it (State),
-// its newest own work as session_mtime reads it, false for none (Mtime), the once delivery of its /goal
-// (Deliver, deliver_prompt's once mode, whose error is its die line), the newest goal entry since the
-// brief or the tell as goal_entry prints it, "" for none (Entry), the scaled sleep (Nap, clock.Nap) and
-// the real clock (Now, clock.Real), which the deadlines read as bash's SECONDS did.
+// its newest own work as session_mtime reads it, false for none (Mtime), the once delivery of the /goal
+// message it is given (Deliver, deliver_prompt's once mode, whose error is its die line), the newest
+// goal entry since the brief or the tell as goal_entry prints it, "" for none (Entry), the scaled sleep
+// (Nap, clock.Nap) and the real clock (Now, clock.Real), which the deadlines read as bash's SECONDS did.
 type SendDeps struct {
 	State   func() string
 	Mtime   func() (int64, bool)
-	Deliver func() error
+	Deliver func(msg string) error
 	Entry   func() string
 	Nap     func(seconds float64) error
 	Now     func() time.Time
 }
 
 // SendArgs are send_goal's: the story's slug, its builder's agent name, KindBrief or KindFindings, the
-// since epoch (to the sub-second, as tell's findings pass it), and PROMPT_TIMEOUT_MS.
+// goal file's condition, the since epoch (to the sub-second, as tell's findings pass it), and
+// PROMPT_TIMEOUT_MS.
 type SendArgs struct {
-	Slug, Name, Kind string
-	Since            float64
-	TimeoutMs        int
+	Slug, Name, Kind, Condition string
+	Since                       float64
+	TimeoutMs                   int
 }
 
 // Send is send_goal (bin/lib/build.sh): nil once the builder's /goal set. It first waits up to the
 // timeout's whole seconds for the session to read busy or, for the brief, idle with own work at or after
 // Since (a short first turn took the brief), and fails with nothing sent when it reads waiting (a dialog,
 // where Enter could approve what auto mode flagged) or neither by the deadline. It then delivers the /goal
-// once and polls the session log as long again for a goal entry: none, or a pasted one, waits on, since a
-// goal_status may still follow a queued paste. A refusal, a paste or no entry at the deadline fails. Each
-// error is send_goal's die line, without its "swarm: ", and says the brief or the findings were
-// delivered, so they are not sent again.
+// (Message of the condition) once and polls the session log as long again for a goal entry: none, or a
+// pasted one, waits on, since a goal_status may still follow a queued paste. A refusal, a paste or no
+// entry at the deadline fails. Each error is send_goal's die line, without its "swarm: ", and says the
+// brief or the findings were delivered, so they are not sent again.
 func Send(d SendDeps, a SendArgs) error {
 	pre, post, want := a.Slug+": the brief was delivered, but", "; do not send it again", "read busy, or idle with work since the brief,"
 	if a.Kind == KindFindings {
@@ -88,7 +89,7 @@ func Send(d SendDeps, a SendArgs) error {
 	default:
 		return errors.New(pre + " its session did not " + want + " within " + bound + " (" + state + "), so no /goal was sent" + post)
 	}
-	if err := d.Deliver(); err != nil {
+	if err := d.Deliver(Message(a.Condition)); err != nil {
 		return err
 	}
 	entry, err := sendPoll(d, secs)
