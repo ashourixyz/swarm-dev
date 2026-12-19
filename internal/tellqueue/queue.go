@@ -1,8 +1,8 @@
 // Package tellqueue is how a tell goes through the queue for a busy agent (bin/lib/agents.sh,
-// tell_queue to tell_queue_later): queueing it, sending one at once past it, claiming a queued one for
-// its delivery, and which of two tells of a kind is the newer. Nothing runs it yet: the queue's names,
-// its lock and its check's liveness come from internal/tells as funcs in Deps, under that package's
-// names, and the tell wiring fills them.
+// tell_queue to tell_queue_later, until tell-switch): queueing it, sending one at once past it,
+// claiming a queued one for its delivery, and which of two tells of a kind is the newer. The queue's
+// names, its lock and its check's liveness come from internal/tells as funcs in Deps, under that
+// package's names, and the binary's tell entry (cmd/swarm/tell.go) fills them.
 package tellqueue
 
 import (

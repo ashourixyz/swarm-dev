@@ -87,7 +87,7 @@ func digits(s string) bool {
 }
 
 // UnionFile reports whether path is one of the append-only list files swarm.sh merge keeps both sides
-// of in a conflict. It is the same set as union_file in bin/lib/merge.sh, which merge reads.
+// of in a conflict. It is the same set as internal/listfile's, which merge's Union (internal/merge) reads.
 func UnionFile(path string) bool {
 	if strings.HasPrefix(path, "docs/port/") {
 		rest := strings.TrimPrefix(path, "docs/port/")
