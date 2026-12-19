@@ -1016,16 +1016,16 @@ base_wait() {
 # url) and succeed while it is open at head. One that reads MERGED merged elsewhere meanwhile (another
 # swarm.sh merge, or by hand): set BASE_LANDED and fail. One closed, or at another head (a push during the wait), refuses.
 # A read that fails succeeds: base_moved's compare and gh pr merge's pinned head still guard the merge.
+# The read stops after BASE_MOVED_WAIT. The binary's _base-pr-now entry (internal/merge's BasePRNow)
+# reads the PR, and exits 0 to go on, 3 when it landed, or 1 with the refusal.
 base_pr_now() {
-  local info="" st h
-  info="$(within "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" gh pr view "${n}" --repo "${repo}" --json state,headRefOid < /dev/null \
-    | json "d['state'] + ' ' + d['headRefOid']")" || info=""
-  read -r st h <<< "${info}"
-  [[ -n "${st}" && "${h}" =~ ^[0-9a-f]{40}$ ]] || return 0
-  if [[ "${st}" == MERGED ]]; then BASE_LANDED=1; return 1; fi
-  [[ "${st}" == OPEN ]] || merge_fail "${url} is ${st}, not open: it closed while merge waited on ${head:0:7}"
-  [[ "${h}" == "${head}" ]] \
-    || merge_fail "base merged, head moved: ${url}'s head moved from ${head:0:7}, GitHub's merge of ${base}, to ${h:0:7} while merge waited on its CI: review the new head as for any new head; $(pull_first)"
+  local out rc=0
+  out="$(binary_run _base-pr-now "${repo}" "${n}" "${head}" "${base}" "${url}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" </dev/null)" || rc=$?
+  case ${rc} in
+    0) return 0 ;;
+    3) BASE_LANDED=1; return 1 ;;
+    *) merge_fail "${out:-_base-pr-now exited ${rc} and said nothing}" ;;
+  esac
 }
 
 # pull_first — what each refusal after a base merge tells the builder: GitHub's merge commit is on the
@@ -1037,40 +1037,31 @@ pull_first() { binary_run _pull-first; }
 # conflict (base_resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
 # head <new>, merge_base_update's `base-merged <new> from <old>`, this run's or an earlier one's), bring
 # the builder's worktree along, so its next push is not refused and a review agent can start on <new>;
-# merge_pr's local base names the base. A target with no story file or no worktree (an epic's PR, a
-# lead's) is left as it is, and so is a worktree that already holds <new>. One with nothing uncommitted
-# (git status --porcelain, as review_at_head reads it) at <old> fetches origin's <branch> and
-# fast-forwards to <new> (git merge --ff-only), printing a `pulled:` line. Any other worktree, and a
-# fetch or fast-forward that fails (a fetch past PULL_FORWARD_WAIT too), is left as it is: its builder is
-# told to pull (swarm.sh tell <slug> nudge, which queues it for a busy builder), with a `nudged:` line,
-# or a warning when the tell fails. It never fails, so merge goes on, or refuses, as before.
+# merge_pr's local base names the base. A target with no story file (an epic's PR, a lead's) is left as
+# it is. The git step is the binary's _pull-forward (cmd/swarm/pull_forward.go, internal/merge's
+# PullForward), its fetch within PULL_FORWARD_WAIT: a worktree that is not there or already holds <new>
+# it leaves as it is, printing nothing; one with nothing uncommitted (git status --porcelain, as
+# review_at_head reads it) at <old> it fetches origin's <branch> into and fast-forwards to <new> (git
+# merge --ff-only), printing its `pulled:` line. Any other worktree, and a fetch or fast-forward that
+# fails, it leaves as it is, printing `tell: <why>` and the message for the builder, whom this tells to
+# pull (swarm.sh tell <slug> nudge, which queues it for a busy builder) within PULL_FORWARD_WAIT, with a
+# `nudged:` line, or a warning when the tell fails. It never fails, so merge goes on, or refuses, as before.
 pull_forward() {
-  local old="$1" new="$2" branch="$3" slug="${MERGE_TARGET}" story src wt at why="" out rc=0 msg by="GitHub's merge of ${base}" did="had GitHub merge ${base} into"
+  local old="$1" new="$2" branch="$3" slug="${MERGE_TARGET}" story src wt why out rc=0 msg
   story="${BOARD}/stories/${slug}.md"
   [[ -f "${story}" ]] || return 0
   src="$(repo_dir "$(fm "${story}" repo)")" || return 0
   wt="$(worktree_for "${src}" "${slug}")"
-  [[ -d "${wt}" ]] || return 0
-  at="$(git -C "${wt}" rev-parse HEAD 2>/dev/null)" || at=""
-  ! git -C "${wt}" merge-base --is-ancestor "${new}" HEAD 2>/dev/null || return 0
-  # A head base_union made is merge's own merge, not GitHub's.
-  ! base_resolved "${new}" || { by="merge's own merge of ${base}, keeping both sides of a list-file conflict"; did="merged ${base} itself, keeping both sides of a list-file conflict, into"; }
-  if [[ -n "$(git -C "${wt}" status --porcelain 2>/dev/null)" ]]; then
-    why="it has uncommitted changes"
-  elif [[ "${at}" != "${old}" ]]; then
-    why="it is at ${at:0:7}, not ${old:0:7}"
-  elif ! out="$(within "${PULL_FORWARD_WAIT}" git -C "${wt}" fetch -q origin "${branch}" </dev/null 2>&1)"; then
-    why="git fetch origin ${branch} failed: ${out##*$'\n'}"
-  elif ! out="$(git -C "${wt}" merge -q --ff-only "${new}" </dev/null 2>&1)"; then
-    why="git merge --ff-only ${new:0:7} failed: ${out##*$'\n'}"
-  else
-    echo "pulled: ${slug}'s worktree ${wt} is now at ${new:0:7}, fast-forwarded from ${old:0:7} to ${by}"
+  out="$(binary_run _pull-forward "${slug}" "${wt}" "${old}" "${new}" "${branch}" "${base}" "${PULL_FORWARD_WAIT}" </dev/null)" || rc=$?
+  if [[ ${rc} -ne 0 || "${out}" != "tell: "* ]]; then
+    [[ -z "${out}" ]] || printf '%s\n' "${out}"
+    [[ ${rc} -eq 0 ]] || echo "warning: ${slug}'s worktree may lack ${new:0:7}, and its builder was not told: _pull-forward failed (exit ${rc})"
     return 0
   fi
+  why="${out%%$'\n'*}"; why="${why#tell: }"
   msg="$(mktemp "${TMPDIR:-/tmp}/swarm-pull.XXXXXX")" \
     || { echo "warning: ${slug}'s worktree lacks ${new:0:7} (${why}), and its builder was not told: mktemp failed"; return 0; }
-  printf '%s\n' "swarm.sh merge ${did} your PR's branch ${branch}: its head is now ${new} (${old:0:7} with ${base} merged in), which your worktree lacks, and merge left your worktree as it is: ${why}." \
-    "Before your next push, run git pull --ff-only origin ${branch}; a push without it is refused. Commit your changes first if git refuses to pull over them, and if your branch has commits of its own since ${old:0:7}, run git pull --no-rebase origin ${branch} instead." > "${msg}"
+  printf '%s\n' "${out#*$'\n'}" > "${msg}"
   out="$(SWARM_PROJECT="${PROJECT_DIR}" within "${PULL_FORWARD_WAIT}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "${slug}" nudge "${msg}" </dev/null 2>&1)" || rc=$?
   rm -f "${msg}"
   if [[ ${rc} -eq 0 ]]; then
@@ -1081,51 +1072,33 @@ pull_forward() {
 }
 
 # base_ci <owner/repo> <pr> <old> <new> <base> — wait for green on <new>, the head merge_base_update made
-# of <old> with <base> merged in, with wait-pr's own loop (the binary's wait-pr --head <new>, through
-# binary_run, its lines printed as they come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
+# of <old> with <base> merged in, with wait-pr's own loop (wait-pr --head <new>, its lines printed as they
+# come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
 # up to MERGE_CI_SECONDS, a spent rate limit waited out, a conflict with the base ending it. Its grace for
-# no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here, not wait-pr's 5 minutes. It reads
+# no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here (as SWARM_WAIT_PR_GRACE), not wait-pr's 5 minutes. It reads
 # GitHub every poll (WAIT_PR_FRESH): no other wait's read, from the poll cache, stands in for merge's. Each
-# poll reads by one GraphQL query first, as wait-pr's do. Succeed
-# on green. Else set BASE_CI_CAUSE to the cause read from how wait-pr ended (red, no check runs, no
-# workflow run, conflict, timed out, head moved, unread) and BASE_CI_WHY to the refusal, `base merged,
-# <cause>:` then what to run next, and fail.
+# poll reads by one GraphQL query first, as wait-pr's do. The wait gets no longer than the whole wait has
+# left, when that is shorter (merge_waited's MERGE_LEFT). Succeed
+# on green. Else set BASE_CI_WHY to the refusal, `base merged, <cause>:` (red, no check runs, no workflow
+# run, conflict, timed out, head moved, unread, read from how wait-pr ended) then what to run next, and
+# BASE_CI_CAUSE to `no workflow run` for that cause, the one base_wait tells apart, empty for any other,
+# and fail. The binary's _base-ci entry runs the wait in process and
+# reads how it ended (internal/merge's BaseCI): it exits 0 on green, 3 on no workflow run, else 1, with
+# the refusal in the file it is given; given none, as mktemp failed here, it waits on nothing and prints
+# the unread refusal.
 base_ci() {
-  local repo="$1" n="$2" old="$3" new="$4" base="$5" url="https://github.com/$1/pull/$2" out rc cause why who next ci_cut
-  who="${url}'s head ${new:0:7} (${old:0:7} with ${base} merged in)"
-  next="wait-pr --head ${new} ${url}, then merge --head ${new} ${url}; $(pull_first)"
-  out="$(mktemp "${TMPDIR:-/tmp}/swarm-base-ci.XXXXXX")" \
-    || { BASE_CI_WHY="base merged, unread: mktemp failed, so CI on ${who} was not read: ${next}"; return 1; }
-  # No longer than the whole wait has left, when that is shorter (merge_waited's MERGE_LEFT).
-  ci_cut=(); [[ ! "${MERGE_LEFT}" =~ ^[0-9]+$ ]] || (( MERGE_LEFT >= ${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}} )) || ci_cut=(--timeout "${MERGE_LEFT}")
-  ( export WAIT_PR_FRESH=1 SWARM_WAIT_PR_GRACE="${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}"
-    binary_run wait-pr ${ci_cut[@]+"${ci_cut[@]}"} --head "${new}" "${url}" ) 2>&1 | tee "${out}"
-  rc="${PIPESTATUS[0]}"
-  [[ ${rc} -ne 0 ]] || { rm -f "${out}"; return 0; }
-  # An exit 1 is red only with wait-pr's red: line: the binary exits 2 for anything else, but a die before
-  # it runs (no binary) exits 1.
-  why=""; [[ ${rc} -ne 1 ]] || why="$(sed -n 's/^red: //p' "${out}" | tail -1)"
-  if [[ -n "${why}" ]]; then
-    cause=red
+  local why rc=0
+  BASE_CI_WHY=""
+  if ! why="$(mktemp "${TMPDIR:-/tmp}/swarm-base-ci.XXXXXX")"; then
+    BASE_CI_WHY="$(binary_run _base-ci "$@" - - "")" || true
   else
-    why="$(sed -n 's/^swarm: wait-pr: //p' "${out}" | tail -1)"
-    case "${why}" in
-      "timed out"*|"rate limited"*) cause="timed out" ;;
-      "no check runs"*) cause="no check runs" ;;
-      "conflicts with"*) cause=conflict ;;
-      "the PR's head is"*) cause="head moved" ;;
-      *": a pull_request into "*) cause="no workflow run" ;;
-      *) cause=unread ;;
-    esac
+    ( binary_run _base-ci "$@" "${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" "${MERGE_LEFT}" "${why}" ) || rc=$?
+    IFS= read -r BASE_CI_WHY < "${why}" || true
+    rm -f "${why}"
+    [[ ${rc} -ne 0 ]] || return 0
   fi
-  rm -f "${out}"; BASE_CI_CAUSE="${cause}"
-  case "${cause}" in
-    red) BASE_CI_WHY="base merged, red: ${who} is red: ${why}; $(pull_first), then fixes it and pushes" ;;
-    # Ends as base_moved's refusals do, so the conductor sends the builder to merge the base in.
-    conflict) BASE_CI_WHY="base merged, conflict: ${who} conflicts with ${base}: pull the branch first (it holds GitHub's merge ${new:0:7}), then merge origin/${base} in, push, and merge the new head" ;;
-    "head moved") BASE_CI_WHY="base merged, head moved: ${who}: ${why}: review the new head as for any new head; $(pull_first)" ;;
-    *) BASE_CI_WHY="base merged, ${cause}: ${who}: ${why:-wait-pr exited ${rc}}: ${next}" ;;
-  esac
+  BASE_CI_WHY="${BASE_CI_WHY:-base merged, unread: _base-ci exited ${rc} and wrote no refusal}"
+  BASE_CI_CAUSE=""; [[ ${rc} -ne 3 ]] || BASE_CI_CAUSE="no workflow run"
   return 1
 }
 
