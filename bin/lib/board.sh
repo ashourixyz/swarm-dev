@@ -1893,8 +1893,9 @@ review_state() {
 # builder_state <slug> — open when this project's builder for <slug> is open in herdr, none when it is
 # not, unknown when herdr cannot list its agents. Outside herdr (HERDR_ENV unset) it is none, and herdr
 # is never called. The binary's _builder-state entry (cmd/swarm/builder_state.go, internal/agentnames'
-# BuilderState) reads herdr's list once, bounded, or under _next-reads the one list its caller read.
-builder_state() { binary_run _builder-state "$1"; }
+# BuilderState) reads herdr's list once, bounded; where this shell has read its one list already
+# (LEAD_AGENTS_READ: lead_agents, or _next-reads' list), it hands that list on stdin, as no_agent_lines does.
+builder_state() { binary_run _builder-state "$1" ${LEAD_AGENTS_READ:+--list "${LEAD_AGENTS_OK:-0}"} <<< "${LEAD_AGENTS-}"; }
 
 # merged_build <slug> — clear a merged story's build (clear_build), after closing its builder if one
 # is open (still in review, so close counts nothing), and saying so when herdr cannot tell whether one

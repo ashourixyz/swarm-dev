@@ -13,40 +13,37 @@ func builderStateFrame(dir, state string, extra ...string) []string {
 		"SWARMDEV_STATE_DIR=" + state, "SWARMDEV_AGENT_NAME_MAX=32"}, extra...)
 }
 
-// TestBuilderStateEntry holds _builder-state's reads: outside herdr none; inside, under _next-reads,
-// the list in SWARM_REPORT_AGENTS_FILE (open for the builder in an own pane) and unknown for the
-// arm's failed list (an empty name). The slug is cut as agent_name cuts it, so Story-S matches
-// story-s. With herdr read in place of the arm's list, the arm's open case goes red.
+// TestBuilderStateEntry holds _builder-state's --list form, the list the caller's shell read already
+// on stdin: outside herdr none; inside, open for the builder in an own pane when the list was read
+// (1), and unknown when it failed (0 or empty), whatever stdin holds. The slug is cut as agent_name
+// cuts it, so Story-S matches story-s. With herdr read in place of stdin, the open case goes red.
 func TestBuilderStateEntry(t *testing.T) {
 	dir := t.TempDir()
 	state := filepath.Join(dir, "state")
-	list := filepath.Join(dir, "agents.json")
 	if err := os.MkdirAll(state, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(state, "t-tab"), []byte("w1:p1 story-s\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(list, []byte(`{"result":{"agents":[{"name":"story-s","pane_id":"w1:p1"}]}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	arm := nextArmsAgentsEnv + "="
+	list := `{"result":{"agents":[{"name":"story-s","pane_id":"w1:p1"}]}}` + "\n"
 	for _, c := range []struct {
-		name  string
-		extra []string
-		want  string
+		name, ok string
+		extra    []string
+		want     string
 	}{
-		{"outside herdr", []string{arm + list}, "none\n"},
-		{"the arm's list", []string{"HERDR_ENV=1", arm + list}, "open\n"},
-		{"the arm's failed list", []string{"HERDR_ENV=1", arm}, "unknown\n"},
+		{"outside herdr", "1", nil, "none\n"},
+		{"the list read", "1", []string{"HERDR_ENV=1"}, "open\n"},
+		{"the list failed", "0", []string{"HERDR_ENV=1"}, "unknown\n"},
+		{"no ok given", "", []string{"HERDR_ENV=1"}, "unknown\n"},
 	} {
-		got := runFixture(t, builderStateFrame(dir, state, c.extra...), "", "_builder-state", "Story-S")
+		got := runFixture(t, builderStateFrame(dir, state, c.extra...), list, "_builder-state", "Story-S", "--list", c.ok)
 		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q, writes %q; want exit 0 and %q", c.name, got.code, got.stdout,
 				got.stderr, got.writes, c.want)
 		}
 	}
-	for _, args := range [][]string{{"_builder-state"}, {"_builder-state", "a", "b"}} {
+	for _, args := range [][]string{{"_builder-state"}, {"_builder-state", "a", "b"}, {"_builder-state", "a", "--lists", "1"}} {
 		if got := runFixture(t, builderStateFrame(dir, state), "", args...); got.code != exitUsage || got.stderr == "" {
 			t.Errorf("%q: exit %d, stderr %q; want exit %d and one line", args, got.code, got.stderr, exitUsage)
 		}
