@@ -21,6 +21,9 @@ import (
 // queuedRateSecs is the CI deadline the tests pass: the turn bound is six times it.
 const queuedRateSecs = 600
 
+// queuedRateGroupEnd is the deadline of a merge group seen running at the first read.
+const queuedRateGroupEnd = queueStart + float64(WaitLimit/time.Second)
+
 // queuedRateSleepCap is the most sleeps a test lets a run make before it sends the TERM.
 const queuedRateSleepCap = 60
 
@@ -156,7 +159,7 @@ func TestQueuedRateWaitsOutASpentBudget(t *testing.T) {
 	queuedRateCheck(t, host, got, printed{queuedMerged, "merged M1\n", "rate limited: GitHub's GraphQL budget resets at 2026-12-05T10:35:30Z; " +
 		"#12 stays queued with auto-merge on, and a push is seen only after the wait; waiting until then\n"}, "read", "read", "rate", "read")
 	queuedRateSleeps(t, clock, 0, (queuedRateAhead+1)*time.Second)
-	want := queuedRateDeadlines{queueStart + queuedRateSecs*turns + queuedRateAhead + 1, queueStart + queuedRateSecs + queuedRateAhead + 1,
+	want := queuedRateDeadlines{queueStart + queuedRateSecs*turns + queuedRateAhead + 1, queuedRateGroupEnd + queuedRateAhead + 1,
 		(queuedRateAhead + 1) * time.Second}
 	if seen != want {
 		t.Errorf("the read after the wait found the deadlines %+v; want %+v, each 901 s past where it stood before the wait", seen, want)
@@ -183,9 +186,9 @@ func TestQueuedRateWaitIsNoFailedRead(t *testing.T) {
 }
 
 // Once the waits have moved the deadlines past WaitLimit in all, a read on a spent budget counts as
-// failed, so three more stop the PR: eight waits of 901 s pass the 2 hours. If the waits had no
+// failed, so three more stop the PR: sixteen waits of 901 s pass the 4 hours. If the waits had no
 // bound of their own, the run would wait until the test's TERM; if the bound came a wait sooner or
-// later, the budget reads would number seven or nine. Either goes red.
+// later, the budget reads would number fifteen or seventeen. Either goes red.
 func TestQueuedRateWaitsEndPastWaitLimit(t *testing.T) {
 	stops := &fakeStops{}
 	clock := queuedRateClock(stops)
@@ -255,7 +258,7 @@ func TestQueuedRateSecondaryLimitWaitsAMinute(t *testing.T) {
 			got, seen := queuedRateRun(host, stops, clock, len(c.kinds))
 			queuedRateCheck(t, host, got, printed{queuedMerged, "merged M1\n", ""}, c.kinds...)
 			queuedRateSleeps(t, clock, 0, queuedRateSecondary, queuedRateSecondary, queuedRateSecondary)
-			if want := (queuedRateDeadlines{queueStart + queuedRateSecs*turns, queueStart + queuedRateSecs, 0}); seen != want {
+			if want := (queuedRateDeadlines{queueStart + queuedRateSecs*turns, queuedRateGroupEnd, 0}); seen != want {
 				t.Errorf("the last read found the deadlines %+v; want %+v, unmoved", seen, want)
 			}
 		})

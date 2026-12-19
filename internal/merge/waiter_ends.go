@@ -22,9 +22,11 @@ import (
 )
 
 // WaitLimit is the longest a swarm.sh merge waits on its PR, from its start to the PR's merge: the
-// lock waits, the base rounds and the merge queue together. A queue run here takes well under an hour;
-// a wait past this one is stuck, and ends saying to run the merge again.
-const WaitLimit = 2 * time.Hour
+// lock waits, the base rounds and the merge queue together. It leaves room for the 3 hours queued lets
+// a PR wait its turn in the queue (turns) and then an hour for its merge group, the
+// check_response_timeout_minutes of this repo's queue, at which GitHub drops the PR itself. A wait past
+// it is stuck, and ends saying to run the merge again.
+const WaitLimit = 4 * time.Hour
 
 // waiterRead bounds the one gh read of the PR that WaiterCheck makes.
 const waiterRead = 30 * time.Second

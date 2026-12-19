@@ -14,6 +14,7 @@ dataset
 dialog
 dropped_entry_scan
 findings
+fix_main_run
 fix_main_slug_story_planner
 flow_ci_health
 flow_epic_totals
@@ -111,3 +112,7 @@ agent_claude_builder
 resume_start_body
 dropped_own_story
 tell_body
+reconcile_merged
+pane_stop
+brief_plain
+rules_review_r1

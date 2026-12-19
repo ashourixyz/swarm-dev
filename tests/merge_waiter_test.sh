@@ -107,14 +107,15 @@ check "past the limit after a base merge's wait: merged main in first" said "bas
 refused_base() { is "$1: exits non-zero" 1 "${rc}"; check "$1: says $2" said "$2"; check "$1: no pr merge" not_merged; }
 refused_base "past the limit after a base merge's wait" "merge: timed out: this run has waited on ${URL} for"
 
-# --- In the merge queue, the whole wait's limit stops the PR: auto-merge off and out of the queue.
+# --- In the merge queue, the whole wait's limit stops the PR: auto-merge off and out of the queue. Its group
+# runs on past MERGE_CI_SECONDS (1 s), which ends nothing there.
 fresh; echo '{"data":{"repository":{"mergeQueue":{"id":"MQ_1"}}}}' > "${FX}/mq"
 qread "${FX}/queue" OPEN true '{"enabledAt":"x"}' "${G}" -
-timed SWARM_MERGE_WAIT_LIMIT=6 SWARM_MERGE_CI_SECONDS=20 SWARM_MERGE_POLL=0.3 "${URL}"
+timed SWARM_MERGE_WAIT_LIMIT=6 SWARM_MERGE_CI_SECONDS=1 SWARM_MERGE_POLL=0.3 "${URL}"
 is "past the limit in the queue: exits non-zero" 1 "${rc}"
 check "past the limit in the queue: says so, and that the PR was stopped" \
   logged "^merge s timed out: this run has waited on ${URL} for .*, past merge's limit of 6s on the whole wait; nothing was merged: run this swarm.sh merge again; auto-merge is off and it is out of the merge queue$"
 check "past the limit in the queue: auto-merge off and out of the queue" bash -c "grep -q disablePullRequestAutoMerge '${ROOT}/gh.log' && grep -q dequeuePullRequest '${ROOT}/gh.log'"
-is "past the limit in the queue: ends before the queue's own CI bound" yes "$( (( took < 18 )) && echo yes || echo no)"
+is "past the limit in the queue: ends soon after the limit" yes "$( (( took < 18 )) && echo yes || echo no)"
 
 finish merge_waiter

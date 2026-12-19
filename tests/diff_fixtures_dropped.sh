@@ -118,7 +118,9 @@ dropped_pr() {
 # dropped-lines reads. With DROPPED_TOP set, the project and the clone are <top>/proj and <top>/r
 # instead (repos_dir is the project's parent). A work repo ${ROOT}/w pushes main there with docs/stories/s.md; its branch own
 # deletes that file, main then adds `fix: true` to it (as board PR #1002 did), and own's merge of main
-# keeps the deletion. PR 7's head is that merge (OWN): pushed to refs/pull/7/head, and gh lists
+# keeps the deletion. With DROPPED_LATE set, own's commit adds a file and only its merge deletes s.md, so
+# main's line is dropped whatever the story (a line in a file a commit of the PR's own deleted is not).
+# PR 7's head is that merge (OWN): pushed to refs/pull/7/head, and gh lists
 # main..OWN as its commits (dropped_pr). The command's cwd is the project, with no waits for merge's polls and reads
 # and 5 s for its CI waits.
 dropped_project() {
@@ -132,7 +134,9 @@ dropped_project() {
   dropped_git init -q "${w}"; mkdir -p "${w}/docs/stories"; dropped_git init -q --bare "${ROOT}/o/r.git"
   printf '%s\n' one two > "${w}/f"; printf '%s\n' 'status: ready' x > "${w}/docs/stories/s.md"
   dropped_git -C "${w}" add -A; dropped_git -C "${w}" commit -qm main0
-  dropped_git -C "${w}" checkout -q -b own; dropped_git -C "${w}" rm -q docs/stories/s.md; dropped_git -C "${w}" commit -qm 'the story is done'
+  dropped_git -C "${w}" checkout -q -b own
+  if [[ -n "${DROPPED_LATE:-}" ]]; then echo w > "${w}/ownwork"; dropped_git -C "${w}" add ownwork; else dropped_git -C "${w}" rm -q docs/stories/s.md; fi
+  dropped_git -C "${w}" commit -qm 'the story is done'
   dropped_git -C "${w}" checkout -q main; printf '%s\n' 'status: ready' 'fix: true' x > "${w}/docs/stories/s.md"
   dropped_git -C "${w}" commit -qam 'fix: true'; dropped_git -C "${w}" push -q "${ROOT}/o/r.git" main
   dropped_git clone -q "${ROOT}/o/r.git" "${top}/r"

@@ -406,13 +406,15 @@ binary_exe() {
 # so binary_run works it out only for these, on each of their runs; every other entry runs with the name
 # unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
 # callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy _close-when-idle"
 
 # BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
-# HUP and INT swarm.sh gets on to the binary (binary_relay), as the entry catches them itself: status's
+# HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its
 # report catch (cmd/swarm/signals.go) kills its reads, removes its files and exits 128+N. Run in the
 # foreground, a signal to swarm.sh alone ends bash and leaves the binary running, its files in place.
-BINARY_RELAY_ENTRIES="status"
+# _close-when-idle catches none, and ends on one: its pid file holds swarm.sh's pid, so a kill of that pid
+# must end the waiter, as it ended the bash one, not leave it to close a pane up to 40 minutes later.
+BINARY_RELAY_ENTRIES="status _close-when-idle"
 
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,
@@ -445,8 +447,10 @@ BINARY_RELAY_ENTRIES="status"
 # bin/lib/agents.sh runs _require-trusted). It needs die, board_rel, BOARD_IN_REPO, CONFIG_KEYS and the
 # settings, and conductor_name for an entry BINARY_BACKLOG_ENTRIES names. An entry BINARY_RELAY_ENTRIES
 # names runs in a background job instead (binary_relay). binary_exec is its form with no subshell.
+# It sets its own IFS, as it splits its lists on spaces: under bash 3.2 a caller's
+# `IFS=$'\t' read ... <<< "$(binary_run ...)"` keeps the tab for the $( ) too.
 binary_run() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   if [[ " ${BINARY_RELAY_ENTRIES} " == *" ${1-} "* ]]; then binary_relay "${bin}" "$@"; return; fi
   ( binary_frame_exec "${bin}" "$@" )
@@ -461,7 +465,7 @@ binary_run() {
 # and _prompt-lines' wait check (internal/noagent's procsIsSwarm), no_agent_busy's wait-pr check, the
 # lead's `swarm.sh wait --lead` checks (lead_holder, internal/next's NoWaitCommand) and upgrade_holder.
 binary_exec() {
-  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set=""
+  local bin die_file="" fields_file="" key v n rel backlog="" backlog_set="" IFS=$' \t\n'
   binary_frame "${1-}"
   binary_frame_exec -a "${BINARY_EXEC_NAME}" "${bin}" "$@"
 }

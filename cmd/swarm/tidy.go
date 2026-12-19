@@ -33,7 +33,7 @@ const tidyCmdHerdrBound = 10 * time.Second
 // outside herdr with require_herdr's line, then runs tidy.Panes and, unless Panes died, tidy.Worktrees,
 // whose exit is the run's; --yes as the first argument closes and removes, and any other first argument
 // only lists, as bash's [[ $1 != --yes ]] read it. closers reads the open PRs and logs closed panes.
-// It registers no entry: tidy-switch registers it beside its marker.
+// tidy_entry.go registers it as the tidy entry, beside its marker, with newTidyClosers.
 func runTidy(c *call, args []string, closers tidy.Closers) int {
 	if len(args) > 0 && args[0] == tidyCmdBoard {
 		return tidyCmdBoardForm(c, args)

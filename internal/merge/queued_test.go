@@ -277,32 +277,33 @@ func TestQueuedSignalEndsItsSleep(t *testing.T) {
 	}
 }
 
-// The deadlines, on a clock that moves 30 seconds a sleep, with 100 seconds of CI. If the CI deadline
-// ran from the enqueue, or restarted on each read of the same merge group, or a group taken apart left
-// its deadline in place rather than waiting its turn afresh (TURNS deadlines from then), the timeout
-// would come at another read: this goes red. A run past 50 sleeps is stopped, so a deadline that
-// never comes ends the test.
+// The deadlines, with 100 seconds of CI, on a clock that moves by step a sleep. A merge group's is
+// WaitLimit from its start. If it were the 100 seconds, ran from the enqueue, or restarted on each read
+// of the same merge group, or a group taken apart left its deadline in place rather than waiting its
+// turn afresh (TURNS deadlines from then), the timeout would come at another read: this goes red. A run
+// past 50 sleeps is stopped, so a deadline that never comes ends the test.
 func TestQueuedDeadlines(t *testing.T) {
 	entry := func(state, oid string) string {
 		return `, "isInMergeQueue": true, "mergeQueueEntry": {"state": "` + state + `", "headCommit": ` + oid + `}`
 	}
 	for _, c := range []struct {
 		name   string
+		step   time.Duration
 		reads  []recorded
 		last   string
 		nreads int
 	}{
-		{"its group's CI from its start, not restarted by the same group",
+		{"its group's from its start, not restarted by the same group", WaitLimit / 4,
 			[]recorded{queueRead(entry("QUEUED", `{"oid": "G1"}`)), queueRead(entry("AWAITING_CHECKS", `{"oid": "G1"}`))},
 			"in the merge queue", 6},
-		{"a group taken apart waits its turn afresh",
+		{"a group taken apart waits its turn afresh", 30 * time.Second,
 			[]recorded{queueRead(entry("AWAITING_CHECKS", `{"oid": "G1"}`)), queueRead(entry("QUEUED", `{"oid": "G1"}`)),
 				queueRead(entry("QUEUED", "null"))},
 			"waiting its turn in the merge queue", 22},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			stops := &fakeStops{}
-			clock := &testClock{at: time.Unix(1796466030, 0), step: 30 * time.Second, onSleep: func(n int) {
+			clock := &testClock{at: time.Unix(1796466030, 0), step: c.step, onSleep: func(n int) {
 				if n > 50 {
 					stops.signal("SIGTERM")
 				}
@@ -313,6 +314,17 @@ func TestQueuedDeadlines(t *testing.T) {
 			checkQueued(t, host, got, printed{queuedTimeout, "timeout (" + c.last + ")\nit is out of the merge queue\n", ""}, append(want, "dequeue")...)
 		})
 	}
+}
+
+// A merge group whose checks stay queued past the 100 seconds of CI, for an hour, and then pass: the PR
+// merges, and nothing turns auto-merge off or takes it out of the queue. If the group's wait ended at
+// the CI deadline, as it did, the run would stop the PR at its fifth read: this goes red.
+func TestQueuedGroupOutlastsTheCIDeadline(t *testing.T) {
+	const waits = 120
+	reads := append(slices.Repeat([]recorded{queuedRateInGroup}, waits), mergedRead)
+	host := &seqHost{t: t, answers: reads}
+	got := runQueued(host, &fakeStops{}, &testClock{at: time.Unix(1796466030, 0)}, "100", "30")
+	checkQueued(t, host, got, printed{queuedMerged, "merged M1\n", ""}, slices.Repeat([]string{"read"}, waits+1)...)
 }
 
 // A read queued's except takes as missed: three in a row are an error, and with no read before them

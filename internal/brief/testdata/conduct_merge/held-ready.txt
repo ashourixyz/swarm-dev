@@ -1,0 +1,8 @@
+When `swarm.sh unblock` prints `ready: <slug> (held: merge origin/<base>, review again)`, the
+story's parents have merged and its build is kept: never run `swarm.sh story` for it. Its merge
+of the base is the Stacked line `<slug>: merge origin/<base> (<parents> merged)` that
+`swarm.sh status` prints for it: the same instruction, so act on that line alone, as the Stacked
+rule above says, and start at most one builder for it. A `<slug>: could not check ...` line in its
+place means nothing is known: read status again after your next wait. Only with no Stacked line for
+it at all does its branch have the base already. Then start its review agent, as the review rule
+above says for an opened PR.

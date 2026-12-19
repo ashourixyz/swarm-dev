@@ -4,8 +4,8 @@
 # second. The public commands' fixtures (diff_fixtures_dropped.sh's dropped-lines and merge ones, and
 # diff_fixtures_net_read.sh's) are the parity proof. fx_dropped_body runs both alone, for
 # tests/nopy_list.txt: the tree's binary, straight, with the SWARMDEV_ frame set here and never through
-# swarm.sh, whose frame starts awk. It reads diff_fixtures_dropped.sh's project (dropped_project), but
-# with a project of its own that has no .swarm/, so the origin read keeps no name there. Its gh is that
+# swarm.sh, whose frame starts awk. It reads diff_fixtures_dropped.sh's project (dropped_project, with
+# DROPPED_LATE, so the line prints without --story), but with a project of its own that has no .swarm/, so the origin read keeps no name there. Its gh is that
 # project's stub, first on PATH, so no call reaches diff_run.sh's shim and both trees make the same
 # calls (none). Both trees print DROPPED_BODY_LINE and exit 0: a tree with bin/ported/dropped-lines and
 # bin/ported/_dropped-hold only when dropped-lines passed PR 7's head with --story s, as the head
@@ -19,7 +19,7 @@ DROPPED_BODY_LINE="dropped_body: own story passed, its drop found, the hold pass
 
 fx_dropped_body() {
   local bin
-  dropped_project
+  DROPPED_LATE=1 dropped_project
   mkdir -p "${ROOT}/body/docs"
   dropped_git init -q "${ROOT}/body"; dropped_git -C "${ROOT}/body" remote add origin "${ROOT}/origin.git"
   FX_CWD="${ROOT}/body"

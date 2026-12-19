@@ -20,6 +20,8 @@ The hunks below cover three changes: some herdr calls now come from another proc
   In tell_ladder_partway the conductor reads busy on CI, so its wake also runs the between-turns check and lists herdr's agents three times, in both trees; on macOS it reads idle and lists them once, so that fixture's hunks apply only on CI.
 - The step-up a findings tell makes now runs through `swarm.sh _ladder-step`, which the binary starts with SWARM_PROJECT set to the project, as it starts every bash arm.
   The new builder's launch wrapper exports SWARM_PROJECT then, as a builder started from an agent's shell already gets it.
+- A note sent by swarm.sh merge read the conductor's state in a background step of the merge's bash.
+  The binary makes that read on the foreground, so each note in the merge_*reconcile_fail fixtures moves one herdr list there.
 - The two body fixtures (tests/diff_fixtures_tell_ladder.sh) run the binary's tell straight, and only on a tree with bin/ported/tell.
   Against a tree from before the switch, each adds the tell's herdr calls and the files it writes.
 
@@ -447,4 +449,53 @@ The hunks below cover three changes: some herdr calls now come from another proc
 
 ```diff
 -herdr agent read w:p1 --source recent-unwrapped
+```
+
+## merge_reconcile_fail calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] herdr agent list
+
+```diff
+-herdr agent list
+```
+
+## merge_reconcile_fail calls:fg
+
+```diff
+ gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
+ herdr agent list
++herdr agent list
+```
+
+## merge_board_reconcile_fail calls:[bash <tree>/bin/swarm.sh merge --board https://github.com/o/r/pull/7] herdr agent list
+
+```diff
+-herdr agent list
+```
+
+## merge_board_reconcile_fail calls:[bash <tree>/bin/swarm.sh merge --board https://github.com/o/r/pull/7] herdr agent list #2
+
+```diff
+-herdr agent list
+```
+
+## merge_board_reconcile_fail calls:fg
+
+```diff
+ gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
+ herdr agent list
++herdr agent list
++herdr agent list
+```
+
+## merge_elsewhere_reconcile_fail calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] herdr agent list
+
+```diff
+-herdr agent list
+```
+
+## merge_elsewhere_reconcile_fail calls:fg
+
+```diff
+ gh pr view 7 --repo o/r --json state\,headRefOid
+ herdr agent list
++herdr agent list
 ```

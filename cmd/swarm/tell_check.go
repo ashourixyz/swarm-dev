@@ -203,16 +203,17 @@ func tellCheckReads(c *call, runner herdr.Runner, list []byte, pane string) tell
 		Status: func(list []byte, name string) string {
 			return (&leadStuckList{list: list, own: stallsRead{c: c}.ownPanes}).status(name)
 		},
-		Between:  func(name, status string) bool { return tellCheckBetween(c, runner, s, list, pane, name, status) },
+		Between:  func(name, status string) bool { return tellCheckBetween(c, runner, s, list, pane, name, status, true) },
 		ReadPane: runner.ReadPane,
 	}
 }
 
 // tellCheckBetween is between_turns <name> <status>: herdr reads the agent done or idle, and its
-// session's log (bgtasks' Between) shows only swarm.sh waits live. The session is upgrade_sid's: the
-// one herdr's list names for pane, else where a /clear moved agents.tsv's (`_restart-session`), else
-// agents.tsv's. It reads pane's session from the look's list, where upgrade_sid read a fresh one.
-func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []byte, pane, name, status string) bool {
+// session's log (bgtasks' Between) shows only swarm.sh waits live, or with past, for a tell's delivery,
+// those and tasks launched stall_minutes or more ago (tellBetweenPast). A close passes no past, as it
+// would kill the task. The session is upgrade_sid's: the one herdr's list names for pane, else where a
+// /clear moved agents.tsv's (`_restart-session`), else agents.tsv's. It reads pane's session from the look's list, where upgrade_sid read a fresh one.
+func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []byte, pane, name, status string, past bool) bool {
 	if status != "done" && status != "idle" {
 		return false
 	}
@@ -229,6 +230,9 @@ func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []
 	lines, ok := s.Log(sid)
 	if !ok {
 		return false
+	}
+	if past {
+		return tellBetweenPast(c, lines, status, runner)
 	}
 	between, _ := bgtasks.Between(lines, status, runner) // outcome-scan: ok herdr's status argument; no file is read
 	return between

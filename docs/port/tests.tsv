@@ -75,7 +75,7 @@ tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
 tests/epic_finish_test.sh		rewrite-from-outside		port-next
-tests/epic_goal_test.sh		rewrite-from-outside		port-story
+tests/epic_goal_test.sh		rewrite-from-outside	internal/goal's TestPreflightSendMax reads the /goal length cap from SendMax, the Go constant that replaces GOAL_SEND_MAX, and holds it to 700	port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_reconcile_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/epic_wait_session_test.sh		rewrite-from-outside		helpers-panes
@@ -157,7 +157,7 @@ tests/port_sites_test.sh	text	rewrite-from-outside	retired-with: helpers-panes	h
 tests/port_swarm_names_test.sh	text	rewrite-from-outside	the same test finds a SWARM_ name the Go code reads	port-inventory
 tests/port_tests_list_test.sh	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 tests/pr_contents_test.sh	lib	rewrite-from-outside		port-board-readers
-tests/pr_removes_story_test.sh	text	rewrite-from-outside	a Go test checks the conductor brief's board-pr and epic-end lines, which the test now reads out of bin/lib/build.sh	port-story
+tests/pr_removes_story_test.sh	text	rewrite-from-outside	TestConductMergeEpicEnd in internal/brief/conduct_merge_test.go checks the conductor brief's epic-end lines, which the test reads from the brief conduct writes; a Go test checks its board-pr lines, which it still reads out of bin/lib/build.sh	port-story
 tests/protected_hold_queue_test.sh	lib	rewrite-from-outside		port-status
 tests/reconcile_combined_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/reconcile_pull_test.sh	lib,py	rewrite-from-outside		helpers-shared
@@ -167,7 +167,7 @@ tests/report_deadline_test.sh	lib	rewrite-from-outside		port-status
 tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/restart_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/resume_report_test.sh	python3-stub	rewrite-from-outside		port-agent-starts
-tests/retire_fixes_ancestry_test.sh	lib	rewrite-from-outside		port-reconcile
+tests/retire_fixes_ancestry_test.sh		rewrite-from-outside		port-reconcile
 tests/retro_done_test.sh	lib,text	becomes-a-Go-test	TestRetroDone in internal/release/retro_test.go runs retro_done's cases on the same git fixture, each want recorded from the bash, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
 tests/retro_findings_test.sh		rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
