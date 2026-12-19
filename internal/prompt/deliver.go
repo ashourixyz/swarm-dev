@@ -10,9 +10,8 @@ import (
 )
 
 // HerdrBlockedUnsent is Deliver's words when herdr refused a prompt before sending anything because it
-// reads the agent blocked (agent_blocked). bin/lib/agents.sh keeps the same words as
-// HERDR_BLOCKED_UNSENT, which tell_deliver matches in Deliver's message to clear a stale block: change
-// both or neither.
+// reads the agent blocked (agent_blocked), which tell's delivery (internal/telldeliver) matches in
+// Deliver's message to clear a stale block.
 const HerdrBlockedUnsent = "herdr did not send it the brief: it is blocked on a question (agent_blocked)"
 
 // The codes of herdr's refusals that Deliver tells apart in Once's verdict.

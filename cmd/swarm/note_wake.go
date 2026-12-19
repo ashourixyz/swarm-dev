@@ -1,8 +1,8 @@
 package main
 
-// The _note-wake entry: note_wake_later's background check (bin/lib/agents.sh), which wakes a conductor
-// once the minute after a note is up, through internal/notes' Run. Nothing runs it yet: tell's Go
-// starts it detached once it is wired.
+// The _note-wake entry: note_wake_later's background check (bin/lib/agents.sh, until tell-switch), which
+// wakes a conductor once the minute after a note is up, through internal/notes' Run. tell's Go starts it
+// detached (cmd/swarm/tell.go's noteDeps).
 
 import (
 	"bytes"
@@ -51,8 +51,11 @@ type noteWakeWire struct {
 // noteWakeCmd is `_note-wake [--herdr-wait <secs>] <name> <base> <token>`: notes.Run for the conductor
 // name, its inbox base, and the token its base.later holds. It writes no outcome, as the detached start
 // drops its output, and exits 0; exitUsage for other arguments, a bad --herdr-wait or a
-// SWARM_NOTE_WAKE_SECS that is no whole number.
+// SWARM_NOTE_WAKE_SECS that is no whole number. Started as a background job (the tell's), it keeps
+// SIGQUIT ignored with SIGINT (signalsKeepBackground), so its herdr calls run with both ignored, as
+// the subshell bash's note_wake_later forked did.
 func noteWakeCmd(c *call) int {
+	signalsKeepBackground()
 	args := c.args
 	w := noteWakeWire{c: c}
 	if len(args) > 1 && args[0] == noteWakeWaitFlag {
