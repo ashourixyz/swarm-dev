@@ -78,7 +78,7 @@ SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	bin/lib/lifecycle.sh
-SWARM_OWN	handoff	bin/lib/board.sh bin/lib/lifecycle.sh cmd/swarm/panes_env.go
+SWARM_OWN	handoff	bin/lib/board.sh cmd/swarm/panes_env.go
 SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go

@@ -10,8 +10,8 @@ import (
 // overdue.
 const tidyOverdue = 2
 
-// The lines of swarm.sh tidy's list form that TidyCandidates reads (tidy_panes and tidy_worktrees in
-// bin/lib/lifecycle.sh): each pane it would close is a line indented by two spaces that ends in
+// The lines of swarm.sh tidy's list form that TidyCandidates reads (internal/tidy's Panes and
+// Worktrees): each pane it would close is a line indented by two spaces that ends in
 // "[<tab record> <pane>]", before the worktrees heading; each worktree it would remove starts with
 // tidyRemove. A kept worktree's line starts "  keep" and is not counted.
 const (

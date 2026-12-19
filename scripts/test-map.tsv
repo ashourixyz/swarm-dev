@@ -169,6 +169,10 @@ internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The idle pane's waiter, close_idle_wait in Go (internal/idleclose): nothing runs it yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/idleclose/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# tidy in Go (internal/tidy, and the binary's tidy entry in cmd/swarm/tidy.go and tidy_entry.go): the tests that
+# run tidy through swarm.sh, nopy_test.sh with fx_tidy and the two tidy body fixtures, and the Go row's tests as
+# its floor. It comes before the Go module row, which would take it.
+internal/tidy/** cmd/swarm/tidy.go cmd/swarm/tidy_test.go cmd/swarm/tidy_entry.go cmd/swarm/tidy_entry_test.go	tests/tidy_worktrees_test.sh tests/tidy_board_test.sh tests/agent_state_test.sh tests/review_test.sh tests/close_test.sh tests/reconcile_pull_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The check that keeps work origin lacks, unpushed_work in Go (internal/unpushed): nothing runs it yet, so the Go
 # row's tests are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/unpushed/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
