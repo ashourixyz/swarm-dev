@@ -176,79 +176,45 @@ check "three failed reads after one with auto-merge only: auto-merge off and out
 # shellcheck source=/dev/null
 # shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads
 qrc() { (PROJECT_DIR="${P}"; . "${REPO}/bin/lib/merge.sh"; queue_rc "$@"); }
-# Which fix-main story retire_fixes retires, read by commit ancestry: tests/retire_fixes_ancestry_test.sh.
-# unit <dir> — a board in <dir> for merge.sh's functions alone, its gh-free helpers stubbed (sourced
-# in the caller's subshell).
-# shellcheck disable=SC2034 # merge.sh's functions read these
-unit() {
-  PROJECT_DIR="$1"
-  # shellcheck source=/dev/null
-  . "${REPO}/bin/lib/agents.sh"   # first, as swarm.sh loads it: EVENT_OUTCOME_AWK, which merge.sh's readers use
-  BOARD="$1/board"; EVENTS_LOG="$1/events.tsv"; BOARD_IN_REPO=0; SWARM_HOME="${REPO}"; MERGE_TARGET=s
-  rm -rf "$1"; mkdir -p "${BOARD}/stories"
-}
-red_at() { printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "$1" >> "${EVENTS_LOG}"; : > "${BOARD}/stories/fix-main-${1:0:7}.md"; }
+# Which fix-main story a newer red retires, read by commit ancestry: tests/retire_fixes_ancestry_test.sh.
 A40=$(printf 'a%.0s' $(seq 1 40)); B40=$(printf 'b%.0s' $(seq 1 40)); G40=$(printf 'c%.0s' $(seq 1 40))
-# Codex's sequence: clear_red_main reads CI for red A, and meanwhile fix_main logs red B. The green
-# clears nothing, so B and its fix stay.
-# shellcheck disable=SC2034 # merge.sh's functions read these
-cx="$(
-  unit "${ROOT}/cx"; red_at "${A40}"; : > "${BOARD}/stories/fix-main-${B40:0:7}.md"
-  # shellcheck source=/dev/null
-  . "${REPO}/bin/lib/merge.sh"
-  # shellcheck disable=SC2317,SC2329
-  fm() { echo ready; }
-  # shellcheck disable=SC2317,SC2329
-  one_off_started() { return 1; }
-  # shellcheck disable=SC2317,SC2329
-  delete_item() { rm "$1"; }
-  # shellcheck disable=SC2317,SC2329
-  record_event() { printf 'T\t%s\t%s\t-\t%s\n' "$1" "$2" "$3" >> "${EVENTS_LOG}"; }
-  # shellcheck disable=SC2317,SC2329
-  state_lock() { mkdir "$1"; }
-  # shellcheck disable=SC2317,SC2329
-  state_unlock() { rmdir "$1"; }
-  # shellcheck disable=SC2317,SC2329
-  within() { printf '2026-10-18T10:00:01Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${B40}" >> "${EVENTS_LOG}"; }
-  clear_red_main "o/r main" "${G40}" "green" > /dev/null
-  echo "$(red_mains | cut -d' ' -f1)|$(cut -f2 "${EVENTS_LOG}" | paste -sd, -)|$([ -e "${BOARD}/stories/fix-main-${B40:0:7}.md" ] && echo kept)"
-)"
-is "a red main logged while clear_red_main reads CI: no main-green, and the newer red and its fix stay" "${B40}|main-red,main-red|kept" "${cx}"
+# swarm <args> — swarm.sh in the project, outside herdr, as merge runs it.
+swarm() { (cd "${P}" && exec env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@"); }
+# main_log <main-red|main-green> <sha> <outcome> — that line in events.tsv. red_at <sha> — a red o/r main at
+# <sha>, its fix-main story on the board.
+main_log() { printf '2026-10-18T10:00:00Z\t%s\t%s\t-\t%s\n' "$@" >> "${P}/.swarm/events.tsv"; }
+red_at() { main_log main-red "$1" "o/r main test (failure)"; item "fix-main-${1:0:7}" "kind: code" "status: ready"; }
+# base_red — the sha of the red that covers the base: the main-red whose story next's fix-main step names.
+# Nothing when next names another step.
+base_red() {
+  local out s; out="$(swarm next 2>/dev/null)" || { echo "next failed"; return; }
+  s="$(sed -n 's/^fix-main fix-main-\([0-9a-f]*\)$/\1/p' <<< "${out}")"
+  [[ -z "${s}" ]] || awk -F'\t' -v s="${s}" '$2 == "main-red" && index($3, s) == 1 { r = $3 } END { print r }' "${P}/.swarm/events.tsv"
+}
+# Codex's sequence: reconcile reads CI for red A on the base's green head, and meanwhile another run logs
+# red B (the gh stub's on-checks hook). The green clears nothing, so B and its fix stay.
+fresh; rm "${S}"; red_at "${A40}"; item "fix-main-${B40:0:7}" "kind: code" "status: ready"
+echo "${G40}" > "${FX}/commit.main"; checks "${FX}/${G40}.checks" "$(run test completed success)"; statuses "${FX}/${G40}.status"
+wfruns "${FX}/${G40}.runs" "$(run ci completed success "${G40}")"
+printf "printf '2026-10-18T10:00:01Z\\\\tmain-red\\\\t%s\\\\t-\\\\to/r main test (failure)\\\\n' >> '%s'\n" "${B40}" "${P}/.swarm/events.tsv" > "${FX}/on-checks.${G40}"
+swarm reconcile > "${ROOT}/out" 2>&1 || true
+is "a red main logged while reconcile reads CI: no main-green, and the newer red and its fix stay" "${B40}|main-red,main-red|kept" \
+  "$(base_red)|$(cut -f2 "${P}/.swarm/events.tsv" | grep '^main-' | paste -sd, -)|$([ -e "${P}/docs/stories/fix-main-${B40:0:7}.md" ] && echo kept)"
 # main-green clears the red it names alone; one naming no red (an older record) clears its key.
-# shellcheck disable=SC2034 # merge.sh's functions read these
-rm_="$(
-  unit "${ROOT}/rm"; red_at "${A40}"; red_at "${B40}"
-  # shellcheck source=/dev/null
-  . "${REPO}/bin/lib/merge.sh"
-  printf '2026-10-18T11:00:00Z\tmain-green\t%s\t-\to/r main %s\n' "${G40}" "${A40}" >> "${EVENTS_LOG}"; one="$(red_mains | cut -d' ' -f1)"
-  printf '2026-10-18T11:00:00Z\tmain-green\t%s\t-\to/r main %s\n' "${G40}" "${B40}" >> "${EVENTS_LOG}"; two="$(red_mains | cut -d' ' -f1)"
-  red_at "${A40}"; printf '2026-10-18T11:00:00Z\tmain-green\t%s\t-\to/r main\n' "${G40}" >> "${EVENTS_LOG}"
-  echo "${one}|${two}|$(red_mains | cut -d' ' -f1)"
-)"
-is "red_mains: a main-green naming an older red leaves the newer one; naming it, or no red, clears it" "${B40}||" "${rm_}"
-# fix_main's lock is freed once, inside it: the next run's lock, taken as this run's subshell ends,
-# stays. A .swarm/ it cannot make stops it before it writes anything.
-# shellcheck disable=SC2034 # merge.sh's functions read these
-tl="$(
-  unit "${ROOT}/tl"
-  # shellcheck source=/dev/null
-  . "${REPO}/bin/lib/merge.sh"
-  # shellcheck disable=SC2317,SC2329
-  record_event() { :; }
-  # shellcheck disable=SC2317,SC2329
-  retire_fixes() { :; }
-  # shellcheck disable=SC2317,SC2329
-  state_lock() { mkdir "$1"; }
-  # shellcheck disable=SC2317,SC2329
-  state_unlock() { rmdir "$1"; }
-  lock="$(fix_lock "o/r main")"
-  ( fix_main o/r "${A40}" main "e2e (failure)" > /dev/null; mkdir "${lock}" )
-  kept="$([ -d "${lock}" ] && echo kept || echo gone)"; rmdir "${lock}" 2>/dev/null || true
-  rm -rf "${PROJECT_DIR}/.swarm"; : > "${PROJECT_DIR}/.swarm"; rm -f "${BOARD}"/stories/*
-  frc=0; ( fix_main o/r "${B40}" main "e2e (failure)" > /dev/null ) || frc=$?
-  echo "${kept}|${frc}|$(find "${BOARD}/stories" -type f | wc -l | tr -d ' ')"
-)"
-is "fix_main frees its own lock once, and a .swarm/ it cannot make stops it unwritten" "kept|1|0" "${tl}"
+fresh; rm "${S}"; red_at "${A40}"; red_at "${B40}"
+main_log main-green "${G40}" "o/r main ${A40}"; one="$(base_red)"
+main_log main-green "${G40}" "o/r main ${B40}"; two="$(base_red)"
+red_at "${A40}"; main_log main-green "${G40}" "o/r main"
+is "a main-green naming an older red leaves the newer one the base's; naming it, or no red, clears it" "${B40}||" "${one}|${two}|$(base_red)"
+# A red's run that cannot make .swarm/, for its lock, stops before it writes anything. The run reads the
+# repo's name with gh's -q, so ${FX}/origin is the bare name here.
+fresh; rm "${S}"; echo o/r > "${FX}/origin"; echo "${B40}" > "${FX}/commit.main"
+checks "${FX}/${B40}.checks" "$(run e2e completed failure)"; statuses "${FX}/${B40}.status"
+mv "${P}/.swarm" "${ROOT}/swarm-aside"; : > "${P}/.swarm"
+frc=0; swarm _fix-main . main "${B40}" > "${ROOT}/out" 2>&1 || frc=$?
+rm "${P}/.swarm"; mv "${ROOT}/swarm-aside" "${P}/.swarm"
+is "a .swarm/ a red's run cannot make stops it unwritten" "1|0" "${frc}|$(find "${P}/docs/stories" -name 'fix-main-*' | wc -l | tr -d ' ')"
+check "a .swarm/ a red's run cannot make: it says so" said "main red, and no fix-main story: cannot make ${P}/.swarm for its lock"
 is "a printed merge stands over a signal's status, and nothing else does" "0|0|143|7" \
   "$(qrc 143 "merged ${M}")|$(qrc 3 "merged ")|$(qrc 143 "merged at head 2222222, not 1111111, the head that was checked (merge commit none)")|$(qrc 7 "stopped by SIGTERM")"
 # A TERM while it waits on the queue, or during the enqueue: auto-merge off and out of the queue
