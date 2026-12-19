@@ -2582,8 +2582,9 @@ red_base() {
 
 # queue_term <pid> — TERM ci_gate queued until it is gone. One TERM can be lost: a forked bash holds its
 # parent's trap until it has put the signals back, and a TERM that lands before then is dropped. The
-# binary ignores each TERM after the first it catches, so a repeat never cuts its stop short.
-queue_term() { while kill -TERM "$1" 2>/dev/null; do sleep 0.2; done; }
+# binary ignores each TERM after the first it catches, so a repeat never cuts its stop short. A signal
+# to the whole group, or kill_tree's, ends the sleep too: || true keeps set -e from ending merge there.
+queue_term() { while kill -TERM "$1" 2>/dev/null; do sleep 0.2 || true; done; }
 
 # queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
 # head with --auto pinned by --match-head-commit (the queue picks the method), wait for it to merge, with
