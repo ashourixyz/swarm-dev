@@ -60,10 +60,13 @@ F="${P}/.swarm/reviews/s1.md"
 
 # lib <code> — <code> run with swarm.sh's libraries loaded for the project; die as swarm.sh's, and the
 # PR's head, the story's repo and its worktree stubbed: gh answers HB, the repo is svc, the worktree wt.
+# It runs with binary_run's frame (die, DIE_FILE, DIE_LEVEL, CONFIG_KEYS, BOARD and
+# PROJECT_BRIEF) as swarm.sh sets it, since review_brief and conduct_brief print the rules through the binary.
 lib() {
   # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
   PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" STATE_DIR="${P}/.swarm/state" HB="${HB}" SRC="${SRC}" WT="${WT}" bash -c '
     CFG_merge=agent; CFG_goal=off; CFG_codex_minutes=10
+    DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
     die() { echo "swarm: $*" >&2; exit 1; }
     event_fields() { :; }   # bin/swarm.sh'"'"'s, which this harness does not source
     agent_name() { printf "%s" "$1"; }
@@ -363,10 +366,17 @@ sed -i.bak -e 's/^status: review/status: ready/' -e '/^prs: /d' "${B}/stories/s1
 # pipefail, out of any condition (its die line, or ok, is the command's own review-agent event), where start_agent fails its first <fails> tries with <err>; with
 # [state], a failed start leaves pane w:p7, which read_state reads as [state] (unlisted: herdr cannot
 # list agents). herdr's pane list lists RETRY_LIVE's panes, and each pane close goes in ${ROOT}/closed. Prints "<starts>|<naps>|<exit>" and then each review-agent outcome in events.tsv, one a line.
-# close_pane closes a pane through the binary's _pane-gone, which runs herdr from PATH and never sees
-# the herdr function below: retry-bin/herdr logs that close as the function does.
+# close_pane closes a pane through the binary's _pane-gone, and tab_pane reads the pane list through its
+# _tab-pane: each runs herdr from PATH and never sees the herdr function below, so retry-bin/herdr
+# lists RETRY_LIVE's panes and logs a close as the function does.
 mkdir -p "${ROOT}/retry-bin"
-printf '#!/bin/sh\n[ "$1 $2" != "pane close" ] || echo "$3" >> "$RETRY_ROOT/closed"\n' > "${ROOT}/retry-bin/herdr"
+cat > "${ROOT}/retry-bin/herdr" <<'STUB'
+#!/bin/sh
+case "$1 $2" in
+  "pane list") [ -z "${RETRY_LIVE:-}" ] || printf '{"result":{"panes":[{"pane_id":"%s"}]}}\n' "${RETRY_LIVE}" ;;
+  "pane close") echo "$3" >> "$RETRY_ROOT/closed" ;;
+esac
+STUB
 chmod +x "${ROOT}/retry-bin/herdr"
 retry() {
   rm -f "${ROOT}/starts" "${ROOT}/naps" "${ROOT}/began" "${ROOT}/closed" "${F}.prev" "${F%.md}.head" "${STOP}.prev"

@@ -5,7 +5,10 @@
 # herdr stub (tidy_stub) that answers the two lists from files under ROOT and closes every pane but one
 # named in ${ROOT}/stuck. So which panes are closed, the records left and the pane-closed lines are
 # compared between a base that picks the panes with bin/lib/tidy_panes.py and a head that runs the
-# binary's _tidy-panes entry. fx_tidy_panes_body runs that pick alone. diff_run.sh sources this file,
+# binary's _tidy-panes entry. fx_tidy_panes_body runs that pick alone. Below them, tidy's second half,
+# tidy_worktrees, gets a project with worktrees (fx_tidy_worktrees, fx_tidy_worktrees_yes), and
+# tidy --board a board in git and one outside it (fx_tidy_board, fx_tidy_board_nogit); the two body
+# fixtures run the binary's tidy alone once bin/ported/tidy is there. diff_run.sh sources this file,
 # and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -196,3 +199,203 @@ fx_tidy_live_merge() { tidy_live review-merger merger "swarm.sh merge https://gi
 fx_tidy_live_test() { tidy_live tester tester "make test TESTS=tests/x_test.sh" other; }
 # (f) No session log, its story off the board: kept, naming why, where main closed it.
 fx_tidy_no_log() { tidy_live nolog nolog "" other; }
+
+# tidy's second half, tidy_worktrees: the worktrees under <repo>-wt/ it removes and keeps. The project
+# has a bare origin at ${ROOT}/proj.git, and its gh stub (tidy_gh) lists the heads in
+# ${ROOT}/open-heads as the open PRs. Commits get diff_gate_git_env's fixed author and date, so each
+# kept line's short HEAD is the same on both trees.
+
+# tidy_gh — write ${ROOT}/gh-stub: `pr list` prints ${ROOT}/open-heads, and every other call fails.
+tidy_gh() {
+  # shellcheck disable=SC2016 # the stub expands $1 and $2
+  printf '#!/bin/sh\n[ "$1 $2" = "pr list" ] || exit 1\ncat %q\n' "${ROOT}/open-heads" > "${ROOT}/gh-stub"
+  chmod +x "${ROOT}/gh-stub"
+  : > "${ROOT}/open-heads"
+}
+
+# tidy_wt_project — tidy_project's project on main, its board holding the story aboard, *.bin ignored,
+# pushed to its origin; and the worktrees, each made by tidy_wt. The command is tidy, from w:1.
+tidy_wt_project() {
+  tidy_project
+  diff_gate_git_env
+  git -C "${P}" symbolic-ref HEAD refs/heads/main
+  mkdir -p "${P}/docs/stories"
+  echo '*.bin' > "${P}/.gitignore"
+  printf -- '---\nstatus: ready\n---\n' > "${P}/docs/stories/aboard.md"
+  git -C "${P}" add .gitignore docs
+  git -C "${P}" commit -q -m init
+  git init -q --bare "${ROOT}/proj.git"
+  git -C "${ROOT}/proj.git" symbolic-ref HEAD refs/heads/main
+  git -C "${P}" remote add origin "${ROOT}/proj.git"
+  git -C "${P}" push -q -u origin main
+  tidy_gh
+  echo '{"result":{"agents":[]}}' > "${ROOT}/agents.json"
+  FX_GH="${ROOT}/gh-stub"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" tidy)
+}
+
+# tidy_wt <name> <branch> [reason]... — the worktree ${ROOT}/proj-wt/<name> on a new <branch> from
+# origin/main, which hits each reason given and nothing more: locked (git locks it), pane (pane
+# w:<n> is open in it, n its place in herdr's list), pr (its branch's PR is open), dirty (it holds an
+# untracked file) and ahead (it has a commit origin lacks, made before the untracked file). The panes
+# gather in TIDY_PANES, which tidy_wt_all writes to herdr's pane list after w:1, tidy's own.
+tidy_wt() {
+  local name="$1" branch="$2" w="${ROOT}/proj-wt/$1" r panes; shift 2
+  git -C "${P}" worktree add -q -b "${branch}" "${w}" origin/main
+  for r in "$@"; do
+    case "${r}" in
+      locked) git -C "${P}" worktree lock "${w}" ;;
+      pane) TIDY_PANE_N=$((TIDY_PANE_N + 1)); TIDY_PANES+=",{\"pane_id\":\"w:${TIDY_PANE_N}\",\"cwd\":\"${w}\"}" ;;
+      pr) echo "${branch}" >> "${ROOT}/open-heads" ;;
+      ahead) echo "${name}" > "${w}/f-${name}"; git -C "${w}" add -A; git -C "${w}" commit -q -m "${name}" ;;
+      dirty) echo scratch > "${w}/scratch.txt" ;;
+    esac
+  done
+}
+
+# tidy_wt_all — one removable worktree, gone: its story off the board, clean, HEAD on origin/main,
+# holding big.bin, an ignored 1.5 MB file, so the freed size is in MB. Then one kept for each reason,
+# in tidy_worktrees' order, each also hitting every later reason, so a swap of two reasons changes
+# the reason a line names: aboard (its story is on the board), locked, bprnew (a board/ branch origin
+# has no ref for: its board PR is not opened yet), pane, pr, dirty and ahead (HEAD not on origin).
+# The first three are board/ branches with no origin ref, so the board-PR reason is a later reason
+# of the first two too.
+tidy_wt_all() {
+  TIDY_PANES='{"pane_id":"w:1"}' TIDY_PANE_N=1
+  tidy_wt gone story/gone
+  head -c 1572864 /dev/zero > "${ROOT}/proj-wt/gone/big.bin"
+  tidy_wt aboard board/aboard locked pane pr ahead dirty
+  tidy_wt locked board/locked locked pane pr ahead dirty
+  tidy_wt bprnew board/bprnew pane pr ahead dirty
+  tidy_wt pane story/pane pane pr ahead dirty
+  tidy_wt pr story/pr pr ahead dirty
+  tidy_wt dirty story/dirty ahead dirty
+  tidy_wt ahead story/ahead ahead
+  printf '{"result":{"panes":[%s]}}\n' "${TIDY_PANES}" > "${ROOT}/panes.json"
+}
+
+# tidy alone: gone listed to remove, the seven kept each with its first reason, and nothing removed.
+fx_tidy_worktrees() {
+  tidy_wt_project; tidy_wt_all
+  FX_CALLS+=("gh pr list")
+  FX_EXPECT="(swarm.sh tidy --yes removes the 1 marked remove)"
+}
+# tidy --yes: gone removed, the count and the freed size line.
+fx_tidy_worktrees_yes() {
+  tidy_wt_project; tidy_wt_all
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" tidy --yes)
+  FX_CALLS+=("gh pr list")
+  FX_EXPECT="removed 1 of 1 worktrees, freed 1 MB"
+}
+
+# tidy --board: the stories and epics to go through with the user, then the lead's decided calls.
+# The clock is pinned at TIDY_NOW: SWARM_DASH_NOW pins the binary's (internal/clock), and a date stub
+# first on the command's PATH answers the bash's `date +%s` and `date +%Y-%m-%d` from it. Commits are
+# dated whole days before it, so every age and day is the same on both trees, on any day.
+
+# TIDY_NOW: the pinned instant, 2026-12-01T12:00:00Z in epoch seconds.
+TIDY_NOW=1796126400
+
+# tidy_board_project — a project whose board, docs/, is in git or not (tidy_board_item writes it).
+# The command is tidy --board, outside herdr, with the clock pinned, and makes no call.
+tidy_board_project() {
+  P="${ROOT}/proj"
+  mkdir -p "${P}/.claude/swarm" "${P}/docs/stories" "${P}/docs/epics"
+  : > "${P}/.claude/swarm/config"
+  # The board lists no README.md, and one keeps stories/ in git once its last story is deleted.
+  echo board > "${P}/docs/stories/README.md"
+  mkdir -p "${ROOT}/clock"
+  # shellcheck disable=SC2016 # the stub expands $* and $@
+  printf '#!/bin/sh\ncase "$*" in\n  +%%s) echo %s ;;\n  +%%Y-%%m-%%d) echo 2026-12-01 ;;\n  *) exec %q "$@" ;;\nesac\n' \
+    "${TIDY_NOW}" "$(command -v date)" > "${ROOT}/clock/date"
+  chmod +x "${ROOT}/clock/date"
+  FX_ENV=("SWARM_DASH_NOW=${TIDY_NOW}" "PATH=${ROOT}/clock:${PATH}")
+  FX_CWD="${P}"
+  FX_CMD=(bash "${TREE}/bin/swarm.sh" tidy --board)
+  FX_CALLS=()
+}
+
+# tidy_board_item <stories|epics>/<slug> <status> [<key: value>...] — a story or epic file.
+tidy_board_item() {
+  local f="${P}/docs/$1.md" st="$2" kv; shift 2
+  { echo ---; echo "status: ${st}"; for kv in "$@"; do echo "${kv}"; done; echo ---; echo; echo "# ${f##*/}"; } > "${f}"
+}
+
+# tidy_board_commit <days> <message> — commit everything, dated <days> whole days before TIDY_NOW.
+tidy_board_commit() {
+  local t=$(( TIDY_NOW - $1 * 86400 ))
+  git -C "${P}" add -A
+  GIT_COMMITTER_DATE="${t} +0000" GIT_AUTHOR_DATE="${t} +0000" git -C "${P}" commit -q -m "$2"
+}
+
+# tidy_board_decided_lists — a "Decided by the lead" list in each epic: the older day in built, the
+# epic the shell lists first, so only the newest-first sort puts live's on top; an indented line goes
+# on with its item, and a "- " line after the blank line is no call.
+tidy_board_decided_lists() {
+  printf '%s\n' '' '**Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**' \
+    '- split the epic in two,' '  as the plan proposed.' '- keep the cap at 300 lines.' '' '- not a call.' >> "${P}/docs/epics/built.md"
+  printf '%s\n' '' '**Decided by the lead (2026-12-07):**' '- add port-close to its depends_on.' >> "${P}/docs/epics/live.md"
+}
+
+# In git. Listed: old-later (later, unchanged for exactly TIDY_BOARD_DAYS), orphan (its epic is off the
+# board), dangling (a depends_on git never had; the one that left the board, and a hand step, are no
+# reason) and built (an active epic whose one story merged). Not listed: new-later (blocked, unchanged
+# for a day less) and live (an epic with a story on the board). Then the decided calls, newest first.
+fx_tidy_board() {
+  tidy_board_project
+  diff_gate_git_env
+  git -C "${P}" init -q
+  git -C "${P}" symbolic-ref HEAD refs/heads/main
+  tidy_board_item epics/built active
+  tidy_board_item epics/live active
+  tidy_board_item stories/s-built "done" "epic: built"
+  tidy_board_decided_lists
+  tidy_board_commit 60 init
+  git -C "${P}" rm -q docs/stories/s-built.md
+  tidy_board_commit 40 "Merge pull request #1 from o/story/s-built"
+  tidy_board_item stories/old-later later
+  tidy_board_commit 30 "park old-later"
+  tidy_board_item stories/new-later blocked
+  tidy_board_commit 29 "park new-later"
+  tidy_board_item stories/orphan ready "epic: gone-epic"
+  tidy_board_item stories/dangling ready "epic: live" "depends_on: [never-was, s-built, operator:hand-step]"
+  tidy_board_commit 2 "plan orphan and dangling"
+  FX_EXPECT="board: 4 of 6 stories and epics to go through with the user:"
+}
+# Outside git: no age judged (old-later is not listed), and a depends_on not on the board reads as
+# gone, s-built too.
+fx_tidy_board_nogit() {
+  tidy_board_project
+  tidy_board_item epics/live active
+  tidy_board_item stories/old-later later
+  tidy_board_item stories/dangling ready "epic: live" "depends_on: [s-built, operator:hand-step]"
+  FX_EXPECT="board: 1 of 3 stories and epics to go through with the user:"
+}
+
+# tidy_body <line> <arg>... — the binary's tidy run directly, with <arg>... and the frame that tree's
+# swarm.sh hands it, on a tree with bin/ported/tidy: the frame is read in the build through a stand-in
+# binary that writes its environment for tidy and passes every other call to the real one, as
+# fx_archive_body reads _archive's. Its stdout keeps only <line>, which is the FX_EXPECT, its exit 0.
+# A tree without the marker runs no tidy and prints <line>, so the two trees match; against such a
+# tree, the body's removals are the port's allow entry's to name.
+tidy_body() {
+  local want="$1" bin line; shift
+  FX_EXPECT="${want}"
+  if [[ ! -f "${TREE}/bin/ported/tidy" ]]; then FX_CMD=(echo "${want}"); FX_CALLS=(); return 0; fi
+  bin="$(tidy_bin)"
+  # shellcheck disable=SC2016 # the stand-in expands $1 and $@
+  printf '#!/bin/sh\n[ "$1" = tidy ] || exec %q "$@"\nenv > %q\n' "${bin}" "${ROOT}/frame.env" > "${ROOT}/frame-dump"
+  chmod +x "${ROOT}/frame-dump"
+  (cd "${FX_CWD}" && env ${FX_ENV[@]+"${FX_ENV[@]}"} SWARMDEV_BIN="${ROOT}/frame-dump" SWARM_PROJECT="${P}" \
+    bash "${TREE}/bin/swarm.sh" tidy "$@" > /dev/null 2>&1) || true
+  while IFS= read -r line; do
+    case "${line}" in SWARMDEV_BIN=*) ;; SWARMDEV_*) FX_ENV+=("${line}") ;; esac
+  done < "${ROOT}/frame.env"
+  rm -f "${ROOT}/frame.env" "${ROOT}/frame-dump"
+  # shellcheck disable=SC2016 # the inner bash expands $1, $2 and $@
+  FX_CMD=(bash -c 'w="$1" b="$2"; shift 2; (exec -a swarm.sh "$b" tidy "$@") 2> /dev/null | grep -xF -- "$w"; exit 0' _ "${want}" "${bin}" "$@")
+}
+# fx_tidy_worktrees_yes's worktrees, removed by the binary's tidy --yes.
+fx_tidy_worktrees_body() { tidy_wt_project; tidy_wt_all; tidy_body "removed 1 of 1 worktrees, freed 1 MB" --yes; }
+# fx_tidy_board's board, read by the binary's tidy --board.
+fx_tidy_board_body() { fx_tidy_board; tidy_body "board: 4 of 6 stories and epics to go through with the user:" --board; }

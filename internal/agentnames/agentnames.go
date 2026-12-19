@@ -197,8 +197,8 @@ func Holder(st iface.Store, state string, list []byte, name string, c Conductors
 	if full != ConductorRecord {
 		return full
 	}
-	if label := conductorLabel(st, state, pane); label != "" {
-		return c.Full(st, label)
+	if named := c.InPane(st, state, pane); named != "" {
+		return named
 	}
 	return full
 }

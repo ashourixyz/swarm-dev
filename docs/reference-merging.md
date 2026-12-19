@@ -1121,7 +1121,7 @@ With no conductor running, none is written. Its herdr calls stop after `SWARM_NO
 seconds, as a merge note's do. A herdr that cannot list its agents, or gives a list that does not
 parse, or a note that fails, is a warning and never fails the review.
 
-The plugin also ships a merge guard, a PreToolUse hook on Bash (`hooks/hooks.json`, running
+The plugin also ships a merge guard, a PreToolUse hook on Bash and Monitor, the tools that run a shell command (`hooks/hooks.json`, running
 `hooks/merge-guard.sh`), for every Claude session it is installed in, yours included. Inside a swarm
 project (a `.claude/swarm/` folder at or above the session's folder, or above its main checkout when
 the session is in a git worktree) it refuses a call that does one of four things: runs gh's merge
@@ -1184,6 +1184,7 @@ The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red
 check, a conflict or a deadline. A single `gh pr checks` passes.
+It reads past `env`, `timeout`, `nohup`, `time` or `exec` before `gh`, with their usual options, so `timeout 600 gh pr checks --watch` is refused too.
 It refuses an agent's `make test` with no `TESTS=`, or an empty one, where make runs in a checkout that has `scripts/select-tests.sh`.
 That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `timeout`, `env` or `nohup` with their usual options (`env -u <var>`, `timeout -k 10 600`), and it follows `env -C <dir>`.
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
@@ -1196,7 +1197,7 @@ For a story built in another repo, whose worktree is in no swarm project, this i
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
-A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
+A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.
