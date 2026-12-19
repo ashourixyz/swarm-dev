@@ -45,8 +45,16 @@ const (
 	closeIdleGone = `[]`
 )
 
+// closeIdleStillBusy is the line for conduct-e left open busy at its limit.
+const closeIdleStillBusy = "conduct-e left open: it was still busy 0s after the merge that landed its Finish PR exited; close it with swarm.sh close conduct-e once it is done"
+
 // closeIdleEnded is a session log line whose turn has ended, with no task live.
 const closeIdleEnded = `{"type":"assistant","message":{"content":[{"type":"text","text":"x"}],"stop_reason":"end_turn"}}` + "\n"
+
+// closeIdleOldTask is a session log whose turn has ended with a background task live that is no swarm.sh
+// wait, launched, as a launch with no timestamp reads, longer than stall_minutes ago.
+const closeIdleOldTask = `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"make test","run_in_background":true}}]}}` + "\n" +
+	`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","content":"x"}]},"toolUseResult":{"backgroundTaskId":"b1"}}` + "\n" + closeIdleEnded
 
 // closeIdleHerdr is herdr's list with review-a-done at status in w:r and conduct-e idle in w:c.
 func closeIdleHerdr(status string) string {
@@ -256,33 +264,35 @@ func TestCloseIdleHerdrAnswersForAGoneSession(t *testing.T) {
 }
 
 // A collected conductor whose session reads busy closes once herdr reads it idle in its pane and its
-// session's log shows its turn ended (between_turns); with no log it stays busy. If the between read
-// takes the wrong status or pane, or no log, this goes red.
+// session's log shows its turn ended (between_turns); with no log, or a background task live however old,
+// which a close would kill, it stays busy. If the between read takes the wrong status or pane, or no log,
+// or lets an old task through as a tell's does, this goes red.
 func TestCloseIdleConductorBetweenTurns(t *testing.T) {
 	for _, c := range []struct {
-		log    bool
+		log    string
 		closed []string
 		want   string
 	}{
-		{true, []string{"shut conduct-e"}, "conduct-e closed (pane w:c)"},
-		{false, nil, "conduct-e left open: it was still busy 0s after the merge that landed its Finish PR exited; close it with swarm.sh close conduct-e once it is done"},
+		{closeIdleEnded, []string{"shut conduct-e"}, "conduct-e closed (pane w:c)"},
+		{closeIdleOldTask, nil, closeIdleStillBusy},
+		{"", nil, closeIdleStillBusy},
 	} {
 		r := newCloseIdleRig(t, closeIdleBusy)
 		r.write(".swarm/conduct-e.report.md", "the report\n")
 		r.write(".swarm/events.tsv", "2099-01-01T00:00:00Z\tclose\tconduct-e\t-\tok\n")
-		if c.log {
-			r.write("claude/proj/sid-1.jsonl", closeIdleEnded)
+		if c.log != "" {
+			r.write("claude/proj/sid-1.jsonl", c.log)
 		}
 		if code := r.run(true, "conduct-e", "w:c", closeIdleDead); code != 0 {
-			t.Fatalf("log %v: exit %d, stderr %q", c.log, code, r.stderr.String())
+			t.Fatalf("log %q: exit %d, stderr %q", c.log, code, r.stderr.String())
 		}
 		if !slices.Equal(r.closed, c.closed) || !slices.Equal(r.events(), []string{c.want}) {
-			t.Errorf("log %v: closed %q, events %q; want %q, %q", c.log, r.closed, r.events(), c.closed, c.want)
+			t.Errorf("log %q: closed %q, events %q; want %q, %q", c.log, r.closed, r.events(), c.closed, c.want)
 		}
 	}
 }
 
-// Outside a herdr pane it dies as require_herdr does, and with no pid as close_idle_wait's usage does,
+// Outside a herdr pane it dies as require_herdr does, and with no pid on the usage line,
 // each reading nothing and leaving the pid file: if either check goes, this goes red.
 func TestCloseIdleRefusals(t *testing.T) {
 	for _, c := range []struct {

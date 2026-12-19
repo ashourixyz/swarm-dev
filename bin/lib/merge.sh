@@ -1593,7 +1593,7 @@ conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 
 # report_collected <conductor> <report> [tried] — the lead collected <report>: events.tsv has, at or
 # after the report's time, an ok close of <conductor> (swarm.sh close, collect's last step; ok without
-# its key=value tail), or a close-when-idle line saying close_idle_wait closed it, which it does only
+# its key=value tail), or a close-when-idle line saying close_when_idle's waiter closed it, which it does only
 # once that close was tried. With tried, any close of <conductor> counts, a refused one too: collect ran
 # its close, whatever the close said. The binary's _next-form report-collected (internal/next's
 # ReportCollected) reads events.tsv.

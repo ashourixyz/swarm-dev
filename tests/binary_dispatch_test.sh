@@ -467,9 +467,9 @@ sw "${T}" -- wrapper-fixture close-fields
 check "close fields: unset, each reaches the binary with bash's default" \
   "0|close_idle_seconds = 1200|close_cmd_seconds = 1200|close_idle_poll = 5|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
   "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
-sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=2 SWARMDEV_CLOSE_IDLE_SECONDS=stale SWARMDEV_STEP_UP_BUSY=stale -- wrapper-fixture close-fields
-check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=2 gives 2, never a caller's SWARMDEV_ name" \
-  "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
+sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=0.2 SWARMDEV_CLOSE_IDLE_SECONDS=stale SWARMDEV_STEP_UP_BUSY=stale -- wrapper-fixture close-fields
+check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=0.2 gives 0.2, never a caller's SWARMDEV_ name" \
+  "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 0.2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
   "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
