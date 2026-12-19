@@ -1,0 +1,83 @@
+b	batch-merged	0	https://github.com/o/r/pull/7\n	
+b	batch-none	0		
+b	not-asked	0		
+b	gh-merged	0	https://github.com/o/r/pull/7\n	
+b	gh-open	0		
+b	gh-no-merged	0		
+b	gh-open-fails	1		
+b	gh-merged-fails	1		
+b	head-past-the-prs	0		
+b	head-fetched	0	https://github.com/o/r/pull/7\n	
+b	fetch-fails	1		
+b	no-worktree	0		
+b	no-repo	0		
+k	uncommitted	0	ROOT/project-wt/s has uncommitted changes\n	
+k	held	1		
+k	unheld-commits	0	ROOT/project-wt/s has commits that no merged PR on story/s holds\n	
+k	no-merged-pr	0	ROOT/project-wt/s has commits that no merged PR on story/s holds\n	
+k	unread	2		
+k	fetch-fails	2		
+k	no-worktree	1		
+k	no-repo	1		
+u	has-one	0		
+u	has-none	1		
+u	board-outside	1		
+h	behind	0		
+h	current	1		
+h	no-upstream	1		
+h	fetch-fails	1		reconcile: cannot fetch ROOT/project, so it may be behind its upstream\n
+h	board-outside	1		
+m	builder-open	0	close_agent s\nclear_build s|the PR of s merged|[]\n	
+m	builder-none	0	clear_build s|the PR of s merged|[]\n	
+m	builder-unknown	0	review-s may still be open (herdr cannot list its agents); close its pane with swarm.sh close review-s\nclear_build s|the PR of s merged|[]\nbuild cleared: s's builder may still be open (herdr cannot list its agents); close its pane with swarm.sh close s\n	
+m	builder-unknown-unparsed	0	clear_build s|the PR of s merged|[]\nbuild cleared: s's builder may still be open (herdr cannot list its agents); close its pane with swarm.sh close s\n	
+m	builder-kept	0 kept	close_agent s\nshut_agent review-s\n	
+m	builder-dies	1	close_agent s\n	swarm: close died\n
+m	clear-dies	1	review-s may still be open (herdr cannot list its agents); close its pane with swarm.sh close review-s\nclear_build s|the PR of s merged|[]\n	swarm: clear died\n
+m	review-too	0	close_agent s\nshut_agent review-s\nclear_build s|the PR of s merged|[]\n	
+m	review-kept	0	shut_agent review-s\nreview-s was left open (exit 1); close it with swarm.sh close review-s\nclear_build s|the PR of s merged|[]\n	
+m	outside-herdr	0	clear_build s|the PR of s merged|[]\n	
+r	idle	0	shut_agent review-s\n	
+r	busy	0		review-s is busy, so it was left open; close it once it is done with swarm.sh close review-s\n
+r	waiting	0		review-s is waiting: approve Bash, so it was left open; close it once it is done with swarm.sh close review-s\n
+r	unknown	0		review-s is unknown, so it was left open; close it once it is done with swarm.sh close review-s\n
+r	gone-herdr-idle	0	shut_agent review-s\n	
+r	gone-herdr-working	0		review-s is working, so it was left open; close it once it is done with swarm.sh close review-s\n
+r	herdr-done	0	shut_agent review-s\n	
+r	herdr-blocked	0		review-s is blocked, so it was left open; close it once it is done with swarm.sh close review-s\n
+r	builder-role	0		
+r	newest-role-builder	0		
+r	newest-role-review	0	shut_agent review-s\n	
+r	no-role	0		
+r	no-list	0	review-s may still be open (herdr cannot list its agents); close its pane with swarm.sh close review-s\n	
+r	list-unparsed	0		
+r	no-agent	0		
+r	other-project	0		
+r	record-names-another	0		
+r	record-two-names	0		
+r	record-other-words	0	shut_agent review-s\n	
+r	record-tmp	0		
+r	slug-ends-done	0	shut_agent review-s-done\n	
+r	shut-kept	0	shut_agent review-s\nreview-s was left open (exit 1); close it with swarm.sh close review-s\n	
+r	shut-refused	0	shut_agent review-s\nreview-s was left open (exit 1); close it with swarm.sh close review-s\n	
+r	shut-dies	0	shut_agent review-s\nreview-s was left open (exit 1); close it with swarm.sh close review-s\n	swarm: shut died\n
+r	own-pane-busy	0	retired review-s as review-s-done\narchive_session review-s\nclose_when_idle review-s w:p1\n	
+r	own-pane-retire-fails	0	review-s was left open (exit 1); close it with swarm.sh close review-s\n	swarm: review-s: herdr could not rename it to review-s-done, so its name is not free; close its pane (herdr agent list)\n
+r	own-pane-waiter-fails	0	retired review-s as review-s-done\narchive_session review-s\nclose_when_idle review-s w:p1\nreview-s was left open (exit 3); close it with swarm.sh close review-s\n	
+r	outside-herdr	0		
+n	own-pane	0	retired review-s as review-s-done\narchive_session review-s\nclose_when_idle review-s w:p1\n	
+n	other-pane	0		
+n	other-pane-no-list	0		
+n	no-pane	0		
+n	outside-herdr	0		
+n	no-list	0	review-s was left open: herdr cannot list its agents; close it with swarm.sh close review-s once it is done\n	
+n	list-unparsed	0	review-s was left open: herdr cannot list its agents; close it with swarm.sh close review-s once it is done\n	
+n	list-no-list	0	review-s was left open: herdr cannot list its agents; close it with swarm.sh close review-s once it is done\n	
+n	builder-role	0		
+n	record-stale	0		
+n	record-two-names	0		
+n	record-tmp	0	retired review-s as review-s-done\narchive_session review-s\nclose_when_idle review-s w:p1\n	
+n	slug-ends-done	0		
+n	long-slug	0	retired review-a-story-with-a-slug-past-the-cut as review-a-story-with-a-slug--done\narchive_session review-a-story-with-a-slug-past-the-cut\nclose_when_idle review-a-story-with-a-slug-past- w:p1\n	
+n	retire-fails	0	review-s was left open and not retired (exit 1); close it with swarm.sh close review-s once it is done\n	swarm: review-s: herdr could not rename it to review-s-done, so its name is not free; close its pane (herdr agent list)\n
+n	waiter-fails	0	retired review-s as review-s-done\narchive_session review-s\nclose_when_idle review-s w:p1\nreview-s was retired but left open (exit 3); close it with swarm.sh tidy --yes once it is done\n	
