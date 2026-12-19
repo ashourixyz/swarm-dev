@@ -4,6 +4,8 @@
 archive_session
 base_pick
 bg_running_monitor
+close_conductor
+close_review
 codex_declines
 config_show
 flow_incidents
@@ -105,4 +107,5 @@ deliver_body
 story_env_body
 agent_claude_builder
 resume_start_body
+dropped_own_story
 tell_body

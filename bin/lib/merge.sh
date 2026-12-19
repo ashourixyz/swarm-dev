@@ -33,9 +33,8 @@ REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take before a red main is cleared (clear_red_main)
 BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base_update's and pinned_files', and each contents read of the epic guard's, may take, retries included (SWARM_BASE_MOVED_WAIT, for tests)
 PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
-DROPPED_FETCH_WAIT=120  # how long dropped-lines' fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests)
-DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the binary's _dropped-lines check reads
-PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
+DROPPED_FETCH_WAIT=120  # how long _base-update's and base_merges_only's fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests); cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
+DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which base_merges_only reads; cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
@@ -195,9 +194,9 @@ net_error() { binary_run _net-error "$1"; }
 net_read() { binary_run _net-read "$@"; }
 
 # merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
-# first: merge's reads of a PR's commits for the dropped-lines check (dropped_hold, dropped_lines,
-# merged_parent), whose callers name a failure by its last line, so one on the network after
-# 3 tries says so.
+# first: merge's read of the base's head (red_base), whose caller names a failure by its last line, so
+# one on the network after 3 tries says so. The dropped-lines command and _dropped-hold read a PR's commits
+# in Go (internal/merge's NetRead).
 merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
 
 # gh_answer <command>... — run <command> (a gh call, or merge_gh's) and print what it wrote on stdout alone
@@ -530,7 +529,7 @@ own_unknown() {
 }
 
 # protected_note [what] — protected_hold's record of its verdict for status and wait --lead
-# (protected_record), and dropped_hold's (dropped_note): on the item in review (merge_pr's f), keyed to
+# (protected_record), and dropped_hold's: on the item in review (merge_pr's f), keyed to
 # the PR (url) at the pinned head, [what] the path it changes, `unreadable: <why>` or dropped_hold's
 # `dropped base lines...`; none drops the record. With no item in review (a --lead PR) it records
 # nothing. A write that fails warns: it must not hide the hold or stop a merge.
@@ -712,7 +711,7 @@ base_moved() {
 # (internal/merge's Union, on merge_pr's local branch, the PR's branch, with the brief's trailers from
 # brief_trailers on its stdin): when every conflicted file is an append-only list file and every hunk only
 # added lines, it pushes a signed merge keeping both sides. The entry logs `merge <slug> base-resolved
-# <new>` (base_resolved) for that merge, then `merge <slug> base-merged <new> from <head>` for either
+# <new>` (the binary's _base-resolved reads it) for that merge, then `merge <slug> base-merged <new> from <head>` for either
 # head, and prints its `resolved:`, `not resolved:` and `base merged:` lines; this prints them, then sets
 # BASE_NEW to the new head, and BASE_RESOLVED when merge made it itself, for base_rounds to wait on and
 # merge. Any refusal (a conflict merge cannot resolve, which alone needs the builder's merge of the base
@@ -826,7 +825,7 @@ base_pr_now() {
 pull_first() { binary_run _pull-first; }
 
 # pull_forward <old> <new> <branch> — after GitHub, or merge's own merge (_base-update's Union) keeping both sides of a list-file
-# conflict (base_resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
+# conflict (the binary's _base-resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
 # head <new>, merge_base_update's `base-merged <new> from <old>`, this run's or an earlier one's), bring
 # the builder's worktree along, so its next push is not refused and a review agent can start on <new>;
 # merge_pr's local base names the base. A target with no story file (an epic's PR, a lead's) is left as
@@ -895,7 +894,7 @@ base_ci() {
 }
 
 # base_merged <slug> <sha> — succeed when events.tsv records <sha> as a head merge made by merging the
-# base into <slug>'s PR, or any story's PR when <slug> is empty (dropped_lines) (merge_base_update's
+# base into <slug>'s PR, or any story's PR when <slug> is empty (as the dropped-lines command reads it in Go) (merge_base_update's
 # `merge <slug> base-merged <sha> from <head>`; `base-merged <sha>` alone before it named the head):
 # merge waits for its CI and merges it itself, and its only new content is the base's, so it is no new
 # work for a review. The binary's _base-merged (cmd/swarm/red_scan.go, internal/eventreads' BaseMerged).
@@ -906,158 +905,18 @@ base_merged() { binary_run _base-merged "$1" "$2"; }
 # binary's _base-merged-from (cmd/swarm/base_reads.go, internal/eventreads' BaseMergedFrom).
 base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 
-# base_resolved <sha> — succeed when events.tsv records <sha> as a head merge made itself, keeping both
-# sides of a conflict in list files (_base-update's `merge <slug> base-resolved <sha>`, read without its
-# key=value tail). It is merge's own commit, not GitHub's, so dropped_lines scans it. The binary's
-# _base-resolved (cmd/swarm/base_reads.go, internal/eventreads' BaseResolved), which exits 2 when it
-# cannot read events.tsv.
-base_resolved() { binary_run _base-resolved "$1"; }
-
 # base_accepted_from <slug> <sha> — the reviewed head review --head took <sha> in place of, as adding
 # to it only git's own clean merges of the base (mark_review's `base-accepted <slug> <sha> from <head>`,
 # read without its key=value tail), or nothing. The binary's _base-accepted-from (cmd/swarm/base_reads.go,
 # internal/eventreads' BaseAcceptedFrom).
 base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
 
-# dropped_lines [--story <slug>] <owner/repo> <n> <head> <base> — the base lines PR <n>'s own merge commits
-# dropped, read only: it changes nothing on the board, and main logs nothing for it. --story names the
-# PR's own story: when the board is in the project's repo and gh names that repo <owner/repo>
-# (origin_repo), _dropped-lines gets that story's file there (<board>/stories/<slug>.md) as
-# `--own <path>`, and counts no line of it when <head> deletes it, as a story PR does (v0.31.2's holds
-# on #1003, #1006 and #1008, each a line a board PR added to the file). A story PR in another repo, or
-# one gh cannot name the project's repo for, counts that file as any other. It stops unless gh lists <head>
-# among the PR's commits (every page, within BASE_MOVED_WAIT, a read that fails on the network tried
-# again within it: merge_gh; GitHub lists at most 250). Then
-# pr_fetch fetches the PR's head and <base> into refs of this run's own in <owner/repo>'s clone, kept
-# through the scan so git cannot prune what it reads, and deleted on exit by swarm.sh's trap; the
-# fetched head must be <head>, else it stops naming both. The merges on <head>'s
-# first-parent chain since that base commit are scanned, except those events.tsv records as
-# GitHub's merge of the base for any story (base_merged; merge_base_update's `base-merged <sha>`, shown
-# to bring only the base's content); any other merge is scanned, web-flow's too (a conflict resolved in
-# GitHub's web editor), and so is merge's own keeping both sides of a list-file conflict (base_resolved).
-# With none left it exits 0 with no scan; else, with git at DROPPED_GIT_MIN or newer, it asks
-# merged_parent about each merge left, and runs the check on the fetched PR: `binary_run _dropped-lines`
-# (cmd/swarm/dropped.go, internal/merge's Dropped), one process start. It passes the check each second
-# parent and squash merged_parent names as `--merged <sha>:<squash>`, so a stacked build's merge of a
-# merged parent's branch is scanned against the squashes of the PRs that hold that branch. It passes
-# `--pr <url>` too: for a merge of a parent's branch that no merged PR lists, the check reads the PR's
-# Merge after line from gh and scans the merge against a stacked PR's squash that holds what it brought
-# in, or stops naming its second parent and the PRs gh lists for it. It prints
-# the check's lines and exits with its code: 0 none, 1 lines dropped (only with a `<sha7> <file>: <text>`
-# line printed), 2 cannot check. An exit 1 with no such line (the check's error or panic, one line on
-# stderr) and any other code die. Every other stop, a die or a set -e one, exits
-# 2 (swarm.sh's trap; DROPPED_FOUND marks the exit 1).
-dropped_lines() {
-  local story="" repo n head base url src shas out tip merges m p sha ver rc=0 keep=() args=() own=()
-  local limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  local usage="dropped-lines: usage: swarm.sh dropped-lines [--story <slug>] <owner/repo> <n> <40-character head SHA> <base>"
-  if [[ "${1:-}" == --story ]]; then
-    story="${2:-}"; [[ "${story}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "${usage}"
-    shift 2
-  fi
-  repo="${1:-}" n="${2:-}" head="${3:-}" base="${4:-}"
-  [[ $# -eq 4 && "${repo}" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && "${n}" =~ ^[0-9]+$ && "${head}" =~ ^[0-9a-f]{40}$ \
-     && "${base}" =~ ^[A-Za-z0-9._/-]+$ ]] || die "${usage}"
-  url="https://github.com/${repo}/pull/${n}"
-  shas="$(gh_answer merge_gh "${limit}" api --paginate "repos/${repo}/pulls/${n}/commits?per_page=100" --jq '.[].sha')" || rc=$?
-  [[ ${rc} -ne 142 ]] || die "dropped-lines: gh did not list ${url}'s commits within ${limit}s"
-  [[ ${rc} -eq 0 ]] || die "dropped-lines: gh cannot list ${url}'s commits: ${shas##*$'\n'}"
-  grep -qxF "${head}" <<< "${shas}" || die "dropped-lines: ${head} is not among ${url}'s commits as gh lists them: the PR's head moved"
-  pr_fetch dropped-lines "${repo}" "${n}" "${head}" "${base}"
-  src="${DROPPED_DIR}"; tip="${DROPPED_TIP}"
-  merges="$(git -C "${src}" rev-list --first-parent --merges --reverse "${tip}..${head}" --)" \
-    || die "dropped-lines: git cannot list the merges in ${base} (${tip:0:7})..${head:0:7}"
-  for m in ${merges}; do
-    if ! base_merged "" "${m}" || base_resolved "${m}"; then keep+=("${m}"); fi
-  done
-  [[ ${#keep[@]} -gt 0 ]] || return 0
-  ver="$(remerge_git)" \
-    || die "dropped-lines: git ${ver:-of unknown version} is below ${DROPPED_GIT_MIN}, the first with git show --remerge-diff, which the scan of ${url}'s merges reads: update git"
-  # The story's file is in the PR's repo only when that repo is the board's (origin_repo); when gh cannot
-  # say, it counts as any other file.
-  if [[ -n "${story}" && ${BOARD_IN_REPO} == 1 ]] && out="$(origin_repo)" \
-     && [[ "${out}" == "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" ]]; then
-    own=(--own "$(board_rel)stories/${story}.md")
-  fi
-  args=("${keep[@]}")
-  for m in "${keep[@]}"; do
-    p="$(merged_parent "${repo}" "${m}")" || die "dropped-lines: ${p}"
-    for sha in ${p}; do args+=(--merged "${sha}"); done   # <second parent>:<squash>, one per merged PR
-  done
-  rc=0; out="$(binary_run _dropped-lines "${src}" "${tip}" "${head}" ${own[@]+"${own[@]}"} --pr "${url}" "${args[@]}")" || rc=$?
-  case ${rc} in
-    0) [[ -z "${out}" ]] || echo "${out}" ;;
-    1) grep -Eq '^[0-9a-f]{7} .+: ' <<< "${out}" || die "dropped-lines: _dropped-lines exited 1 with no dropped line: ${out:-it printed nothing}"
-       echo "${out}"
-       # shellcheck disable=SC2034 # read by swarm.sh's EXIT trap
-       DROPPED_FOUND=1; exit 1 ;;
-    2) echo "${out}"; exit 2 ;;
-    *) die "dropped-lines: _dropped-lines exited ${rc}: ${out:-it printed nothing}" ;;
-  esac
-}
-
-# merged_parent <owner/repo> <merge> — `<second parent>:<squash>` lines when <merge> is a stacked build's
-# merge of a parent's branch whose PR has merged (dropped_lines), read in the clone and against the base
-# pr_fetch fetched (DROPPED_DIR, DROPPED_TIP): <merge> has two parents, neither on the fetched base, and gh
-# lists a merged PR that holds the second parent whose merge commit (merge_commit_sha, the parent's squash)
-# is on the fetched base. One line per such PR, as stacked PRs share commits; the _dropped-lines check
-# reads the merge against those squashes.
-# Nothing for any other merge, which the check scans or refuses as before. gh's
-# commits/<sha>/pulls is GitHub's record of the PRs whose commits hold <sha>, a merged PR's commits too,
-# so no branch name or story is guessed at. When gh fails or does not answer within BASE_MOVED_WAIT, it
-# prints why and returns 1; a read that fails on the network is tried again within it (merge_gh).
-merged_parent() {
-  local repo="$1" m="$2" src="${DROPPED_DIR}" tip="${DROPPED_TIP}" out sha rc=0 ps=()
-  local limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  read -r -a ps <<< "$(git -C "${src}" rev-list --parents -n 1 "${m}" -- 2>/dev/null)"
-  [[ ${#ps[@]} -eq 3 ]] || return 0
-  ! git -C "${src}" merge-base --is-ancestor "${ps[1]}" "${tip}" 2>/dev/null || return 0
-  ! git -C "${src}" merge-base --is-ancestor "${ps[2]}" "${tip}" 2>/dev/null || return 0
-  out="$(gh_answer merge_gh "${limit}" api "repos/${repo}/commits/${ps[2]}/pulls?per_page=100" \
-    --jq '.[] | select(.merged_at != null) | .merge_commit_sha')" || rc=$?
-  if [[ ${rc} -eq 142 ]]; then echo "gh did not list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent, within ${limit}s"; return 1; fi
-  if [[ ${rc} -ne 0 ]]; then echo "gh cannot list the PRs that hold ${ps[2]:0:7}, merge ${m:0:7}'s second parent: ${out##*$'\n'}"; return 1; fi
-  for sha in ${out}; do
-    [[ "${sha}" =~ ^[0-9a-f]{40}$ ]] || continue
-    if git -C "${src}" merge-base --is-ancestor "${sha}" "${tip}" 2>/dev/null; then echo "${ps[2]}:${sha}"; fi
-  done
-  return 0
-}
-
-# pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
-# commits (dropped_lines), through the binary's _pr-fetch entry
-# (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
-# BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
-# <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
-# full_name): a repo that moved keeps its old name as a redirect, so a PR URL under the old name is
-# origin's. It fetches refs/pull/<n>/head and <base> into refs of this run's own,
-# refs/swarm/dropped-lines/<n>-<pid>/head and /base. It writes no FETCH_HEAD and, with an empty --refmap,
-# no origin/<base>: two runs share neither, and another fetch cannot move the base read against. The
-# fetched head must be <head>, else it stops naming both. It sets DROPPED_REF, whose refs
-# dropped_refs_drop deletes, DROPPED_TIP, the fetched base commit, and DROPPED_DIR, the clone, from the
-# entry's three lines. Every stop is a die whose line starts `<who>: `; the entry has deleted the refs
-# by then, so DROPPED_REF stays empty.
-pr_fetch() {
-  local out rc=0
-  out="$(binary_run _pr-fetch "$1" "$2" "$3" "$4" "$5" "$$" "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" \
-    "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}")" || rc=$?
-  [[ ${rc} -eq 0 ]] || die "${out:-$1: _pr-fetch exited ${rc} on https://github.com/$2/pull/$3, so its head and $5 were not fetched}"
-  # shellcheck disable=SC2034 # DROPPED_TIP and DROPPED_DIR are read by pr_fetch's callers, DROPPED_REF by dropped_refs_drop
-  { IFS= read -r DROPPED_REF; IFS= read -r DROPPED_TIP; IFS= read -r DROPPED_DIR; } <<< "${out}"
-}
-
-# remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
-# git show --remerge-diff (the _dropped-lines check's read). The binary's
-# _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
-# version` when git fails. Merge's own merge of the base (internal/merge's Union) runs RemergeGit itself, against merge.UnionGitMin.
-remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
-
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
 # <reviewed> may merge <head> with no new review (merge_pr), through the binary's _base-merges-only entry
 # (cmd/swarm/merges_only.go, internal/merge's MergesOnly), with git at DROPPED_GIT_MIN or newer, the
-# fetch within DROPPED_FETCH_WAIT and its GitHub lookup within BASE_MOVED_WAIT. It fetches as dropped_lines
-# does and walks <head>'s first parents back to <reviewed>, which must be on that walk. Every commit on
+# fetch within DROPPED_FETCH_WAIT and its GitHub lookup within BASE_MOVED_WAIT. It fetches as the dropped-lines
+# command does and walks <head>'s first parents back to <reviewed>, which must be on that walk. Every commit on
 # the walk must have two parents, the second on the fetched <base>, and an empty git show
 # --remerge-diff. It prints those merges, oldest first, and succeeds. A merge whose remerge-diff is not
 # empty still carries the review when the PR's own diff is the same on both heads, as _review-carry
@@ -1068,90 +927,34 @@ base_merges_only() {
     "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
 }
 
-# dropped_refs_drop — delete the two refs pr_fetch made (DROPPED_REF's head and base, in the clone
-# DROPPED_DIR) through the binary's _refs-drop entry (internal/merge's DropRefs); a ref that is not
-# there is no error. swarm.sh's EXIT trap runs it once the run ends, and so does the subshell
-# dropped_hold runs its read in. The entry runs in a subshell of its own and
-# says nothing, so a die there (binary_run's, with no binary) cannot turn a stop into dropped-lines'
-# exit 1 from inside an EXIT trap.
-dropped_refs_drop() {
-  [[ -n "${DROPPED_REF}" ]] || return 0
-  ( binary_run _refs-drop "${DROPPED_DIR}" "${DROPPED_REF}" ) 2> /dev/null || true
-}
-
 # dropped_hold — merge's hold on a PR whose own merges of the base dropped base lines (#693), on the
-# pinned head, on the story and --board routes (merge_pr's locals repo, n, head, base, url and f). It
-# lists the PR's commits through gh first, every page within BASE_MOVED_WAIT, a read that fails on the
-# network tried again within it (merge_gh), and one that fails so every time says so: when the list holds the
-# pinned head, none has two parents and there are fewer than PR_COMMITS_MAX, the PR has no merge to
-# scan, and it passes with no fetch. A list without the head passes too when gh pr view now reads
-# another head (the PR moved: the merge, pinned with --match-head-commit, refuses it), and otherwise
+# pinned head, on the story and --board routes (merge_pr's locals repo, n, head, base, url and f). The
+# binary's _dropped-hold entry (cmd/swarm/dropped_hold.go, internal/merge's DroppedHold) decides it, each
+# of its reads within BASE_MOVED_WAIT: gh's list of the PR's commits, gh pr view's head, and the
+# dropped-lines command in-process, with the story's slug on the story route, so a line of the story's
+# own file that the PR's head deletes is no drop. It prints the outcome on three lines: pass, held,
+# unchecked or refuse; - when the item in review records nothing, else = and the record, which, empty,
+# drops it; then the hold's what (`dropped base lines: <n>, first <file>: <text>`), the unchecked hold's
+# why or the refusal of a head that moved. On the story route the record goes on the item in review
+# (protected_note); --board records nothing, since no item is in review. Either hold's merge line carries
+# hold=dropped-lines; the refusal carries none. An entry that fails, or prints no outcome merge can read,
 # holds the PR unchecked.
-# Otherwise it runs dropped_lines in a subshell of its own, which exits as swarm.sh dropped-lines does
-# and drops the refs it fetched; on the story route, for a story's file, with --story <slug>, so a line of
-# the story's own file that the PR's head deletes is no drop. An exit 1 with `<sha7> <file>: <text>` lines holds the PR, <n> counting
-# only those lines: `held: <slug> (dropped base lines: <n>, first <file>: <text>); ...`. Any other
-# failure, an exit 1 with no such line too, holds it as `dropped base lines unchecked: <why>`, except a
-# head that moved (refs/pull/<n>/head is another commit, or gh no longer lists the head), which is
-# refused for a new review. On the story route either hold is recorded on the item in review
-# (dropped_note), and a pass drops the record; --board records nothing, since no item is in review.
-# Either hold's merge line carries hold=dropped-lines; the refusal for a moved head carries none.
 dropped_hold() {
-  local out rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" tmp lines k what now why="" story=()
-  # dropped_lines' two lines for a moved head: the fetched refs/pull/<n>/head, and gh's list.
-  local moved_ref='\(refs/pull/[0-9]+/head\) is ([0-9a-f]{40}), not [0-9a-f]{40}: the PR moved'
-  local moved_list="^[0-9a-f]{40} is not among .+'s commits as gh lists them: the PR's head moved\$"
-  out="$(gh_answer merge_gh "${limit}" api --paginate --jq '.[] | "\(.sha) \(.parents | length)"' \
-    "repos/${repo}/pulls/${n}/commits?per_page=100")" || rc=$?
-  if [[ ${rc} -eq 142 ]]; then why="gh did not list ${url}'s commits within ${limit}s"
-  elif [[ ${rc} -ne 0 ]]; then why="gh cannot list ${url}'s commits: ${out##*$'\n'}"
-  elif [[ -z "${out}" ]] || grep -Evq '^[0-9a-f]{40} [0-9]+$' <<< "${out}"; then why="gh listed ${url}'s commits in a form merge cannot read"
-  elif [[ $(grep -c '' <<< "${out}") -ge ${PR_COMMITS_MAX} ]]; then
-    why="gh lists at most ${PR_COMMITS_MAX} of a PR's commits and lists that many for ${url}, so not every merge in it can be read"
-  elif ! awk -v h="${head}" '$1 == h { f = 1 } END { exit !f }' <<< "${out}"; then
-    # A list without the pinned head is another head's, or stale. When the PR moved, the merge, pinned to
-    # that head, refuses it later; when it did not, the list cannot vouch for the head.
-    now="$(within "${limit}" gh pr view "${n}" --repo "${repo}" --json headRefOid < /dev/null 2>/dev/null | json "d['headRefOid']")" || now=""
-    [[ ! "${now}" =~ ^[0-9a-f]{40}$ || "${now}" == "${head}" ]] || return 0
-    why="gh's list of ${url}'s commits does not hold its head ${head:0:7}${now:+ yet}"
-  elif ! awk '$2 > 1 { f = 1 } END { exit !f }' <<< "${out}"; then dropped_note; return 0
-  fi
-  if [[ -z "${why}" ]]; then
-    tmp="$(mktemp "${TMPDIR:-/tmp}/swarm-dropped.XXXXXX")" || merge_fail "cannot make a temp file for the scan of ${url}'s merges"
-    [[ "${f}" != "${BOARD}/stories/"* ]] || story=(--story "${MERGE_TARGET}")
-    # In the background, so set -e holds inside it, with swarm.sh dropped-lines' trap: a die exits 2.
-    ( DROPPED_FOUND=""; trap 'rc=$?; dropped_refs_drop; [[ ${rc} -eq 0 || -n "${DROPPED_FOUND}" ]] || exit 2' EXIT
-      set -e; dropped_lines ${story[@]+"${story[@]}"} "${repo}" "${n}" "${head}" "${base}" ) > "${tmp}" 2> "${tmp}.err" &
-    rc=0; wait $! || rc=$?
-    lines="$(grep -E '^[0-9a-f]{7} .+: ' "${tmp}" || true)"
-    # The why: its die line, else the last line it printed (the _dropped-lines check's reason).
-    why="$(awk 'index($0, "swarm: ") == 1 { l = substr($0, 8) } END { print l }' "${tmp}.err")"
-    [[ -n "${why}" ]] || why="$(awk 'NF { l = $0 } END { print l }' "${tmp}")"
-    rm -f "${tmp}" "${tmp}.err"
-    [[ ${rc} -ne 0 ]] || { dropped_note; return 0; }
-    if [[ ${rc} -eq 1 && -n "${lines}" ]]; then
-      k="$(grep -c '' <<< "${lines}")"; what="${lines%%$'\n'*}"; what="dropped base lines: ${k}, first ${what#* }"
-      dropped_note "${what}"
-      merge_fail "held: ${MERGE_TARGET} (${what}); the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand" hold=dropped-lines
-    fi
-    why="$(tr -d '\000-\037\177' <<< "${why#dropped-lines: }")"
-    if [[ "${why}" =~ ${moved_ref} ]]; then   # loose-match: ok moved_ref is a fixed regex
-      merge_fail "the head of ${url} on GitHub (refs/pull/${n}/head) is ${BASH_REMATCH[1]:0:7}, not ${head:0:7}, the head merge checked for dropped base lines: review the new head"
-    fi
-    if [[ "${why}" =~ ${moved_list} ]]; then   # loose-match: ok moved_list is a fixed regex
-      merge_fail "the head of ${url} moved off ${head:0:7}: gh no longer lists it among the PR's commits: review the new head"
-    fi
-    [[ -n "${why}" ]] || why="dropped-lines exited ${rc} and said nothing"
-    [[ ${rc} -ne 1 ]] || why="dropped-lines exited 1 with no dropped line: ${why}"
-  fi
-  dropped_note "dropped base lines unchecked: ${why}"
-  merge_fail "held: ${MERGE_TARGET} (dropped base lines unchecked: ${why}); the user checks the merge by hand and merges it, or runs swarm.sh merge again" hold=dropped-lines
+  local out rc=0 kind="" rec="" text="" story=()
+  [[ "${f}" != "${BOARD}/stories/"* ]] || story=("${MERGE_TARGET}")
+  out="$(binary_run _dropped-hold "${repo}" "${n}" "${head}" "${base}" "${url}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
+    ${story[@]+"${story[@]}"})" || rc=$?
+  { IFS= read -r kind; IFS= read -r rec; IFS= read -r text; } <<< "${out}" || true
+  [[ ${rc} -eq 0 && " pass held unchecked refuse " == *" ${kind} "* && ( "${rec}" == - || "${rec}" == =* ) ]] \
+    || { kind=unchecked; text="_dropped-hold exited ${rc} with no outcome merge can read"; rec="=dropped base lines unchecked: ${text}"; }
+  [[ -z "${f}" || "${rec}" == - ]] || protected_note "${rec#=}"
+  case "${kind}" in
+    pass) return 0 ;;
+    refuse) merge_fail "${text}" ;;
+    held) merge_fail "held: ${MERGE_TARGET} (${text}); the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand" hold=dropped-lines ;;
+  esac
+  merge_fail "held: ${MERGE_TARGET} (dropped base lines unchecked: ${text}); the user checks the merge by hand and merges it, or runs swarm.sh merge again" hold=dropped-lines
 }
-
-# dropped_note [what] — dropped_hold's record of its verdict, on the story route only (merge_pr's f set):
-# protected_note, with each | in <what> made ¦, since the record joins its entries with " | " and a file
-# name or a line of text may hold one; none drops the record.
-dropped_note() { local w="${1:-}"; [[ -z "${f}" ]] || protected_note "${w//|/¦}"; }
 
 # MERGE_SINCE: when this merge claimed its PR (merge_claim), in epoch seconds, or - when it could not:
 # the whole wait's limit counts from it. MERGE_CLAIM_REPO and MERGE_CLAIM_N: the PR it claimed, empty
@@ -2502,23 +2305,40 @@ main_red() {
   [[ -z "${pick}" ]] || echo "${pick}"
 }
 
+# red_required <red checks> <required names> — those of the red checks (red_names_only's line, joined by
+# "; ") that the base requires: the ones whose name is a line of ci_gate required's answer, or all of
+# them when it requires none. One whose conclusion is not in CI_CONCLUSIONS has no name to compare, so
+# it counts. Prints an empty line when none does.
+red_required() {
+  local c hard=""
+  if [[ -z "$2" ]]; then printf '%s\n' "$1"; return; fi
+  while IFS= read -r c; do
+    if [[ "${c}" =~ ^(.*)\ \((${CI_CONCLUSIONS})\)$ ]] \
+      && ! grep -qxF -- "${BASH_REMATCH[1]}" <<< "$2"; then continue; fi   # loose-match: ok CI_CONCLUSIONS is a regex on purpose
+    hard+="${hard:+; }${c}"
+  done <<< "${1//; /$'\n'}"
+  printf '%s\n' "${hard}"
+}
+
 # red_base <owner/repo> <base> — merge's freeze on a red base, for a story PR (merge_pr's locals f and
 # MERGE_TARGET: the item in review and its slug). A fix-main story's PR is the fix, and goes on: its
 # slug is fix-main-<short sha>, and events.tsv has a main-red under this repo and base (main_key) for a
 # sha that starts with it. Any other PR refuses, exit 1, with no merge or enqueue, when:
 # - a fix-main story is on the board for a red of this repo and base that no main-green has cleared
 #   (key_reds live): the line names the story (reconcile takes a fix-main story off once its PR merges);
-# - else <base>'s head reads red by ci_gate base, the rule wait --lead's heads pass reads a base by
-#   (every check run and commit status on the head, so a scheduled workflow's run counts as a push
-#   run's does): the line names the head and its red checks, URLs taken off.
-# An events.tsv that is there but cannot be read refuses, as does a head or CI that cannot be read,
-# each saying so: each gh read is made again on the network as net_read makes one, within
-# BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right before its merge or
-# enqueue, so it reads the base after every wait. A head that is pending, or has no check
-# run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
+# - else a check <base> requires is red at its head, the red _fix-main (main_red_run) writes a story for:
+#   ci_gate base lists the head's red checks (every check run and commit status on it, so a scheduled
+#   workflow's run counts as a push run's does), and ci_gate required, read only when one is red, says
+#   which of them count (red_required). The line names the head and those checks, URLs taken off. A head
+#   red only on checks <base> does not require goes on, as no story would ever turn it green.
+# An events.tsv that is there but cannot be read refuses, as does a head, its CI or a red head's
+# required checks that cannot be read, each saying so: each gh read is made again on the network as
+# net_read makes one, within BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right
+# before its merge or enqueue, so it reads the base after every wait. A head that is pending, or has no
+# check run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
 # (port-merge) carries it into Go.
 red_base() {
-  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks
+  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks req
   key="$(main_key "$1" "$2")"
   # No events.tsv is no red; one that cannot be read is not known to hold none.
   if [[ -e "${EVENTS_LOG}" ]]; then
@@ -2546,7 +2366,15 @@ red_base() {
   rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
   case ${rc} in
     0|2) return 0 ;;
-    1) checks="$(red_names_only "${out%%$'\n'*}" | ci_data)"
+    1) checks="$(red_names_only "${out%%$'\n'*}")"
+       rc=0; req="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate required "$1" "$2")" || rc=$?
+       if (( rc != 0 )); then
+         out="$(ci_data <<< "${req%%$'\n'*}")"; out="${out#error }"
+         [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_CI_WAIT} s"
+         merge_fail "cannot tell whether $2 is green at ${sha:0:7}: $(ci_data <<< "${checks}") is red there, and the checks $2 requires cannot be read: ${out:-ci_gate required exited ${rc}}; run swarm.sh merge again"
+       fi
+       checks="$(red_required "${checks}" "${req}" | ci_data)"
+       [[ -n "${checks}" ]] || return 0
        merge_fail "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
     142) out="no answer within ${BASE_CI_WAIT} s" ;;
     *) out="$(ci_data <<< "${out%%$'\n'*}")"; out="${out#error }"; out="${out:-ci_gate base exited ${rc}}" ;;

@@ -175,6 +175,19 @@ fx_tell_note_two() {
 for i in $(seq 100); do [ -e .swarm/inbox/conduct-e.later ] || break; sleep 0.2; done; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg")
   FX_CALLS+=("herdr agent prompt w:7")
 }
+# Two notes to a conductor that wrote its report, so neither prompts it: the first from epic f's
+# conductor's pane, the second from review-b1's. Each is headed with its sender's name. The later check
+# (5 s on) is still pending when the second lands, so one check runs.
+fx_tell_note_sender() {
+  tell_project idle idle; echo "done" > "${P}/.swarm/conduct-e.report.md"
+  echo "w:5 conductor" > "${P}/.swarm/state/f"; echo "w:6 review-b1" > "${P}/.swarm/state/b1"
+  printf '2026-12-17\tconduct\tconduct-f\tclaude\topus\thigh\tsf\n2026-12-17\treview\treview-b1\tclaude\topus\thigh\tsr\n' >> "${P}/.swarm/agents.tsv"
+  printf 'conduct-f w:5 idle\nreview-b1 w:6 idle\n' >> "${H}/agents"
+  FX_STEPS=one
+  FX_ENV+=(SWARM_NOTE_WAKE_SECS=5)
+  FX_CMD=(bash -c 'rc=0; HERDR_PANE_ID=w:5 bash "$1" tell conduct-e note "$2" || rc=$?; HERDR_PANE_ID=w:6 bash "$1" tell conduct-e note "$2" || rc=$?
+for i in $(seq 100); do [ -e .swarm/inbox/conduct-e.later ] || break; sleep 0.2; done; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg")
+}
 
 # tell_lead <line> <check> — a nudge queued for b1 as <line> (`<slug> <pane> <from> <born>`), and b1.later
 # as <check> leaves it. The command, from the lead's pane, is `swarm.sh _tell-queue-check b1 1.1` when
