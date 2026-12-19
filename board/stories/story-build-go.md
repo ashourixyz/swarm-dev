@@ -14,7 +14,7 @@ easy: false
 
 build_story (bin/lib/build.sh:320-424 at 5038f55a) as internal/story's Build, with nothing running it until story-port. Every step that reaches another package comes in as a plain func field of Deps, so this builds beside old-build-go and needs nothing from it. risk high: its order decides what a refused start leaves behind.
 
-**The order is the contract.** Nothing is made before step 10.
+**The order is the contract.** Nothing is made before step 10, but step 9 deletes: it clears the old build. Steps 10 and 11 can still refuse after that, and the old build is then gone with nothing started. That is what the bash does, so keep the order as it is.
 
 1. The story file exists. With strict, a fix-main- slug fix_main did not write is refused.
 2. status is ready. The lead's hold refuses, naming its why.
