@@ -760,6 +760,9 @@ internal/goalentry/** cmd/swarm/goal_entry*.go	tests/epic_goal_test.sh tests/epi
 # send_goal's _send-goal entry: story, findings_goal, step_up, restart and start_rung send the /goal through it,
 # and tests/diff_fixtures_goal.sh's fixtures run story's send through both trees.
 internal/goal/** cmd/swarm/send_goal*.go	tests/epic_goal_test.sh tests/epic_reconcile_test.sh tests/escalate_triggers_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# goal_preflight's _goal-preflight entry: story, step_up, step_up_resume and restart check the /goal through it,
+# and nopy_test.sh runs fx_goal_preflight_body with python3 and awk stubbed.
+cmd/swarm/goal_preflight*.go tests/diff_fixtures_goal_preflight.sh	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/config_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # restart's _restart-took entry and its scan: restart_test.sh drives swarm.sh restart through it, and
 # nopy_test.sh runs fx_restart_took_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.

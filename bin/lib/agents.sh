@@ -52,8 +52,6 @@ require_herdr() { [[ "${HERDR_ENV:-}" == 1 ]] || die "not running inside a herdr
 # finds the root (internal/trust/root.go), reads the file, decides and prints the die line: one process start.
 require_trusted() { binary_run _require-trusted "$1" "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" || exit 1; }
 
-# shellcheck disable=SC2034 # read in another file
-GOAL_MIN_CLAUDE=2.1.269   # the oldest with /goal, which goal = N needs (the epic's floor; the spike ran 2.1.299)
 CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 
 # require_claude [min] — stop unless the installed Claude Code is <min> (default the binary's
@@ -61,9 +59,9 @@ CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 # HERDR_PANE_ID), that session must also be in Claude Code's own list, or the readers would find no
 # agent there. From a plain shell with no session, only the version is checked. The binary's
 # _require-claude entry (cmd/swarm/startcheck.go, internal/startcheck) checks and dies. Once a check
-# passes, later calls in the same run return at once: `story` checks before its worktree (with goal
-# on, for GOAL_MIN_CLAUDE), then start_agent hands CLAUDE_CHECKED to the binary's start, which checks
-# again only when it is empty.
+# passes, later calls in the same run return at once: `story` checks before its worktree (goal_preflight's
+# _goal-preflight, with goal on for internal/goal's MinClaude), then start_agent hands CLAUDE_CHECKED to
+# the binary's start, which checks again only when it is empty.
 # shellcheck disable=SC2120 # another file's callers pass it
 require_claude() {
   [[ -z "${CLAUDE_CHECKED:-}" ]] || return 0

@@ -217,3 +217,4 @@ builder_state_body python3 awk
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
 role_body python3 awk sed
+goal_preflight_body python3 awk

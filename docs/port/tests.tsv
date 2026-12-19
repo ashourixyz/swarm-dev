@@ -74,7 +74,7 @@ tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
 tests/epic_finish_test.sh		rewrite-from-outside		port-next
-tests/epic_goal_test.sh		rewrite-from-outside		port-story
+tests/epic_goal_test.sh		rewrite-from-outside	internal/goal's TestPreflightSendMax reads the /goal length cap from SendMax, the Go constant that replaces GOAL_SEND_MAX, and holds it to 700	port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_reconcile_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/epic_wait_session_test.sh		rewrite-from-outside		helpers-panes

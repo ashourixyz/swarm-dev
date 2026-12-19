@@ -221,8 +221,11 @@ _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
-_send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
-_send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
+_send-goal	1	the goal file could not be read, the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
+_send-goal	2	not five arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
+_goal-preflight	0	the goal is off and Claude Code passed (or was checked already), or the story's goal condition, printed, fits SendMax and Claude Code is MinClaude or later	cmd/swarm/goal_preflight.go:goalPreflight	tests/epic_goal_test.sh
+_goal-preflight	1	no Done when with an item, a /goal message over SendMax, Claude Code too old or not listed, or a condition it could not print; says why on stdout for bash's die	cmd/swarm/goal_preflight.go:goalPreflight	tests/epic_goal_test.sh
+_goal-preflight	2	not four arguments; says so on stdout	cmd/swarm/goal_preflight.go:goalPreflight	none
 _sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
 _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go

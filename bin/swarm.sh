@@ -892,7 +892,7 @@ story_items() {
 }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
-# goal_condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
+# internal/goal's Condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
 # declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
 # o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
 # its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
