@@ -377,7 +377,7 @@ func (w *closeWire) between(name, status string) bool {
 	c := w.c
 	pane := w.agentPane(name)
 	s := sessions.Sessions{Store: c.store, Projects: c.frame.claudeProjects}
-	return tellCheckBetween(c, herdr.Runner{}, s, w.agents, pane, name, status)
+	return tellCheckBetween(c, herdr.Runner{}, s, w.agents, pane, name, status, false)
 }
 
 // conductEpic is conduct_epic through `_conduct-epic`: the epic a conductor is for, backlog for the

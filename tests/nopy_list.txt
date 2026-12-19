@@ -228,3 +228,4 @@ brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
 brief_trailers_body python3 awk sed perl curl grep tr
+close_idle_body python3 awk sed perl

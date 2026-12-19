@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
@@ -550,7 +551,6 @@ var frameCloseWholeReads = []struct {
 }{
 	{frameEnvCloseIdleSeconds, frame.closeIdleSeconds, 1200},
 	{frameEnvCloseCmdSeconds, frame.closeCmdSeconds, 1200},
-	{frameEnvCloseIdlePoll, frame.closeIdlePoll, 5},
 	{frameEnvStepUpPartway, frame.stepUpPartway, 4},
 	{frameEnvStepUpBusy, frame.stepUpBusy, 5},
 }
@@ -585,6 +585,26 @@ func TestFrameCloseFieldsFail(t *testing.T) {
 		if got, err := r.read(readFrame(env)); err == nil || got != 0 {
 			t.Errorf("the accessor for %s set to 2x = %d, %v; want 0 and an error", r.name, got, err)
 		}
+	}
+}
+
+// If closeIdlePoll drops a fraction, SWARM_CLOSE_IDLE_POLL=0.2 stops the waiter or makes it poll with no
+// sleep; if it takes a value bash's sleep refused, or an unset field, the waiter spins: this goes red.
+func TestFrameCloseIdlePoll(t *testing.T) {
+	for v, want := range map[string]time.Duration{"5": 5 * time.Second, "0.2": 200 * time.Millisecond, "0": 0} {
+		f := readFrame(append(frameCloseHandoff(frameEnvCloseIdlePoll), frameEnvCloseIdlePoll+"="+v))
+		if got, err := f.closeIdlePoll(); err != nil || got != want {
+			t.Errorf("closeIdlePoll() of %q = %v, %v; want %v, no error", v, got, err, want)
+		}
+	}
+	for _, v := range []string{"", "2x", "-1", "NaN", "Inf", "1e300"} {
+		f := readFrame(append(frameCloseHandoff(frameEnvCloseIdlePoll), frameEnvCloseIdlePoll+"="+v))
+		if got, err := f.closeIdlePoll(); err == nil || got != 0 {
+			t.Errorf("closeIdlePoll() of %q = %v, %v; want 0 and an error", v, got, err)
+		}
+	}
+	if got, err := readFrame(frameCloseHandoff(frameEnvCloseIdlePoll)).closeIdlePoll(); err == nil || got != 0 {
+		t.Errorf("closeIdlePoll() with it unset = %v, %v; want 0 and an error", got, err)
 	}
 }
 
