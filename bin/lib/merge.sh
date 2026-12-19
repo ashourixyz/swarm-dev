@@ -2580,6 +2580,11 @@ red_base() {
   merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
 }
 
+# queue_term <pid> — TERM ci_gate queued until it is gone. One TERM can be lost: a forked bash holds its
+# parent's trap until it has put the signals back, and a TERM that lands before then is dropped. The
+# binary ignores each TERM after the first it catches, so a repeat never cuts its stop short.
+queue_term() { while kill -TERM "$1" 2>/dev/null; do sleep 0.2; done; }
+
 # queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
 # head with --auto pinned by --match-head-commit (the queue picks the method), wait for it to merge, with
 # no MERGE_CI_SECONDS on its merge group's checks (ci_gate queued, which reads the head on every poll), and log merge
@@ -2624,10 +2629,12 @@ queue_merge() {
   # timer sleeps a second at a time, forking nothing, and ends with no TERM once this shell is gone, so a
   # merge killed meanwhile leaves no timer to signal a pid another process may have taken. It starts
   # before ci_gate, whose pid it reads from <out>.pid, so ci_gate is this shell's youngest child while
-  # it is waited on.
+  # it is waited on. It sleeps a second at least once it has the pid: its one TERM must not land while
+  # ci_gate is still a forked bash (queue_term says why).
   if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
-    perl -e 'my ($t, $f) = @ARGV; my $up = getppid; for (1 .. $t) { sleep 1; exit 0 if getppid != $up }
+    perl -e 'my ($t, $f) = @ARGV; my $up = getppid;
       until (-s $f) { exit 0 if getppid != $up; select(undef, undef, undef, 0.1) }
+      for (1 .. ($t || 1)) { sleep 1; exit 0 if getppid != $up }
       open(my $h, "<", $f) or exit 0; my $p = <$h>; kill "TERM", $1 if defined $p && $p =~ /^(\d+)/' "${MERGE_LEFT}" "${out}.pid" &
     timer=$!
   fi
@@ -2637,8 +2644,8 @@ queue_merge() {
   [[ -z "${timer}" ]] || echo "${pid}" > "${out}.pid"
   # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
   # shellcheck disable=SC2064 # the pid is fixed now
-  trap "QUEUE_SIG=TERM; kill -TERM ${pid} 2>/dev/null || true" TERM HUP INT
-  [[ -z "${QUEUE_SIG}" ]] || kill -TERM "${pid}" 2>/dev/null || true
+  trap "QUEUE_SIG=TERM; queue_term ${pid}" TERM HUP INT
+  [[ -z "${QUEUE_SIG}" ]] || queue_term "${pid}"
   # A trap cuts a wait short (128+N): wait until ci_gate is gone, then once more for its own status,
   # which the shell keeps.
   while kill -0 "${pid}" 2>/dev/null; do wait "${pid}" || true; done
