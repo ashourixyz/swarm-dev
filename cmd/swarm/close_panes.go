@@ -3,8 +3,8 @@ package main
 // This file wires internal/closepanes to the adapters and the frame, in one place: newClosePanes, the
 // closeagent.Panes one close reads and closes through, newIdleClosers and newTidyClosers, the idle
 // waiter's and tidy's closers, and the _shut-agent and _close-pane forms (runShutAgent, runClosePane).
-// It registers no entry: close-switch, tidy-switch and close-idle-switch register these beside their
-// markers, as TestTableMatchesMarkers wants each entry to have one.
+// It registers no entry: close_idle_entry.go's runs newIdleClosers, and close-switch and tidy-switch
+// register the rest beside their markers, as TestTableMatchesMarkers wants each entry to have one.
 
 import (
 	"context"

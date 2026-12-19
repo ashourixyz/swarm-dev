@@ -406,13 +406,15 @@ binary_exe() {
 # so binary_run works it out only for these, on each of their runs; every other entry runs with the name
 # unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
 # callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status _close-when-idle"
 
 # BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
-# HUP and INT swarm.sh gets on to the binary (binary_relay), as the entry catches them itself: status's
+# HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its
 # report catch (cmd/swarm/signals.go) kills its reads, removes its files and exits 128+N. Run in the
 # foreground, a signal to swarm.sh alone ends bash and leaves the binary running, its files in place.
-BINARY_RELAY_ENTRIES="status"
+# _close-when-idle catches none, and ends on one: its pid file holds swarm.sh's pid, so a kill of that pid
+# must end the waiter, as it ended the bash one, not leave it to close a pane up to 40 minutes later.
+BINARY_RELAY_ENTRIES="status _close-when-idle"
 
 # binary_run <name> [args] — bin/swarm.sh's dispatch of a ported command: run the file binary_exe
 # names (or die with its line, and any Go error after it) as `<binary> <name> [args]`, in a subshell,

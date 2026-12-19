@@ -75,9 +75,10 @@ _ci-gate	5	methods: every one of its 3 reads failed on the network; prints the r
 _ci-red-scan	0	the story's red heads stepped it up (the _ladder-step it ran exited 0 or STEP_UP_PARTWAY)	internal/redscan/redscan.go:Scan	none
 _ci-red-scan	1	nothing stepped up: too few red heads this build, the head green or refused, the builder closed or busy, or the step-up refused or busy	internal/redscan/redscan.go:Scan	none
 _ci-red-scan	2	other than three arguments	cmd/swarm/red_scan.go:redScanCI	none
-_close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
-_close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-_close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
+_close-when-idle	0	the idle-close helper finished	cmd/swarm/close_idle.go:runCloseWhenIdle	cmd/swarm/close_idle_test.go
+_close-when-idle	1	not run inside a herdr pane; says so on stderr	cmd/swarm/close_idle.go:runCloseWhenIdle	cmd/swarm/close_idle_test.go
+_close-when-idle	1	missing or bad name, pane or pid argument; prints usage	internal/idleclose/idleclose.go:Wait	cmd/swarm/close_idle_test.go
+_close-when-idle	2	a frame field the waiter or its closes need is unset, or CLOSE_IDLE_POLL is no number of seconds; says which	cmd/swarm/close_idle_entry.go:closeIdleEntry	none
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go

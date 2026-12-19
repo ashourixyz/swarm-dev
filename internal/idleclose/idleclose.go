@@ -1,8 +1,7 @@
-// Package idleclose is close_idle_wait (bin/lib/lifecycle.sh), the waiter close_when_idle starts
-// detached as `swarm.sh _close-when-idle <name> <pane> <pid>`. Once <pid> has exited it closes a
+// Package idleclose is the waiter close_when_idle (bin/lib/lifecycle.sh) starts detached as `swarm.sh _close-when-idle <name> <pane> <pid>`. Once <pid> has exited it closes a
 // retired review agent's pane, or a conductor whose Finish PR merged, when the agent's turn has ended
-// and, for a conductor, the lead has collected its report. Nothing here runs yet: cmd/swarm's
-// runCloseWhenIdle wires Wait to the adapters and the frame, and close-idle-switch registers it.
+// and, for a conductor, the lead has collected its report. cmd/swarm's runCloseWhenIdle wires Wait
+// to the adapters and the frame.
 package idleclose
 
 import (
@@ -18,7 +17,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
 
-// ErrUsage is close_idle_wait's die for a missing name or pane, or a pid that is not all digits.
+// ErrUsage is the die for a missing name or pane, or a pid that is not all digits.
 var ErrUsage = errors.New("usage: swarm.sh _close-when-idle <name> <pane> <pid>")
 
 // conductorPrefix starts a conductor's name; conductorRecord is the name start_agent records a
@@ -127,7 +126,7 @@ type idleWaiter struct {
 	idleSecs, cmdSecs string
 }
 
-// Wait is close_idle_wait <name> <pane> <pid>. While <pid> runs it reads nothing, and leaves the pane
+// Wait is `_close-when-idle <name> <pane> <pid>`. While <pid> runs it reads nothing, and leaves the pane
 // open with a line once CmdSecs have passed. Then every Poll it reads the pane's record, the agent's
 // state (its session's first; herdr's only where the session says herdr or gone) and prints `read
 // <state>`. An idle, between or done agent, or one herdr no longer has, is closed: a review pane by

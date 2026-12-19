@@ -307,6 +307,21 @@ func TestCloseConductorReadsThePanesOnce(t *testing.T) {
 	}
 }
 
+// A busy conductor whose turn has ended is between turns for a close, but never with a background task
+// live, however old, as the close would kill it. If close's read lets an old task through as a tell's
+// does, this goes red.
+func TestCloseBetweenKeepsAnOldTask(t *testing.T) {
+	for log, want := range map[string]bool{closeIdleEnded: true, closeIdleOldTask: false} {
+		f := closeTestSetup(t)
+		closeTestWrite(t, f.proj+"/.swarm/state/x", "w1:p1 conduct-x\n")
+		closeTestWrite(t, f.proj+"/.swarm/agents.tsv", "2026-11-01T00:00:00Z\tconduct\tconduct-x\tclaude\tm\tx\tsid-1\n")
+		closeTestWrite(t, f.proj+"/claude/p/sid-1.jsonl", log)
+		if got := (&closeWire{c: f.c}).between("conduct-x", "idle"); got != want {
+			t.Errorf("between on the log %q = %v, want %v", log, got, want)
+		}
+	}
+}
+
 // A pane close that was refused (a long name's cut on another agent's pane) dies naming the name as
 // given, and nothing is counted or cleared. A cut two recorded names share dies before any pane is read.
 func TestCloseRefusedCutNameDies(t *testing.T) {
