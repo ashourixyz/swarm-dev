@@ -112,9 +112,18 @@ git -C "${P}" remote add origin "${ROOT}/origin.git"
 "${GIT[@]}" -C "${P}" commit -q --allow-empty -m init && git -C "${P}" push -q origin HEAD:refs/heads/main
 # item <slug> <front-matter line>... — a fresh story: its file, and no state file.
 item() { { echo ---; printf '%s\n' "${@:2}"; echo ---; echo; echo "# $1"; } > "${P}/docs/stories/$1.md"; rm -f "${P}/.swarm/board-state/stories/$1"; }
-# fmv <slug> <key> — <key> as swarm.sh reads it: board.sh's own get_fm.
-# shellcheck source=/dev/null
-fmv() { (export BOARD="${P}/docs" PROJECT_DIR="${P}"; . "${SWARM%/*}/lib/board.sh"; get_fm "${BOARD}/stories/$1.md" "$2"); }
+# fmv <slug> <key> — <key> as close leaves it, read from outside: the last `<key>:` line of the story's
+# state file (.swarm/board-state/stories/<slug>), else the `<key>:` line of the story file's front
+# matter (between its first two --- lines). Nothing for a file that is not there.
+fmv() {
+  local s="${P}/.swarm/board-state/stories/$1" f="${P}/docs/stories/$1.md"
+  [[ -f "${s}" ]] || s=/dev/null; [[ -f "${f}" ]] || f=/dev/null
+  awk -v k="$2" 'function val(l) { l = substr(l, length(k) + 2); sub(/^ +/, "", l); return l }
+    FILENAME == ARGV[1] { if (index($0, k ":") == 1) { v = val($0); h = 1 }; next }
+    h || (/^---$/ && ++n == 2) { exit }
+    n == 1 && index($0, k ":") == 1 { v = val($0); exit }
+    END { if (v != "") print v }' "${s}" "${f}"
+}
 # put <slug> <key: value>... — lines in the story's state file, as swarm.sh writes them.
 put() { mkdir -p "${P}/.swarm/board-state/stories"; printf '%s\n' "${@:2}" >> "${P}/.swarm/board-state/stories/$1"; }
 started() { # <slug> [pane] — its worktree on story/<slug>, pushed with a .gitignore, and an untracked file it covers; with a pane, its builder open there
