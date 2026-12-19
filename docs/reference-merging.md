@@ -348,14 +348,17 @@ When GitHub refuses the merge for a required review (gh's output says `REVIEW_RE
 **A red base.** A story PR does not merge while its base is red, unless it is the fix.
 Right before the merge or the enqueue, under merge's lock, `merge` reads the base's head and that head's CI with `ci_gate base`, the rule `wait --lead`'s heads pass reads a base by.
 It reads them after every wait, for the lock or for CI on a head the base was merged into (below), so a base that went red meanwhile stops the merge.
-Every check run and commit status on the head counts.
+Only the checks the base requires count, as its rulesets and classic branch protection list them, since `swarm.sh _fix-main` writes a fix-main story only for a red one of those ([reference-lead.md § The lead](reference-lead.md#the-lead)).
+A head red only on checks the base does not require merges as before, since no fix-main story would turn it green.
+When the base requires no checks, every check run and commit status on the head counts.
 A scheduled workflow's run counts as a push run does, since GitHub puts its checks on the commit it ran on.
-A red head refuses with `<base> is red at <sha7>: <red checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
+A red head refuses with `<base> is red at <sha7>: <red required checks>; nothing but a fix-main story's PR merges into <base> until CI there is green; run swarm.sh merge again then`.
 An open fix-main story refuses too, whatever the head reads: one on the board for a red of the same repo and base that no `main-green` has cleared.
 Its line is `fix-main-<sha7> is open, as <base> of <owner/repo> went red: nothing but a fix-main story's PR merges into <base> until that fix lands and CI there is green; run swarm.sh merge again then`.
 A head that is pending, or has no check run or status yet, merges as before.
 A read that fails refuses with `cannot tell whether <base> is green at <sha7>: <why>; run swarm.sh merge again`.
 When the head's commit itself cannot be read, the line is `cannot tell whether <base> is green: its head cannot be read: <why>; run swarm.sh merge again`.
+When the head is red and the checks the base requires cannot be read, the `<why>` names the red checks and that read's error.
 A read that fails on the network is tried again first, as the PR's head is.
 An `events.tsv` that is there but cannot be read refuses with `cannot tell whether a fix-main story is open for <base>: <path> cannot be read; run swarm.sh merge again once it can`.
 A fix-main story's own PR merges over the red, since it is the fix: its slug is `fix-main-<sha7>`, and `events.tsv` has a `main-red` for the same repo and base at a commit that starts with `<sha7>`.
@@ -582,7 +585,7 @@ refuse.
 **Merging the base in.** For a PR whose base moved, `merge` sends `PUT
 repos/<owner>/<repo>/pulls/<n>/update-branch` with `expected_head_sha` set to the head it read, so
 GitHub refuses if the branch moved since. GitHub merges in the background, so `merge` then reads the
-PR's head up to 20 times, 3 seconds apart (`MERGE_UPDATE_READS`, `MERGE_READ_WAIT`), until it moves.
+PR's head up to 20 times, 3 seconds apart (`MERGE_READ_WAIT`), until it moves.
 It accepts the new head only when GitHub made it, its first parent is the old head, its second is a
 commit on the base (the base's head, or a commit behind it: `compare <parent>...<base's head>` says
 `ahead` or `identical`), and every file it changes is that commit's own version of a file the PR
@@ -1118,7 +1121,7 @@ With no conductor running, none is written. Its herdr calls stop after `SWARM_NO
 seconds, as a merge note's do. A herdr that cannot list its agents, or gives a list that does not
 parse, or a note that fails, is a warning and never fails the review.
 
-The plugin also ships a merge guard, a PreToolUse hook on Bash (`hooks/hooks.json`, running
+The plugin also ships a merge guard, a PreToolUse hook on Bash and Monitor, the tools that run a shell command (`hooks/hooks.json`, running
 `hooks/merge-guard.sh`), for every Claude session it is installed in, yours included. Inside a swarm
 project (a `.claude/swarm/` folder at or above the session's folder, or above its main checkout when
 the session is in a git worktree) it refuses a call that does one of four things: runs gh's merge
@@ -1181,6 +1184,7 @@ The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red
 check, a conflict or a deadline. A single `gh pr checks` passes.
+It reads past `env`, `timeout`, `nohup`, `time` or `exec` before `gh`, with their usual options, so `timeout 600 gh pr checks --watch` is refused too.
 It refuses an agent's `make test` with no `TESTS=`, or an empty one, where make runs in a checkout that has `scripts/select-tests.sh`.
 That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `timeout`, `env` or `nohup` with their usual options (`env -u <var>`, `timeout -k 10 600`), and it follows `env -C <dir>`.
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
@@ -1193,7 +1197,7 @@ For a story built in another repo, whose worktree is in no swarm project, this i
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
-A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
+A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.

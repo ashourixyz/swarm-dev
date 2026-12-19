@@ -1,0 +1,11 @@
+exit 0
+--- out
+closed pane story-c
+--- err
+--- calls
+lists
+close_tabs story-c w:p7 all=
+pane_close w:p7
+pane_closed w:p7 story-c other-name
+--- tree
+state

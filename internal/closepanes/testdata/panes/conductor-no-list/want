@@ -1,0 +1,12 @@
+exit 5
+--- out
+--- err
+swarm: close: herdr gave no agent list and no tab record names conduct-gone's pane, so it could not be found and is still open
+--- calls
+lists
+close_tabs gone - all=
+close_tabs conduct-gone - all=
+--- tree
+state
+state/other
+  w:p1 story-a

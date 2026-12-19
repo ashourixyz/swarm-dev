@@ -58,6 +58,10 @@ _base-union	0	pushed merge's own signed merge of the base into the PR's head, ea
 _base-union	1	a stop, why on stdout, nothing pushed (but a push past its wait, which it says) and the refs deleted: no branch, git below merge.UnionGitMin, a fork's PR or a gh read that does not say, a fetch stop, origin's branch gone or moved, UnionTree's or UnionCommit's refusal	internal/merge/union.go:Union	internal/merge/union_test.go tests/merge_base_moved_test.sh
 _base-union	1	not seven arguments, a <pr> that is not digits, a <fetch wait> that is an @<epoch> deadline, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/base_union.go:baseUnionEntry	cmd/swarm/base_union_test.go
 _base-union	143	a TERM (129 a HUP, 130 an INT) stopped a read, the commit or the push: git's or gh's group is killed and the refs deleted	cmd/swarm/refs.go:refsStopped	none
+_base-update	0	GitHub merged the base in, or merge resolved a list-file conflict with its own signed merge: printed BaseUpdate's lines, then the new head, with ` resolved` after it for merge's own, for BASE_NEW and BASE_RESOLVED	cmd/swarm/base_update.go:baseUpdateEntry	cmd/swarm/base_update_test.go internal/merge/baseupdate_test.go
+_base-update	1	a refusal, printed on its last line for merge_fail: a request that fails or runs past the wait, a conflict merge cannot resolve, a head that never moves, or one NewHeadCheck refuses	internal/merge/baseupdate.go:BaseUpdate	cmd/swarm/base_update_test.go internal/merge/baseupdate_test.go
+_base-update	1	not eleven or twelve arguments, a <pr> or <count> that is not digits, a <compare wait> that is no whole number, a <read wait> that is no seconds, or a <fetch wait> that is an @<epoch> deadline; says so on stderr	cmd/swarm/base_update.go:baseUpdateEntry	cmd/swarm/base_update_test.go
+_base-update	143	a TERM (129 a HUP, 130 an INT) stopped a read, the request, the union's commit or its push: git's or gh's group is killed and the union's refs deleted	cmd/swarm/refs.go:refsStopped	none
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
@@ -79,18 +83,29 @@ _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
+_dropped-hold	0	printed the hold's outcome on three lines: pass, held, unchecked or refuse; the record line; then the hold's what, its why or the refusal	internal/merge/droppedhold.go:DroppedHold	cmd/swarm/dropped_hold_test.go tests/merge_rules_gates_test.sh
+_dropped-hold	1	not six or seven arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a <head> that is no full SHA or a <wait> that is no whole number; says so on stderr	cmd/swarm/dropped_hold.go:droppedHoldEntry	cmd/swarm/dropped_hold_test.go
+_dropped-hold	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	none
+_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	bin/lib/lifecycle.sh:escalate_story	tests/close_arms_test.sh
+_escalate-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the branch: a failed read, one cut at its bound or the report's deadline, or one never started for want of time	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	2	the fetch failed and origin answered that it has no such branch	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/refs_test.go
 _findings-goal	0	the builder's /goal was sent and its session log shows it set	bin/lib/build.sh:findings_goal	tests/tell_arms_test.sh
-_findings-goal	1	the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	bin/lib/build.sh:send_goal	none
+_findings-goal	1	the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/send_goal.go:sendGoal	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
+_fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
+_fm-gone	1	the board state file is there but cannot be read; says so	bin/lib/board.sh:fm_gone	none
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
 _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
+_held-story	0	the story is held for the lead with held_for: <cause>, logged held and said so	bin/lib/lifecycle.sh:held_story	tests/close_arms_test.sh
+_held-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_impossible-story	0	the story is held for the lead and said so	bin/lib/lifecycle.sh:impossible_story	tests/close_arms_test.sh
+_impossible-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
@@ -206,6 +221,8 @@ _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/le
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
 _review-on-head	1	the head has no review	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
+_review-pass	0	the story's findings file is a pass on the head, or on the head a base merge was made from	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
+_review-pass	1	no pass on the head	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
 _review-red-scan	0	the scan stepped the story up (Scan's step-up ran)	internal/redscan/review.go:Review	none
 _review-red-scan	1	this red head does not count toward the ladder, or nothing stepped up	internal/redscan/review.go:Review	none
 _review-red-scan	2	other than two to four arguments	cmd/swarm/red_scan.go:redScanReview	none
@@ -213,9 +230,14 @@ _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_
 _review-restart-try	1	events.tsv is a file it cannot read; says why	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	2	not two arguments, or a <starts per review> that is no whole number; says so	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-round	0	printed the story's review round	bin/lib/build.sh:review_round	tests/tell_arms_test.sh
+_review-state	0	the item is in review, or blocked with its open parents printed	bin/lib/board.sh:review_state	tests/close_arms_test.sh
+_review-state	1	its depends_on could not be read, or its state could not be written; says so, the item unchanged	bin/lib/board.sh:review_state	none
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
+_send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
+_send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
+_send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
 _sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
 _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
@@ -301,10 +323,11 @@ dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	none
 dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	none
 drop	0	the escalated story was taken off the board in a board PR	bin/swarm.sh:main	tests/board_pr_kinds_test.sh
 drop	1	missing or bad slug or reason, no such story, or story not escalated	bin/lib/board.sh:drop_story	none
-dropped-lines	0	no line of the base was dropped, or the head was checked clean	bin/swarm.sh:main	tests/dropped_lines_test.sh
-dropped-lines	1	a merge dropped a line of the base; prints each line	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
-dropped-lines	2	bad argument, git too old, or the PR head moved; says why	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
-dropped-lines	2	any stop that is no dropped line, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
+dropped-lines	0	no line of the base was dropped, or the head was checked clean	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	1	a merge dropped a line of the base; prints each line	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	bad argument, git too old, or the PR head moved; says why	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	a SWARM_BASE_MOVED_WAIT that is no whole number, or a TERM, HUP or INT, which kills its reads' groups and deletes the refs	cmd/swarm/dropped_cmd.go:droppedCmdEntry	cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	any stop before the binary runs, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
 features	0	prints that features moved into flow's features section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	tests/fail_lines_test.sh
 findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	internal/findings/findings.go:Run	fx_findings_bad,internal/findings/findings_test.go

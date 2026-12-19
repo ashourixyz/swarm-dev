@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# merge_guard_test.sh — hooks/merge-guard.sh, the plugin's PreToolUse hook on Bash: inside a swarm
+# merge_guard_test.sh — hooks/merge-guard.sh, the plugin's PreToolUse hook on Bash and Monitor: inside a swarm
 # project it exits 2 on the raw merges it knows (gh pr merge, gh api, graphql, through a shell, eval,
 # an interpreter, a pipe or a file, spelled through quotes or not) and on swarm.sh merge joined to
 # another command, and lets a lone swarm.sh merge and plain mentions through; outside one it allows
@@ -11,7 +11,7 @@
 # or killall that sends a stop signal. A block writes
 # one incident line to the project's .swarm/events.tsv, with slug= and role= for an agent's call and
 # version= plugin.json's, each left out when it cannot be read, and hooks.json runs the script on Bash
-# calls.
+# and Monitor calls.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -45,12 +45,12 @@ check() { # <name> <test...>
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
 }
 
-# payload <cwd> <command> — the hook's JSON input for a Bash call of <command> from <cwd>.
+# payload <cwd> <command> — the hook's JSON input for a call of <command> from <cwd>, by TOOL (Bash when unset).
 payload() {
-  python3 -c 'import json, sys; print(json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
-    "cwd": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))' "$1" "$2"
+  python3 -c 'import json, sys; print(json.dumps({"hook_event_name": "PreToolUse", "tool_name": sys.argv[3],
+    "cwd": sys.argv[1], "tool_input": {"command": sys.argv[2]}}))' "$1" "$2" "${TOOL:-Bash}"
 }
-# call <cwd> <command> [hook command] — the hook's exit code on a Bash call of <command> from <cwd>.
+# call <cwd> <command> [hook command] — the hook's exit code on a call of <command> from <cwd>, by TOOL.
 call() {
   local json rc=0 run="${3:-}"
   [[ -n "${run}" ]] || run="bash '${HOOK}'"
@@ -225,9 +225,14 @@ check "a git call whose description says merge fails open" test "$(feed "${ROOT}
 mkdir -p "${ROOT}/oddgit" && printf '#!/bin/sh\ncase " $* " in *" status "*) printf "\\377\\n"; exit 0 ;; esac\nexec "%s" "$@"\n' "$(command -v git)" > "${ROOT}/oddgit/git" && chmod +x "${ROOT}/oddgit/git"
 check "an error in the lose-work rules fails open, even in a call that says merge" test "$(PATH="${ROOT}/oddgit:${PATH}" call "${W}" "git checkout -- f # before the merge")" == 0
 
-hook_cmd="$(python3 -c 'import json, sys
+# hook_for <tool> — the command hooks.json's PreToolUse runs for <tool>, its matcher read as names
+# parted by |: nothing when none names the tool. Claude Code before 2.1.314 ran no Bash hook on Monitor.
+hook_for() {
+  python3 -c 'import json, sys
 h = json.load(open(sys.argv[1]))["hooks"]["PreToolUse"]
-print("\n".join(e["hooks"][0]["command"] for e in h if e["matcher"] == "Bash"))' "${REPO}/hooks/hooks.json")"
+print("\n".join(e["hooks"][0]["command"] for e in h if sys.argv[2] in e["matcher"].split("|")))' "${REPO}/hooks/hooks.json" "$1"
+}
+hook_cmd="$(hook_for Bash)"
 # shellcheck disable=SC2016 # the literal hooks.json holds
 check "hooks.json runs the guard under CLAUDE_PLUGIN_ROOT on Bash" test "${hook_cmd}" == '"${CLAUDE_PLUGIN_ROOT}/hooks/merge-guard.sh"'
 check "hooks.json's command blocks a raw gh pr merge" test "$(call "${P}" "gh pr merge 7" "${hook_cmd}")" == 2
@@ -433,6 +438,27 @@ for c in "gh pr checks 271 --watch" "until gh pr checks 271; do sleep 30; done" 
   check "  ... and logs guard-blocked: gh pr checks loop" test "$(lines)/$(last "${LOG}" outcome)" == "$((was + 1))/guard-blocked: gh pr checks loop"
   check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
 done
+# Each tool that runs a shell command gets the rule, through the hook hooks.json names for it.
+watch="gh pr checks ${U} --watch --interval 30"
+# by_tool <tool> <agent|lead> — the exit code of <tool>'s ${watch} through its hook, then its stderr.
+# With no hook for the tool, the call runs: 0.
+by_tool() {
+  local cmd rc=0 out=""
+  cmd="$(hook_for "$1")"
+  [[ "$2" == agent ]] && local -x SWARM_AGENT=b1
+  [[ -z "${cmd}" ]] || out="$(cd "${W}" && TOOL="$1" payload "${W}" "${watch}" | CLAUDE_PLUGIN_ROOT="${REPO}" bash -c "${cmd}" 2>&1)" || rc=$?
+  echo "${rc} ${out}"
+}
+for tool in Bash Monitor; do
+  check "an agent's gh pr checks --watch through ${tool} blocks as a gh pr checks loop" \
+    grep -q '^2 merge-guard: blocked (gh pr checks loop)' <<< "$(by_tool "${tool}" agent)"
+  check "the lead's gh pr checks --watch through ${tool} passes" test "$(by_tool "${tool}" lead)" == "0 "
+done
+for c in "timeout 1200 gh pr checks 271 --watch" "env -u GITHUB_TOKEN gh pr checks 271 --watch" "nohup gh pr checks 271 --watch" "until timeout 60 gh pr checks 271; do sleep 30; done"; do
+  check "an agent's ${c} blocks" as agent "${W}" 2 "${c}"
+  check "the lead's ${c} passes" as lead "${W}" 0 "${c}"
+done
+check "an agent's timeout 60 gh pr checks 271 passes" as agent "${W}" 0 "timeout 60 gh pr checks 271"
 check "an agent's gh pr checks 271 passes" as agent "${W}" 0 "gh pr checks 271"
 check "the lead's gh pr checks 271 passes" as lead "${W}" 0 "gh pr checks 271"
 check "an agent's until gh pr checks inside a for loop blocks" as agent "${W}" 2 "for i in 1 2; do until gh pr checks 271; do sleep 30; done; done"
