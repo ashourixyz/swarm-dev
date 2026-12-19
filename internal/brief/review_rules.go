@@ -20,7 +20,7 @@ const (
 )
 
 func init() {
-	registryAdd(reviewRulesFindingName, Rule{Text: func(in Input, _ []string) (string, string) {
+	registryAdd(reviewRulesFindingName, Rule{Frame: true, Text: func(in Input, _ []string) (string, string) {
 		return reviewRulesFinding(in), ""
 	}})
 	registryAdd(reviewRulesDroppedCmdName, Rule{Args: reviewRulesDroppedArgs, Arity: reviewRulesDroppedCmdArity,
@@ -29,6 +29,17 @@ func init() {
 		Text: func(in Input, a []string) (string, string) {
 			return reviewRulesDroppedRule(in, a[0], a[1], a[2], a[3]), ""
 		}})
+}
+
+// WithFrame is r with capRound and findingsLog set as CapRound and FindingsLog on the Input its Text
+// gets: _rule (cmd/swarm/rule.go) runs it for a Frame rule with the frame's CAP_ROUND and findings log.
+func (r Rule) WithFrame(capRound int, findingsLog string) Rule {
+	text := r.Text
+	r.Text = func(in Input, args []string) (string, string) {
+		in.CapRound, in.FindingsLog = capRound, findingsLog
+		return text(in, args)
+	}
+	return r
 }
 
 // reviewRulesSwarm is the brief's swarm.sh call with the project named in front, each path quoted as
