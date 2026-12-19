@@ -886,11 +886,9 @@ stop_codex() {
 }
 
 # story_items <story file> <heading> — the items under a story's bold **<heading>** line: any text on
-# that line, then the non-blank lines under it, up to the next bold line or markdown heading.
-story_items() {
-  awk -v h="$2" 'index($0, "**" h) == 1 { on = 1; sub(/^\*\*[^*]*\*\*[[:space:]]*/, ""); if ($0 != "") print; next }
-    on && /^(\*\*|#+[[:space:]])/ { exit } on && /[^[:space:]]/' "$1"
-}
+# that line, then the non-blank lines under it, up to the next bold line or markdown heading. The
+# binary's _story-items entry (cmd/swarm/story_readers.go, internal/brief's Items) prints them.
+story_items() { binary_run _story-items "$1" "$2"; }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
 # goal_condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
