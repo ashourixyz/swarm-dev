@@ -42,6 +42,7 @@ var statusAllowed = []statusPlace{
 	{"internal/stalls", "type herdrList", "stalls' idle: and review-idle: lines: herdr's idle or done says a story's conductor, or its review agent, has ended its turn; a review agent's session log decides how long ago"},
 	{"internal/agentnames", "const FieldStatus", "agent_field's and list_field's port: the field a bash caller names, agent_status among them, as bin/lib/agents.sh's agent_status read it; each bash caller decides"},
 	{"internal/stall", "type waitEndsList", "wait --stall's end: herdr's done or idle picks whose session log to read; bgtasks.Stopped decides, as turn_stopped's does"},
+	{"internal/closepanes", "HerdrStatus", "close's lists (close_lists): herdr's status for an agent no Claude session answers for (codex, none recorded, or gone), which live_agents keeps a tab for unless it is idle or done; the session decides wherever it answers"},
 }
 
 // The one place that may call panes.AgentState with a nil session: tidyPanes closes empty panes and
@@ -410,6 +411,7 @@ func TestAgentStatusFixtures(t *testing.T) {
 	}
 	wantAllowed := []string{
 		"internal/agentnames/agentnames.go:5: " + m + "/internal/agentnames const FieldStatus reads agent_status",
+		"internal/closepanes/tabs.go:6: " + m + "/internal/closepanes HerdrStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:5: " + m + "/internal/herdrwait agentStatus reads agent_status",
 		"internal/herdrwait/herdrwait.go:12: " + m + "/internal/herdrwait paneEvent reads agent_status",
 		"internal/leadqueue/bottleneck.go:5: " + m + "/internal/leadqueue const herdrKeyStatus reads agent_status",
