@@ -1,0 +1,1 @@
+writes nothing: it reads an item's field from the board, or from git's copy of an item a commit deleted (fm_gone)
