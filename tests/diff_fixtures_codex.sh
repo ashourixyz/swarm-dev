@@ -66,3 +66,11 @@ fx_codex_declines_no_pr() {
   codex_project -
   codex_rows "2026-10-01|k|${CODEX_PR}|a decline|declined|codex|nit|1|x"
 }
+# The fallback reviewer's brief with a project brief (.claude/swarm/brief.md, no final newline), which
+# project_rules puts after swarm-dev's own rules: diff_fixtures_start_callers.sh's fx_start_fallback,
+# whose brief file .swarm/briefs/fallback/s.md the files stream compares. Codex's own prompt carries no
+# project_rules, so only the fallback's reaches it.
+fx_codex_fallback_project_brief() {
+  fx_start_fallback
+  printf 'Never run the deploy script.\nSign every commit.' > "${P}/.claude/swarm/brief.md"
+}
