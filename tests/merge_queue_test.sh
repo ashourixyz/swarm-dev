@@ -155,11 +155,12 @@ merge SWARM_MERGE_CI_SECONDS=0.3 SWARM_MERGE_POLL=0.3 "${URL}"
 check "a timeout whose dequeue fails: names it, and says to do it by hand" \
   bash -c "grep -qF 'dequeuePullRequest failed (gh api graphql' '${ROOT}/out' && grep -qF 'take it out of the merge queue and turn auto-merge off by hand' '${ROOT}/out'"
 # term_merge <text> — merge in the background, TERM it once gh.log holds <text> (then mark it sent,
-# ${FX}/termed), and wait for it.
+# ${FX}/termed), and wait for it. A TERM that is lost ends at the whole wait's limit, 60 s here, as a
+# failed check: no shorter limit ends a wait on a running merge group.
 term_merge() {
   local mpid
   (cd "${P}" && exec env -u HERDR_ENV -u HERDR_PANE_ID -u SWARM_PROJECT -u SWARM_AGENT PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=1 \
-    SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_CI_SECONDS=60 bash "${SWARM}" merge "${URL}" > "${ROOT}/out" 2>&1) &
+    SWARM_MERGE_READ_WAIT=0 SWARM_MERGE_WAIT_LIMIT=60 bash "${SWARM}" merge "${URL}" > "${ROOT}/out" 2>&1) &
   mpid=$!
   for _ in $(seq 100); do grep -qF -- "$1" "${ROOT}/gh.log" && break; sleep 0.1; done
   kill -TERM "${mpid}"; : > "${FX}/termed"; rc=0; wait "${mpid}" || rc=$?
