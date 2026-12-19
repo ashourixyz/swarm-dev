@@ -12,6 +12,8 @@ import (
 // Input is what a rule reads: the store, the plugin's root (the frame's home) and the project's
 // (PROJECT_DIR), and Setting, a setting's value by key (bash's CFG_<key>), as the frame gives them.
 type Input struct {
+	CapRound      int    // the review round from which the round cap holds findings back (bash's CAP_ROUND)
+	FindingsLog   string // the findings log's path
 	Store         iface.Store
 	Home, Project string
 	Setting       func(key string) string
@@ -19,10 +21,13 @@ type Input struct {
 
 // Rule is one name in _rule's table. Args names its arguments for a usage line, and Arity is how many
 // it takes. Text gives what it prints on stdout and what it says on stderr, empty for nothing.
+// Frame is true for a rule that reads Input's CapRound and FindingsLog, which _rule sets from the frame
+// for it alone, so a run of any other rule never needs them.
 type Rule struct {
 	Args  string
 	Arity int
 	Text  func(in Input, args []string) (out, warn string)
+	Frame bool
 }
 
 // registryRules is _rule's table, by name. registryAdd fills it.

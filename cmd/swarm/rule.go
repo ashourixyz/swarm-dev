@@ -28,6 +28,15 @@ func ruleEntry(c *call) int {
 	if !ok {
 		return c.die(exitUsage, "_rule has no rule '"+c.args[0]+"' (rules: "+names+")")
 	}
+	// A Frame rule (finding_rule, internal/brief/review_rules.go) reads the round cap and the findings log
+	// from the frame; a frame with no whole CAP_ROUND dies here, before it prints.
+	if r.Frame {
+		capRound, err := c.frame.capRound()
+		if err != nil {
+			return c.die(exitUsage, "_rule: "+err.Error())
+		}
+		r = r.WithFrame(capRound, c.frame.findingsLog)
+	}
 	args := c.args[1:]
 	if len(args) != r.Arity {
 		return c.die(exitUsage, "usage: _rule "+c.args[0]+" "+r.Args+" (takes "+strconv.Itoa(r.Arity)+", was given "+strconv.Itoa(len(args))+")")
