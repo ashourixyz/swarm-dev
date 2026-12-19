@@ -1,6 +1,6 @@
 ---
 kind: code
-status: later
+status: ready
 fix: true
 depends_on: []
 touches: [internal/merge/dropped_owncut.go, internal/merge/dropped_test.go:own delete cases]
