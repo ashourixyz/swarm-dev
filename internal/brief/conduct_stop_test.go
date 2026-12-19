@@ -15,7 +15,7 @@ type conductStopCase struct {
 
 // conductStopCases are bash's stop_rule, fix_running, base_stop and review_rule runs, recorded at
 // 158a6edc by sourcing the functions from bin/lib/build.sh, with CFG_merge set to the merge argument
-// and SWARM_HOME to /plug, stdout written to the case's file. stop_rule takes one branch for an epic or
+// and the plugin root to /plug, stdout written to the case's file. stop_rule takes one branch for an epic or
 // the backlog and one for merge = agent or not, so each pair has its case.
 var conductStopCases = []conductStopCase{
 	{name: conductStopRuleName, args: []string{"e", "human"}, file: "stop-e-human.txt"},
