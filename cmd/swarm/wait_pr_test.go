@@ -223,7 +223,7 @@ func TestWaitPrCacheThroughOverlay(t *testing.T) {
 		var out, errs bytes.Buffer
 		c := &call{stdout: &out, stderr: &errs, store: store.Files{}, frame: frame{project: fx.proj}, ctx: context.Background()}
 		tmp := t.TempDir()
-		got := waitPrNew(c, a, tmp).checksRead(context.Background(), 30, waitpr.LoopChecksArgs{Head: waitPrTestHead, Share: share})
+		got := waitPrNew(c, a, tmp, os.Getenv).checksRead(context.Background(), 30, waitpr.LoopChecksArgs{Head: waitPrTestHead, Share: share})
 		note, _ := os.ReadFile(filepath.Join(tmp, waitPrAge))
 		return got, string(note)
 	}

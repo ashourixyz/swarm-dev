@@ -86,33 +86,33 @@ if [[ "${1:-}" == --one ]]; then
   # the cwd (a test runs test.sh from its TMPDIR): swarm.sh refuses to act on it.
   if forbid="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then SWARM_FORBID_PROJECT="$(dirname "${forbid}")"; export SWARM_FORBID_PROJECT; fi
   log="${run}/logs/$(printf '%s' "${f}" | tr '/' '_')"
-  trap '[[ -z "${wd}" ]] || kill "${wd}" 2>/dev/null; [[ -z "${pid}" ]] || stop_group "${pid}" 2; rm -rf "${tmp:-}" "${run}/jobs/$$"; exit 1' TERM INT HUP
+  trap '[[ -z "${wd}" ]] || kill -KILL -- "-${wd}" 2>/dev/null; [[ -z "${pid}" ]] || stop_group "${pid}" 2; rm -rf "${tmp:-}" "${run}/jobs/$$"; exit 1' TERM INT HUP
   : > "${run}/jobs/$$"   # first, so the cleanup can find this job before its test starts
   echo "run  ${f}"
   # Inside the run dir, so it goes with it even if this job is KILLed.
   tmp="$(mktemp -d "${run}/tmp.XXXXXX")" || exit 1
   case "${f}" in /*) abs="${f}" ;; *) abs="${PWD}/${f}" ;; esac   # the file, from the TMPDIR it runs in
   pane="${tmp}/pane"; mkdir -p "${pane}/.claude/swarm" && : > "${pane}/.claude/swarm/config"   # the pane's SWARM_PROJECT
-  set -m   # the job below leads a process group of its own
+  set -m   # the job below, and the watchdog after it, each lead a process group of their own
   (cd "${tmp}" && TMPDIR="${tmp}" SWARM_PROJECT="${pane}" exec bash "${abs}") < /dev/null > "${log}" 2>&1 &
   pid=$!
-  set +m
-  echo "${pid}" > "${run}/jobs/$$"
   # The watchdog sleeps the limit; it signals and writes the marker only if this job (a KILLed job
-  # would leave a PGID that may be reused) and the group are still there then.
+  # would leave a PGID that may be reused) and the group are still there then. It is ended with a
+  # KILL to its group, which takes its sleep too: a TERM sent to it just after the fork, before its
+  # bash had reset the TERM trap it inherited from this job, was lost, and this job then waited the
+  # whole limit for it, its file long passed (tests/test_runs_log_test.sh hung so).
   (
-    sp=""
-    trap '[[ -z "${sp}" ]] || kill "${sp}" 2>/dev/null; exit 0' TERM
-    sleep "${limit}" & sp=$!
-    wait "${sp}"; sp=""
+    sleep "${limit}"
     kill -0 "$$" 2>/dev/null && kill -0 -- "-${pid}" 2>/dev/null || exit 0
     : > "${log}.timeout"
     stop_group "${pid}" 2
   ) > /dev/null 2>&1 &
   wd=$!
+  set +m
+  echo "${pid}" > "${run}/jobs/$$"
   wait "${pid}" || rc=$?
   elapsed=$((SECONDS - t0))
-  kill "${wd}" 2>/dev/null; wait "${wd}" 2>/dev/null; wd=""   # reaped, so no later kill can hit a recycled PID
+  { kill -KILL -- "-${wd}"; wait "${wd}"; } 2>/dev/null; wd=""   # reaped, so no later kill can hit a recycled PID
   stop_group "${pid}" 2
   # What the test left in the pane's project: anything but the config it started with.
   reached="$(cd "${pane}" && find . -mindepth 1 ! -path ./.claude ! -path ./.claude/swarm ! -path ./.claude/swarm/config 2>/dev/null | LC_ALL=C sort)"
