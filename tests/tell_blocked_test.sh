@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # tell_blocked_test.sh — `tell <slug> nudge <file>` to an agent listed as waiting or blocked reads its
-# pane once (pane_clear) and sends the tell only when the pane shows an empty input box with nothing
-# over it; otherwise it refuses as before, says what the pane shows or that it could not be read, and
-# sends no keys. When herdr then refuses the tell as blocked (agent_blocked, before any key), tell
-# reads the pane again (tell_unblock) and, with it clear, reports a Claude agent idle to herdr
-# (herdr_idle: its session and resume command), says so, logs a stale-blocked incident and sends once
-# more. Three ways an agent is listed so:
+# pane once (internal/tells' PaneClear) and sends the tell only when the pane shows an empty input box
+# with nothing over it; otherwise it refuses as before, says what the pane shows or that it could not be
+# read, and sends no keys. When herdr then refuses the tell as blocked (agent_blocked, before any key),
+# tell reads the pane again (internal/telldeliver's Unblock) and, with it clear, reports a Claude agent
+# idle to herdr (HerdrIdle: its session and resume command), says so, logs a stale-blocked incident and
+# sends once more. Three ways an agent is listed so:
 #   waiting: Claude Code lists its session waiting (on a dialog), and herdr reads it blocked, as the
 #     plugin's hook reported. A clear pane is reported idle, then told, also when the box is drawn as
 #     Claude Code draws it (the prompt, then a no-break space). A permission prompt, text typed in the
@@ -18,7 +18,7 @@
 #     herdr's own read of the screen, so a clear pane gets no report: while herdr still reads it blocked
 #     when it sends, herdr refuses the tell and no key goes, and the refusal says why no report was sent;
 #     once herdr no longer reads it blocked, it is told. A permission prompt is refused. So is an agent
-#     whose name a codex agent took after a Claude one: herdr_idle reads its newest agents.tsv line;
+#     whose name a codex agent took after a Claude one: HerdrIdle reads its newest agents.tsv line;
 #   herdr only: Claude Code lists the session idle while herdr still reads it blocked (#540's builder,
 #     2026-10-26). herdr refuses the tell; a clear pane is then reported idle and told. A permission
 #     prompt gets no report, and the tell fails on herdr's refusal (agent_blocked), saying the pane is
@@ -233,23 +233,10 @@ check "a queued tell: one queued: line, no state=" "1|-|queued: b1 (busy); deliv
 rm -f "${p}/.swarm/tells/b1.nudge"
 for ((i = 0; i < 100; i++)); do [[ -e "${p}/.swarm/tells/b1.later" ]] || break; sleep 0.2; done
 
-# main's channel, in a copy of the plugin: an arm's EV_FIELDS and an event_fields call both reach the
-# logged line, the arm's first; an event_fields call inside a nested $(...) (tell_state, here made to
-# keep a field and read gone) keeps nothing.
-COPY="${ROOT}/plugin"; mkdir -p "${COPY}"
-cp -R "${HERE}/../bin" "${HERE}/../.claude-plugin" "${COPY}/"; copy_lists "${HERE}/.." "${COPY}"
-perl -pi -e 's/^(\s+tell\) )EV_TARGET=/${1}EV_FIELDS="arm=set"; EV_TARGET=/' "${COPY}/bin/swarm.sh"
-grep -q 'tell) EV_FIELDS="arm=set"; EV_TARGET=' "${COPY}/bin/swarm.sh" || { echo "the copy's tell arm was not found" >&2; exit 1; }
-echo 'tell_state() { event_fields nested=yes; echo gone; }' >> "${COPY}/bin/lib/agents.sh"
-setup idle idle idle empty-box.txt
-out="$(tell "${COPY}/bin/swarm.sh")"
-check "an arm's EV_FIELDS, then event_fields', on the logged line; none from a nested \$(...)" "arm=set state=gone" \
-  "$(no_version < "${p}/.swarm/events.tsv" | awk -F'\t' '$2 == "tell:nudge" { i = index($5, " ~~ "); print i ? substr($5, i + 4) : "-" }')"
-
 # main makes event_fields' file with mktemp in TMPDIR, as it makes its die file, and removes both.
 mkdir -p "${ROOT}/ftmp"
-setup idle idle idle empty-box.txt
-out="$(TMPDIR="${ROOT}/ftmp" tell "${COPY}/bin/swarm.sh")"
+setup idle idle idle empty-box.txt; echo '[]' > "${ROOT}/claude.json"
+out="$(TMPDIR="${ROOT}/ftmp" tell)"
 check "a refused tell leaves no temp file in TMPDIR, its state= still logged" "|1|gone" "$(ls "${ROOT}/ftmp")|$(logged | cut -d'|' -f1-2)"
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

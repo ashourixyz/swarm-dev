@@ -958,14 +958,15 @@ close_agent() {
 
 # STEP_UP_TRIGGERS: why a build is handed up the ladder: round STEP_UP_FINDINGS of review findings, CI red
 # twice, a stalled builder, or a builder that stopped with no PR. step_trigger says each in prose.
-# STEP_UP_FINDINGS: the findings tell since a build started that steps it up (tell_agent; the
-# step_up_findings setting); STEP_UP_RED_HEADS: the red heads on its PR that do (ci_red_step). The
+# STEP_UP_FINDINGS: the findings tell since a build started that steps it up (the binary's tell,
+# internal/tellrounds' Gates; the step_up_findings setting); STEP_UP_RED_HEADS: the red heads on its PR that do (ci_red_step). The
 # trigger names carry them.
 # shellcheck disable=SC2154 # assigned in another file
 STEP_UP_FINDINGS="${CFG_step_up_findings}"
 STEP_UP_RED_HEADS=2
 # TOP_RUNG_FINDINGS: the findings tell since a build reached the ladder's top rung (or started on or above it)
-# that holds the story for the lead instead (tell_agent, top_rung_story; the top_rung_rounds setting):
+# that holds the story for the lead instead (the binary's tell through _top-rung-hold, top_rung_story; the
+# top_rung_rounds setting):
 # past the top, only the lead.
 # shellcheck disable=SC2034,SC2154 # read in another file; CFG_top_rung_rounds is assigned in another file
 TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
@@ -993,7 +994,7 @@ HANDOVER_DIFF_LINES=400
 # it, run as step_role picks. Refused, with nothing closed, with escalate_ladder empty, at or above its
 # top rung, and for a story that is not ready, not an agent's kind, or has no worktree; refused too,
 # with no rung started, when the old builder's pane could not be closed. [findings] is a file the brief pastes
-# too (tell_agent's). A stalled step-up keeps bg= test= sign= on its marker for its escalate line: as
+# too (a findings tell's, which the binary's tell runs it through _ladder-step). A stalled step-up keeps bg= test= sign= on its marker for its escalate line: as
 # wait_agent's agent_stalled read them, passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
 # else read fresh with stall_reads before the builder is closed, so a 1 can show.
 step_up() {
@@ -1275,7 +1276,7 @@ STEP_UP_NOTE_WAIT=120
 # step_up_note <slug> <why> — step_up_failed's note to <slug>'s conductor (conduct-<epic>, or the
 # backlog's with no epic), so one whose builder a review agent's tell stepped up hears of it: the
 # story, <why> and the resume. Sent as `swarm.sh tell <conductor> note`, so it is logged as tell:note
-# and note_wake prompts one whose turn has ended, all within STEP_UP_NOTE_WAIT seconds. Nothing is sent
+# and its wake (internal/notes' Wake) prompts one whose turn has ended, all within STEP_UP_NOTE_WAIT seconds. Nothing is sent
 # with no conductor of this project listed, or one that wrote its report (nobody reads its inbox). A
 # note that fails or runs out of time, or a list that cannot be read, is warned of.
 step_up_note() {
@@ -1821,7 +1822,8 @@ top_rung_since() {
     END { print t }' "${EVENTS_LOG}" 2>/dev/null || true
 }
 
-# top_rung_hold <slug> <findings> <round> — tell_agent's hold of a build on or above the ladder's top
+# top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
+# _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
 # rung (top_rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
 # step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
 # whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
@@ -3403,10 +3405,8 @@ restack_nudge() { ( binary_run _stack-text restack "$@" ); }
 # merged: each story on the board, ready, blocked or in review, whose depends_on names <parent> and whose
 # open PR says `Merge after` one of those URLs (stacked_pr) is restacked once per merge. With its builder
 # open, the parent's story/<parent> goes in the child's .swarm/stack/<child> when it has one (`_stack-allow
-# add`, which the guard reads; a failed write says so), and the builder is told restack_nudge's text as a nudge (tell_agent, in a background subshell under
-# set -e, so a refusal or a failed step fails only that tell; the caller runs this one under set -e too, as
-# a function called in a condition would run the tell with set -e off). Only a tell that went or was
-# queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
+# add`, which the guard reads; a failed write says so), and the builder is told restack_nudge's text as a nudge (tell_agent: the binary's _tell, in a background
+# subshell, so a refusal fails only that tell). Only a tell that went or was queued counts. With no builder open, a base that cannot be read (base_for), or a tell that failed or
 # was replaced, the child gets a `lead` line in RESTACK_DIR, which wait --lead prints as restack:. Each
 # one prints what it did, and a PR it could not read says so: the child's Stacked line in swarm.sh
 # status still names what to do. Those stories' story_deps are read in one start of the binary; when
@@ -3452,12 +3452,11 @@ restack_children() {
       # A child with no record, a build from before the guard, is left with none.
       ( binary_run _stack-allow add "${child}" "story/${parent}" ) > /dev/null 2>&1 \
         || echo "restack: could not record story/${parent} in .swarm/stack/${child}, so the guard refuses ${child}'s builder a merge of it"
-      # In the background, as reconcile runs green_mains: set -e then holds inside the tell, which a
-      # tell run in an if's condition would lose, so a failed step stops it rather than going on.
+      # In the background, as reconcile runs green_mains, its output kept for the line it ends on.
       ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
       rc=0; wait $! || rc=$?
       out="$(awk 'NF { l = $0 } END { print l }' "${told}" 2>/dev/null)" || out=""; rm -f "${told}"
-      # tell_agent also ends 0 on `replaced: ...; not sent`, a tell that never went: only told and queued count.
+      # The tell also ends 0 on `replaced: ...; not sent`, a tell that never went: only told and queued count.
       if (( rc == 0 )) && [[ "${out}" == "told "* || "${out}" == "queued: "* ]]; then
         how=told; echo "restacked: ${child} ${url} (parent ${parent} merged): ${out}"
       else
@@ -4012,11 +4011,12 @@ lead_agents() {
 
 # NO_AGENT_STARTS: the commands whose ok line starts an agent on a story, and whose failed line is a start
 # that failed. NO_AGENT_ASKS: the commands that, while one runs for a slug, may start or answer its agent
-# (a tell pending). Each answers with its own events.tsv line, written when it exits. The binary reads
-# NO_AGENT_STARTS from its frame, and no_agent_lines hands it NO_AGENT_ASKS.
+# (a tell pending). Each answers with its own events.tsv line, written when it exits, but _note-wake: a
+# note's later wake, which a tell starts detached and main does not log, so resend_busy still sees it
+# pending. The binary reads NO_AGENT_STARTS from its frame, and no_agent_lines hands it NO_AGENT_ASKS.
 # shellcheck disable=SC2034 # binary_run hands it to the binary as SWARMDEV_NO_AGENT_STARTS
 NO_AGENT_STARTS="story escalate agent step-up _step-up restart review-agent"
-NO_AGENT_ASKS="tell story review-agent step-up _step-up restart agent"
+NO_AGENT_ASKS="tell story review-agent step-up _step-up restart agent _note-wake"
 
 # no_agent_name <var> <name> — set <var> to agent_name <name>, with no subshell for a name that is
 # already one: the poll names every ready story twice.
@@ -4443,8 +4443,8 @@ usage_warned() {
 # open_story_prs, queue_dropped_read, lead_bases), start a fix-main story's writer for each red base
 # head none covers (main_red_fix), run resend_pass off that list, add the .unsent markers' lines
 # (unsent_lines) after it, then prompt_lines', which share resend_pass's reads and budget, then, after
-# handing on the queued tells whose check stopped (tell_queue_strays), the `tell undelivered:` or
-# `tell goal failed:` line of each queued tell no check delivered (tell_undelivered), and usage_line's, drop every line
+# handing on the queued tells whose check stopped, the `tell undelivered:` or `tell goal failed:` line
+# of each queued tell no check delivered (both the binary's _tell-strays), and usage_line's, drop every line
 # whose word (lead_line_slug) is a story that merged (lead_merged), which keeps its file until reconcile,
 # drop a no-agent:, no-review: or `idle: ... is ready with no build` line it would print whose agent a
 # second read of herdr's list shows (line_holds), and save the rest of the queue as LEAD_SEEN. Print
@@ -4493,8 +4493,9 @@ lead_wake() {
   now="${now}${now:+${u:+$'\n'}}${u}"
   [[ -z "${LEAD_READS}" ]] || rm -rf "${LEAD_READS}"
   LEAD_READS=""
-  tell_queue_strays 2>/dev/null || true   # a queued tell whose check stopped goes to the lead, never sits unseen
-  u=""; ! compgen -G "${TELL_QUEUE}/*.undelivered" >/dev/null || u="$(cat "${TELL_QUEUE}"/*.undelivered 2>/dev/null)" || true
+  # A queued tell whose check stopped goes to the lead, never sits unseen: the binary's _tell-strays hands
+  # each on, then prints each queued tell's undelivered line. With no queue, no process starts.
+  u=""; [[ ! -d "${PROJECT_DIR}/.swarm/tells" ]] || u="$(binary_run _tell-strays 2>/dev/null)" || true
   now="${now}${now:+${u:+$'\n'}}${u}"
   # Off (the key empty), no subshell and no read of the session logs.
   u=""; [[ -z "${CFG_usage_warn_percent}" ]] || u="$(usage_line)"
@@ -6003,7 +6004,7 @@ upgrade_env() {
 }
 
 # upgrade_paused <conductor> — the file that says upgrade asked <conductor> for a handover and has not
-# yet told it to carry on. While it is under an hour old it holds back tell's wake prompt (note_wake),
+# yet told it to carry on. While it is under an hour old it holds back tell's wake prompt (internal/notes' Now),
 # so a note does not send the paused conductor back to its waits; upgrade_ask keeps it fresh.
 upgrade_paused() { echo "$(conductor_inbox "$1").upgrade"; }
 

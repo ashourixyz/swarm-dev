@@ -1043,7 +1043,7 @@ The `tell_refusals` section counts how often a tell was refused, by where it wen
 read. It reads the `tell` and `tell:<kind>` lines in events.tsv whose local day is in the window. A
 refusal is a line whose outcome is not `ok` and is not a `queued:` or `replaced:` line. A `tell` or
 `tell:findings` line whose outcome holds `herdr sent it the brief` is no refusal either: the
-findings count as delivered, as `findings_told` counts them. It prints TSV `pane state tells
+findings count as delivered, as the tell's round count does (internal/tellrounds' `FindingsTold`). It prints TSV `pane state tells
 refused`. `pane` is `agent` when the agent name of the line's target has a line in agents.tsv (on
 any day), and `other` when it has none. The target is the slug as it was typed, and its agent name
 is the one `agent_name` gives it: lowercased and cut to 32 characters, among other changes. `state` is the line's `state=` field (§ Logs and outcomes). It
