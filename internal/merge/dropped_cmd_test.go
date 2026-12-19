@@ -294,21 +294,21 @@ func TestDroppedCmdOldGit(t *testing.T) {
 }
 
 // --own <board rel>stories/<slug>.md goes to the check only with a story named, the board in the repo
-// and OriginRepo naming the PR's repo in any case: the head deletes docs/stories/s.md and its merge of
-// main, which added a line to it, keeps the deletion, so the line is no drop only then.
+// and OriginRepo naming the PR's repo in any case: the head's merge of main, which added a line to
+// docs/stories/s.md, deletes that file, so the line is no drop only then. No commit of the PR's own deletes
+// it, since the check clears a line in a file one did.
 func TestDroppedCmdOwn(t *testing.T) {
 	r := droppedCmdFresh(t)
 	r.w.on("main")
 	r.w.commit("s", "docs/stories/s.md", "status: ready\nx\n")
 	r.w.git("checkout", "-q", "-b", "own", "main")
-	r.w.git("rm", "-q", "docs/stories/s.md")
-	r.w.git("commit", "-q", "-m", "the story is done")
+	r.w.commit("the story's work", "work", "w\n")
 	r.w.on("main")
 	r.w.commit("fix", "docs/stories/s.md", "status: ready\nfix: true\nx\n")
 	r.push("main")
 	r.w.on("own")
 	r.w.start("main")
-	r.w.git("rm", "-q", "docs/stories/s.md")
+	r.w.git("rm", "-q", "-f", "docs/stories/s.md")
 	ownm := r.w.finish()
 	r.pull(ownm, "")
 	dropped := droppedSeven(ownm) + " docs/stories/s.md: fix: true\nexit 1"
