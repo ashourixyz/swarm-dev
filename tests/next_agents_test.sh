@@ -289,8 +289,11 @@ rm -rf "${dir}"
 # `tell <slug> <kind> <file>` sends an idle builder the file and exits 0, leaving no temp file behind.
 # A Claude builder's state is its session's (agents.tsv's newest line for s1, then the claude stub's
 # fixture), never herdr's: it queues the tell for one busy (tell_queue_test.sh follows it to delivery),
-# and refuses one waiting (naming on what), gone or unknown instead of typing into it. The stub's `agent list` reports s1 as $TELL_STATUS in pane $TELL_PANE; `agent
-# prompt` appends what it was sent to ${dir}/sent as one record ending in a `--` line, and reports
+# and refuses one waiting (naming on what), gone or unknown instead of typing into it. The stub's
+# `agent list` reports s1 as ${dir}/status says now, in pane $TELL_PANE. The status is a file since the
+# check a queued tell leaves can outlive its case: a status in its environment would stay that case's,
+# and the check would send a later case's tell by it. While ${dir}/hold exists, a check's `agent list`
+# makes ${dir}/held and waits for hold to go. `agent prompt` appends what it was sent to ${dir}/sent as one record ending in a `--` line, and reports
 # the agent working. With $TELL_GOAL set (a goal test), a prompt that is not a /goal makes sess-s1
 # busy, as its turn starts, or $TELL_AFTER: idle (herdr said working, the session has not started)
 # or waiting (on a permission prompt); a /goal's record also holds `state: <sess-s1's status>`
@@ -302,7 +305,11 @@ dir="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 cat > "${dir}/bin/herdr" <<EOF
 #!/bin/sh
 case "\$1 \$2" in
-  "agent list") echo "{\"result\":{\"agents\":[{\"name\":\"s1\",\"agent_status\":\"\${TELL_STATUS}\",\"pane_id\":\"\${TELL_PANE:-w:1}\"},{\"name\":\"conduct-e\",\"agent_status\":\"working\",\"pane_id\":\"w:2\"}]}}" ;;
+  "agent list")
+    if [ -f "${dir}/hold" ] && ps -o command= -p "\$PPID" | grep _tell-queue-check > /dev/null; then
+      : > "${dir}/held"; while [ -f "${dir}/hold" ]; do sleep 0.1; done
+    fi
+    echo "{\"result\":{\"agents\":[{\"name\":\"s1\",\"agent_status\":\"\$(cat "${dir}/status")\",\"pane_id\":\"\${TELL_PANE:-w:1}\"},{\"name\":\"conduct-e\",\"agent_status\":\"working\",\"pane_id\":\"w:2\"}]}}" ;;
   "agent prompt") st=\$(sed -n 's/.*"sess-s1","status":"\([a-z]*\)".*/\1/p' "${dir}/claude.json")
     case "\$4" in
       "/goal "*) printf '%s\nstate: %s\n--\n' "\$4" "\$st" >> "${dir}/sent"
@@ -331,8 +338,8 @@ tsession() { # <status> [waitingFor] — sess-s1's entry; `none` lists no entry 
 }
 # tellout <herdr status> <tell args...> — run tell; print its output, then "exit N".
 tellout() {
-  local st="$1"; shift; rm -f "${dir}/sent"
-  (cd "${dir}" && HERDR_ENV=1 TMPDIR="${dir}/tmp" TELL_STATUS="${st}" TELL_GOAL="${TELL_GOAL:-}" TELL_AFTER="${TELL_AFTER:-}" CLAUDE_STUB_AGENTS="${CLAUDE_STUB_AGENTS:-${dir}/claude.json}" \
+  printf '%s' "$1" > "${dir}/status"; shift; rm -f "${dir}/sent"
+  (cd "${dir}" && HERDR_ENV=1 TMPDIR="${dir}/tmp" TELL_GOAL="${TELL_GOAL:-}" TELL_AFTER="${TELL_AFTER:-}" CLAUDE_STUB_AGENTS="${CLAUDE_STUB_AGENTS:-${dir}/claude.json}" \
     CLAUDE_PROJECTS_DIR="${dir}/projects" SWARM_PROMPT_TIMEOUT_MS="${PTO:-2000}" SWARM_NOTE_WAKE_SECS=1 PATH="${dir}/bin:${PATH}" bash "${SWARM}" tell s1 "$@" 2>&1; echo "exit $?")
 }
 refused() { # <name> <want in the message> <herdr status> <tell args...>
@@ -367,12 +374,9 @@ for k in nudge resume; do told "tell takes the kind ${k}" idle "${k}" findings.m
 # and finds it set in sess-s1's log after the tell began; a nudge or resume tell, or goal off, sends one record.
 # The events log holds one ok tell:findings line, and when the goal step fails, its failure after it.
 records() { grep -c '^--$' "${dir}/sent" 2>/dev/null || true; }
-# reply — reply_sentence's text, or a line no goal holds when it is not found (an empty want matches any goal).
-reply() {
-  local f; f="$(awk '/^reply_sentence\(\)/,/^}$/' "${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)"
-  [[ -n "${f}" ]] || { echo "no reply_sentence() in bin/swarm.sh or bin/lib/*.sh"; return; }
-  (eval "${f}"; reply_sentence)
-}
+# REPLY — the reply a story's brief and goal ask a builder for, as a literal: the /goal a findings tell
+# sends must hold it word for word.
+REPLY="When CI is green, reply with the PR URL, what changed in three lines, and the codex findings and the mutation, then stay open: the conductor may send review findings to fix on the same PR."
 goalcase() { # <name> <0: told with a goal, 1: refused naming s1> <want in the /goal or the refusal> <tell args...>
   # A refusal leaves $NREC records (2: the /goal was sent) and says the findings must not be sent again.
   # The line that counts the round ends in round=1 verdict=findings: main's ok line, or for a goal step
@@ -399,7 +403,7 @@ onerecord() { # <name> <tell args...> — the tell sends one record, no goal
     echo "FAIL ${name}: sent '$(cat "${dir}/sent" 2>/dev/null)'"; fails=$((fails + 1)); fi
 }
 mkdir -p "${dir}/.claude/swarm"; echo "goal = 4" > "${dir}/.claude/swarm/config"
-TELL_GOAL=new goalcase "goal on: a findings tell sends the findings, then mid-turn a /goal with the story reply, and finds it set" 0 "$(reply)" findings findings.md
+TELL_GOAL=new goalcase "goal on: a findings tell sends the findings, then mid-turn a /goal with the story reply, and finds it set" 0 "${REPLY}" findings findings.md
 TELL_GOAL=old goalcase "goal on: only a set entry older than the tell fails the tell, naming s1" 1 "the findings were delivered, but its session log shows no goal set" findings findings.md
 TELL_GOAL=pane goalcase "goal on: a goal on the pane with no new entry fails the tell, naming s1" 1 "the findings were delivered, but its session log shows no goal set" findings findings.md
 # The /goal goes only into a turn that has started, never into a dialog: nothing is typed otherwise.
@@ -438,6 +442,26 @@ queued "tell queues for one herdr reports as working" working findings findings.
 refused "tell refuses one herdr reports as blocked on a prompt" "waiting on a prompt" blocked findings findings.md
 # herdr giving no status (agent_field reads it as unknown): refused as unknown, never as another project's.
 refused "tell refuses its own agent with no session and no herdr status as unknown" "herdr gives no state for it (unknown)" "" findings findings.md
+# A check an earlier tell left, held in its look until after such a refusal, reads the state herdr gives
+# then: it sends nothing, and the tell it waits with stays queued. Its look is over once it stamps .later
+# again with the tell still queued: while it sends one, the tell is .sending or .claimed. The check the
+# cases above left ends first, so this tell starts its own.
+q="${dir}/.swarm/tells/s1"
+for ((i = 0; i < 300; i++)); do [[ -e "${q}.later" ]] || break; sleep 0.2; done
+tsv claude sess-s1; tsession busy; : > "${dir}/hold"
+first="$(tellout idle findings findings.md)"
+for ((i = 0; i < 300; i++)); do [[ ! -f "${dir}/held" ]] || break; sleep 0.2; done
+tsv codex -; out="$(tellout "" findings findings.md)"
+stamp="$(cut -d' ' -f1 "${q}.later" 2>/dev/null || true)"; look=held; rm -f "${dir}/hold"
+for ((i = 0; i < 300; i++)); do
+  [[ ! -f "${dir}/sent" ]] || break
+  now="$(cut -d' ' -f1 "${q}.later" 2>/dev/null || true)"
+  if [[ -f "${q}.findings" && -n "${now}" && "${now}" != "${stamp}" ]]; then look=over; break; fi
+  sleep 0.2; done
+if [[ -f "${dir}/held" && "${first}" == "queued: s1 (busy)"* && "${out}" == *"(unknown)"*"exit 1" && ! -f "${dir}/sent" && ${look} == over ]]; then
+  echo "ok   a check held until after tell's refusal sends nothing, and its tell stays queued"; else
+  echo "FAIL a check held until after tell's refusal sends nothing, and its tell stays queued: got '${first}' then '${out}', look ${look}, sent: $(cat "${dir}/sent" 2>/dev/null)"; fails=$((fails + 1)); fi
+rm -f "${q}.findings"   # so the check ends at its next look
 # `tell conduct-e note <file>` appends the file to the conductor's inbox while its session is busy,
 # sends no prompt, and logs tell:note; a second note appends after the first. A note to a builder,
 # or to a conductor this project never started, is refused and writes no inbox.
