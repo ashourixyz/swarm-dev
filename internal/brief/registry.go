@@ -9,7 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// Input is what a rule reads: the store, the plugin's root (bash's SWARM_HOME) and the project's
+// Input is what a rule reads: the store, the plugin's root (bash's home) and the project's
 // (PROJECT_DIR), and Setting, a setting's value by key (bash's CFG_<key>), as the frame gives them.
 type Input struct {
 	Store         iface.Store
