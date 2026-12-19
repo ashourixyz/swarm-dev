@@ -1,0 +1,1 @@
+logs its own base-resolved and base-merged lines (merge_base_update), as merge does: it asks GitHub to merge the PR's base into its branch, or on a list-file conflict fetches two refs into the PR's clone, which it deletes, and pushes merge's own signed merge of the base to the PR's branch on origin

@@ -1,0 +1,875 @@
+{
+ "bash": "3.2.57(1)-release",
+ "cases": [
+  {
+   "name": "the last line dropped removes the file",
+   "call": [
+    "record_drop",
+    "t1",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "a drop keeps other panes, a three-word line and a line with no newline",
+   "call": [
+    "record_drop",
+    "t1",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "w1:p1 a\nw1:p2 b\nw1:p1 x y\nw1:p1\ta\nw1:p3"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p2 b\nw1:p1 x y\nw1:p3\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a drop that leaves a blank line keeps the file",
+   "call": [
+    "record_drop",
+    "t1",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "\nw1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a drop of a pane the record lacks keeps it as it is",
+   "call": [
+    "record_drop",
+    "t1",
+    "w1:p9"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "record_has finds a one-word line",
+   "call": [
+    "record_has",
+    "t1",
+    "w1:p2"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n w1:p2\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n w1:p2\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "record_has skips a three-word line",
+   "call": [
+    "record_has",
+    "t1",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "w1:p1 a b\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a b\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "record_has takes no prefix",
+   "call": [
+    "record_has",
+    "t1",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "w1:p10 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p10 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "record_has on a missing record",
+   "call": [
+    "record_has",
+    "t9",
+    "w1:p1"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 2,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a kept pane its record has stays as it is",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p1",
+    "a",
+    "build-a"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n",
+    "t2": "w1:p1 b\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n",
+    "t2": "w1:p1 b\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a kept pane moved from another record",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    "build-c"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n",
+    "t2": "w1:p2 b\nw1:p3 c\n",
+    "t2.tmp": "w1:p3 c\n",
+    ".t3": "w1:p3 c\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    ".t3": "w1:p3 c\n",
+    "t1": "w1:p1 a\nw1:p3 c\n",
+    "t2": "w1:p2 b\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a kept pane moved from two records, the emptied one removed",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    ""
+   ],
+   "files": {
+    "t1": "w1:p1 a\n",
+    "t2": "w1:p3 c\n",
+    "t3": "w1:p3 c\nw1:p4 d\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\nw1:p3 c\n",
+    "t3": "w1:p4 d\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a kept pane put in a record not yet there",
+   "call": [
+    "record_kept",
+    "t9",
+    "w1:p3",
+    "c",
+    ""
+   ],
+   "files": {
+    "t2": "w1:p3 c\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t9": "w1:p3 c\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a pane in no record whose agent has no agents.tsv line is not recorded",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    "user-c"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": "2026-12-01\tx\tbuild-c\tw1:p3\ts\tm\te\n",
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a pane in no record whose agent has an agents.tsv line is recorded",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    "build-c"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": "2026-12-01\tx\tbuild-c\tw1:p3\ts\tm\te\n",
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\nw1:p3 c\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a pane in no record with no agent is not recorded",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    ""
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": "2026-12-01\tx\t\tw1:p3\n",
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "a pane in no record with no agents.tsv is not recorded",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    "build-c"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "an agents.tsv match is its third field, whole",
+   "call": [
+    "record_kept",
+    "t1",
+    "w1:p3",
+    "c",
+    "build"
+   ],
+   "files": {
+    "t1": "w1:p1 a\n"
+   },
+   "agents": "build\tbuild\tbuild-c\n",
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "t1": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce for ce",
+   "call": [
+    "label_record",
+    "ce",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce-2 for ce",
+   "call": [
+    "label_record",
+    "ce-2",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce-12 for ce",
+   "call": [
+    "label_record",
+    "ce-12",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce-foo for ce",
+   "call": [
+    "label_record",
+    "ce-foo",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce- for ce",
+   "call": [
+    "label_record",
+    "ce-",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record ce-2x for ce",
+   "call": [
+    "label_record",
+    "ce-2x",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record c for ce",
+   "call": [
+    "label_record",
+    "c",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record cex for ce",
+   "call": [
+    "label_record",
+    "cex",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record backlog-x for backlog",
+   "call": [
+    "label_record",
+    "backlog-x",
+    "backlog"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "label_record backlog-3 for backlog",
+   "call": [
+    "label_record",
+    "backlog-3",
+    "backlog"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "has_records true for a numbered overflow only",
+   "call": [
+    "has_records",
+    "ce"
+   ],
+   "files": {
+    "ce-2": "w1:p1 a\n",
+    "cex": "w1:p2 b\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "ce-2": "w1:p1 a\n",
+    "cex": "w1:p2 b\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "has_records false for a longer label",
+   "call": [
+    "has_records",
+    "ce"
+   ],
+   "files": {
+    "ce-foo": "w1:p1 a\n",
+    "cee": "w1:p2 b\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "ce-foo": "w1:p1 a\n",
+    "cee": "w1:p2 b\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "has_records true for its own record",
+   "call": [
+    "has_records",
+    "ce"
+   ],
+   "files": {
+    "ce": "w1:p1 a\n"
+   },
+   "agents": null,
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "",
+   "after": {
+    "ce": "w1:p1 a\n"
+   },
+   "herdr_args": ""
+  },
+  {
+   "name": "has_records false on an empty state",
+   "call": [
+    "has_records",
+    "ce"
+   ],
+   "files": {},
+   "agents": null,
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {},
+   "herdr_args": ""
+  },
+  {
+   "name": "tab ids read from another workspace's record",
+   "call": [
+    "tab_ids",
+    "conduct-x-2",
+    ""
+   ],
+   "files": {
+    "conduct-x-2": "w2:p1 conductor\nw1:p2 b\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"tab_id\":\"w2:t1\",\"label\":\"conduct-x\"},{\"tab_id\":\"w2:t2\",\"label\":\"conduct-x-2\"},{\"tab_id\":\"w2:t3\",\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "w2:t2\n",
+   "after": {
+    "conduct-x-2": "w2:p1 conductor\nw1:p2 b\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "two tabs with one label",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"tab_id\":\"w2:t1\",\"label\":\"conduct-x\"},{\"tab_id\":\"w2:t2\",\"label\":\"conduct-x-2\"},{\"tab_id\":\"w2:t3\",\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "w2:t1 w2:t3\n",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a first line with no workspace takes HERDR_WORKSPACE_ID",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "\nw2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"tab_id\":\"w2:t1\",\"label\":\"conduct-x\"},{\"tab_id\":\"w2:t2\",\"label\":\"conduct-x-2\"},{\"tab_id\":\"w2:t3\",\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "w2:t1 w2:t3\n",
+   "after": {
+    "conduct-x": "\nw2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w1\n"
+  },
+  {
+   "name": "an empty record takes HERDR_WORKSPACE_ID",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": ""
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"tab_id\":\"w2:t1\",\"label\":\"conduct-x\"},{\"tab_id\":\"w2:t2\",\"label\":\"conduct-x-2\"},{\"tab_id\":\"w2:t3\",\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "w2:t1 w2:t3\n",
+   "after": {
+    "conduct-x": ""
+   },
+   "herdr_args": "tab list --workspace w1\n"
+  },
+  {
+   "name": "no tab of the label gives no ids",
+   "call": [
+    "tab_ids",
+    "build-y",
+    ""
+   ],
+   "files": {
+    "build-y": "w2:p5 y\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"tab_id\":\"w2:t1\",\"label\":\"conduct-x\"},{\"tab_id\":\"w2:t2\",\"label\":\"conduct-x-2\"},{\"tab_id\":\"w2:t3\",\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "\n",
+   "after": {
+    "build-y": "w2:p5 y\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a failing tab list returns an error, not no ids",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[]}}",
+    "exit": 1
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "\n",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a tab list that is no JSON is an error",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "herdr: not running",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a tab of the label with no tab_id is an error",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"label\":\"conduct-x\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a tab of the label whose tab_id is no string is an error",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"label\":\"conduct-x\",\"tab_id\":7}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a tab that is no object is an error",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"label\":\"x\",\"tab_id\":\"t1\"},3]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a list with no tabs is an error",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 1,
+   "stdout": "",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "an empty tabs object gives no ids",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":{}}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "\n",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  },
+  {
+   "name": "a tab whose label is no string matches nothing",
+   "call": [
+    "tab_ids",
+    "conduct-x",
+    ""
+   ],
+   "files": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "agents": null,
+   "herdr": {
+    "stdout": "{\"result\":{\"tabs\":[{\"label\":5,\"tab_id\":\"t5\"},{\"label\":\"conduct-x\",\"tab_id\":\"t6\"}]}}",
+    "exit": 0
+   },
+   "workspace": "w1",
+   "exit": 0,
+   "stdout": "t6\n",
+   "after": {
+    "conduct-x": "w2:p1 conductor\n"
+   },
+   "herdr_args": "tab list --workspace w2\n"
+  }
+ ]
+}
