@@ -130,7 +130,7 @@ func (d PanesDeps) Shut(name string, all bool) Outcome {
 	}
 	d.Archive(name)
 	if err := d.Store.RemoveAll(filepath.Join(d.Zdotdir, d.cut(name))); err != nil {
-		fmt.Fprintf(d.Err, "swarm: %v\n", err)
+		_, _ = fmt.Fprintf(d.Err, "swarm: %v\n", err)
 	}
 	return o
 }
@@ -157,7 +157,7 @@ func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 	if len(name) >= d.Max && !d.HasRecords(name) && (epic == "" || !d.HasRecords(epic)) {
 		if live := d.CutLive(name, l); live != "" {
 			why := fmt.Sprintf("close: nothing in .swarm/state is recorded as %s, and herdr lists %s, its first %d characters, on pane %s, which may be another agent's that shares the cut, so nothing was closed, counted, cleared or kept: close by the full recorded name, or, if that pane is %s's, close it by hand (herdr pane close <pane>) and close %s again", name, d.cut(name), d.Max, live, name, name)
-			fmt.Fprintf(d.Err, "swarm: %s\n", why)
+			_, _ = fmt.Fprintf(d.Err, "swarm: %s\n", why)
 			return Outcome{Kept: true, Refused: why}
 		}
 	}
@@ -196,7 +196,7 @@ func (d PanesDeps) CloseEpic(conductor string) string {
 		d.Store.IsFile(filepath.Join(d.Briefs, full+briefExt)) && !d.Store.IsFile(filepath.Join(d.Stories, full+briefExt)):
 		return strings.TrimPrefix(full, conductPrefix)
 	case rc == cutMany:
-		fmt.Fprintf(d.Err, "swarm: close: %s is the cut of more than one recorded name, so no epic's tabs were closed: close by the conductor's full name (conduct-<epic>)\n", conductor)
+		_, _ = fmt.Fprintf(d.Err, "swarm: close: %s is the cut of more than one recorded name, so no epic's tabs were closed: close by the conductor's full name (conduct-<epic>)\n", conductor)
 	}
 	return ""
 }
@@ -305,7 +305,7 @@ func (d PanesDeps) ClosePane(t PaneTarget, all bool) Outcome {
 	if !t.Alone && d.lineCount(rec) <= 1 {
 		ids, err := d.TabIDs(rec)
 		if err != nil {
-			fmt.Fprintf(d.Out, "kept pane %s (%s) in tab %s: herdr could not list its workspace's tabs, so neither was checked nor closed\n", t.Name, t.Pane, filepath.Base(rec))
+			_, _ = fmt.Fprintf(d.Out, "kept pane %s (%s) in tab %s: herdr could not list its workspace's tabs, so neither was checked nor closed\n", t.Name, t.Pane, filepath.Base(rec))
 			return Outcome{Kept: true}
 		}
 		if len(ids) > 0 {
@@ -318,17 +318,17 @@ func (d PanesDeps) ClosePane(t PaneTarget, all bool) Outcome {
 	recorded := d.recordedName(rec, t.Pane)
 	shut := PaneGone(t.Pane, d.PaneClose(t.Pane))
 	if shut == Open {
-		fmt.Fprintf(d.Err, "swarm: could not close pane %s (%s): it is still open, and its tab record keeps it\n", t.Name, t.Pane)
+		_, _ = fmt.Fprintf(d.Err, "swarm: could not close pane %s (%s): it is still open, and its tab record keeps it\n", t.Name, t.Pane)
 		return Outcome{Kept: true}
 	}
 	if err := d.RecordDrop(rec, t.Pane); err != nil {
-		fmt.Fprintf(d.Err, "swarm: %v\n", err)
+		_, _ = fmt.Fprintf(d.Err, "swarm: %v\n", err)
 	}
 	d.PaneClosed(t.Pane, t.Name, recorded)
 	if shut == Gone {
-		fmt.Fprintf(d.Out, "closed pane %s: herdr had no pane %s any more, so only its record went\n", t.Name, t.Pane)
+		_, _ = fmt.Fprintf(d.Out, "closed pane %s: herdr had no pane %s any more, so only its record went\n", t.Name, t.Pane)
 	} else {
-		fmt.Fprintf(d.Out, "closed pane %s\n", t.Name)
+		_, _ = fmt.Fprintf(d.Out, "closed pane %s\n", t.Name)
 	}
 	return Outcome{}
 }
