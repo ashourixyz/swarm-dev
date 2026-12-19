@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to a PR cancels this workflow's run of the older head. Any other event's run is keyed by
+# its own id, so it is never cancelled and never waits on another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 defaults:
   run:
     shell: bash # -eo pipefail, where GitHub's default bash has no pipefail

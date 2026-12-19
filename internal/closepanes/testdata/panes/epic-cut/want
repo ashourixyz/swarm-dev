@@ -1,0 +1,12 @@
+exit 0
+--- out
+closed pane conduct-a-very-long-epic-name-th
+--- err
+--- calls
+lists
+close_tabs a-very-long-epic-name-that-one w:c2 all=
+close_tabs conduct-a-very-long-epic-name-th w:c2 all=
+pane_close w:c2
+pane_closed w:c2 conduct-a-very-long-epic-name-th conductor
+--- tree
+state

@@ -1,0 +1,7 @@
+  its last line
+⏺ API Error: 500 internal error
+
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

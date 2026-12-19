@@ -258,7 +258,7 @@ naming its note, which nobody reads. When a note gets no answer, check the condu
 `swarm.sh status`: `swarm.sh next` starts a conductor for ready work that has none, or you can run
 `swarm.sh story --strict <slug>` yourself.
 While a note has sat unread in that conductor's inbox, `.swarm/inbox/<conductor>.md`, for over an hour, the exit is the conductor's restart in place of another note: `swarm.sh close <conductor>, then swarm.sh conduct <epic>`, or `--backlog` for the backlog's.
-To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From the lead (<time>):` line.
+To judge that, the check also reads the running conductor's inbox, and dates it by its first note's `From <sender> (<time>):` line.
 
 **`next`'s idle epic lines.** `next` prints `idle: epic <epic> can start, exit: <exit>` for a draft
 or later epic in the current stage that has nothing left to wait on. The current stage is the lowest `stage:` an epic on the board carries, whatever its status. An
@@ -637,6 +637,7 @@ wait starts ends it on its first read. A builder `wait` follows through herdr (n
 session) gets the same check. `--past` refuses a `<sha>` that is not 40 hex characters, a conductor,
 a review agent, `--until-report`, `--lead`, and a name with no story file on the board or no
 worktree. A refused wait waits on nothing.
+`wait` tells a conductor from a builder whose slug starts with `conduct-` by the role on the name's newest `.swarm/agents.tsv` line, and takes a `conduct-` name with no line there for a conductor.
 A codex agent, or one with no recorded session, is waited on through herdr's status. `wait`
 listens on herdr's event stream (the socket at `HERDR_SOCKET_PATH`, which herdr sets in every pane)
 and returns the moment herdr says the agent is `idle`, `blocked` or `done`, or `gone` when its pane

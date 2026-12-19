@@ -42,8 +42,11 @@ var judgedNames = map[string][]string{
 // which cmd/swarm's flow.go sets the environment for the sections it runs in its own process, as bash
 // set it on the runner's process. And os.Executable, the file the process runs from, which bridge.go's
 // bridgeDetached starts its detached copy from, as binary_exec gives the process argv[0] swarm.sh.
+// And os.Getppid, the swarm.sh whose $$ close_when_idle wrote to the waiter's pid file, which
+// cmd/swarm's close_idle.go removes only while it holds that pid.
 var wiringNames = map[string][]string{
-	"os":  {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv", "Executable"},
+	"os": {"Args", "Exit", "Stdin", "Stdout", "Stderr", "Signal", "Getpid", "Setenv", "Executable",
+		"Getppid"},
 	"fmt": {"Print", "Printf", "Println", "Scan", "Scanf", "Scanln"},
 }
 
