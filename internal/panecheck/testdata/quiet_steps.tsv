@@ -1,0 +1,8 @@
+# Each line is one pane_quiet of story-a in w1:p1 with stall_minutes 30; ~ is none.
+# case	at	now	background	testing
+one-less	100000	101799	0	0
+at-stall	100000	101800	0	0
+one-more	100000	101860	0	0
+one-more-testing	100000	101860	0	1
+one-more-background	100000	101860	1	0
+empty-read	~	101860	0	0
