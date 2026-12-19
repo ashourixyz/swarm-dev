@@ -5,7 +5,7 @@
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
 # once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell_agent read it (tell_from) for the header:
+# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
 # the goal names the review agent's findings, or the conductor's review findings, to match.
 findings_goal() {
   local what="the conductor's review findings"
@@ -907,7 +907,7 @@ build_story() {
   # failed try's pane is closed, up to STARTS_PER_REVIEW starts in all. Each retried failure is a story
   # event ending (try N of STARTS_PER_REVIEW); the last try's is the command's own, from the die here.
   # OUTER_START_RETRY keeps start_agent's own fresh-pane retry off, so the two never nest.
-  # Not `if start_agent`: there set -e is ignored inside start_agent too (tell_deliver). Its die is the
+  # Not `if start_agent`: there set -e is ignored inside start_agent too. Its die is the
   # subshell's, so it writes no outcome, and the die below gives the command its line.
   for (( try = 1; ; try++ )); do
     since="$(date +%s)"   # before the brief: send_goal counts a turn that ran since as having taken it
@@ -1094,7 +1094,7 @@ start_retryable() {
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
-# findings tell that is ok or that herdr sent (findings_told), and a findings step-up (escalate's
+# findings tell that is ok or that herdr sent (internal/tellrounds' FindingsTold), and a findings step-up (escalate's
 # `ok (findings-N: ...)`), whose brief carried the findings in place of a tell, and, which the ladder does
 # not count, a wording recheck refused with a full round due (review_rounds). A step-up or a
 # restarted builder (escalate, agent) keeps the same PR, so neither starts the count again, and nor
@@ -2882,7 +2882,7 @@ start_conductor() {
   PANE_WORKSPACE="${ws}" start_agent "${tab}" "${name}" "${PROJECT_DIR}" conduct "${prompt}" conductor "${names}"
   # Notes left for an earlier run are not this one's. Only once it started: a refused second conduct
   # must leave a live conductor's notes; this one reads its inbox only after its first wait.
-  inbox="$(conductor_inbox "${name}")"; rm -f "${inbox}.md" "${inbox}.reading.md" "${inbox}.woke" "${inbox}.later" "${inbox}.upgrade"   # a stale .lock note_lock clears itself
+  inbox="$(conductor_inbox "${name}")"; rm -f "${inbox}.md" "${inbox}.reading.md" "${inbox}.woke" "${inbox}.later" "${inbox}.upgrade"   # a stale .lock the next take clears (internal/tells' Lock)
   echo "workspace ${wslabel} (${ws})"
   # An epic being built is active, or status and next list it as a later epic waiting on the user.
   # In BOARD_STATE_DIR, as unblock's is (set_fm), never the epic file; any other status is left as it is.
