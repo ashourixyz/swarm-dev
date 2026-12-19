@@ -3,18 +3,13 @@
 # findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
 # are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as build_story's does. send_goal confirms it from entries newer
+# once and costs one extra short turn, as build_story's does. send_goal's rules confirm it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
-# <from> is who sent the tell, review or conductor, as tell read it (internal/tell's From) for the header:
-# the goal names the review agent's findings, or the conductor's review findings, to match.
-findings_goal() {
-  local what="the conductor's review findings"
-  [[ "$4" != review ]] || what="the review agent's findings"
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s %s %s\n' "The goal: ${what}, sent to you just before this goal, are addressed (each fixed, or declined with a reason in your reply) and you have replied." \
-    "$(reply_sentence)" "It is met once both hold, or stop after ${CFG_goal} more turns." > "$3"
-  send_goal "$1" "$3" findings "$2"
-}
+# <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
+# review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
+# entry (cmd/swarm/findings_goal.go, internal/goal's Findings and Send) writes the goal file and sends it;
+# reply_sentence passes as its <reply>. bin/swarm.sh's dispatch runs this for `swarm.sh _findings-goal`.
+findings_goal() { binary_run _findings-goal "$1" "$2" "$3" "$4" "$(reply_sentence)"; }
 
 # guard_rule <waits> — the command forms hooks/merge-guard.sh passes, and a delete auto mode ran for a
 # builder with no permission prompt, for the review and conductor briefs; the builder's brief has it
@@ -24,115 +19,18 @@ findings_goal() {
 # that it runs alone. The binary's `_rule guard-rule` (internal/brief's GuardRule) prints it.
 # tests/guard_forms_test.sh feeds each Bash form to the guard.
 guard_rule() { binary_run _rule guard-rule "$1"; }
-# stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope (what
-# agent_work_left counts), which the finish: line on a merge or handover note says (conductor_note). It
-# then closes the review agents it left and writes its report. A story blocked only on the lead's work
-# (held for the lead) holds nothing: it is listed for the user. With merge = agent a broken base stops it too.
-stop_rule() {
-  local scope="of this epic" fin="epic $1"
-  [[ "$1" != backlog ]] || { scope="with no \`epic:\`"; fin="the backlog"; }
-  printf '%s' "Never write your report while agent work is left: a story ${scope} of a kind an agent builds that is ready (to start, building, or with its PR open and not yet in review), blocked on work an agent builds (not blocked by hand, and not blocked only on a story reconcile reopened), or in review with its review agent still to merge it (not one \`swarm.sh merge\` has held for the user or the lead since), or kept by a close with one PR and still to be reviewed $(fix_running)." \
-    " A merge or handover note that ends \`finish: ${fin} has no agent work left\` says none is: on it, close each \`review-<slug>\` of yours that \`herdr agent list\` still lists as idle, with \`swarm.sh close review-<slug>\` (leave a working one: it is still handing its PR on, and reconcile or tidy closes it), then write your report." \
-    " With no such note, write it only once you find none left by the same rule." \
-    " A story another rule here has you list in your report for the lead (a build that died, a \`not held:\` line, a PR closed unmerged, a story in review with several PRs, kept or not) is not agent work either." \
-    " A story blocked only on a \`kind: lead\` story, a hand step, a story reconcile reopened after its PR closed unmerged, or stories that themselves wait on the lead that way (or in a depends_on cycle) waits on the user, not on you: list it in your report under Waits on the user; it holds nothing up."
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_merge}" == agent ]]; then echo " The one exception: stop and report at once when $(base_stop)."; else echo; fi
-}
-# fix_running — a fix-main story an epic conductor started has no epic, yet the conductor built it:
-# until its PR merges, the epic's stop and report rules count it as running.
-fix_running() { printf '%s' "(a fix-main story you started counts as running until its PR merges)"; }
-# base_stop — the broken base a conductor stops on under merge = agent: a red one has a fix-main story
-# to build.
-base_stop() { printf '%s' "CI on the base timed out, or is red with no \`fix-main:\` line"; }
-# review_rule — who reviews a story's PR: its own review agent (review_agent, review_brief), which waits
-# for green, triages, reviews each head, tells the builder its findings, logs them, and merges the PR or
-# hands it to the user. The conductor starts it on watch's opened line (or a queued: line, or for a kept:
-# story with one PR; a story in review with several PRs, kept or not, is the lead's, as next's review-agent rule (internal/next's ReviewAgentOwns)
-# counts it), and again on each new head's checks-finished line, which review-agent refuses while the last one
-# still reviews or once the head has passed; it is never in the loop otherwise: two in it would send
-# findings and count rounds twice. A review agent's stop note hands the story back: on head moved: it
-# starts a new one, on review's held: it waits for the parent's merge, and on the rest it acts as on its
-# own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on as a
-# stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
-# builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes.
-# A PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report
-# as not reviewed.
-review_rule() {
-  local sw="${SWARM_HOME}/bin/swarm.sh"
-  cat <<EOF
-A story is reviewed only by its review agent, review-<slug>, which you start and then leave alone.
-When \`swarm.sh watch\` prints \`<repo> #<n> story/<slug> opened\`, a PR of yours has opened: start
-its review agent once, at once, with \`${sw} review-agent <slug> <PR URL>\`. It returns at once.
-Start one for every PR that opens, with no cap, and never hold one back for other PRs or reviews.
-When \`swarm.sh watch\` prints, or the lead sends you, \`queued: <repo> #<n> <branch> green <m>m
-with no review on <sha>\`, that head has had no review: start its review agent then, the same way.
-When \`swarm.sh watch\` prints \`<repo> #<n> story/<slug> checks finished on <sha>\` for a PR of
-yours, start its review agent again the same way: the one before may have stopped on an older head
-(a push it did not review, a base merged in, a nudge to the builder after a failed merge). While it
-still reviews, review-agent refuses and nothing starts; the stop note below starts it once that one
-stops. When review-agent refuses because its findings file is a pass of that head and the story is no
-longer ready, the review passed and its hand-off has the PR: start nothing for that head.
-A story \`swarm.sh status\` lists as \`kept:\` (a close kept its PR unreviewed) gets one the same
-way: first make sure its builder is open, since the review agent sends it the findings (with none,
-start one in its worktree as the Stacked rule says for \`(no builder)\`, with a brief that names the
-story and its PR), then start the review agent on the line's PR. A story in review with more than
-one PR is the lead's, kept or not: list it in your report.
-When review-agent refuses a PR because it is in another repo than the story's worktree, no review
-agent can review it: start nothing for it, and name it in your report as not reviewed. swarm.sh has
-recorded it, and the copy of your report the lead's drive keeps names it too.
-When review-agent refuses because review-<slug> is
-still reviewing, that agent has the PR: start nothing. When it refuses because the story's worktree
-is not at the PR's head or has uncommitted changes, the builder is still at work: whatever the
-refusal says to do next, start it again once \`swarm.sh wait <slug>\` on that builder returns, or
-on \`swarm.sh watch\`'s next line for that PR, whichever comes first. When the refusal says the PR's
-head is GitHub's merge of the base (events.tsv's \`base-merged <sha>\`), start nothing for that head:
-the review agent merging the PR waits on it itself. If it refuses so again on the same head with the
-builder idle and no such line, nudge the builder once, with a file telling it, when the refusal says
-its worktree is at another commit (behind the PR), to pull the PR's head
-(\`git pull --ff-only origin story/<slug>\`), or, when it says the worktree has uncommitted changes, to
-commit and push them, or discard each by copying its file aside, as
-\`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background, and start
-the review agent again once the next \`swarm.sh wait <slug>\` on it returns.
-The review agent waits for the PR's checks, triages them, reviews each head, sends its findings to
-the builder, logs them, and merges the PR or hands it to the user. Never wait on a PR or a review
-agent (but the one wait the stop note below names), read a review file, triage, tell a builder findings, log a finding, close a review agent or
-merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
-count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
-\`finish:\` line.
-A note that says \`review-<slug> passed on <sha>: held: ...\` is a pass \`swarm.sh merge\` held
-for the user: act on that \`held:\` line as on a stop note's (below).
-A note in your inbox that says \`review-<slug> stopped on <sha>: <why>\` is a review agent that
-stopped before a pass, and the story is yours again. A why that starts \`head moved:\` names a head
-that review agent never reviewed: start the review agent again on the PR at once, as above (on
-review-agent's refusals, do as above; one that says review-<slug> is still working is that agent
-ending the turn that sent the note: start it again once \`swarm.sh wait review-<slug>\` returns,
-in the background, the one wait on a review agent you run). A why that holds \`held: <slug> waits
-for <p> to merge\` (swarm.sh review's refusal, which it prints after \`swarm: \`) is a stacked story
-\`swarm.sh review\` held until its parents merge: nudge no
-builder and start no review agent; once <p> merges, the Stacked rule above has its builder merge it
-in, and that new head gets its review agent then. Otherwise act on <why> as on your own wait on that builder:
-a stalled or stuck builder by the give-up and stuck rules above. When the builder is idle and pushed
-nothing (\`no fix pushed\`, or a red head left as it was), nudge it once, with a file naming the stop
-line, as \`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background
-(the clash rule above says how that form sends). Once that tell has gone, start the review agent
-again when the next \`swarm.sh wait <slug>\` on the builder returns. A note whose why is the merge's
-comes after the review passed: for a \`dequeued\` merge, nudge the builder with a file naming the
-failing checks, telling it to merge origin/<base> in, fix them and push, since the queue ran them on the
-PR with the base merged in and the PR's own CI did not, in the same form,
-\`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>\` in the background, and its
-new head gets a new review agent as above; for \`base merged, red:\`, \`base merged, conflict:\` or a
-moved base that ends \`merge origin/<base> in, push, and merge the new head\`, the review agent has
-nudged the builder already, so wait on it and start the review agent again on the head it pushes; one
-that ends \`run merge --head <sha> <PR URL> again\` the review agent has run twice, so it goes in your
-report for the lead; for a \`held:\` line of \`swarm.sh merge\` (\`costs money\`, or one that
-ends \`the user merges it\`), the user merges the PR, maybe days later, so close its builder with a
-bare \`swarm.sh close <slug>\`, which counts nothing for a story in review, and list the PR under
-Waits on the user; an \`unconfirmed\` merge or a base red or timed out after it goes in your report
-for the lead. A second stop of the story for the same reason, a story held for the lead, a refused
-tell or a failed step-up goes in your report for the lead.
-EOF
-}
+# stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope, and with
+# merge = agent on a broken base too (internal/brief/conduct_stop.go's conductStopRule).
+# shellcheck disable=SC2154 # assigned in another file
+stop_rule() { binary_run _rule stop-rule "$1" "${CFG_merge}"; }
+# fix_running — a fix-main story an epic conductor started counts as running until its PR merges
+# (internal/brief/conduct_stop.go).
+fix_running() { binary_run _rule fix-running; }
+# base_stop — the broken base a conductor stops on under merge = agent (internal/brief/conduct_stop.go).
+base_stop() { binary_run _rule base-stop; }
+# review_rule — who reviews a story's PR: its own review agent, which the conductor starts and then
+# leaves alone (internal/brief/conduct_stop.go's conductStopReview).
+review_rule() { binary_run _rule review-rule; }
 
 # builder_codex_off — sets CODEX_OFF to the setting that keeps builders from running codex, as the briefs
 # name it, and CODEX_OFF_FOR to whom it keeps codex from: `codex = off` (this project: no caller of
@@ -154,185 +52,43 @@ builder_codex_off() {
 # and on: a PR's codex repeated findings already declined, then raised P3 edge cases, and never came back
 # empty. review-gates-go ports codex_loop_gate, which takes CleanRound.
 CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it."
-# finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
-# are logged too, with their reason, and never count toward it. A deferred one (held back by the round
-# cap or demote_kinds) that proves real is logged escaped, its text copied from the deferred row, so the two rows match.
-finding_rule() {
-  local proj sw
-  proj="$(printf '%q' "${PROJECT_DIR}")"; sw="$(printf '%q' "${SWARM_HOME}/bin/swarm.sh")"
-  cat <<EOF
-Log each finding that was fixed, and each one declined (rebutted with a reason), from any directory, with:
-
-    SWARM_PROJECT=${proj} ${sw} log-finding --reviewer <who> --round <n> <kind> <PR URL> "<one line>"
-    SWARM_PROJECT=${proj} ${sw} log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> "<the finding, and why it was declined>"
-
-<n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,
-the one that passes included, so a nit the passing review raised and you declined is logged under its
-own round. A review started again (head moved, no \`## Findings\` section, timed out or crashed) is
-no new round. <n> is 0 for a finding on a plan or a board PR.
-
-<reason> is out-of-scope when the finding is outside the story's touches and **Done when**, nit when
-it is real but not worth the change, wrong when it is mistaken, and deferred when the round cap held
-it back (from review round ${CAP_ROUND}) or demote_kinds did (a kind it lists, before that round).
-<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from
-\`swarm.sh codex-review\` (fallback when it printed "reviewed by fallback"), ci for the PR review bot's or a
-\`swarm.sh findings\` note's, conductor for a line the dropped-lines check printed (the review
-agent's check keeps the conductor's old value), and lead only for one from the lead's own reading.
-When a fix finds a defect in work that already merged, log it as \`--reviewer escaped\` against the
-PR that merged it, not the PR that fixes it.
-A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as
-escaped too, against the PR it was deferred on, never as declined (an escaped row is always fixed),
-and its one line copied exactly from the deferred row's text, so the two rows match:
-\`awk -F'\\t' '\$3 == "<PR URL>" && \$7 == "deferred" { print \$4 }' ${proj}/.swarm/${FINDINGS_LOG_NAME}\`
-prints that text.
-The kind is a short kebab-case name for the class of mistake, not this instance (vacuous-test,
-denylist, docs-misstate-code, fails-open); reuse one that
-\`awk -F'\\t' 'NF < 5 || \$5 == "fixed" || \$5 == "escaped" { print \$2 }' ${proj}/.swarm/${FINDINGS_LOG_NAME} 2>/dev/null | sort -u\`
-already lists when it fits.
-EOF
-}
-# dropped_lines_cmd <PR URL> <head> <base> — the dropped-lines check of <PR URL> at <head> against
-# <base>, with the PR's owner/repo and number taken from its URL, as review_brief and review_next write it.
-dropped_lines_cmd() {
-  local path="${1#https://}"
-  path="${path#*/}"
-  printf 'SWARM_PROJECT=%q %q dropped-lines %s %s %s %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "${path%/pull/*}" "${1##*/}" "$2" "$3"
-}
-# dropped_lines_rule <PR URL> <head> <base> <findings file> — the review agent's check, after the green
-# step, that the PR's own merges dropped no base line, each round on that round's head (round 1's is
-# <head>; review_next prints the command on its own), run in the background: its gh read, fetch and git
-# calls can outlast a foreground Bash call. The _dropped-lines check counts the head's copies of each line a merge
-# dropped, so a line a later commit put back no longer prints. Each line of an exit 1 is a finding to fix
-# that round, restored by the builder in a commit of its own, and logged as finding_rule says with the kind
-# dropped-lines once a later round no longer prints it. A run killed or ending other
-# than 0 or 1 is an exit 2 (cannot check), run once more; a second goes to the builder as a nudge and
-# stops the round with no pass, the line under <findings file>'s head: line.
-dropped_lines_rule() {
-  local sw
-  sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
-  cat <<EOF
-Once the head is green, check that the PR's own merges dropped no line of the base: run
-\`$(dropped_lines_cmd "$1" "$2" "$3")\` on this first round, and after each
-\`review-agent --next\` the command it prints, on the head it names. Run it in the background (Bash
-run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash
-call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2.
-Exit 0: no base line is missing at that head: nothing was dropped, or each dropped line is back.
-Exit 1: each line it printed (\`<sha7> <file>: <text>\`) is a base line one of the PR's own merge
-commits dropped and the head it ran on has not put back: the check counts that head's copies of
-the line, so a line the builder restored no longer prints. Each line it printed is a regression this
-PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round:
-list it under \`## Findings\`, from conductor, and send it to the builder with the round's findings,
-telling it to restore the line in a commit of its own (never by rewriting the merge). Once a later
-round's run no longer prints it, log it as below:
-\`${sw} log-finding --reviewer conductor --round <n> dropped-lines $1 "<the first line it printed>"\`.
-When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it
-declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever
-merges sees it first.
-Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
-not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the
-builder with its last line as the green step says, without waiting on the builder, then stop as above:
-${4} holds \`head: <the round's head>\`, then \`dropped-lines unchecked: <its last line>\`, then
-\`stopped: dropped-lines could not check <the round's head>\`.
-EOF
-}
+# finding_rule, dropped_lines_cmd <PR URL> <head> <base> and dropped_lines_rule <PR URL> <head> <base>
+# <findings file> — the review brief's rules on logging findings and on the dropped-lines check, which
+# review_brief and review_next print; their text is internal/brief/review_rules.go's.
+finding_rule() { binary_run _rule finding-rule; }
+dropped_lines_cmd() { binary_run _rule dropped-lines-cmd "$@"; }
+dropped_lines_rule() { binary_run _rule dropped-lines-rule "$@"; }
 # conduct_merge_rule <epic>|backlog — what a conductor does about its stories' merges, which their review
 # agents make or hand to the user (review_rule): it merges no story PR, starts what each merge note in
 # its inbox made startable, lists the PRs that wait on the user and, for an epic, puts the epic in review
 # or finishes it; with backlog the backlog conductor's, whose stories have no epic to review or finish.
-conduct_merge_rule() {
-  local epic_end="" backlog="" kept waits=" (a \`costs: money\` one waits for the user's merge)" money
-  [[ "$1" != backlog ]] || backlog=1
-  kept="A story \`swarm.sh status\` lists as \`kept:\` is not in review for this: a close kept its PR
-unreviewed, so it waits for the review agent you start for it (above)."
-  if [[ "${CFG_merge}" == human ]]; then
-    [[ -n "${backlog}" ]] || epic_end=" When every story left
-in the epic is in review and the epic's **Done when** will hold once they merge, run
-\`swarm.sh review <epic> <every PR URL still waiting>\`: the epic leaves the board once they all merge.
-${kept}"
-    cat <<EOF
-Never merge a PR, by any route: not \`gh pr merge\`, not \`gh api\`, not the web page. A human merges.
-A story's review agent hands its PR to the user itself, with \`swarm.sh review\`, unless an HLD
-grants merge, when it merges the PR itself. A note that says \`Story <slug> is in review: ...\` is
-that handover: unless \`swarm.sh grants <PR URL>\` lists \`merge\` (the review agent then merges
-it, and the merge closes the builder), close the story's builder with a bare \`swarm.sh close
-<slug>\`, which counts nothing for a story in review, since the user may take days.
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule)${epic_end}
-EOF
-  else
-    # merge_costs = on: swarm.sh merge merges a costs: money story's PR too (costs_lifted).
-    money="A story whose front matter says \`costs: money\` (merging it can spend money) is the user's
-to merge, as with merge = human: \`swarm.sh merge\` holds it for the user (\`held: <slug> costs
-money\`), and its review agent leaves the PR there, as it does every PR merge holds. List each such
-PR (\`swarm.sh status\` shows it as \`awaiting your merge (costs money)\`, \`(protected path)\` or
-\`(dropped base lines)\`) in your report under Waits on the user."
-    if costs_lifted; then
-      waits=""
-      money="A story whose front matter says \`costs: money\` (merging it can spend money) merges like any
-other: with merge_costs = on, \`swarm.sh merge\` merges it and says so. When \`swarm.sh merge\` holds a
-PR for the user, its review agent leaves the PR there: list each such PR (\`swarm.sh status\` shows it
-as \`awaiting your merge (protected path)\` or \`(dropped base lines)\`) in your report under Waits on
-the user."
-    fi
-    [[ -n "${backlog}" ]] || epic_end=" On a board in the project's repo,
-the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run
-\`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after
-the last story merged and the epic's **Done when** holds; on a board in the repo it opens a board PR,
-which you land with the \`swarm.sh merge --board\` line it prints. Never finish the epic while a story
-of it is still in review${waits}: once the Done when will
-hold when they merge, run \`swarm.sh review <epic> <every PR URL still waiting>\` instead, and the
-epic leaves the board once they all merge. ${kept}"
-    cat <<EOF
-A story's review agent merges its PR itself, with \`swarm.sh merge\`: never merge a story's PR
-yourself. ${money}
-
-$(fix_main_rule)
-
-$(merge_note_rule "$1")
-$(stacked_start_rule)
-$(held_ready_rule) After a
-cleared-on-error close or a give-up, start nothing more in this wave. Write your report only as the
-stop rule below says: never while agent work is left, unless $(base_stop).${epic_end}
-EOF
-  fi
-}
+# The binary's `_rule conduct-merge` prints it (internal/brief/conduct_merge.go).
+conduct_merge_rule() { binary_run _rule conduct-merge "$1"; }
 
 # merge_note_rule <epic>|backlog — a merge note in the conductor's inbox (story_note) is its cue to start
 # what the merge made ready, through the startable pass after each inbox pass. A note's finish: line
 # (conductor_note) is the stop rule's cue.
-merge_note_rule() {
-  printf '%s' "A note in your inbox that a story's PR just merged is the cue to start what that merge made ready. After each inbox pass, $(startable_rule "$1") A merge or handover note that ends with a \`finish:\` line is the stop rule's cue (below): act on the rest of the note first."
-}
+# The binary's `_rule merge-note` prints it (internal/brief/conduct_merge.go).
+merge_note_rule() { binary_run _rule merge-note "$1"; }
 
 # fix_main_rule — a review agent's merge that turns the base red (merge = agent, or under merge = human
 # an HLD's merge grant) writes a fix-main story, which next names to the lead, whose note asks a running
 # conductor to build it. It is outside
 # every epic, and watch says no fix-main PR opened (internal/watch's opened rule), so the conductor starts its review agent
 # from the builder's reply.
-fix_main_rule() {
-  printf '%s' "When a note names a \`fix-main-<short sha>\` story (CI on the base went red after a merge, and \`swarm.sh merge\` wrote that story), start its builder at once with \`swarm.sh story --strict fix-main-<short sha>\`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. \`swarm.sh watch\` prints no \`opened\` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL."
-}
+# The binary's `_rule fix-main` prints it (internal/brief/conduct_merge.go).
+fix_main_rule() { binary_run _rule fix-main; }
 
 # startable_rule <epic>|backlog — after a merge, and after each wait's inbox pass, start every ready story
 # in scope with no build, not only the ones this unblock readied: a board PR can add one already ready.
-startable_rule() {
-  local arg="$1" which="story of this epic"
-  [[ "$1" != backlog ]] || { arg=--backlog; which="backlog story"; }
-  printf '%s' "run \`swarm.sh unblock --startable ${arg}\`, and start each story it prints as \`startable:\` (every ready ${which} whose build has not started, whether or not this unblock readied it) that clashes with no running one, with \`swarm.sh story --strict <slug>\`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a \`not held:\` line left \`ready\` for the lead. Never start a line that ends \`(its PR <url> was closed unmerged)\`: list it in your report for the lead. For each \`startable:\` story you do not start, other than a closed-unmerged one, run \`swarm.sh hold <slug> '<why>'\`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, \`not held:\`). Run it at most once per wave for a story, and in a later wave only when the reason changed."
-}
+# The binary's `_rule startable` prints it (internal/brief/conduct_merge.go).
+startable_rule() { binary_run _rule startable "$1"; }
 
 # costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
 # costs_lifted, where no refusal ends so (money_walk).
-costs_wait_rule() {
-  [[ "${CFG_merge}" == agent ]] || return 0
-  ! costs_lifted || return 0
-  printf '%s' " If the refusal ends \`(costs money)\`, only the user merges the named story, maybe days later: do not wait for it, and report yours as \`not started: <slug> (waits on <other>'s merge)\`."
-}
+# The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
+costs_wait_rule() { binary_run _rule costs-wait; }
 
 # max_load_rule — with max_load set, what a conductor does on story --strict's load refusal (load_hold).
 max_load_rule() {
@@ -343,28 +99,14 @@ max_load_rule() {
 
 # held_ready_rule — what to do when unblock readies a child review held, for both merge modes: its
 # build is kept, so story would refuse it.
-held_ready_rule() {
-  cat <<EOF
-When \`swarm.sh unblock\` prints \`ready: <slug> (held: merge origin/<base>, review again)\`, the
-story's parents have merged and its build is kept: never run \`swarm.sh story\` for it. Its merge
-of the base is the Stacked line \`<slug>: merge origin/<base> (<parents> merged)\` that
-\`swarm.sh status\` prints for it: the same instruction, so act on that line alone, as the Stacked
-rule above says, and start at most one builder for it. A \`<slug>: could not check ...\` line in its
-place means nothing is known: read status again after your next wait. Only with no Stacked line for
-it at all does its branch have the base already. Then start its review agent, as the review rule
-above says for an opened PR.
-EOF
-}
+# The binary's `_rule held-ready` prints it (internal/brief/conduct_merge.go).
+held_ready_rule() { binary_run _rule held-ready; }
 
 # stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
 # stack_on_clash = on, also that the one story such a line names may be one it only clashes with
 # (clash_parent), which then holds it back no more.
-stacked_start_rule() {
-  printf '%s' "A story printed \`(stacked on <parents>)\` starts on its parents' branches while their PRs are still open, and its PR says \`Merge after\` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A \`not stacked: <slug>\` line names a story whose old build is in the way: list it in your report for the lead. A \`started elsewhere: origin/story/<slug> has no worktree here\` line names a story another machine built: never start it, and list it in your report for the lead."
-  # shellcheck disable=SC2154 # CFG_stack_on_clash is set from bin/settings/ by load_settings
-  [[ "${CFG_stack_on_clash}" != on ]] \
-    || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
-}
+# The binary's `_rule stacked-start` prints it (internal/brief/conduct_merge.go).
+stacked_start_rule() { binary_run _rule stacked-start; }
 
 # reply_sentence — what a builder replies, and when: the brief's rule on finishing, and what its goal
 # condition waits for. One sentence, so the two cannot drift: the binary's `_rule reply-sentence`
@@ -413,28 +155,6 @@ story_unpushed() {
   die "$1: ${BOARD}/stories/$1.md in the main checkout has an edit origin/$3 lacks (uncommitted or in a local commit), and its builder reads the copy on origin/$3, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start $1 again"
 }
 
-# goal_condition <slug> <src> — the builder's /goal, on one line: the story's **Done when**
-# and **From review** items named by the path its brief gives (story_path; inlined, a long Done when
-# made the /goal arrive as pasted text), the reply its brief asks for, an escape for a
-# story that cannot be done, and the goal's turn bound. Fails, printing why, with no Done when or no
-# item under it: a blank line under the heading is skipped, and a bold line before any item ends it.
-goal_condition() {
-  local f="${BOARD}/stories/$1.md"
-  awk '/^\*\*Done when/ { on = 1; rest = $0; sub(/^\*\*[^*]*\*\*[[:space:]]*/, "", rest); if (rest != "") { found = 1; exit }; next }
-    on && /^\*\*/ { on = 0; next }
-    on && /[^[:space:]]/ { found = 1; exit }
-    END { exit !found }' "${f}" \
-    || { echo "$1 has no **Done when** with an item under it, so its goal would have nothing to meet"; return 1; }
-  printf '%s %s %s\n' "Every item under **Done when:** and **From review**, if any, in $(story_path "$1" "$2") (your brief's story, already in this session) holds and is shown in this session." \
-    "$(reply_sentence)" \
-    "If the story cannot be done, reply \`IMPOSSIBLE: <why>\` and stop; that reply meets this goal. The goal is met once all of the above holds and you have replied, or stop after ${CFG_goal} more turns."
-}
-# goal_message <condition> — the line send_goal types: /goal and the condition, whitespace squeezed.
-goal_message() { local c; c="$(tr -s '[:space:]' ' ' <<< "$1")"; c="${c# }"; printf '/goal %s' "${c% }"; }
-# GOAL_SEND_MAX: the longest /goal message story sends. Claude Code collapses a longer paste into a
-# "[Pasted text]" block and queues it as a prompt, so the /goal never runs.
-GOAL_SEND_MAX=700   # Claude Code 2.1.301, measured in a herdr pane: 800 ran, 801 pasted
-
 # goal_entry <name> <since-epoch> [<goal-file>] — the kind of the newest goal entry written at or
 # after <since> in <name>'s session log (its agents.tsv session id, its log under CLAUDE_PROJECTS),
 # or nothing. The binary's _goal-entry entry (cmd/swarm/goal_entry.go) reads it. Never the pane. The kinds, as the goal spike (Claude Code 2.1.299)
@@ -452,7 +172,7 @@ goal_entry() {
 
 # send_goal <slug> <goal-file> <brief|findings> [<since-epoch>] — send <slug>'s builder `/goal <condition>` once (deliver_prompt's
 # once mode, to TELL_PANE, else own_target's pane) and confirm it set from its session log (goal_entry, for this condition), polling up to
-# PROMPT_TIMEOUT_MS. The condition goes on one line (goal_message): the spike only saw a one-line /goal set, and a
+# PROMPT_TIMEOUT_MS. The condition goes on one line (internal/goal's Message): the spike only saw a one-line /goal set, and a
 # multi-line paste could be split or become a "[Pasted text]" placeholder; goal_entry compares it
 # whitespace aside. Any goal_status newer than <since> means it set: the judge may already have
 # written its own after the sentinel. A refusal, or no entry, fails naming the story and why (a /goal
@@ -467,7 +187,7 @@ goal_entry() {
 # delivered, so they are not sent again. The binary's _send-goal entry (cmd/swarm/send_goal.go,
 # internal/goal's Send) does it all; its failure exits as die did, its line on stderr and in the die file.
 send_goal() {
-  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" "$(goal_message "$(cat "$2")")" || exit 1
+  binary_run _send-goal "$1" "$2" "$3" "${4:-$(date +%s)}" "${TELL_PANE:-}" || exit 1
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
@@ -504,19 +224,14 @@ agent_kind() {
 story_role() { binary_run _role --reason "$1"; }
 
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
-# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition, refused when its /goal message is
-# over GOAL_SEND_MAX or Claude Code is older than GOAL_MIN_CLAUDE. Run in the caller's shell, so a die
-# is the command's own.
-goal_preflight() {
-  local msg
-  PREFLIGHT_GOAL=""
-  if [[ "${CFG_goal}" == off ]]; then require_claude; return; fi
-  PREFLIGHT_GOAL="$(goal_condition "$1" "$2")" || die "${PREFLIGHT_GOAL}"
-  msg="$(goal_message "${PREFLIGHT_GOAL}")"
-  (( ${#msg} <= GOAL_SEND_MAX )) \
-    || die "$1: its /goal message is ${#msg} characters, over GOAL_SEND_MAX (${GOAL_SEND_MAX}), past which Claude Code pastes it as text and never runs it; shorten its board path or slug"
-  require_claude "${GOAL_MIN_CLAUDE}"
-}
+# PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
+# **Done when** and **From review** named by story_path, reply_sentence, an IMPOSSIBLE escape and the
+# turn bound), refused when its /goal message is over internal/goal's SendMax or Claude Code is older
+# than its MinClaude. The binary's _goal-preflight entry (cmd/swarm/goal_preflight.go) decides and prints
+# the condition, or the refusal for die, so a die is its caller's own; CLAUDE_CHECKED goes in and is set
+# once it passes.
+# shellcheck disable=SC2154 # assigned in another file
+goal_preflight() { PREFLIGHT_GOAL="$(binary_run _goal-preflight "${CLAUDE_CHECKED}" "$1" "$([[ "${CFG_goal}" == off ]] || story_path "$1" "$2")" "$(reply_sentence)")" || die "${PREFLIGHT_GOAL}"; CLAUDE_CHECKED=1; }
 
 # load_hold <slug> — with max_load set, the binary's _load-hold (internal/loadhold) dies when the
 # machine's 1-minute load per core is over it, counting each build of this project started in the last
@@ -837,24 +552,9 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
 # (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
-# another failure) never make one of herdr's texts.
-start_retryable() {
-  local line pane_re='(^|[^[:alnum:]_])pane [^[:space:]]+ not found'
-  if start_unclear "$1"; then
-    case "${2:-}" in none|gone|herdr:) echo "an unclear start with no agent running (${2})"; return 0 ;; esac
-    return 1
-  fi
-  while IFS= read -r line; do
-    if [[ "${line}" == *pane_not_found* || "${line}" =~ ${pane_re} ]]; then   # loose-match: ok a constant regex, herdr's pane <id> not found
-      echo "pane not found"; return 0
-    fi
-    case "${line}" in
-      *"the pane's shell did not take the agent's environment"*) echo "the pane's shell did not take the agent's environment"; return 0 ;;
-      *agent_not_found*) echo "agent_not_found with nothing sent"; return 0 ;;
-    esac
-  done <<< "$1"
-  return 1
-}
+# another failure) never make one of herdr's texts. The binary's _start-retryable entry
+# (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
+start_retryable() { binary_run _start-retryable "$@"; }
 
 # review_round <slug> — the review round a story's PR is on: one more than the findings rounds of its
 # build since the story's last build start (its `story` event), counted as the ladder counts them: a
@@ -1271,14 +971,8 @@ holding it back is your call, not the builder's."
 }
 
 # tab_pane <tab> <pane-name> — the last pane <tab>'s records (next_pane's, <tab> and <tab>-<n>) hold
-# under <pane-name> that herdr still lists, or nothing.
-tab_pane() {
-  local live
-  live=$(herdr pane list 2>/dev/null | json "' '.join(p['pane_id'] for p in d['result']['panes'])" 2>/dev/null) || return 0
-  # A tab with no <tab>-<n> record is the usual case: cat's failure on the unmatched glob is no error.
-  { cat "${STATE_DIR}/$1" "${STATE_DIR}/$1"-[0-9]* 2>/dev/null || true; } \
-    | awk -v n="$2" -v live=" ${live} " 'NF == 2 && $2 == n && index(live, " " $1 " ") { p = $1 } END { if (p != "") print p }'
-}
+# under <pane-name> that herdr still lists, or nothing: the binary's _tab-pane (cmd/swarm/tab_pane.go).
+tab_pane() { ( binary_run _tab-pane "$@" ) 2>/dev/null || true; }
 
 # stop_back [stop] — put back the stop note review_agent moved aside to <stop>.prev, unless <stop> is
 # empty or a stop note is there again (the new agent's).

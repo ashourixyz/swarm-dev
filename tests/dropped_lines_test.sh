@@ -7,6 +7,7 @@
 # head; the PR's own lines, its own removals, conflict markers and whitespace-only lines never print; a
 # merge it cannot check exits 2 with one line saying why.
 # A base line the PR's own commits edited, and the head holds with that edit, never prints either.
+# Nor does one inside code a commit of the PR's own deleted.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -1108,20 +1109,21 @@ check "a line main's hunk made of the line next to the one the PR's own commit e
   "${M:0:7} f: ${CHECKS_TOO}"$'\n'"exit 1" "$(scan "${R}" main pr)"
 
 # --own <path>, the PR's own story file: a story PR deletes it, and a line the base added to it after the
-# branch was cut (#1002's `fix: true`, which held #1003, #1006 and #1008) goes with the file.
+# branch was cut (#1002's `fix: true`, which held #1003, #1006 and #1008) goes with the file. Here pr's merge of
+# main deletes it: where a commit of the PR's own does, the line clears with no --own too.
 # story_repo <name> — new_repo <name> with board/stories/s.md and t.md on main before pr branches off; pr
-# deletes s.md and replaces f's three with three-pr, main adds `fix: true` to s.md and t.md and replaces
+# replaces f's three with three-pr, main adds `fix: true` to s.md and t.md and replaces
 # three with three-main and main-added. Leaves pr checked out; prints the repo's path.
 story_repo() {
   local d; d="$(new_repo "$1")"; mkdir -p "${d}/board/stories"
   printf '%s\n' 'status: ready' x > "${d}/board/stories/s.md"; printf '%s\n' 'status: ready' y > "${d}/board/stories/t.md"
   git -C "${d}" add -A; git -C "${d}" commit -qm stories; git -C "${d}" branch -f pr main
   printf '%s\n' 'status: ready' 'fix: true' x > "${d}/board/stories/s.md"; printf '%s\n' 'status: ready' 'fix: true' y > "${d}/board/stories/t.md"
-  conflict "${d}" three-pr; git -C "${d}" rm -q board/stories/s.md; git -C "${d}" commit -qm 'the story is done'
+  conflict "${d}" three-pr
   echo "${d}"
 }
-# own_merge <repo> [<file to delete>...] — pr merges main, f resolved to stdin, keeping the deletion of s.md and
-# deleting each file given; prints the merge's SHA
+# own_merge <repo> [<file to delete>...] — pr merges main, f resolved to stdin, deleting s.md and each file
+# given; prints the merge's SHA
 own_merge() {
   local d="$1" x; shift
   git -C "${d}" merge -q --no-ff --no-commit main >/dev/null 2>&1 || true
@@ -1135,6 +1137,10 @@ check "own story file: the same with no --own (a PR with no story): the line pri
   "${M:0:7} board/stories/s.md: fix: true"$'\n'"exit 1" "$(scan "${R}" main pr)"
 check "own story file: --own naming another story's file: the line prints, exit 1" \
   "${M:0:7} board/stories/s.md: fix: true"$'\n'"exit 1" "$(scan "${R}" main pr --own board/stories/t.md)"
+R="$(story_repo owncommit)"; git -C "${R}" rm -q board/stories/s.md; git -C "${R}" commit -qm 'the story is done'
+lines three-pr three-main main-added | own_merge "${R}" > /dev/null
+check "a file the PR's own commit deleted, a line main added to it: nothing with no --own, exit 0" \
+  "exit 0" "$(scan "${R}" main pr)"
 R="$(story_repo ownother)"; M="$(lines three-pr three-main | own_merge "${R}")"
 check "own story file deleted, and the merge drops a base line of another file: that line prints, exit 1" \
   "${M:0:7} f: main-added"$'\n'"exit 1" "$(scan "${R}" main pr --own board/stories/s.md)"
@@ -1253,7 +1259,7 @@ check "dropped-lines: a die (a head that is no SHA) exits 2, not 1" \
 check "dropped-lines: a --story that is no slug: the usage line, exit 2" \
   "swarm: dropped-lines: usage: swarm.sh dropped-lines [--story <slug>] <owner/repo> <n> <40-character head SHA> <base>"$'\n'"exit 2" \
   "$(DL_STORY=../s dl "${DROP}")"
-# A stop before merge.sh is sourced: outside any swarm project, the EXIT trap has no dropped_refs_drop.
+# A stop before the binary runs: outside any swarm project, swarm.sh's EXIT trap makes it exit 2.
 check "dropped-lines: outside a swarm project, a stop at startup exits 2 with only its own line" \
   "swarm: not in a swarm project: no .claude/swarm/config above here and not in a git repo"$'\n'"exit 2" \
   "$(rc=0; out="$(cd "${ROOT}" && env -u HERDR_ENV -u SWARM_PROJECT bash "${SWARM}" dropped-lines acme/widget 7 "${DROP}" main 2>&1)" || rc=$?
@@ -1300,7 +1306,7 @@ echo '[]' > "${ROOT}/pulls.json"
 check "dropped-lines: the same, gh listing no PR that holds the second parent: exit 2, saying so" \
   "$(unchecked "no PR")" "$(dl "${KID}")"
 # PR 7's body says it is stacked on #6, whose squash SQ holds s as PM brought it in, as after the parent's
-# branch was rewritten: PM is checked against SQ. Through --pr, which dropped_lines passes.
+# branch was rewritten: PM is checked against SQ. Through --pr, which the dropped-lines command passes.
 printf '{"body":"Merge after https://github.com/acme/widget/pull/6"}\n' > "${ROOT}/view-7.json"
 printf '{"state":"MERGED","mergeCommit":{"oid":"%s"}}\n' "${SQ}" > "${ROOT}/view-6.json"
 check "dropped-lines: the same, PR 7 stacked on #6, whose squash holds what PM brought in: exit 0" \
@@ -1361,10 +1367,10 @@ check "dropped-lines: the same, #6's squash differs from what PMD brought in: ex
 rm -f "${ROOT}/view-7.json" "${ROOT}/view-6.json"
 
 # --story <slug>: P's board is docs/ (the default), in P's own repo. On W, main gains docs/stories/s.md,
-# story branch own (off main) deletes it, main adds `fix: true` to it, and own's merge of main keeps the
-# deletion (OWNM).
+# story branch own (off main) adds a file, main adds `fix: true` to s.md, and own's merge of main deletes
+# s.md (OWNM).
 on "${W}" main; mkdir -p "${W}/docs/stories"; printf '%s\n' 'status: ready' x | put "${W}" docs/stories/s.md
-git -C "${W}" checkout -q -b own main; git -C "${W}" rm -q docs/stories/s.md; git -C "${W}" commit -qm 'the story is done'
+git -C "${W}" checkout -q -b own main; echo w | put "${W}" ownwork
 on "${W}" main; printf '%s\n' 'status: ready' 'fix: true' x | put "${W}" docs/stories/s.md; git -C "${W}" push -q "${O}" main
 on "${W}" own; git -C "${W}" merge -q --no-ff --no-commit main >/dev/null 2>&1 || true
 rm -f "${W}/docs/stories/s.md"; git -C "${W}" add -A; git -C "${W}" commit -q --no-edit; OWNM="$(git -C "${W}" rev-parse HEAD)"

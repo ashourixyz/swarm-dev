@@ -10,7 +10,8 @@ import (
 
 func init() {
 	// bash runs `binary_run _rule <name> [args]` where a brief's rule moved to Go: project_rules
-	// (bin/lib/build.sh) runs project-rules.
+	// (bin/lib/build.sh) runs project-rules, and the conductor's merge, start and hold rules
+	// (conduct_merge_rule and the six it reads) the names internal/brief/conduct_merge.go registers.
 	register("_rule", entry{needsFrame: true, run: ruleEntry})
 }
 
@@ -26,6 +27,15 @@ func ruleEntry(c *call) int {
 	r, ok := brief.Lookup(c.args[0])
 	if !ok {
 		return c.die(exitUsage, "_rule has no rule '"+c.args[0]+"' (rules: "+names+")")
+	}
+	// A Frame rule (finding_rule, internal/brief/review_rules.go) reads the round cap and the findings log
+	// from the frame; a frame with no whole CAP_ROUND dies here, before it prints.
+	if r.Frame {
+		capRound, err := c.frame.capRound()
+		if err != nil {
+			return c.die(exitUsage, "_rule: "+err.Error())
+		}
+		r = r.WithFrame(capRound, c.frame.findingsLog)
 	}
 	args := c.args[1:]
 	if len(args) != r.Arity {

@@ -1,0 +1,220 @@
+[
+ {
+  "name": "in progress, then completed",
+  "out": "FAIL: b\n",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status",
+   "run view 77 --repo Own/Repo --json status --jq .status",
+   "run view 77 --repo Own/Repo --json status --jq .status",
+   "run view 77 --repo Own/Repo --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "no FAIL line",
+  "out": "",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status",
+   "run view 77 --repo Own/Repo --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "gh fails on the status",
+  "out": "",
+  "exit": 1,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status"
+  ],
+  "events": null
+ },
+ {
+  "name": "gh fails on the log",
+  "out": "",
+  "exit": 1,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status",
+   "run view 77 --repo Own/Repo --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "still in progress at the deadline",
+  "out": "",
+  "exit": 2,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status"
+  ],
+  "events": null
+ },
+ {
+  "name": "the status read hangs",
+  "out": "",
+  "exit": 2,
+  "calls": [
+   "run view 77 --repo Own/Repo --json status --jq .status"
+  ],
+  "events": null
+ },
+ {
+  "name": "the log read hangs",
+  "out": "",
+  "exit": 2,
+  "calls": [
+   "run view 77 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "no time left",
+  "out": "",
+  "exit": 2,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "an earlier attempt is read at once",
+  "out": "FAIL: a\n",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --attempt 2 --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "colour and timestamps off",
+  "out": "FAIL: red\nFAIL: colour before the stamp\nFAIL at 2026-12-19T10:11:12.1234567Z kept\n",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "the text is the third tab field on",
+  "out": "FAIL:\ta\tb\nFAIL: no tab\n",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "FAIL as a word only",
+  "out": "xFAIL then FAIL g\n--- FAIL: h\n[FAIL]\nends in FAIL\n",
+  "exit": 0,
+  "calls": [
+   "run view 77 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": null
+ },
+ {
+  "name": "a warning and a flaky line",
+  "out": "warning: lint (failure) https://ci.example/1 is red on main\nflaky: test; CI (linux) (FAIL: a;FAIL: b), green on rerun\n",
+  "exit": 0,
+  "calls": [
+   "run view 555 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": [
+   "flake\tmy-story\ttest; CI (linux) https://github.com/Own/Repo/actions/runs/555: FAIL: a;FAIL: b"
+  ]
+ },
+ {
+  "name": "a flaky line whose log cannot be read",
+  "out": "flaky: test (no FAIL line read), green on rerun\nflaky: lint (no FAIL line read), green on rerun\n",
+  "exit": 0,
+  "calls": [
+   "run view 555 --repo Own/Repo --attempt 1 --log-failed",
+   "run view 556 --repo Own/Repo --attempt 2 --log-failed"
+  ],
+  "events": [
+   "flake\tmy-story\ttest https://github.com/Own/Repo/actions/runs/555: no FAIL line read",
+   "flake\tmy-story\tlint https://github.com/Own/Repo/actions/runs/556: no FAIL line read"
+  ]
+ },
+ {
+  "name": "one deadline for every flaky line",
+  "out": "flaky: test (no FAIL line read), green on rerun\nflaky: lint (no FAIL line read), green on rerun\n",
+  "exit": 0,
+  "calls": [
+   "run view 555 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": [
+   "flake\tmy-story\ttest https://github.com/Own/Repo/actions/runs/555: no FAIL line read",
+   "flake\tmy-story\tlint https://github.com/Own/Repo/actions/runs/556: no FAIL line read"
+  ]
+ },
+ {
+  "name": "a flaky line's first 20 FAIL lines",
+  "out": "flaky: test (FAIL: 1;FAIL: 2;FAIL: 3;FAIL: 4;FAIL: 5;FAIL: 6;FAIL: 7;FAIL: 8;FAIL: 9;FAIL: 10;FAIL: 11;FAIL: 12;FAIL: 13;FAIL: 14;FAIL: 15;FAIL: 16;FAIL: 17;FAIL: 18;FAIL: 19;FAIL: 20), green on rerun\n",
+  "exit": 0,
+  "calls": [
+   "run view 555 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": [
+   "flake\tmy-story\ttest https://github.com/Own/Repo/actions/runs/555: FAIL: 1;FAIL: 2;FAIL: 3;FAIL: 4;FAIL: 5;FAIL: 6;FAIL: 7;FAIL: 8;FAIL: 9;FAIL: 10;FAIL: 11;FAIL: 12;FAIL: 13;FAIL: 14;FAIL: 15;FAIL: 16;FAIL: 17;FAIL: 18;FAIL: 19;FAIL: 20"
+  ]
+ },
+ {
+  "name": "a long warning and a long FAIL line",
+  "out": "warning: wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww\nflaky: test (FAIL: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff), green on rerun\n",
+  "exit": 0,
+  "calls": [
+   "run view 555 --repo Own/Repo --attempt 1 --log-failed"
+  ],
+  "events": [
+   "flake\tmy-story\ttest https://github.com/Own/Repo/actions/runs/555: FAIL: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  ]
+ },
+ {
+  "name": "an ok with no note",
+  "out": "",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "control characters off",
+  "out": "ab[31mcde\nfg\n\n\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "a long line",
+  "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\nz\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "a long line of two-byte letters",
+  "out": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "each URL off, a name's own (linux) kept",
+  "out": "test (linux) (failure); lint (timed_out); ci (error)\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "no conclusion word",
+  "out": "test (linux) https://x.example/1; b (failed) u\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ },
+ {
+  "name": "a mixed-case repo",
+  "out": "own/repo Release/V1\n",
+  "exit": 0,
+  "calls": null,
+  "events": null
+ }
+]

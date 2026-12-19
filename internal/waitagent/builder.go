@@ -15,6 +15,12 @@ const (
 // for name, or an empty role on its newest one, it is false. As the awk did, a line's fields are
 // split on each tab, and a field past the line's end is empty.
 func IsBuilder(agents, name, roles string) bool {
+	role := builderRole(agents, name)
+	return role != "" && strings.Contains(" "+roles+" ", " "+role+" ")
+}
+
+// builderRole is the role on the newest line of agents whose name field is name, "" with none.
+func builderRole(agents, name string) string {
 	role := ""
 	for line := range strings.Lines(agents) {
 		f := strings.Split(strings.TrimSuffix(line, "\n"), builderSep)
@@ -22,7 +28,7 @@ func IsBuilder(agents, name, roles string) bool {
 			role = builderField(f, builderRoleField)
 		}
 	}
-	return role != "" && strings.Contains(" "+roles+" ", " "+role+" ")
+	return role
 }
 
 // builderField is field i of f, or "" past its end.

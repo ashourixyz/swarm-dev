@@ -1,14 +1,19 @@
 package main
 
 // The tell and _tell entries' tests. Most run the Go entry alone, over a stub swarm.sh whose arms log
-// their calls; TestTellEventLineKeepsNoNestedField runs swarm.sh's tell, through a copy of the plugin.
+// their calls; TestTellEventLineKeepsNoNestedField and TestTellQueuedGoesPastAHungTask run swarm.sh's
+// tell, through a copy of the plugin.
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -184,8 +189,10 @@ func tellPlugin(t *testing.T) string {
 // tellTestSwarm is a bin/swarm.sh whose arms log their calls to arms beside the test's herdr, and
 // answer as an idle conductor of epic e, a review in round 2 with no ladder rung, and a session sb.
 // Its _upgrade-state reads the pane first while hang-read is there, and logs the UPGRADE_HERDR it got.
+// With slow-later, the two arms a tell starts detached log their call a second late.
 const tellTestSwarm = `#!/usr/bin/env bash
 F="${TELL_TEST_ROOT:?}"
+case "$1" in _tell-queue-check|_note-wake) if [[ -f "$F/slow-later" ]]; then sleep 1; fi ;; esac
 echo "$*" >> "$F/arms"
 case "$1" in
   _upgrade-state) printf '%s\n' "${UPGRADE_HERDR-unset}" >> "$F/upgrade-herdr"
@@ -223,9 +230,40 @@ func tellConductor(t *testing.T, f tellFx) {
 	tellWrite(t, filepath.Join(f.proj, ".swarm", "state", "conduct-e"), "w:9 conduct-e\n")
 }
 
+// tellLaterBound is how long tellRunMain waits for what a tell started to end: far past a stub arm's
+// run on a loaded machine.
+const tellLaterBound = time.Minute
+
+// tellRunMain runs this test binary as the command with args in env, and gives its end and how long it
+// took. It returns only once every process the run started has ended, its detached _tell-queue-check
+// or _note-wake too, which write in the test's temp folder: one still writing as t.TempDir's cleanup
+// removes that folder fails the test with "directory not empty". Each of them inherits the pipe's write
+// end, so the read ends when the last one does.
+func tellRunMain(t *testing.T, env []string, args ...string) (tellDone, time.Duration) {
+	t.Helper()
+	held, hold, err := os.Pipe()
+	tellMust(t, err)
+	defer func() { _ = held.Close() }()
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command(os.Args[0], args...)
+	cmd.Env, cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = env, &stdout, &stderr, []*os.File{hold}
+	start := time.Now()
+	err = cmd.Run()
+	took := time.Since(start)
+	_ = hold.Close()
+	if exit := (*exec.ExitError)(nil); err != nil && !errors.As(err, &exit) {
+		t.Fatalf("running %s: %v", os.Args[0], err)
+	}
+	tellMust(t, held.SetReadDeadline(time.Now().Add(tellLaterBound)))
+	if _, err := io.Copy(io.Discard, held); err != nil {
+		t.Errorf("a process %q started still runs %s after it ended: %v", args, tellLaterBound, err)
+	}
+	return tellDone{code: cmd.ProcessState.ExitCode(), stdout: stdout.String(), stderr: stderr.String()}, took
+}
+
 // tellRunGo runs the Go entry with args in a frame of f's project over the stub swarm.sh, settings
 // cfg (key=value) and extra variables, and gives its end with the die file and fields file in place of
-// main's line, and how long it took.
+// main's line, and how long it took. What the tell started detached has ended too (tellRunMain).
 func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tellDone, time.Duration) {
 	t.Helper()
 	home := bridgeStub(t, tellTestSwarm)
@@ -244,13 +282,10 @@ func tellRunGo(t *testing.T, f tellFx, cfg, extra []string, args ...string) (tel
 	for _, kv := range cfg {
 		env = append(env, envCfgPrefix+kv)
 	}
-	// runMain starts from this process's environment, which a herdr pane gives HERDR_ENV=1: the last
-	// value wins, so a run is outside a pane unless extra puts it back.
+	// tellEnv gives HERDR_ENV=1: the last value wins, so a run is outside a pane unless extra puts it
+	// back.
 	env = append(env, "HERDR_ENV=")
-	start := time.Now()
-	code, stdout, stderr := runMain(t, append(env, extra...), "", args...)
-	took := time.Since(start)
-	d := tellDone{code: code, stdout: stdout, stderr: stderr}
+	d, took := tellRunMain(t, append(env, extra...), args...)
 	dieLine, _ := os.ReadFile(die)
 	fieldLines, _ := os.ReadFile(fields)
 	d.logged = strings.TrimSpace(string(dieLine)) + "|" + strings.Join(strings.Fields(string(fieldLines)), " ")
@@ -348,15 +383,35 @@ func TestTellOutcomeFileTakesTheQueuedLine(t *testing.T) {
 	t.Parallel()
 	f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
 	out := filepath.Join(f.root, "caller-die")
-	d, _ := tellRunGo(t, f, nil, nil, "_tell", "--outcome-file", out, "--herdr-wait", "1", "b1", "nudge", filepath.Join(f.root, "msg"))
+	// Nothing here hangs, so the wait is long enough for a loaded machine to list the agents in.
+	d, _ := tellRunGo(t, f, nil, nil, "_tell", "--outcome-file", out, "--herdr-wait", "30", "b1", "nudge", filepath.Join(f.root, "msg"))
 	line := "queued: b1 (busy); delivered when its turn ends, so do not tell it again"
 	got, _ := os.ReadFile(out)
 	if d.code != 0 || d.stdout != line+"\n" || d.logged != line+"|" || string(got) != line+"\n" {
 		t.Errorf("_tell --outcome-file ended %+v with %q in the file, want %q on stdout, in the die file and in the file", d, got, line)
 	}
-	check := regexp.MustCompile(`(?m)^_tell-queue-check --herdr-wait 1 b1 \S+$`)
+	check := regexp.MustCompile(`(?m)^_tell-queue-check --herdr-wait 30 b1 \S+$`)
 	if arms := tellArms(t, f, check); !check.MatchString(arms) {
-		t.Errorf("the arms ran %q, want a _tell-queue-check given --herdr-wait 1", arms)
+		t.Errorf("the arms ran %q, want a _tell-queue-check given --herdr-wait 30", arms)
+	}
+}
+
+// If tellRunGo returns while a check or wake the tell started detached still runs, that one can write in
+// the temp folder as the test's cleanup removes it, and this goes red.
+func TestTellRunGoWaitsForTheDetachedStart(t *testing.T) {
+	for arm, args := range map[string][]string{"_tell-queue-check": {"b1", "nudge"}, "_note-wake": {"conduct-e", "note"}} {
+		t.Run(arm, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "working"})
+			if arm == "_note-wake" {
+				tellConductor(t, f)
+			}
+			tellWrite(t, filepath.Join(f.root, "slow-later"), "")
+			d, _ := tellRunGo(t, f, nil, nil, append(append([]string{"_tell"}, args...), filepath.Join(f.root, "msg"))...)
+			if arms := tellArms(t, f, nil); d.code != 0 || !strings.Contains(arms, arm+" ") {
+				t.Errorf("the tell ended %+v with arms %q, want %s logged by the time tellRunGo returned", d, arms, arm)
+			}
+		})
 	}
 }
 
@@ -427,5 +482,76 @@ func TestTellEventLineKeepsNoNestedField(t *testing.T) {
 	}
 	if want := []string{" arm=set state=gone"}; !slices.Equal(got, want) {
 		t.Errorf("the logged tell:note lines' fields are %q, want %q", got, want)
+	}
+}
+
+// tellTestHungLog is b1's session log as its turn ends on a background shell launched at launched (a
+// log timestamp), with a check-in on that shell after it: so the log shows no ended turn (sessiontail's
+// Ended) and only the live task keeps between_turns busy.
+func tellTestHungLog(launched string) string {
+	return `{"type":"assistant","timestamp":"` + launched + `","message":{"content":[{"type":"tool_use","id":"m","name":"Bash","input":{"command":"gh pr checks --watch","run_in_background":true}}]}}
+{"type":"user","timestamp":"` + launched + `","message":{"content":[{"type":"tool_result","tool_use_id":"m","content":"Command running in background with ID: bm"}]},"toolUseResult":{"backgroundTaskId":"bm"}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"waiting on the checks"}],"stop_reason":"end_turn"}}
+{"type":"user","message":{"content":"<task-notification>\n<task-id>bm</task-id>\n</task-notification>"}}
+`
+}
+
+// If tell stops delivering to an agent whose turn is over while a shell of its runs past stall_minutes
+// (2026-12-17: hung shells held two tells till the lead typed them), or delivers while the shell is
+// younger, a case goes red.
+func TestTellPastAHungTask(t *testing.T) {
+	cases := []struct {
+		name, launched, want string
+	}{
+		{"a shell launched past stall_minutes ago: told", "2020-01-01T00:00:00.000Z", "told b1\n"},
+		{"a shell launched just now: queued", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+			"queued: b1 (busy); delivered when its turn ends, so do not tell it again\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := tellSetup(t, t.TempDir(), tellCase{session: "busy", status: "idle"})
+			tellWrite(t, filepath.Join(f.root, "claude-config", "projects", "p", "sb.jsonl"), tellTestHungLog(tc.launched))
+			d, _ := tellRunGo(t, f, []string{"stall_minutes=105", "goal=off"}, nil, "_tell", "b1", "nudge", filepath.Join(f.root, "msg"))
+			if d.code != 0 || d.stdout != tc.want {
+				t.Errorf("the tell ended %+v, want %q", d, tc.want)
+			}
+		})
+	}
+}
+
+// If a tell queued for a busy agent is no longer sent once its turn ends on a shell that has run past
+// stall_minutes (2026-12-17: two tells queued this way were never sent), this goes red. The plugin's own
+// swarm.sh tell queues it and starts the check, and the check sends it through swarm.sh tell: nothing
+// here runs the check or the delivery.
+func TestTellQueuedGoesPastAHungTask(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	f := tellSetup(t, root, tellCase{session: "busy", status: "idle"})
+	log := filepath.Join(root, "claude-config", "projects", "p", "sb.jsonl")
+	hung := tellTestHungLog("2020-01-01T00:00:00.000Z")
+	// The shell's launch and its result alone are a turn under way, so the tell is queued.
+	tellWrite(t, log, strings.Join(strings.SplitAfter(hung, "\n")[:2], ""))
+	cmd := exec.Command("bash", filepath.Join(tellPlugin(t), "bin", "swarm.sh"), "tell", "b1", "nudge", filepath.Join(root, "msg"))
+	cmd.Dir, cmd.Env = f.proj, tellEnv(root)
+	out, err := cmd.CombinedOutput()
+	if want := "queued: b1 (busy); delivered when its turn ends, so do not tell it again\n"; err != nil || string(out) != want {
+		t.Fatalf("the tell ended %v with %q, want %q", err, out, want)
+	}
+	later := filepath.Join(f.proj, ".swarm", "tells", "b1.later")
+	t.Cleanup(func() { _ = os.Remove(later) }) // a check still looking ends once its .later is gone
+	line, err := os.ReadFile(later)
+	tellMust(t, err)
+	check, err := strconv.Atoi(strings.TrimSpace(string(line[bytes.LastIndexByte(line, ' ')+1:])))
+	if err != nil {
+		t.Fatalf("the check's .later is %q, want its pid last", line)
+	}
+	tellWrite(t, log, hung) // the turn ends, the shell still live
+	for until := time.Now().Add(tellCheckTestBound); bridgeAlive(check) && time.Now().Before(until); {
+		time.Sleep(200 * time.Millisecond)
+	}
+	keys, _ := os.ReadFile(filepath.Join(root, "keys.log"))
+	if !strings.Contains(string(keys), "agent prompt w:9") {
+		t.Errorf("herdr's prompts are %q, want the queued nudge sent to w:9 by the check tell started", keys)
 	}
 }

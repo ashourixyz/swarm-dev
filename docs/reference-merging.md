@@ -114,8 +114,8 @@ A claim whose pid no longer runs, or one more than an hour past the limit below,
 While a merge waits for the lock, it reads its PR when it first finds the lock held, every 20 seconds (`MERGE_POLL`) after that, and once more as it takes the lock.
 A PR merged meanwhile ends the wait with `already merged: <PR URL> merged while this run waited, by another swarm.sh merge or by hand; this run merged nothing`, as after a base merge's wait (§ Merging, Waiting for the new head).
 A PR closed meanwhile refuses.
-The whole wait, from the merge's start until the PR merges, has a limit of 2 hours (`WaitLimit` in `internal/merge/waiter_ends.go`).
-A merge past it merges nothing and refuses with `timed out: this run has waited on <PR URL> for <time>, past merge's limit of 2h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again`.
+The whole wait, from the merge's start until the PR merges, has a limit of 4 hours (`WaitLimit` in `internal/merge/waiter_ends.go`).
+A merge past it merges nothing and refuses with `timed out: this run has waited on <PR URL> for <time>, past merge's limit of 4h0m0s on the whole wait; nothing was merged: run this swarm.sh merge again`.
 The lock's wait checks the limit on each read of the PR, and a merge checks it again before it enqueues and before each wait for a new head's CI (§ Merging, Waiting for the new head).
 That wait for a new head's CI gets no more than the whole wait has left, and one cut short there refuses with the limit's line.
 In the merge queue the wait ends at the limit as for a signal: `merge` turns auto-merge off, takes the PR out of the queue, and adds what that did to the line (§ Merge queue).
@@ -443,7 +443,7 @@ rebuild the branch as one commit on the base.
 A story PR deletes its own story file, so on a story PR no line of that file counts when the PR's head deletes it.
 A line the base added to the file after the branch was cut, such as a board PR setting a field, goes with the file and is no drop.
 Counting such a line held 3 of the 8 v0.31.2 story PRs ([#1003](https://github.com/redscaresu/swarm-dev/pull/1003), [#1006](https://github.com/redscaresu/swarm-dev/pull/1006) and [#1008](https://github.com/redscaresu/swarm-dev/pull/1008)), and each was cleared by a commit that put the file back.
-The story's own file still counts when the head keeps it, and so does every other story's file.
+The story's own file still counts when the head keeps it, and so does every other story's file that no commit of the PR's own deleted.
 A `--board` PR, or one an epic lists, counts every file.
 A line the PR's own merge drops while the base still has it still
 prints. A line the PR's head still holds does not count, so a commit that puts a dropped line back
@@ -498,7 +498,7 @@ So does a line that only a merge changed, which no commit of the PR's own touche
 The same limits apply as for an extended line: a line of fewer than three words never clears, and each head line the PR added stands in for one dropped line.
 A line that a commit of the PR's own removed does not count either, for the copies that commit removed.
 The commit must be an ordinary one, not a merge, and its parent must hold at least as many copies of the line as the base side of the merge that dropped it.
-So a copy the base added that the PR's side never held still prints.
+So a copy the base added that the PR's side never held still prints, unless it sits inside code the PR's own commit deleted (below).
 That covers a stacked build whose own commit deleted or rewrote its parent's lines before the parent's squash reached the base, and whose merge of the base kept that change, as on [#1083](https://github.com/ashourixyz/swarm-dev/pull/1083).
 It also covers a builder who puts a dropped line back and then removes it in a commit of its own, as on [#1649](https://github.com/ashourixyz/swarm-dev/pull/1649).
 So a change to a base line that a merge's resolution made can be made again in an ordinary commit, where the PR's own diff shows it.
@@ -511,6 +511,17 @@ The file is read only under the head's name for it, or the merge's where the hea
 So a removal from a file the PR renamed is not seen, and another file at that name, before or after, never stands for it.
 A merge counts as a merge by its own parents, so a merge's resolution never passes as the PR's own removal.
 A line that only a merge's resolution rewrote still prints, since the base's own change to it may be lost.
+A base line inside code that an ordinary commit of the PR's own deleted does not count either, when the merge kept that deletion.
+Two cases count: the commit deleted the whole file, or it deleted the base's change and everything around it.
+In the second case the commit must have deleted the 3 lines each way around the base's change, as well as any line the change replaced.
+Fewer than 6 deleted lines in a row count as an edit of those lines and not as deleted code, unless they are the whole file.
+A line the base added beside the deleted code, such as a new function after the file's last one, still prints.
+A line of the deleted code itself clears too, as when a parent's squash brings to the base a file that a stacked build's own commit had deleted.
+Every later commit of the PR must still lack the deleted lines, the merge and the head included.
+So a deletion that a later commit undid clears nothing, even once the code is taken out again, and neither does one that only a merge made.
+Code that the PR's diff adds elsewhere, in any file and at any indent, was moved or rewritten and not deleted, so a line the base added to it still prints.
+It counts as moved when the PR's diff adds at least half of the lines of three words or more around the base's change, or at least half of all those lines where none is that long.
+Before this, the check held [#2363](https://github.com/ashourixyz/swarm-dev/pull/2363) on 305 lines of code its own commit had deleted, and the builder cleared them with a commit that put them back and another that deleted them again.
 When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first
 line: `held: <slug> (dropped base lines: <n>, first <file>: <text>); the builder restores them in a
@@ -826,11 +837,12 @@ The queue tests the PR on top of the base and the PRs queued ahead of it, so two
 green alone but red together never land. `merge` reads the PR back even when gh fails, since an
 error can follow an enqueue GitHub made, and a PR already in the queue is waited on as if it had
 just joined it. It prints `merge queue: <base> has one` first, whatever happens next. Then it reads
-the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read. The
-30 minutes for CI start when the PR's own merge group starts, and again for each group the queue
-rebuilds; waiting its turn behind other PRs, or for auto-merge to enqueue it, has a bound of its own,
-six times that (3 hours), which starts again when the queue takes its group apart.
-The whole wait's limit of 2 hours (§ Merging) ends a longer wait first.
+the PR every 20 seconds until it merges or leaves the queue, and checks its head on every read.
+Once the PR's own merge group starts, the queue's own limit ends the wait for its checks: the ruleset's `check_response_timeout_minutes`, 60 in swarm-dev's own repo.
+GitHub drops a PR whose checks are still queued or running then, with the reason `checks_timed_out`, and `merge` reports it as a dequeue.
+The 30 minutes `merge` waits for CI elsewhere (`MERGE_CI_SECONDS`) do not apply to a merge group.
+Waiting its turn behind other PRs, or for auto-merge to enqueue it, has a bound of 3 hours, six times those 30 minutes, which starts again when the queue takes its group apart.
+Past the whole wait's limit of 4 hours (§ Merging), `merge` takes the PR out of the queue itself, even while a group's checks run.
 A head other than the one it checked stops the wait:
 `merge` turns auto-merge off and takes the PR out of the queue (GraphQL
 `disablePullRequestAutoMerge` and `dequeuePullRequest`), so a push made before the PR reached the
@@ -843,8 +855,8 @@ The queue pushes a batch of PRs at its last commit, so `merge` waits on the base
 the PR's merge commit, not on that commit itself. A PR that reads merged
 before GitHub shows its merge commit is read again, up to three times.
 A removal whose reason is `merged` is the queue merging the PR, which GitHub can still read as open: `merge` reads it again, and calls it a dequeue only when three reads find it still open.
-When a read fails because GitHub's GraphQL budget is spent, `merge` does not count it as a failed read: it prints `rate limited: GitHub's GraphQL budget resets at <time>; #<pr> stays queued with auto-merge on, and a push is seen only after the wait; waiting until then`, sleeps until the reset that `gh api rate_limit` names, and moves the 30-minute and 3-hour bounds above on by that sleep.
-Once those sleeps add up to more than 2 hours, such a read counts as failed again.
+When a read fails because GitHub's GraphQL budget is spent, `merge` does not count it as a failed read: it prints `rate limited: GitHub's GraphQL budget resets at <time>; #<pr> stays queued with auto-merge on, and a push is seen only after the wait; waiting until then`, sleeps until the reset that `gh api rate_limit` names, and moves the 3-hour bound above, and its own 4-hour bound on a running group, on by that sleep; the whole wait's limit does not move.
+Once those sleeps add up to more than 4 hours, such a read counts as failed again.
 A push made during the sleep is seen only when the sleep ends, by the first read after it.
 A rate limit with GraphQL budget left (GitHub's secondary limit) does not count either, and the next read comes a minute later.
 A PR that leaves the queue
@@ -1121,7 +1133,7 @@ With no conductor running, none is written. Its herdr calls stop after `SWARM_NO
 seconds, as a merge note's do. A herdr that cannot list its agents, or gives a list that does not
 parse, or a note that fails, is a warning and never fails the review.
 
-The plugin also ships a merge guard, a PreToolUse hook on Bash (`hooks/hooks.json`, running
+The plugin also ships a merge guard, a PreToolUse hook on Bash and Monitor, the tools that run a shell command (`hooks/hooks.json`, running
 `hooks/merge-guard.sh`), for every Claude session it is installed in, yours included. Inside a swarm
 project (a `.claude/swarm/` folder at or above the session's folder, or above its main checkout when
 the session is in a git worktree) it refuses a call that does one of four things: runs gh's merge
@@ -1184,6 +1196,7 @@ The refusal says to kill by PID, the one you started (`$!`), or with `stop_test_
 any `while` or `until` loop around `gh pr checks` (a `while read` loop that checks each PR once
 passes), and names `swarm.sh wait-pr`, which stops on a red
 check, a conflict or a deadline. A single `gh pr checks` passes.
+It reads past `env`, `timeout`, `nohup`, `time` or `exec` before `gh`, with their usual options, so `timeout 600 gh pr checks --watch` is refused too.
 It refuses an agent's `make test` with no `TESTS=`, or an empty one, where make runs in a checkout that has `scripts/select-tests.sh`.
 That covers `make test JOBS=4`, `make -C <dir> test` and a `make test` behind `timeout`, `env` or `nohup` with their usual options (`env -u <var>`, `timeout -k 10 600`), and it follows `env -C <dir>`.
 The refusal names `scripts/select-tests.sh --run` and says CI's sharded run is the full suite.
@@ -1196,7 +1209,7 @@ For a story built in another repo, whose worktree is in no swarm project, this i
 The refusal names the branch, the Stacked line and the nudge.
 The base, the agent's own branch and any branch that is not a story's are always allowed, and with no swarm binary to ask, the call passes.
 A story with no record at all, built before this rule existed, passes too: every build started since has a record, empty for a build on the base.
-A `make test` that a test starts inside another run is no Bash call of a session, so the hook never sees it.
+A `make test` that a test starts inside another run is no Bash or Monitor call of a session, so the hook never sees it.
 Your own session has no `SWARM_AGENT`, so only the rules above for every session apply to it, and its bare `make test` passes. These
 rules fail open: an error in them never refuses a call, even one whose command also says merge, and
 a command that says `git` or `cd` but not merge passes when the check cannot run at all.
@@ -1735,7 +1748,7 @@ That holds only when the board is in the project's repo and gh names that repo `
 It works in the clone of `<owner/repo>` (the project, or `<repos_dir>/<name>`), whose origin must be that repo.
 An `<owner/repo>` that is not origin's still passes when `gh api repos/<owner/repo>` names origin's repo, as GitHub does for a moved repo's former owner (one read within 60 seconds, `BASE_MOVED_WAIT`); a read that fails, or names another repo, stops it as before.
 It checks that gh lists `<head>` among the PR's commits, fetches `refs/pull/<n>/head` and `<base>` into refs of its own, and checks that the fetched commit is `<head>`.
-Then it scans each merge on `<head>`'s first-parent chain since the fetched `<base>`, with `git show --remerge-diff`, for a line the base side had that the merge dropped and the PR's own commits had not removed.
+Then it scans each merge on `<head>`'s first-parent chain since the fetched `<base>`, with `git show --remerge-diff`, for a line the base side had that the merge dropped, and that the PR's own commits had neither removed nor deleted the code around.
 A line counts only while the base still has it, both at the fetched `<base>` and at the PR's merge base with it.
 It also counts only while `<head>` has not put it back: `<head>`'s file must hold at least the copies the merge kept plus the ones it dropped, and at least as many as the base's file has at the PR's merge base with it, less any the PR's own commits had removed before the merge. The line prints once for each copy `<head>` is short.
 A line the head extends does not count either: a line that `<head>` added, beyond the base's own copies, holds all of its words in the same order, and they are more than half of that line's words, so a line only re-indented counts as extended too. Each such line stands in for one dropped line, and a dropped line of fewer than three words always counts.

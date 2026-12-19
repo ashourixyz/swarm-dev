@@ -6302,6 +6302,16 @@ upgrade_path() {
   echo "${out}"
 }
 
+# waits_conductor <name> — succeed when <name> is a live conductor's: conduct-*, not retired (-done<n>),
+# and the role on its newest agents.tsv line is conduct, or it has no line. A story's slug may start with
+# conduct- too, and its builder then has that name.
+waits_conductor() {
+  local role
+  [[ "$1" == conduct-* && ! "$1" =~ -done[0-9]*$ ]] || return 1
+  role="$(awk -F'\t' -v n="$1" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || role=""
+  [[ "${role:-conduct}" == conduct ]]
+}
+
 # past_target <slug> <sha> <name> — wait --past's refusals, each naming the form, then PAST_SHA,
 # PAST_WT, PAST_BRANCH and PAST_ORIGIN for past_pushed. Dies, waiting on nothing, on a <sha> that is not
 # 40 hex characters, on a conductor or a review agent (<name>, as wait_command reads them), and on a
@@ -6309,7 +6319,7 @@ upgrade_path() {
 past_target() {
   local f src form="wait [--stall] --past <sha> <slug>"
   [[ "$2" =~ ^[0-9a-f]{40}$ ]] || die "${form}: <sha> is a full 40-character commit sha, not '$2'"
-  [[ "$3" != conduct-* || "$3" =~ -done[0-9]*$ ]] || die "${form} waits on a builder, not the conductor $3"
+  ! waits_conductor "$3" || die "${form} waits on a builder, not the conductor $3"
   [[ ! "$1" =~ ^review-[a-z0-9-]+$ || "$(awk -F'\t' -v n="$3" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" != review ]] \
     || die "${form} waits on a builder, not the review agent $3"
   f="${BOARD}/stories/$1.md"
@@ -6387,9 +6397,9 @@ wait_body() {
   n="$(agent_name "${1:?name}")"
   [[ -z "${past}" ]] || past_target "$1" "${sha}" "${n}"
   if [[ -n "${until}" ]]; then
-    [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]] || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
+    waits_conductor "${n}" || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
     wait_conductor "${n}" 0
-  elif [[ "${n}" == conduct-* && ! "${n}" =~ -done[0-9]*$ ]]; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
+  elif waits_conductor "${n}"; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
   # A review agent by its recorded role (a builder's slug may start review-), and its findings file by
   # the full slug given here: the agent name may be cut at 32 characters.
   # An idle one whose file never came fails, so a caller never takes a timeout for a finished review.

@@ -214,10 +214,14 @@ base_union_body python3 awk sed perl curl
 base_update_body python3 awk sed perl curl
 merges_only_body python3 awk sed perl curl
 project_rules_body python3 awk
+dropped_body python3 awk sed perl curl
 builder_state_body python3 awk
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
+pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 security_story_body python3 awk sed perl grep
+tab_pane_body python3 awk
 brief_body python3 awk sed
 role_body python3 awk sed
+goal_preflight_body python3 awk
