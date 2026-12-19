@@ -1,10 +1,10 @@
 package main
 
 // This file wires internal/closepanes to the adapters and the frame, in one place: newClosePanes, the
-// closeagent.Panes one close reads and closes through, newIdleClosers, the idle waiter's closers, and
-// the _shut-agent and _close-pane forms (runShutAgent, runClosePane). It registers no entry:
-// close-switch, tidy-switch and close-idle-switch register these beside their markers, as
-// TestTableMatchesMarkers wants each entry to have one.
+// closeagent.Panes one close reads and closes through, newIdleClosers and newTidyClosers, the idle
+// waiter's and tidy's closers, and the _shut-agent and _close-pane forms (runShutAgent, runClosePane).
+// It registers no entry: close-switch, tidy-switch and close-idle-switch register these beside their
+// markers, as TestTableMatchesMarkers wants each entry to have one.
 
 import (
 	"context"
@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/idleclose"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/sessionarchive"
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // closePanesListWait bounds each herdr pane list, herdr agent list and claude agents --json a close
@@ -95,6 +96,35 @@ func closePanesIdleEnd(o closepanes.Outcome) idleclose.PaneEnd {
 		return idleclose.PaneKept
 	}
 	return idleclose.PaneClosed
+}
+
+// newTidyClosers is tidy's closers over one closepanes.Lists: OpenHeads reads a repo's open PRs once,
+// and PaneClosed writes the pane-closed line a close writes. The error is a frame field the close
+// needs that binary_run did not set.
+func newTidyClosers(c *call) (tidy.Closers, error) {
+	d, l, err := closePanesDeps(c)
+	if err != nil {
+		return tidy.Closers{}, err
+	}
+	return tidy.Closers{
+		OpenHeads: func(dir string) ([]string, tidy.HeadsEnd) {
+			heads, code := l.OpenHeads(dir)
+			return heads, closePanesHeadsEnd(code)
+		},
+		PaneClosed: d.PaneClosed,
+	}, nil
+}
+
+// closePanesHeadsEnd is an OpenHeads code as tidy reads it. A code it does not know is HeadsUnknown,
+// on which tidy keeps a branch's worktree.
+func closePanesHeadsEnd(code int) tidy.HeadsEnd {
+	switch code {
+	case 0:
+		return tidy.HeadsRead
+	case closepanes.OpenHeadsNoOrigin:
+		return tidy.HeadsNoOrigin
+	}
+	return tidy.HeadsUnknown
 }
 
 // closePanesShut is a Shut outcome as closeagent reads it: a die is its error with the pane kept, a

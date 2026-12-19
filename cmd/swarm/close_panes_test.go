@@ -10,6 +10,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/closepanes"
 	"github.com/redscaresu/swarm-dev/internal/idleclose"
+	"github.com/redscaresu/swarm-dev/internal/tidy"
 )
 
 // herdr's answers the fixtures share: a tab x in workspace w holding panes w:p1 and w:p2, a working
@@ -261,5 +262,62 @@ func TestIdleClosers(t *testing.T) {
 	closers.Shut("nobody")
 	if n := strings.Count(f.calls(t), "herdr agent list\n"); n != 2 {
 		t.Errorf("two Shut calls read herdr's agent list %d times; want 2, one fresh read each", n)
+	}
+}
+
+// If tidy's OpenHeads took a gh that failed, or a repo with no origin, for a read with no open PR, or
+// read a repo twice, or its PaneClosed wrote another line, a check goes red: tidy would remove the
+// worktree of a branch whose PR is open.
+func TestTidyClosers(t *testing.T) {
+	for _, tc := range []struct {
+		name, gh string
+		origin   bool
+		heads    string
+		want     tidy.HeadsEnd
+		ghCalls  int
+	}{
+		{"two open PRs", "printf 'story/a\\nstory/b\\n'", true, "story/a story/b", tidy.HeadsRead, 1},
+		{"a gh that fails", "exit 1", true, "", tidy.HeadsUnknown, 1},
+		{"a repo with no origin", "exit 1", false, "", tidy.HeadsNoOrigin, 0},
+	} {
+		f := closePanesTestSetup(t, "", nil)
+		writeExecutable(t, filepath.Join(filepath.Dir(f.log), "bin", "gh"), "#!/bin/sh\necho \"gh $*\" >> '"+f.log+"'\n"+tc.gh+"\n")
+		refsGit(t, f.project, "init", "-q")
+		if tc.origin {
+			refsGit(t, f.project, "remote", "add", "origin", "https://github.com/o/r")
+		}
+		closers, err := newTidyClosers(f.call())
+		if err != nil {
+			t.Fatal(err)
+		}
+		heads, end := closers.OpenHeads(f.project)
+		if _, again := closers.OpenHeads(f.project); again != end {
+			t.Errorf("OpenHeads over %s: a second read ended %v, the first %v", tc.name, again, end)
+		}
+		calls := f.calls(t)
+		if strings.Join(heads, " ") != tc.heads || end != tc.want || strings.Count(calls, "gh pr list -R https://github.com/o/r ") != tc.ghCalls {
+			t.Errorf("OpenHeads over %s: %q, %v, calls %q; want %q, %v and %d gh pr list", tc.name, heads, end, calls, tc.heads, tc.want, tc.ghCalls)
+		}
+	}
+
+	f := closePanesTestSetup(t, "", nil)
+	stories := filepath.Join(f.project, "docs", closePanesStories) // a name is a slug when the board has its story
+	if err := os.MkdirAll(stories, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stories, "x.md"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	closers, err := newTidyClosers(f.call())
+	if err != nil {
+		t.Fatal(err)
+	}
+	closers.PaneClosed("w:p1", "x-done", "x")
+	data, err := os.ReadFile(filepath.Join(f.project, ".swarm", "events.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if line := string(data); strings.Count(line, "\n") != 1 || !strings.Contains(line, "\tpane-closed\tx-done\t") || !strings.Contains(line, "pane=w:p1 slug=x") {
+		t.Errorf("PaneClosed wrote %q; want one pane-closed line for x-done with pane=w:p1 slug=x", line)
 	}
 }
