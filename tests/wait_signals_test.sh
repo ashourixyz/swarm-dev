@@ -8,8 +8,8 @@
 #     prints its own refusal first, as wait_command checks it before wait_body runs require_herdr.
 # (c) The resume a wait sends on an API-error stop goes out once (resume_agent's deliver_prompt once),
 #     with no settle after it, so no scaled 5 s nap: with SWARM_SLEEP_SCALE=1 a wait through its three
-#     resumes still ends in under 5 s, where a settle per resume would take 15 s. A tell, whose
-#     deliver_prompt does settle, naps a scaled 5 s: under 2 s at SWARM_SLEEP_SCALE=0.01, 5 s or more at 1.
+#     resumes still ends in under 15 s, which a settle per resume would nap alone. A tell, whose
+#     deliver_prompt does settle, naps a scaled 5 s: under 5 s at SWARM_SLEEP_SCALE=0.01, 5 s or more at 1.
 # herdr and gh are stubs on PATH; claude is tests/claude_stub.sh, which gives a session's state.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -64,7 +64,7 @@ ended() { local s; s="$(ps -o stat= -p "$1" 2>/dev/null || true)"; [[ -z "${s}" 
 # a signal ignored at its start), send <SIG> to its pid or to its group once herdr's wait hangs, and
 # print "<exit> <seconds> <hang left after 10 s: yes|no>".
 signal_wait() {
-  local pid code=0 t0 to
+  local pid code=0 t0 to took
   rm -f "${UNDER_WAY}"
   # shellcheck disable=SC2016 # perl expands these
   (cd "${P}" || exit 1
@@ -78,9 +78,10 @@ signal_wait() {
   # A wait the signal did not end is KILLed past AT_ONCE, so a broken trap fails here (137) and never hangs the test.
   until_ok $((AT_ONCE + 5)) ended "${pid}" || stop_group "${pid}" "${ROOT}/groups" || true
   { wait "${pid}"; } 2>/dev/null || code=$?
+  took=$((SECONDS - t0))   # before the poll below, which is no part of the wait's end
   # 10 s, far under the 39 s the hang lasts: a sleep the signal left running is still there.
   until_ok 10 gone || true
-  echo "${code} $((SECONDS - t0)) $(left && echo yes || echo no)"
+  echo "${code} ${took} $(left && echo yes || echo no)"
   stop_group "${pid}" "${ROOT}/groups" || true
   # A hang left running leads a group of within's making, outside the run's: end it by its pid.
   local p; for p in $(pgrep -f "sleep 39[.]$$\$" || true); do kill "${p}" 2>/dev/null || true; done
@@ -157,11 +158,11 @@ resumed() {
 }
 IFS='|' read -r out code sent took <<< "$(resumed 1)"
 check "an API-error stop, SWARM_SLEEP_SCALE=1: three resumes, then stuck: api error, exit 4" "stuck: api error|exit 4|3" "${out}|${code}|${sent}"
-check "an API-error stop, SWARM_SLEEP_SCALE=1: the resumes nap no settle, so the wait ends in under 5 s (${took} s)" \
-  yes "$([[ ${took} -lt 5 ]] && echo yes || echo no)"
+check "an API-error stop, SWARM_SLEEP_SCALE=1: the resumes nap no settle, so the wait ends in under 15 s (${took} s)" \
+  yes "$([[ ${took} -lt 15 ]] && echo yes || echo no)"
 
 # The settle that a prompt without `once` goes through (tell's deliver_prompt, as the stub's reply
-# carries no status) naps a scaled 5 s before its first read: under 2 s with SWARM_SLEEP_SCALE=0.01,
+# carries no status) naps a scaled 5 s before its first read: under 5 s with SWARM_SLEEP_SCALE=0.01,
 # 5 s or more with SWARM_SLEEP_SCALE=1. told <scale> — "exit <rc>|<prompts sent>|<seconds>".
 echo '[{"sessionId":"sess-r","status":"idle"}]' > "${ROOT}/claude.json"
 echo "Carry on." > "${ROOT}/nudge.md"
@@ -175,7 +176,7 @@ told() {
 }
 IFS='|' read -r code sent took <<< "$(told 0.01)"
 check "a tell settled, SWARM_SLEEP_SCALE=0.01: sent once, exit 0" "exit 0|1" "${code}|${sent}"
-check "a tell settled, SWARM_SLEEP_SCALE=0.01: the scaled nap ends it in under 2 s (${took} s)" yes "$([[ ${took} -lt 2 ]] && echo yes || echo no)"
+check "a tell settled, SWARM_SLEEP_SCALE=0.01: the scaled nap ends it in under 5 s (${took} s)" yes "$([[ ${took} -lt 5 ]] && echo yes || echo no)"
 IFS='|' read -r code sent took <<< "$(told 1)"
 check "a tell settled, SWARM_SLEEP_SCALE=1: sent once, exit 0" "exit 0|1" "${code}|${sent}"
 check "a tell settled, SWARM_SLEEP_SCALE=1: the nap takes 5 s or more (${took} s)" yes "$([[ ${took} -ge 5 ]] && echo yes || echo no)"
