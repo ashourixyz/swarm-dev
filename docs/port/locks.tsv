@@ -16,29 +16,27 @@
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	agent_stalled	sign_held "$1" "${slug}" "${own}"	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	herdr_wait	pane_check "${name}" "${target}"	1
 .swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 20 s	internal/nextpane/lead_agents.go	agentsWorkspace	dirlock.Take(dirlock.Deps{Store: d.Store, Now: d.Now, Sleep: d.Sleep}, dirlock.Lock{Path: lock, Wait: lockWait, StaleAfter: lockStale})	1
-<caller's path>.lock	perl-mkdir	older than a minute (find -mmin +1): removed; the take fails after 5 s	bin/lib/agents.sh	note_lock	"$1.lock"	1
 <caller's path>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 50 tries, a sleep of 0.1 s after each	internal/tells/files.go	Lock	dirlock.Take(deps, lock)	1
-.swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake	note_wake_later "$1" "$2"	1
-.swarm/inbox/<conductor>.later	noclobber	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed; the create then runs	bin/lib/agents.sh	note_wake_later	"${later}"	1
+.swarm/inbox/<conductor>.later	o-excl	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed under the inbox lock; the create then runs, holding `<epoch>.<random>`, not a pid	internal/notes/wake.go	Wake	Later(d, name, base)	1
 .swarm/inbox/<conductor>.later	o-excl	older than 2 x NOTE_WAKE_SECS + 60 s (180 s by default): removed under the inbox lock; the create then runs, holding `<epoch>.<random>`, not a pid	internal/notes/wake.go	Later	CreateExclusive(later, []byte(tok+"\n"))	1
-.swarm/state/watch-seen	o-excl	never: it is no lock but queued_sent's touch, which makes the file empty only where none is; it is never removed	internal/notes/notes.go	QueuedSent	CreateExclusive(seen, nil)	1
-.swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	note_wake_later	note_lock "$2"	1
-.swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	note_wake_now	note_lock "$2"	2
+.swarm/state/watch-seen	o-excl	never: it is no lock but the note's touch of it, which makes the file empty only where none is; it is never removed	internal/notes/notes.go	QueuedSent	CreateExclusive(seen, nil)	1
+.swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/notes/wake.go	Later	d.Lock(base)	1
+.swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/notes/wake.go	Now	d.Lock(base)	2
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	pane_check	"${lock}"	2
 .swarm/agents.tsv.lock + .swarm/agents.tsv.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	internal/agentrecord/record.go	Record	d.Lock(p.Log+LockSuffix, p.Wait)	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	settle	pane_check "${name}" "${target}" "${resumed_sum:-}"	1
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	sign_held	"${lock}"	2
 .swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	stall_reads	sign_held "$1" "${slug}" "${own}"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_claim	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_queue	note_lock "${q}"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_queue_handoff	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_queue_look	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_queue_stamp	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_requeue	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_take	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_undelivered	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_unqueue	note_lock "${TELL_QUEUE}/$1"	1
-.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed, then taken	bin/lib/agents.sh	tell_unsend	note_lock "${TELL_QUEUE}/$1"	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellqueue/queue.go	Claim	d.Lock(q)	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellqueue/queue.go	queueWrite	d.Lock(q)	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	handoffTake	d.Lock(d.base(name))	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellcheck/check.go	Look	d.Lock(base)	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellcheck/check.go	Stamp	d.Lock(d.base(name))	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	Requeue	d.Lock(d.base(name))	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	take	d.Lock(d.base(name))	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	undeliveredWrite	d.Lock(d.base(name))	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellqueue/queue.go	Unqueue	d.Lock(q)	1
+.swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	Unsend	d.Lock(d.base(name))	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, the read runs without the lock	bin/lib/agents.sh	wait_agent	pane_check "${name}" "${target}"	1
 .swarm/board-state/<stories|epics>/<slug>.lock + .swarm/board-state/<stories|epics>/<slug>.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	bin/lib/board.sh	protected_record	state_lock "${s}.lock"	1
 .swarm/reconcile.lock + .swarm/reconcile.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never; a die inside frees it through the subshell's EXIT trap	bin/lib/board.sh	reconcile	state_lock "${lock}"	1
