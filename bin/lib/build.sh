@@ -1021,13 +1021,9 @@ STARTS_PER_REVIEW=3
 
 # start_unclear <err> — true when <err>, start_agent's stderr, says the brief may have gone out:
 # deliver_prompt's sent or unread tries, in sent_note's words. Something else that could not be read
-# (its pane, origin's default branch) says nothing about the brief.
-start_unclear() {
-  case "$1" in
-    *"may or may not have the brief"*|*"herdr sent it the brief"*|*"reply to the brief could not be read"*) return 0 ;;
-  esac
-  return 1
-}
+# (its pane, origin's default branch) says nothing about the brief. The binary's _start-unclear entry
+# (cmd/swarm/start_unclear.go, internal/startretry's Unclear) decides.
+start_unclear() { binary_run _start-unclear "$1"; }
 
 # start_retryable <err> [state] — print the class and succeed when a start that failed with <err>
 # (start_agent's stderr) ran nothing and left no agent that can hold the brief, so another start loses
