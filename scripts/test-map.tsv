@@ -355,6 +355,9 @@ internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_che
 internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/select_tests_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A stacked builder's brief rule and its restack nudge (_stack-text): epic_briefs_test.sh finds the rule in a
 # builder's brief, and stacked_restack_test.sh checks the nudge reconcile sends; the rest are the Go floor.
+# A stacked story's start in Go (internal/stack, stack_start's port): nothing runs it yet, so its own Go test, over
+# testdata/ that the bash recorded, is what tests it, and go-checks runs it. The Go row's tests are its floor.
+internal/stack/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stacktext/** cmd/swarm/stack_text*.go	tests/epic_briefs_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The parents a stacked PR's body names (_stack-parents), which swarm.sh findings reads: fail_lines_test.sh
 # drives findings over a stacked PR, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
