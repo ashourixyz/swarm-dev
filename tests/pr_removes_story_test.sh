@@ -4,7 +4,7 @@
 # alone, and finish <hld> only once the HLD is planned and no epic names it; once a drop's board PR
 # merges, reconcile only drops the story's state; on an external board
 # finish deletes in place; the conductor's brief and /swarm send story
-# edits through board-pr. gh is a stub on PATH that logs to gh.log and creates a PR, which pr list
+# edits through board-pr, and the brief `conduct` writes says how an epic leaves the board. gh is a stub on PATH that logs to gh.log and creates a PR, which pr list
 # then lists as open on its head; origin is a local bare repo.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -263,9 +263,24 @@ is "finish of an HLD on an external board: deletes it in place" "0 no" "${rc} $(
 # shellcheck disable=SC2016 # the backticks are the brief's, escaped in its heredoc
 is "conduct_brief names board-pr for a story edit" yes \
   "$(has '(\`swarm.sh board-pr\`), as the lead does, never in the main checkout.' "$(awk '/^conduct_brief\(\)/,/^}/' "${REPO}/bin/lib/build.sh")")"
-# shellcheck disable=SC2016 # the backticks are the brief's, escaped in its heredoc
+# The conductor's epic end, from the brief `conduct c` writes under merge = agent (the user's settings
+# allow swarm.sh merge), on tests/diff_fixtures_start.sh's herdr and claude stubs, in pane w:lead.
+C="${ROOT}/cproj"
+mkdir -p "${C}/.claude/swarm" "${ROOT}/cc" "${ROOT}/h"; printf 'board_dir = board\nmerge = agent\n' > "${C}/.claude/swarm/config"
+echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${ROOT}/cc/settings.json"
+item "${C}/board/epics/c.md" "status: active"
+item "${C}/board/stories/c1.md" "status: ready" "epic: c" "kind: code"
+git -C "${C}" init -q -b main && git -C "${C}" add -A && git -C "${C}" commit -qm init
+# shellcheck source=tests/diff_fixtures_start.sh
+source "$(dirname "${BASH_SOURCE[0]}")/diff_fixtures_start.sh"
+start_herdr_stub "${ROOT}/bin/herdr" "${ROOT}/h"
+start_claude_stub "${ROOT}/bin"
+CLAUDE_CONFIG_DIR="${ROOT}/cc" HERDR_ENV=1 HERDR_WORKSPACE_ID=w SWARM_SLEEP_SCALE=0.01 sw "${C}" conduct c
+is "conduct c under merge = agent writes its brief" "0 yes" "${rc} $([[ -f "${C}/.swarm/briefs/conduct-c.md" ]] && echo yes || echo "no, got: ${out}")"
+CB="$(tr -s '[:space:]' ' ' < "${C}/.swarm/briefs/conduct-c.md" 2>/dev/null || true)"
+# shellcheck disable=SC2016 # literal backticks
 is "the conductor's epic end: the epic leaves with its last story's PR on an in-repo board" "yes|yes" \
-  "$(has "the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run" "$(cat "${REPO}/bin/lib/build.sh")")|$(has '\`swarm.sh finish <epic>\` only on a board outside the repo, or when the epic file is still there after' "$(cat "${REPO}/bin/lib/build.sh")")"
+  "$(has "the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run" "${CB}")|$(has '`swarm.sh finish <epic>` only on a board outside the repo, or when the epic file is still there after' "${CB}")"
 is "the conductor's board PR: the user lands it with merge = human, and its story waits for the merge" "yes|yes" \
   "$(has "With merge = human you cannot land that PR: list it in your report for the user." "$(cat "${REPO}/bin/lib/build.sh")")|$(has "start again, a story whose edit is still in a board PR." "$(cat "${REPO}/bin/lib/build.sh")")"
 # shellcheck disable=SC2016 # literal backticks
