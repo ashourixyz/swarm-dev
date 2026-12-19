@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # record.sh — records what bin/lib/build.sh's builder brief rules print, under each setting they read,
 # one <case>.out file per case beside this script, for internal/brief's rules_test.go to compare its Go
-# with. Run it from anywhere in the checkout: bash internal/brief/testdata/rules/record.sh
+# with. Run it from anywhere in a checkout from before brief-go, which moved these rules to Go and
+# deleted their bash: bash internal/brief/testdata/rules/record.sh
 # Its cases and settings match rules_test.go's rulesCases, name for name.
 # codex_rule's security pass asks security_story, which runs the binary; here it is a stand-in that
 # picks the story named secure. The Go picks with SecurityStory, which items_test.go checks against

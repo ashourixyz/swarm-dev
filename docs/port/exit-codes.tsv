@@ -63,9 +63,10 @@ _base-update	1	a refusal, printed on its last line for merge_fail: a request tha
 _base-update	1	not eleven or twelve arguments, a <pr> or <count> that is not digits, a <compare wait> that is no whole number, a <read wait> that is no seconds, or a <fetch wait> that is an @<epoch> deadline; says so on stderr	cmd/swarm/base_update.go:baseUpdateEntry	cmd/swarm/base_update_test.go
 _base-update	143	a TERM (129 a HUP, 130 an INT) stopped a read, the request, the union's commit or its push: git's or gh's group is killed and the union's refs deleted	cmd/swarm/refs.go:refsStopped	none
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
-_brief	0	printed the story's builder brief	bin/swarm.sh:main	none
-_brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
-_brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	none
+_brief	0	printed the story's builder brief, and on stderr what it said meanwhile	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
+_brief	1	given the slug alone, the story's repo could not be found; prints why	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
+_brief	1	the repo is not named, the name is bad or its folder has no .git	internal/base/base.go:RepoDir	cmd/swarm/brief_test.go
+_brief	2	not one or three arguments, or no project brief field in the frame; says so	cmd/swarm/brief.go:briefEntry	cmd/swarm/brief_test.go
 _build-started	0	printed when the story's current build started, an empty line for none	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	2	other than one argument	cmd/swarm/red_scan.go:redScanBuildStarted	none
@@ -75,9 +76,10 @@ _ci-gate	5	methods: every one of its 3 reads failed on the network; prints the r
 _ci-red-scan	0	the story's red heads stepped it up (the _ladder-step it ran exited 0 or STEP_UP_PARTWAY)	internal/redscan/redscan.go:Scan	none
 _ci-red-scan	1	nothing stepped up: too few red heads this build, the head green or refused, the builder closed or busy, or the step-up refused or busy	internal/redscan/redscan.go:Scan	none
 _ci-red-scan	2	other than three arguments	cmd/swarm/red_scan.go:redScanCI	none
-_close-when-idle	0	the idle-close helper finished	bin/swarm.sh:main	none
-_close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-_close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
+_close-when-idle	0	the idle-close helper finished	cmd/swarm/close_idle.go:runCloseWhenIdle	cmd/swarm/close_idle_test.go
+_close-when-idle	1	not run inside a herdr pane; says so on stderr	cmd/swarm/close_idle.go:runCloseWhenIdle	cmd/swarm/close_idle_test.go
+_close-when-idle	1	missing or bad name, pane or pid argument; prints usage	internal/idleclose/idleclose.go:Wait	cmd/swarm/close_idle_test.go
+_close-when-idle	2	a frame field the waiter or its closes need is unset, or CLOSE_IDLE_POLL is no number of seconds; says which	cmd/swarm/close_idle_entry.go:closeIdleEntry	none
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _costs-diff	0	printed the first file in the diff on stdin whose added or removed lines change a costs: line, nothing when no file does	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
@@ -437,9 +439,12 @@ swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	
 tell	0	the findings, nudge or resume was sent, queued, or noted	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh
 tell	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tell.go:tellRun	cmd/swarm/tell_test.go
 tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
-tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
-tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
+tidy	0	empty and retired panes were listed or closed	cmd/swarm/tidy.go:runTidy	tests/reconcile_pull_test.sh
+tidy	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tidy.go:runTidy	cmd/swarm/tidy_test.go
+tidy	1	the frame lacks a field its closers need; says which	cmd/swarm/tidy_entry.go:tidyEntry	cmd/swarm/tidy_entry_test.go
+tidy	1	--yes with no pane id, or herdr lists unreadable; says why	internal/tidy/tidy.go:Panes	cmd/swarm/tidy_test.go
+tidy	1	git could not list the worktrees, or herdr gave no pane list for them; says why	internal/tidy/tidy.go:Worktrees	none
+tidy	1	--board with anything after it, or git could not read the board's history; says why	cmd/swarm/tidy.go:tidyCmdBoardForm	cmd/swarm/tidy_test.go
 unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
 unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
 update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not; or a warning, with no binary or no one install recorded	cmd/swarm/update.go:updateRun	tests/update_test.sh cmd/swarm/update_test.go

@@ -697,10 +697,6 @@ dispatch() {
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
-    tidy)   if [[ "${1:-}" == --board ]]; then
-              [[ $# -eq 1 ]] || die "tidy: --board takes nothing after it (swarm.sh tidy --board)"
-              tidy_board
-            else require_herdr; tidy_panes "${1:-}"; tidy_worktrees "${1:-}"; fi ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
@@ -723,7 +719,6 @@ dispatch() {
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
-    _brief) src="$(repo_dir "$(fm "${BOARD}/stories/${1:?slug}.md" repo)")" || die "${src}"; story_brief "$1" "${src}" main ;;   # test hook: a story's builder brief
     _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
@@ -733,7 +728,6 @@ dispatch() {
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
-    _close-when-idle) require_herdr; close_idle_wait "${1:-}" "${2:-}" "${3:-}" ;;   # close_when_idle's detached waiter: closes a retired review pane after its own merge or a handover, or an epic's conductor after a merge --board of its Finish PR
     _fix-main) main_red_run "${1:?repo}" "${2:?base}" "${3:?sha}" ;;   # wait --lead's detached fix-main writer for a red base head (main_red_fix)
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
     _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
@@ -749,7 +743,7 @@ dispatch() {
 # _session-id and _session-state are the binary's helper entries that recorded_session and session_state run: each reads agents.tsv (and the session list on stdin) and writes nothing.
 # _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
-# _tidy-panes is the binary's helper entry that tidy runs: it reads the tab records and the herdr lists it is given, and writes nothing.
+# _tidy-panes is the binary's pick of the panes tidy closes, run alone: it reads the tab records and the herdr lists it is given, and writes nothing.
 # _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
 # _session-mark and _session-took are the ones session_mark and session_took run: each reads a session's log and writes nothing.
 # _turn-over is the one turn_over runs: it reads a session's log and writes nothing.
@@ -763,7 +757,7 @@ dispatch() {
 # _clashes reads the board's stories and writes nothing.
 # _dropped-lines is the dropped-lines check, which the dropped-lines command runs in-process: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
-# _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (close_idle_wait).
+# _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (the binary's, internal/idleclose).
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
 # doctor writes nothing: it reads files and runs version and login probes.
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
@@ -971,6 +965,7 @@ codex_review() {
       || die "SWARM_STORY=${SWARM_STORY}: ${story} has no **Done when** with an item under it"
     args=("${prompt}")
   fi
+  # shellcheck disable=SC2154 # assigned in another file
   left=$((CFG_codex_minutes * 60))
   [[ ! "${SWARM_CODEX_SECONDS:-}" =~ ^[1-9][0-9]*$ ]] || left="${SWARM_CODEX_SECONDS}"
   budget="${left}"

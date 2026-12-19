@@ -79,6 +79,8 @@ mtime python3
 stuck_rows_body python3
 tidy python3
 tidy_panes_body python3 awk sed perl curl
+tidy_worktrees_body python3 awk sed perl du
+tidy_board_body python3 awk sed perl
 waiting_agents_body python3
 resend_box_body python3
 hook_idle python3 sed
@@ -222,6 +224,8 @@ pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
+brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
 costs_diff_body python3 awk sed perl
+close_idle_body python3 awk sed perl

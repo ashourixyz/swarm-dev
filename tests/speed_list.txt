@@ -114,3 +114,5 @@ dropped_own_story
 tell_body
 reconcile_merged
 pane_stop
+brief_plain
+rules_review_r1
