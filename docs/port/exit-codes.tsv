@@ -83,6 +83,9 @@ _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
+_dropped-hold	0	printed the hold's outcome on three lines: pass, held, unchecked or refuse; the record line; then the hold's what, its why or the refusal	internal/merge/droppedhold.go:DroppedHold	cmd/swarm/dropped_hold_test.go tests/merge_rules_gates_test.sh
+_dropped-hold	1	not six or seven arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a <head> that is no full SHA or a <wait> that is no whole number; says so on stderr	cmd/swarm/dropped_hold.go:droppedHoldEntry	cmd/swarm/dropped_hold_test.go
+_dropped-hold	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	none
 _escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	bin/lib/lifecycle.sh:escalate_story	tests/close_arms_test.sh
 _escalate-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
@@ -320,10 +323,11 @@ dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	none
 dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	none
 drop	0	the escalated story was taken off the board in a board PR	bin/swarm.sh:main	tests/board_pr_kinds_test.sh
 drop	1	missing or bad slug or reason, no such story, or story not escalated	bin/lib/board.sh:drop_story	none
-dropped-lines	0	no line of the base was dropped, or the head was checked clean	bin/swarm.sh:main	tests/dropped_lines_test.sh
-dropped-lines	1	a merge dropped a line of the base; prints each line	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
-dropped-lines	2	bad argument, git too old, or the PR head moved; says why	bin/lib/merge.sh:dropped_lines	tests/dropped_lines_test.sh
-dropped-lines	2	any stop that is no dropped line, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
+dropped-lines	0	no line of the base was dropped, or the head was checked clean	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	1	a merge dropped a line of the base; prints each line	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	bad argument, git too old, or the PR head moved; says why	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	a SWARM_BASE_MOVED_WAIT that is no whole number, or a TERM, HUP or INT, which kills its reads' groups and deletes the refs	cmd/swarm/dropped_cmd.go:droppedCmdEntry	cmd/swarm/dropped_cmd_test.go
+dropped-lines	2	any stop before the binary runs, such as not in a swarm project	bin/swarm.sh:EXIT trap	tests/dropped_lines_test.sh
 features	0	prints that features moved into flow's features section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	tests/fail_lines_test.sh
 findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	internal/findings/findings.go:Run	fx_findings_bad,internal/findings/findings_test.go

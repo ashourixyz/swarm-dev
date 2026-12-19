@@ -105,4 +105,5 @@ deliver_body
 story_env_body
 agent_claude_builder
 resume_start_body
+dropped_own_story
 tell_body
