@@ -22,7 +22,7 @@ type projectCase struct {
 }
 
 // projectCases are bash's project_rules runs, recorded at 2b2251a4 by sourcing the function from
-// bin/lib/build.sh and running it on each case's files, with SWARM_HOME, PROJECT_DIR and
+// bin/lib/build.sh and running it on each case's files, with the plugin root, PROJECT_DIR and
 // PROJECT_BRIEF set as bin/swarm.sh sets them, its stdout and stderr printed with printf %q.
 var projectCases = []projectCase{
 	{name: "no rules.md: the brief alone, and the warning",
