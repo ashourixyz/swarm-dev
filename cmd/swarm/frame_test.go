@@ -532,6 +532,76 @@ func TestFixturePrintsTheStoryFields(t *testing.T) {
 	}
 }
 
+// frameCloseHandoff is handoff with the close fields, as binary_run hands them over, and name taken out
+// when it is not empty.
+func frameCloseHandoff(name string) []string {
+	env := append(handoff("", ""), frameEnvCloseIdleSeconds+"=1200", frameEnvCloseCmdSeconds+"=1200",
+		frameEnvCloseIdlePoll+"=5", frameEnvClosingDir+"=/proj/.swarm/closing",
+		frameEnvStepUpPartway+"=4", frameEnvStepUpBusy+"=5")
+	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
+}
+
+// frameCloseWholeReads are the close fields' whole-number accessors, each with the name it reads and
+// frameCloseHandoff's value.
+var frameCloseWholeReads = []struct {
+	name string
+	read func(frame) (int, error)
+	want int
+}{
+	{frameEnvCloseIdleSeconds, frame.closeIdleSeconds, 1200},
+	{frameEnvCloseCmdSeconds, frame.closeCmdSeconds, 1200},
+	{frameEnvCloseIdlePoll, frame.closeIdlePoll, 5},
+	{frameEnvStepUpPartway, frame.stepUpPartway, 4},
+	{frameEnvStepUpBusy, frame.stepUpBusy, 5},
+}
+
+// If an accessor reads another field or drops its value, this goes red.
+func TestFrameReadsTheCloseFields(t *testing.T) {
+	f := readFrame(frameCloseHandoff(""))
+	if got, err := f.closingDir(); err != nil || got != "/proj/.swarm/closing" {
+		t.Errorf("closingDir() = %q, %v; want the closing dir, no error", got, err)
+	}
+	for _, r := range frameCloseWholeReads {
+		if got, err := r.read(f); err != nil || got != r.want {
+			t.Errorf("the accessor for %s = %d, %v; want %d, no error", r.name, got, err, r.want)
+		}
+	}
+}
+
+// If any close field's accessor stops failing on its field unset, or a number's on a value that is no whole
+// number, an entry run outside binary_run reads an empty path or a 0 and goes on: this goes red.
+func TestFrameCloseFieldsFail(t *testing.T) {
+	unset := func(name string) string {
+		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+	}
+	if got, err := readFrame(frameCloseHandoff(frameEnvClosingDir)).closingDir(); err == nil || err.Error() != unset(frameEnvClosingDir) || got != "" {
+		t.Errorf("closingDir() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvClosingDir))
+	}
+	for _, r := range frameCloseWholeReads {
+		if got, err := r.read(readFrame(frameCloseHandoff(r.name))); err == nil || err.Error() != unset(r.name) || got != 0 {
+			t.Errorf("the accessor for %s with it unset = %d, %v; want 0 and %q", r.name, got, err, unset(r.name))
+		}
+		env := append(frameCloseHandoff(r.name), r.name+"=2x")
+		if got, err := r.read(readFrame(env)); err == nil || got != 0 {
+			t.Errorf("the accessor for %s set to 2x = %d, %v; want 0 and an error", r.name, got, err)
+		}
+	}
+}
+
+// If wrapper-fixture's close-fields form drops a field or prints a failed one as a value, the dispatch check
+// reads the wrong lines: this goes red.
+func TestFixturePrintsTheCloseFields(t *testing.T) {
+	r := runFixture(t, frameCloseHandoff(""), "", "wrapper-fixture", fixtureCloseForm)
+	want := "close_idle_seconds = 1200\nclose_cmd_seconds = 1200\nclose_idle_poll = 5\nclosing_dir = /proj/.swarm/closing\nstep_up_partway = 4\nstep_up_busy = 5\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureCloseForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameCloseHandoff(frameEnvClosingDir), "", "wrapper-fixture", fixtureCloseForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "closing_dir unset") {
+		t.Errorf("wrapper-fixture %s: stdout %q; want a line closing_dir unset", fixtureCloseForm, r.stdout)
+	}
+}
+
 // frameOutcomeCall is a call whose frame's die file is dieFile, over the real store.
 func frameOutcomeCall(dieFile string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	out, errs := &bytes.Buffer{}, &bytes.Buffer{}
