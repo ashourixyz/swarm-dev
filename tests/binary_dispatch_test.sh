@@ -44,6 +44,8 @@
 # The writers' fields: wrapper-fixture writer-fields prints board_paths' lines for a board at the root, in
 # docs/ and outside the repo (none), and the finding kind rule, as bash holds them; never a caller's, and
 # the board's paths unset where board_paths is not defined (a test arm _frame-nopaths).
+# The story fields: wrapper-fixture story-fields prints the project brief's path, with no brief file and
+# with one, and STARTS_PER_REVIEW and CAP_ROUND, as bash holds them; never a caller's.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -427,6 +429,20 @@ sw "${T}" SWARMDEV_STATE_DIR=stale SWARMDEV_CLAUDE_JSON=stale -- wrapper-fixture
 check "start fields: a caller's SWARMDEV_STATE_DIR and SWARMDEV_CLAUDE_JSON never reach the binary" \
   "state_dir = ${P}/.swarm/state|claude_json = ${CLAUDE_CONFIG_DIR}/.claude.json" \
   "$(grep -E '^(state_dir|claude_json) = ' <<< "${out}" | paste -sd '|' -)"
+
+# The story fields: the project brief's path, whether or not the file exists, and STARTS_PER_REVIEW and
+# CAP_ROUND as bash holds them (bin/lib/build.sh); never a caller's.
+STORY_RE='^(project_brief|starts_per_review|cap_round)'
+BRIEF="${P}/.claude/swarm/brief.md"
+rm -f "${BRIEF}"
+sw "${T}" -- wrapper-fixture story-fields
+check "story fields: with no brief file, each reaches the binary as bash holds it" \
+  "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
+printf 'a brief\n' > "${BRIEF}"
+sw "${T}" SWARMDEV_PROJECT_BRIEF=stale SWARMDEV_STARTS_PER_REVIEW=stale SWARMDEV_CAP_ROUND=stale -- wrapper-fixture story-fields
+check "story fields: with a brief file, each reaches the binary as bash holds it, never a caller's" \
+  "0|project_brief = ${BRIEF}|starts_per_review = 3|cap_round = 2" "${rc}|$(grep -E "${STORY_RE}" <<< "${out}" | paste -sd '|' -)"
+rm -f "${BRIEF}"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
 # the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum

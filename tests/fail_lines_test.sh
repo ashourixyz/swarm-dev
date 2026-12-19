@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fail_lines_test.sh — swarm.sh findings names each test a PR creates whose FAIL line the PR
-# body lacks, as rules-unchecked, and mutation_rule tells builders to paste that line. gh is a stub
+# body lacks, as rules-unchecked, and the brief swarm.sh _brief prints tells builders to paste that line. gh is a stub
 # on PATH: the PR's body (with its URL) comes from ${FX}/pr.json and its diff from ${FX}/diff.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -461,9 +461,12 @@ check "with no parent read, every new test is the PR's own" \
   rules-unchecked: tests/p_test.sh has no FAIL line in the PR body (log-finding --reviewer ci rules-unchecked ${URL} …)" \
   "$(unchecked)"
 
-# The brief's text as mutation_rule prints it, and AGENTS.md's mutation paragraph on one line.
-# SWARM_HOME is the plugin's root, which the rule names swarm.sh under.
-rule="$(export SWARM_HOME=/plugin; eval "$(sed -n '/^mutation_rule() {/,/^}/p' "${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)"; mutation_rule)"
+# The mutation rule as a builder reads it, in the brief swarm.sh _brief prints for a story, whitespace
+# squeezed, and AGENTS.md's mutation paragraph on one line. The brief names swarm.sh under the
+# plugin's root, this checkout.
+mkdir -p "${P}/docs/stories"
+printf '%s\n' --- "status: ready" "kind: code" --- "" "# mr" "" "**Done when:**" "- it holds" > "${P}/docs/stories/mr.md"
+rule="$(cd "${P}" && PATH="${ROOT}/bin:${PATH}" env -u SWARM_PROJECT -u HERDR_ENV bash "${SWARM}" _brief mr 2>&1 | tr -s '[:space:]' ' ')"
 agents_para="$(sed -n '/^- Prove a mutation/,/^$/p' "$(dirname "${SWARM}")/../AGENTS.md" | tr '\n' ' ' | tr -s ' ')"
 has_text() { grep -qF "$1" <<< "$2" && echo yes || echo no; }
 check "mutation_rule tells builders to paste each test's FAIL line into the PR body" "yes|yes" \
@@ -473,7 +476,7 @@ check "mutation_rule: in place with cp before the PR opens, on a copy without .g
   "$(has_text "Before the PR opens, do it in place: back up the file you fixed with cp" "${rule}")|$(has_text "After the PR opens, prove it on a copy of the worktree without .git, never in place" "${rule}")|$(has_text "Make the copy in a new directory outside the worktree" "${rule}")"
 # If the brief stops naming fail-lines, a missing FAIL line is found only in the PR's review round.
 check "mutation_rule says to run fail-lines on the body file before gh pr create and each push that adds a test" "yes" \
-  "$(has_text "Before \`gh pr create\`, and before each push that adds a test, write the PR body to a file, run \`/plugin/bin/swarm.sh fail-lines <body-file>\` in the worktree and fix every line it prints" "${rule}")"
+  "$(has_text "Before \`gh pr create\`, and before each push that adds a test, write the PR body to a file, run \`${SWARM} fail-lines <body-file>\` in the worktree and fix every line it prints" "${rule}")"
 check "mutation_rule says to push what is ready and put further points in the PR body" "yes" \
   "$(has_text "Push what is ready, and put further points in the PR body" "${rule}")"
 check "AGENTS.md's mutation paragraph has the same before/after split and the push line" "yes|yes|yes|yes" \

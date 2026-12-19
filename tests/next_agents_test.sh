@@ -367,12 +367,9 @@ for k in nudge resume; do told "tell takes the kind ${k}" idle "${k}" findings.m
 # and finds it set in sess-s1's log after the tell began; a nudge or resume tell, or goal off, sends one record.
 # The events log holds one ok tell:findings line, and when the goal step fails, its failure after it.
 records() { grep -c '^--$' "${dir}/sent" 2>/dev/null || true; }
-# reply — reply_sentence's text, or a line no goal holds when it is not found (an empty want matches any goal).
-reply() {
-  local f; f="$(awk '/^reply_sentence\(\)/,/^}$/' "${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)"
-  [[ -n "${f}" ]] || { echo "no reply_sentence() in bin/swarm.sh or bin/lib/*.sh"; return; }
-  (eval "${f}"; reply_sentence)
-}
+# REPLY — the reply a story's brief and goal ask a builder for, as a literal: the /goal a findings tell
+# sends must hold it word for word.
+REPLY="When CI is green, reply with the PR URL, what changed in three lines, and the codex findings and the mutation, then stay open: the conductor may send review findings to fix on the same PR."
 goalcase() { # <name> <0: told with a goal, 1: refused naming s1> <want in the /goal or the refusal> <tell args...>
   # A refusal leaves $NREC records (2: the /goal was sent) and says the findings must not be sent again.
   # The line that counts the round ends in round=1 verdict=findings: main's ok line, or for a goal step
@@ -399,7 +396,7 @@ onerecord() { # <name> <tell args...> — the tell sends one record, no goal
     echo "FAIL ${name}: sent '$(cat "${dir}/sent" 2>/dev/null)'"; fails=$((fails + 1)); fi
 }
 mkdir -p "${dir}/.claude/swarm"; echo "goal = 4" > "${dir}/.claude/swarm/config"
-TELL_GOAL=new goalcase "goal on: a findings tell sends the findings, then mid-turn a /goal with the story reply, and finds it set" 0 "$(reply)" findings findings.md
+TELL_GOAL=new goalcase "goal on: a findings tell sends the findings, then mid-turn a /goal with the story reply, and finds it set" 0 "${REPLY}" findings findings.md
 TELL_GOAL=old goalcase "goal on: only a set entry older than the tell fails the tell, naming s1" 1 "the findings were delivered, but its session log shows no goal set" findings findings.md
 TELL_GOAL=pane goalcase "goal on: a goal on the pane with no new entry fails the tell, naming s1" 1 "the findings were delivered, but its session log shows no goal set" findings findings.md
 # The /goal goes only into a turn that has started, never into a dialog: nothing is typed otherwise.
