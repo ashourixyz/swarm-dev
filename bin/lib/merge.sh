@@ -1018,6 +1018,28 @@ base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 # internal/eventreads' BaseAcceptedFrom).
 base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
 
+# pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
+# commits (dropped_lines), through the binary's _pr-fetch entry
+# (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
+# BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
+# <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
+# full_name): a repo that moved keeps its old name as a redirect, so a PR URL under the old name is
+# origin's. It fetches refs/pull/<n>/head and <base> into refs of this run's own,
+# refs/swarm/dropped-lines/<n>-<pid>/head and /base. It writes no FETCH_HEAD and, with an empty --refmap,
+# no origin/<base>: two runs share neither, and another fetch cannot move the base read against. The
+# fetched head must be <head>, else it stops naming both. It sets DROPPED_REF, whose refs
+# dropped_refs_drop deletes, DROPPED_TIP, the fetched base commit, and DROPPED_DIR, the clone, from the
+# entry's three lines. Every stop is a die whose line starts `<who>: `; the entry has deleted the refs
+# by then, so DROPPED_REF stays empty.
+pr_fetch() {
+  local out rc=0
+  out="$(binary_run _pr-fetch "$1" "$2" "$3" "$4" "$5" "$$" "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" \
+    "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}")" || rc=$?
+  [[ ${rc} -eq 0 ]] || die "${out:-$1: _pr-fetch exited ${rc} on https://github.com/$2/pull/$3, so its head and $5 were not fetched}"
+  # shellcheck disable=SC2034 # DROPPED_TIP and DROPPED_DIR are read by pr_fetch's callers, DROPPED_REF by dropped_refs_drop
+  { IFS= read -r DROPPED_REF; IFS= read -r DROPPED_TIP; IFS= read -r DROPPED_DIR; } <<< "${out}"
+}
+
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
 # <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
 # <reviewed> may merge <head> with no new review (merge_pr), through the binary's _base-merges-only entry
