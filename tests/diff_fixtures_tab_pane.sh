@@ -27,9 +27,11 @@ fx_tab_pane_body() {
     FX_CMD=("$(moved_bin)" _tab-pane t s)
     return 0
   fi
+  # The tree's tab_pane goes to a file, sourced below: in a "$( )", macOS's bash 3.2 brace-expands the
+  # sed program's {/,/^} although it is quoted.
+  sed -n '/^tab_pane() {/,/^}/p' "${TREE}/bin/lib/build.sh" > "${ROOT}/tab_pane.sh"
   # shellcheck disable=SC2016 # the inner bash expands its own names
   FX_CMD=(env "STATE_DIR=${p}/.swarm/state" bash -c '
     json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-    eval "$(sed -n "/^tab_pane() {/,/^}/p" "$1/bin/lib/build.sh")"
-    tab_pane t s' _ "${TREE}")
+    source "$1"; tab_pane t s' _ "${ROOT}/tab_pane.sh")
 }
