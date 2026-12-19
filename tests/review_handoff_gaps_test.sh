@@ -363,10 +363,17 @@ sed -i.bak -e 's/^status: review/status: ready/' -e '/^prs: /d' "${B}/stories/s1
 # pipefail, out of any condition (its die line, or ok, is the command's own review-agent event), where start_agent fails its first <fails> tries with <err>; with
 # [state], a failed start leaves pane w:p7, which read_state reads as [state] (unlisted: herdr cannot
 # list agents). herdr's pane list lists RETRY_LIVE's panes, and each pane close goes in ${ROOT}/closed. Prints "<starts>|<naps>|<exit>" and then each review-agent outcome in events.tsv, one a line.
-# close_pane closes a pane through the binary's _pane-gone, which runs herdr from PATH and never sees
-# the herdr function below: retry-bin/herdr logs that close as the function does.
+# close_pane closes a pane through the binary's _pane-gone, and tab_pane reads the pane list through its
+# _tab-pane: each runs herdr from PATH and never sees the herdr function below, so retry-bin/herdr
+# lists RETRY_LIVE's panes and logs a close as the function does.
 mkdir -p "${ROOT}/retry-bin"
-printf '#!/bin/sh\n[ "$1 $2" != "pane close" ] || echo "$3" >> "$RETRY_ROOT/closed"\n' > "${ROOT}/retry-bin/herdr"
+cat > "${ROOT}/retry-bin/herdr" <<'STUB'
+#!/bin/sh
+case "$1 $2" in
+  "pane list") [ -z "${RETRY_LIVE:-}" ] || printf '{"result":{"panes":[{"pane_id":"%s"}]}}\n' "${RETRY_LIVE}" ;;
+  "pane close") echo "$3" >> "$RETRY_ROOT/closed" ;;
+esac
+STUB
 chmod +x "${ROOT}/retry-bin/herdr"
 retry() {
   rm -f "${ROOT}/starts" "${ROOT}/naps" "${ROOT}/began" "${ROOT}/closed" "${F}.prev" "${F%.md}.head" "${STOP}.prev"
