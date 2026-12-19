@@ -79,6 +79,7 @@ stuck_rows_blocked
 swarms
 test_running_pane
 tidy
+tidy_worktrees
 trusted_git
 turn_over_ended
 unblock_scan
