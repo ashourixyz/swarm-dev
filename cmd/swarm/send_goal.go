@@ -16,8 +16,8 @@ import (
 )
 
 // sendGoalArgs is how many arguments _send-goal takes: <slug> <goal-file> <brief|findings> <since>
-// <pane> <message>.
-const sendGoalArgs = 6
+// <pane>.
+const sendGoalArgs = 5
 
 func init() {
 	// bash's send_goal (bin/lib/build.sh) runs it in place of its own loops.
@@ -28,18 +28,18 @@ func init() {
 }
 
 // sendGoal is the _send-goal entry, which bash's send_goal runs as `binary_run _send-goal <slug>
-// <goal-file> <brief|findings> <since> <pane> <message>`: <pane> is TELL_PANE, empty for own_target's,
-// and <message> is goal_message's line for the goal file's condition. It runs goal.Send for <slug>'s
-// builder (agent_name's cut of it) with PROMPT_TIMEOUT_MS from the frame, and exits 0 once the /goal set;
-// on a failure it exits 1 with send_goal's die line. It prints nothing on stdout. <since> is an epoch,
+// <goal-file> <brief|findings> <since> <pane>`: <pane> is TELL_PANE, empty for own_target's. It runs
+// goal.Send for <slug>'s builder (agent_name's cut of it) with the goal file's condition and
+// PROMPT_TIMEOUT_MS from the frame, and exits 0 once the /goal set; on a failure, a goal file it cannot
+// read included, it exits 1 with send_goal's die line. It prints nothing on stdout. <since> is an epoch,
 // to the sub-second when tell's findings give it so. Other arguments, a since that is no number or a
 // frame without its fields exit exitUsage with one line.
 func sendGoal(c *call) int {
 	if len(c.args) != sendGoalArgs {
-		return c.die(exitUsage, "_send-goal takes <slug> <goal-file> <brief|findings> <since> <pane> <message>, and was given "+
+		return c.die(exitUsage, "_send-goal takes <slug> <goal-file> <brief|findings> <since> <pane>, and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	slug, file, kind, since, pane, msg := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok _send-goal's command line, no file's columns
+	slug, file, kind, since, pane := c.args[0], c.args[1], c.args[2], c.args[3], c.args[4] // outcome-scan: ok _send-goal's command line, no file's columns
 	if kind != goal.KindBrief && kind != goal.KindFindings {
 		return c.die(exitUsage, "_send-goal: the kind is "+goal.KindBrief+" or "+goal.KindFindings+", not '"+kind+"'")
 	}
@@ -59,23 +59,27 @@ func sendGoal(c *call) int {
 	if err != nil || limit < 0 {
 		return c.die(exitUsage, "_send-goal: the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number")
 	}
+	cond, err := c.store.ReadFile(file)
+	if err != nil {
+		return c.die(1, slug+": cannot read its goal file "+file+" ("+err.Error()+"), so no /goal was sent")
+	}
 	name := agentnames.Cut(slug, limit)
-	a := goal.SendArgs{Slug: slug, Name: name, Kind: kind, Since: at, TimeoutMs: timeout}
-	if err := goal.Send(sendGoalDeps(c, name, file, since, pane, msg), a); err != nil {
+	a := goal.SendArgs{Slug: slug, Name: name, Kind: kind, Condition: string(cond), Since: at, TimeoutMs: timeout}
+	if err := goal.Send(sendGoalDeps(c, name, file, since, pane), a); err != nil {
 		return c.die(1, err.Error())
 	}
 	return 0
 }
 
 // sendGoalDeps is goal.SendDeps for agent name: session_state over one claude agents --json a read,
-// session_mtime, the once delivery of msg to pane (else own_target's), goal_entry for the goal file's
-// condition since since, clock.Nap and clock.Real.
-func sendGoalDeps(c *call, name, file, since, pane, msg string) goal.SendDeps {
+// session_mtime, the once delivery of Send's message to pane (else own_target's), goal_entry for the
+// goal file's condition since since, clock.Nap and clock.Real.
+func sendGoalDeps(c *call, name, file, since, pane string) goal.SendDeps {
 	h := herdr.Runner{}
 	return goal.SendDeps{
 		State: func() string { return sendGoalState(c, h, name) },
 		Mtime: func() (int64, bool) { return sessionNewest(c, c.frame.agentsLog, name, c.frame.claudeProjects) },
-		Deliver: func() error {
+		Deliver: func(msg string) error {
 			target := pane
 			if target == "" {
 				t, err := sendGoalTarget(c, h, name)

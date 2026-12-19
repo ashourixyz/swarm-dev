@@ -163,6 +163,13 @@ _origin-repo	0	printed the project's origin as gh names it, owner/name in lower 
 _origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	143	a TERM (129 a HUP, 130 an INT) stopped gh's read: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/origin_test.go
+_pane-check	0	printed the pane's kind, time and line, each empty for none	cmd/swarm/pane_check.go:paneCheckRun	tests/agent_liveness_test.sh
+_pane-check	1	stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckPrint	none
+_pane-check	2	not two to five arguments, a time that is not epoch seconds, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckRun	cmd/swarm/pane_check_test.go
+_pane-check	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed, and the pane's lock let go	cmd/swarm/pane_check.go:paneCheckCaught	cmd/swarm/pane_check_test.go
+_pane-stop	0	printed the stop the pane's text ends on, or nothing for none	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
+_pane-stop	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStop	none
+_pane-stop	2	given an argument; says so	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
 _pr-fetch	0	fetched PR <n>'s head and <base> into refs/swarm/dropped-lines/<n>-<id>/head and /base, the head the one given, and printed the refs' stem, the base commit and the clone on three lines	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no such repo, a clone with no origin or another repo's, a fetch past its wait or failing, a ref left with no commit, a head that is not <head>	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go
@@ -240,8 +247,11 @@ _security-story	0	the story is risk: high, or SecurityWordsRE matches its touche
 _security-story	1	the story gets no security pass	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _security-story	2	not one argument, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
-_send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
-_send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
+_send-goal	1	the goal file could not be read, the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
+_send-goal	2	not five arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
+_goal-preflight	0	the goal is off and Claude Code passed (or was checked already), or the story's goal condition, printed, fits SendMax and Claude Code is MinClaude or later	cmd/swarm/goal_preflight.go:goalPreflight	tests/epic_goal_test.sh
+_goal-preflight	1	no Done when with an item, a /goal message over SendMax, Claude Code too old or not listed, or a condition it could not print; says why on stdout for bash's die	cmd/swarm/goal_preflight.go:goalPreflight	tests/epic_goal_test.sh
+_goal-preflight	2	not four arguments; says so on stdout	cmd/swarm/goal_preflight.go:goalPreflight	none
 _sign-blocked-lines	0	printed the sign-blocked: line, or none	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
 _sign-blocked-lines	1	stdin could not be read, or its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	none
 _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesSignRun	cmd/swarm/lead_agent_lines_test.go
@@ -259,6 +269,13 @@ _step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:requ
 _step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
 _step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_stop-id	0	printed the stop's id	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
+_stop-id	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStopID	none
+_stop-id	2	not three arguments, or line numbers that name no stop in the text; says so	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
+_stop-kind	0	printed api-error or model-error: the agent's turn ended on it and herdr reads it done or idle	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	1	no such stop on its pane, or herdr reads the agent busy; prints nothing	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	2	not two arguments, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed	cmd/swarm/pane_check.go:paneCheckCaught	none
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go

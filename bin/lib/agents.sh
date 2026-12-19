@@ -52,8 +52,6 @@ require_herdr() { [[ "${HERDR_ENV:-}" == 1 ]] || die "not running inside a herdr
 # finds the root (internal/trust/root.go), reads the file, decides and prints the die line: one process start.
 require_trusted() { binary_run _require-trusted "$1" "${CLAUDE_CONFIG_DIR:-${HOME}}/.claude.json" || exit 1; }
 
-# shellcheck disable=SC2034 # read in another file
-GOAL_MIN_CLAUDE=2.1.269   # the oldest with /goal, which goal = N needs (the epic's floor; the spike ran 2.1.299)
 CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 
 # require_claude [min] — stop unless the installed Claude Code is <min> (default the binary's
@@ -61,9 +59,9 @@ CLAUDE_CHECKED=""   # set once require_claude passes, so a run checks once
 # HERDR_PANE_ID), that session must also be in Claude Code's own list, or the readers would find no
 # agent there. From a plain shell with no session, only the version is checked. The binary's
 # _require-claude entry (cmd/swarm/startcheck.go, internal/startcheck) checks and dies. Once a check
-# passes, later calls in the same run return at once: `story` checks before its worktree (with goal
-# on, for GOAL_MIN_CLAUDE), then start_agent hands CLAUDE_CHECKED to the binary's start, which checks
-# again only when it is empty.
+# passes, later calls in the same run return at once: `story` checks before its worktree (goal_preflight's
+# _goal-preflight, with goal on for internal/goal's MinClaude), then start_agent hands CLAUDE_CHECKED to
+# the binary's start, which checks again only when it is empty.
 # shellcheck disable=SC2120 # another file's callers pass it
 require_claude() {
   [[ -z "${CLAUDE_CHECKED:-}" ]] || return 0
@@ -584,99 +582,50 @@ pane_sum() { printf '%s' "$(pane_text "$1")" | cksum; }
 PANE_DIR="${PROJECT_DIR}/.swarm/panes"
 
 # pane_stop — read pane text on stdin and print "<line number>\t<kind>\t<prompt>\t<line>" for the stop
-# its last turn ended on: no reply (⏺ or ●) and no submitted prompt (`> text`) after it. <prompt> is
-# the line number of the last submitted prompt above it, 0 for none. The stop is Claude Code's own
-# `API Error:` line (or `API Error (<model>):`), after ⏺ or ● at the margin (api-error), or the tool
-# result Claude Code gives for a denial, `Error: Permission for this action was denied by the Claude
-# Code auto mode classifier.` (auto-denied). An API error whose status is 400 or 404 and whose text
-# names the model (model ID, model identifier, inference profile, model_not_found) is model-error: the
-# provider refused the model the session asks for, so a resume in that session fails the same way. An agent's own indented text, or a tool's output (⎿) that prints `API Error:` or
-# quotes the denial, is neither. The input box at the bottom is not read: a suggestion or half-typed text
-# there is no prompt. It is the last two border lines (─ at the margin) with no reply from the upper
-# one down; a box higher up (a banner, a dialog) is read as any line.
-pane_stop() {
-  awk '{ l[NR] = $0 } /^(╭|╰)?─/ { t = b; b = NR }
-    END {
-      n = NR; if (!t) t = b
-      if (t) { n = t - 1; for (i = t; i <= NR; i++) if (l[i] ~ /^(⏺|●)/) n = NR }
-      for (i = 1; i <= n; i++) {
-        if (l[i] ~ /^(⏺|●)[[:space:]]*API Error( \([^)]*\))?:/) {
-          s = i; e = l[i]; sub(/^(⏺|●)[[:space:]]*API Error( \([^)]*\))?:[[:space:]]*/, "", e)
-          k = (e ~ /^40[04]([^0-9]|$)/ && tolower(e) ~ /model id([^a-z]|$)|model identifier|inference profile|model_not_found/) ? "model-error" : "api-error"
-        }
-        else if (l[i] ~ /^[[:space:]]*(⏺|●)/) s = 0
-        else if (l[i] ~ /^(>|❯) +[^ ]/) { s = 0; q = i }
-        else if (l[i] ~ /^[[:space:]]*⎿[[:space:]]*Error: Permission for this action was denied by the Claude Code auto mode classifier/) { s = i; k = "auto-denied" }
-        if (s == i) p = q + 0
-      }
-      if (s) { x = l[s]; sub(/^[[:space:]]*(⎿|⏺|●)?[[:space:]]*/, "", x); print s "\t" k "\t" p "\t" x }
-    }'
-}
-
-# turn_ended <name> — succeed when herdr says <name> is done or idle. Its session can still read busy
-# after a stop: background shells it left open keep it so.
-turn_ended() { [[ "$(agent_status "$1")" =~ ^(done|idle)$ ]]; }
+# its last turn ended on, nothing for none: no reply (⏺ or ●) and no submitted prompt (`> text`) after
+# it. <prompt> is the line number of the last submitted prompt above it, 0 for none. The stop is Claude
+# Code's own `API Error:` line (or `API Error (<model>):`), after ⏺ or ● at the margin (api-error), or
+# the tool result Claude Code gives for a denial, `Error: Permission for this action was denied by the
+# Claude Code auto mode classifier.` (auto-denied). An API error whose status is 400 or 404 and whose
+# text names the model is model-error: the provider refused the model the session asks for, so a resume
+# in that session fails the same way. The input box at the bottom is not read. The binary's _pane-stop
+# entry (cmd/swarm/pane_check.go, internal/screen's Stop) answers.
+pane_stop() { binary_run _pane-stop; }
 
 # stop_id <text> <n> <prompt> <line> — a stop's id, <turn>/<line>: the checksum of <text>'s lines from
-# the prompt above the stop to the stop (n), `-` with no prompt (0), and the checksum of its line.
-stop_id() {
-  local turn=-
-  [[ "$3" -eq 0 ]] || turn="$(sed -n "$3,$2p" <<< "$1" | cksum | tr ' ' -)"
-  printf '%s/%s\n' "${turn}" "$(printf '%s' "$4" | cksum | tr ' ' -)"
-}
+# the prompt above the stop to the stop (n), `-` with no prompt (0), and the checksum of its line. The
+# binary's _stop-id entry (cmd/swarm/pane_check.go, internal/screen's StopID) answers.
+stop_id() { binary_run _stop-id "$2" "$3" "$4" <<< "$1"; }
 
 # pane_check <name> <target> [<sum>] — read <target>'s pane once, keep PANE_DIR/<name>, and set the
-# caller's pane_at (when the pane last changed; with no file yet, when the wait began, or now; when
-# the screen has the caller's pane_sum, the checksum settle's poll_loop last read, its pane_seen, the
-# loop's clock, unless the file's time is newer, as another reader may have moved it meanwhile; else,
-# for a pane changed since the file, now),
-# pane_kind (the stop its turn ended on, pane_stop, once turn_ended; else empty) and pane_line (that
-# stop's line). With <sum> (the pane's
-# checksum when wait last resumed it, pane_sum), a pane still that same text is no new stop: the resume
-# has not shown yet. A stop is logged as an api-error, model-error or auto-denied incident for <name> with its line
-# (record_incident, so with <name>'s slug= and role=)
-# unless the record holds it already: the record keeps the stop's id (stop_id) until a read finds no
-# stop. It is the same stop when its turn is, or, with no prompt above it left in the window (the
-# window scrolled), when its line is. So a stop after a new prompt (a resume) is logged even with no
-# stop-free read between. The read and the write are under PANE_DIR/<name>.lock (mkdir(2), through
-# perl, as uutils mkdir lets two racers both through), so of concurrent readers one logs and the rest only read. Only status and wait call it. An empty read sets
-# both empty.
-# ponytail: a lock a killed reader left is broken after a minute.
+# caller's pane_at (when the pane last changed, empty for an empty read), pane_kind (the stop its turn
+# ended on, pane_stop, once herdr says <name> is done or idle; else empty) and pane_line (that stop's
+# line). <sum> is the pane's checksum when wait last resumed it (pane_sum): a pane still that same text
+# is no new stop. The caller's pane_seen and pane_sum are when settle's poll_loop last saw the pane
+# change and its checksum then. A new stop is logged as an incident for <name>, with <name>'s slug= and
+# role=. The binary's _pane-check entry (cmd/swarm/pane_check.go, internal/panecheck's Check) does it
+# all, under PANE_DIR/<name>.lock, so of concurrent readers one logs. It reads herdr itself, within
+# WAIT_HERDR_SECONDS, or in the _next-reads arm within the report's deadline and over its one agent list.
+# Only status and wait call it. With no binary, the $( ) alone dies, and it reads as an empty read.
 pane_check() {
-  local f="${PANE_DIR}/$1" lock="${PANE_DIR}/$1.lock" text sum seen="" logged="" hit n p line now t new=""
+  local out
   pane_kind="" pane_at="" pane_line=""
   [[ -n "$1" ]] || return 0
-  mkdir -p "${PANE_DIR}" 2>/dev/null || true
-  perl -e 'mkdir shift or exit 1' "${lock}" || { find "${lock}" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null; perl -e 'mkdir shift or exit 1' "${lock}"; } || lock=""
-  text="$(pane_text "$2")"
-  if [[ -n "${text}" ]]; then
-    sum="$(printf '%s' "${text}" | cksum)"
-    [[ ! -f "${f}" ]] || IFS=$'\t' read -r seen pane_at logged < "${f}" || true
-    if [[ -z "${seen}" ]]; then pane_at="${SWARM_WAIT_STARTED:-$(date +%s)}"
-    elif [[ -n "${pane_seen:-}" && "${sum}" == "${pane_sum:-}" ]]; then
-      [[ "${pane_at}" =~ ^[0-9]+$ && ${pane_at} -ge ${pane_seen} ]] || pane_at="${pane_seen}"
-    elif [[ "${sum}" != "${seen}" || -z "${pane_at}" ]]; then pane_at="$(date +%s)"; fi
-    hit="$(pane_stop <<< "${text}")"; now="${logged}"; [[ -n "${hit}" ]] || now=""
-    if [[ -n "${hit}" ]] && turn_ended "$1" && [[ -z "${3:-}" || "${sum}" != "$3" ]]; then
-      IFS=$'\t' read -r n pane_kind p line <<< "${hit}"; pane_line="${line}"; now="$(stop_id "${text}" "${n}" "${p}" "${line}")"
-      [[ -n "${logged}" && ( ( "${now%/*}" != - && "${now%/*}" == "${logged%/*}" ) || ( "${now%/*}" == - && "${now#*/}" == "${logged#*/}" ) ) ]] || new=1
-    fi
-    if [[ -n "${lock}" ]]; then
-      { t="$(mktemp "${f}.XXXXXX")" && printf '%s\t%s\t%s\n' "${sum}" "${pane_at}" "${now}" > "${t}" && mv -f "${t}" "${f}"; } 2>/dev/null || true
-      [[ -z "${new}" ]] || record_incident "$1" "${pane_kind}: ${line}"
-    fi
-  fi
-  [[ -z "${lock}" ]] || rmdir "${lock}" 2>/dev/null || true
+  out="$(binary_run _pane-check "$1" "$2" "${3:-}" "${pane_seen:-}" "${pane_sum:-}")" || return 0
+  # Cut at each tab, not read at them: read takes tabs side by side as one, and would lose an empty field.
+  pane_kind="${out%%$'\t'*}"; out="${out#*$'\t'}"
+  pane_at="${out%%$'\t'*}"
+  # shellcheck disable=SC2034 # the caller reads it
+  pane_line="${out#*$'\t'}"
 }
 
 # stop_kind <name> <target> — print pane_stop's api-error or model-error when <name>'s turn ended
-# (turn_ended) on that `API Error` line; else print nothing and fail. api_stopped succeeds on either.
-# They only read, for next and tell; wait reads through pane_check, which logs the stop.
-stop_kind() {
-  local k
-  k="$(pane_text "$2" | pane_stop | cut -f2)"
-  [[ "${k}" =~ ^(api|model)-error$ ]] && turn_ended "$1" && echo "${k}"
-}
+# (herdr says done or idle, though background shells it left open can keep its session busy) on that
+# `API Error` line; else print nothing and fail. api_stopped succeeds on either.
+# They only read, for next and tell; wait reads through pane_check, which logs the stop. The binary's
+# _stop-kind entry (cmd/swarm/pane_check.go, internal/panecheck's StopKind) answers, reading herdr as
+# _pane-check does. In a subshell, so a die in binary_run (no binary) ends only it, and fails.
+stop_kind() { ( binary_run _stop-kind "$1" "$2" ); }
 api_stopped() { stop_kind "$1" "$2" > /dev/null; }
 
 # outage_stopped <target> — succeed when <target>'s pane shows its turn ended on a network error and the

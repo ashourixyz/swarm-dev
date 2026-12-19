@@ -24,7 +24,7 @@ func init() {
 
 // findingsGoal is the _findings-goal entry: it writes goal.Findings for <from> (review, else the
 // conductor), <reply> and the goal setting to <goal-file>, then runs _send-goal's sendGoal in findings
-// mode for <slug> since <since>, to TELL_PANE (else own_target's pane), with the file's /goal line. It
+// mode for <slug> since <since>, to TELL_PANE (else own_target's pane), which types the file's /goal. It
 // exits as sendGoal does; a goal file it cannot write exits 1 naming it, and other arguments exitUsage.
 func findingsGoal(c *call) int {
 	if len(c.args) != findingsGoalArgs {
@@ -36,6 +36,6 @@ func findingsGoal(c *call) int {
 	if err := c.store.WriteFile(file, []byte(text)); err != nil {
 		return c.die(1, "_findings-goal: the goal file "+file+" could not be written: "+err.Error())
 	}
-	c.args = []string{slug, file, goal.KindFindings, since, os.Getenv("TELL_PANE"), goal.FindingsMessage(text)}
+	c.args = []string{slug, file, goal.KindFindings, since, os.Getenv("TELL_PANE")}
 	return sendGoal(c)
 }

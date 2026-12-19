@@ -172,10 +172,13 @@ internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh
 # wait's forms and its wait on a conductor (internal/waitagent): nothing runs them yet, so the Go row's tests
 # are its floor, and go test covers the package. It comes before the Go module row, which would take it.
 internal/waitagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# wait's reads of an agent's pane (internal/panecheck: pane_check, turn_ended, stop_kind and pane_quiet): nothing runs
-# them yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
+# wait's reads of an agent's pane (internal/panecheck, and cmd/swarm/pane_check.go's _pane-check, _stop-kind, _pane-stop
+# and _stop-id entries, which bash's pane_check, stop_kind, pane_stop and stop_id run): the tests drive them through
+# swarm.sh's wait, status, next, tell and upgrade, report_deadline_test.sh cuts a read at a report's deadline, and nopy_test.sh
+# runs fx_pane_stop_body. The Go row's tests are its floor, since a path takes this row and not that one.
+# It comes before the Go module row,
 # which would take it.
-internal/panecheck/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/panecheck/** cmd/swarm/pane_check*.go tests/diff_fixtures_pane_stop.sh	tests/agent_liveness_test.sh tests/api_model_error_test.sh tests/epic_wait_session_test.sh tests/next_test.sh tests/status_time_limit_test.sh tests/report_deadline_test.sh tests/wait_bounds_test.sh tests/wait_poll_loop_test.sh tests/wait_locks_mixed_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Which findings tells count as rounds, and the ladder's gates on them (internal/tellrounds): nothing runs them
 # yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
 # which would take it.
@@ -807,6 +810,9 @@ internal/goal/findings*.go cmd/swarm/findings_goal*.go	tests/tell_arms_test.sh t
 # send_goal's _send-goal entry: story, findings_goal, step_up, restart and start_rung send the /goal through it,
 # and tests/diff_fixtures_goal.sh's fixtures run story's send through both trees.
 internal/goal/** cmd/swarm/send_goal*.go	tests/epic_goal_test.sh tests/epic_reconcile_test.sh tests/escalate_triggers_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# goal_preflight's _goal-preflight entry: story, step_up, step_up_resume and restart check the /goal through it,
+# and nopy_test.sh runs fx_goal_preflight_body with python3 and awk stubbed.
+cmd/swarm/goal_preflight*.go tests/diff_fixtures_goal_preflight.sh	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/config_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # restart's _restart-took entry and its scan: restart_test.sh drives swarm.sh restart through it, and
 # nopy_test.sh runs fx_restart_took_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
