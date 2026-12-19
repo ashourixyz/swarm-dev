@@ -648,10 +648,13 @@ dispatch() {
   [[ "${cmd}" == _* ]] || lead_rename
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
+  # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
+  # with its marker, the _findings-goal arm below is never reached.
   if is_ported "${cmd}"; then
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
+      _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
       *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"; else binary_run "${cmd}" "$@"; fi ;;
     esac
     return
