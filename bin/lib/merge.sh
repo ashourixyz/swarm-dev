@@ -36,8 +36,6 @@ BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base
 PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
 DROPPED_FETCH_WAIT=120  # how long dropped-lines' fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests)
 DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which the binary's _dropped-lines check reads
-UNION_GIT_MIN=2.38      # the oldest git with merge-tree --write-tree, which base_union merges with
-UNION_SIGN_WAIT=60      # how long base_union's signed commit may take (gpg may wait on a locked key)
 PR_COMMITS_MAX=250      # the most commits GitHub lists for one PR (pulls/<n>/commits): dropped_hold sees no further
 MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
 NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
@@ -829,116 +827,17 @@ base_union_try() {
 }
 
 # base_union <owner/repo> <pr> <head> <base> <branch> — merge <base> into PR <pr>'s <head> when their
-# conflict is only in append-only list files, keeping both sides, and push the merge to <branch>
-# (base_union_try). It needs git at UNION_GIT_MIN or newer. gh must say the PR's branch is in <owner/repo>
-# itself (isCrossRepository false): a fork's PR is never pushed to, though origin may have a branch of the
-# same name at the same commit. It fetches as dropped_lines does (pr_fetch), and origin's <branch> must be
-# <head> (git ls-remote), so a push since stops it. git merge-tree merges the fetched <base> into <head> with diff3
-# conflict markers, and touches no branch, worktree or index. Every conflicted file must be one
-# union_file names, with all three versions plain files (mode 100644) and none holding a line that
-# starts like a conflict marker, and git must report only content conflicts. union_hunks then resolves
-# each file, which goes into a temp index read from the merged tree. The commit of that tree, with
-# parents <head> and the fetched base, is signed (-S, whatever sign_commits says: merge pushes no
-# unsigned commit of its own) and ends with the brief's trailers (brief_trailers). A plain push, never
-# a forced one, sends it to origin's <branch>. It prints `union: <new commit> <file>...` and succeeds.
-# Otherwise it prints why on its last line (a die's on stderr) and fails, having pushed nothing, except
-# when the push timed out, which it says. Its body is a subshell whose EXIT trap drops the refs
-# pr_fetch made (dropped_refs_drop) and its temp folder.
-base_union() (
-  local gh_repo="$1" pr="$2" old="$3" into="$4" br="$5" ver src tip out rc=0 tree info msgs p m files oid ntree msg new tmp=""
-  local fetch="${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  trap 'dropped_refs_drop; [[ -z "${tmp}" ]] || rm -rf "${tmp}" 2>/dev/null' EXIT
-  [[ -n "${br}" ]] || { echo "merge does not know the PR's branch"; exit 1; }
-  # remerge_git's version check, against merge-tree's oldest git.
-  ver="$(DROPPED_GIT_MIN="${UNION_GIT_MIN}" remerge_git)" \
-    || { echo "git ${ver:-of unknown version} is below ${UNION_GIT_MIN}, the first with merge-tree --write-tree"; exit 1; }
-  # Only True or False passes the read; anything else is a read that failed.
-  out="$(within "${limit}" gh pr view "${pr}" --repo "${gh_repo}" --json isCrossRepository < /dev/null 2>/dev/null \
-    | json "{True: 'True', False: 'False'}[d['isCrossRepository']]")" || { echo "gh cannot say whether the PR's branch is in ${gh_repo}"; exit 1; }
-  [[ "${out}" == False ]] || { echo "the PR's branch is in a fork, not ${gh_repo}, so merge does not push to it"; exit 1; }
-  pr_fetch base-union "${gh_repo}" "${pr}" "${old}" "${into}"
-  src="${DROPPED_DIR}"; tip="${DROPPED_TIP}"
-  out="$(within "${fetch}" git -C "${src}" ls-remote origin "refs/heads/${br}" < /dev/null 2>&1)" || rc=$?
-  [[ ${rc} -ne 142 ]] || { echo "git did not read ${br} on origin within ${fetch}s"; exit 1; }
-  [[ ${rc} -eq 0 ]] || { echo "git cannot read ${br} on origin: ${out##*$'\n'}"; exit 1; }
-  [[ -n "${out}" ]] || { echo "origin has no branch ${br}"; exit 1; }
-  [[ "${out%%[[:space:]]*}" == "${old}" ]] || { echo "origin's ${br} is at ${out:0:7}, not ${old:0:7}: the branch moved"; exit 1; }
-  # Exit 1 is a merge with conflicts; its output is the tree, a `<mode> <oid> <stage>\t<path>` line for
-  # each version of each conflicted file, a blank line, then git's messages.
-  rc=0; out="$(git -C "${src}" -c merge.conflictStyle=diff3 merge-tree --write-tree "${old}" "${tip}" < /dev/null 2>&1)" || rc=$?
-  [[ ${rc} -ne 0 ]] || { echo "git merges ${into} (${tip:0:7}) into ${old:0:7} with no conflict, so GitHub's refusal is no conflict merge can resolve"; exit 1; }
-  [[ ${rc} -eq 1 ]] || { echo "git merge-tree failed (exit ${rc}): ${out##*$'\n'}"; exit 1; }
-  tree="${out%%$'\n'*}"
-  [[ "${tree}" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || { echo "git merge-tree printed no tree"; exit 1; }
-  info="$(awk 'NR > 1 && $0 == "" { exit } NR > 1' <<< "${out}")"
-  msgs="$(awk 'f; NR > 1 && $0 == "" { f = 1 }' <<< "${out}")"
-  files="$(awk -F'\t' 'NF && !seen[$2]++ { print $2 }' <<< "${info}")"
-  [[ -n "${files}" ]] || { echo "git merge-tree listed no conflicted file"; exit 1; }
-  while IFS= read -r p; do
-    union_file "${p}" || { echo "${p} conflicts too, and it is not one of the append-only list files"; exit 1; }
-    [[ "$(awk -F'\t' -v p="${p}" '$2 == p { split($1, f, " "); s = s f[1] ":" f[3] " " } END { print s }' <<< "${info}")" == "100644:1 100644:2 100644:3 " ]] \
-      || { echo "${p}'s conflict is not one between three plain-file versions of it"; exit 1; }
-  done <<< "${files}"
-  while IFS= read -r m; do
-    case "${m}" in "CONFLICT (content): Merge conflict in "*) ;; CONFLICT*) echo "git reports ${m}"; exit 1 ;; esac
-  done <<< "${msgs}"
-  tmp="$(mktemp -d "${TMPDIR:-/tmp}/swarm-union.XXXXXX")" || { echo "cannot make a temp folder for the merge"; exit 1; }
-  GIT_INDEX_FILE="${tmp}/index" git -C "${src}" read-tree "${tree}" 2>/dev/null || { echo "git cannot read the merged tree"; exit 1; }
-  while IFS= read -r p; do
-    # The base's, ours and theirs: a line in one that starts like a marker would be read as one.
-    while read -r _ oid _; do
-      git -C "${src}" cat-file blob "${oid}" > "${tmp}/side" 2>/dev/null || { echo "git cannot read a version of ${p}"; exit 1; }
-      ! grep -Eq '^(<{7}|[|]{7}|={7}|>{7})' "${tmp}/side" || { echo "${p} holds a line that starts like a conflict marker, so its conflict cannot be read"; exit 1; }
-    done < <(awk -F'\t' -v p="${p}" '$2 == p { print $1 }' <<< "${info}")
-    git -C "${src}" cat-file blob "${tree}:${p}" > "${tmp}/merged" 2>/dev/null || { echo "git cannot read the merge of ${p}"; exit 1; }
-    # union_hunks' awk ends every line it prints with a newline.
-    [[ "$(tail -c 1 "${tmp}/merged" | wc -l)" -eq 1 ]] || { echo "the merge of ${p} does not end in a newline"; exit 1; }
-    out="$(union_hunks < "${tmp}/merged" 2>&1 > "${tmp}/resolved")" || { echo "${p}: ${out:-its conflict cannot be read}"; exit 1; }
-    oid="$(git -C "${src}" hash-object -w --stdin < "${tmp}/resolved" 2>/dev/null)" || { echo "git cannot store the resolved ${p}"; exit 1; }
-    GIT_INDEX_FILE="${tmp}/index" git -C "${src}" update-index --cacheinfo "100644,${oid},${p}" 2>/dev/null \
-      || { echo "git cannot stage the resolved ${p}"; exit 1; }
-  done <<< "${files}"
-  ntree="$(GIT_INDEX_FILE="${tmp}/index" git -C "${src}" write-tree 2>/dev/null)" || { echo "git cannot write the resolved tree"; exit 1; }
-  files="$(paste -sd' ' - <<< "${files}")"
-  msg="Merge ${into} into ${br}, keeping both sides of ${files// /, }"
-  msg+=$'\n\n'"GitHub could not merge ${into} in: it conflicted only in append-only list files, where both sides only added lines. swarm.sh merge kept both sides' lines, ours then theirs."
-  out="$(brief_trailers)"; [[ -z "${out}" ]] || msg+=$'\n\n'"${out}"
-  rc=0; new="$(within "${UNION_SIGN_WAIT}" git -C "${src}" commit-tree -S -p "${old}" -p "${tip}" -m "${msg}" "${ntree}" < /dev/null 2> "${tmp}/err")" || rc=$?
-  [[ ${rc} -ne 142 ]] || { echo "git did not sign the merge commit within ${UNION_SIGN_WAIT}s (a locked signing key?)"; exit 1; }
-  [[ ${rc} -eq 0 && "${new}" =~ ^[0-9a-f]{40}$ ]] || { echo "git cannot make the signed merge commit: $(tail -n 1 "${tmp}/err")"; exit 1; }
-  rc=0; out="$(within "${fetch}" git -C "${src}" push -q origin "${new}:refs/heads/${br}" < /dev/null 2>&1)" || rc=$?
-  [[ ${rc} -ne 142 ]] || { echo "git did not push ${new:0:7} to origin's ${br} within ${fetch}s, so it may yet land there: pull the branch before any push"; exit 1; }
-  [[ ${rc} -eq 0 ]] || { echo "git cannot push ${new:0:7} to origin's ${br}: ${out##*$'\n'}"; exit 1; }
-  echo "union: ${new} ${files}"
-)
-
-# union_file <path> — true when <path> is one of the append-only list files base_union may resolve a
-# conflict in by keeping both sides: a .tsv file right under docs/port/, tests/nopy_list.txt,
-# tests/speed_list.txt or scripts/test-map.tsv. Most Go-port PRs add rows to them. The set is
-# internal/listfile's, which the binary's _union-file entry reads, and the clash rule reads it too, so
-# two stories that only add rows to a list file build at once.
-union_file() {
-  binary_run _union-file "$1"
-}
-
-# union_hunks — the file git merged with diff3 conflict markers, on stdin, printed with each conflict hunk
-# resolved as our lines, then theirs (base_union). It fails, saying why on stderr, unless the file holds
-# at least one hunk, every hunk has a base part (after |||||||) and that part is empty, so both sides
-# only added lines there and neither changed or deleted a line of the base, and no other line starts
-# like a conflict marker. The markers are spelt out, as mawk has no {7}.
-union_hunks() {
-  awk '
-    function stop(why) { print why > "/dev/stderr"; bad = 1; exit 1 }
-    function marker(s) { return s ~ /^(<<<<<<<|[|][|][|][|][|][|][|]|=======|>>>>>>>)/ }
-    part == 0 && /^<<<<<<<( |$)/ { part = 1; ours = ""; theirs = ""; hunks++; next }
-    part == 0 { if (marker($0)) stop("line " NR " starts like a conflict marker outside a conflict hunk"); print; next }
-    part == 1 && /^[|][|][|][|][|][|][|]( |$)/ { part = 2; next }
-    part == 1 { if (marker($0)) stop("conflict hunk " hunks " has no base part, so what each side did there is unknown"); ours = ours $0 "\n"; next }
-    part == 2 && $0 == "=======" { part = 3; next }
-    part == 2 { stop("conflict hunk " hunks " is not only added lines: a side changed or deleted the base line \"" substr($0, 1, 80) "\"") }
-    part == 3 && /^>>>>>>>( |$)/ { printf "%s%s", ours, theirs; part = 0; next }
-    part == 3 { if (marker($0)) stop("conflict hunk " hunks " has a stray conflict marker on line " NR); theirs = theirs $0 "\n"; next }
-    END { if (bad) exit 1; if (part != 0) stop("conflict hunk " hunks " does not end"); if (hunks == 0) stop("no conflict hunk") }'
+# conflict is only in append-only list files (internal/listfile's), keeping both sides, and push the
+# merge to <branch> (base_union_try). The binary's _base-union entry (cmd/swarm/base_union.go,
+# internal/merge's Union) does it, the brief's trailers (brief_trailers) on its stdin: git must be
+# merge.UnionGitMin or newer, gh must say the PR's branch is not in a fork, the fetch is pr_fetch's and
+# origin's <branch> must still be <head>. It signs the merge (-S, whatever sign_commits says) and pushes
+# it with a plain push. It prints `union: <new commit> <file>...` and succeeds, or prints why on its last
+# line and fails, having pushed nothing, except when the push timed out, which it says. The refs its
+# fetch made are gone on every return.
+base_union() {
+  brief_trailers | binary_run _base-union "$1" "$2" "$3" "$4" "$5" "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" \
+    "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
 }
 
 # base_rounds — merge_pr's moved-base step for a story PR on the direct path, on its locals repo, n,
@@ -1233,7 +1132,7 @@ merged_parent() {
 }
 
 # pr_fetch <who> <owner/repo> <n> <head> <base> — fetch PR <n>'s head and <base> for a read of its
-# commits (dropped_lines, base_union), through the binary's _pr-fetch entry
+# commits (dropped_lines), through the binary's _pr-fetch entry
 # (cmd/swarm/pr_fetch.go, internal/merge's PRFetch), within DROPPED_FETCH_WAIT, the GitHub lookup within
 # BASE_MOVED_WAIT. In the clone repo_dir names for <owner/repo>'s name, whose origin URL must end in
 # <owner/repo> (compared lower case), or name the repo GitHub's repos/<owner/repo> answers with (its
@@ -1257,7 +1156,7 @@ pr_fetch() {
 # remerge_git — print git's version, and succeed when it is DROPPED_GIT_MIN or newer, the first with
 # git show --remerge-diff (the _dropped-lines check's read). The binary's
 # _remerge-git entry (internal/merge's RemergeGit) reads it: cut at its first space, or `of unknown
-# version` when git fails. base_union's DROPPED_GIT_MIN=${UNION_GIT_MIN} prefix sets the minimum.
+# version` when git fails. base_union's Go (internal/merge's Union) runs RemergeGit itself, against merge.UnionGitMin.
 remerge_git() { binary_run _remerge-git "${DROPPED_GIT_MIN}"; }
 
 # base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
@@ -2034,12 +1933,13 @@ live_at() {
 }
 
 # conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
-# - is the backlog's) with <file>, through its inbox (tell_agent); [slugs] are the stories it says are
-# ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
+# - is the backlog's) with <file>, through its inbox (the binary's _tell); [slugs] are the stories it
+# says are ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
 # With none running, or only that one, print the ready now: line for [slugs], or nothing without
 # them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
 # runs after merge has merged the PR, or after review has set the story's state, so its herdr calls,
-# the list here and those tell_agent makes, are bounded (bound_herdr): neither command hangs on herdr.
+# the list here (bound_herdr) and those the tell makes (_tell's --herdr-wait, at the same bound), are
+# bounded: neither command hangs on herdr.
 # The conductor's pane is read from that one list (herdr_from), checked to parse (note_agents), so a
 # list that does not, or a read that fails after it, is a warning, never a conductor taken for gone.
 # Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
@@ -2069,7 +1969,7 @@ conductor_note() {
         [[ -z "${note}" ]] || rm -f "${note}"; note="$2"
       fi
     fi
-    ( set -e; tell_agent "${name}" note "${note}" ) &
+    binary_run _tell --herdr-wait "${SWARM_NOTE_HERDR_WAIT:-${HERDR_LIST_WAIT}}" "${name}" note "${note}" &
     wait $! || echo "warning: could not note ${name} ${what} (exit $?); ${later}"
     [[ "${note}" == "$2" ]] || rm -f "${note}"
   )
@@ -3613,8 +3513,8 @@ queued_line() {
 
 # queued_prs <owner/repo> <heads> — queued_line for each open, mergeable story/* PR in <heads> (empty:
 # every one), leaving out heads already sent to their conductor (watch-seen's queued <sha7>, from
-# watch or queued_sent). next's lines. Its list (queued_read) goes through the report cache, so it
-# can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
+# watch or a tell's note: internal/notes' QueuedSent). next's lines. Its list (queued_read) goes
+# through the report cache, so it can be up to REPORT_CACHE_SECONDS old. It warns on stderr when gh cannot list the PRs, and prints a
 # `not checked:` line in place of the repo's lines when the list was cut at the deadline.
 queued_prs() {
   local rows n sha br argv rc=0
@@ -3640,17 +3540,6 @@ queued_read() {
 # watch entry's reads take it: one under a poll (WATCH_POLL, scaled as nap: 59 s), 0 (off) for a scaled
 # poll under 2 s.
 watch_share() { awk -v s="$(scaled "${WATCH_POLL}")" 'BEGIN { n = int(s) - 1; print (n > 0 ? n : 0) }'; }
-
-# queued_sent <file> — when the lead sends a conductor queued: lines (tell note), record each line's
-# head in watch-seen as watch records one it reports (queued <sha7>, the line's own), so neither watch
-# nor next sends that head's line again.
-queued_sent() {
-  local seen="${STATE_DIR}/watch-seen" s
-  mkdir -p "${STATE_DIR}"; touch "${seen}"
-  sed -n 's/^queued: .* with no review on \([^ (]*\).*/\1/p' "$1" | while IFS= read -r s; do
-    grep -qx "queued ${s}" "${seen}" || echo "queued ${s}" >> "${seen}"
-  done
-}
 
 # ref_in <repo-dir> <ref> <branch> — 0 when <ref>'s head is in <branch>, 1 when it is not, 2 when
 # git cannot tell (a missing ref, or a merge-base cut at its bound), and 128 plus the signal when a TERM,

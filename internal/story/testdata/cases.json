@@ -1,0 +1,110 @@
+[
+ {
+  "name": "path_tracked",
+  "why": "a story git tracks in the project the builder works in is named relative to the worktree",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add",
+  "fn": "path",
+  "out": "docs/stories/s.md"
+ },
+ {
+  "name": "path_untracked",
+  "why": "a story git does not track (fix_main's) is named by the board's own path",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'",
+  "fn": "path",
+  "out": "\u003croot\u003e/proj/docs/stories/s.md"
+ },
+ {
+  "name": "path_sibling",
+  "why": "a sibling repo's story is named by the board's own path, even when tracked here",
+  "setup": "mkdir svc; repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add",
+  "fn": "path",
+  "src": "svc",
+  "out": "\u003croot\u003e/proj/docs/stories/s.md"
+ },
+ {
+  "name": "path_board_outside",
+  "why": "a board outside the repo (BOARD_IN_REPO = 0) names its own path",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add",
+  "fn": "path",
+  "outside_repo": true,
+  "out": "\u003croot\u003e/proj/docs/stories/s.md"
+ },
+ {
+  "name": "unpushed_clean",
+  "why": "a story origin has as it is passes",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push",
+  "fn": "unpushed",
+  "out": ""
+ },
+ {
+  "name": "unpushed_uncommitted",
+  "why": "an uncommitted edit origin lacks is refused",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'",
+  "fn": "unpushed",
+  "out": "s: \u003croot\u003e/proj/docs/stories/s.md in the main checkout has an edit origin/main lacks (uncommitted or in a local commit), and its builder reads the copy on origin/main, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start s again"
+ },
+ {
+  "name": "unpushed_staged",
+  "why": "a staged edit origin lacks is refused",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'; git add -A",
+  "fn": "unpushed",
+  "out": "s: \u003croot\u003e/proj/docs/stories/s.md in the main checkout has an edit origin/main lacks (uncommitted or in a local commit), and its builder reads the copy on origin/main, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start s again"
+ },
+ {
+  "name": "unpushed_local_commit",
+  "why": "an edit in a local commit origin lacks is refused",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'; c edit",
+  "fn": "unpushed",
+  "out": "s: \u003croot\u003e/proj/docs/stories/s.md in the main checkout has an edit origin/main lacks (uncommitted or in a local commit), and its builder reads the copy on origin/main, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start s again"
+ },
+ {
+  "name": "unpushed_squash",
+  "why": "an edit a squash-merged board PR gave origin passes, with a later origin change to the file too",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; git checkout -q -b pr; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'; c squash; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s, later\\n\\nline two\\nmore\\n'; c later; git push -q origin pr:main; git checkout -q main; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'; c local; git fetch -q origin",
+  "fn": "unpushed",
+  "out": ""
+ },
+ {
+  "name": "unpushed_set_keys",
+  "why": "an edit to the SET_FM_KEYS lines alone (status, kind, attempts) passes",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; story s '---\\nstatus: in-progress\\nkind: docs\\nattempts: 2\\n---\\n\\n# s\\n\\nline two\\n'",
+  "fn": "unpushed",
+  "out": ""
+ },
+ {
+  "name": "unpushed_other_key",
+  "why": "an edit to a front-matter key swarm.sh does not write is refused",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; story s '---\\nstatus: ready\\nkind: code\\nrisk: high\\n---\\n\\n# s\\n\\nline two\\n'",
+  "fn": "unpushed",
+  "out": "s: \u003croot\u003e/proj/docs/stories/s.md in the main checkout has an edit origin/main lacks (uncommitted or in a local commit), and its builder reads the copy on origin/main, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start s again"
+ },
+ {
+  "name": "unpushed_only_here",
+  "why": "a story committed only here, which origin lacks, is refused",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add",
+  "fn": "unpushed",
+  "out": "s: \u003croot\u003e/proj/docs/stories/s.md in the main checkout has an edit origin/main lacks (uncommitted or in a local commit), and its builder reads the copy on origin/main, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start s again"
+ },
+ {
+  "name": "unpushed_behind",
+  "why": "a main checkout only behind origin passes",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; push; git checkout -q -b ahead; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'; c ahead; git push -q origin ahead:main; git checkout -q main; git fetch -q origin",
+  "fn": "unpushed",
+  "out": ""
+ },
+ {
+  "name": "unpushed_untracked",
+  "why": "an untracked story is read from the board, so it is not checked",
+  "setup": "repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'",
+  "fn": "unpushed",
+  "out": ""
+ },
+ {
+  "name": "unpushed_sibling",
+  "why": "a sibling repo's story is read from the board, so it is not checked",
+  "setup": "mkdir svc; repo; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\n'; c add; story s '---\\nstatus: ready\\nkind: code\\n---\\n\\n# s\\n\\nline two\\nmore\\n'",
+  "fn": "unpushed",
+  "src": "svc",
+  "out": ""
+ }
+]

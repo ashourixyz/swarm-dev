@@ -54,6 +54,10 @@ _base-pr-now	143	a TERM (129 a HUP, 130 an INT) stopped the read: gh's group is 
 _base-resolved	0	events.tsv records the sha as merge's own merge of the base, keeping both sides of a list-file conflict, for any story	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _base-resolved	1	it does not	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
 _base-resolved	2	events.tsv cannot be read, with nothing on stderr; or other than one argument, which it says	cmd/swarm/base_reads.go:baseReadsResolved	cmd/swarm/base_reads_test.go
+_base-union	0	pushed merge's own signed merge of the base into the PR's head, each list-file conflict kept on both sides, to the PR's branch, and printed `union: <new commit> <file>...`	internal/merge/union.go:Union	cmd/swarm/base_union_test.go internal/merge/union_test.go
+_base-union	1	a stop, why on stdout, nothing pushed (but a push past its wait, which it says) and the refs deleted: no branch, git below merge.UnionGitMin, a fork's PR or a gh read that does not say, a fetch stop, origin's branch gone or moved, UnionTree's or UnionCommit's refusal	internal/merge/union.go:Union	internal/merge/union_test.go tests/merge_base_moved_test.sh
+_base-union	1	not seven arguments, a <pr> that is not digits, a <fetch wait> that is an @<epoch> deadline, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/base_union.go:baseUnionEntry	cmd/swarm/base_union_test.go
+_base-union	143	a TERM (129 a HUP, 130 an INT) stopped a read, the commit or the push: git's or gh's group is killed and the refs deleted	cmd/swarm/refs.go:refsStopped	none
 _board-rel	0	printed the board's path from the project root	bin/swarm.sh:main	none
 _brief	0	printed the story's builder brief	bin/swarm.sh:main	none
 _brief	1	the story's repo could not be found; prints why	bin/swarm.sh:dispatch	none
@@ -209,9 +213,9 @@ _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_
 _review-restart-try	1	events.tsv is a file it cannot read; says why	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	2	not two arguments, or a <starts per review> that is no whole number; says so	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-round	0	printed the story's review round	bin/lib/build.sh:review_round	tests/tell_arms_test.sh
-_role	0	printed the role the story is built as	bin/swarm.sh:main	tests/roles_test.sh
-_role	1	no story file, or attempts: is not a whole number	bin/lib/build.sh:story_role	none
-_role	1	story_role refused the story; dies with its message	bin/swarm.sh:dispatch	none
+_role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
+_role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
+_role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _send-goal	0	the builder's session read busy (or, for the brief, idle with work since) and its /goal set	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	1	the session read waiting or neither, herdr did not send the /goal, or it was pasted, refused or never set; says why as send_goal's die did	cmd/swarm/send_goal.go:sendGoal	tests/epic_goal_test.sh
 _send-goal	2	not six arguments, a kind not brief or findings, a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/send_goal.go:sendGoal	none
@@ -245,8 +249,11 @@ _stuck-lines	1	stdin could not be read, SWARM_STUCK_MINUTES is not a whole numbe
 _stuck-lines	2	an argument other than --agents-ok; says so	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
 _target	0	printed the agent's herdr target	bin/swarm.sh:main	none
 _target	1	no agent of this project holds that name now; says why	bin/lib/agents.sh:own_target	none
-_tell-queue-check	0	the queued-tell check finished	bin/swarm.sh:main	none
-_tell-queue-check	1	missing name or token argument; prints usage	bin/lib/agents.sh:tell_queue_check	none
+_tell	0	the findings, nudge or resume was sent, queued, or replaced by a newer one (its queued: or replaced: line also in --outcome-file), or the note left	cmd/swarm/tell.go:tellInnerRun	tests/merge_note_test.sh,cmd/swarm/tell_test.go
+_tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellInnerRun	cmd/swarm/tell_test.go
+_tell	2	no slug, or a --herdr-wait under 1 or no whole number; says so	cmd/swarm/tell.go:tellInnerRun	none
+_tell-queue-check	0	the queued-tell check finished	cmd/swarm/tell_check.go:tellCheckRun	tests/tell_queue_test.sh
+_tell-queue-check	1	missing name or token, or a --herdr-wait under 1 or no whole number; prints usage	cmd/swarm/tell_check.go:tellCheckRun	cmd/swarm/tell_check_test.go
 _tell-strays	0	handed on each queued tell whose check stopped, then printed every .undelivered line, nothing with none	cmd/swarm/tell_check.go:tellCheckStraysRun	cmd/swarm/tell_check_test.go
 _tell-strays	1	the store cannot move a file only where nothing is, which it says, or stdout failed	cmd/swarm/tell_check.go:tellCheckStraysRun	none
 _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStraysRun	none
@@ -381,9 +388,9 @@ story	1	too many arguments or an unknown flag; says which	bin/swarm.sh:dispatch	
 swarms	0	the swarms on this machine listed	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	herdr gave no workspace, pane or agent list, or cut it short, or gave one that is not JSON	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
-tell	0	the findings, nudge or resume was sent, queued, or noted	bin/swarm.sh:main	tests/next_agents_test.sh
-tell	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-tell	1	bad kind or file, or the agent cannot be told now; says why	bin/lib/agents.sh:tell_agent	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
+tell	0	the findings, nudge or resume was sent, queued, or noted	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh
+tell	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tell.go:tellRun	cmd/swarm/tell_test.go
+tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
 tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
 tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none

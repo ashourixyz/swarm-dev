@@ -1,0 +1,1 @@
+writes nothing in the project: it fetches two refs into the PR's clone, which it deletes, and pushes merge's own signed merge of the base to the PR's branch on origin

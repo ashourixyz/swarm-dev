@@ -28,7 +28,7 @@
 # (UPGRADE_TEST_RUN, kept in ${H}/run while it runs, else 0; the count is kept in ${H}/runs, so a run
 # from a subshell still gets a number of its own; a swarm.sh call outside upgrade() carries none, so it
 # meets neither, even while ${H}/run is being rewritten). A note to a busy conductor leaves a wake check
-# behind (note_wake_later) that reads both stubs a minute later, in a later case; it gets the plain list
+# behind (the binary's _note-wake) that reads both stubs a minute later, in a later case; it gets the plain list
 # and JSON, uncounted, so it cannot use up a failure or a count set for that case's run (a stray read
 # once took listfail1, and the conductor it should leave was moved).
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set H and the rest, and use these variables

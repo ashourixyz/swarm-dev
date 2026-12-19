@@ -74,7 +74,7 @@ tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-conduct
 tests/epic_finish_test.sh		rewrite-from-outside		port-next
-tests/epic_goal_test.sh	text	rewrite-from-outside	a Go test reads the /goal length cap from the Go constant that replaces GOAL_SEND_MAX	port-story
+tests/epic_goal_test.sh		rewrite-from-outside		port-story
 tests/epic_layout_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_reconcile_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/epic_wait_session_test.sh		rewrite-from-outside		helpers-panes
@@ -89,7 +89,7 @@ tests/events_tail_merge_test.sh	lib	rewrite-from-outside		port-board-writers
 tests/events_tail_stall_test.sh	py	rewrite-from-outside		helpers-panes
 tests/events_tail_test.sh	text	rewrite-from-outside	retired-with: port-frame	port-frame
 tests/events_test.sh	lib,py,text	rewrite-from-outside	a Go test reads the read-only command set from the Go dispatch table and fails a name that is not a command; moved to port-frame, since READ_ONLY_COMMANDS stays in bash until then (agreed by the user on 2026-11-22)	port-frame
-tests/fail_lines_test.sh	text	rewrite-from-outside	a Go test reads the mutation rule from the Go brief and fails when it stops telling builders to paste each FAIL line	port-story
+tests/fail_lines_test.sh		rewrite-from-outside		port-story
 tests/fallback_reviewer_test.sh	py	rewrite-from-outside		helpers-shared
 tests/features_test.sh	py	rewrite-from-outside		helpers-flow-queues
 tests/finish_test.sh	lib	rewrite-from-outside		port-board-writers
@@ -140,9 +140,9 @@ tests/merge_rules_who_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/merge_test.sh	lib,text	rewrite-from-outside	a Go test checks the release-grant refusal's message, which the test now greps out of internal/release/check.go	port-merge
 tests/merge_waiter_test.sh	lib	rewrite-from-outside		port-merge
 tests/model_fit_test.sh	py	rewrite-from-outside		helpers-shared
-tests/next_agents_test.sh	text	rewrite-from-outside	a Go test reads the goal's reply sentence from the Go brief, which the test now pulls out of bin/lib/build.sh	port-story
+tests/next_agents_test.sh		rewrite-from-outside		port-story
 tests/next_release_test.sh	text	rewrite-from-outside	nothing to keep: the file it reads is .claude-plugin/plugin.json, through ${SWARM%/bin/swarm.sh}, not one under bin/	port-story
-tests/next_test.sh	text	rewrite-from-outside	a Go test reads the goal's reply sentence from the Go brief, which the test now pulls out of bin/lib/build.sh	port-story
+tests/next_test.sh	text	rewrite-from-outside	nothing to keep: it reads commands/*.md, not a file under bin/, since its reply-sentence check moved to tests/next_agents_test.sh in #1374	port-story
 tests/non_fix_test.sh	lib,text	becomes-a-Go-test	internal/release's TestNonFixChange and TestJudgeChange run non_fix_change's cases on the same git fixture, in place of the functions the test pulled out of bin/swarm.sh, and cmd/swarm/reader_nonfix_test.go runs its gh that hangs through the gh adapter	port-release-gates
 tests/nopy_test.sh	python3-stub	rewrite-from-outside		first-port
 tests/outcome_scan_test.sh	py,text	rewrite-from-outside	a Go check fails a reader of events.tsv's outcome column that does not go through the Go outcome parser	helpers-shared

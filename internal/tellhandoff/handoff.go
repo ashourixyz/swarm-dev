@@ -2,7 +2,8 @@
 // bin/lib/agents.sh: taking one out (tell_take), taking one on its way away (tell_unsend), putting one
 // back (tell_requeue), and handing it to the lead (tell_undelivered, tell_drop, tell_queue_handoff,
 // tell_queue_strays and tell_queue_stray). The queue's names, lock, order and live check are
-// internal/tells' and come in as Deps; nothing runs this package yet.
+// internal/tells' and come in as Deps, which the binary's queued-tell check entries fill
+// (cmd/swarm/tell_check.go).
 package tellhandoff
 
 import (

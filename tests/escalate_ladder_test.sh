@@ -486,11 +486,11 @@ check "a findings tell herdr sent to a builder with no session to read, showing 
 # --- A failed step-up notes the story's conductor. f10 (epic rl) has had two findings rounds, and its
 # review agent tells it a third from its own pane (w:r10): the step-up closes f10's builder and its
 # start fails. conduct-rl, this project's (its tab recorded) and idle in w:c1, gets a note through
-# tell's note arm: a tell:note line, the note in its inbox, and note_wake's prompt. The lead's own
+# tell's note: a tell:note line, the note in its inbox, and its wake prompt (internal/notes' Wake). The lead's own
 # step-up --resume of f10, failing the same way, notes no one. f11's has no conductor listed: nothing
 # is sent, and wait --lead still shows it. f13's conductor has written its report: nothing is sent.
 # f14 has no epic, so the backlog's conductor gets the note. f12's close dies (a refusal): nothing is
-# sent either. SWARM_NOTE_WAKE_SECS=1 keeps note_wake's later check short.
+# sent either. SWARM_NOTE_WAKE_SECS=1 keeps the note's later wake check short.
 # rl_story <slug> — f_story, in epic rl, with a second findings round, its review agent in w:r<n>.
 rl_story() {
   f_story "$1"

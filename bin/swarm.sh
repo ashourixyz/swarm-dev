@@ -676,13 +676,12 @@ dispatch() {
     # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
     step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
             if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
-    tell)   require_herdr; tell_agent "${1:?slug}" "${2:-}" "${3:-}" ;;
     # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
     _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
-    # tell's reads and writes: those its bash runs in $( ) or a condition run so here; findings_goal and
-    # record_incident it runs bare, under set -e; top_rung_hold under set +e, as tell_agent runs it.
+    # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
+    # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
     _conduct-epic) conduct_epic "${1:?name}" || exit $? ;;
     _review-round) review_round "${1:?slug}" || exit $? ;;
@@ -718,7 +717,6 @@ dispatch() {
               --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
               *) review_agent "${1:-}" "${2:-}" ;;
             esac ;;
-    _role)  role="$(story_role "${1:?slug}")" || die "${role}"; echo "${role}" ;;   # test hook: the role a story is built as
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
@@ -732,7 +730,6 @@ dispatch() {
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
-    _tell-queue-check) tell_queue_check "${1:-}" "${2:-}" ;;      # tell_queue_later's check on a busy agent's queued tells
     _close-when-idle) require_herdr; close_idle_wait "${1:-}" "${2:-}" "${3:-}" ;;   # close_when_idle's detached waiter: closes a retired review pane after its own merge or a handover, or an epic's conductor after a merge --board of its Finish PR
     _fix-main) main_red_run "${1:?repo}" "${2:?base}" "${3:?sha}" ;;   # wait --lead's detached fix-main writer for a red base head (main_red_fix)
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
@@ -759,7 +756,7 @@ dispatch() {
 # _restart-took is the one restart_took runs: it reads a session's log and writes nothing.
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
 # _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
-# _pane-clear is the one pane_clear runs: it reads a pane's screen on its stdin and writes nothing.
+# _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
 # _clashes reads the board's stories and writes nothing.
 # _dropped-lines is the check dropped_lines runs: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
 # _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
@@ -1358,7 +1355,7 @@ main_signal() {
 # epic's review handed over (mark_review writes a review's decline-only and review-finished lines); a
 # reset that lifts a hold (held_for:) logs as reset:held. A tell that sent
 # nothing, queued for a busy agent or replaced by a newer one (on its way, or sent or queued since it
-# read the agent's state), logs the queued: or replaced: line tell_outcome leaves in the die file, so
+# read the agent's state), logs the queued: or replaced: line the binary's tell leaves in the die file, so
 # it counts as no round. Its closing line carries key=value fields after the outcome (append_event's
 # tail): first EV_FIELDS, space-separated, which an arm below may set before dispatch, then those the
 # command kept with event_fields while it ran.
@@ -1438,7 +1435,7 @@ main() {
   elif [[ "${EV_CMD}" == restart ]]; then
     :   # restart_build logged its own ok line, naming how it started the builder
   elif [[ "${EV_CMD}" == tell:* ]] && why="$(head -1 "${EV_ERR}" 2>/dev/null)" && [[ "${why}" == queued:* || "${why}" == replaced:* ]]; then
-    record_event "${EV_CMD}" "${EV_TARGET}" "${why}" ${fields[@]+"${fields[@]}"}   # tell_outcome's: nothing sent, so not ok
+    record_event "${EV_CMD}" "${EV_TARGET}" "${why}" ${fields[@]+"${fields[@]}"}   # the tell's outcome: nothing sent, so not ok
   elif [[ "${EV_TARGET}" != + ]]; then
     record_event "${EV_CMD}" "${EV_TARGET}" "${EV_OK}" ${fields[@]+"${fields[@]}"}
   fi
