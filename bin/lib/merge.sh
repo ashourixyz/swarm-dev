@@ -1874,43 +1874,16 @@ ready_tell() {
 # that attempt, read at once, with one above 0), ANSI colour and
 # timestamps taken off, once the run has completed: gh gives no log for a run in progress. Every gh
 # call runs within what is left before <end> (in SECONDS), so a stalled one cannot hang merge.
-# Returns 1 when gh fails (no actions:read scope, a run it cannot find), 2 at <end>.
-run_fail_lines() {
-  local status="" esc left log rc
-  esc="$(printf '\033')"
-  [[ -z "${4:-}" ]] || status=completed   # an earlier attempt has finished, whatever the run does now
-  while [[ "${status}" != completed ]] && left=$(($3 - SECONDS)) && (( left > 0 )); do
-    rc=0; status="$(within "${left}" gh run view "$2" --repo "$1" --json status --jq .status 2>/dev/null)" || rc=$?
-    if (( rc == 142 )); then return 2; elif (( rc != 0 )); then return 1; fi
-    [[ "${status}" != completed ]] || break
-    sleep "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}"
-  done
-  left=$(($3 - SECONDS))
-  [[ "${status}" == completed ]] && (( left > 0 )) || return 2
-  rc=0; log="$(within "${left}" gh run view "$2" --repo "$1" ${4:+--attempt "$4"} --log-failed 2>/dev/null)" || rc=$?
-  if (( rc == 142 )); then return 2; elif (( rc != 0 )); then return 1; fi
-  cut -f3- <<< "${log}" | sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g; s/^[0-9]{4}-[0-9-]+T[0-9:.]+Z //" | grep -wF FAIL || true
-}
+# Returns 1 when gh fails (no actions:read scope, a run it cannot find), 2 at <end>. The binary's
+# _run-fail-lines entry reads them, given the seconds left, as SECONDS is this shell's own.
+run_fail_lines() { binary_run _run-fail-lines "$1" "$2" "$(($3 - SECONDS))" ${4:+"$4"}; }
 
 # main_notes <owner/repo> <ci_gate main's ok> — print each warning line after the ok, and for each
 # flaky line (a run whose failed jobs went green on their rerun) flaky: <jobs> (<the FAIL lines of the
-# attempt that failed>), green on rerun, and log a flake event with the run's URL.
-# Its log reads share one FIX_MAIN_LOG_SECONDS deadline, as fix_main's do.
-main_notes() {
-  local line id att jobs fails url end=$((SECONDS + ${SWARM_FIX_MAIN_LOG_SECONDS:-${FIX_MAIN_LOG_SECONDS}}))
-  while IFS= read -r line; do
-    case "${line}" in
-      warning:*) ci_data <<< "${line}" ;;
-      "flaky "*)
-        read -r _ id att jobs <<< "${line}"
-        url="https://github.com/$1/actions/runs/${id}"
-        jobs="$(ci_data <<< "${jobs}")"
-        fails="$(run_fail_lines "$1" "${id}" "${end}" "${att}" | sed -n "1,${FIX_MAIN_LINES}p" | ci_data | paste -sd';' -)" || fails=""
-        echo "flaky: ${jobs} (${fails:-no FAIL line read}), green on rerun"
-        record_event flake "${MERGE_TARGET}" "${jobs} ${url}: ${fails:-no FAIL line read}" ;;
-    esac
-  done <<< "$2"
-}
+# attempt that failed>), green on rerun, and log a flake event with the run's URL under MERGE_TARGET.
+# The binary's _main-notes entry does it. Its log reads share one deadline, SWARM_FIX_MAIN_LOG_SECONDS
+# or internal/fixmain/logs.go's copy of FIX_MAIN_LOG_SECONDS, beside its FIX_MAIN_LINES and FIX_MAIN_LINE_CHARS.
+main_notes() { binary_run _main-notes "$1" "${MERGE_TARGET}" "$2"; }
 
 # red_names_only <red checks> — ci_gate main's "<name> (<conclusion>) <url>; ..." with each URL, or
 # whatever follows the conclusion (an empty or non-http target_url, None), taken off. Only a
