@@ -1,0 +1,18 @@
+exit 0
+--- out
+closed pane conduct-ep
+--- err
+--- calls
+lists
+close_tabs ep w:c1 all=
+close_tabs conduct-ep w:c1 all=
+pane_close w:c1
+pane_closed w:c1 conduct-ep conductor
+--- tree
+state
+state/ep
+  w:p1 story-x
+state/ep-2
+  w:p2 story-y
+state/ep-x
+  w:p3 story-z

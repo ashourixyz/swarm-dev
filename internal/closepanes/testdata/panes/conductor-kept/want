@@ -1,0 +1,15 @@
+exit 5
+--- out
+--- err
+swarm: could not close pane conduct-ep (w:c1): it is still open, and its tab record keeps it
+swarm: close: conduct-ep's pane w:c1 could not be closed, so it is still open
+--- calls
+lists
+close_tabs ep w:c1 all=
+close_tabs conduct-ep w:c1 all=
+pane_close w:c1
+--- tree
+state
+state/ep
+  w:c1 conductor
+  w:p1 story-x

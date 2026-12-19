@@ -1,0 +1,10 @@
+exit 5
+--- out
+--- err
+swarm: close: conduct-a-very-long-epic-name-th is the cut of more than one recorded name, so no epic's tabs were closed: close by the conductor's full name (conduct-<epic>)
+swarm: close: herdr gave no agent list and no tab record names conduct-a-very-long-epic-name-th's pane, so it could not be found and is still open
+--- calls
+lists
+close_tabs conduct-a-very-long-epic-name-th - all=
+--- tree
+state
