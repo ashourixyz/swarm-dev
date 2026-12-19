@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -77,6 +78,16 @@ const (
 	frameEnvBoardPaths     = "SWARMDEV_BOARD_PATHS"      // bin/lib/merge.sh's board_paths, its lines; empty for a board outside the repo
 	frameEnvFindingKindRE  = "SWARMDEV_FINDING_KIND_RE"  // bin/swarm.sh's FINDING_KIND_RE
 	frameEnvFindingKindMax = "SWARMDEV_FINDING_KIND_MAX" // swarm.sh's FINDING_KIND_MAX
+)
+
+// What a story's start and its review brief read, as bash holds it and still reads it (review_agent,
+// review_round_line, review_brief): binary_run sets each on every run, empty values included; read each
+// through its accessor, which fails when the name is unset, and for the two numbers when the value is no
+// whole number.
+const (
+	frameEnvProjectBrief    = "SWARMDEV_PROJECT_BRIEF"     // bin/swarm.sh's PROJECT_BRIEF, the path whether or not the file exists
+	frameEnvStartsPerReview = "SWARMDEV_STARTS_PER_REVIEW" // bin/lib/build.sh's STARTS_PER_REVIEW
+	frameEnvCapRound        = "SWARMDEV_CAP_ROUND"         // build.sh's CAP_ROUND
 )
 
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
@@ -155,6 +166,28 @@ func (f frame) boardPaths() ([]string, error) {
 // findingKindRE and findingKindMax are the finding kind rule: the pattern a kind matches and its most characters.
 func (f frame) findingKindRE() (string, error)  { return f.frameStartField(frameEnvFindingKindRE) }
 func (f frame) findingKindMax() (string, error) { return f.frameStartField(frameEnvFindingKindMax) }
+
+// projectBrief is the project brief's path; the file may not exist, and an empty path is a value.
+func (f frame) projectBrief() (string, error) { return f.frameStartField(frameEnvProjectBrief) }
+
+// startsPerReview is how many starts review_agent makes of a review agent, and build_story of a builder.
+func (f frame) startsPerReview() (int, error) { return f.frameWholeField(frameEnvStartsPerReview) }
+
+// capRound is the review round from which the round cap holds findings back.
+func (f frame) capRound() (int, error) { return f.frameWholeField(frameEnvCapRound) }
+
+// frameWholeField is the frame field name as a whole number, or an error when it is unset or no whole number.
+func (f frame) frameWholeField(name string) (int, error) {
+	v, err := f.frameStartField(name)
+	if err != nil {
+		return 0, err
+	}
+	n, ok := wholeNumber(v, math.MaxInt)
+	if !ok {
+		return 0, errors.New(name + " is " + strconv.Quote(v) + ", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it")
+	}
+	return n, nil
+}
 
 // promptTimeoutSet is whether the user set the prompt timeout's setting, not empty (prompt.Timeouts' Set).
 func (f frame) promptTimeoutSet() (bool, error) {
@@ -316,9 +349,13 @@ const fixtureStartForm = "start-fields"
 // fixtureWriterForm is wrapper-fixture's first argument that prints the writers' fields alone (fixtureWriterFields).
 const fixtureWriterForm = "writer-fields"
 
+// fixtureStoryForm is wrapper-fixture's first argument that prints the story fields alone (fixtureStoryFields).
+const fixtureStoryForm = "story-fields"
+
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
 // form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
-// with fixtureWriterForm the writers' fields alone (fixtureWriterFields).
+// with fixtureWriterForm the writers' fields alone (fixtureWriterFields), and with fixtureStoryForm the
+// story fields alone (fixtureStoryFields).
 // Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
@@ -337,6 +374,9 @@ func wrapperFixture(c *call) int {
 	}
 	if len(c.args) > 0 && c.args[0] == fixtureWriterForm {
 		return fixtureWriterFields(c)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureStoryForm {
+		return fixtureStoryFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -396,6 +436,23 @@ func fixtureWriterFields(c *call) int {
 		{"finding_kind_re", f.findingKindRE}, {"finding_kind_max", f.findingKindMax},
 	}
 	return fixturePrintFields(c, fields)
+}
+
+// fixtureStoryFields prints the story fields through their accessors, one `<name> = <value>` line each,
+// or `<name> unset` where the accessor fails: the brief's path, then the two numbers.
+func fixtureStoryFields(c *call) int {
+	f := c.frame
+	fields := []fixtureField{
+		{"project_brief", f.projectBrief},
+		{"starts_per_review", fixtureWhole(f.startsPerReview)},
+		{"cap_round", fixtureWhole(f.capRound)},
+	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureWhole is a whole-number accessor as a fixtureField's get, the number in decimal.
+func fixtureWhole(read func() (int, error)) func() (string, error) {
+	return func() (string, error) { n, err := read(); return strconv.Itoa(n), err }
 }
 
 // fixtureField is one field a fixture form prints: its name and its accessor.
