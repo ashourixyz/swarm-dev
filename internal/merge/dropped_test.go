@@ -1017,7 +1017,8 @@ func TestDroppedCheckOwnDeleteMoved(t *testing.T) {
 
 // main adds the same line inside the deleted function and after the file's last line, in one merge or in
 // two, and the merge drops both. If the deletion cleared every copy, or a later merge counted again the
-// copy an earlier one cleared, nothing would print.
+// copy an earlier one cleared, nothing would print. Nor would the second case if the copy the child's own
+// removal clears (droppedOwnCut's use) could be cleared again as a line of the deleted function.
 func TestDroppedCheckOwnDeleteOneCopy(t *testing.T) {
 	line := strings.TrimSuffix(droppedInside, "\n")
 	t.Run("one merge", func(t *testing.T) {
@@ -1025,6 +1026,18 @@ func TestDroppedCheckOwnDeleteOneCopy(t *testing.T) {
 		r.mainSh(droppedShell(false, droppedInside, droppedInside))
 		m := r.resolve("main", "sh", droppedShell(true, "", ""))
 		r.expect("main's line inside the deleted function and beside it: one prints", []string{droppedSeven(m) + " sh: " + line}, 1, "main", "pr")
+	})
+	t.Run("one cleared as the PR's own removal", func(t *testing.T) {
+		r := droppedNewRepo(t)
+		r.commit("sh", "sh", droppedShell(true, "", ""))
+		r.git("checkout", "-q", "-b", "par")
+		r.commit("the parent's two copies", "sh", droppedShell(false, droppedInside, droppedInside))
+		r.git("checkout", "-q", "-b", "pr")
+		r.commit("the child deletes the function", "sh", droppedShell(true, "", droppedInside))
+		r.squash("par")
+		r.on("pr")
+		m := r.resolve("main", "sh", droppedShell(true, "", ""))
+		r.expect("the copy the child kept, which its merge dropped: it prints", []string{droppedSeven(m) + " sh: " + line}, 1, "main", "pr")
 	})
 	t.Run("two merges", func(t *testing.T) {
 		r := droppedOwnDelete(t)

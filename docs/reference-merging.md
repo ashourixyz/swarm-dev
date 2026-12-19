@@ -516,8 +516,8 @@ A line the base added beside the deleted code, such as a new function after the 
 A line of the deleted code itself clears too, as when a parent's squash brings to the base a file that a stacked build's own commit had deleted.
 Every later commit of the PR must still lack the deleted lines, the merge and the head included.
 So a deletion that a later commit undid clears nothing, even once the code is taken out again, and neither does one that only a merge made.
-Code that the PR's diff adds elsewhere, in any file and at any indent, was moved or rewritten and not deleted, so a base line in it still prints.
-It counts as moved when at least half of its lines of three words or more are added there, or at least half of all its lines where none is that long.
+Code that the PR's diff adds elsewhere, in any file and at any indent, was moved or rewritten and not deleted, so a line the base added to it still prints.
+It counts as moved when the PR's diff adds at least half of the lines of three words or more around the base's change, or at least half of all those lines where none is that long.
 Before this, the check held [#2363](https://github.com/ashourixyz/swarm-dev/pull/2363) on 305 lines of code its own commit had deleted, and the builder cleared them with a commit that put them back and another that deleted them again.
 When
 `dropped-lines` prints lines, `merge` holds the PR for you, with the count and the first

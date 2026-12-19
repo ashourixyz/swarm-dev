@@ -576,22 +576,22 @@ func (d *droppedDeletion) surrounds(from, to int) bool {
 	return !droppedMoved(d.lines[first-1:end-1], d.added)
 }
 
-// blocks takes out of d each run of lines that is no block of deleted code: one that the PR's diff adds
-// elsewhere, which the commit moved or rewrote, and, unless d deleted the whole file, one too short to hold
-// a change with droppedAround lines each way, which is an edit of those lines.
+// blocks takes out of d each run of lines too short to hold a change with droppedAround lines each way:
+// that is an edit of those lines and no block of deleted code. A whole file is one however short.
 func (d *droppedDeletion) blocks() {
+	if d.whole {
+		return
+	}
 	for from := 1; from <= len(d.lines); from++ {
 		to := from
 		for d.gone[to] {
 			to++
 		}
-		moved := droppedMoved(d.lines[from-1:to-1], d.added)
-		if moved || !d.whole && to-from < 2*droppedAround {
+		if to-from < 2*droppedAround {
 			for n := from; n < to; n++ {
 				delete(d.gone, n)
 			}
 		}
-		d.whole = d.whole && !moved
 		from = to
 	}
 }
