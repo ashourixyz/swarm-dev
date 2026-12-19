@@ -164,6 +164,13 @@ _origin-repo	0	printed the project's origin as gh names it, owner/name in lower 
 _origin-repo	1	no origin, printing nothing; gh past the wait, gh failing (its last line) or an answer with no nameWithOwner, printing origin_repo's line	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	1	not one argument; says so on stderr	cmd/swarm/origin.go:originEntry	cmd/swarm/origin_test.go
 _origin-repo	143	a TERM (129 a HUP, 130 an INT) stopped gh's read: its group is killed, as within's was	cmd/swarm/refs.go:refsStopped	cmd/swarm/origin_test.go
+_pane-check	0	printed the pane's kind, time and line, each empty for none	cmd/swarm/pane_check.go:paneCheckRun	tests/agent_liveness_test.sh
+_pane-check	1	stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckPrint	none
+_pane-check	2	not two to five arguments, a time that is not epoch seconds, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckRun	cmd/swarm/pane_check_test.go
+_pane-check	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed, and the pane's lock let go	cmd/swarm/pane_check.go:paneCheckCaught	cmd/swarm/pane_check_test.go
+_pane-stop	0	printed the stop the pane's text ends on, or nothing for none	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
+_pane-stop	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStop	none
+_pane-stop	2	given an argument; says so	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
 _pr-fetch	0	fetched PR <n>'s head and <base> into refs/swarm/dropped-lines/<n>-<id>/head and /base, the head the one given, and printed the refs' stem, the base commit and the clone on three lines	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no such repo, a clone with no origin or another repo's, a fetch past its wait or failing, a ref left with no commit, a head that is not <head>	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go
@@ -263,6 +270,13 @@ _step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:requ
 _step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
 _step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_stop-id	0	printed the stop's id	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
+_stop-id	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStopID	none
+_stop-id	2	not three arguments, or line numbers that name no stop in the text; says so	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
+_stop-kind	0	printed api-error or model-error: the agent's turn ended on it and herdr reads it done or idle	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	1	no such stop on its pane, or herdr reads the agent busy; prints nothing	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	2	not two arguments, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed	cmd/swarm/pane_check.go:paneCheckCaught	none
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
