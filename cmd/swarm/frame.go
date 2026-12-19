@@ -94,9 +94,9 @@ const (
 // statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
 // fails when the name is unset, and for the five numbers when the value is no whole number.
 const (
-	frameEnvCloseIdleSeconds = "SWARMDEV_CLOSE_IDLE_SECONDS" // bin/lib/lifecycle.sh's CLOSE_IDLE_SECONDS, SWARM_CLOSE_IDLE_SECONDS or 1200
+	frameEnvCloseIdleSeconds = "SWARMDEV_CLOSE_IDLE_SECONDS" // bin/lib/lifecycle.sh's CLOSE_IDLE_SECONDS, 1200 unless the user sets it
 	frameEnvCloseCmdSeconds  = "SWARMDEV_CLOSE_CMD_SECONDS"  // lifecycle.sh's CLOSE_CMD_SECONDS
-	frameEnvCloseIdlePoll    = "SWARMDEV_CLOSE_IDLE_POLL"    // lifecycle.sh's CLOSE_IDLE_POLL, SWARM_CLOSE_IDLE_POLL or 5
+	frameEnvCloseIdlePoll    = "SWARMDEV_CLOSE_IDLE_POLL"    // lifecycle.sh's CLOSE_IDLE_POLL, 5 unless the user sets it
 	frameEnvClosingDir       = "SWARMDEV_CLOSING_DIR"        // lifecycle.sh's CLOSING_DIR, <project>/.swarm/closing
 	frameEnvStepUpPartway    = "SWARMDEV_STEP_UP_PARTWAY"    // lifecycle.sh's STEP_UP_PARTWAY
 	frameEnvStepUpBusy       = "SWARMDEV_STEP_UP_BUSY"       // lifecycle.sh's STEP_UP_BUSY
