@@ -156,6 +156,7 @@ _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minu
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
+_pane-closed	0	wrote the pane-closed line tidy asked for	bin/lib/lifecycle.sh:pane_closed	none
 _path-hash	0	printed the path's hash, six hex digits and no newline	cmd/swarm/pathhash.go:pathHash	tests/binary_dispatch_test.sh
 _path-hash	2	not one argument, or stdout could not take the hash; says so	cmd/swarm/pathhash.go:pathHash	cmd/swarm/pathhash_test.go
 _plan-lines	0	printed the planned:, plan-missing: and plan-stalled: lines	cmd/swarm/lead_plans.go:leadPlansPlans	cmd/swarm/lead_plans_test.go
@@ -388,9 +389,11 @@ swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	
 tell	0	the findings, nudge or resume was sent, queued, or noted	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh
 tell	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tell.go:tellRun	cmd/swarm/tell_test.go
 tell	1	bad kind or file, or the agent cannot be told now; says why	cmd/swarm/tell.go:tellRun	tests/next_agents_test.sh,tests/tell_queue_test.sh,tests/tell_queue_reach_test.sh,tests/escalate_triggers_test.sh
-tidy	0	empty and retired panes were listed or closed	bin/swarm.sh:main	tests/reconcile_pull_test.sh
-tidy	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-tidy	1	--yes with no pane id, or herdr lists unreadable; says why	bin/lib/lifecycle.sh:tidy_panes	none
+tidy	0	empty and retired panes were listed or closed	cmd/swarm/tidy.go:runTidy	tests/reconcile_pull_test.sh
+tidy	1	not run inside a herdr pane; says so on stderr	cmd/swarm/tidy.go:runTidy	cmd/swarm/tidy_test.go
+tidy	1	--yes with no pane id, or herdr lists unreadable; says why	internal/tidy/tidy.go:Panes	cmd/swarm/tidy_test.go
+tidy	1	git could not list the worktrees, or herdr gave no pane list for them; says why	internal/tidy/tidy.go:Worktrees	none
+tidy	1	--board with anything after it, or git could not read the board's history; says why	cmd/swarm/tidy.go:tidyCmdBoardForm	cmd/swarm/tidy_test.go
 unblock	0	blocked stories whose parents are done were made ready	cmd/swarm/unblock.go:unblockCmd	tests/backlog_test.sh,tests/board_state_test.sh
 unblock	1	bad --startable scope or an unknown argument, a bad deadline, a read or write that failed, or the walk stopped at its deadline	cmd/swarm/unblock.go:unblockCmd	cmd/swarm/unblock_test.go,tests/board_lock_test.sh
 update	0	the plugin update ran, then the new version's swarm.sh version, or a line saying why not; or a warning, with no binary or no one install recorded	cmd/swarm/update.go:updateRun	tests/update_test.sh cmd/swarm/update_test.go

@@ -64,8 +64,8 @@ const (
 	HeadsUnknown
 )
 
-// Closers is what tidy reads open PRs and logs closed panes with, the contract close-panes-wire builds
-// to.
+// Closers is what tidy reads open PRs and logs closed panes with, as cmd/swarm/tidy_entry.go's
+// newTidyClosers fills it.
 type Closers struct {
 	// OpenHeads is close_heads <dir>: the head branch of each open PR on dir's origin, and how the read
 	// went. Worktrees calls it at most once.
