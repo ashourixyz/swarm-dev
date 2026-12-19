@@ -611,6 +611,10 @@ internal/closepanes/gone*.go cmd/swarm/pane_gone*.go	tests/close_test.sh tests/e
 # holding the bash's recorded outputs), which go-checks runs, is its check, and the floor is the tests that
 # read every Go file by a glob. It comes before the Go module row, which would take it.
 internal/clearbuild/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# close's build checks and clear wired (newCloseBuilds) and the _clear-build form (cmd/swarm/close_build.go):
+# nothing runs them yet, so the Go row's tests are its floor, and go test covers them. It comes before the Go
+# module row, which would take it.
+cmd/swarm/close_build*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # lead-stop's _lead-stop entry and internal/leadstop, which hooks/lead-stop.sh runs past its gate: lead_stop_test.sh
 # drives the hook through them, diff_run_hooks_test.sh runs it on the hook fixtures, nopy_test.sh runs fx_hook_stop's
 # fixtures with python3 stubbed, and live_logs_test.sh runs it from a worktree of a copy. The Go row's tests are its
