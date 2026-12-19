@@ -1,7 +1,7 @@
 package iface
 
-// DiskUsage gives a folder's size on disk, as du -sk counts it. tidy_worktrees (bin/lib/lifecycle.sh)
-// runs du -sk on each worktree it removes for the size it freed, and the port drops du. It sits in its
+// DiskUsage gives a folder's size on disk, as du -sk counts it. Bash's tidy_worktrees ran du -sk on
+// each worktree it removed for the size it freed; internal/tidy's Worktrees reads it here. It sits in its
 // own file and off Store, so no Store double changes. internal/adapter/store's Files implements it.
 type DiskUsage interface {
 	// DiskKB returns the blocks allocated to path and everything under it, in KB rounded up, as

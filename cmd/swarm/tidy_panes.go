@@ -55,7 +55,7 @@ const (
 const tidyKeep = "keep"
 
 func init() {
-	// bash's tidy_panes (bin/lib/lifecycle.sh) runs it in place of bin/lib/tidy_panes.py.
+	// The pick alone, as bash's tidy_panes ran it; the binary's tidy runs tidyPanes in process.
 	register("_tidy-panes", entry{needsFrame: true, run: tidyPanesEntry})
 }
 
@@ -76,14 +76,14 @@ type tidyInput struct {
 	Origin        *tidyOrigin     // reads origin's board, a worktree's state and a session log, for a done agent
 }
 
-// tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes runs as
+// tidyPanesEntry is the _tidy-panes entry, which bash's tidy_panes ran as
 // `binary_run _tidy-panes <state> <me>`, with herdr's agent and pane lists on stdin (stdinLists) and
 // own_panes' ids in the variable ownPanes reads. The lists come on stdin, never as arguments: past
 // 131,072 bytes Linux refuses one argument, and tidy is the command that shrinks them. It prints
 // tidyPanes' panes one per line, as tidy_panes.py printed them:
 // <pane>\t<name>\t<reason>\t<tab>, and a pane it keeps and names with a fifth field, keep. It writes
 // nothing. Where tidyPanes fails, stdin does not hold the two lists, or the ids were not
-// handed over, it prints no pane and exits 1 with one line, so tidy_panes dies with its own line.
+// handed over, it prints no pane and exits 1 with one line, so its caller dies with its own line.
 // With any other number of arguments it exits exitUsage.
 func tidyPanesEntry(c *call) int {
 	if len(c.args) != tidyPanesArgs {
