@@ -399,3 +399,39 @@ The two fixtures that start a review agent show the new lines in the brief, the 
  that head needs no new review, and merge goes on to wait for its CI and merge it, so leave it running
  until it exits. When it prints `already merged:`, the PR merged elsewhere while it waited,
 ```
+
+## project_rules_review stdout
+
+```diff
+ <the new head>, which nobody reviewed`.
++When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR's branch, but
++merge could not check that new head, so it merged nothing. Move your pass of abc1234 aside with
++`mv <root>/proj/.swarm/reviews/s1.md <root>/proj/.swarm/reviews/s1.md.prev`, then run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/1` at once, with no nudge first: it
++fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open.
++When it prints a round, run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh wait-pr --head
++<that head, from git rev-parse HEAD> https://github.com/o/r/pull/1`, and do that round in this session, as following a moved
++head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes
++or is not at the PR's head: nudge it (<root>/proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell s1 nudge <root>/proj/.swarm/reviews/s1.nudge.md`) to pull its branch
++(`git pull --ff-only origin story/s1`) and change nothing else, then review the new head in this
++session: run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/1`, then run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/1` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder
++is open to pull: send the conductor the stop note, as for any other refusal below, naming both
++refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
+```
+
+## project_rules_review_no_rules stdout
+
+```diff
+ <the new head>, which nobody reviewed`.
++When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR's branch, but
++merge could not check that new head, so it merged nothing. Move your pass of abc1234 aside with
++`mv <root>/proj/.swarm/reviews/s1.md <root>/proj/.swarm/reviews/s1.md.prev`, then run `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/1` at once, with no nudge first: it
++fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open.
++When it prints a round, run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh wait-pr --head
++<that head, from git rev-parse HEAD> https://github.com/o/r/pull/1`, and do that round in this session, as following a moved
++head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes
++or is not at the PR's head: nudge it (<root>/proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh tell s1 nudge <root>/proj/.swarm/reviews/s1.nudge.md`) to pull its branch
++(`git pull --ff-only origin story/s1`) and change nothing else, then review the new head in this
++session: run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/1`, then run `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/1` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder
++is open to pull: send the conductor the stop note, as for any other refusal below, naming both
++refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
+```
