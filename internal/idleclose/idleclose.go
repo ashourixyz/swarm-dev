@@ -1,8 +1,8 @@
 // Package idleclose is close_idle_wait (bin/lib/lifecycle.sh), the waiter close_when_idle starts
 // detached as `swarm.sh _close-when-idle <name> <pane> <pid>`. Once <pid> has exited it closes a
 // retired review agent's pane, or a conductor whose Finish PR merged, when the agent's turn has ended
-// and, for a conductor, the lead has collected its report. Nothing here runs yet: close-idle-wire
-// wires Wait to the adapters and the frame.
+// and, for a conductor, the lead has collected its report. Nothing here runs yet: cmd/swarm's
+// runCloseWhenIdle wires Wait to the adapters and the frame, and close-idle-switch registers it.
 package idleclose
 
 import (
