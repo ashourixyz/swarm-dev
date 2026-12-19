@@ -226,5 +226,7 @@ pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
+brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
+close_idle_body python3 awk sed perl

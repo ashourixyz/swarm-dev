@@ -5,6 +5,8 @@ package main
 // waiter's and tidy's closers, and the _shut-agent and _close-pane forms (runShutAgent, runClosePane).
 // close_entries.go registers the two forms and tidy_entry.go tidy; close-idle-switch registers the
 // waiter's entry beside its marker.
+// It registers no entry: close_idle_entry.go's runs newIdleClosers and tidy_entry.go's newTidyClosers, and
+// close-switch registers the rest beside their markers, as TestTableMatchesMarkers wants each entry to have one.
 
 import (
 	"context"

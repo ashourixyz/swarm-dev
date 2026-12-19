@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -92,7 +93,8 @@ const (
 
 // What close and step-up read, as bash holds it and keeps it (close_when_idle, its waiter and step-up's exit
 // statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
-// fails when the name is unset, and for the five numbers when the value is no whole number.
+// fails when the name is unset, for CLOSE_IDLE_POLL when the value is no number of seconds, and for the other
+// four numbers when it is no whole number.
 const (
 	frameEnvCloseIdleSeconds = "SWARMDEV_CLOSE_IDLE_SECONDS" // bin/lib/lifecycle.sh's CLOSE_IDLE_SECONDS, 1200 unless the user sets it
 	frameEnvCloseCmdSeconds  = "SWARMDEV_CLOSE_CMD_SECONDS"  // lifecycle.sh's CLOSE_CMD_SECONDS
@@ -194,8 +196,19 @@ func (f frame) closeIdleSeconds() (int, error) { return f.frameWholeField(frameE
 // closeCmdSeconds is how long that waiter waits for the command that retired the agent to exit.
 func (f frame) closeCmdSeconds() (int, error) { return f.frameWholeField(frameEnvCloseCmdSeconds) }
 
-// closeIdlePoll is how often, in seconds, that waiter looks.
-func (f frame) closeIdlePoll() (int, error) { return f.frameWholeField(frameEnvCloseIdlePoll) }
+// closeIdlePoll is how often that waiter looks: the field's seconds, a fraction kept, as bash's sleep took them.
+func (f frame) closeIdlePoll() (time.Duration, error) {
+	v, err := f.frameStartField(frameEnvCloseIdlePoll)
+	if err != nil {
+		return 0, err
+	}
+	secs, err := strconv.ParseFloat(v, 64)
+	// Written so a NaN, which ParseFloat takes, fails too.
+	if err != nil || !(secs >= 0 && secs < math.MaxInt64/float64(time.Second)) {
+		return 0, errors.New(frameEnvCloseIdlePoll + " is " + strconv.Quote(v) + ", not a number of seconds")
+	}
+	return time.Duration(secs * float64(time.Second)), nil
+}
 
 // closingDir holds each waiter's <name>.pid and <name>.log; an empty path is a value.
 func (f frame) closingDir() (string, error) { return f.frameStartField(frameEnvClosingDir) }
@@ -492,7 +505,7 @@ func fixtureCloseFields(c *call) int {
 	f := c.frame
 	fields := []fixtureField{
 		{"close_idle_seconds", fixtureWhole(f.closeIdleSeconds)}, {"close_cmd_seconds", fixtureWhole(f.closeCmdSeconds)},
-		{"close_idle_poll", fixtureWhole(f.closeIdlePoll)}, {"closing_dir", f.closingDir},
+		{"close_idle_poll", fixtureSeconds(f.closeIdlePoll)}, {"closing_dir", f.closingDir},
 		{"step_up_partway", fixtureWhole(f.stepUpPartway)}, {"step_up_busy", fixtureWhole(f.stepUpBusy)},
 	}
 	return fixturePrintFields(c, fields)
@@ -501,6 +514,14 @@ func fixtureCloseFields(c *call) int {
 // fixtureWhole is a whole-number accessor as a fixtureField's get, the number in decimal.
 func fixtureWhole(read func() (int, error)) func() (string, error) {
 	return func() (string, error) { n, err := read(); return strconv.Itoa(n), err }
+}
+
+// fixtureSeconds is a duration accessor as a fixtureField's get, in seconds with any fraction.
+func fixtureSeconds(read func() (time.Duration, error)) func() (string, error) {
+	return func() (string, error) {
+		d, err := read()
+		return strconv.FormatFloat(d.Seconds(), 'f', -1, 64), err
+	}
 }
 
 // fixtureField is one field a fixture form prints: its name and its accessor.

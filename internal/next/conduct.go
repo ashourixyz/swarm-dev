@@ -48,7 +48,7 @@ const (
 	conductModelError = "model-error"
 	conductPaneField  = "pane_id"
 	conductClose      = "close"           // events.tsv's command for swarm.sh close
-	conductCloseIdle  = "close-when-idle" // its command for close_idle_wait's line
+	conductCloseIdle  = "close-when-idle" // its command for the idle waiter's line
 	conductClosedBy   = "closed "         // close-when-idle's outcome when it closed the agent
 	conductOK         = "ok"
 	conductNotStarted = "not started: " // a backlog report's line for a build that never began
@@ -248,7 +248,7 @@ func (d ConductDeps) conductIdle(name string) bool {
 // EventsLog has, at or after the report's time (its modification time in UTC, to the second), a row
 // for <conductor> that is an ok close (swarm.sh close, collect's last step: close or close:<...>, its
 // outcome ok without its key=value tail), or a close-when-idle row whose outcome starts "closed ",
-// which close_idle_wait writes only once that close was tried. With tried, any close of <conductor>
+// which internal/idleclose's waiter writes only once that close was tried. With tried, any close of <conductor>
 // counts, a refused one too: collect ran its close, whatever the close said. A report or events log
 // that cannot be read is not collected.
 func (d ConductDeps) ReportCollected(name, report string, tried bool) bool {

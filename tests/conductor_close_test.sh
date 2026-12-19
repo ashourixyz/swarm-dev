@@ -7,6 +7,8 @@
 # has tried collect's close (for a long epic, under its full name); with no such close tried, or with
 # herdr's agent list unparseable, it is left open, with a line saying why. A review agent's pane retired by
 # its own merge closes the same way, even when the archive of its session fails.
+# herdr's agent list unparseable, it is left open, with a line saying why. A kill of the pid in the
+# waiter's pid file ends the waiter's binary too.
 # herdr, gh and claude are stubs on PATH: herdr lists the agents in <dir>/h/agents ("<name> <pane>
 # <status> [tab]" lines, tab t1 unless given: e's; t2 is the long epic's; agent list fails while
 # <dir>/h/agentfail exists) and logs each call to <dir>/h/calls, and a pane or tab close drops its agents; the first
@@ -213,6 +215,18 @@ merge_fails=0
     "0|ended||close-when-idle conduct-e left open: it was still unknown 5s after the merge that landed its Finish PR exited; close it with swarm.sh close conduct-e once it is done" \
     "${rc}|$(waiter)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
   rm -f "${ROOT}/h/garbage"
+
+  # The pid in the waiter's pid file is swarm.sh's, which runs the binary as its child: a kill of that pid
+  # ends the binary too, so nothing is left to close conduct-e later.
+  board_finish; merge HERDR_ENV=1 HERDR_PANE_ID=w:lead --board "${URL}"; : > "${ROOT}/h/calls"; seen="$(polled)"
+  pid="$(cat "${P}/.swarm/closing/conduct-e.pid")"; kid="$(ps -axo pid=,ppid= | awk -v p="${pid}" '$2 == p { print $1 }')"
+  stop_waiter "${P}"
+  # gone <pid> — wait up to 10 s for <pid> to end: gone, or left (and killed, so it never outlives the test);
+  # none when it is not one pid.
+  gone() { local i; [[ "$1" =~ ^[0-9]+$ ]] || { echo none; return 0; }; for ((i = 0; i < 100; i++)); do kill -0 "$1" 2>/dev/null || { echo gone; return 0; }; sleep 0.1; done; kill "$1" 2>/dev/null || true; echo left; }
+  is "a kill of the pid in the waiter's pid file, conduct-e working, ends swarm.sh and the binary it runs" \
+    "0|yes|gone|gone" "${rc}|${seen}|$(gone "${pid}")|$(gone "${kid}")"
+  rm -f "${P}/.swarm/closing/conduct-e.pid"
 
   # A long epic: herdr holds its conductor cut at 32 characters, and the lead's collect close names it
   # in full, as close takes it. Its Finish PR's merge still closes it once it is idle.

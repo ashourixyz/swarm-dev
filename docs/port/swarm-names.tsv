@@ -116,7 +116,7 @@ SWARM_STALL_READS	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_START_TRY	handoff	bin/lib/build.sh bin/lib/lifecycle.sh
 SWARM_STOP_GRACE	setting	cmd/swarm/lead_plans.go cmd/swarm/lead_queue.go
 SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
-SWARM_STORY	setting	bin/lib/build.sh bin/swarm.sh internal/brief/rules.go internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out
+SWARM_STORY	setting	bin/swarm.sh internal/brief/rules.go internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out
 SWARM_STUCK_MINUTES	setting	cmd/swarm/lead_stuck.go
 SWARM_TABS	handoff	cmd/swarm/panes_env.go
 SWARM_TELL_QUEUED	handoff	cmd/swarm/tell.go cmd/swarm/tell_check.go internal/tell/tell.go internal/tellcheck/check.go

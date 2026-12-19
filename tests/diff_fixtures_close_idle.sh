@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# diff_fixtures_close_idle.sh — tests/diff_run.sh's fixtures for close_idle_wait (bin/lib/lifecycle.sh),
+# diff_fixtures_close_idle.sh — tests/diff_run.sh's fixtures for the idle waiter (internal/idleclose),
 # `swarm.sh _close-when-idle <name> <pane> <pid>`: close_when_idle's waiter, which closes a retired
 # review agent's pane, or a reported conductor, once <pid> has exited and the agent is done. Each
 # fixture runs it from the lead's pane with a <pid> that has already exited, so it reads the agent at
@@ -12,8 +12,8 @@
 # (tests/diff_fixtures_start.sh), state in ROOT/h, behind close_idle_herdr's wrapper; claude is
 # tests/claude_stub.sh, listing ROOT/sessions.json.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
-# what a fixture sets. start_herdr_stub and start_bin are tests/diff_fixtures_start.sh's, and session_bin
-# tests/diff_fixtures_session_state.sh's.
+# what a fixture sets. start_herdr_stub and start_bin are tests/diff_fixtures_start.sh's, session_bin
+# tests/diff_fixtures_session_state.sh's, and ARCHIVE_COPIES tests/diff_fixtures_archive.sh's.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # CI_SID: the Claude session agents.tsv records for a Claude agent here.
@@ -133,37 +133,54 @@ fx_close_idle_herdr() {
 # A collected conductor (a close of it logged after its report) whose session Claude Code reads busy
 # while herdr says idle, and whose log shows its turn ended with only its own swarm.sh watch live:
 # between turns (between_turns), so it closes as collect's close would, its epic's tab and all, and its
-# session log is archived, compared by its content (archive_plain, tests/diff_fixtures_archive.sh).
+# session log is archived. The copy compares by its content (ARCHIVE_COPIES, tests/diff_fixtures_archive.sh),
+# as Go's gzip writes other bytes than gzip.
 fx_close_idle_conductor_between() {
+  close_idle_conductor "swarm.sh watch --epic e"
+  # shellcheck disable=SC2016 # the inner bash expands its own arguments
+  FX_CMD=(bash -c 'rc=0; "${@:3}" || rc=$?; cd "$1" && eval "$2"; exit "${rc}"' _ "${ROOT}/proj" "${ARCHIVE_COPIES}" "${FX_CMD[@]}")
+  FX_CALLS=("herdr agent list" "herdr tab close w:t1")
+}
+
+# The same with a make test live in place of the watch, launched long ago (a launch with no time on it
+# reads so): the conductor is busy at any age of the task, which a close would kill, so it is left open.
+fx_close_idle_conductor_old_task() {
+  close_idle_conductor "make test"
+  FX_CALLS=("herdr agent list")
+}
+
+# close_idle_conductor <command> — collected conduct-e, its session read busy, its log's turn ended with
+# the background <command> live.
+close_idle_conductor() {
   local p="${ROOT}/proj" log="${ROOT}/claude-config/projects/p/${CI_SID}.jsonl"
   close_idle_project conduct-e claude "${CI_SID}" idle
   close_idle_sessions busy
   mkdir -p "${log%/*}"
   printf '%s\n' \
-    '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"swarm.sh watch --epic e","run_in_background":true}}]}}' \
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"'"$1"'","run_in_background":true}}]}}' \
     '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"backgroundTaskId":"b1"}}' \
     '{"type":"assistant","message":{"content":[{"type":"text","text":"waiting"}],"stop_reason":"end_turn"}}' > "${log}"
   touch -t 202612010000 "${log}"
   echo "# e's report" > "${p}/.swarm/conduct-e.report.md"
   touch -t 202612010000 "${p}/.swarm/conduct-e.report.md"
   printf '2026-12-02T00:00:00Z\tclose\tconduct-e\tw:lead\tok\n' > "${p}/.swarm/events.tsv"
-  archive_plain
-  FX_CALLS=("herdr agent list" "herdr tab close w:t1")
 }
 
 # The waiter alone, for tests/nopy_list.txt: on a tree with bin/ported/_close-when-idle, fx_close_idle_herdr's
 # run through the tree's binary straight, as `<binary> _close-when-idle review-a w:r <pid>`, never through
 # swarm.sh, whose own start runs awk; the frame's paths are set as binary_run sets them. FX_EXPECT is the
-# close. On a tree with none, nothing runs, so the two trees match, as fx_pane_clear_body does.
+# close. A tree with none runs fx_close_idle_herdr as it is, so the two trees match.
 fx_close_idle_body() {
   local p="${ROOT}/proj" pid
   fx_close_idle_herdr
   pid="${FX_CMD[${#FX_CMD[@]}-1]}"
-  FX_EXPECT="${CI_CLOSED}"; FX_CALLS=()
-  if [[ ! -f "${TREE}/bin/ported/_close-when-idle" ]]; then FX_CMD=(true); return 0; fi
+  FX_EXPECT="${CI_CLOSED}"
+  if [[ ! -f "${TREE}/bin/ported/_close-when-idle" ]]; then return 0; fi
   FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
     "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
     "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv" "SWARMDEV_SESSIONS_DIR=${p}/.swarm/sessions"
-    "SWARMDEV_CLAUDE_PROJECTS=${ROOT}/claude-config/projects" SWARMDEV_AGENT_NAME_MAX=32)
+    "SWARMDEV_CLAUDE_PROJECTS=${ROOT}/claude-config/projects" SWARMDEV_AGENT_NAME_MAX=32
+    "SWARMDEV_CLOSING_DIR=${p}/.swarm/closing" SWARMDEV_CLOSE_IDLE_SECONDS=0 SWARMDEV_CLOSE_CMD_SECONDS=0
+    SWARMDEV_CLOSE_IDLE_POLL=0 SWARMDEV_BACKLOG_CONDUCTOR=conduct-backlog-proj-000000)
   FX_CMD=("$(session_bin)" _close-when-idle review-a w:r "${pid}")
 }
