@@ -1,0 +1,1 @@
+ If the refusal ends `(costs money)`, only the user merges the named story, maybe days later: do not wait for it, and report yours as `not started: <slug> (waits on <other>'s merge)`.
