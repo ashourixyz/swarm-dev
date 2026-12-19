@@ -13,8 +13,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// Runner runs the agents through herdr. With Group, Agents starts herdr in a process group of its own
-// and its bound kills that whole group, as bash's within does, so nothing herdr started (a stub's
+// Runner runs the agents through herdr. With Group, Agents and ReadPane start herdr in a process group of its own
+// and their bound kills that whole group, as bash's within does, so nothing herdr started (a stub's
 // sleep) runs on past it. Ctx, when set, is the parent of each run's context: once it ends, a run in
 // flight is killed as its bound would kill it, and a run not yet started fails at once. A report's
 // signal catch (cmd/swarm/signals.go) ends it on TERM, HUP or INT. nil is context.Background().

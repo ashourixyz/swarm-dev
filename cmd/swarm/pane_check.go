@@ -44,10 +44,21 @@ const (
 
 func init() {
 	// bash's pane_check, stop_kind, pane_stop and stop_id (bin/lib/agents.sh) run them.
-	register("_pane-check", entry{needsFrame: true, run: paneCheckRun})
-	register("_stop-kind", entry{needsFrame: true, run: paneCheckStopKind})
+	register("_pane-check", entry{needsFrame: true, run: paneCheckCaught(paneCheckRun)})
+	register("_stop-kind", entry{needsFrame: true, run: paneCheckCaught(paneCheckStopKind)})
 	register("_pane-stop", entry{run: paneCheckStop})
 	register("_stop-id", entry{run: paneCheckStopID})
+}
+
+// paneCheckCaught is run under the report's signal catch: a TERM, HUP or INT kills the herdr call in
+// flight with all it started, as bash's within did, lets run let go of the pane's lock, then exits 128+N.
+func paneCheckCaught(run func(c *call) int) func(c *call) int {
+	return func(c *call) int {
+		ctx, stop := signalsReportCatch(c.readCtx(), func() {}, os.Exit)
+		defer stop()
+		c.ctx = ctx
+		return run(c)
+	}
 }
 
 // paneCheckRun is the _pane-check entry, `_pane-check <name> <pane> [<sum> [<seen> <seen sum>]]`:
@@ -168,10 +179,10 @@ type paneCheckReport struct {
 	window reportwindow.Window
 }
 
-// paneCheckHerdr is herdr itself, or, in a run the _next-reads arm started, which hands it the list's
+// paneCheckHerdr is herdr itself, each call in a process group its cut kills whole, or, in a run the _next-reads arm started, which hands it the list's
 // file and the deadline in the variables it was given, herdr through paneCheckReport.
 func paneCheckHerdr(c *call, lookup lookupEnv) iface.AgentRunner {
-	h := paneCheckReport{AgentRunner: herdr.Runner{Ctx: c.readCtx()}, store: c.store}
+	h := paneCheckReport{AgentRunner: herdr.Runner{Group: true, Ctx: c.readCtx()}, store: c.store}
 	h.agents, h.listed = lookup(nextArmsAgentsEnv)
 	h.window.End, _ = lookup(envReportEnd)
 	h.window.SkipFile, _ = lookup(envReportSkip)

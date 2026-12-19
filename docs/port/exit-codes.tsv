@@ -150,6 +150,7 @@ _origin-repo	143	a TERM (129 a HUP, 130 an INT) stopped gh's read: its group is 
 _pane-check	0	printed the pane's kind, time and line, each empty for none	cmd/swarm/pane_check.go:paneCheckRun	tests/agent_liveness_test.sh
 _pane-check	1	stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckPrint	none
 _pane-check	2	not two to five arguments, a time that is not epoch seconds, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckRun	cmd/swarm/pane_check_test.go
+_pane-check	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed, and the pane's lock let go	cmd/swarm/pane_check.go:paneCheckCaught	cmd/swarm/pane_check_test.go
 _pane-stop	0	printed the stop the pane's text ends on, or nothing for none	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
 _pane-stop	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStop	none
 _pane-stop	2	given an argument; says so	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
@@ -245,6 +246,7 @@ _stop-id	2	not three arguments, or line numbers that name no stop in the text; s
 _stop-kind	0	printed api-error or model-error: the agent's turn ended on it and herdr reads it done or idle	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
 _stop-kind	1	no such stop on its pane, or herdr reads the agent busy; prints nothing	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
 _stop-kind	2	not two arguments, or a frame it cannot read; says so	cmd/swarm/pane_check.go:paneCheckStopKind	cmd/swarm/pane_check_test.go
+_stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and all it started are killed	cmd/swarm/pane_check.go:paneCheckCaught	none
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go

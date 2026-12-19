@@ -4,9 +4,11 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -23,12 +25,12 @@ const (
 )
 
 // paneCheckStub is a herdr that logs each call, prints the screen beside it for agent read, after the
-// seconds in the file slow, and lists agent s in w:7 with the status in the file status.
+// seconds in the file slow, slept by a child whose pid it adds to the file children, and lists agent s in w:7 with the status in the file status.
 const paneCheckStub = `#!/bin/sh
 d="$(dirname "$0")"
 echo "$*" >> "$d/calls"
 case "$1 $2" in
-  "agent read") [ ! -f "$d/slow" ] || exec sleep "$(cat "$d/slow")"; cat "$d/screen" ;;
+  "agent read") if [ -f "$d/slow" ]; then sleep "$(cat "$d/slow")" & echo $! >> "$d/children"; wait; fi; cat "$d/screen" ;;
   "agent list") printf '{"result":{"agents":[{"name":"s","pane_id":"w:7","agent_status":"%s"}]}}\n' "$(cat "$d/status")" ;;
   *) exit 1 ;;
 esac
@@ -84,12 +86,31 @@ func (r paneCheckRig) read(path string) string {
 // run runs args with the project's frame.
 func (r paneCheckRig) run(args ...string) result {
 	r.t.Helper()
-	return runFixture(r.t, []string{
+	return runFixture(r.t, r.frame(), "", args...)
+}
+
+// frame is the project's frame, as binary_run hands it over.
+func (r paneCheckRig) frame() []string {
+	return []string{
 		"SWARMDEV_HOME=" + r.project, "SWARMDEV_PROJECT=" + r.project, "SWARMDEV_BOARD=" + r.project + "/docs",
 		"SWARMDEV_AGENTS_LOG=" + r.project + "/.swarm/agents.tsv", "SWARMDEV_BUILDER_ROLES=code docs",
 		"SWARMDEV_AGENT_NAME_MAX=32", "SWARMDEV_STATE_DIR=" + r.project + "/.swarm/state",
 		"SWARMDEV_PANE_DIR=" + r.project + "/.swarm/panes",
-	}, "", args...)
+	}
+}
+
+// childGone fails the test unless the child of the stub's slow read ends soon after the read was cut.
+func (r paneCheckRig) childGone() {
+	r.t.Helper()
+	pid, err := strconv.Atoi(strings.TrimSpace(r.read(r.bin + "/children")))
+	paneCheckMust(r.t, err)
+	for end := time.Now().Add(paneCheckBound); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			r.t.Errorf("herdr's child %d still ran after the cut", pid)
+			return
+		}
+	}
 }
 
 // want fails the test unless got exited code with stdout and nothing on stderr.
@@ -155,7 +176,8 @@ func TestPaneCheckStopKindEntry(t *testing.T) {
 }
 
 // If the entries read herdr's list in a report that handed them one, took a failed list for herdr's,
-// read a pane past the report's deadline, or cut one without naming it in the skip file, this goes red.
+// read a pane past the report's deadline, cut one without naming it in the skip file, or left what herdr
+// started running at the cut, this goes red.
 func TestPaneCheckUnderAReport(t *testing.T) {
 	r := newPaneCheckRig(t)
 	list, skip := r.bin+"/list", r.bin+"/skip"
@@ -179,6 +201,7 @@ func TestPaneCheckUnderAReport(t *testing.T) {
 	if took := time.Since(start); took >= paneCheckBound {
 		t.Errorf("the cut read took %s, want it cut at the report's deadline", took)
 	}
+	r.childGone()
 	calls := r.read(r.bin + "/calls")
 	r.want("a read due past the deadline", r.run("_pane-check", "s", "w:7"), 0, "\t\t\n")
 	if got := r.read(r.bin + "/calls"); got != calls {
@@ -186,6 +209,28 @@ func TestPaneCheckUnderAReport(t *testing.T) {
 	}
 	if got, want := r.read(skip), "herdr agent read\nherdr agent read\n"; got != want {
 		t.Errorf("the skip file is %q, want %q", got, want)
+	}
+}
+
+// If a TERM to the binary alone, while its pane read hangs, left herdr's child running or the pane's lock
+// taken, or did not end the binary with 143, as bash's within did, this goes red.
+func TestPaneCheckStoppedByATerm(t *testing.T) {
+	r := newPaneCheckRig(t)
+	r.put("slow", "60")
+	cmd := exec.Command(os.Args[0], "_pane-check", "s", "w:7")
+	cmd.Env = append(append(os.Environ(), runMainEnv+"=1"), r.frame()...)
+	paneCheckMust(t, cmd.Start())
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	refsWaitFor(t, r.bin+"/children", "\n")
+	start := time.Now()
+	paneCheckMust(t, cmd.Process.Signal(syscall.SIGTERM))
+	_ = cmd.Wait() // its exit is read from ProcessState
+	if code, took := cmd.ProcessState.ExitCode(), time.Since(start); code != signalsExitBase+int(syscall.SIGTERM) || took >= paneCheckBound {
+		t.Errorf("the binary ended %s after %s; want exit 143 before the read's own bound", cmd.ProcessState, took)
+	}
+	r.childGone()
+	if _, err := os.Stat(r.project + "/.swarm/panes/s.lock"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the stopped read left its lock (%v)", err)
 	}
 }
 
