@@ -916,6 +916,9 @@ internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	t
 # (iface/tabs.go, adapter/herdr/tabs.go), which nothing runs yet: their Go tests, which go-checks runs, replay
 # bash's recorded outputs over a temp dir. The Go row's tests are its floor.
 internal/panes/write*.go internal/panes/testdata/write.json internal/iface/tabs.go internal/adapter/herdr/tabs*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# close's _pane-closed, _agent-fields, _archive, _has-records and _label-record run functions (cmd/swarm/close_records.go),
+# which no entry registers yet: their Go tests, which go-checks runs, call them directly. The Go row's tests are its floor.
+cmd/swarm/close_records*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
