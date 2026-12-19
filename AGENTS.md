@@ -248,6 +248,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      disk.go's DiskUsage gives a folder's size on disk in KB, each inode counted once, as du -sk does
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
