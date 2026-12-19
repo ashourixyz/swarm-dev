@@ -72,7 +72,6 @@ _close-when-idle	1	not run inside a herdr pane; says so on stderr	bin/lib/agents
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	bin/lib/lifecycle.sh:close_idle_wait	none
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
-_conductor-report	0	printed where the conductor writes its report	bin/lib/build.sh:conductor_report	tests/close_arms_test.sh
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
@@ -192,8 +191,6 @@ _release-upgrade	143	a TERM (129 a HUP, 130 an INT) stopped the child it ran (cl
 _remerge-git	0	printed git's version, cut at its first space, which is <min> or newer	internal/merge/prfetch.go:RemergeGit	internal/merge/prfetch_test.go
 _remerge-git	1	printed git's version, below <min>, or `of unknown version` when git failed	internal/merge/prfetch.go:RemergeGit	internal/merge/prfetch_test.go
 _remerge-git	1	not one argument; says so on stderr	cmd/swarm/pr_fetch.go:prFetchRemerge	cmd/swarm/pr_fetch_test.go
-_report-collected	0	events.tsv has a close of the conductor at or after the report that counts (ok, or any with tried)	bin/lib/merge.sh:report_collected	tests/close_arms_test.sh
-_report-collected	1	no such close, or the report or events.tsv cannot be read	bin/lib/merge.sh:report_collected	tests/close_arms_test.sh
 _reported-lines	0	printed the reported: lines	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go
 _reported-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	none
 _reported-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesReportedRun	cmd/swarm/lead_agent_lines_test.go

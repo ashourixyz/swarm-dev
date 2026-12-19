@@ -698,8 +698,6 @@ dispatch() {
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
     _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
-    _conductor-report) conductor_report "${1:?name}" ;;
-    _report-collected) report_collected "${1:?name}" "${2:?report}" ${3:+"$3"} || exit $? ;;
     _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     tidy)   if [[ "${1:-}" == --board ]]; then
