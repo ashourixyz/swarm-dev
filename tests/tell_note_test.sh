@@ -236,6 +236,24 @@ settle
 check "a conductor replaced before the deferred check: the old pane is not prompted again" 1 "$(prompts)"
 check "a conductor replaced before the deferred check: the new one is" 1 "$(grep -c "agent prompt w:8" "${ROOT}/prompts.log" || true)"
 
+# sender <pane> — the header, less its time, of a note told from <pane> ("" for no HERDR_PANE_ID).
+sender() {
+  state busy
+  (export HERDR_PANE_ID="$1"; [[ -n "$1" ]] || unset HERDR_PANE_ID; note >/dev/null)
+  sed -n '1s/ ([0-9TZ:-]*):$//p' "${INBOX}"
+}
+echo "conduct-e w:7 sc" > "${ROOT}/agents"; echo "w:7 conduct-e" > "${p}/.swarm/state/tab"
+printf 'w:5 conductor\n' > "${p}/.swarm/state/f"   # as start_conductor records epic f's
+printf 'w:6 review-s1\nw:4 conduct-x\n' > "${p}/.swarm/state/s1"
+printf '2026-12-18\tconduct\tconduct-f\tclaude\topus\thigh\tsf\n2026-12-18\treview\treview-s1\tclaude\topus\thigh\tsr\n2026-12-18\tcode\tconduct-x\tclaude\topus\thigh\tsx\n' > "${p}/.swarm/agents.tsv"
+printf 'conduct-f w:5 -\nreview-s1 w:6 -\nconduct-x w:4 -\n' >> "${ROOT}/agents"
+check "a note from a conductor's pane: headed with its name" "From conduct-f" "$(sender w:5)"
+check "a note from a review agent's pane: headed with its name" "From review-s1" "$(sender w:6)"
+check "a note from the pane of a builder named conduct-x: headed as the lead's" "From the lead" "$(sender w:4)"
+check "a note from a pane no record names: headed as the lead's" "From the lead" "$(sender w:1)"
+check "a note with no HERDR_PANE_ID: headed as the lead's" "From the lead" "$(sender "")"
+rm -f "${p}/.swarm/agents.tsv" "${p}/.swarm/state/f" "${p}/.swarm/state/s1"; echo "conduct-e w:7 sc" > "${ROOT}/agents"
+
 settle
 echo "w:9 b1" > "${p}/.swarm/state/b1"; echo "b1 w:9 sb" >> "${ROOT}/agents"
 printf '2026-10-24\tcode\tb1\tclaude\topus\thigh\tsb\n' >> "${p}/.swarm/agents.tsv"

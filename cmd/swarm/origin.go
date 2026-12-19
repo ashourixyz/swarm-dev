@@ -1,8 +1,8 @@
 package main
 
 // origin.go is the _origin-repo entry: bash's origin_repo (bin/lib/merge.sh) runs it in one binary_run
-// line, so internal/merge's OriginRepo is the one copy of its rules for story_elsewhere, dropped_lines,
-// merge_pr and fix_repo_name.
+// line, so internal/merge's OriginRepo is the one copy of its rules for story_elsewhere, merge_pr and
+// fix_repo_name, and for the dropped-lines command, which runs it in-process.
 
 import (
 	"context"
