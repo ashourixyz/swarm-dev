@@ -1,5 +1,6 @@
-// Package reconcile holds the rules of bin/lib/board.sh's reconcile_board that have moved to Go.
-// It starts no process and reads no file: the wiring in cmd/swarm reads gh and hands it the answers.
+// Package reconcile holds the rules of bin/lib/board.sh's reconcile_board, and of review's hand-over,
+// that have moved to Go. It starts no process and touches no file itself: the wiring in cmd/swarm hands
+// Combined gh's answers, and BuildDeps the repo, code host, store and closes its rules run through.
 package reconcile
 
 import (
