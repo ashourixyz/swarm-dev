@@ -1,0 +1,1 @@
+Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (`kill <pid>`), or stop its background task (the guard refuses pkill and killall).

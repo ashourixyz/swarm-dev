@@ -16,45 +16,14 @@ findings_goal() {
   send_goal "$1" "$3" findings "$2"
 }
 
-# The merge and review rules, shared by the briefs. merge_rule ends with guard_rule, so a builder's
-# brief has the guard's forms, with the wait-pr form its other rules use.
-merge_rule() {
-  local sw="${SWARM_HOME}/bin/swarm.sh" guard
-  guard="$(guard_rule "\`${sw} wait-pr --head <sha> <PR URL>\`")"
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_merge}" == human ]]; then echo "Never merge, by any route (a human merges). ${guard}"
-  else echo "Never merge, by any route (the story's review agent or the lead merges, with swarm.sh merge). ${guard}"; fi
-}
 # guard_rule <waits> — the command forms hooks/merge-guard.sh passes, and a delete auto mode ran for a
-# builder with no permission prompt, for the builder (through merge_rule), review and conductor briefs.
-# <waits> is the brief's own wait commands, with swarm.sh as the brief writes it (the review brief's
-# names the project), so a conductor, which never waits on CI, is shown its own watch and no wait-pr.
-# It shows no merge command: each brief gives its own (merge --head on the reviewed head, merge --board,
-# or none under merge = human), and the rule says only that it runs alone. Bash that writes merge text
-# to a file, or a gh api call that carries it, is a raw merge to the guard, so that text goes through
-# the Write tool or a quoted heredoc in a gh pr command. A kill goes by PID, since the guard refuses an
-# agent's pkill and killall. tests/guard_forms_test.sh feeds each Bash form to the guard.
-guard_rule() {
-  # shellcheck disable=SC2016 # the forms are shown, not run
-  printf '%s ' "The plugin's guard hook checks each Bash call, and these forms pass it." \
-    'Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`.' \
-    'Text that mentions a merge (a PR body, a comment) goes in a file through the Write tool, passed with --body-file, or into a gh pr create, edit or comment as a quoted heredoc, `--body "$(cat <<'"'EOF'"' ... EOF)"`.' \
-    'A gh api call that carries it is refused as a raw merge, and so is Bash that writes it to a file, through a redirect or tee, since that file could be run.' \
-    'The agent that merges runs the merge command its brief gives alone in its Bash call, joined to nothing: no &&, ;, | or & around it.' \
-    "Wait with $1, in the background, never a loop of your own." \
-    'Never run pkill or killall, which can hit another session'"'"'s process; kill by PID, the one you started ($!).'
-  # shellcheck disable=SC2016 # the forms are shown, not run
-  printf '%s' 'Delete a scratch path you made with the path spelled out in full, `rm -rf <absolute path>`: auto mode ran that for a builder with no permission prompt, where `rm -rf "$SP/$m"`, a path built from variables, stopped one on a prompt.'
-}
-# wait_pr_rule <then> <report> <head> — how every agent waits on a PR's CI: on <head> (wait-pr's --head:
-# right after a push GitHub can still report the old head), <then>, what it does on red, a conflict or a head the PR never got,
-# and what it does on wait-pr's other exit 2s, the last of which is <report>. wait-pr exits on red, on
-# a conflict and on a deadline, where a loop of its own can sit for hours.
-wait_pr_rule() {
-  echo "Wait on a PR's CI only with \`${SWARM_HOME}/bin/swarm.sh wait-pr --head $3 <PR URL>\` (in the background), never a loop of your own: $1" \
-    "Its other exit 2s print why: on a timeout or no check runs, read the checks once (\`gh pr checks <PR URL>\`), fix a workflow that never started, else run wait-pr again; on a gh error, run it again." \
-    "If it ends the same way twice, stop and $2."
-}
+# builder with no permission prompt, for the review and conductor briefs; the builder's brief has it
+# through internal/brief's MergeRule. <waits> is the brief's own wait commands, with swarm.sh as the brief
+# writes it (the review brief's names the project), so a conductor, which never waits on CI, is shown its
+# own watch and no wait-pr. It shows no merge command: each brief gives its own, and the rule says only
+# that it runs alone. The binary's `_rule guard-rule` (internal/brief's GuardRule) prints it.
+# tests/guard_forms_test.sh feeds each Bash form to the guard.
+guard_rule() { binary_run _rule guard-rule "$1"; }
 # stop_rule <epic> — when a conductor stops: only once no agent work is left in its scope (what
 # agent_work_left counts), which the finish: line on a merge or handover note says (conductor_note). It
 # then closes the review agents it left and writes its report. A story blocked only on the lead's work
@@ -67,6 +36,7 @@ stop_rule() {
     " With no such note, write it only once you find none left by the same rule." \
     " A story another rule here has you list in your report for the lead (a build that died, a \`not held:\` line, a PR closed unmerged, a story in review with several PRs, kept or not) is not agent work either." \
     " A story blocked only on a \`kind: lead\` story, a hand step, a story reconcile reopened after its PR closed unmerged, or stories that themselves wait on the lead that way (or in a depends_on cycle) waits on the user, not on you: list it in your report under Waits on the user; it holds nothing up."
+  # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_merge}" == agent ]]; then echo " The one exception: stop and report at once when $(base_stop)."; else echo; fi
 }
 # fix_running — a fix-main story an epic conductor started has no epic, yet the conductor built it:
@@ -164,26 +134,12 @@ tell or a failed step-up goes in your report for the lead.
 EOF
 }
 
-# base_merge_rule <base> — when a builder merges the base in: only on a conflict or a swarm.sh line,
-# since swarm.sh merge brings the base in itself (base_rounds) and every merge-in reruns CI.
-base_merge_rule() {
-  printf '%s' "Merge origin/$1 into your branch only when the PR is CONFLICTING or a swarm.sh line tells you to (a Stacked line, a merge refusal, a nudge); never because the base moved: \`swarm.sh merge\` brings the base in at merge time, and each merge-in reruns CI."
-}
-
-# codex_review_cmd <base> [slug] — how a brief runs codex: through codex-review, which stops it after
-# codex_minutes. SWARM_PROJECT, as in finding_rule, so a sibling repo's worktree reads this config;
-# SWARM_STORY, given a slug, so codex reviews against that story. A builder's brief runs it, once per
-# story, unless codex = off or builder_codex = off (codex_rule); a review agent's brief runs no codex (review_brief).
-codex_review_cmd() {
-  [[ -z "${2:-}" ]] || printf 'SWARM_STORY=%q ' "$2"
-  printf 'SWARM_PROJECT=%q %q codex-review %s' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh" "$1"
-}
 # builder_codex_off — sets CODEX_OFF to the setting that keeps builders from running codex, as the briefs
 # name it, and CODEX_OFF_FOR to whom it keeps codex from: `codex = off` (this project: no caller of
 # codex-review runs codex), or `builder_codex = off` (this project's builders, while the planning
 # passes' codex-review still runs codex). Both are empty when builders run codex. It sets variables in
-# place of printing, so a brief starts no subshell for it.
-# The port-story epic ports codex_rule, and port-review-agent the review brief; each picks this up.
+# place of printing, so a brief starts no subshell for it. The builder's brief has the same rule in Go
+# (internal/brief's rulesCodexOff); port-review-agent ports the review brief, which picks it up.
 builder_codex_off() {
   CODEX_OFF=""; CODEX_OFF_FOR=""
   # shellcheck disable=SC2154 # assigned in another file
@@ -193,39 +149,11 @@ builder_codex_off() {
     CODEX_OFF="builder_codex = off"; CODEX_OFF_FOR="this project's builders"
   fi
 }
-# CLEAN_ROUND: when a codex round counts as clean, in the builder's codex loop (codex_rule) and the review
-# agent's PR body check (codex_loop_gate), the same words in each. Without it a loop can run on and on: a
-# PR's codex repeated findings already declined, then raised P3 edge cases, and never came back empty.
-# The Go port takes these words with codex_rule (builder-rules-go) and codex_loop_gate (review-gates-go).
+# CLEAN_ROUND: when a codex round counts as clean, in the review agent's PR body check (codex_loop_gate),
+# in the same words as the builder's codex loop (internal/brief's CleanRound). Without it a loop can run on
+# and on: a PR's codex repeated findings already declined, then raised P3 edge cases, and never came back
+# empty. review-gates-go ports codex_loop_gate, which takes CleanRound.
 CLEAN_ROUND="A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it."
-# codex_rule <base> <slug> — the builder's codex loop (story_brief): run codex-review on its story before it
-# commits, converge on one clean pass (CLEAN_ROUND) and record the loop in the PR body. Then how to run codex-review, and what a
-# usage or rate limit, an unreachable codex, a timeout or "codex did not review" means: a skip goes in the PR body,
-# which its review agent passes on to whoever merges. Each skip's line stands in for the clean round, and a
-# fallback's clean round counts as codex's, so the builder then commits and pushes (review_tests_rule's order).
-# In the background, because a foreground Bash call ends sooner (Claude Code stops one at 2 minutes by default,
-# 10 at most) and the tool's kill would preempt the timeout.
-# For a story security_story picks, codex's prompt carries SECURITY_CHECKLIST, and its findings are logged
-# under the kinds their titles start with (SECURITY_KINDS).
-# With codex = off or builder_codex = off (builder_codex_off), none of that: the builder runs no codex, and its PR
-# body says `codex: off (review bot)` where the loop's record would go, since its review agent triages the repo's
-# review bot in codex's place (review_brief).
-codex_rule() {
-  builder_codex_off
-  if [[ -n "${CODEX_OFF}" ]]; then
-    printf '%s' "codex is off for ${CODEX_OFF_FOR} (\`${CODEX_OFF}\`): run no codex review of your own. The repo's review bot reviews the PR, and its review agent triages what the bot says. Write \`codex: off (review bot)\` in the PR body, where the record of a codex loop would go."
-    return 0
-  fi
-  printf '%s\n%s\n%s ' "Run \`$(codex_review_cmd "$1" "$2")\` before" "committing; fix real findings, decline nits with a reason, converge on one clean pass, and record the" "loop in the PR body."
-  printf '%s ' "${CLEAN_ROUND} Stop the loop at a clean round, and name each finding it cleared and why in the PR body's codex section. Fix a new P1 or P2, or decline it with a reason, and run codex-review again."
-  # shellcheck disable=SC2154 # assigned in another file
-  printf '%s ' "Run codex-review in the background (Bash run_in_background) and wait for it to finish: it can run for ${CFG_codex_minutes} minutes (twice that when codex times out and a fallback reviews in its place), longer than a foreground Bash call may last."
-  printf '%s' 'Wait for codex-review to exit, and act on what it prints last: a usage or rate limit it prints early may be followed by a fallback'"'"'s review. If it ends on codex'"'"'s usage or rate limit or on "codex skipped: ...", do not run it again: a builder carries on without it, and the PR (or a reply, where there is none) says "codex skipped: usage limit", "codex skipped: rate limit" or "codex skipped: timed out", or "codex skipped: unreachable" when codex could not reach its provider. That skip line stands in for the clean round: commit, then push and open the PR.'
-  printf ' %s' 'When it ends on "codex did not review: <why>" (codex asked for approval or input, or failed), codex reviewed nothing: do not run it again, and the PR says "codex skipped: <why>". That line stands in for the clean round too: commit, then push and open the PR.'
-  printf ' %s' 'When codex-review prints "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", "codex unreachable" or "codex timeout"), a fallback agent reviewed in codex'"'"'s place: its findings are codex'"'"'s to act on, logged with --reviewer fallback, and the PR says "reviewed by fallback <model>: codex usage limit" (or "codex rate limit", as printed) in place of codex skipped. A fallback'"'"'s review is codex'"'"'s: once one of its rounds is clean, commit, then push and open the PR.'
-  [[ ! -f "${BOARD}/stories/$2.md" ]] || ! security_story "${BOARD}/stories/$2.md" \
-    || printf ' %s' "This story gets the security pass: codex's review brief carries a security checklist, and each finding it raises starts its title with its kind. Log that finding under that kind (${SECURITY_KINDS})."
-}
 # finding_rule — every fixed finding feeds the outer loop (outcomes' recurring block); declined ones
 # are logged too, with their reason, and never count toward it. A deferred one (held back by the round
 # cap or demote_kinds) that proves real is logged escaped, its text copied from the deferred row, so the two rows match.
@@ -438,73 +366,10 @@ stacked_start_rule() {
     || printf '%s' " With stack_on_clash on, the one story such a line names may be one it does not depend on and only clashes with: start it all the same, as that clash does not hold it back."
 }
 
-# A test that passes with its fix removed proves nothing; a builder shows each one can fail, and
-# findings names each new test whose FAIL line the PR body lacks. Once the PR is open, a proof in
-# place leaves the worktree dirty and review-agent refuses it (#695), so it runs on a copy. fail-lines
-# runs findings' FAIL-line check on the worktree and a body file, so the builder fixes a missing line
-# before the PR opens, not in a review round.
-mutation_rule() {
-  printf '%s' "For a code change, prove each new or changed test can fail. Before the PR opens, do it in place: back up the file you fixed with cp, break the fix, see the test fail, then restore it with cp (never git checkout, which drops uncommitted work). After the PR opens, prove it on a copy of the worktree without .git, never in place. Make the copy in a new directory outside the worktree (\`rsync -a --exclude .git <worktree>/ <copy>/\`), as a copy inside it leaves the worktree dirty too; break the fix in the copy, run the test there and delete the copy, so the worktree stays clean for its review. Either way, paste each test's FAIL line (the line the run printed, with FAIL and the test's name) into the PR body. Before \`gh pr create\`, and before each push that adds a test, write the PR body to a file, run \`${SWARM_HOME}/bin/swarm.sh fail-lines <body-file>\` in the worktree and fix every line it prints: each names a new test whose FAIL line the body lacks. Push what is ready, and put further points in the PR body rather than in more pushes."
-}
-
-# draft_rule <base> — how a builder opens its PR: as a draft, which GitHub will not merge, so nobody
-# merges it before its review passes and the review agent's pass marks it ready (the binary's
-# _pr-ready). With codex off for builders (builder_codex_off), the repo's review bot is the PR's only
-# second look, and a bot may skip a draft, so that PR opens ready, as before.
-draft_rule() {
-  builder_codex_off
-  if [[ -n "${CODEX_OFF}" ]]; then
-    printf '%s' "Open the PR against \`$1\`, not as a draft: with \`${CODEX_OFF}\` the repo's review bot reviews it, and a bot may skip a draft."
-    return 0
-  fi
-  printf '%s' "Open the PR against \`$1\` as a draft (\`gh pr create --draft\`): its review's pass marks it ready for review, so nobody merges it before the review ends. If gh says the repo does not support draft PRs, open it without \`--draft\`."
-}
-
-# load_rule <slug> — a builder's cap on load it starts on purpose: 4 CPUs, gone when the check ends.
-load_rule() {
-  local slug="$1"
-  printf '%s' "If you load the machine on purpose (stress loops, parallel test repeats, containers), use at most 4 CPUs in all, across everything you run at once (\`docker run --cpus 4\`, or that many loops). Cap your test runner's parallelism at 4 (its jobs or workers setting) too; it counts toward the same 4. Start each load process itself, with no wrapper that forks, record each \`\$!\`, and give it a marker in its command line (an argument \`${slug}-load\`), or wrap each in \`timeout <seconds>\`. Never start load with run_in_background, which outlives the step so its trap never fires, unless it is wrapped in \`timeout <seconds>\` no longer than the check and you kill it when the check ends. Remove leftovers from an earlier step first (\`docker rm -f \$(docker ps -aq --filter label=swarm=${slug})\`). Name and label every container (\`--name ${slug}-load-<n> --label swarm=${slug}\`), and remove them by that label in the trap, or use \`--rm\` and still remove them by name: killing the \`docker run\` client leaves the container running. Stop and remove what you started as soon as the check ends, with a trap that kills each recorded PID on EXIT, INT and TERM, and never leave it running between steps. Before you end any turn, check that none of it is still running, orphaned children too, which a load script that forks and exits leaves behind (\`ps -p <pids>\`, \`pgrep -f '[${slug:0:1}]${slug:1}-load'\`, killing what it finds by PID, \`docker ps --filter label=swarm=${slug}\`). Say in the PR how you loaded the machine. Never poll with a \`pgrep -f\` pattern that matches the poll's own command line or another poll's: such a loop finds itself or its twin and never ends. Poll the PIDs you recorded with \`ps -p <pids>\` (a later step's shell cannot \`wait\` on them), and find load by its \`${slug}-load\` marker with the bracketed pattern above, keeping the bare marker out of the poll's own command."
-}
-
-# review_tests_rule <dir> — when a builder tests, commits and pushes, in one order: start the change's
-# tests in the background (scripts/select-tests.sh only when <dir>, the tree the builder works in, has
-# it), reach a clean codex round, commit, then push and open the PR, leaving that run going. With codex
-# off for builders (builder_codex_off) no round comes, so the change's own test files passing, or the run
-# reaching stall_minutes, stands in for it. A mapped run on a slow machine can take hours, and CI's
-# sharded run is the gate, so no first push waits for the whole run. After review fixes the builder
-# pushes once the change's test files pass, or at stall_minutes, as no codex round follows a fix.
-review_tests_rule() {
-  local tests="the project's own tests for the change" files
-  [[ ! -f "$1/scripts/select-tests.sh" ]] || tests="the tests mapped to the change (\`scripts/select-tests.sh --run\`)"
-  # shellcheck disable=SC2154 # assigned in another file
-  files="the test files for what you changed (those you edited, and those that test the code you changed) have passed, or the run has gone on for \`stall_minutes\` (${CFG_stall_minutes} minutes)"
-  builder_codex_off
-  if [[ -n "${CODEX_OFF}" ]]; then
-    printf '%s' "Start ${tests} in the background, and let CI run the full suite. With \`${CODEX_OFF}\` no codex round comes, so the change's own tests stand in for it. Go in this order: wait until ${files}, commit, then push and open the PR without waiting for the rest of the run."
-  else
-    printf '%s' "Start ${tests} in the background before you run codex-review, and let CI run the full suite. Then go in this order: run the codex loop above on the uncommitted change until a round is clean (or a skip line stands in for it, as above), commit, then push and open the PR without waiting for that test run to end."
-  fi
-  printf ' %s' "Leave that run going: it is the one run the stop before a push below does not cover. Say in the PR body which files had passed and that the run was still going. If a file fails later, fix it, commit and push. After review fixes, start ${tests} again in the background, and commit and push once ${files}, leaving the rest of the run going."
-}
-
-# stop_run_rule <worktree> — the brief's sentence on stopping the builder's other test runs before a
-# push: every one but the run review_tests_rule leaves going. With scripts/select-tests.sh (swarm-dev's own
-# runner: it execs make test, whose scripts/test.sh stops every job and test of the run on a TERM,
-# tests/test_runner_test.sh) it names that kill;
-# elsewhere the project's runner is unknown, so it names only the PID and the background task.
-stop_run_rule() {
-  if [[ -f "$1/scripts/select-tests.sh" ]]; then
-    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (\`kill <pid>\`, never \`-9\`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall)."
-  else
-    printf '%s' "Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: kill it by the PID you started (\`kill <pid>\`), or stop its background task (the guard refuses pkill and killall)."
-  fi
-}
-
 # reply_sentence — what a builder replies, and when: the brief's rule on finishing, and what its goal
-# condition waits for. One sentence, so the two cannot drift.
-reply_sentence() {
-  printf '%s' "When CI is green, reply with the PR URL, what changed in three lines, and the codex findings and the mutation, then stay open: the conductor may send review findings to fix on the same PR."
-}
+# condition waits for. One sentence, so the two cannot drift: the binary's `_rule reply-sentence`
+# (internal/brief's ReplySentence), which the builder's brief prints too.
+reply_sentence() { binary_run _rule reply-sentence; }
 
 # story_path <slug> <src> — the story file as its builder names it: relative to the worktree when the
 # board is in the repo it builds and git tracks the story (the copy it reads, and its PR deletes),
@@ -626,82 +491,18 @@ send_goal() {
 }
 
 # sign_rule — with sign_commits = true, the rule every builder's and conductor's brief gives; nothing
-# when it is off. swarm.sh's own commits and merges (board-pr, a stacked start) pass -S then too.
-sign_rule() {
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_sign_commits}" != true ]] || echo "Sign every commit and merge with -S. If signing fails, stop and report that you are blocked; never commit unsigned."
-}
+# when it is off: the binary's `_rule sign-rule` (internal/brief's SignRule). swarm.sh's own commits and
+# merges (board-pr, a stacked start) pass -S then too.
+sign_rule() { binary_run _rule sign-rule; }
 
-# The brief every story builder gets. The story file is the task; these are the rules.
-story_brief() {
-  local slug="$1" src="$2" base="$3" story_ref cleanup rel epic check rules trailers tree sibs
-  story_ref="$(story_path "${slug}" "${src}")"
-  # The builder's worktree, cut from the base, which src's own checkout need not match; src before one exists.
-  tree="$(worktree_for "${src}" "${slug}")"; [[ -d "${tree}" ]] || tree="${src}"
-  epic="$(fm "${BOARD}/stories/${slug}.md" epic)"
-  if [[ "${story_ref}" != /* ]]; then
-    # The board is in this repo: the PR takes the story off it, and the epic with its last story.
-    rel="$(board_rel)"
-    if [[ -n "${epic}" && -f "${BOARD}/epics/${epic}.md" ]] && ! epic_has_stories "${epic}" "${slug}"; then
-      cleanup="Delete ${rel}stories/${slug}.md and ${rel}epics/${epic}.md (its epic's last story) in your PR, and nothing else under ${rel}stories/ or ${rel}epics/."
-    else
-      cleanup="Delete ${rel}stories/${slug}.md in your PR, and nothing else under ${rel}stories/."
-    fi
-  else
-    # The board is elsewhere, or git does not track the story: read it there, and leave it for the
-    # lead (reconcile deletes an untracked one once its PR merges).
-    story_ref="${story_ref} (this worktree is $(basename "${src}"))"
-    cleanup="Do not touch the story file; the lead takes it off the board after your PR merges."
-  fi
-  cat <<EOF
-Implement ${story_ref}. Its **Done when** is the acceptance.
-
-Title your commit and PR with a plain description of the change.
-
-Rules: read AGENTS.md first. ${cleanup} $(merge_rule) Never touch real cloud or
-credentials. $(draft_rule "${base}") Before you push, for each function, command-line flag
-or error message the diff changes, re-read its header comment, error text and every README, doc, command
-or skill line that names it, and fix each one that no longer matches. $(codex_rule "${base}" "${slug}") $(review_tests_rule "${tree}") Run a long test run in the background
-(Bash run_in_background), so its end wakes you, and act on its result when it ends. $(stop_run_rule "${tree}") After the PR opens, push what is ready and put
-further points in the PR body, rather than a push for each: every push restarts CI. If \`gh pr view --json mergeable\` says
-CONFLICTING, merge origin/${base} into your branch, resolve it (keep both sides of any list), re-run
-the tests for the files you resolved and push: a conflicted PR runs no checks and waits forever. $(base_merge_rule "${base}") $(binary_run _stack-text push "${base}") $(binary_run _stack-text rule) $(wait_pr_rule "on exit 1 fix the red check; on a conflict, do as above. When it exits 2 with \`the PR's head is <X>, not <sha>\`, the PR's branch is past your checkout (a merge GitHub made, or a push that did not land): pull it (\`git pull --ff-only origin story/${slug}\`), merge origin/${base} in if it asks, push, and wait again on the new HEAD." "say so in your reply" "\"\$(git rev-parse HEAD)\"") $(mutation_rule) Record it
-in the PR body. $(load_rule "${slug}") $(reply_sentence)
-EOF
-  # A story whose touches name a .go file: the stories building beside it in the same Go package (the
-  # binary's _go-siblings), which no clash check holds back. Only then, so other briefs start no binary.
-  if [[ "$(fm "${BOARD}/stories/${slug}.md" touches)" == *.go* ]]; then
-    if sibs="$(binary_run _go-siblings "${slug}" 2>&1)"; then
-      [[ -z "${sibs}" ]] || printf '%s\n%s\n' \
-        "These stories build beside you and name a .go file in a Go package where your touches name one, so a name you both declare breaks only once both merge:" "${sibs}"
-      # Every Go story, siblings or none: one may start after this brief, or have merged to main.
-      printf '%s\n' "Name every Go helper after its file, so a story building beside you in the same package never declares the same name. Before you push, build your branch merged with each ref \`swarm.sh _go-siblings ${slug} --refs\` prints then (each sibling's branch on origin, then origin/main), and rename a name you both declare. Where \`scripts/select-tests.sh --run\` has the pre-push check (go-siblings-check), it runs that build for you."
-    else
-      printf '%s\n' "swarm.sh could not list the stories building beside you in the same Go package (${sibs%%$'\n'*}): before you push, run \`swarm.sh _go-siblings ${slug} --refs\` and build your branch merged with each ref it prints."
-    fi
-  fi
-  check=""; [[ -n "${epic}" && -f "${BOARD}/epics/${epic}.md" ]] && check="$(fm "${BOARD}/epics/${epic}.md" check)"
-  [[ -z "${check}" ]] || printf '%s\n' "Before you open the PR, also run the epic's check from the worktree root, and make it pass: \`${check}\`"
-  trailers="$(config_trailers)"
-  [[ -z "${trailers}" ]] || printf '%s\n%s\n' "End every commit message with these trailers, one per line:" "${trailers}"
-  sign_rule
-  rules="$(project_rules)"
-  [[ -z "${rules}" ]] || printf '\n%s\n' "${rules}"
-}
+# story_brief <slug> <src> <base> — the brief every story builder gets: the story file is the task, the
+# rest is the rules. The binary's _brief (internal/brief's StoryBrief) prints it.
+story_brief() { binary_run _brief "$1" "$2" "$3"; }
 
 # project_rules — swarm-dev's own rules (rules.md at the plugin root), the brief, then only the
-# tagged rule lines (the grep below) of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md,
-# those it has: a builder in another repo's worktree never reads them. These are the files the
-# removed lessons_file could name, so its rules still land. A missing rules.md is said on stderr.
-project_rules() {
-  local f
-  if [[ -f "${SWARM_HOME}/rules.md" ]]; then cat "${SWARM_HOME}/rules.md"; echo
-  else echo "swarm: ${SWARM_HOME}/rules.md is missing, so this brief carries none of swarm-dev's rules" >&2; fi
-  [[ ! -f "${PROJECT_BRIEF}" ]] || { cat "${PROJECT_BRIEF}"; echo; }   # a brief may lack its final newline
-  for f in AGENTS.md CLAUDE.md .claude/CLAUDE.md; do
-    grep -hE -- '<!--[[:space:]]*lesson:[[:space:]]*[a-z0-9-]+[[:space:]]*-->' "${PROJECT_DIR}/${f}" 2>/dev/null || true
-  done | awk '!seen[$0]++'   # once each, as when CLAUDE.md links to AGENTS.md
-}
+# lesson-tagged lines of the project's AGENTS.md, CLAUDE.md and .claude/CLAUDE.md, each once: the
+# binary's `_rule project-rules` (internal/brief's ProjectRules). A missing rules.md is said on stderr.
+project_rules() { binary_run _rule project-rules "${PROJECT_BRIEF}"; }
 
 # agent_kind — true for a kind a swarm agent may build (AGENT_KINDS); an empty kind means code.
 # Anything else, lead or a typo, stays with the lead, so an unknown kind can never reach an agent.
@@ -1620,11 +1421,6 @@ review_stack_note() {
 # (so the fallback reviewer's too), the same words in each.
 SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
-# SECURITY_KINDS: the security pass's finding kinds, one per item of SECURITY_CHECKLIST, so that
-# flow reviewers counts each apart. SECURITY_WORDS_RE: the words that put a story in the pass
-# (security_story), matched case-blind; auth not followed by o, so author and authored stay out.
-SECURITY_KINDS="security-secrets, security-auth, security-injection, security-privilege and security-fails-open"
-SECURITY_WORDS_RE='credential|secret|token|identit|permission|auth($|[^o])|authori[sz]'
 # SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
 # a story security_story picks.
 # shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
@@ -1636,14 +1432,11 @@ SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secr
 - security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
 # security_story <story file> — whether the story gets the security pass: it is risk: high, or its
 # touches, its title or its scope (the text above its first bold line) name credentials, tokens,
-# secrets, auth, identity or permissions (SECURITY_WORDS_RE). The skeptic of commands/plan-epic.md asks
-# the same questions of a risk: high story's plan.
-security_story() {
-  local scope
-  [[ "$(fm "$1" risk)" == high ]] && return 0
-  scope="$(fm "$1" touches; awk 'NR == 1 && $0 == "---" { f = 1; next } f { if ($0 == "---") f = 0; next } /^\*\*/ { exit } { print }' "$1")"
-  grep -Eiq -- "${SECURITY_WORDS_RE}" <<< "${scope}"   # loose-match: ok SECURITY_WORDS_RE is a fixed regex
-}
+# secrets, auth, identity or permissions (internal/brief's SecurityWordsRE, matched case-blind; auth
+# not followed by o, so author and authored stay out). The binary's _security-story entry
+# (cmd/swarm/story_readers.go, internal/brief's SecurityStory) answers. The skeptic of
+# commands/plan-epic.md asks the same questions of a risk: high story's plan.
+security_story() { binary_run _security-story "$1"; }
 
 # DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
 # character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past
