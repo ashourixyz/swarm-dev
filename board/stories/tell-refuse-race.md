@@ -2,6 +2,7 @@
 kind: code
 status: ready
 fix: true
+loop: true
 depends_on: []
 touches: [tests/next_agents_test.sh:tell refuses its own agent with no session, cmd/swarm/tell.go:refusal path, cmd/swarm/tell_check.go]
 estimate_lines: 40
