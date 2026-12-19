@@ -1,0 +1,1 @@
+Merge origin/main into your branch only when the PR is CONFLICTING or a swarm.sh line tells you to (a Stacked line, a merge refusal, a nudge); never because the base moved: `swarm.sh merge` brings the base in at merge time, and each merge-in reruns CI.

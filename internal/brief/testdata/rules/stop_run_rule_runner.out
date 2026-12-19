@@ -1,0 +1,1 @@
+Before you push, stop every other test run of yours still going, all but the one the test rule above leaves going: stop its background task, or kill the select-tests.sh or make you started by its PID (`kill <pid>`, never `-9`): make passes the TERM to scripts/test.sh, which then stops every job and test of the run (the guard refuses pkill and killall).

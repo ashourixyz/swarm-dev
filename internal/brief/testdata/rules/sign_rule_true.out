@@ -1,0 +1,1 @@
+Sign every commit and merge with -S. If signing fails, stop and report that you are blocked; never commit unsigned.
