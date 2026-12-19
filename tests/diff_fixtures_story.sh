@@ -33,13 +33,15 @@ story_parent() {
 
 # story_scene <parents> — callers_project's ready code story s, with depends_on: [<parents>] (a
 # comma-separated list), committed and pushed to main with the parents' board files, which
-# story_parent writes first. The command is `swarm.sh story s`.
+# story_parent writes first. The command is `swarm.sh story s`, with a git identity of its own: with
+# no config git guesses one from the host on macOS and refuses stack_start's merge on Linux.
 story_scene() {
   printf '%s\n' --- "status: ready" "kind: code" "epic: e" "env: [FX_TOKEN]" "touches: [a.sh]" "depends_on: [$1]" --- \
     "" "# s" "" "**Done when:**" "- s holds" > "${P}/docs/stories/s.md"
   callers_git -C "${P}" add -A
   callers_git -C "${P}" commit -qm board
   callers_git -C "${P}" push -q origin main 2>/dev/null
+  FX_ENV+=(GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t)
   FX_CMD=(bash "${TREE}/bin/swarm.sh" story s)
 }
 
