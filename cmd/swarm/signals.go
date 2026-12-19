@@ -256,7 +256,9 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 // sh start each `&` job with both ignored and Go takes SIGQUIT back for its goroutine dump. A program
 // the entry then starts begins with both ignored, as it did when the bash the entry replaces started
 // it from a background job (a resume tell, say), so tests/diff_run.sh still places its calls in that
-// job's step. The prompt entries (prompt_reads.go) run it before they start herdr.
+// job's step. The prompt entries (prompt_reads.go) run it before they start herdr, and tell, _tell,
+// _tell-queue-check and _note-wake (tell.go, tell_check.go, note_wake.go) as they start, so the queue
+// check and later wake a tell starts detached begin with both ignored, as bash's & started them.
 func signalsKeepBackground() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)
