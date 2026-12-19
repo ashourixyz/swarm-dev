@@ -136,6 +136,6 @@ SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh cmd/swarm/base_ci.go internal/waitp
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
 SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
-SWARM_WAIT_STARTED	seam	bin/lib/agents.sh
+SWARM_WAIT_STARTED	seam	bin/lib/agents.sh internal/panecheck/testdata/record.sh
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go
 SWARM_WORKFLOW_CACHE	setting	bin/swarm.sh internal/merge/wfcache.go

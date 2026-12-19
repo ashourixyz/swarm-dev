@@ -56,7 +56,7 @@ type Read struct {
 	Name, Target string
 	// ResumedSum is the pane's Sum when wait last resumed it, "" for none.
 	ResumedSum string
-	// Started is when the wait began (SWARM_WAIT_STARTED): At for a pane with no record yet.
+	// Started is when the wait began, as the caller read it: At for a pane with no record yet.
 	Started int64
 	// Seen is when the wait's poll loop last saw the pane change, and SeenSum the Sum it read then
 	// (pane_seen and pane_sum).

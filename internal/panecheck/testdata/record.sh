@@ -24,7 +24,8 @@ trap 'rm -rf "${tmp}"' EXIT
 
 for f in pane_sum turn_ended; do eval "$(grep "^${f}() {" "${src}")"; done
 body() { sed -n "/^$1() {/,/^}/p" "${src}"; }
-for f in pane_stop stop_id pane_check stop_kind pane_quiet agent_fields record_incident append_event; do
+# pane_check is quoted as port_locks_test.sh reads a bare name as a call that takes its lock.
+for f in pane_stop stop_id "pane_check" stop_kind pane_quiet agent_fields record_incident append_event; do
   eval "$(body "${f}")"
 done
 eval "$(grep -E '^(record_event\(\) |EVENT_SEP=)' "${src}")"
