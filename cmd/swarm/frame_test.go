@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -441,6 +442,163 @@ func TestFixturePrintsTheWriterFields(t *testing.T) {
 	r = runFixture(t, frameWithout(frameEnvBoardPaths), "", "wrapper-fixture", fixtureWriterForm)
 	if !slices.Contains(strings.Split(r.stdout, "\n"), "board_paths unset") {
 		t.Errorf("wrapper-fixture %s with the board's paths unset: stdout %q; want a line %q", fixtureWriterForm, r.stdout, "board_paths unset")
+	}
+}
+
+// frameStoryHandoff is handoff with the story fields, as binary_run hands them over, and name taken out
+// when it is not empty.
+func frameStoryHandoff(name string) []string {
+	env := append(handoff("", ""), frameEnvProjectBrief+"=/proj/.claude/swarm/brief.md",
+		frameEnvStartsPerReview+"=3", frameEnvCapRound+"=2")
+	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
+}
+
+// frameStoryWholeReads are the story fields' whole-number accessors, each with the name it reads and
+// frameStoryHandoff's value.
+var frameStoryWholeReads = []struct {
+	name string
+	read func(frame) (int, error)
+	want int
+}{
+	{frameEnvStartsPerReview, frame.startsPerReview, 3},
+	{frameEnvCapRound, frame.capRound, 2},
+}
+
+// If an accessor reads another field, drops its value, or reads an empty brief path as unset, this goes red.
+func TestFrameReadsTheStoryFields(t *testing.T) {
+	f := readFrame(frameStoryHandoff(""))
+	if got, err := f.projectBrief(); err != nil || got != "/proj/.claude/swarm/brief.md" {
+		t.Errorf("projectBrief() = %q, %v; want the brief's path, no error", got, err)
+	}
+	empty := append(frameStoryHandoff(frameEnvProjectBrief), frameEnvProjectBrief+"=")
+	if got, err := readFrame(empty).projectBrief(); err != nil || got != "" {
+		t.Errorf("projectBrief() set empty = %q, %v; want empty, no error", got, err)
+	}
+	for _, r := range frameStoryWholeReads {
+		if got, err := r.read(f); err != nil || got != r.want {
+			t.Errorf("the accessor for %s = %d, %v; want %d, no error", r.name, got, err, r.want)
+		}
+		zero := append(frameStoryHandoff(r.name), r.name+"=0")
+		if got, err := r.read(readFrame(zero)); err != nil || got != 0 {
+			t.Errorf("the accessor for %s set to 0 = %d, %v; want 0, no error", r.name, got, err)
+		}
+	}
+}
+
+// If any story field's accessor stops failing on its field unset, or a number's on a value that is no whole
+// number, an entry run outside binary_run, or handed a bad value, reads an empty path or a 0 and goes on:
+// this goes red.
+func TestFrameStoryFieldsFail(t *testing.T) {
+	unset := func(name string) string {
+		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+	}
+	if got, err := readFrame(frameStoryHandoff(frameEnvProjectBrief)).projectBrief(); err == nil || err.Error() != unset(frameEnvProjectBrief) || got != "" {
+		t.Errorf("projectBrief() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvProjectBrief))
+	}
+	for _, r := range frameStoryWholeReads {
+		if got, err := r.read(readFrame(frameStoryHandoff(r.name))); err == nil || err.Error() != unset(r.name) || got != 0 {
+			t.Errorf("the accessor for %s with it unset = %d, %v; want 0 and %q", r.name, got, err, unset(r.name))
+		}
+		for _, v := range []string{"2x", "", "-1", "+2", " 2"} {
+			env := append(frameStoryHandoff(r.name), r.name+"="+v)
+			want := r.name + " is " + strconv.Quote(v) + ", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it"
+			if got, err := r.read(readFrame(env)); err == nil || err.Error() != want || got != 0 {
+				t.Errorf("the accessor for %s set to %q = %d, %v; want 0 and %q", r.name, v, got, err, want)
+			}
+		}
+	}
+}
+
+// If wrapper-fixture's story-fields form drops a field or prints a failed one as a value, the dispatch check
+// reads the wrong lines: this goes red.
+func TestFixturePrintsTheStoryFields(t *testing.T) {
+	r := runFixture(t, frameStoryHandoff(""), "", "wrapper-fixture", fixtureStoryForm)
+	want := "project_brief = /proj/.claude/swarm/brief.md\nstarts_per_review = 3\ncap_round = 2\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureStoryForm, r.code, r.stdout, r.stderr, want)
+	}
+	for _, tc := range []struct {
+		env  []string
+		line string
+	}{
+		{frameStoryHandoff(frameEnvProjectBrief), "project_brief unset"},
+		{frameStoryHandoff(frameEnvStartsPerReview), "starts_per_review unset"},
+		{append(frameStoryHandoff(frameEnvCapRound), frameEnvCapRound+"=2x"), "cap_round unset"},
+	} {
+		r = runFixture(t, tc.env, "", "wrapper-fixture", fixtureStoryForm)
+		if !slices.Contains(strings.Split(r.stdout, "\n"), tc.line) {
+			t.Errorf("wrapper-fixture %s: stdout %q; want a line %q", fixtureStoryForm, r.stdout, tc.line)
+		}
+	}
+}
+
+// frameCloseHandoff is handoff with the close fields, as binary_run hands them over, and name taken out
+// when it is not empty.
+func frameCloseHandoff(name string) []string {
+	env := append(handoff("", ""), frameEnvCloseIdleSeconds+"=1200", frameEnvCloseCmdSeconds+"=1200",
+		frameEnvCloseIdlePoll+"=5", frameEnvClosingDir+"=/proj/.swarm/closing",
+		frameEnvStepUpPartway+"=4", frameEnvStepUpBusy+"=5")
+	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
+}
+
+// frameCloseWholeReads are the close fields' whole-number accessors, each with the name it reads and
+// frameCloseHandoff's value.
+var frameCloseWholeReads = []struct {
+	name string
+	read func(frame) (int, error)
+	want int
+}{
+	{frameEnvCloseIdleSeconds, frame.closeIdleSeconds, 1200},
+	{frameEnvCloseCmdSeconds, frame.closeCmdSeconds, 1200},
+	{frameEnvCloseIdlePoll, frame.closeIdlePoll, 5},
+	{frameEnvStepUpPartway, frame.stepUpPartway, 4},
+	{frameEnvStepUpBusy, frame.stepUpBusy, 5},
+}
+
+// If an accessor reads another field or drops its value, this goes red.
+func TestFrameReadsTheCloseFields(t *testing.T) {
+	f := readFrame(frameCloseHandoff(""))
+	if got, err := f.closingDir(); err != nil || got != "/proj/.swarm/closing" {
+		t.Errorf("closingDir() = %q, %v; want the closing dir, no error", got, err)
+	}
+	for _, r := range frameCloseWholeReads {
+		if got, err := r.read(f); err != nil || got != r.want {
+			t.Errorf("the accessor for %s = %d, %v; want %d, no error", r.name, got, err, r.want)
+		}
+	}
+}
+
+// If any close field's accessor stops failing on its field unset, or a number's on a value that is no whole
+// number, an entry run outside binary_run reads an empty path or a 0 and goes on: this goes red.
+func TestFrameCloseFieldsFail(t *testing.T) {
+	unset := func(name string) string {
+		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+	}
+	if got, err := readFrame(frameCloseHandoff(frameEnvClosingDir)).closingDir(); err == nil || err.Error() != unset(frameEnvClosingDir) || got != "" {
+		t.Errorf("closingDir() with it unset = %q, %v; want nothing and %q", got, err, unset(frameEnvClosingDir))
+	}
+	for _, r := range frameCloseWholeReads {
+		if got, err := r.read(readFrame(frameCloseHandoff(r.name))); err == nil || err.Error() != unset(r.name) || got != 0 {
+			t.Errorf("the accessor for %s with it unset = %d, %v; want 0 and %q", r.name, got, err, unset(r.name))
+		}
+		env := append(frameCloseHandoff(r.name), r.name+"=2x")
+		if got, err := r.read(readFrame(env)); err == nil || got != 0 {
+			t.Errorf("the accessor for %s set to 2x = %d, %v; want 0 and an error", r.name, got, err)
+		}
+	}
+}
+
+// If wrapper-fixture's close-fields form drops a field or prints a failed one as a value, the dispatch check
+// reads the wrong lines: this goes red.
+func TestFixturePrintsTheCloseFields(t *testing.T) {
+	r := runFixture(t, frameCloseHandoff(""), "", "wrapper-fixture", fixtureCloseForm)
+	want := "close_idle_seconds = 1200\nclose_cmd_seconds = 1200\nclose_idle_poll = 5\nclosing_dir = /proj/.swarm/closing\nstep_up_partway = 4\nstep_up_busy = 5\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureCloseForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameCloseHandoff(frameEnvClosingDir), "", "wrapper-fixture", fixtureCloseForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "closing_dir unset") {
+		t.Errorf("wrapper-fixture %s: stdout %q; want a line closing_dir unset", fixtureCloseForm, r.stdout)
 	}
 }
 
