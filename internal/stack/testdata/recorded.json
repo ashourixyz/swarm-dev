@@ -1,0 +1,104 @@
+{
+ "recorded": "bash 3.2.57(1)-release's stack_start and stack_brief from bin/lib/build.sh, over TestStackRecord's fixtures",
+ "cases": {
+  "a branch git cannot fetch": [
+   "status: blocked",
+   "die: child: b's open PR https://github.com/o/svc/pull/2 is on story/gone, which git cannot fetch from origin, so child is blocked again and nothing was made",
+   "exit: 1",
+   "branch: none",
+   "worktree: none"
+  ],
+  "a merge failing with no conflict": [
+   "die: child: cannot merge origin/story/e into origin/story/a (fatal: refusing to merge unrelated histories); no worktree or branch was made",
+   "exit: 1",
+   "branch: none",
+   "worktree: none"
+  ],
+  "a parent whose PRs cannot be told apart": [
+   "status: blocked",
+   "die: child: b's open PRs https://github.com/o/svc/pull/2 and https://github.com/o/svc/pull/7 were opened in the same second, so which is current cannot be told; child is blocked again and nothing was made",
+   "exit: 1",
+   "branch: none",
+   "worktree: none"
+  ],
+  "a parent with no open PR": [
+   "status: blocked",
+   "die: child: b has no open PR on story/b (or git or gh cannot reach it), so child is blocked again and nothing was made",
+   "exit: 1",
+   "branch: none",
+   "worktree: none"
+  ],
+  "one left out on a conflict": [
+   "event: stacked child ok (on a b d; left c: conflicts with b in x.txt)",
+   "allow: child story/a story/b story/d",
+   "prs: https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2 https://github.com/o/svc/pull/3 https://github.com/o/svc/pull/4",
+   "merged: a b d",
+   "left: c: conflicts with b in x.txt",
+   "on: ok (on a b d; left c: conflicts with b in x.txt)",
+   "This story is stacked: your branch starts on the branches of a b d, whose PRs are still open.",
+   "c is left out, as its branch conflicts with b in x.txt: its code is not in yours. It reaches your branch through `main` once its PR merges, when `swarm.sh status` says to merge `origin/main` in.",
+   "Open your PR against `main` all the same, with `Merge after https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2 https://github.com/o/svc/pull/3 https://github.com/o/svc/pull/4` in its body.",
+   "exit: 0",
+   "branch: story/child, upstream none",
+   "files: a.txt base.txt d.txt x.txt",
+   "log: Merge remote-tracking branch 'origin/story/d' into story/child | Merge remote-tracking branch 'origin/story/b' into story/child | a | base",
+   "signed: no",
+   "merging: no",
+   "uncommitted: none"
+  ],
+  "sign_commits on": [
+   "event: stacked child ok (on a b)",
+   "allow: child story/a story/b",
+   "prs: https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2",
+   "merged: a b",
+   "on: ok (on a b)",
+   "This story is stacked: your branch starts on the branches of a b, whose PRs are still open.",
+   "Open your PR against `main` all the same, with `Merge after https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2` in its body.",
+   "exit: 0",
+   "branch: story/child, upstream none",
+   "files: a.txt base.txt x.txt",
+   "log: Merge remote-tracking branch 'origin/story/b' into story/child | a | base",
+   "signed: yes",
+   "merging: no",
+   "uncommitted: none"
+  ],
+  "story/child there already": [
+   "exit: 255",
+   "stderr: fatal: a branch named 'story/child' already exists",
+   "branch: story/child, upstream none",
+   "worktree: none"
+  ],
+  "the parent's open PR on another branch": [
+   "event: stacked child ok (on a b)",
+   "allow: child story/a-v2 story/b",
+   "prs: https://github.com/o/svc/pull/9 https://github.com/o/svc/pull/2",
+   "merged: a b",
+   "on: ok (on a b)",
+   "This story is stacked: your branch starts on the branches of a b, whose PRs are still open.",
+   "Open your PR against `main` all the same, with `Merge after https://github.com/o/svc/pull/9 https://github.com/o/svc/pull/2` in its body.",
+   "exit: 0",
+   "branch: story/child, upstream none",
+   "files: a2.txt base.txt x.txt",
+   "log: Merge remote-tracking branch 'origin/story/b' into story/child | a-v2 | base",
+   "signed: no",
+   "merging: no",
+   "uncommitted: none"
+  ],
+  "two parents merged": [
+   "event: stacked child ok (on a b)",
+   "allow: child story/a story/b",
+   "prs: https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2",
+   "merged: a b",
+   "on: ok (on a b)",
+   "This story is stacked: your branch starts on the branches of a b, whose PRs are still open.",
+   "Open your PR against `main` all the same, with `Merge after https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2` in its body.",
+   "exit: 0",
+   "branch: story/child, upstream none",
+   "files: a.txt base.txt x.txt",
+   "log: Merge remote-tracking branch 'origin/story/b' into story/child | a | base",
+   "signed: no",
+   "merging: no",
+   "uncommitted: none"
+  ]
+ }
+}
