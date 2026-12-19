@@ -10,10 +10,13 @@ import (
 )
 
 // Input is what a rule reads: the store, the plugin's root (bash's SWARM_HOME) and the project's
-// (PROJECT_DIR), as the frame gives them.
+// (PROJECT_DIR), as the frame gives them. CapRound is the review round from which the round cap holds
+// findings back (bash's CAP_ROUND) and FindingsLog the findings log's path, as the frame gives them too.
 type Input struct {
 	Store         iface.Store
 	Home, Project string
+	CapRound      int
+	FindingsLog   string
 }
 
 // Rule is one name in _rule's table. Args names its arguments for a usage line, and Arity is how many
