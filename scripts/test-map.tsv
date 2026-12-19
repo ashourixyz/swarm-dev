@@ -614,10 +614,22 @@ cmd/swarm/swarms*.go	tests/swarms_test.sh tests/nopy_test.sh tests/doc_check_tes
 # them, and diff_fixtures_close_cut.sh runs them against the base. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 internal/closeagent/cut*.go cmd/swarm/close_cut*.go	tests/name_cut_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# close_agent's flow and close's cause words (internal/closeagent's Close, IsCause and the Panes and Builds
+# contracts): nothing runs them yet, so the Go row's tests are its floor, and go test covers the package. It
+# comes before the Go module row, which would take it.
+internal/closeagent/close*.go internal/closeagent/joins*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close_pane's _pane-gone entry and internal/closepanes' gone rule: close_test.sh drives swarm.sh close through
 # them, events_test.sh checks its bin/readonly/ file, and diff_fixtures_close_pane.sh runs them against the base.
 # The Go row's tests are its floor, since a path takes this row and not that one.
 internal/closepanes/gone*.go cmd/swarm/pane_gone*.go	tests/close_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# close_panes, close_pane and shut_agent in Go (internal/closepanes' panes.go): nothing runs them yet, so their Go
+# test (panes_test.go, over testdata/panes/, which record.sh recorded from the bash), which go-checks runs, holds
+# the bash's answers, and the floor is the tests that read every Go file by a glob.
+internal/closepanes/panes*.go internal/closepanes/testdata/panes/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The pane closers' wiring and the _shut-agent and _close-pane forms (cmd/swarm/close_panes.go): no entry
+# registers them yet, so their Go test, which go-checks runs, holds them, and the floor is the tests that read
+# every Go file by a glob. It comes before the Go module row, which would take it.
+cmd/swarm/close_panes*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # clear_build in Go (internal/clearbuild): nothing runs it yet, so its Go test (clear_test.go, on real git and
 # holding the bash's recorded outputs), which go-checks runs, is its check, and the floor is the tests that
 # read every Go file by a glob. It comes before the Go module row, which would take it.
