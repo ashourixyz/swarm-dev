@@ -91,6 +91,7 @@ SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_PULL_LOCAL_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_PULL_WAIT	setting	bin/lib/lifecycle.sh
 SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh
+SWARM_RECONCILE_READ_WAIT	setting	bin/lib/board.sh
 SWARM_RECONCILE_WAIT	setting	bin/lib/board.sh
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
