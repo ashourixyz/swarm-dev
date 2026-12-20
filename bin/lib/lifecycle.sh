@@ -353,24 +353,6 @@ board_pr() {
   esac
 }
 
-# pull_board_repo — pull the main checkout fast-forward, touching no edit. The binary's _pull-board-repo
-# (cmd/swarm/pull_board.go) does it, and the comment on internal/boardpull's Pull says what stops it and
-# what it moves, removes and puts back. Its reconcile: lines go to stdout as it prints them, and its stderr once
-# it has ended. On failure PULL_WHY, its last stderr line, says why and what to do before reconcile runs
-# again. CALL_LINE is for the holder file of each item lock it takes, as state_set hands it over.
-pull_board_repo() {
-  local err rc=0
-  { err="$(SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _pull-board-repo 2>&1 >&3)" || rc=$?; } 3>&1
-  if [[ ${rc} -ne 0 ]]; then
-    PULL_WHY="${err##*$'\n'}"
-    err="${err%"${PULL_WHY}"}"; err="${err%$'\n'}"
-    # shellcheck disable=SC2034 # PULL_WHY is read in another file
-    PULL_WHY="${PULL_WHY:-the pull ended with exit ${rc} and said nothing}"
-  fi
-  [[ -z "${err}" ]] || printf '%s\n' "${err}" >&2
-  return "${rc}"
-}
-
 # archive_session <name> — keep a gzip'd copy of <name>'s Claude session log (its newest agents.tsv
 # line's session) as .swarm/sessions/<date>-<name>-<session>.jsonl.gz, once per session: Claude Code
 # deletes session logs after cleanupPeriodDays. The binary's _archive entry (cmd/swarm/close_records.go,

@@ -1,8 +1,8 @@
 package main
 
-// pull_board.go is the _pull-board-repo entry, reconcile's fast-forward pull of the main checkout:
-// bash's pull_board_repo (bin/lib/lifecycle.sh) runs it, so internal/boardpull's Pull and its key rules
-// are the one copy of them. The Go of reconcile calls the same wiring in-process (reconcileArmsPull).
+// pull_board.go is reconcile's fast-forward pull of the main checkout, over internal/boardpull's Pull and
+// its key rules, which reconcile calls in-process (reconcileArmsPull). The _pull-board-repo entry is the
+// same wiring alone, for the differential run's body fixture and tests/reconcile_arms_test.sh.
 
 import (
 	"context"
@@ -46,8 +46,8 @@ func init() {
 }
 
 // pullBoardEntry is `_pull-board-repo`: the pull, its reconcile: lines on stdout. One that fails or
-// stops says why as its last stderr line, bare, for pull_board_repo to keep in PULL_WHY, and exits
-// pullBoardFailed, or 128 plus the number of the TERM, HUP or INT that stopped it.
+// stops says why as its last stderr line, bare, and exits pullBoardFailed, or 128 plus the number of the
+// TERM, HUP or INT that stopped it.
 func pullBoardEntry(c *call) int {
 	code, why := pullBoard(c)
 	if code != 0 {

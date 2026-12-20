@@ -1,8 +1,8 @@
 package main
 
 // This file is the binary's reconcile: internal/reconcile's Board over the frame and the adapters, one at
-// a time per project, under .swarm/reconcile.lock. The rules of it still in bash (the restack, the pull,
-// the red mains) run through their arms (reconcile_arms.go), and its closes are close's own, in process.
+// a time per project, under .swarm/reconcile.lock. The restack and the red mains run through swarm.sh's
+// arms (reconcile_arms.go). The pull and the closes are in process.
 
 import (
 	"context"
@@ -270,10 +270,10 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 	}, nil
 }
 
-// step runs a close or a bash arm (reconcile_arms.go) between two looks for a signal. The arms get the
-// command's own call, not one under ctx: a run under one is in a process group of its own, where the
-// pull's ssh could not ask for a passphrase on the terminal. A signal to the binary alone is then acted
-// on once the arm has ended; one to swarm.sh reaches the arm too, as it ends its whole process tree.
+// step runs a close, the pull or a bash arm (reconcile_arms.go) between two looks for a signal. An arm
+// changes things, so it is let end: it gets the command's own call, not one under ctx. A signal to swarm.sh
+// still reaches it, as swarm.sh ends its whole process tree. The pull catches the signal too, and puts back
+// what it changed.
 func (r *reconcileRun) step(run func() int) int {
 	r.here()
 	code := run()
