@@ -328,6 +328,9 @@ _story-env	1	refused the env: (not a one-line list, a name that is no variable n
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
 _story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
+_story-note	0	told the story's conductor, and a fix-main story's, that its PR merged, or printed why one was not told, as _conductor-note does	cmd/swarm/story_note.go:storyNoteCmd	tests/merge_note_test.sh
+_story-note	1	a story on the board cannot be read, or the note cannot be written to the temp folder; says so, and a note was not sent	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
+_story-note	2	not <url> <slug> <epic> <why>, or one of the first three empty, or a frame it cannot read; says so and sends nothing	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go
