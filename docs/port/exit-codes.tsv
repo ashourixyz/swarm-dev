@@ -216,6 +216,9 @@ _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved w
 _pr-fetch	143	a TERM (129 a HUP, 130 an INT) stopped the fetch or the GitHub lookup: its group is killed and the refs deleted, as within's kill and the EXIT trap did	cmd/swarm/refs.go:refsStopped	cmd/swarm/pr_fetch_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
+_pr-words	0	printed the URLs of the prs: value on stdin on one line, nothing when it has none	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	1	stdin could not be read, or stdout could not take the URLs; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	2	given an argument; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
@@ -335,6 +338,9 @@ _story-env	1	refused the env: (not a one-line list, a name that is no variable n
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
 _story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
+_story-note	0	told the story's conductor, and a fix-main story's, that its PR merged, or printed why one was not told, as _conductor-note does	cmd/swarm/story_note.go:storyNoteCmd	tests/merge_note_test.sh
+_story-note	1	a story on the board cannot be read, or the note cannot be written to the temp folder; says so, and a note was not sent	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
+_story-note	2	not <url> <slug> <epic> <why>, or one of the first three empty, or a frame it cannot read; says so and sends nothing	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go

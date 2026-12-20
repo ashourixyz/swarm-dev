@@ -1,0 +1,40 @@
+# record.sh's header says how to read a row.
+no-upstream	upstream=no	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+reconcile-dies	reconcile=1	die=r1: the PR is gone;a second line	agents=conduct-e conduct-backlog conduct-f	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+reconcile-no-die-line	reconcile=3	agents=conduct-e	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+reconcile-fails-none-running	reconcile=1
+reconcile-fails-list-fails	reconcile=1	die=no	agents=conduct-e	list=fail
+reconcile-fails-list-bad	reconcile=1	agents=conduct-e	list=bad
+reconcile-fails-list-object	reconcile=1	agents=conduct-e	list=object
+reconcile-fails-no-tmp	reconcile=1	agents=conduct-e	tmp=none
+not-pulled	pulled=no	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+story-live	now=r0 e;r2 e;r1 e	before=r0 e	prev:epics/e=status: active	prev:stories/r0=status: ready;epic: e	prev:stories/r2=status: blocked;epic: e	pr:stories/r2=status: ready;epic: e	pr:stories/r1=status: ready;epic: e;kind: code
+groups	now=z1 e;b1 -;a1 f;a0 e	prev:epics/e=status: active	prev:epics/f=status: active	pr:stories/z1=status: ready;epic: e	pr:stories/b1=status: ready	pr:stories/a1=status: ready;epic: f	pr:stories/a0=status: ready;epic: e
+live-at-base	now=r1 e	prev:epics/e=status: active	prev:stories/r1=status: ready;epic: e	pr:stories/r1=status: ready;epic: e;estimate_lines: 2
+ready-before	now=r1 e	before=r1 e	prev:epics/e=status: active	prev:stories/r1=status: blocked;epic: e	pr:stories/r1=status: ready;epic: e
+another-pr-readied	now=r1 e;r9 e	prev:epics/e=status: active	prev:stories/r9=status: ready;epic: e	pr:stories/r1=status: ready;epic: e
+later-pr-readied	now=r1 e;r2 e	prev:epics/e=status: active	prev:stories/r1=status: blocked;epic: e	pr:stories/r1=status: blocked;epic: e;estimate_lines: 2	later:stories/r1=status: ready;epic: e	pr:stories/r2=status: ready;epic: e
+reconcile-reopened	now=z e;r1 e	prev:epics/e=status: active	prev:stories/z=status: review;epic: e	pr:stories/z=status: review;epic: e;estimate_lines: 2	pr:stories/r1=status: ready;epic: e
+epic-stories	now=f1 f;f2 f;g1 g	has=f	prev:epics/f=status: draft	pr:epics/f=status: active	prev:epics/g=status: active	prev:stories/f1=status: ready;epic: f	prev:stories/f2=status: ready;epic: f	prev:stories/g1=status: ready;epic: g
+epic-live-at-base	now=f1 f	prev:epics/f=status: active	pr:epics/f=status: active;title: f2	prev:stories/f1=status: ready;epic: f
+epic-deactivated	now=f1 f	prev:epics/f=status: active	pr:epics/f=status: draft	prev:stories/f1=status: ready;epic: f
+draft-epic-story	now=d1 d	prev:epics/d=status: draft	pr:stories/d1=status: ready;epic: d
+story-of-no-epic-file	now=d1 d	pr:stories/d1=status: ready;epic: d
+lead-kind	now=l1 -;d1 -	pr:stories/l1=status: ready;kind: lead	pr:stories/d1=status: ready;kind: docs
+first-value	now=r1 -;r2 -	pr:stories/r1=status:   ready;status: done	pr:stories/r2=status: done;status: ready
+root-board	rel=	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+root-board-epic	rel=	plannable=n	pr:epics/n=status: active
+not-a-board-file	now=README -;r1 -	pr:README=status: ready	prev:stories/r1=status: ready
+off-the-board	now=r1 -	prev:../stories/r1=status: blocked	pr:../stories/r1=status: ready
+none	prev:epics/e=status: active	pr:stories/r1=status: blocked;epic: e
+epic-no-stories-plannable	plannable=a n z	pr:epics/n=status: active
+epic-no-stories-not-plannable	plannable=nn	pr:epics/n=status: active
+epic-built	built=n	plannable=n	pr:epics/n=status: active
+epic-has-stories	has=n	plannable=n	pr:epics/n=status: active
+epic-active-before	plannable=n	prev:epics/n=status: active	pr:epics/n=status: active;title: n
+epic-later-done	plannable=n	pr:epics/n=status: active	later:epics/n=status: done
+epic-later-gone	plannable=n	pr:epics/n=status: active	later:epics/n=gone
+epic-and-story	now=r1 e	plannable=n	prev:epics/e=status: active	pr:epics/n=status: active	pr:stories/r1=status: ready;epic: e
+pr-deletes-story	now=r1 -	prev:stories/r1=status: ready	pr:stories/r1=gone
+no-tmp	tmp=none	now=r1 e	prev:epics/e=status: active	pr:stories/r1=status: ready;epic: e
+no-tmp-none-new	tmp=none

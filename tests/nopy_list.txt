@@ -99,6 +99,7 @@ next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
+pr_words_body python3 awk sed perl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
 stop_lines_body python3 awk sed perl curl
@@ -234,6 +235,7 @@ brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
 conductor_note_body python3 awk sed perl
+story_note_body python3 awk sed perl
 brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat

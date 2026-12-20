@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # record.sh — rewrites expected.tsv from story_note (bin/lib/merge.sh) and review_note (bin/lib/board.sh),
-# the bash story.go ports. Run it from anywhere, with no argument:
+# the bash story.go ports. Run it from anywhere, with no argument, in a checkout whose merge.sh still has
+# story_note's bash body, from before the binary's _story-note ran it (such as 932d2aaf):
 # `/bin/bash internal/conductornote/testdata/story/record.sh`. It needs go, to build the binary the bash reads
 # the board through.
 #

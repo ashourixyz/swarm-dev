@@ -2406,14 +2406,11 @@ review_restart() {
   return "${rc}"
 }
 
-# pr_words <prs value> — a prs: value's URLs, space-separated: split on spaces and commas as pr_stories
-# splits them, YAML's [ ] and quotes gone. No subshell, so the poll can split every story's.
+# pr_words <prs value> — sets PR_WORDS to a prs: value's URLs, space-separated and spelled as the value
+# spells them: the binary's _pr-words entry (cmd/swarm/pr_words.go, internal/storyprs' Words) splits it. A
+# run that fails exits, so a value it could not split is never one with no PR.
 PR_WORDS=""
-pr_words() {
-  local v="${1//[][\"\']/}" u
-  PR_WORDS=""
-  for u in ${v//,/ }; do PR_WORDS+="${PR_WORDS:+ }${u}"; done
-}
+pr_words() { PR_WORDS="$(binary_run _pr-words <<< "$1")" || exit 1; }
 
 # story_prs <story-file> — its prs: URLs, space-separated (pr_words).
 story_prs() { pr_words "$(fm "$1" prs)"; printf '%s' "${PR_WORDS}"; }
