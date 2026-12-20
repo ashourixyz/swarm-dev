@@ -124,7 +124,7 @@ story_path() {
 }
 
 # board_text — stdin without the SET_FM_KEYS lines of its front matter: an older swarm.sh wrote its own
-# keys there, and a builder reads none of them (keys_only compares files the same way).
+# keys there, and a builder reads none of them (internal/boardpull's KeysOnly compares files the same way).
 board_text() {
   # shellcheck disable=SC2016 # $0 is awk's
   awk -v keys=" ${SET_FM_KEYS} " '/^---$/ { n++ } n == 1 && match($0, /^[a-z_]+:/) && index(keys, " " substr($0, 1, RLENGTH - 1) " ") { next } { print }'

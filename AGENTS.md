@@ -392,6 +392,7 @@ Development rules for anyone, agent or person, working in this repository:
   `bridge.go`'s `bridgeFor` runs the bounded form for a time left: none left starts nothing, as wait-pr's guard before its `within` does, and under a second left gets a second, as `within`'s floor gives.
   `signals.go` also catches TERM, HUP and INT for `reconcile`, but leaves one that was ignored when it started ignored: the signal kills the read in flight, and `reconcile` frees `.swarm/reconcile.lock` before it exits 128+N.
   `signals.go` also ignores SIGPIPE for `next` and `_next-form`, so a reader that stops after the first line leaves them exiting 0.
+  `signals.go` also ignores SIGPIPE for `_pull-board-repo`, so a stopped pull puts the user's files back though the bash that reads its stderr is gone.
   `signals.go` also ignores SIGQUIT for `_clean-env` when it started with SIGINT ignored, as a bash `&` job ignores both, so the herdr it starts holds both ignored as bash's did.
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.

@@ -18,7 +18,7 @@ import (
 type PullMove struct{ Key, Value, Incoming string }
 
 // PullIn is what Pull reads and runs through. Every path is from the project's root, as git status
-// prints it. The funcs are bash's helpers, which the caller gives:
+// prints it. The funcs are bash's helpers, which the caller gives (Keys has the first four):
 //   - KeysOnly is keys_only <path>: the tracked file's edit changes only SET_FM_KEYS lines.
 //   - KeyMoves is key_moves <path> [given]: its error is key_moves' failure (HEAD's file unread, or
 //     the upstream's read cut at LocalBound).
@@ -32,8 +32,8 @@ type PullIn struct {
 	Repo           iface.Repo
 	Store          iface.Store
 	Stdout, Stderr io.Writer
-	NetBound       time.Duration // PULL_WAIT: the fetch's bound
-	LocalBound     time.Duration // PULL_LOCAL_WAIT: every other git call's
+	NetBound       time.Duration // the fetch's bound
+	LocalBound     time.Duration // every other git call's
 	Project        string        // PROJECT_DIR
 	BoardRel       string        // board_rel: "" for a board at the root, else the board's path with a trailing /
 	BoardPaths     []string      // board_paths, for a board at the root
@@ -48,7 +48,7 @@ type PullIn struct {
 
 // The paths and words Pull shares with bash.
 const (
-	pullStopFile  = "/.swarm/pull-failed" // PULL_STOP, under PROJECT_DIR
+	pullStopFile  = "/.swarm/pull-failed" // under PROJECT_DIR: the last stop's outcome, until a pull goes in
 	pullStateDir  = "/.swarm/board-state/"
 	pullStopWord  = "pull-failed: "
 	pullUpstream  = "@{upstream}"
@@ -61,9 +61,9 @@ var pullFolders = []string{"stories/", "epics/"}
 
 // Pull is pull_board_repo: it pulls the main checkout fast-forward, touching no edit. It is nil once it
 // has fetched and there is nothing to pull, or the pull went in. Otherwise it changed nothing, and its
-// error is PULL_WHY: why, and what to do before reconcile runs again. It stops when it cannot fetch,
+// error is bash's PULL_WHY: why, and what to do before reconcile runs again. It stops when it cannot fetch,
 // the pull cannot fast-forward (local commits), or a tracked file the incoming commits change is
-// changed here too; that stop logs a pull-failed incident once while the same stop lasts (PULL_STOP).
+// changed here too; that stop logs a pull-failed incident once while the same stop lasts (pullStopFile).
 // A story or epic whose edit is only to swarm.sh's keys (KeysOnly) has them moved into its state and
 // is checked out, unless KeysMeetBase meets it, which stops the pull as a changed file does. Untracked
 // board files with the incoming bytes are removed. When the merge fails, every change is put back.
@@ -160,7 +160,7 @@ func (in PullIn) pullItem(p string) bool {
 	return false
 }
 
-// pullStop logs the stop's pull-failed incident, unless PULL_STOP already holds the same stop, and
+// pullStop logs the stop's pull-failed incident, unless pullStopFile already holds the same stop, and
 // gives its why: the board files, the other files and the meet files, in bash's words.
 func (in PullIn) pullStop(stop, meet []string) error {
 	o := pullStopWord + strings.Join(stop, " ")

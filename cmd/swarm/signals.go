@@ -22,7 +22,8 @@ import (
 //
 // And it holds signalsIgnorePipe, which next runs before it prints, as next_report's trap '' PIPE
 // did: a reader that stops after the step's first line leaves next exiting 0. status runs it too, so
-// its report still removes its files.
+// its report still removes its files. The pull of the main checkout (pull_board.go) runs it too, so it
+// puts every file back though the bash that reads its stderr has gone.
 //
 // And signalsJobQuit, which _clean-env (clean_env.go) runs, so the herdr it starts in a background job
 // holds SIGINT and SIGQUIT ignored, as an `&` job of bash's does.
