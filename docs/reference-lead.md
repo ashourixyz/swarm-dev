@@ -1332,6 +1332,7 @@ No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names
 The warning skips a `fix: true` story and one whose body links the GitHub issue it was filed from.
 Each git or gh call it makes stops after 60 seconds when it reaches origin or GitHub (`SWARM_BOARD_PR_WAIT`), or after 600 when it is local, the signed commit included (`SWARM_BOARD_PR_LOCAL_WAIT`), and then fails as a failed call does, except where that would pass a check: there it stops with `cannot tell`.
 A call whose failure has no message of its own, such as `git worktree prune` in `done`, ends the command with exit 142 and no message when it runs out of time.
+A Ctrl-C, or a TERM or HUP, kills the call under way and ends the command, with exit 130, 143 or 129.
 Its read and fetch of origin's base branch keep a limit of their own, 5 minutes a call, and so do the reads of `open`'s epic checks, 30 seconds a call.
 Each call runs in a process group of its own, so an ssh passphrase or signer prompt on the terminal hangs until that limit: use ssh-agent, and a gpg agent or a GUI pinentry.
 The lead runs it for each board edit.

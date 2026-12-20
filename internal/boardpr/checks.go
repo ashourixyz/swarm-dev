@@ -40,7 +40,7 @@ const (
 	checksFixMain    = fixmain.Prefix + "*" + storyExt
 	checksSwarm      = "/.swarm/"
 	checksCritic     = "/split-critic.json"
-	checksStatus     = "status:"
+	checksStatus     = "status"
 	checksSplit      = "split"
 	checksFindings   = "findings"
 	checksFoldsIn    = "Folds in: "
@@ -62,43 +62,43 @@ type ChecksIn struct {
 	ReposDir  string
 }
 
-// Checks is board_pr open's checks (bin/lib/lifecycle.sh), from the change list to the split critic,
+// Checks is board_pr open's checks, from the change list to the split critic,
 // in bash's order and words, each refusal a Refusal: the changes since the base (Changes); a new
 // fix-main story; nothing changed; a story naming two repos; each path's quote check, then its board
 // check; an epic going active with no ticket; one going active above the stage the base allows; a
 // plan writing over another plan's story; and a new split with no critic answer newer than the
 // worktree. It gives the split folder, PROJECT_DIR/.swarm/<epic>, for a scope-<epic> PR that splits
-// its epic, and "" for any other.
-func (d Deps) Checks(in ChecksIn) (string, error) {
+// its epic, and "" for any other, and the changes.
+func (d Deps) Checks(in ChecksIn) (split, changes string, err error) {
 	wt := d.worktree(in.Name)
-	changes, err := d.Changes(wt, in.Base)
-	if err != nil {
-		return "", err
+	if changes, err = d.Changes(wt, in.Base); err != nil {
+		return "", "", err
 	}
 	if err := d.checksFixMain(wt, in.Base); err != nil {
-		return "", err
+		return "", "", err
 	}
 	files := checksFiles(changes)
 	if files == "" {
-		return "", Refusal{Text: "board-pr: " + wt + " changes nothing"}
+		return "", "", Refusal{Text: "board-pr: " + wt + " changes nothing"}
 	}
 	if err := d.checksRepos(wt, files, in.ReposDir); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := d.checksPaths(files); err != nil {
-		return "", err
+		return "", "", err
 	}
 	r := epicguard.BoardPRReader{Repo: d.Repo, Store: d.Store, Worktree: wt, BaseBranch: in.Base, Changes: changes}
 	if err := d.checksTicket(r, files, in); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := d.checksStage(r, files, in.Grants); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := d.checksTaken(r, wt, files, in); err != nil {
-		return "", err
+		return "", "", err
 	}
-	return d.checksSplitDir(wt, in.Name, in.Base)
+	split, err = d.checksSplitDir(wt, in.Name, in.Base)
+	return split, changes, err
 }
 
 // Changes is board_changes: git diff -M --name-status from the merge base of HEAD and origin/<base>
@@ -227,8 +227,8 @@ func checksField(f []string, i int) string {
 
 // checksRepos refuses a story the PR adds or changes that names two repos or more: it would open a PR
 // in each, and its review agent reviews one. A story is a regular .md file right in the board's
-// stories folder, not its README, as bash's tests had it; each goes through review's repo check, as
-// the binary's _story-repos ran it, and the refusal joins its lines with "; ".
+// stories folder, not its README, as bash's tests had it; each goes through review's repo check, and the
+// refusal joins its lines with "; ".
 func (d Deps) checksRepos(wt, files, reposDir string) error {
 	project := path.Base(d.Project)
 	var lines []string
@@ -239,7 +239,7 @@ func (d Deps) checksRepos(wt, files, reposDir string) error {
 		}
 		data, err := d.Store.ReadFile(wt + "/" + f)
 		if err != nil {
-			return Refusal{Text: "board-pr: swarm: _story-repos: cannot read " + wt + "/" + f + ": " + err.Error()}
+			return Refusal{Text: "board-pr: cannot read " + wt + "/" + f + ": " + err.Error()}
 		}
 		fm := touchesrows.FrontText(string(data))
 		repos := review.Repos(fm, touchesrows.Entries(d.Store, fm, d.Project, reposDir), project)
@@ -440,7 +440,7 @@ func (d Deps) checksSplitDir(wt, name, base string) (string, error) {
 // then its NULs, as bash's $( ) dropped them, or "" for none: status: spl<NUL>it reads as split.
 func checksStatusOf(text string) string {
 	for line := range strings.SplitSeq(text, "\n") {
-		if v, ok := strings.CutPrefix(line, checksStatus); ok {
+		if v, ok := strings.CutPrefix(line, checksStatus+":"); ok {
 			return strings.ReplaceAll(strings.TrimLeft(v, " "), "\x00", "")
 		}
 	}

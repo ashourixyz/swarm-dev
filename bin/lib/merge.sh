@@ -2243,15 +2243,6 @@ on_board_paths() {
   return 1
 }
 
-# in_board <path> — <path>, from the repo root, is the board's: under its folder (board_rel), or, for a
-# board at the root, on its own paths (on_board_paths).
-in_board() {
-  local rel
-  rel="$(board_rel)"
-  if [[ -n "${rel}" ]]; then [[ "$1" == "${rel}"* ]]   # loose-match: ok rel ends in /
-  else on_board_paths "$1"; fi
-}
-
 # clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: when red_mains holds that key
 # (matched as text, never a pattern) and <sha> shows it fixed (ci_gate fixed: not board-only, all
 # green, and each check that went red, or each the base requires, passed there), log main-green

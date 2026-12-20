@@ -1,23 +1,27 @@
 package boardpr
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"regexp"
 	"strconv"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/base"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
+	"github.com/redscaresu/swarm-dev/internal/epicguard"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // Deps is what each board-pr step is handed. Git runs through Repo and gh through CodeHost, each call
-// under NetBound when it reaches origin or GitHub (BOARD_PR_WAIT) and LocalBound when it stays on this
-// machine (BOARD_PR_LOCAL_WAIT). The rest is the frame's: the project, whether the board is in its
+// under NetBound when it reaches origin or GitHub and LocalBound when it stays on this machine. The rest is the frame's: the project, whether the board is in its
 // repo, the board's path in the repo (BoardRel, with its trailing slash, empty for a board at the
 // root) and its paths there (BoardPaths, for a board at the root), and base_branches for the base
 // read. Stderr takes what bash let through to the terminal from a call that went on; a call that
-// stops the step carries its own in the Refusal or Bare it returns.
+// stops the step carries its own in the Refusal or Bare it returns. The rest is for Open alone: hld's
+// Grants, the lead_epics, repos_dir and sign_commits settings, and Trailers, which gives the lines that
+// close the commit's message (empty for none).
 type Deps struct {
 	Repo         iface.Repo
 	CodeHost     iface.CodeHost
@@ -30,6 +34,11 @@ type Deps struct {
 	BoardPaths   []string
 	BaseBranches string
 	Stderr       io.Writer
+	Grants       epicguard.Grants
+	LeadEpics    bool
+	ReposDir     string
+	SignCommits  bool
+	Trailers     func() string
 }
 
 // Refusal is a step's die: Text is die's text past "swarm: ", whose first line main's board-pr:<step>
@@ -89,6 +98,18 @@ func (d Deps) worktree(name string) string {
 
 // branchOf is board PR name's branch.
 func branchOf(name string) string { return depsBranchPrefix + name }
+
+// pickBase is base_for: the project's base branch, fetched to origin/<branch> (base.Pick), and what git
+// wrote on the way, which bash let through to the terminal. With an error, said ends in the die line the
+// _base entry printed.
+func (d Deps) pickBase() (branch, said string, err error) {
+	var out bytes.Buffer
+	branch, err = base.Pick(base.Input{Repo: d.Repo, Dir: d.Project, Branches: d.BaseBranches, Stdout: &out, Stderr: &out})
+	if err != nil {
+		return "", out.String() + startDiePrefix + err.Error() + "\n", err
+	}
+	return branch, out.String(), nil
+}
 
 // git runs git -C dir args, killed once bound passes, as within <bound> git -C <dir> <args> ran it.
 // Its Code is within's exit: git's own, depsSignal+N for a git signal N killed, depsCut for one cut

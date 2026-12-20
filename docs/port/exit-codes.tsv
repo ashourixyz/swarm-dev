@@ -375,9 +375,10 @@ bin/gh-shim/gh	0	the real gh succeeded (the shim passes its code on), or GitHub 
 bin/gh-shim/gh	1-255	the real gh failed; the shim exits with the code gh gave, and logs it; 127 and 130 below are the shim's own	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh
 bin/gh-shim/gh	127	no real gh on PATH besides the shim	bin/gh-shim/gh:(top level)	none
 bin/gh-shim/gh	130	an interrupt (INT) ended the shim and gh	bin/gh-shim/gh:(top level)	tests/gh_calls_test.sh
-board-pr	0	start, open or done finished its step	bin/swarm.sh:main	tests/board_pr_test.sh
-board-pr	1	bad argument or a failed check; says why on stderr	bin/lib/lifecycle.sh:board_pr	tests/board_pr_test.sh
-board-pr	142	a git call that runs bare under set -e (remote get-url, add -A, reflog, worktree list, worktree prune, branch -D) ran past its wait; no message	bin/lib/lifecycle.sh:board_pr	tests/board_pr_bounds_test.sh
+board-pr	0	start, open or done finished its step	cmd/swarm/board_pr.go:boardPR	tests/board_pr_test.sh
+board-pr	1	bad argument or a failed check; says why on stderr	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_test.sh
+board-pr	142	a git call whose failure has no message of its own (remote get-url, add -A, reflog, worktree list, worktree prune, branch -D) ran past its wait; no message. One that fails passes its own exit on	cmd/swarm/board_pr.go:boardPREnd	tests/board_pr_bounds_test.sh
+board-pr	143	a TERM (129 a HUP, 130 an INT) stopped the step: the git or gh call under way is killed with what it started, and the step ends as when that call fails	cmd/swarm/refs.go:refsStopped	cmd/swarm/board_pr_test.go
 close	0	the agent was closed and its story updated	bin/swarm.sh:main	tests/close_test.sh
 close	1	not run inside a herdr pane; says so on stderr	cmd/swarm/close.go:runClose	cmd/swarm/close_test.go
 close	1	bad cause or a refusal (PR open or merged, busy, no builder); says why	internal/closeagent/close.go:Close	tests/close_test.sh

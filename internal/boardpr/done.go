@@ -1,15 +1,12 @@
 package boardpr
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"strconv"
 	"strings"
-
-	"github.com/redscaresu/swarm-dev/internal/base"
 )
 
 // The PR states done reads: an open PR stops it, and a closed one, with none merged, is a plan's
@@ -147,12 +144,11 @@ func (d Deps) donePRs(url, b, tip string) (string, error) {
 // abandoned. A rev-list that fails reads as commits past it. The base read stops it as set -e stopped
 // bash, a Bare carrying the _base entry's die line.
 func (d Deps) donePast(b, tip string) error {
-	var out bytes.Buffer
-	branch, err := base.Pick(base.Input{Repo: d.Repo, Dir: d.Project, Branches: d.BaseBranches, Stdout: &out, Stderr: &out})
+	branch, said, err := d.pickBase()
 	if err != nil {
-		return Bare{Stderr: out.String() + startDiePrefix + err.Error() + "\n", Code: 1}
+		return Bare{Stderr: said, Code: 1}
 	}
-	_, _ = io.WriteString(d.Stderr, out.String())
+	_, _ = io.WriteString(d.Stderr, said)
 	got := d.git(d.LocalBound, d.Project, "rev-list", startFrom+branch+".."+tip)
 	if got.Code != 0 || doneTrim(got.Stdout) != "" {
 		return Refusal{Text: "board-pr: no PR on " + b + " has its tip " + doneShort(tip) + ", and it has commits past " +

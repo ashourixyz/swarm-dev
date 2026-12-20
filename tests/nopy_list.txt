@@ -229,6 +229,7 @@ story_items_body python3 awk sed perl
 security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
 brief_body python3 awk sed
+board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname mktemp cat rm date
 role_body python3 awk sed
 goal_preflight_body python3 awk
 conductor_note_body python3 awk sed perl

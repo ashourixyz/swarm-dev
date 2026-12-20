@@ -325,7 +325,7 @@ func checksGo(t *testing.T, f checksFx, c checksCase) checksRun {
 	run.Changes = changes
 	checksSame(t, f, keep, "Changes")
 	errs.Reset()
-	split, err := d.Checks(checksIn(f, c))
+	split, _, err := d.Checks(checksIn(f, c))
 	checksSame(t, f, keep, "Checks")
 	var refusal Refusal
 	switch {

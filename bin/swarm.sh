@@ -696,7 +696,6 @@ dispatch() {
     review) mark_review "$@" ;;
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
-    board-pr) board_pr "$@" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in
