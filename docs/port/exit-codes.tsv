@@ -83,6 +83,8 @@ _close-when-idle	1	not run inside a herdr pane; says so on stderr	cmd/swarm/clos
 _close-when-idle	1	missing or bad name, pane or pid argument; prints usage	internal/idleclose/idleclose.go:Wait	cmd/swarm/close_idle_test.go
 _close-when-idle	2	a frame field the waiter or its closes need is unset, or CLOSE_IDLE_POLL is no number of seconds; says which	cmd/swarm/close_idle_entry.go:closeIdleEntry	none
 _conduct-epic	0	printed the epic a conductor's name is for: its brief's, the board's, backlog, or the name without conduct-	bin/lib/build.sh:conduct_epic	tests/tell_arms_test.sh
+_conductor-note	0	noted the group's conductor, or printed why it did not: the ready now: line, or a warning for a herdr that cannot list its agents or a tell that failed	cmd/swarm/conductor_note.go:conductorNoteCmd	tests/merge_note_test.sh
+_conductor-note	2	not <group> <note-file> [slugs], or one of the first two empty; says so	cmd/swarm/conductor_note.go:conductorNoteCmd	none
 _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _costs-diff	0	printed the first file in the diff on stdin whose added or removed lines change a costs: line, nothing when no file does	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
 _costs-diff	1	stdin could not be read, or stdout could not take the path; says so	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
