@@ -128,6 +128,7 @@ goal_entry_body python3
 handover python3
 handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
 finished_body python3
+finish_body python3 awk sed perl basename rm mktemp
 pane_clear_body python3
 usage_limit_body python3
 herdr_events_body python3

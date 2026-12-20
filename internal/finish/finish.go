@@ -1,7 +1,7 @@
 // Package finish holds finish's rule for an epic: it refuses while one of the epic's story PRs is
 // open. The lead once finished an epic on the word that its last PR had merged, when the merge queue
-// had in fact dropped that PR, and the story's work was left out of main. bash's finish_item
-// (bin/lib/board.sh) runs it through the binary's _finish-open entry before it opens the board PR.
+// had in fact dropped that PR, and the story's work was left out of main. swarm.sh finish
+// (finishWire's openPRs, cmd/swarm/finish.go) runs it before it opens the board PR.
 package finish
 
 import (

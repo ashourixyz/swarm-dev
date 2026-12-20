@@ -452,9 +452,10 @@ func (b Board) say(line string) {
 }
 
 // warn prints err on Err, each line after "swarm: ", as a read bash took as no value, or a step's die,
-// printed it; nil prints nothing.
+// printed it; nil prints nothing, and so does an error with no text: a step that stopped as set -e
+// stops bash, which has said on Err all it had to say.
 func (b Board) warn(err error) {
-	if err == nil {
+	if err == nil || err.Error() == "" {
 		return
 	}
 	for _, l := range strings.Split(err.Error(), "\n") {

@@ -690,7 +690,6 @@ dispatch() {
     _green-mains) green_mains </dev/null ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
     review) mark_review "$@" ;;
     merge)  merge_pr "$@" ;;

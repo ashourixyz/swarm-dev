@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # writer_bounds_test.sh — the writers' git, gh and herdr calls each stop at their family's bound:
-# UNBLOCK_WAIT for open_pr and build_exists (swarm.sh unblock), REMOVE_WAIT for remove_item and unstart
-# (swarm.sh finish and drop, on a board in the repo with a local bare origin), SWARM_HANDOVER_WAIT for
+# UNBLOCK_WAIT for open_pr and build_exists (swarm.sh unblock), SWARM_REMOVE_WAIT for internal/boarditem's
+# RemoveItem and Unstart (swarm.sh finish and drop, on a board in the repo with a local bare origin), SWARM_HANDOVER_WAIT for
 # internal/handover's Report (cmd/swarm/handover.go, swarm.sh handover). Each case runs a command
 # twice, its override at 1: once with the named calls failing, once with them hanging (a stub that
 # sleeps 30 s). The hung run ends within 10 s with the failing run's output and exit, so a hang fails
