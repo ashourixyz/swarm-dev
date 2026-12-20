@@ -2,8 +2,8 @@ package reconcile
 
 // This file is reconcile_board's own loop and what follows it, rule for rule from bin/lib/board.sh: what
 // becomes of each item in review, held or ready once its PRs merged or closed, the restack of the stories
-// stacked on a merged one, the pull of the main checkout, and the end of each merged item. Nothing runs it
-// yet: reconcile-switch does.
+// stacked on a merged one, the pull of the main checkout, and the end of each merged item.
+// cmd/swarm/reconcile.go runs it.
 //
 // Where it differs from the bash: a read GitHub's rate limit refused ends it with a *RateLimitError, where
 // bash took it for an unread PR.
@@ -40,16 +40,17 @@ const (
 
 // BoardDeps is what Board reads and acts through. FM reads the board's items, and BoardInRepo is bash's
 // BOARD_IN_REPO. Batch is pr_batch over reconcile_reads, whose answer PRState and BranchMerged take until
-// ClearBatch forgets it. An error of Batch, PRState, BranchMerged or KeptBuild that is a *RateLimitError
-// ends Board; any other of the last three is an unread PR or branch.
+// ClearBatch forgets it. An error of Batch, PRState, BranchMerged, KeptBuild or Combined that is a
+// *RateLimitError ends Board; any other of PRState's, BranchMerged's or KeptBuild's is an unread PR or branch.
 //
 // Combined is the package's Combined over gh's reads of the closed PR, with a PR said to be combined into
-// itself as None. BuilderState is builder_state, one of agentnames' words. MergedBuild is merged_build,
-// kept its CLOSE_PANE_KEPT. Set is state_set, Drop state_drop, and DeleteItem delete_item with the line it
-// prints. Event is record_event reconcile <slug> <outcome>. Tracked is whether git tracks the item's file
-// in the main checkout. Restack (restack_children) and GreenMains (green_mains) give their exit code, and
-// the error of Pull (pull_board_repo) is PULL_WHY. An error of Batch, ClearBuild, MergedBuild, Set, Drop,
-// DeleteItem or DropGone is a die, which ends Board. Out and Err are bash's stdout and stderr.
+// itself as None, and a *RateLimitError its only error. BuilderState is builder_state, one of agentnames'
+// words. MergedBuild is merged_build, kept its CLOSE_PANE_KEPT. Set is state_set, Drop state_drop, and
+// DeleteItem delete_item with the line it prints. Event is record_event reconcile <slug> <outcome>. Tracked
+// is whether git tracks the item's file in the main checkout. Restack (restack_children) and GreenMains
+// (green_mains) give their exit code, and the error of Pull (pull_board_repo) is PULL_WHY. An error of
+// Batch, ClearBuild, MergedBuild, Set, Drop, DeleteItem or DropGone is a die, which ends Board. Out and Err
+// are bash's stdout and stderr.
 type BoardDeps struct {
 	FM          frontmatter.Reader
 	BoardInRepo bool
@@ -59,7 +60,7 @@ type BoardDeps struct {
 	PRState      func(url string) (string, error)
 	BranchMerged func(item string) (string, error)
 	KeptBuild    func(item string) (string, error)
-	Combined     func(url string) Result
+	Combined     func(url string) (Result, error)
 	BuilderState func(slug string) string
 
 	ClearBuild  func(slug, why, prs string) error
@@ -233,7 +234,10 @@ type boardPair struct{ from, into string }
 // it is and holds the pull, as a PR it was combined into may have merged and deleted the story.
 func (r *boardRun) closed(it boardItem, closed []string) error {
 	list := strings.Join(closed, " ")
-	pairs, outcome := r.combined(closed)
+	pairs, outcome, err := r.combined(closed)
+	if err != nil {
+		return err
+	}
 	switch outcome {
 	case Into:
 		return r.repoint(it, list, pairs)
@@ -247,13 +251,16 @@ func (r *boardRun) closed(it boardItem, closed []string) error {
 }
 
 // combined reads where each closed PR went. One failed read outweighs a PR that went nowhere (None), which
-// outweighs the combined ones. A URL that is no GitHub PR's has no marker gh can read, so it is None.
-func (r *boardRun) combined(closed []string) (pairs []boardPair, outcome Outcome) {
+// outweighs the combined ones. A URL that is no GitHub PR's has no marker gh can read, so it is None. The
+// error is Combined's.
+func (r *boardRun) combined(closed []string) (pairs []boardPair, outcome Outcome, err error) {
 	var seen []Outcome
 	for _, url := range closed {
 		got := Result{Outcome: None}
 		if prURL.MatchString(url) {
-			got = r.Combined(url)
+			if got, err = r.Combined(url); err != nil {
+				return nil, Unread, err
+			}
 		}
 		if got.Outcome == Into {
 			pairs = append(pairs, boardPair{url, url[:strings.LastIndexByte(url, '/')+1] + strconv.Itoa(got.Into)})
@@ -262,10 +269,10 @@ func (r *boardRun) combined(closed []string) (pairs []boardPair, outcome Outcome
 	}
 	for _, worst := range []Outcome{Unread, None} {
 		if slices.Contains(seen, worst) {
-			return pairs, worst
+			return pairs, worst, nil
 		}
 	}
-	return pairs, Into
+	return pairs, Into, nil
 }
 
 // repoint puts each PR a closed one was combined into on the item's prs: line in its place, once each, and

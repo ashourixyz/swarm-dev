@@ -124,7 +124,7 @@ EOF
 chmod +x "${ROOT}/bin/herdr"
 log() { cat "${ROOT}/herdr.log"; }
 # gh: logs every call; pr list prints ${ROOT}/prs.json, or no PRs; pr view <url> gives the state on
-# <url>'s line in ${ROOT}/pr-states; reconcile's read of who closed a PR (_combined-into) names no one.
+# <url>'s line in ${ROOT}/pr-states; reconcile's read of who closed a PR names no one.
 gh_stub() {
   printf '#!/bin/sh\nH="%s"\n' "${ROOT}" > "${ROOT}/bin/gh"
   # shellcheck disable=SC2016 # the stub's own shell expands these

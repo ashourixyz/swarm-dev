@@ -41,7 +41,7 @@ const (
 
 // Builds is the rules that decide and clear a story's build.
 //
-// Resolve is the story's repo dir (repo_dir over fm_gone's repo:, so a story a pull took off the board
+// Resolve is the story's repo dir (repo_dir over FMGone's repo:, so a story a pull took off the board
 // is read from git's copy) and its worktree there (worktree_for). Its error's text is what repo_dir
 // printed when the repo was not found.
 //

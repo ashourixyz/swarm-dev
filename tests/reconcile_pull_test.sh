@@ -18,7 +18,7 @@
 # the story its state, until a later reconcile can close it. One whose PR is open, or whose file a later
 # commit took out of review, only loses its state; one whose PR gh cannot read keeps it, and one whose
 # state cannot be read stops reconcile. Inside herdr, a merged story's idle review agent,
-# review-<slug>, closes with its builder, through reconcile's merged arm and drop_gone_state's; run
+# review-<slug>, closes with its builder, through reconcile's merged arm and its gone arm (DropGone); run
 # from its own pane (swarm.sh merge there, or reconcile), it is retired instead, and a detached waiter
 # closes its pane once that command has exited and the agent reads idle, leaving no tab of the story;
 # one still working past the waiter's limit is left open, with a line naming it, for tidy --yes.
@@ -783,10 +783,10 @@ rc=0; out="$(hat vl w:lead reconcile)" || rc=$?; rm -f "${HV}/h/listfail"
 check "herdr with no agent list: reconcile says review-a may still be open" "0|yes|yes" \
   "${rc}|$(has "merged: a" "${out}")|$(has "review-a may still be open (herdr cannot list its agents); close its pane with swarm.sh close review-a" "${out}")"
 
-# --- drop_gone_state's arm: a's file already pulled off the board by hand, its PR merged.
+# --- the gone arm (DropGone): a's file already pulled off the board by hand, its PR merged.
 setup vd; git -C "${ROOT}/vd" pull -q --ff-only; lay "${HV}" "${ROOT}/vd" a
 rc=0; out="$(hat vd w:lead reconcile)" || rc=$?
-check "drop_gone_state's arm, from the lead's pane: a is finished, and its builder, review agent and tab close" "0|yes|lead@lead|gone|gone" \
+check "the gone arm, from the lead's pane: a is finished, and its builder, review agent and tab close" "0|yes|lead@lead|gone|gone" \
   "${rc}|$(has "merged: a, its file already pulled off the board" "${out}")|$(panes_in "${HV}")|$(gone "${ROOT}/vd/.swarm/state/a")|$(state vd a)"
 
 # --- The same arm, run from review-a's own pane: review-a is retired as review-a-done, not closed under
@@ -794,7 +794,7 @@ check "drop_gone_state's arm, from the lead's pane: a is finished, and its build
 # with review-a idle.
 setup vr; git -C "${ROOT}/vr" pull -q --ff-only; lay "${HV}" "${ROOT}/vr" a; : > "${HV}/h/calls"
 rc=0; out="$(hat vr w:r reconcile)" || rc=$?
-check "drop_gone_state's arm, from review-a's pane: the builder closes, and review-a is retired, not closed" "0|yes|gone" \
+check "the gone arm, from review-a's pane: the builder closes, and review-a is retired, not closed" "0|yes|gone" \
   "${rc}|$(has "retired review-a as review-a-done" "${out}")|$(state vr a)"
 check "and once reconcile has exited with review-a idle, its waiter closes its tab, leaving no tab of a, and logs it" \
   "ended|lead@lead|tab close t1|gone|yes" \

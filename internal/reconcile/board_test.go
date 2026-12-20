@@ -215,19 +215,22 @@ func (r *boardRig) keptBuild(item string) (string, error) {
 	return "", nil
 }
 
-func (r *boardRig) combined(url string) Result {
+func (r *boardRig) combined(url string) (Result, error) {
 	r.called("combined " + url)
+	if err := r.limit("combined"); err != nil {
+		return Result{}, err
+	}
 	switch into := r.look("into", url); into {
 	case "unread":
-		return Result{Outcome: Unread}
+		return Result{Outcome: Unread}, nil
 	case "":
-		return Result{Outcome: None}
+		return Result{Outcome: None}, nil
 	default:
 		n, err := strconv.Atoi(into)
 		if err != nil {
 			r.t.Fatal(err)
 		}
-		return Result{Outcome: Into, Into: n}
+		return Result{Outcome: Into, Into: n}, nil
 	}
 }
 
@@ -291,19 +294,20 @@ func boardTestLines(t *testing.T, name string) []string {
 	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 }
 
-// TestBoardRateLimited holds a read GitHub's rate limit refused, the batch's, a PR's, a branch's and a kept
-// build's, to ending Board with the rate limit's line: nothing is said of the PR, and no later item is
-// read, no merged one restacked and nothing pulled.
+// TestBoardRateLimited holds a read GitHub's rate limit refused, the batch's, a PR's, a branch's, a kept
+// build's and a closed PR's comments', to ending Board with the rate limit's line: nothing is said of the
+// PR, and no later item is read, no merged one restacked and nothing pulled.
 func TestBoardRateLimited(t *testing.T) {
 	cases := []struct{ read, items, last string }{
 		{"batch", "a review 1;b review 2", "pr_batch"},
 		{"pr", "a review 1;b review 2", "pr_state https://github.com/o/r/pull/1"},
 		{"branch", "a review;b review 2", "branch_merged a"},
 		{"kept", "a ready 1;b review 2", "kept_build a"},
+		{"combined", "a review 3;b review 2", "combined https://github.com/o/r/pull/3"},
 	}
 	for _, c := range cases {
 		t.Run(c.read, func(t *testing.T) {
-			r := newBoardRig(t, "items="+c.items, "behind=1")
+			r := newBoardRig(t, "items="+c.items, "behind=1", "prs=1 MERGED;3 CLOSED")
 			r.limited = c.read
 			err := Board(r.d)
 			var limit *RateLimitError

@@ -628,7 +628,7 @@ close_cut() {
   return 0
 }
 
-# close_agent <name> [cause] — swarm.sh close <name> [cause] for merged_build, with no --drop and no
+# close_agent <name> [cause] — swarm.sh close <name> [cause] as a merged build's close, with no --drop and no
 # --all. The binary's _close-agent (cmd/swarm/close.go, internal/closeagent's Close) does it, with the
 # step-up or the story's write it ends in; close_end says what a caller reads.
 close_agent() {
@@ -1604,7 +1604,7 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
 # close_when_idle <name> <pane> [pid] — close <pane> once the command running now has exited, where closing
 # it now would kill that command, and once <name>'s turn has ended. <name> is either herdr's name for
-# review-<slug>, which merged_review or handed_review just retired because that command (a swarm.sh
+# review-<slug>, which reconcile or handed_review just retired because that command (a swarm.sh
 # merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
 # there, or a conductor, conduct-<epic>, whose Finish PR a swarm.sh merge
 # --board just landed (merge_pr), maybe from the conductor's own pane. So it starts the waiter,

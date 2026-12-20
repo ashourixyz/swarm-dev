@@ -474,7 +474,8 @@ func TestReadsRecorded(t *testing.T) {
 }
 
 // readsTestCalls is each rule that asks gh, with a case in which it asks once, and the error it gives
-// for a read that failed: none from RepoNWO, Reads and Batch, which read nothing from it.
+// for a read that failed: none from RepoNWO, Reads and Batch, which read nothing from it. Reads asks for
+// a branch only in the repo readsNoName, which a name cut at its deadline gives.
 func readsTestCalls() map[string]struct {
 	c      readsTestCase
 	run    func(r *readsTestRig) error
@@ -491,8 +492,8 @@ func readsTestCalls() map[string]struct {
 			board: map[string]string{"stories/a.md": readsTestItem("ready", "", ""), "stories/b.md": readsTestItem("ready", "", "")}},
 			func(r *readsTestRig) error {
 				reads, err := r.d.Reads()
-				if len(reads) > 0 {
-					r.t.Errorf("Reads = %v; want none", reads)
+				if slices.ContainsFunc(reads, func(one Read) bool { return one.NWO != readsNoName }) {
+					r.t.Errorf("Reads = %v; want none in a repo gh did not name", reads)
 				}
 				return err
 			}, nil},
@@ -592,6 +593,42 @@ func TestReadsCut(t *testing.T) {
 			r.block, r.d.ReadWait = true, 10*time.Millisecond
 			if err := one.run(r); !errors.Is(err, one.unread) {
 				t.Errorf("got %v; want %v", err, one.unread)
+			}
+		})
+	}
+}
+
+// If a repo whose name gh did not give in time reads as one that is not on GitHub, its branch is never
+// asked for, the pull it should hold is made, and this goes red. Batch asks GitHub nothing of it, and the
+// branch is unread; a gh that failed at once names no repo, so it asks for none.
+func TestReadsRepoNotNamedInTime(t *testing.T) {
+	one := readsTestCalls()["gh repo view"]
+	for _, tc := range []struct {
+		name string
+		cut  bool
+		want []Read
+	}{
+		{"cut at its deadline", true, []Read{{readsNoName, ReadBranch, "a"}, {readsNoName, ReadBranch, "b"}}},
+		{"failed at once", false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newReadsTestRig(t, one.c)
+			r.c.gh = []readsTestGh{{"", "HTTP 502\n", 1}}
+			if tc.cut {
+				r.block, r.d.ReadWait = true, 10*time.Millisecond
+			}
+			reads, err := r.d.Reads()
+			if err != nil || !slices.Equal(reads, tc.want) {
+				t.Fatalf("Reads = %v, %v; want %v", reads, err, tc.want)
+			}
+			asked := len(r.calls)
+			s, err := r.d.Batch(reads)
+			if err != nil || len(r.calls) != asked {
+				t.Errorf("Batch asked gh %q (%v); want no call", r.calls[asked:], err)
+			}
+			_, err = BuildDeps{Branch: s.Branch}.BranchMerged("stories/a.md")
+			if tc.cut && !errors.Is(err, ErrBuildUnread) || !tc.cut && err != nil {
+				t.Errorf("BranchMerged's error = %v; want the branch unread only when the name was cut", err)
 			}
 		})
 	}

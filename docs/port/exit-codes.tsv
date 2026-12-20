@@ -128,13 +128,13 @@ _findings-goal	1	the goal file could not be written, the session did not read bu
 _findings-goal	2	not five arguments, or a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/findings_goal.go:findingsGoal	none
 _fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
-_fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
-_fm-gone	1	the board state file is there but cannot be read; says so	bin/lib/board.sh:fm_gone	none
 _green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	bin/lib/merge.sh:green_mains	tests/reconcile_arms_test.sh
 _green-mains	1	a red's fix lock could not be taken; the reds after it are unread	bin/lib/merge.sh:clear_red_main	none
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go
+_has-upstream	0	the board is in the project's repo and its main checkout has an upstream	cmd/swarm/reconcile.go:reconcileHasUpstream	cmd/swarm/reconcile_test.go
+_has-upstream	1	the board is outside the project's repo, or its main checkout has no upstream	cmd/swarm/reconcile.go:reconcileHasUpstream	cmd/swarm/reconcile_test.go
 _heads-green	0	at least one PR, and every head green	cmd/swarm/lead_heads.go:leadHeadsGreen	none
 _heads-green	1	a head red or pending, a URL that is not a PR, or no URL	internal/prqueue/heads.go:HeadsGreen	none
 _heads-green	2	none red, but gh or ci_gate could not read one; or no --wait <seconds>	internal/prqueue/heads.go:HeadsGreen	none
@@ -451,8 +451,10 @@ plan-unasked	1	more than one epic, no such epic, or the epic is not later	intern
 policy	0	printed the model and effort for the role	cmd/swarm/policy.go:policyCmd	tests/roles_test.sh
 policy	1	the role is not a known one; lists the roles	cmd/swarm/policy.go:policyCmd	cmd/swarm/policy_test.go
 policy	2	no role, an empty one, or more than one	cmd/swarm/policy.go:policyCmd	cmd/swarm/policy_test.go
-reconcile	0	the board state was brought in line with the PRs	bin/swarm.sh:main	tests/epic_reconcile_test.sh,tests/reconcile_pull_test.sh
-reconcile	1	cannot create the .swarm folder	bin/lib/board.sh:reconcile	none
+reconcile	0	the board state was brought in line with the PRs	cmd/swarm/reconcile.go:reconcileCmd	tests/epic_reconcile_test.sh,tests/reconcile_pull_test.sh
+reconcile	1	another reconcile held the lock past the wait, the pull or a write failed, GitHub's rate limit refused a read, or a bad wait; says why	cmd/swarm/reconcile.go:end	tests/reconcile_lock_test.sh,cmd/swarm/reconcile_test.go
+reconcile	2	--pid with no process id; says so	cmd/swarm/reconcile.go:reconcileCmd	cmd/swarm/reconcile_test.go
+reconcile	143	a TERM stopped it, its lock freed (129 on HUP, 130 on INT); says so	cmd/swarm/reconcile.go:end	tests/reconcile_lock_test.sh
 reset	0	the escalated story went back to ready as code	bin/swarm.sh:main	tests/close_test.sh
 reset	1	missing or bad slug or reason, no story, nothing to reset, or already reset	internal/reset/reset.go:Reset	tests/close_test.sh
 restart	0	the builder was started again	bin/swarm.sh:main	tests/restart_test.sh

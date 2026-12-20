@@ -684,9 +684,10 @@ internal/start/** cmd/swarm/agent.go cmd/swarm/agent_test.go tests/diff_fixtures
 # next's and status's lead-bottleneck: line and its _lead-bottleneck entry: lead_bottleneck_test.sh drives next and
 # status through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottleneck_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
-# through it. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh reconcile: its entry and lock (cmd/swarm/reconcile.go), its rules (internal/reconcile) and its closed-PR
+# read (cmd/swarm/combined_into.go). These tests drive it, from the command, a merge or a board PR. The Go row's tests
+# are its floor, since a path takes this row and not that one.
+internal/reconcile/** cmd/swarm/reconcile.go cmd/swarm/reconcile_test.go cmd/swarm/combined_into*.go	tests/reconcile_lock_test.sh tests/reconcile_pull_test.sh tests/reconcile_read_bounds_test.sh tests/reconcile_combined_test.sh tests/reconcile_arms_test.sh tests/epic_reconcile_test.sh tests/epic_finish_test.sh tests/close_test.sh tests/close_arms_test.sh tests/conductor_close_test.sh tests/merge_queue_test.sh tests/merge_note_test.sh tests/merge_board_note_test.sh tests/stacked_restack_test.sh tests/agent_state_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The Go funcs over reconcile's bridge arms: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

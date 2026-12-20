@@ -46,7 +46,8 @@ func freeNameRun(c *call, entry string, run func(*call, agentnames.Deps, string)
 	return run(c, d, c.args[0])
 }
 
-// freeNameDeps is agentnames.Deps over the frame's paths, herdr and claude from PATH, and the store.
+// freeNameDeps is agentnames.Deps over the frame's paths, herdr and claude from PATH, and the store. Both
+// run under the call's context, so a reconcile's signal ends a read in flight.
 func freeNameDeps(c *call) (agentnames.Deps, error) {
 	state, err := c.frame.stateDir()
 	if err != nil {
@@ -64,7 +65,7 @@ func freeNameDeps(c *call) (agentnames.Deps, error) {
 	if err != nil || limit < 0 {
 		return agentnames.Deps{}, fmt.Errorf("the frame's AGENT_NAME_MAX is %q, not a whole number", c.frame.agentNameMax)
 	}
-	h := herdr.Runner{}
+	h := herdr.Runner{Ctx: c.ctx}
 	return agentnames.Deps{
 		Store: c.store, Names: h,
 		List: func() []byte {

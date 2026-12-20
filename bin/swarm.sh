@@ -683,7 +683,6 @@ dispatch() {
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
     _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
-    _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
     # reconcile's, review's and fix-main's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
@@ -695,7 +694,6 @@ dispatch() {
     finish) finish_item "${1:?slug}" ;;
     drop)   drop_story "${1:-}" "${*:2}" ;;
     review) mark_review "$@" ;;
-    reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
     board-pr) board_pr "$@" ;;
     codex-review) codex_review "${1:-}" ;;
