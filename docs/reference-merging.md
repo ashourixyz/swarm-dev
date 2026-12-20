@@ -367,6 +367,7 @@ A board PR changes only the board, a lead PR may be the fix itself, and a releas
 
 **Unlisted test files.** In swarm-dev's own repo, `merge` refuses the PR of a `port: true` story that changes a `tests/` file its touches do not list on the base.
 [The retro gate](#the-retro-gate) would refuse the next patch over that PR, and once the PR has merged its story file is gone, so no touches line is left to mend.
+A PR that merged that way needs a `Patch-touches` line, as that section says.
 The refusal comes before the PR is merged or enqueued, and it names every such file: `#<n> changes tests/<a>, tests/<b>, not in <board>/stories/<slug>.md's touches on <base>, so merge --release would refuse the next patch: add each to the story's touches in a board PR, merge <base> into the PR's branch, and run swarm.sh merge again`.
 Both checks run the same rule, so they name the same files.
 This one reads the base as it is now: if another PR lands the same change to a file first, run the merge again and it passes.
@@ -1508,7 +1509,8 @@ With no stage (see below), `next` then checks each change since the tag against 
 A change is a fix when its PR came from a `story/fix-main-<sha7>` branch, or from a story whose file had `fix: true` before the merge.
 In swarm-dev's own repo, a merged PR whose whole diff from the commit before it is under `tests/` (board files aside) is a fix too, whatever its branch.
 There, a story whose file had `port: true` and no `fix:` value before the merge is a fix when that file's `touches` list, under this repo, every `tests/` file its PR changes (both sides of a rename count).
-Otherwise the line names the first `tests/` file they do not list.
+A file the touches left out passes too once a board PR's commit names it for that PR in a `Patch-touches: #<n> <path>` line ([The retro gate](#the-retro-gate)).
+Otherwise the line names the first `tests/` file that neither lists.
 `port: true` gets the same check as `fix: true`: no commit may change the story file between its base and the merge.
 Any other `port:` value is no fix, as for `fix:`.
 When the story's `fix:` has a value, `port:` is not read: `fix: true` passes as above, and any other value is no fix.
@@ -1690,6 +1692,19 @@ In swarm-dev's own repo it may also come from a `port: true` story whose changed
 In any repo it may also be a dependency bot's version bump: a merged PR whose author gh names `app/dependabot` or `app/renovate`, whose head branch starts `dependabot/` or `renovate/` to match, and which changes only dependency pins (§ Releases above).
 merge reads the merged PRs from gh each time, skipping the cache `next` uses.
 A change that is no fix refuses with `--release: v<new> is a patch, but <change>: cut a minor after its retro`.
+In swarm-dev's own repo, a merged `port: true` PR may have changed a `tests/` file its touches left out.
+The lead can let that file through with a board PR whose commit message has this line, naming the PR and the file:
+
+```text
+Patch-touches: #<n> <path>
+```
+
+The gate lets `<path>` through for PR `#<n>` alone, and a message may hold several such lines.
+The line counts only on a first-parent commit of the base, after origin's tag `v<old>`, whose merged PR came from a `board/` branch.
+A file with no line still refuses the patch, and no line lets through a change that is neither a fix nor from a `port: true` story.
+`next` reads the same lines, so it offers the patch once the board PR is on the base.
+`merge --release` prints each line it used before its pass line, as `accepted: #<n> <path> (Patch-touches in <commit>)`.
+[lead-by-hand.md](lead-by-hand.md#letting-a-patch-past-an-unlisted-test-file) has the steps.
 Once a feature lands, no patch can go out until the next minor, which needs its retro.
 In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that will force this.
 Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.

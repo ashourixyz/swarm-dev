@@ -113,6 +113,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
   Groups may build at the same time; the checkpoint holds only the next release.
 - A patch ships only when every change since the tag is from a `fix: true` story or a fix-main build.
   In swarm-dev's own repo, a PR that changes only files under `tests/`, and a `port: true` story's PR whose changed `tests/` files are all in its `touches`, ship as a patch too.
+  A `tests/` file that such a merged PR changed outside its touches ships in a patch once a board PR's commit names it in a `Patch-touches: #<n> <path>` line ([the steps](docs/lead-by-hand.md#letting-a-patch-past-an-unlisted-test-file)).
   In any repo, a Dependabot or Renovate PR on its own `dependabot/` or `renovate/` branch that changes only dependency pins ships as a patch too.
   Otherwise `merge --release` refuses the patch, and the fix ships in the next minor, after its retro.
 - Before a minor release that no done retro file covers, `swarm.sh next` prints `retro v<x.y.z>`: go through the retro with the user first ([the retro gate](docs/reference-merging.md#the-retro-gate)).

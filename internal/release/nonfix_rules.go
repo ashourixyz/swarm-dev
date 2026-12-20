@@ -10,7 +10,7 @@ import (
 // NonFixRule is the patch gate's rule version, bash's NON_FIX_RULE before the gate moved here. It is
 // in the cache file's name and the release memo's key. A change to what counts as a fix bumps it, so
 // no answer kept under the old rule is read.
-const NonFixRule = "3"
+const NonFixRule = "4"
 
 // BotPinFiles are the lock and manifest files, by name at any depth, that a dependency bot's version
 // bump may change beside the workflows and actions under .github/ (BOT_PIN_FILES).
@@ -38,7 +38,25 @@ var (
 	nonfixRulesFixMain = regexp.MustCompile(`^story/fix-main-[0-9a-f]{7}$`)
 	// nonfixRulesStory is a story branch's head, with its slug.
 	nonfixRulesStory = regexp.MustCompile(`^story/([a-z0-9-]+)$`)
+	// nonfixRulesTrailer is a Patch-touches trailer, its PR's number and path, on a line of its own
+	// anywhere in a commit's message: GitHub's squash of a PR of several commits leaves each one's
+	// trailers mid-message, where git interpret-trailers reads none.
+	nonfixRulesTrailer = regexp.MustCompile(`(?m)^Patch-touches: #([1-9][0-9]*) +([^ \t\r\n](?:.*[^ \t\r\n])?)[ \t\r]*$`)
 )
+
+// nonfixRulesBoard starts the head branch of a board PR, the one kind whose Patch-touches count.
+const nonfixRulesBoard = "board/"
+
+// PatchTouch is one tests/ path a Patch-touches trailer lets a port: true PR change unlisted: the PR's
+// number and the path.
+type PatchTouch struct {
+	Number, Path string
+}
+
+// PatchTouches is the Patch-touches trailers of a range, each with the commit it is on, or "" for one
+// whose commit gh lists no merged PR for yet: that one is not counted, and an answer that turns on it
+// is not cached.
+type PatchTouches map[PatchTouch]string
 
 // What a bot's login and branch prefix are, as gh pr list names them (bot_bump).
 const (
@@ -96,19 +114,25 @@ func nonfixRulesLower(s string) string {
 //   - else the story file is read at Base, as the planner left it: fix: true is a fix unless the file
 //     moved since (nonfixRulesStoryMoved); any other fix: value is refused whatever port: says; with
 //     no fix:, the own repo's port: true passes the same moved check and then needs every tests/ path
-//     it changes in the story's touches (nonfixRulesUnlisted).
+//     it changes in the story's touches (unlisted), or named for its PR by a Patch-touches trailer
+//     (accepts).
+//
+// used is an `accepted:` line for each trailer the change needed, in git's order of their paths.
 //
 // A git call cut at gitBound reads as that call failing, and the answer is then not cached.
-func (d Deps) JudgeChange(own bool, from string, r NonFixRow) (line string, keep bool) {
-	j := nonfixRulesJudge{d: d, keep: true}
+func (d Deps) JudgeChange(own bool, from string, r NonFixRow, accepts PatchTouches) (line string, used []string, keep bool) {
+	j := nonfixRulesJudge{d: d, keep: true, accepts: accepts}
 	line = j.judge(own, from, r)
-	return line, j.keep
+	return line, j.used, j.keep
 }
 
-// nonfixRulesJudge is one change's judging: keep goes false when the answer must not be cached.
+// nonfixRulesJudge is one change's judging: keep goes false when the answer must not be cached, and
+// used gains a line for each of accepts it needed.
 type nonfixRulesJudge struct {
-	d    Deps
-	keep bool
+	d       Deps
+	keep    bool
+	accepts PatchTouches
+	used    []string
 }
 
 // git runs one git call through Deps.Git; a cut call also makes the answer one not to cache.
@@ -199,13 +223,14 @@ func (j *nonfixRulesJudge) story(own bool, line, p, at, txt string, r NonFixRow)
 	if why := j.storyMoved(p, r.Base, r.Parent); why != "" {
 		return line + " " + why
 	}
-	// A port: true story's tests/ changes must all be files its touches list at the base.
+	// A port: true story's tests/ changes must all be files its touches list at the base, or ones a
+	// Patch-touches trailer names for this PR.
 	paths, ok := j.unlisted(r.Parent, r.Change, txt)
 	if !ok {
 		j.keep = false
 		return line + " port: true, but git cannot list the tests/ files it changes, or " + p + "'s touches cannot be read"
 	}
-	if len(paths) > 0 {
+	if paths = j.unaccepted(r.Number, paths); len(paths) > 0 {
 		return line + " port: true, but it changes " + nonfixRulesDropControls(paths[0]) + ", not in " + p + "'s touches " + at
 	}
 	return ""
@@ -304,13 +329,31 @@ func (j *nonfixRulesJudge) unlisted(parent, change, txt string) (paths []string,
 	return paths, true
 }
 
+// unaccepted is paths without the ones a Patch-touches trailer names for PR number, each of which adds
+// its line to used. A trailer whose commit has no merged PR yet takes no path out.
+func (j *nonfixRulesJudge) unaccepted(number string, paths []string) (left []string) {
+	for _, p := range paths {
+		commit, named := j.accepts[PatchTouch{Number: number, Path: p}]
+		if commit != "" {
+			j.used = append(j.used, "accepted: #"+number+" "+nonfixRulesDropControls(p)+" (Patch-touches in "+nonfixRulesCut(commit)+")")
+			continue
+		}
+		if named {
+			j.keep = false
+		}
+		left = append(left, p)
+	}
+	return left
+}
+
 // PortUnlisted asks the judge's touches rule (unlisted) of a PR that has not merged, so merge can refuse
 // it while a board PR can still mend the touches: branch is its head branch, and base and head the
 // commits it would merge. The change judged is git's own merge of the two, as the gate will read it from
 // the base. It gives the story's path and every tests/ path the PR changes that the story's touches at
 // base do not list, and no path for a PR the gate lets through without that rule: a fix-main build, a
 // branch that is no story/<slug>, a story with any fix: value or with no port: true, and a change only
-// under tests/. The caller asks only for the own repo (Own). The error is a read git or the touches did
+// under tests/. It reads no Patch-touches trailer, as the touches can still be mended here. The caller
+// asks only for the own repo (Own). The error is a read git or the touches did
 // not answer, or a merge whose result is not known yet (merged): a wrong refusal would hold a good PR,
 // so whatever is not known is an error, never a path. isList says whether a file is one whose conflicts
 // swarm.sh merge resolves by keeping both sides.
