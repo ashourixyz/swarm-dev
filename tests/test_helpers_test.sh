@@ -6,7 +6,7 @@
 # left, and the trap has run to its end. Run from a shell that leads no group, it stops
 # nothing, and run by hand at the head of a pipe, it spares the pipe's other end, which is the caller's.
 # Last, the prelude itself: under any config that turns signing on, a test's git commit and git tag -a
-# sign nothing and call no signer.
+# sign nothing and call no signer, and it sets SWARM_SHARED_CACHE empty, unset or set before.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -155,5 +155,15 @@ signing_case GIT_CONFIG_SYSTEM GIT_CONFIG_SYSTEM="${S}/signing.gitconfig"
 signing_case GIT_CONFIG_COUNT GIT_CONFIG_COUNT=3 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true \
   GIT_CONFIG_KEY_1=tag.gpgsign GIT_CONFIG_VALUE_1=true GIT_CONFIG_KEY_2=gpg.program GIT_CONFIG_VALUE_2="${S}/bin/gpg"
 signing_case GIT_CONFIG_PARAMETERS "GIT_CONFIG_PARAMETERS='commit.gpgsign'='true' 'tag.gpgsign'='true' 'gpg.program'='${S}/bin/gpg'"
+
+# --- The prelude turns the machine-wide poll cache off: set empty, where unset it would be
+# $HOME/.swarm/poll-cache, so no test makes a folder under the real home. A shell that had it unset,
+# and one that had it set as a pane might, both see it set and empty after sourcing the prelude.
+for before in unset /pane/value; do
+  # shellcheck disable=SC2016 # expanded by the inner bash
+  check "the prelude sets SWARM_SHARED_CACHE empty, ${before} before" "$(
+    if [[ "${before}" == unset ]]; then env -u SWARM_SHARED_CACHE bash -c 'source "$1/tests/test_helpers.sh"; echo "[${SWARM_SHARED_CACHE-unset}]"' _ "${REPO}"
+    else SWARM_SHARED_CACHE="${before}" bash -c 'source "$1/tests/test_helpers.sh"; echo "[${SWARM_SHARED_CACHE-unset}]"' _ "${REPO}"; fi)" "[]"
+done
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }

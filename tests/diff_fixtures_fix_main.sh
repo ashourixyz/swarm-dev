@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_fix_main.sh — tests/diff_run.sh's fixtures for a red base outside a merge: the `_fix-main` run
-# wait --lead starts (main_red_run in bin/lib/lifecycle.sh, fix_main in bin/lib/merge.sh), the fix-main
-# stories it retires or moves, and the red main reconcile clears (green_mains). Two more run a merge whose
-# base CI passed on a rerun (main_notes). Each runs the tree's own swarm.sh on merge_fixture.sh's project,
+# wait --lead starts (cmd/swarm/fix_main.go, in bash before it), the fix-main stories it retires or moves, and
+# the red main reconcile clears (green_mains). Two more run a merge whose base CI passed on a rerun
+# (main_notes). fx_fix_main_body runs the binary's _fix-main alone, for tests/nopy_list.txt. Each runs the tree's own swarm.sh on merge_fixture.sh's project,
 # through diff_merge_project (tests/diff_fixtures_merge.sh, which also has the merge that turns main red).
 # The fix-main stories and events.tsv are in the files stream. .git is not, so the run copies
 # .git/info/exclude to ${ROOT}/exclude, which is.
@@ -118,6 +118,51 @@ fx_fix_main_move() {
   fm_red "${a}" 98 "FAIL tests/a_test.sh"; fm_red "${b}" 99 "FAIL tests/b_test.sh"
   fm_run "${a} _fix-main rx main ${a}" "${b} _fix-main rx main ${b}"
   FX_CALLS=("gh run view 98" "gh run view 99")
+}
+
+# FM_BODY_LINE: what the body prints on both trees, and nopy_test.sh's FX_EXPECT.
+FM_BODY_LINE="fix_main_body: one fix-main story written, and its main-red logged"
+
+# A red head's _fix-main run alone, for tests/nopy_list.txt: the tree's binary, straight, with the SWARMDEV_ frame
+# set here and never through swarm.sh, whose own start runs awk. Its gh is a stub of the body's own, first on PATH
+# and all sh, so no call reaches diff_run.sh's shim. The body prints FM_BODY_LINE only when the run exited 0, named
+# its story, put the log's FAIL line in it and logged main-red; it then removes both files. A tree with no marker for the
+# entry prints the line alone, so both trees' streams match.
+fx_fix_main_body() {
+  local p="${ROOT}/body" sha
+  mkdir -p "${p}/docs/stories" "${p}/.swarm" "${ROOT}/fm-gh"
+  git init -q "${p}"; git -C "${p}" remote add origin https://github.com/o/r.git
+  P="${p}" fm_commit red; sha="$(git -C "${p}" rev-parse HEAD)"
+  printf '#!/bin/sh\nS=%s\n' "${sha}" > "${ROOT}/fm-gh/gh"
+  cat >> "${ROOT}/fm-gh/gh" <<'STUB'
+case "$*" in
+  "repo view "*" -q "*) echo o/r ;;
+  "repo view "*) echo '{"nameWithOwner":"o/r"}' ;;
+  "run view 99 "*--log-failed) printf 'test\tRun tests\t2026-12-01T10:00:01.1234567Z FAIL tests/a_test.sh\n' ;;
+  "run view 99 "*) echo completed ;;
+  */check-runs*) echo '{"total_count":1,"check_runs":[{"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/o/r/actions/runs/99/job/5"}]}' ;;
+  */status*) echo '{"total_count":0,"statuses":[]}' ;;
+  */actions/runs*) echo '{"total_count":0,"workflow_runs":[]}' ;;
+  */rules/branches/*) echo '[]' ;;
+  */protection) echo 'gh: Branch not protected (HTTP 404)' >&2; exit 1 ;;
+  "api --jq .sha repos/o/r/commits/main") echo "$S" ;;
+  */commits/*) echo '{"files":[{"filename":"bin/x"}],"parents":[]}' ;;
+  *) echo "gh stub: no answer for $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "${ROOT}/fm-gh/gh"
+  FX_CWD="${p}"; FX_CALLS=(); FX_EXPECT="${FM_BODY_LINE}"
+  if [[ ! -f "${TREE}/bin/ported/_fix-main" ]]; then FX_CMD=(echo "${FM_BODY_LINE}"); return 0; fi
+  FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs/ SWARMDEV_BOARD_IN_REPO=1
+    "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv" "SWARMDEV_AGENT_KINDS=code docs" SWARMDEV_BOARD_PATHS=$'docs/stories/\ndocs/epics/')
+  # shellcheck disable=SC2016 # the inner bash expands $1 to $5
+  FX_CMD=(bash -c 'export PATH="$1:${PATH}"; f="$3/docs/stories/fix-main-${4:0:7}.md"
+    out="$("$2" _fix-main . main "$4")" || exit 1
+    [[ "${out}" == *"story: ${f}" ]] || exit 1
+    [[ "$(< "${f}")" == *"FAIL tests/a_test.sh"* ]] || exit 1
+    [[ "$(< "$3/.swarm/events.tsv")" == *"main-red"*"$4"*"o/r main test (failure)"* ]] || exit 1
+    rm "${f}" "$3/.swarm/events.tsv"
+    echo "$5"' _ "${ROOT}/fm-gh" "$(config_bin)" "${p}" "${sha}" "${FM_BODY_LINE}")
 }
 
 # fm_attempt <n> <conclusion> — run 99 of the ci workflow on the merge commit ${M}, at its attempt <n>.

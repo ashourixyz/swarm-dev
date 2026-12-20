@@ -129,6 +129,41 @@ combined into #<n>
 
 **Issue.** [#1615](https://github.com/ashourixyz/swarm-dev/issues/1615).
 
+## Letting a patch past an unlisted test file
+
+**Symptom.** In swarm-dev's own repo, every change since the tag should ship as a patch, but `swarm.sh next` prints `retro v<x.y.z>` in place of `release`, or `swarm.sh merge --release <PR URL>` refuses the patch.
+Either one names `<commit> #<n> story/<slug>: port: true, but it changes <path>, not in <board>/stories/<slug>.md's touches before the merge`.
+PR `#<n>` has merged, so its story file is gone and its touches cannot be mended.
+**Step.** Read what the PR changed in `<path>`. If that may ship in a patch, record it in a board PR. Otherwise cut a minor.
+1. Start the board PR, and go to the worktree it prints:
+
+```bash
+swarm.sh board-pr start accept-<slug>
+```
+
+2. Add a line with the PR, the path and your reason to `<board>/patch-touches.md`. `board-pr open` refuses a PR that changes no file, and the gate never reads this one:
+
+```bash
+echo "- #<n> <path>: <why it may ship in a patch>" >> <board>/patch-touches.md
+```
+
+3. Commit it yourself, as `board-pr open` writes no such line. Put one `Patch-touches` line in the message for each path, above the brief's trailers, and add `-S` if the repo signs its commits. The gate names only the first path, so check the PR's other `tests/` files against its touches too:
+
+```bash
+git add <board>/patch-touches.md
+git commit -m "Board: accept <path> from #<n> in a patch" -m "Patch-touches: #<n> <path>"
+```
+
+4. Open the PR, then merge it with `swarm.sh merge --board <PR URL>` once its checks are green. GitHub's squash keeps the line in the commit on the base:
+
+```bash
+swarm.sh board-pr open accept-<slug> "Board: accept <path> from #<n> in a patch" <body-file>
+```
+
+5. Run `swarm.sh next` again: it prints `release` once no other change holds the patch. Cut the release, or run `swarm.sh merge --release <PR URL>` again on the PR it refused. Merge prints `accepted: #<n> <path> (Patch-touches in <commit>)` for each line it used.
+
+The rule is in [reference-merging.md § The retro gate](reference-merging.md#the-retro-gate).
+
 ## Cutting a release by hand
 
 **Symptom.** `swarm.sh merge --release <PR URL>` refuses or fails in a way you cannot fix soon, and the version-bump PR should still ship.
@@ -139,7 +174,7 @@ combined into #<n>
 git fetch --force origin main 'refs/tags/*:refs/tags/*'
 ```
 
-2. Check the retro gate. For a patch, `swarm.sh next` must print `release`:
+2. Check the retro gate. For a patch, `swarm.sh next` must print `release`. If the gate refuses over a `tests/` file a story's touches left out, follow [the steps above](#letting-a-patch-past-an-unlisted-test-file) in place of a merge by hand:
 
 ```bash
 swarm.sh next

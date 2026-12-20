@@ -518,8 +518,8 @@ cmd/swarm/next_lead*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_sw
 cmd/swarm/next_took_over*.go	tests/next_test.sh
 internal/next/** cmd/swarm/next*.go cmd/swarm/step_cache*.go	tests/next_test.sh tests/next_agents_test.sh tests/next_release_test.sh tests/next_time_limit_test.sh tests/next_watch_cache_test.sh tests/next_reads_parallel_test.sh tests/idle_epic_test.sh tests/idle_ready_test.sh tests/concurrency_check_test.sh tests/lead_stop_test.sh tests/flow_run_times_test.sh tests/unsent_brief_test.sh tests/conduct_preflight_test.sh tests/workspace_labels_test.sh tests/queue_test.sh tests/no_agent_test.sh tests/merge_board_root_test.sh tests/report_deadline_test.sh tests/agent_names_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/events_test.sh
 # The heads pass's open-PR and base reads in the binary (lead_bases.go's _open-story-prs, _lead-bases and _lead-nwo)
-# and the prqueue rules they run (repos.go, bases.go and the run's memory, run.go): wait --lead's heads pass and a
-# fix-main run reach them through bash's wrappers, and nopy_test.sh runs their body fixtures. The Go row's tests are its floor.
+# and the prqueue rules they run (repos.go, bases.go and the run's memory, run.go): wait --lead's heads pass reaches
+# them through bash's wrappers and a fix-main run in process, and nopy_test.sh runs their body fixtures. The Go row's tests are its floor.
 cmd/swarm/lead_bases*.go internal/prqueue/repos*.go internal/prqueue/bases*.go internal/prqueue/run*.go	tests/wait_lead_heads_test.sh tests/wait_lead_test.sh tests/unmerged_conflict_test.sh tests/protected_hold_queue_test.sh tests/stacked_status_test.sh tests/queue_dropped_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The heads pass's entries (lead_heads.go) and the rules they run (internal/prqueue's heads, review and events
 # files): wait --lead runs them each heads pass and each poll, and close runs _heads-green for a kept build, so the
@@ -684,7 +684,7 @@ internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottl
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arms, and its pull's: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
+# The Go funcs over reconcile's bridge arms: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/finishsafe, which delete_item's _state-drop --item runs to move a finished item's file into done/ on a board outside the repo:
@@ -729,6 +729,13 @@ cmd/swarm/login_expired*.go	tests/epic_wait_test.sh tests/next_agents_test.sh te
 # A conductor's wait --idle and its _turn-stopped entry: next_agents_test.sh drives wait --idle on a stopped
 # conductor and on one with a live background task. The Go row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A red main's fix-main story, its clear and wait --lead's _fix-main run (cmd/swarm/fix_main.go over
+# internal/fixmain's Write, Clear, Reds and Logs): fix_lock_test.sh holds their lock, retire_fixes_ancestry_test.sh
+# which fix a newer red retires or takes in, merge_test.sh, merge_queue_test.sh and merge_main_ci_test.sh a merge's,
+# wait_lead_heads_test.sh the run's, events_tail_merge_test.sh the log they leave, reconcile_arms_test.sh _green-mains,
+# events_test.sh drop's _fix-unstarted, and nopy_test.sh runs fx_fix_main_body with python3, awk, sed and perl
+# stubbed. It comes before the internal/fixmain/** row, which would take its files. The Go row's tests are its floor.
+cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go internal/fixmain/clear*.go internal/fixmain/reds*.go internal/fixmain/logs*.go internal/fixmain/testdata/**	tests/fix_lock_test.sh tests/retire_fixes_ancestry_test.sh tests/merge_test.sh tests/merge_queue_test.sh tests/merge_main_ci_test.sh tests/wait_lead_heads_test.sh tests/events_tail_merge_test.sh tests/next_test.sh tests/reconcile_arms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # fix_main_wrote and fix_main_slug_why's _fix-main-slug entry: epic_overlap_test.sh drives story --strict
 # through both, board_pr_test.sh drives board-pr open through the why line, and events_test.sh checks its
 # bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -805,7 +812,7 @@ internal/screen/lead_kind*.go cmd/swarm/stuck_kinds*.go	tests/stuck_work_watch_t
 # and nopy_test.sh runs fx_goal_entry_body with python3 stubbed.
 internal/goalentry/** cmd/swarm/goal_entry*.go	tests/epic_goal_test.sh tests/epic_briefs_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # findings_goal's _findings-goal entry: tell sends a builder its findings /goal through it, then _send-goal's rules.
-internal/goal/findings*.go cmd/swarm/findings_goal*.go	tests/tell_arms_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_mixed_test.sh tests/tell_note_test.sh tests/tell_queue_reach_test.sh tests/tell_queue_test.sh tests/review_handoff_gaps_test.sh tests/epic_goal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/goal/findings*.go cmd/swarm/findings_goal*.go	tests/tell_arms_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_note_test.sh tests/tell_queue_reach_test.sh tests/tell_queue_test.sh tests/review_handoff_gaps_test.sh tests/epic_goal_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # send_goal's _send-goal entry: story, findings_goal, step_up, restart and start_rung send the /goal through it,
 # and tests/diff_fixtures_goal.sh's fixtures run story's send through both trees.
 internal/goal/** cmd/swarm/send_goal*.go	tests/epic_goal_test.sh tests/epic_reconcile_test.sh tests/escalate_triggers_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

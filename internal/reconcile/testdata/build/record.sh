@@ -3,7 +3,8 @@
 # behind_upstream, merged_build, merged_review and handed_review, the bash build.go ports. Run it from
 # anywhere, with no argument: `/bin/bash internal/reconcile/testdata/build/record.sh`.
 #
-# It cuts those functions out of board.sh, and what they run in the shell out of merge.sh and swarm.sh
+# It cuts those functions out of board.sh, with the reconcile_gh they run gh through and its
+# RECONCILE_READ_WAIT, and what they run in the shell out of merge.sh and swarm.sh
 # (review_pane, pane_review_name, bound_herdr, note_agents, within, agent_name, worktree_for, json), and
 # runs each row of cases.tsv in a fresh project. A row is, tab-separated, the rule, the case's name and
 # any <key>=<value> that is not the default below:
@@ -42,13 +43,14 @@ out="${here}/expected.tsv"
 
 # cut_fn <file> <function> — the function's definition from <file>, one line or to the first `}` alone.
 cut_fn() { awk -v f="$2() {" 'index($0, f) == 1 { on = 1 } on { print } on && (/^}$/ || (index($0, f) == 1 && /}$/)) { exit }' "${repo}/$1"; }
-for fn in branch_merged kept_build has_upstream behind_upstream merged_build merged_review handed_review; do
+for fn in reconcile_gh branch_merged kept_build has_upstream behind_upstream merged_build merged_review handed_review; do
   eval "$(cut_fn bin/lib/board.sh "${fn}")"
 done
 for fn in pane_review_name review_pane bound_herdr note_agents within; do eval "$(cut_fn bin/lib/merge.sh "${fn}")"; done
 for fn in agent_name worktree_for json; do eval "$(cut_fn bin/swarm.sh "${fn}")"; done
 eval "$(grep -E '^AGENT_NAME_MAX=' "${repo}/bin/swarm.sh")"
 eval "$(grep -E '^HERDR_LIST_WAIT=' "${repo}/bin/lib/merge.sh")"
+eval "$(grep -E '^RECONCILE_READ_WAIT=' "${repo}/bin/lib/board.sh")"
 
 # The stubs, over the case's fields (C_*).
 mkdir "${tmp}/bin"

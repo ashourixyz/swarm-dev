@@ -354,6 +354,15 @@ landed docs/stories/port-a.md "kind: code" "port: true" "touches: [bin/f.sh, tes
 c="$(squashed port-a bin/f.sh tests/a_test.sh tests/b_test.sh README.md)"; prs 1=release/v1.2.0=v1.2.0 9=story/port-a="${c}"
 own_pr; as_patch; merge --release "${OWN}"; refused "the retro gate in the plugin's own repo, a port: true patch with a tests/ file its touches do not list" \
   "--release: v1.2.1 is a patch, but ${c:0:7} #9 story/port-a: port: true, but it changes tests/b_test.sh, not in docs/stories/port-a.md's touches before the merge: cut a minor after its retro"
+# The lead's way past it: a board PR whose commit has a Patch-touches trailer for that path and PR.
+echo "#9 tests/b_test.sh" > "${P}/docs/patch-touches.md"; gt add -f docs/patch-touches.md
+gt commit -q -m "Accept port-a's tests/b_test.sh (#10)" -m "Patch-touches: #9 tests/b_test.sh"; push
+prs 1=release/v1.2.0=v1.2.0 9=story/port-a="${c}" 10=board/accept-port-a=HEAD
+own_pr; as_patch; merge --release "${OWN}"
+is "the retro gate, a tests/ file its touches do not list, with a Patch-touches trailer: exits 0" 0 "${rc}"
+check "the retro gate, a tests/ file its touches do not list, with a Patch-touches trailer: merged" merged
+check "the retro gate, a tests/ file its touches do not list, with a Patch-touches trailer: prints it" \
+  said "accepted: #9 tests/b_test.sh (Patch-touches in $(gt rev-parse --short=7 HEAD))"
 landed docs/stories/port-b.md "kind: code" "port: true" "touches: [bin/f.sh, tests/a_test.sh, tests/b_test.sh:case b]"; retag
 c="$(squashed port-b bin/f.sh tests/a_test.sh tests/b_test.sh README.md)"; prs 1=release/v1.2.0=v1.2.0 9=story/port-b="${c}"
 own_pr; as_patch; merge --release "${OWN}"
