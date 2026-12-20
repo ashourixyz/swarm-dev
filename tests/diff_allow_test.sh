@@ -273,6 +273,9 @@ R1='gh pr list -R o/r' R2='herdr agent list' R3='gh api -X GET repos/o/r/commits
 X='gh repo view o/r' Y='gh api repos/o/r/pulls/7'
 RUN="${R1};${R2};${R3}"
 DIFF_L="DIFF mv calls:${L}"
+side a "${X}"
+side b "${X}"
+mv_case "compare takes a -- before its fixtures, on Python 3.9 too" 0 "same mv" --stage 1
 side a "${X};${Y}" "${L}" "${RUN}"
 side b "${X};${RUN};${Y}"
 mv_case "a step's three read calls moved unbroken onto b's calls:fg pass" 0 "moved: mv calls:${L} -> calls:fg (3 calls)"
