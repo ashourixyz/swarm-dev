@@ -215,6 +215,7 @@ agent_body python3 awk sed perl
 resume_start_body python3 awk sed perl
 origin_repo_body python3 awk sed perl curl
 pull_forward_body python3 awk sed perl curl
+pull_board_body python3 awk sed perl curl paste grep cmp tr cat rm
 net_read_body python3 awk sed perl curl
 base_moved_body python3 awk sed perl curl
 base_ci_body python3 awk sed perl curl

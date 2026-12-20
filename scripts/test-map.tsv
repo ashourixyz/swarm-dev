@@ -168,9 +168,10 @@ internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
 # and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# reconcile's pull of the main checkout (internal/boardpull's Pull): nothing runs it yet, so the Go row's tests are
-# its floor, and go test covers the package. It comes before the Go module row, which would take it.
-internal/boardpull/pull*.go internal/boardpull/testdata/pull/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# reconcile's pull of the main checkout (internal/boardpull, with its key rules, and the _pull-board-repo entry over it):
+# reconcile_pull_test.sh, pull_bounds_test.sh, incidents_test.sh and epic_reconcile_test.sh drive it through swarm.sh reconcile, reconcile_arms_test.sh
+# runs the entry, and nopy_test.sh runs fx_pull_board_body. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/boardpull/** cmd/swarm/pull_board*.go tests/diff_fixtures_pull_board.sh	tests/reconcile_pull_test.sh tests/pull_bounds_test.sh tests/reconcile_arms_test.sh tests/incidents_test.sh tests/epic_reconcile_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt, _agent-info and _prompt-settle
 # entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/agent_liveness_test.sh tests/sleep_scale_test.sh tests/step_up_slow_start_test.sh tests/tell_blocked_test.sh tests/agent_state_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -584,10 +585,6 @@ internal/panes/plan_word*.go	tests/plan_lines_test.sh tests/plan_names_test.sh t
 # (snapshot_test.go, over testdata/), which go-checks runs, holds the bash's answers, so the floor is the tests
 # that read every Go file by a glob.
 internal/boardsnap/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# reconcile's key rules for its pull, in Go (internal/boardpull's keys.go): nothing runs them yet, so their Go test (keys_test.go,
-# over testdata/keys/ recorded from the bash), which go-checks runs, holds the bash's answers, so the floor is the
-# tests that read every Go file by a glob.
-internal/boardpull/doc.go internal/boardpull/keys*.go internal/boardpull/testdata/keys/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # status's question: rows in Go (internal/questionwaits), which nothing runs yet: its Go test (questions_test.go,
 # over testdata/ that record.sh recorded from the bash), which go-checks runs, holds the bash's answers, so the
 # floor is the tests that read every Go file by a glob.
@@ -687,7 +684,7 @@ internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottl
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arms: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
+# The Go funcs over reconcile's bridge arms, and its pull's: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/finishsafe, which delete_item's _state-drop --item runs to move a finished item's file into done/ on a board outside the repo:
@@ -942,8 +939,8 @@ cmd/swarm/lead_reads*.go	tests/lead_reads_test.sh tests/doc_check_test.sh tests/
 # lead_starts_test.sh drives it from outside. The Go row's tests are its floor.
 cmd/swarm/lead_starts*.go	tests/lead_starts_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # boundEnv (bound_env.go), which reads a SWARM_*_WAIT as bash's within reads its seconds: its Go tests,
-# which go-checks runs, hold it to perl's reading. No caller runs it yet. The Go row's tests are its floor.
-cmd/swarm/bound_env*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# which go-checks runs, hold it to perl's reading. The pull's bounds (pull_board.go) go through it, which pull_bounds_test.sh drives. The Go row's tests are its floor.
+cmd/swarm/bound_env*.go	tests/pull_bounds_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # swarm.sh stable's reads (stable_reads.go) and the store's two methods for them (stable_store.go), which
 # the stable entry runs: their Go tests, which go-checks runs, drive each read through a fake gh, git and store,
 # and the contract through a stub script and the tree's scripts/build.sh. The Go row's tests are its floor.
