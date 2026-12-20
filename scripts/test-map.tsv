@@ -748,6 +748,11 @@ cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go inte
 # the bridge's reads, and nopy_test.sh runs fx_fix_reads_body with python3, awk, sed and perl stubbed. The Go
 # row's tests and the fixtures row's are its floor, since a path takes this row and not those.
 cmd/swarm/fix_reads*.go tests/diff_fixtures_fix_reads.sh	tests/events_tail_merge_test.sh tests/next_test.sh tests/wait_lead_heads_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/retire_fixes_ancestry_test.sh tests/lead_reads_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# main_notes' and run_fail_lines' _main-notes and _run-fail-lines entries: merge_main_ci_test.sh and merge_test.sh drive
+# main_notes through a merge (a flaky run's line and event, a warning), and nopy_test.sh runs fx_main_notes_body.
+# The rules they run, internal/fixmain/logs.go, are in the row above. The Go row's tests are its floor, since a path
+# takes this row and not that one.
+cmd/swarm/fix_notes*.go tests/diff_fixtures_fix_notes.sh	tests/merge_test.sh tests/merge_main_ci_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # fix_main_wrote and fix_main_slug_why's _fix-main-slug entry: epic_overlap_test.sh drives story --strict
 # through both, board_pr_test.sh drives board-pr open through the why line, and events_test.sh checks its
 # bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
