@@ -3,8 +3,9 @@ package main
 // fix_main.go runs internal/fixmain over the project: the fix-main story a red main gets, its clear once
 // CI shows it fixed, and wait --lead's _fix-main run. newFixMain is the one place its deps are built, and
 // every taker of a base's fix-main lock goes through it, so they all take the lock by one protocol
-// (stateLockAs). bash's fix_main, clear_red_main, green_mains and fix_unstarted (bin/lib/merge.sh) are
-// one binary_run line each over the entries here.
+// (stateLockAs). bash's fix_main, clear_red_main and green_mains (bin/lib/merge.sh) are one
+// binary_run line each over the entries here, and drop (drop.go) reads a fix-main story's build through
+// newFixMain too.
 
 import (
 	"context"
@@ -29,11 +30,10 @@ import (
 )
 
 const (
-	fixMainRunName       = "_fix-main"
-	fixMainGreenName     = "_green-mains"
-	fixMainStoryName     = "_fix-main-story"
-	fixMainClearName     = "_clear-red-main"
-	fixMainUnstartedName = "_fix-unstarted"
+	fixMainRunName   = "_fix-main"
+	fixMainGreenName = "_green-mains"
+	fixMainStoryName = "_fix-main-story"
+	fixMainClearName = "_clear-red-main"
 
 	// fixMainTargetFlag, first, names the story or PR merge merged (MERGE_TARGET).
 	fixMainTargetFlag = "--target"
@@ -51,16 +51,14 @@ const (
 	fixMainCIWait   = 60 * time.Second  // BASE_CI_WAIT
 
 	fixMainFailed = 1 // a run that failed, as bash's die exits
-	fixMainNo     = 1 // _fix-unstarted's no
 )
 
 // How many arguments each entry takes; _fix-main-story's are counted after its flag.
 const (
-	fixMainRunArgs       = 3
-	fixMainStoryMinArgs  = 4
-	fixMainStoryMaxArgs  = 5
-	fixMainClearArgs     = 3
-	fixMainUnstartedArgs = 1
+	fixMainRunArgs      = 3
+	fixMainStoryMinArgs = 4
+	fixMainStoryMaxArgs = 5
+	fixMainClearArgs    = 3
 )
 
 // fixMainSHA is a whole commit sha: its start names the story's file.
@@ -71,7 +69,6 @@ func init() {
 	register(fixMainGreenName, entry{needsFrame: true, run: fixMainGreen})
 	register(fixMainStoryName, entry{needsFrame: true, run: fixMainStory})
 	register(fixMainClearName, entry{needsFrame: true, run: fixMainClear})
-	register(fixMainUnstartedName, entry{needsFrame: true, run: fixMainUnstarted})
 }
 
 // fixMain is internal/fixmain's rules over one project.
@@ -279,25 +276,4 @@ func fixMainClear(c *call) int {
 		return fixMainUsage(c, fixMainClearName+" takes <owner/repo and base> <sha> <why>, the why not empty")
 	}
 	return fixMainDo(c, fixMainClearName, func(f fixMain) error { return f.ClearRed(c.args[0], c.args[1], c.args[2]) })
-}
-
-// fixMainUnstarted is the _fix-unstarted entry, `<short sha>`, which fix_unstarted runs for drop_story:
-// it exits 0 when no build of fix-main-<short sha> has begun (fixmain.Reds' FixUnstarted), and fixMainNo
-// when one has, the story is not there, or a read fails, whose error it says.
-func fixMainUnstarted(c *call) int {
-	if len(c.args) != fixMainUnstartedArgs || c.args[0] == "" {
-		return fixMainUsage(c, fixMainUnstartedName+" takes <short sha>")
-	}
-	f, err := newFixMain(c, context.Background(), fixMainUnstartedName)
-	if err != nil {
-		return c.die(fixMainNo, fixMainUnstartedName+": "+err.Error())
-	}
-	unstarted, err := f.reds.FixUnstarted(c.args[0])
-	if err != nil {
-		_, _ = fmt.Fprintln(c.stderr, "swarm: "+fixMainUnstartedName+": "+err.Error())
-	}
-	if !unstarted {
-		return fixMainNo
-	}
-	return 0
 }

@@ -52,16 +52,12 @@ func TestFinishStartBare(t *testing.T) {
 	f.finishWant(t, finishFailed, "", "swarm: <root>/proj: origin has none of base_branches (nope)\nswarm: "+die+"\n", die+"\n", "finish", "a")
 }
 
-// finish takes one slug, and _remove-item three or four arguments; any other number is refused before
-// any git runs. If either took a call of another shape, a row goes red.
+// finish takes one slug; any other number is refused before any git runs. If it took a call of another
+// shape, a row goes red.
 func TestFinishUsage(t *testing.T) {
 	f := boardPRSetup(t)
 	for _, args := range [][]string{{"finish"}, {"finish", ""}, {"finish", "a", "b"}} {
 		f.finishWant(t, finishFailed, "", "swarm: "+finishUsage+"\n", finishUsage+"\n", args...)
-	}
-	for _, args := range [][]string{{"_remove-item", "drop", "a"}, {"_remove-item", "drop", "a", "f", "why", "more"}} {
-		want := removeItemUsage + ", and was given " + strconv.Itoa(len(args)-1) + " argument(s)"
-		f.finishWant(t, exitUsage, "", "swarm: "+want+"\n", want+"\n", args...)
 	}
 	if _, err := os.Stat(filepath.Join(f.root, "proj-wt")); !os.IsNotExist(err) {
 		t.Errorf("a refused call left %s/proj-wt (%v); want no board PR started", f.root, err)

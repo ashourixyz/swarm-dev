@@ -777,11 +777,6 @@ version_gt() {
   return 1
 }
 
-# is_escalated <story-file> — true for a story lead_block handed on: ready, kind: lead, with
-# escalated_from:. It is the lead's to decide (next's escalated step), never the user's, impossible
-# ones included.
-is_escalated() { [[ "$(fm "$1" status)" == ready && "$(fm "$1" kind)" == lead && -n "$(get_fm "$1" escalated_from)" ]]; }
-
 # costs_money <item-file> — true when a story's costs: (costs_value) is money, or a value nothing here
 # knows: merging its PR can spend money, so with merge = agent only the user merges it. costs: is a
 # story's key; an epic's is ignored. It prints nothing: its exit status is the answer. The form exits 3
@@ -1249,50 +1244,9 @@ clash_parent() { binary_run _reader clash-parent "$1"; }
 # lead (<why>), hold --release's released), which a reopen's story may get while it is the lead's.
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" && !($2 == "hold" && (outcome($5) == "released" || outcome($5) ~ /^lead \(.*\)$/)) { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
-# delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
-# (state_drop), so a later item with the slug starts with none: drop's, for a fix-main story no build
-# started. The binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's DeleteItem) does it, and
-# internal/fixmain retires a fix-main story through the same DeleteItem. On a board outside the repo it moves the file to done/<slug>.md beside it (internal/finishsafe),
-# where no board reader looks, and prints `moved: <old> -> <new>`, saying when git had not committed its
-# edits: the project's git does not keep that board's files. A file that does not move stops it before
-# the state goes. On a board in the repo (a fix-main story, which git does not track there) it deletes the
-# file and prints `deleted:`. A file not right under the board's stories/, epics/ or hld/ is refused. A delete
-# that fails stops the shell, as die does.
-delete_item() {
-  board_snap_written
-  binary_run _state-drop --item "$1" || exit 1
-}
-
-# remove_item <verb> <slug> <file> [<reason>] — drop's delete of <file>: the binary's _remove-item
-# (cmd/swarm/remove_item.go, internal/boarditem's RemoveItem), as swarm.sh finish (cmd/swarm/finish.go)
-# runs it. A board outside the repo is edited in place; one in it through the board PR <verb>-<slug>,
-# never the main checkout. Its refusal stops the shell, as die does.
-remove_item() { binary_run _remove-item "$@" || exit 1; }
-
 # reset_at <slug> — when the slug was reset (its first ok reset line in events.tsv), or nothing. A story
 # is reset at most once.
 reset_at() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$2 == "reset" && $3 == s && index(outcome($5), "ok") == 1 { print $1; exit }' "${EVENTS_LOG}" 2>/dev/null || true; }
-
-# drop <slug> <reason> — the lead drops an escalated story (is_escalated): take it off the board as
-# finish does (in a board PR, on a board in the repo), so next stops naming it once that lands. It
-# drops a fix-main story swarm.sh wrote (fix_main_wrote) that no build has started (fix_unstarted) too,
-# such as a second one for the same red: as internal/fixmain's RetireFixes takes one off, with no board PR,
-# since git ignores it in the repo. Any other story is refused. main logs the reason as the outcome.
-drop_story() {
-  local f="${BOARD}/stories/$1.md"
-  [[ -n "$1" ]] || die "drop: <slug> is missing: swarm.sh drop <slug> <reason>"
-  [[ -n "${2//[[:space:]]/}" ]] || die "drop: <reason> is missing: swarm.sh drop $1 <reason>"
-  [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "drop: bad slug '$1'"
-  [[ -f "${f}" ]] || die "drop: no story ${f}"
-  if [[ "$1" == fix-main-* ]] && fix_main_wrote "$1" && fix_unstarted "${1#fix-main-}"; then
-    delete_item "${f}"
-    echo "dropped: $1"
-    return 0
-  fi
-  is_escalated "${f}" || die "drop: $1 is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped"
-  remove_item drop "$1" "${f}" "$2"
-  echo "dropped: $1"
-}
 
 # item_file <slug> — the story or epic file for <slug>: the binary's _reader item-file
 # (cmd/swarm/reader_itemfile.go). It fails 1 with die's line for a bad slug or a slug with no story or

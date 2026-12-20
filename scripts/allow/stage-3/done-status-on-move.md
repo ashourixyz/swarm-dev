@@ -59,3 +59,19 @@ These hunks are diff-run's own, from the tag run on the finish-port PR that adde
 +status: done
  kind: code
 ```
+
+fx_drop and fx_drop_body (tests/diff_fixtures_drop.sh, added after this story merged) drop an escalated story on such a board too, so the tag run against a tag before this story covers each moved file here.
+
+## drop file:<root>/q/board/stories/done/esc.md
+
+```diff
+-status: ready
++status: done
+```
+
+## drop_body file:<root>/board/stories/done/s.md
+
+```diff
+-status: ready
++status: done
+```

@@ -141,9 +141,6 @@ _fix-main-story	0	the red has its fix-main story, or was logged already; main-re
 _fix-main-story	1	the story could not be written, its lock could not be taken, a fix it covers could not be taken off the board, or SWARM_FIX_MAIN_LOG_SECONDS is no whole number; says why	cmd/swarm/fix_main.go:fixMainDo	none
 _fix-main-story	2	not four or five arguments after --target <t>, or a sha that is not whole; says so	cmd/swarm/fix_main.go:fixMainStory	cmd/swarm/fix_main_test.go
 _fix-main-story	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _fix-main's	cmd/swarm/refs.go:refsStopped	none
-_fix-unstarted	0	fix-main-<short sha> is on the board, ready, and no build has begun	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
-_fix-unstarted	1	it is not there, not ready, its build has begun, or a read failed, which it says	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
-_fix-unstarted	2	not one argument, or an empty one; says so	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
 _green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	internal/fixmain/clear.go:GreenMains	tests/reconcile_arms_test.sh
 _green-mains	1	a red's fix lock could not be taken, or a fix could not be taken off the board; the reds after it are unread; or events.tsv could not be read	cmd/swarm/fix_main.go:fixMainDo	none
 _green-mains	2	an argument was given; says so	cmd/swarm/fix_main.go:fixMainGreen	cmd/swarm/fix_main_test.go
@@ -435,8 +432,9 @@ dataset	0	dataset.jsonl was written, or no finished story left it as it was	cmd/
 dataset	1	extra argument, no agents log, outcomes failed or gh down; says why	internal/dataset/report.go:Report	tests/dataset_test.sh
 dialog	0	the story's dialog answer was logged	cmd/swarm/dialog.go:dialogRun	none
 dialog	1	bad slug, no such story, or result not accepted or dismissed	cmd/swarm/dialog.go:dialogRun	none
-drop	0	the escalated story was taken off the board in a board PR	bin/swarm.sh:main	tests/board_pr_kinds_test.sh
-drop	1	missing or bad slug or reason, no such story, or story not escalated	bin/lib/board.sh:drop_story	none
+drop	0	the escalated story, or a fix-main story swarm.sh wrote that no build has started, was taken off the board	cmd/swarm/drop.go:runDrop	tests/pr_removes_story_test.sh tests/events_test.sh cmd/swarm/drop_test.go
+drop	1	missing or bad slug or reason, no such story, a story neither escalated nor an unstarted fix-main story, or its board PR failed; says why	internal/boarditem/boarditem.go:Drop	tests/events_test.sh cmd/swarm/drop_test.go
+drop	143	a TERM (129 a HUP, 130 an INT) stopped it: the git or gh call under way is killed with what it started, and every later one	cmd/swarm/refs.go:refsStopped	cmd/swarm/drop_test.go
 dropped-lines	0	no line of the base was dropped, or the head was checked clean	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
 dropped-lines	1	a merge dropped a line of the base; prints each line	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go
 dropped-lines	2	bad argument, git too old, or the PR head moved; says why	internal/merge/dropped_cmd.go:DroppedCmd	tests/dropped_lines_test.sh cmd/swarm/dropped_cmd_test.go

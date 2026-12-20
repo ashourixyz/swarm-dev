@@ -2,8 +2,8 @@
 // (drop_story), HLDUnfinished (hld_unfinished), RemoveItem (remove_item), Unstart (unstart) and
 // ItemFile (item_file). They take a merged story or epic, a finished HLD or an escalated story off the
 // board: on a board outside the repo through the caller's DeleteItem, and on one in it through a board
-// PR that deletes the file, never in the main checkout. Nothing runs them yet: finish-port and
-// drop-port wire them.
+// PR that deletes the file, never in the main checkout. swarm.sh finish and drop run them
+// (cmd/swarm/finish.go and drop.go).
 //
 // Every git call goes through iface.Repo, bounded by Board.Bound as bash's within bounded it with
 // REMOVE_WAIT. What the rules do not own comes from the caller in Board's func fields: the delete, the

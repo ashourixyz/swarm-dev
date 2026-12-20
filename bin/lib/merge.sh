@@ -1876,10 +1876,6 @@ main_key() { binary_run _main-key "$1" "$2"; }
 # fix-main:, the CI output and story:. It fails, saying so, on a story it cannot write.
 fix_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _fix-main-story --target "${MERGE_TARGET}" "$@"; }
 
-# fix_unstarted <short sha> — fix-main-<short sha> is on the board, ready, and no build has begun: the
-# binary's _fix-unstarted (cmd/swarm/fix_main.go), for drop_story. A check that fails counts as begun.
-fix_unstarted() { binary_run _fix-unstarted "$1"; }
-
 # key_reds <key> [live] — the shas of <key>'s main-red lines, each once; with live, only those no
 # main-green has cleared: the binary's _key-reds (cmd/swarm/fix_reads.go, internal/fixmain's KeyReds). It
 # fails, saying why, on an events.tsv that is there and cannot be read, which red_base refuses on.

@@ -39,3 +39,12 @@ Its text, and the file's removal once the PR opens, are as they were.
 -gh pr create -R <root>/origin.git --base main --head board/finish-hf --title Finish\ hf --body-file <root>/tmp/swarm-finish.<tmp>
 +gh pr create -R <root>/origin.git --base main --head board/finish-hf --title Finish\ hf --body-file <root>/tmp/swarm-finish.1
 ```
+
+## drop calls:fg
+
+drop's board PR goes through the same internal/boarditem, so its body file takes the first free name too.
+
+```diff
+-gh pr create -R <root>/origin.git --base main --head board/drop-e --title Drop\ e:\ too\ big\ to\ build --body-file <root>/tmp/swarm-drop.<tmp>
++gh pr create -R <root>/origin.git --base main --head board/drop-e --title Drop\ e:\ too\ big\ to\ build --body-file <root>/tmp/swarm-drop.1
+```
