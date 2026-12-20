@@ -2,8 +2,8 @@ package fixmain
 
 // logs.go is bin/lib/merge.sh's run_fail_lines, main_notes, red_names_only, ci_data and main_key, rule
 // for rule: the FAIL lines of a failed Actions run, what merge prints and logs of a green main's
-// warnings and flaky runs, and CI output made fit to quote. cmd/swarm/fix_main.go runs it, all but
-// MainNotes, which nothing runs yet.
+// warnings and flaky runs, and CI output made fit to quote. cmd/swarm/fix_main.go and fix_reads.go run
+// it, all but MainNotes, which nothing runs yet.
 //
 // Text is read as a UTF-8 locale reads it: a cut counts characters, and a letter past ASCII is part
 // of a word. CIData writes U+FFFD for a byte that is not UTF-8, where macOS's tr stops.
@@ -25,7 +25,7 @@ const (
 	logsPoll      = 20                // MERGE_POLL, in seconds, before the sleep scale
 	logsWait      = 600 * time.Second // FIX_MAIN_LOG_SECONDS
 	logsLines     = 20                // FIX_MAIN_LINES
-	logsLineChars = 300               // FIX_MAIN_LINE_CHARS
+	logsLineChars = 300               // the most characters CIData keeps of a line
 	logsCompleted = "completed"       // gh's status for a run that has finished
 	logsIFS       = " \t"             // what read splits a line on
 	logsWarning   = "warning:"        // starts a warning line of ci_gate main's ok

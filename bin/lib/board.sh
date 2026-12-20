@@ -633,16 +633,6 @@ queued_lines() {
   ) || true
 }
 
-# buildable_story <story file> — true for a story next builds: ready, of a kind an agent builds
-# (agent_kind), with no epic or in an active one. The binary's _next-form buildable (internal/next's
-# BuildableStory) decides.
-buildable_story() { binary_run _next-form buildable "$1"; }
-
-# one_off_started <slug> — true once a one-off's build has begun: it keeps status: ready until its PR
-# merges, so an existing worktree means it has started (next's resume step). The binary's _next-form
-# one-off-started (internal/next's OneOffStarted) decides.
-one_off_started() { binary_run _next-form one-off-started "$1"; }
-
 # plan_pr_open <epic> — true while the epic's plan board PR's worktree (<repo>-wt/_board-scope-<epic>,
 # which board-pr start scope-<epic> makes) exists: its stories are in that PR, so its plan is running.
 # A local directory test, no gh, in the binary's _next-form plan-pr-open (internal/next's PlanPROpen).

@@ -16,7 +16,6 @@ MAIN_CI_COVERED=4
 QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
 QUEUE_STOPPED=7         # the binary's _ci-gate queued exit when a TERM, HUP or INT stopped the PR (internal/merge's queuedStopped)
 FIX_MAIN_LINES=20      # FAIL lines main_notes' flaky: line keeps; internal/fixmain's logsLines is the copy a fix-main story reads
-FIX_MAIN_LINE_CHARS=300 # the most of each line of CI output that ci_data keeps; internal/fixmain's logsLineChars is the Go's copy
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
 CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stale|error|skipped|neutral|success'
@@ -1858,17 +1857,17 @@ main_notes() {
 }
 
 # red_names_only <red checks> — ci_gate main's "<name> (<conclusion>) <url>; ..." with each URL, or
-# whatever follows the conclusion (an empty or non-http target_url, None), taken off. Only a
-# CI_CONCLUSIONS word counts as the conclusion, so a name's own "(linux)" stays.
-red_names_only() { sed -E "s/ \((${CI_CONCLUSIONS})\)[^;]*(;|\$)/ (\1)\2/g; s/[[:space:]]+\$//" <<< "$1"; }
+# whatever follows the conclusion, taken off: the binary's _red-names-only (cmd/swarm/fix_reads.go,
+# internal/fixmain's RedNamesOnly).
+red_names_only() { binary_run _red-names-only "$1"; }
 
-# ci_data — CI output (log lines, check names) made fit to quote in a story: control characters
-# taken off and each line cut to FIX_MAIN_LINE_CHARS. The code under test writes it.
-ci_data() { tr -d '\000-\011\013-\037\177' | cut -c "1-${FIX_MAIN_LINE_CHARS}"; }
+# ci_data — CI output (log lines, check names) on stdin, made fit to quote in a story: the binary's
+# _ci-data (cmd/swarm/fix_reads.go, internal/fixmain's CIData). The code under test writes it.
+ci_data() { binary_run _ci-data; }
 
-# main_key <owner/repo> <base> — what a red main is logged and cleared under: the repo lowercased
-# (GitHub's names ignore case, and a PR URL may not), then the base.
-main_key() { printf '%s %s\n' "$(tr '[:upper:]' '[:lower:]' <<< "$1")" "$2"; }
+# main_key <owner/repo> <base> — what a red main is logged and cleared under: the binary's _main-key
+# (cmd/swarm/fix_reads.go, internal/fixmain's MainKey).
+main_key() { binary_run _main-key "$1" "$2"; }
 
 # fix_main <owner/repo> <sha> <base> <red checks> [note] — CI on <base> is red at <sha>, a commit merge
 # merged (MERGE_TARGET; ci_gate main's note on its rerun last): the binary's _fix-main-story
@@ -1882,32 +1881,14 @@ fix_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _fix-main-story --targe
 fix_unstarted() { binary_run _fix-unstarted "$1"; }
 
 # key_reds <key> [live] — the shas of <key>'s main-red lines, each once; with live, only those no
-# main-green has cleared since their last main-red: one that names the red, or one naming no red (an
-# older record), which clears every red logged before it. Outcomes are read without their key=value
-# tail (EVENT_OUTCOME_AWK).
-key_reds() {
-  awk -F'\t' -v k="$1 " -v live="${2:-}" "${EVENT_OUTCOME_AWK}"'{ oc = outcome($5) }
-    index(oc, k) == 1 && $2 == "main-red" { red[$3] = 1; delete green[$3] }
-    index(oc " ", k) == 1 && $2 == "main-green" { split(oc, g, " "); if (g[3] != "") green[g[3]] = 1; else for (s in red) green[s] = 1 }
-    END { for (s in red) if (live == "" || !(s in green)) print s }' "${EVENTS_LOG}" 2>/dev/null | sort -u
-}
+# main-green has cleared: the binary's _key-reds (cmd/swarm/fix_reads.go, internal/fixmain's KeyReds). It
+# fails, saying why, on an events.tsv that is there and cannot be read, which red_base refuses on.
+key_reds() { binary_run _key-reds "$@"; }
 
-# red_mains — "<sha> <owner/repo> <base> <checks>" for each main_key whose last main-red in
-# events.tsv has no main-green after it that clears that red (one naming its sha, or naming none, as
-# records from before main-green named it did), oldest first. A last red whose fix-main story then
-# retired, superseded by a red that descends from it (internal/fixmain's RetireFixes), gives way to that red, whose fix
-# covers the base, unless a main-green has cleared that red already. Outcomes are read, and printed,
-# without their key=value tail (EVENT_OUTCOME_AWK).
-red_mains() {
-  awk -F'\t' -v sup="retired: superseded by fix-main-" "${EVENT_OUTCOME_AWK}"'{ oc = outcome($5) }
-    $2 == "main-red" { split(oc, w, " "); k = w[1] " " w[2]; red[k] = $3 " " oc; ord[k] = NR; at[k, substr($3, 1, 7)] = red[k]; delete cleared[k, substr($3, 1, 7)] }
-    $2 == "fix-main" && index(oc, sup) == 1 { x = substr($3, 10); y = substr(oc, length(sup) + 1)
-      for (k in red) if (substr(red[k], 1, 7) == x && ((k, y) in at) && !((k, y) in cleared)) { red[k] = at[k, y]; ord[k] = NR } }
-    $2 == "main-green" { split(oc, g, " "); k = g[1] " " g[2]
-      if (g[3] != "") cleared[k, substr(g[3], 1, 7)] = 1; else for (i in at) { split(i, p, SUBSEP); if (p[1] == k) cleared[i] = 1 }
-      if ((k in red) && (g[3] == "" || index(red[k], g[3] " ") == 1)) delete red[k] }
-    END { for (k in red) print ord[k] "\t" red[k] }' "${EVENTS_LOG}" 2>/dev/null | sort -n | cut -f2- || true
-}
+# red_mains — "<sha> <owner/repo> <base> <checks>" for each base events.tsv says is red, oldest first: the
+# binary's _red-mains (cmd/swarm/fix_reads.go, internal/fixmain's RedMains). It fails, saying why, on an
+# events.tsv that is there and cannot be read.
+red_mains() { binary_run _red-mains; }
 
 # board_paths — the board's own files in the project's repo, one entry a line, as the board-only CI
 # gate that swarm.sh init writes has them: a folder (ending in /), a file, or retros/*.md, a glob, so a
@@ -1953,19 +1934,11 @@ clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "
 # the binary's _green-mains clears each red main whose base's head shows it fixed, however it got there.
 green_mains() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _green-mains; }
 
-# main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main (red_mains) whose
-# fix-main story is on the board, buildable (buildable_story: ready, an agent's kind, so not one
-# escalated or held for the lead) with no build; nothing when no red main of any repo and base
-# has such a fix. It reads the board and events.tsv alone, never gh: next's step runs it on every status
+# main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main whose fix-main story is on the
+# board and buildable, with no build, or nothing: the binary's _main-red (cmd/swarm/fix_reads.go,
+# internal/fixmain's MainRed). It reads the board and events.tsv alone, never gh: next's step runs it on every status
 # and next, and reconcile's green_mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
-main_red() {
-  local line pick="" sha f
-  while read -r line; do
-    sha="${line%% *}"; f="${BOARD}/stories/fix-main-${sha:0:7}.md"
-    if [[ -n "${sha}" && -f "${f}" ]] && buildable_story "${f}" && ! one_off_started "fix-main-${sha:0:7}"; then pick="${line}"; fi
-  done <<< "$(red_mains)"
-  [[ -z "${pick}" ]] || echo "${pick}"
-}
+main_red() { binary_run _main-red; }
 
 # red_required <red checks> <required names> — those of the red checks (red_names_only's line, joined by
 # "; ") that the base requires: the ones whose name is a line of ci_gate required's answer, or all of
