@@ -63,6 +63,12 @@ fx_wait_past_pushed() {
   FX_CALLS=("gh pr view story/s")
 }
 
+# WF_NO_REPORT_MS, WF_NO_REPORT_POLL: the timeout of a wait that never gets its report, and its poll, as long in
+# seconds. So it reads the agent twice, at the start and once the poll has slept to the deadline, as long as the
+# first read takes under 10 s: with a short poll, how many reads fit before the deadline would depend on the machine.
+WF_NO_REPORT_MS=10000
+WF_NO_REPORT_POLL=10
+
 # wf_conductor — wa_project's agent made the conductor conduct-e (its session idle), for epic e.
 wf_conductor() {
   wa_project idle '⏺ Waiting on the builders.'; wf_agent conduct-e conduct idle
@@ -75,10 +81,10 @@ fx_wait_conductor_report() {
   wa_wait conduct-e 60000; FX_CALLS=("herdr agent list")
 }
 
-# A conductor idle with no report, to the timeout (2 s, a 1 s poll): idle, as it stood.
+# A conductor idle with no report, to the timeout (WF_NO_REPORT_MS): idle, as it stood.
 fx_wait_conductor_no_report() {
-  wf_conductor; FX_ENV+=(SWARM_CONDUCTOR_POLL=1)
-  wa_wait conduct-e 2000; FX_CALLS=("herdr agent list")
+  wf_conductor; FX_ENV+=(SWARM_CONDUCTOR_POLL="${WF_NO_REPORT_POLL}")
+  wa_wait conduct-e "${WF_NO_REPORT_MS}"; FX_CALLS=("herdr agent list")
 }
 
 # --until-report on a busy conductor whose first slice (1 s) runs out busy: it waits again, and the
@@ -105,11 +111,11 @@ fx_wait_review_findings() {
   wa_wait review-s 60000; FX_CALLS=("herdr agent list")
 }
 
-# A review agent idle with no findings file at the timeout (2 s, a 1 s poll): exit 1 and its line.
+# A review agent idle with no findings file at the timeout (WF_NO_REPORT_MS): exit 1 and its line.
 fx_wait_review_no_findings() {
   wa_project idle '⏺ Reviewed.'; wf_agent review-s review idle
-  FX_ENV+=(SWARM_CONDUCTOR_POLL=1)
-  wa_wait review-s 2000; FX_CALLS=("herdr agent list")
+  FX_ENV+=(SWARM_CONDUCTOR_POLL="${WF_NO_REPORT_POLL}")
+  wa_wait review-s "${WF_NO_REPORT_MS}"; FX_CALLS=("herdr agent list")
 }
 
 # A builder whose slug starts review-, by its role (code): a builder's wait, idle with its PR, exit 0.

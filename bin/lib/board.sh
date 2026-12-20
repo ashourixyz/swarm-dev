@@ -696,7 +696,7 @@ agent_work_left() { binary_run _next-form agent-work-left "$@"; }
 fix_main_wrote() { binary_run _fix-main-slug "$1" "${EVENTS_LOG}" > /dev/null; }
 
 # fix_main_slug_why <slug> — why a planner's story may not take <slug>, or nothing when it may: a slug
-# that starts with fix-main- is swarm.sh's own (fix_main), and ignore_fixes git-ignores
+# that starts with fix-main- is swarm.sh's own (fix_main), which git-ignores
 # <board>/stories/fix-main-*.md in the clone's info/exclude, which every worktree of it shares, so a
 # git add skips such a story and says nothing. story --strict and board-pr open refuse it. The
 # binary's _fix-main-slug entry prints the line, and exits 1 when fix_main did not write <slug>, which
@@ -1291,9 +1291,9 @@ clash_parent() { binary_run _reader clash-parent "$1"; }
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" && !($2 == "hold" && (outcome($5) == "released" || outcome($5) ~ /^lead \(.*\)$/)) { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
 # delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
-# (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's, and
-# retire_fixes'. The binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's
-# DeleteItem) does it. On a board outside the repo it moves the file to done/<slug>.md beside it (internal/finishsafe),
+# (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's. The
+# binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's DeleteItem) does it, and
+# internal/fixmain retires a fix-main story through the same DeleteItem. On a board outside the repo it moves the file to done/<slug>.md beside it (internal/finishsafe),
 # where no board reader looks, and prints `moved: <old> -> <new>`, saying when git had not committed its
 # edits: the project's git does not keep that board's files. A file that does not move stops it before
 # the state goes. On a board in the repo (reconcile's file git does not track) it deletes the file and
@@ -1457,7 +1457,7 @@ reset_at() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$2 == "reset" && $3 == 
 # drop <slug> <reason> — the lead drops an escalated story (is_escalated): take it off the board as
 # finish does (in a board PR, on a board in the repo), so next stops naming it once that lands. It
 # drops a fix-main story swarm.sh wrote (fix_main_wrote) that no build has started (fix_unstarted) too,
-# such as a second one for the same red: as retire_fixes takes one off (delete_item), with no board PR,
+# such as a second one for the same red: as internal/fixmain's RetireFixes takes one off, with no board PR,
 # since git ignores it in the repo. Any other story is refused. main logs the reason as the outcome.
 drop_story() {
   local f="${BOARD}/stories/$1.md"
