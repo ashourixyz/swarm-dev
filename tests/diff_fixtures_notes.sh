@@ -1,0 +1,54 @@
+# shellcheck shell=bash
+# diff_fixtures_notes.sh — tests/diff_run.sh's body fixture for the binary's _conductor-note entry
+# (cmd/swarm/conductor_note.go, internal/conductornote), which bash's conductor_note (bin/lib/merge.sh)
+# runs. It is for tests/nopy_test.sh, which bars python3, awk, sed and perl for it: the tree's binary,
+# run straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk.
+# SWARMDEV_HOME names a stub plugin root for the same reason: its swarm.sh answers the two bash reads a
+# note makes, _conduct-epic (e) and _upgrade-state (busy, so no prompt goes and no later wake runs).
+# A tree with no bin/ported/_conductor-note makes the same herdr calls and prints CN_LINES;
+# tests/merge_note_test.sh and tests/handover_note_test.sh hold the command itself.
+# diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
+# what a fixture sets. config_bin is tests/diff_fixtures_config.sh's.
+# shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
+
+# CN_NOTED: the told line, and the body's FX_EXPECT.
+CN_NOTED="noted conduct-e"
+# CN_LINES: what the body prints: the told line, what the inbox holds under its dated header, and the
+# line for epic f, which no conductor runs for.
+CN_LINES="${CN_NOTED}"$'\nThe PR merged.\nfinish: epic e has no agent work left\nready now: s2 (of epic f); no conductor runs for it yet'
+
+# CN_BODY: the body's program, in builtins but for rm: $1 the binary, $2 the note.
+# shellcheck disable=SC2016 # the inner bash expands its own names
+CN_BODY='NOTE_FINISH=1 "$1" _conductor-note e "$2" || exit 1
+while IFS= read -r line; do case "${line}" in ""|"From the lead ("*) ;; *) printf "%s\n" "${line}" ;; esac; done < .swarm/inbox/conduct-e.md
+"$1" _conductor-note f "$2" s2 || exit 1
+rm -rf .swarm/inbox .swarm/state/watch-seen'
+
+# conduct-e runs in w:7 for epic e, which has no story left, so its note ends with the finish: line;
+# epic f has no conductor.
+fx_conductor_note_body() {
+  local p="${ROOT}/proj" home="${ROOT}/stub-home"
+  mkdir -p "${p}/docs/epics" "${p}/docs/stories" "${p}/.swarm/state" "${home}/bin"
+  git -C "${p}" init -q
+  printf '%s\n' --- "status: active" --- > "${p}/docs/epics/e.md"
+  echo "w:7 conduct-e" > "${p}/.swarm/state/e"
+  echo "The PR merged." > "${ROOT}/note"
+  # shellcheck disable=SC2016 # the stub's own bash expands $1 and $*
+  printf '%s\n' 'case "$1" in _conduct-epic) echo e ;; _upgrade-state) echo busy ;;' \
+    '  *) echo "stub swarm.sh: no answer for $*" >&2; exit 1 ;; esac' > "${home}/bin/swarm.sh"
+  # shellcheck disable=SC2016 # the stub's own sh expands $1 and $2
+  printf '%s\n' '#!/bin/sh' '[ "$1 $2" = "agent list" ] || exit 1' \
+    'echo "{\"result\":{\"agents\":[{\"name\":\"conduct-e\",\"pane_id\":\"w:7\",\"agent_status\":\"working\"}]}}"' > "${ROOT}/herdr-stub"
+  chmod +x "${ROOT}/herdr-stub"
+  FX_CWD="${p}"; FX_HERDR="${ROOT}/herdr-stub"; FX_CALLS=("herdr agent list"); FX_EXPECT="${CN_NOTED}"
+  if [[ ! -f "${TREE}/bin/ported/_conductor-note" ]]; then
+    # shellcheck disable=SC2016 # the inner bash expands $1
+    FX_CMD=(bash -c 'for _ in 1 2 3 4 5 6; do herdr agent list; done > /dev/null
+printf "%s\n" "$1"' _ "${CN_LINES}")
+    return 0
+  fi
+  FX_ENV=("SWARMDEV_HOME=${home}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_STATE_DIR=${p}/.swarm/state"
+    "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
+    "SWARMDEV_AGENT_KINDS=code docs" SWARM_NOTE_HERDR_WAIT=20)
+  FX_CMD=(bash -c "${CN_BODY}" _ "$(config_bin)" "${ROOT}/note")
+}

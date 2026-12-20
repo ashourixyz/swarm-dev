@@ -52,6 +52,7 @@ reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
 grants_body python3 awk sed perl
+costs_diff_body python3 awk sed perl
 findings_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
@@ -96,6 +97,7 @@ status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
+main_notes_body python3 awk sed perl
 stop_lines_body python3 awk sed perl curl
 plan_lines_body python3 awk sed perl curl
 test_running_body python3
@@ -227,7 +229,7 @@ tab_pane_body python3 awk
 brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
-main_notes_body python3 awk sed perl
+conductor_note_body python3 awk sed perl
 brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat

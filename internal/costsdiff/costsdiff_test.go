@@ -24,8 +24,8 @@ func changed(path string, hunk ...string) string {
 	return diffLines(append(head, hunk...)...)
 }
 
-// pathCases are the diffs Path reads and the path it gives each. Every want is what bash's
-// costs_diff printed for the same diff.
+// pathCases are the diffs Path reads and the path it gives each. Every want is what the
+// awk in bash's costs_diff printed for the same diff.
 var pathCases = []struct {
 	name, diff, want string
 }{
@@ -97,7 +97,7 @@ var pathCases = []struct {
 		"@@ -1 +1,2 @@", " ---", "+costs: money"), "board/my"},
 }
 
-// TestPath goes red when Path reads a diff otherwise than bash's costs_diff: each case names the
+// TestPath goes red when Path reads a diff otherwise than costs_diff's awk did: each case names the
 // rule it holds.
 func TestPath(t *testing.T) {
 	for _, c := range pathCases {
