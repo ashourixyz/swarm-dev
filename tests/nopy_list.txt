@@ -52,6 +52,7 @@ reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
 grants_body python3 awk sed perl
+costs_diff_body python3 awk sed perl
 findings_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
