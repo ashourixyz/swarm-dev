@@ -5,7 +5,9 @@
 # with the cache off; each watch still reads every PR's mergeable state itself; a failed list read is not
 # kept, so the other watch reads again, and it is said as before; a head that moves is read fresh; the
 # ci_gate age reads of a finished, unqueued head are shared; and a wait-pr and a watch on one head each
-# read their own output form and print what they print with the cache off.
+# read their own output form and print what they print with the cache off. Watches from two boards share
+# the list under one gh login, on the REST path and on the GraphQL path, and share nothing under two logins,
+# two hosts or two GH_TOKEN values.
 # The watches run in rounds: a sleep stub on PATH logs each watch's nap (its scaled 60 s, NAP) to
 # ${FX}/naps and holds the k-th until ${FX}/allowed is above k, then sleeps it (or, with NAP_SKIP set,
 # returns at once), so the watches let go together poll together. allow writes ${FX}/allowed by a rename:
@@ -15,8 +17,11 @@
 # answers prlist.json; watch's filtered check-runs read is "1 1" (pending), or "1 0" with ${FX}/green;
 # ci_gate's pages answer one check run, completed now with ${FX}/green; with ${FX}/listfail the first
 # list read fails with HTTP 403. The rest answers wait-pr's reads, as tests/wait_pr_cache_test.sh's does.
-# It answers no GraphQL, so wait-pr and watch take the REST reads this test is about and say so once on
-# stderr; what each run printed is read without that line (out).
+# It refuses GraphQL unless ${FX}/gql is there, so wait-pr and watch take the REST reads the first cases are
+# about and say so once on stderr; what each run printed is read without that line (out). With ${FX}/gql
+# it answers the GraphQL list from prlist.json, in graphql_list.json's shape (internal/watch/testdata/reads),
+# each head's one check run completed with ${FX}/green; with ${FX}/gqlfail too, each such read fails with
+# HTTP 502.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -62,6 +67,15 @@ case "${a}" in
       echo '{"message":"Forbidden"}'; echo "gh: Forbidden (HTTP 403)" >&2; exit 1
     fi
     jq -r "${q}" "${FX}/prlist.json" ;;
+  "api graphql "*)
+    [ -e "${FX}/gql" ] || { echo "stub: unexpected gh $*" >&2; exit 1; }
+    [ ! -e "${FX}/gqlfail" ] || { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }
+    if [ -e "${FX}/green" ]; then st=COMPLETED; else st=IN_PROGRESS; fi
+    jq -c --arg st "${st}" '{data: {rateLimit: {remaining: 4990, limit: 5000, resetAt: "2099-01-01T00:00:00Z"},
+      repository: {pullRequests: {totalCount: length, nodes: [.[] | {number, headRefOid: .head.sha,
+      headRefName: .head.ref, updatedAt: .updated_at, mergeable: "MERGEABLE", commits: {nodes: [{commit: {oid: .head.sha,
+      statusCheckRollup: {contexts: {totalCount: 1, nodes: [{__typename: "CheckRun", status: $st}]}}}}]}}]}}}}' \
+      "${FX}/prlist.json" ;;
   "api repos/o/svc/pulls/"*) echo MERGEABLE ;;
   "api repos/o/svc/commits/"*/check-runs*) if [ -e "${FX}/green" ]; then echo '1 0'; else echo '1 1'; fi ;;
   *check-runs*)
@@ -345,5 +359,76 @@ check "shared cache unset: no list is kept in the project" test "$(lists_in "${C
 home_watch SWARM_SHARED_CACHE=
 is "shared cache empty: nothing appears under HOME" "" "$(ls -A "${H}")"
 check "shared cache empty: the list is kept in the project's poll cache" test "$(lists_in "${CACHE}")" -ge 1
+
+# --- The GraphQL path (${FX}/gql): each poll reads the GraphQL list and no REST list. Under one gh host,
+# login and config folder two boards share the reply through the login's machine-wide folder, one read per
+# poll between them, and each keeps its budget in its own .swarm/gh-rate. Two logins, two hosts, or two
+# GH_TOKEN values on one board share nothing, and the tokens' watches keep nothing.
+GQL='api graphql '
+gql() { echo "$(calls "${GQL}") $(calls "${LIST}")"; }   # the GraphQL list's reads, then the REST list's
+gql_in() { grep -l '"graphql"' "$1"/*.json 2>/dev/null | wc -l | tr -d ' '; }   # kept GraphQL replies in <dir>
+said() { cat "${ROOT}/out.$1"; }   # all a watch printed, its REST note too
+# both_kept_budget — true when each project's gh-rate holds the reply's GraphQL budget.
+both_kept_budget() { grep -q "graphql 4990 5000 " "${P}/.swarm/gh-rate" && grep -q "graphql 4990 5000 " "${P2}/.swarm/gh-rate"; }
+# kept_nothing — true when neither the project's poll cache nor the machine-wide root holds anything of GraphQL's.
+kept_nothing() { [[ "$(gql_in "${CACHE}")" == 0 && ! -e "${SHARED}" ]]; }
+
+fresh2; touch "${FX}/gql"; hosts "${GHA}" tester; boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHA}"
+before="$(gql)"; round 2; round 3; round 4
+is "graphql, two boards, one login: one GraphQL list read per poll between them, no REST list" "3 0" "$(since gql "${before}")"
+tester_dir="$(ls -d "${SHARED}"/github.com/tester-* 2>/dev/null || true)"
+check "graphql, two boards, one login: the reply is kept in the login's machine-wide folder" \
+  test "$(gql_in "${tester_dir:-/nonexistent}")" -ge 1
+check "graphql, two boards, one login: each project keeps the budget in its own gh-rate" \
+  both_kept_budget
+is "graphql, two boards, one login: neither watch said anything" "" "$(said a; said b)"
+stop_pair
+
+fresh2; touch "${FX}/gql"; hosts "${GHA}" tester; hosts "${GHB}" other; boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHB}"
+before="$(gql)"; round 2; round 3; round 4
+is "graphql, two boards, two logins: one GraphQL list read per watch per poll" "6 0" "$(since gql "${before}")"
+stop_pair
+
+fresh2; touch "${FX}/gql"; hosts "${GHA}" tester ghe.example
+boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHA}" GH_HOST=ghe.example
+before="$(gql)"; round 2; round 3; round 4
+is "graphql, two boards, two hosts: one GraphQL list read per watch per poll" "6 0" "$(since gql "${before}")"
+stop_pair
+
+# Two watches of one board under one config folder, each with its own GH_TOKEN: the login cannot be told.
+fresh2; touch "${FX}/gql"; hosts "${GHA}" tester
+WPROJ="${P}" watch a "${ON}" SWARM_SHARED_CACHE="${SHARED}" GH_CONFIG_DIR="${GHA}" GH_TOKEN=gho_a --epic e; pa=${LAST}
+WPROJ="${P}" watch b "${ON}" SWARM_SHARED_CACHE="${SHARED}" GH_CONFIG_DIR="${GHA}" GH_TOKEN=gho_b --epic e; pb=${LAST}
+await 60 both_napped 1 || echo "warning: the watches did not finish their first poll in 60 s"
+before="$(gql)"; round 2; round 3; round 4
+is "graphql, one board, two GH_TOKENs: one GraphQL list read per watch per poll" "6 0" "$(since gql "${before}")"
+check "graphql, one board, two GH_TOKENs: nothing is kept for either" \
+  kept_nothing
+stop_pair
+
+# A failed GraphQL read (HTTP 502) is not kept: the other watch reads again, every poll, and each says its
+# REST fallback once.
+fresh2; touch "${FX}/gql" "${FX}/gqlfail"; hosts "${GHA}" tester; boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHA}"
+round 2; round 3
+is "graphql failed: two GraphQL list reads per poll, neither kept" "6 0" \
+  "$(calls "${GQL}") $(gql_in "$(ls -d "${SHARED}"/github.com/tester-* 2>/dev/null || echo /nonexistent)")"
+fallback="swarm: watch: the GraphQL read of o/svc failed (gh: Bad Gateway (HTTP 502)), so polls read it by REST until one succeeds"
+is "graphql failed: each watch says its REST fallback once" "1 1" \
+  "$(said a | grep -cxF "${fallback}" || true) $(said b | grep -cxF "${fallback}" || true)"
+stop_pair
+
+# #1's head moves from A1 to A2, green, after one watch's first poll kept the reply: its next poll, a nap
+# (12 s) past the max age (11 s), reads the list again and says A2's checks finished.
+fresh2; touch "${FX}/gql"; hosts "${GHA}" tester
+WPROJ="${P}" watch c "${ON}" SWARM_SHARED_CACHE="${SHARED}" GH_CONFIG_DIR="${GHA}" --epic e; pc=${LAST}
+await 60 c_napped || echo "warning: the watch did not finish its first poll in 60 s"
+check "graphql moved head: the first poll's reply is kept" \
+  test "$(gql_in "$(ls -d "${SHARED}"/github.com/tester-* 2>/dev/null || echo /nonexistent)")" -ge 1
+prlist "${A2}"; touch "${FX}/green"; allow 2
+await 60 c_done || echo "warning: the watch neither returned nor reached its second nap in 60 s"
+kill "${pc}" 2>/dev/null || true; wait "${pc}" 2>/dev/null || true
+is "graphql moved head: two GraphQL list reads, one per poll" "2 0" "$(gql)"
+check "graphql moved head: the next poll says A2's checks finished" \
+  grep -qx "o/svc #1 story/a checks finished on ${A2:0:7}" "${ROOT}/out.c"
 
 if [[ ${fails} -eq 0 ]]; then echo "all watch poll-cache tests passed"; else echo "${fails} watch poll-cache test(s) failed"; exit 1; fi

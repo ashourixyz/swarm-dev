@@ -794,7 +794,9 @@ A failed check-runs read counts as unknown for that poll and is said once per PR
 Each poll reads a repo's open PRs, their mergeable states and their heads' check runs in one GraphQL query, which spends about 2 points of GitHub's GraphQL budget and makes no REST call.
 It takes the REST reads below instead, said once on stderr, when that query fails or the GraphQL budget is under 2% of its limit, as wait-pr does ([§ Commands](reference-merging.md#commands)).
 A PR whose last commit is not its head, or whose head has more than 100 checks, has its check runs read by REST alone.
-A GraphQL poll is never shared with another watch, and never conditional.
+A GraphQL poll is never conditional.
+Watches of one repo under one gh host, login and config folder share its reply through that login's machine-wide folder, kept whole for 59 seconds when gh exits 0; a failed read is never kept.
+With no such folder (a `GH_TOKEN`, no `hosts.yml`, or `SWARM_SHARED_CACHE=` set empty) each watch makes its own GraphQL read and keeps none, as the project's `.swarm/poll-cache/` key names no login.
 Concurrent watches, such as each conductor's and the lead's, share each poll's reads: the open-PR list, each head's check runs and the check-run and status reads behind a queued line.
 A watch keeps each of those reads that succeeded in `.swarm/poll-cache/` for 59 seconds, one less than a poll, and another watch takes a read that recent instead of asking GitHub.
 The open-PR list is kept in a machine-wide folder per gh host, login and config folder instead, so watches from two boards under one login share it too ([§ Flow and features](reference-logs.md#flow-and-features)).

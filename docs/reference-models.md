@@ -302,8 +302,9 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   One poll reads each watched repo's open PRs with one GraphQL query: up to 100 PRs, each with its head, its mergeable state and its check run counts.
   GitHub prices that query at 2 points of the GraphQL budget, whatever the number of PRs (`rateLimit(dryRun: true) { cost }` on the query prints the price).
   A PR head that has finished its checks and waits for a review adds REST reads of its own each poll, through the poll cache, and `escalate_ladder` adds a scan of red heads.
-  A watch costs about `2 × repos × 3600 / watch_poll` points an hour, and the budget is 5,000 an hour for the whole GitHub login.
-  The sum runs over every watch the login has going, one for each conductor and the lead's: 54 watches of one repo each cost about 6,500 points an hour at 60 and about 2,200 at 180.
+  Watches of one repo under one gh host, login and config folder share that query's reply, up to `watch_poll` minus 1 seconds old, so one login reads each repo about once a poll however many watches it has going.
+  That costs each login about `2 × repos × 3600 / watch_poll` points an hour, out of a budget of 5,000 an hour for the whole GitHub login: about 120 points an hour a repo at 60, and 40 at 180.
+  A watch whose login cannot be told (a `GH_TOKEN`, or no `hosts.yml`) shares no reply, and costs that sum on its own.
   When a GraphQL read fails, or the budget runs low, a repo's poll falls back to REST reads: its list of open PRs, a mergeable read of each PR and a check-runs read of each head.
   Those are conditional reads, so a reply GitHub finds unchanged counts nothing against the REST budget, which is a separate 5,000 an hour.
   While GitHub's budget runs low a watch's pause is 2 or 4 times `watch_poll`, so the setting scales that pause too.
