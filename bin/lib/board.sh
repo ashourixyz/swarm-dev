@@ -1873,7 +1873,7 @@ review_note() {
 # review_state <file> <kept> <pr-url>... — mark_review's state: the item in review with prs:
 # <pr-url>..., or, for a story whose depends_on parents are still open, blocked with held_by: <parents>
 # and that prs: line, with REVIEW_HELD set to <parents> (else empty); either way with kept: <kept>,
-# which review passes empty (a reviewed item is not a kept one) and close's keep_build fills. A story
+# which review passes empty (a reviewed item is not a kept one) and a close that keeps the PR (internal/closeagent's Keep) fills. A story
 # whose depends_on cannot be read (open_parents) stops it, the item unchanged: it may have an open parent.
 # Called directly, never in $(...), so a state_set that dies does it at the command's own level,
 # where main logs why.
@@ -1920,7 +1920,7 @@ merged_build() {
 # and so does another story's review agent whose name herdr cuts to the same AGENT_NAME_MAX
 # characters. A working or waiting one is left open, and said: it may be running its own swarm.sh
 # merge, whose reconcile retires it, or reviewing still. A session Claude Code no longer lists (gone)
-# reads herdr's status, as live_agents does. When its pane is the one running this command (a merge
+# reads herdr's status, as a close does. When its pane is the one running this command (a merge
 # from the review pane, whose reconcile runs there), it is retired instead (retire_agent), whatever
 # its state, so the pane running this command stays open under a -done name; close_when_idle then
 # closes it once this command has exited and the agent's turn has ended, or leaves it open for tidy,

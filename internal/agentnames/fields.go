@@ -1,4 +1,4 @@
-// This file holds agent_fields (bin/lib/agents.sh): the slug= and role= fields an incident, reap or
+// This file holds agent_fields' rule (bin/lib/agents.sh runs it as _agent-fields): the slug= and role= fields an incident, reap or
 // pane-closed line on an agent carries.
 
 package agentnames

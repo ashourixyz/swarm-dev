@@ -658,17 +658,6 @@ dispatch() {
             elif [[ "${2:-}" == --strict ]]; then build_story "$1" strict
             else [[ -z "${2:-}" ]] || die "story: unknown argument '$2'"; build_story "${1:?slug}"; fi ;;
     conduct) require_herdr; start_conductor "${1:?epic}" ;;
-    close)  require_herdr
-            if [[ "${*: -1}" == --all ]]; then CLOSE_ALL=1; set -- "${@:1:$#-1}"; fi
-            if [[ "${*: -1}" == --drop ]]; then CLOSE_DROP=1; set -- "${@:1:$#-1}"; fi
-            [[ "${1:-}" != -* && "${2:-}" != -* ]] || die "close: --drop and --all go last, in that order: swarm.sh close <name> [cause] [--drop] [--all]"
-            # A cut two or more recorded names share stands for none of them (close_cut).
-            close_cut "${1:?name}"
-            [[ -z "${CLOSE_SHARED}" ]] \
-              || die "close: $1 is herdr's cut of more than one recorded name (${CLOSE_SHARED// /, }), so nothing was closed: close by the full name"
-            close_agent "${CLOSE_NAME}" "${2:-}"
-            # A pane close refused (said above) fails the close: nothing was counted, cleared or kept.
-            [[ -z "${CLOSE_REFUSED}" ]] || die "close: no pane was closed for $1 (see above), and nothing was counted, cleared or kept" ;;
     # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
     step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
             if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
@@ -688,7 +677,7 @@ dispatch() {
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _restart-session) restart_session "${1:?session}" || exit $? ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
-    # close's (port-close): close_agent ran each bare or in a condition, so each runs so here. A PR list is gh's JSON.
+    # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
@@ -718,7 +707,6 @@ dispatch() {
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
     _target) own_target "$(agent_name "${1:?name}")" ;;          # this project's pane for an agent name, to address herdr by
-    _archive) archive_session "${1:?name}" ;;                     # test hook: close's copy of an agent's session log
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
@@ -735,7 +723,7 @@ dispatch() {
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
 # _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
 # _session-id and _session-state are the binary's helper entries that recorded_session and session_state run: each reads agents.tsv (and the session list on stdin) and writes nothing.
-# _session-log is the binary's helper entry that archive_session runs: it finds a session's log and writes nothing.
+# _session-log is the binary's helper entry that finds a session's log, as close's archive of it does: it writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
 # _tidy-panes is the binary's pick of the panes tidy closes, run alone: it reads the tab records and the herdr lists it is given, and writes nothing.
 # _waiting-agents is the binary's helper entry with watch's waiting-agents lines (the watch entry reads them in process): it reads herdr's list on stdin and agents.tsv, and writes nothing.
@@ -1377,7 +1365,7 @@ main() {
     # A cut herdr printed stands for the one full name under it (close_cut), here, so the close,
     # its line and stepped_up_since all take the full name.
     close) if [[ $# -ge 2 ]]; then close_cut "$2"; set -- "$1" "${CLOSE_NAME}" "${@:3}"; fi
-           EV_TARGET="${2:-}"; if is_close_cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
+           EV_TARGET="${2:-}"; if binary_run _close-cause "${3:-}"; then EV_CMD="close:$3"; fi ;;
     upgrade) EV_TARGET=""; for a in "${@:2}"; do [[ "${a}" == --* ]] || EV_TARGET="${a}"; done ;;   # its epic, not --foreground
     reset|drop) EV_TARGET="${2:-}"; EV_OK="ok (${*:3})"
                 # Lifting a hold is not the story's one reset, so reset_at must not read it.
@@ -1421,7 +1409,7 @@ main() {
     why="$(head -1 "${EV_ERR}" 2>/dev/null || true)"
     record_event "${EV_CMD}" "${EV_TARGET#+}" "${why:-failed (exit ${rc})}" ${fields[@]+"${fields[@]}"}
   elif [[ "${EV_CMD}" == close* ]] && stepped_up_since "${EV_TARGET}" "${EV_START}"; then
-    :   # a step-up took the close's place (close_agent): its escalate line ends that build
+    :   # a step-up took the close's place (internal/closeagent's Close): its escalate line ends that build
   elif [[ "${EV_CMD}" == restart ]]; then
     :   # restart_build logged its own ok line, naming how it started the builder
   elif [[ "${EV_CMD}" == tell:* ]] && why="$(head -1 "${EV_ERR}" 2>/dev/null)" && [[ "${why}" == queued:* || "${why}" == replaced:* ]]; then

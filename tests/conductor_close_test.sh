@@ -5,8 +5,9 @@
 # no Finish PR open closes as before. A swarm.sh merge --board of
 # that Finish PR closes the conductor once the merge has exited, the conductor reads idle and the lead
 # has tried collect's close (for a long epic, under its full name); with no such close tried, or with
-# herdr's agent list unparseable, it is left open, with a line saying why. A kill of the pid in the
-# waiter's pid file ends the waiter's binary too.
+# herdr's agent list unparseable, it is left open, with a line saying why. A review agent's pane retired by
+# its own merge closes the same way, even when the archive of its session fails.
+# A kill of the pid in the waiter's pid file ends the waiter's binary too.
 # herdr, gh and claude are stubs on PATH: herdr lists the agents in <dir>/h/agents ("<name> <pane>
 # <status> [tab]" lines, tab t1 unless given: e's; t2 is the long epic's; agent list fails while
 # <dir>/h/agentfail exists) and logs each call to <dir>/h/calls, and a pane or tab close drops its agents; the first
@@ -24,7 +25,7 @@ tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
 # stop_waiter <project> [name] — kill <name>'s (conduct-e's) close_when_idle waiter by its pid file, so none outlives the test.
 stop_waiter() { local pid; pid="$(cat "$1/.swarm/closing/${2:-conduct-e}.pid" 2>/dev/null)" || return 0; [[ ! "${pid}" =~ ^[0-9]+$ ]] || kill "${pid}" 2>/dev/null || true; }
-trap 'stop_waiter "${ROOT}/m/proj"; stop_waiter "${ROOT}/m/proj" conduct-a-very-long-epic-slug-fo; stop_test_group; rm -rf "${ROOT}"' EXIT
+trap 'stop_waiter "${ROOT}/m/proj"; stop_waiter "${ROOT}/m/proj" review-s; stop_waiter "${ROOT}/m/proj" conduct-a-very-long-epic-slug-fo; stop_test_group; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # The waiter looks every 0.2 s here, not every 5.
 export SWARM_CLOSE_IDLE_POLL=0.2
@@ -48,6 +49,7 @@ case "$1 $2" in
   "tab list") echo '{"result":{"tabs":[{"tab_id":"t1","label":"e"},{"tab_id":"t2","label":"a-very-long-epic-slug-for-cut-names"}]}}' ;;
   "workspace list") echo '{"result":{"workspaces":[]}}' ;;
   "tab close") awk -v t="$3" '(NF > 3 ? $4 : "t1") != t' "$H/agents" > "$H/agents.tmp" && mv "$H/agents.tmp" "$H/agents" ;;
+  "agent rename") awk -v p="$3" -v n="$4" '$2 == p { $1 = n } { print }' "$H/agents" > "$H/agents.tmp" && mv "$H/agents.tmp" "$H/agents" ;;
   "pane close") awk -v p="$3" '$2 != p' "$H/agents" > "$H/agents.tmp" && mv "$H/agents.tmp" "$H/agents" ;;
 esac
 STUB
@@ -165,10 +167,10 @@ merge_fails=0
   herdr_stub "${ROOT}"
   # working <status> — conduct-e's herdr status.
   working() { perl -pi -e "s/^conduct-e w:c \\S+\$/conduct-e w:c $1/" "${ROOT}/h/agents"; }
-  # waiter — wait up to 30 s for conduct-e's waiter to end (it removes its pid file): ended, or stopped.
+  # waiter [name] — wait up to 30 s for <name>'s (conduct-e's) waiter to end (it removes its pid file): ended, or stopped.
   waiter() {
-    local i; for ((i = 0; i < 300; i++)); do [[ -e "${P}/.swarm/closing/conduct-e.pid" ]] || { echo ended; return 0; }; sleep 0.1; done
-    stop_waiter "${P}"; echo "stopped: still running after 30 s"
+    local i; for ((i = 0; i < 300; i++)); do [[ -e "${P}/.swarm/closing/${1:-conduct-e}.pid" ]] || { echo ended; return 0; }; sleep 0.1; done
+    stop_waiter "${P}" "${1:-conduct-e}"; echo "stopped: still running after 30 s"
   }
   # polled — wait up to 30 s for two herdr agent lists since the call log was cleared: the waiter's
   # first poll since then has read conduct-e and decided. yes, or no.
@@ -241,6 +243,19 @@ merge_fails=0
   is "a long epic's conductor, its collect close refused under its full name: once its Finish PR's merge has exited, its waiter closes it" \
     "1|0|ended|tab close t2|close-when-idle ${C} closed (pane w:c)" \
     "${first}|${rc}|$(long_waiter)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
+
+  # merged_review retires the review agent whose own pane ran the merge, archives its session, then starts
+  # its waiter, all under set -e. With _archive failing (a stand-in binary that exits 1 for it alone), the
+  # waiter still starts, and closes the pane once the merge has exited.
+  fresh; rm -f "${P}"/.swarm/state/*; item s "status: review" "prs: ${URL}"
+  echo "review-s w:r idle" > "${ROOT}/h/agents"; echo "w:r review-s" > "${P}/.swarm/state/s"; : > "${ROOT}/h/calls"
+  printf '2026-11-01\treview\treview-s\tclaude\tsonnet\thigh\t-\n' > "${P}/.swarm/agents.tsv"
+  # shellcheck disable=SC2016 # the stand-in expands them when it runs
+  printf '#!/bin/sh\n[ "$1" != _archive ] || { echo run >> "%s"; exit 1; }\nexec "%s" "$@"\n' "${ROOT}/archives" "${SWARMDEV_BIN}" > "${ROOT}/no-archive"; chmod +x "${ROOT}/no-archive"
+  merge HERDR_ENV=1 HERDR_PANE_ID=w:r SWARMDEV_BIN="${ROOT}/no-archive" "${URL}"
+  is "with _archive failing, a merge from review-s's pane still starts its waiter, which closes the retired pane" \
+    "0|yes|ended|pane close w:r|close-when-idle review-s closed (pane w:r)" \
+    "${rc}|$([[ -s "${ROOT}/archives" ]] && echo yes)|$(waiter review-s)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
   exit "${fails}"
 ) &
 wait $! || merge_fails=$?

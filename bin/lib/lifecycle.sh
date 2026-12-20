@@ -574,372 +574,68 @@ pull_board_repo() {
 
 # archive_session <name> — keep a gzip'd copy of <name>'s Claude session log (its newest agents.tsv
 # line's session) as .swarm/sessions/<date>-<name>-<session>.jsonl.gz, once per session: Claude Code
-# deletes session logs after cleanupPeriodDays. .swarm/ is git-ignored, so the copy stays on this
-# machine, readable by its user only; nothing is redacted. An agent with no session (codex) has nothing to keep. A copy that
-# fails is reported and never stops the close: the session log itself is untouched.
-archive_session() {
-  local name session src dir f
-  # agents.tsv holds names cut at 32 characters, so a longer name's session is not known: the newest
-  # line under its cut may be another agent's that shares it, still running.
-  name="$(agent_name "$1")"; [[ "${name}" == "$1" ]] || return 0
-  [[ -f "${AGENTS_LOG}" ]] || return 0
-  session="$(awk -F'\t' -v n="${name}" 'NF == 7 && $3 == n { s = $7 } END { print s }' "${AGENTS_LOG}" 2>/dev/null || true)"
-  [[ -n "${session}" && "${session}" != - ]] || return 0
-  dir="${SESSIONS_DIR}"
-  for f in "${dir}"/*-"${session}".jsonl.gz; do [[ ! -e "${f}" ]] || return 0; done
-  # The binary's _session-log entry (cmd/swarm/session_log.go). With no binary, binary_run's die ends
-  # only the $(...); the || true outside it keeps that from stopping a caller under set -e, and src
-  # stays empty, so nothing is archived.
-  src="$(binary_run _session-log "${CLAUDE_PROJECTS}" "${session}" 2>/dev/null)" || true
-  [[ -n "${src}" ]] || return 0
-  # Readable by this user only: the copy may hold secrets.
-  ( umask 077 && mkdir -p "${dir}" && gzip -c "${src}" > "${dir}/.${session}.tmp" \
-    && mv "${dir}/.${session}.tmp" "${dir}/$(date +%F)-${name}-${session}.jsonl.gz" ) \
-    || { rm -f "${dir}/.${session}.tmp"; echo "${name}: could not archive session ${session}; its log is still at ${src}" >&2; }
-}
+# deletes session logs after cleanupPeriodDays. The binary's _archive entry (cmd/swarm/close_records.go,
+# internal/sessionarchive) does it, and says on stderr when a copy fails. It returns 0 whatever that
+# entry exits, so no close or handover stops on a copy, and runs it in a subshell, so a die there (no
+# binary) ends only that.
+archive_session() { ( binary_run _archive "$1" ) || true; }
 
-# is_close_cause <word> — true for a cause close takes: why the builder stopped. met, stalled and
-# bound are attempts; impossible, paused and cleared-on-error are not. CLOSE_CAUSE_WORDS is the one
-# list; CLOSE_CAUSES is it as prose, for messages.
-CLOSE_CAUSE_WORDS="met impossible stalled bound paused cleared-on-error"
-is_close_cause() { [[ "$1" =~ ^[a-z-]+$ && " ${CLOSE_CAUSE_WORDS} " == *" $1 "* ]]; }
-CLOSE_CAUSES="${CLOSE_CAUSE_WORDS// /, }"; CLOSE_CAUSES="${CLOSE_CAUSES%, *} or ${CLOSE_CAUSES##*, }"
-# CLOSE_DROP: set by close --drop, which clears a build whose PR is open (close_agent).
-CLOSE_DROP=""
-
-# shut_agent <name> — archive <name>'s session log, close what was opened for it (close_panes) and
-# remove its ZDOTDIR (clean_env's), unless its pane could not be closed (CLOSE_PANE_KEPT). close_agent
-# and step_up both end a builder this way, and each checks CLOSE_PANE_KEPT after.
-shut_agent() {
-  # One builder, two names: herdr's (agent_name, cut at 32 characters), which failed_build and
-  # retire_agent map to, and the pane record's full slug (start_agent's pane name), which close_panes
-  # matches. Passing close_panes the cut name would leave a long slug's pane open.
-  close_panes "$1"
-  # Kept while its pane is (close_pane could not close it, or close refused it): the agent may still
-  # be using it, and the session and ZDOTDIR under the cut name may be another live agent's.
-  [[ -z "${CLOSE_PANE_KEPT}" ]] || return 0
-  archive_session "$1"
-  rm -rf "${PROJECT_DIR}/.swarm/zdotdir/$(agent_name "$1")"
-}
-
-# NOT_CLOSED: what a close prints when the builder's pane could not be closed (<name> is the name).
-NOT_CLOSED="not closed: <name>'s pane is still open, so nothing was counted or cleared; close it again once herdr answers"
-
-# keep_build <slug> <cause> <urls> <heads> — a bare close of a story's builder whose PRs <urls> are
-# open (<heads> their head SHAs, - for one gh did not give). A give-up's PR may be red or unreviewed:
-# its heads' checks (heads_green, read fresh) and review (review_pass) are read once, and what has not
-# passed goes in the note. The story then goes in review with those PRs as review puts it
-# (review_state), or is held as review holds it, with kept: <date> <close> (<note>) so nothing takes it
-# for reviewed: waiting_on_user and lead_queue list it as kept, never merge, and review clears the
-# line. It is logged as kept, never review, so no report counts a give-up as a hand-off. The state is
-# written before the builder closes (shut_agent), so a state_set that dies leaves the builder open;
-# when the pane could not be closed, the state goes back to ready (NOT_CLOSED). The worktree and
-# branches stay, and nothing is counted.
-keep_build() {
-  local f="${BOARD}/stories/$1.md" head rc=0 reviewed=1 note="" money=""
-  mkdir -p "${LEAD_DIR}"   # heads_green records a green head in .swarm/lead/green.new
-  # shellcheck disable=SC2086 # one URL per word
-  LEAD_FRESH=1 heads_green $3 || rc=$?
-  case "${rc}" in 0) ;; 2) note="checks not read" ;; *) note="not green" ;; esac
-  for head in $4; do [[ "${head}" != - ]] && review_pass "$1" "${head}" || reviewed=0; done
-  [[ ${reviewed} == 1 ]] || note="${note:+${note}, }not reviewed"
-  # shellcheck disable=SC2086 # one URL per word
-  review_state "${f}" "$(date +%F) close${2:+ $2}${note:+ (${note})}" $3
-  shut_agent "$1"
-  if [[ -n "${CLOSE_PANE_KEPT}" ]]; then
-    state_set "${f}" status ready prs "" held_by "" kept ""
-    [[ -n "${CLOSE_REFUSED}" ]] || echo "${NOT_CLOSED/<name>/$1}"
-    return 0
-  fi
-  record_event kept "$1" "ok ($3${note:+; ${note}})"
-  if [[ -n "${REVIEW_HELD}" ]]; then
-    # A parent that costs money waits on the user's merge (money_walk), as mark_review says.
-    [[ -z "$(money_walk "${REVIEW_HELD}")" ]] || money=" (costs money)"
-    echo "kept${note:+ (${note})}: $1's PR $3, its branch story/$1 and its worktree stay, and nothing was counted or cleared; held: it waits for ${REVIEW_HELD}${money} to merge, as review holds it. swarm.sh close $1 ${2:+$2 }--drop closes the PR and clears the build"
-    return 0
-  fi
-  echo "kept${note:+ (${note})}: $1 is in review with its PR $3, its branch story/$1 and its worktree, and nothing was counted or cleared; it is not offered to merge until swarm.sh review $1 $3 marks it reviewed. swarm.sh close $1 ${2:+$2 }--drop closes the PR and sends the story back to ready"
-}
-
-# back_to_ready <slug> — a story in review that --drop clears goes back to ready, its PRs no longer
-# its. Called once the close's hold or count is written, so a step that fails first leaves it in review.
-back_to_ready() {
-  local f="${BOARD}/stories/$1.md"
-  [[ "$(fm "${f}" status)" != review ]] || state_set "${f}" status ready prs "" kept ""
-}
-
-# conductor_busy <conductor> — succeed, with BUSY_WHY saying why, when closing <conductor> now could
-# cut its work short, else fail with BUSY_WHY empty. Its state is session_state's over close_lists'
-# Claude Code list, under herdr's name for it (agent_name cuts it at 32 characters), or herdr's status
-# where herdr answers for it or Claude Code no longer lists its session. It is busy in any state but a
-# finished one (idle, herdr's idle or done, a busy turn stopped on an API error (api_stopped), whose
-# exit is this close, or no agent under the name in a list herdr gave), each refusal naming the state;
-# an unreadable state is refused too (fail closed). With merge = agent it is also busy while its epic's
-# Finish PR (swarm.sh finish <epic>, on board/finish-<epic>) is open, whose swarm.sh merge --board may
-# be running in its pane, where a close would kill it. A list of that branch's PRs gh could not give
-# says so: whether such a merge runs is not known (fail closed). With merge = human no conductor's pane
-# merges a board PR (merge_caller), so gh is not asked. The backlog conductor finishes no epic, and a
-# board outside the project's repo, or a project with no origin, opens no Finish PR.
-BUSY_WHY=""
-conductor_busy() {
-  local state pane epic origin prs open head n
-  # Over the close's own lists (close_lists, which close_panes then keeps: CLOSE_KEEP_READ), so the
-  # close reads Claude Code's list once. A session that list does not have (none recorded, or gone)
-  # reads herdr's status from CLOSE_AGENTS, empty when herdr gave no list, as agent_status was.
-  # Never in a subshell, or the lists it reads are lost to the close: it sets BUSY_WHY instead of
-  # printing.
-  BUSY_WHY=""; close_lists; CLOSE_KEEP_READ=1
-  n="$(agent_name "$1")"; state="$(session_state "${n}" "${CLOSE_CLAUDE}" </dev/null)"
-  [[ "${state}" != herdr && "${state}" != gone ]] || state="herdr:$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"
-  if [[ "${state}" == busy ]]; then pane="$(agent_field "${n}" pane_id)"; ! api_stopped "${n}" "${pane}" || state=stopped; fi
-  # Busy with only its own swarm.sh waits live, which herdr reads done or idle (between_turns): its turn has ended.
-  if [[ "${state}" == busy ]] && between_turns "${n}" "$(awk -v n="${n}" '$3 == n { print $2; exit }' <<< "${CLOSE_AGENTS}")"; then state=between; fi
-  # Only a finished state lets the close go on, as live_agents keeps every other: idle, herdr's idle or
-  # done, a turn stopped on an API error, between turns, or no agent under the name in a list herdr gave.
-  case "${state}" in
-    idle|stopped|between|herdr:idle|herdr:done) ;;
-    herdr:) [[ -n "${CLOSE_AGENTS_OK}" ]] \
-              || { BUSY_WHY="could not have its state read (herdr gave no agent list), so whether it is working is not known"; return 0; } ;;
-    busy|herdr:working) BUSY_WHY="is working"; return 0 ;;
-    unknown) BUSY_WHY="could not have its state read (Claude Code's agent list failed), so whether it is working is not known"; return 0 ;;
-    *) BUSY_WHY="is ${state#herdr:}, not idle"; return 0 ;;
+# CLOSE_PANE_KEPT, CLOSE_REFUSED: how the last shut_agent, close_agent or close_pane left the pane it was
+# to close, for their callers to act on. CLOSE_PANE_KEPT is 1 when the pane is still open, and
+# CLOSE_REFUSED is 1 too when nothing closed as the pane may be another agent's that shares the name's cut.
+CLOSE_PANE_KEPT=""; CLOSE_REFUSED=""
+# close_end <exit> — a _shut-agent's or _close-agent's exit (internal/closepanes' Exit codes) as their bash
+# callers read it: 0 closed, 3 kept (CLOSE_PANE_KEPT), 4 refused (CLOSE_REFUSED too), 5 a die with the pane
+# still open, which exits 1, as any other exit ends this shell with it: its line is said already.
+close_end() {
+  case "$1" in
+    0) ;;
+    3) CLOSE_PANE_KEPT=1 ;;
+    4) CLOSE_PANE_KEPT=1; CLOSE_REFUSED=1 ;;
+    5) CLOSE_PANE_KEPT=1; exit 1 ;;
+    *) exit "$1" ;;
   esac
-  # Only with merge = agent does a conductor's pane merge a board PR (merge_caller): with merge = human
-  # its Finish PR waits on the user, and no merge of it runs there.
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_merge}" == agent ]] || return 1
-  epic="$(conduct_epic "$1")"
-  [[ "${epic}" != backlog && ${BOARD_IN_REPO} == 1 ]] || return 1
-  origin="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null)" || return 1
-  head="board/finish-${epic}"
-  if ! prs="$(gh pr list -R "${origin}" --head "${head}" --state all --json url,state,headRefName 2>/dev/null)" \
-     || ! open="$(SWARM_HEAD="${head}" json "' '.join(p['url'] for p in d if p.get('headRefName') == e['SWARM_HEAD'] and p['state'] == 'OPEN')" <<< "${prs}")"; then
-    BUSY_WHY="could not have its Finish PR read (gh could not list the PRs on ${head}), so whether a swarm.sh merge --board of it still runs in its pane is not known"; return 0
-  fi
-  [[ -n "${open}" ]] || return 1
-  BUSY_WHY="has its Finish PR ${open} open, and the swarm.sh merge --board that lands it may be running in its pane"
-  return 0
 }
 
-# unpushed_work <slug> — succeed, printing what would be lost, when clearing <slug>'s build
-# (clear_build) would delete work origin does not have: commits on story/<slug>, or on its worktree's
-# HEAD, that no branch on origin reaches, tracked files changed in the worktree, staged or not, or
-# new files in it not added to git, each file counted, leaving out what .gitignore covers. Origin's branches are read from origin itself (ls-remote), never the
-# clone's remote-tracking refs, which can name a branch origin no longer has. Any branch whose tip this
-# clone lacks (origin's main moved on since the last fetch, a merge GitHub made on story/<slug>, a
-# stacked child's or a step-up's branch pushed from another clone) may still reach those commits, so
-# when the count is not 0 every such branch is fetched, not story/<slug> alone, and it counts
-# again; a close with nothing unpushed in a clone that is current fetches nothing. When origin or the
-# worktree cannot be read, or that fetch fails, what is pushed is not known, and it succeeds too (fail
-# closed). It fails when nothing would be lost, or the story's repo is not found (clear_build then
-# clears nothing).
-unpushed_work() {
-  local slug="$1" src wt tips="" head heads refs n=0 dirty=0 new=0 st
-  src="$(repo_dir "$(fm_gone "${BOARD}/stories/$1.md" repo)")" || return 1
-  wt="$(worktree_for "${src}" "${slug}")"
-  ! head="$(git -C "${src}" rev-parse -q --verify "refs/heads/story/${slug}")" || tips="${head}"
-  if [[ -d "${wt}" ]]; then
-    if ! head="$(git -C "${wt}" rev-parse -q --verify HEAD)" \
-       || ! st="$(git -C "${wt}" status --porcelain --untracked-files=all)"; then
-      echo "its worktree could not be read by git"; return 0
-    fi
-    # status lists an untracked file as "?? <path>" and leaves out an ignored one (no --ignored).
-    tips+=" ${head}"; new="$(grep -c '^??' <<< "${st}" || true)"; dirty="$(grep -c '^[^?]' <<< "${st}" || true)"
-  fi
-  if [[ -n "${tips# }" ]]; then
-    heads="$(git -C "${src}" ls-remote --heads origin 2>/dev/null)" \
-      || { echo "origin's branches could not be read, so whether its commits are pushed is not known"; return 0; }
-    n="$(unpushed_count "${src}" "${tips}" "${heads}")" \
-      || { echo "git could not count its commits against origin's"; return 0; }
-    if [[ "${n}" != 0 ]]; then
-      refs="$(missing_heads "${src}" "${heads}")"
-      if [[ -n "${refs}" ]]; then
-        # shellcheck disable=SC2086 # one ref per word
-        git -C "${src}" fetch -q origin ${refs} 2>/dev/null \
-          || { echo "origin's branches this clone lacks could not be fetched, so whether its commits are pushed is not known"; return 0; }
-        n="$(unpushed_count "${src}" "${tips}" "${heads}")" \
-          || { echo "git could not count its commits against origin's"; return 0; }
-      fi
-    fi
-  fi
-  [[ "${n}" != 0 || "${dirty}" != 0 || "${new}" != 0 ]] || return 1
-  echo "${n} commit(s) origin does not have, ${dirty} tracked file(s) changed and not committed, ${new} new file(s) not added"
+# shut_agent <name> — close what was opened for <name>, archive its session log and remove its ZDOTDIR
+# (clean_env's), unless its pane could not be closed (close_end says what its caller reads). step_up and
+# the callers that close a review agent or a conductor end one this way. The binary's _shut-agent
+# (cmd/swarm/close_panes.go, internal/closepanes' Shut) does it, as swarm.sh close does.
+shut_agent() {
+  local rc=0
+  CLOSE_PANE_KEPT=""; CLOSE_REFUSED=""
+  binary_run _shut-agent "$1" || rc=$?
+  close_end "${rc}"
 }
 
-# unpushed_count <repo> <tips> <heads> — how many commits <tips> (SHAs) reach that none of <heads>
-# (ls-remote's lines) does, over the heads <repo> has: rev-list cannot name a commit it lacks.
-unpushed_count() {
-  local have
-  have="$(awk 'NF { print $1 }' <<< "$3" | git -C "$1" cat-file --batch-check | awk '$2 == "commit" { print "^" $1 }')"
-  # shellcheck disable=SC2086 # one SHA per word
-  printf '%s\n' $2 ${have} | git -C "$1" rev-list --count --stdin
-}
-
-# missing_heads <repo> <heads> — the refs of <heads> (ls-remote's lines) whose tip <repo> lacks, one
-# per line.
-missing_heads() {
-  awk 'NR == FNR { if ($2 == "missing") m[$1]; next } ($1 in m) { print $2 }' \
-    <(awk 'NF { print $1 }' <<< "$2" | git -C "$1" cat-file --batch-check) - <<< "$2"
-}
-
-# close_cut <name> — the name a close acts on (CLOSE_NAME), as given or the full name its cut stands
-# for, and the names a cut shares (CLOSE_SHARED, space-separated, empty unless two or more). herdr,
-# wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A name that long,
-# and not itself a name this project's records hold (cut_names), is a cut: with one recorded name
-# under it, it stands for that name, and stderr says so; with two or more, it stands for none, and
-# the close arm refuses it. A cut that starts with conduct- is mapped or refused so only when a tab
-# record has a pane line under one of its names (a builder whose slug starts with conduct-), and is
-# otherwise left to close_epic as given. The binary's _close-cut entry (cmd/swarm/close_cut.go)
-# decides. Never in a subshell, or its two answers are lost.
-CLOSE_NAME=""; CLOSE_SHARED=""
+# close_cut <name> — the name main logs a close under (CLOSE_NAME): as given, or the full name its cut
+# stands for. herdr, wait and status print a long name cut at AGENT_NAME_MAX characters (agent_name). A
+# name that long, and not itself a name this project's records hold (cut_names), is a cut: with one
+# recorded name under it, it stands for that name, and stderr says so; with two or more, it stands for
+# none, and the close that follows refuses it. A cut that starts with conduct- is mapped or refused so only
+# when a tab record has a pane line under one of its names (a builder whose slug starts with conduct-), and
+# is otherwise left to the close as given, which finds its epic. The binary's _close-cut entry
+# (cmd/swarm/close_cut.go) decides. Never in a subshell, or its answer is lost.
+CLOSE_NAME=""
 close_cut() {
   local out
-  CLOSE_NAME="$1"; CLOSE_SHARED=""
-  # Two lines, the name and the shared names; the dot keeps a newline the name ends with.
+  CLOSE_NAME="$1"
+  # Two lines, the name and the names a shared cut stands for; the dot keeps a newline the name ends with.
   out="$(binary_run _close-cut "$1" && echo .)" || die "close: the names recorded under $1 could not be read"
   out="${out%$'\n.'}"
-  # shellcheck disable=SC2034 # read by the close arm in bin/swarm.sh
-  CLOSE_SHARED="${out##*$'\n'}"
-  # shellcheck disable=SC2034 # read by the close arm and the event line in bin/swarm.sh
+  # shellcheck disable=SC2034 # read by the event line in bin/swarm.sh
   CLOSE_NAME="${out%$'\n'*}"
   return 0
 }
 
-# close_agent <name> [cause] — close what was opened for <name> (shut_agent).
-# A conductor (conduct-<name>, no story of that name) that conductor_busy finds busy is refused before
-# anything closes, the refusal naming why (BUSY_WHY).
-# A close that would end a failed build whose PR is still open closes the builder alone and puts the
-# story in review with that PR (keep_build); impossible, paused and cleared-on-error, which would hand
-# the story on, are refused instead. Only with CLOSE_DROP set (close --drop) does it go on to clear
-# the build, printing what it dropped (clear_build). A bare impossible close whose PRs failed_build
-# did not list is refused, since its clear_build would delete story/<name> on origin and so close
-# any PR still open there, and so is any impossible close while a PR merged or is merging.
-# An unknown cause is refused before anything closes, and so, with goal on, is a missing one while
-# <name>'s story is still ready (its builder is giving up), and so is impossible for a story that
-# cannot be handed on (impossible_refused). A close that ends a failed build (failed_build, decided
-# before anything closes, while the builder can still be found) then clears the attempt away
-# (clear_build), so the next build starts fresh. With no cause, met, stalled or bound it first raises
-# the story's attempts: by one, and when that build was escalate, the story becomes the lead's
-# (escalate_story), unless the story is under the lead's hold (under_lead_hold): then the close is a pause,
-# with no attempt, no idle-no-pr incident and no step-up, and needs no cause with goal on.
-# impossible, paused and cleared-on-error count nothing. impossible makes the story
-# the lead's (impossible_story) whether or not there was a build to clear; paused and cleared-on-error
-# hold it for the lead (held_story) when the close ends a build. A close that ends a build with no
-# open or merged PR on story/<name> logs an idle-no-pr incident (record_incident, its slug= <name>), the one place it is logged, unless
-# the builder did not stop of itself (stalled, paused or cleared-on-error) or handed it on (impossible);
-# with escalate_ladder set, that close then steps the build up (ladder_step no-pr) instead, if it can.
-# Before any of that clears a build, once the pane has closed, work origin does not have (unpushed_work)
-# keeps the worktree and branch: stderr names them and what is unpushed, and nothing is counted, held,
-# handed on or cleared.
+# close_agent <name> [cause] — swarm.sh close <name> [cause] for merged_build, with no --drop and no
+# --all. The binary's _close-agent (cmd/swarm/close.go, internal/closeagent's Close) does it, with the
+# step-up or the story's write it ends in; close_end says what a caller reads.
 close_agent() {
-  local cause="${2:-}" f="${BOARD}/stories/$1.md" prs counted=0 n why rc open="" heads="" lost src lead=""
-  # The message never repeats the word: main logs a die's first line.
-  [[ -z "${cause}" ]] || is_close_cause "${cause}" \
-    || die "close: the cause must be ${CLOSE_CAUSES} (swarm.sh close <name> [cause])"
-  if [[ "$1" == conduct-* && ! -f "${f}" ]] && conductor_busy "$1"; then
-    die "close: $1 ${BUSY_WHY}, so nothing was closed: close it again once it is idle and no Finish PR of its is open. A swarm.sh merge --board that lands its Finish PR closes $1 itself, once that merge has exited and $1 is idle, as this close was tried"
-  fi
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ -n "${cause}" || "${CFG_goal}" == off || ! -f "${f}" || "$(fm "${f}" status)" != ready ]] || under_lead_hold "$1" close \
-    || die "close: with goal on, $1's story is still ready, so say why its builder stopped: swarm.sh close $1 <cause>, the cause one of ${CLOSE_CAUSES}"
-  if [[ "${cause}" == impossible ]] && why="$(impossible_refused "$1")"; then
-    die "close: $1 cannot be closed impossible, because ${why}; nothing was closed"
-  fi
-  rc=0; prs="$(failed_build "$1")" || rc=$?
-  if [[ ${rc} == 0 ]]; then
-    counted=1
-    # The open PRs' URLs, then their heads, on two lines. A list that cannot be read keeps
-    # everything: nothing has closed yet.
-    [[ -n "${CLOSE_DROP}" ]] || open="$(json "' '.join(p['url'] for p in d if p['state'] == 'OPEN') + '\n' + ' '.join(p.get('headRefOid') or '-' for p in d if p['state'] == 'OPEN')" <<< "${prs}")" \
-      || die "close: $1's PR list could not be read, so nothing was closed or counted"
-    heads="${open#*$'\n'}"; open="${open%%$'\n'*}"
-  elif [[ "${cause}" == impossible && ${rc} == "${BUILD_MERGING}" ]]; then
-    die "close: a PR on story/$1 merged or is merging (auto-merge set), so $1 cannot be closed impossible: clearing its build would delete the branch under that PR; nothing was closed"
-  elif [[ "${cause}" == impossible && -z "${CLOSE_DROP}" ]]; then
-    # Clearing the build would delete story/$1 on origin, which closes any PR still open on it.
-    die "close: $1's PRs were not listed (no builder open, or gh could not list them), so a PR may be open: swarm.sh close $1 impossible --drop clears its build anyway; nothing was closed"
-  fi
-  if [[ -n "${open}" ]]; then
-    [[ ! "${cause}" =~ ^(impossible|paused|cleared-on-error)$ ]] \
-      || die "close: $1's PR ${open} is open, and a ${cause} close hands the story to the lead and clears its build, closing that PR: run swarm.sh close $1 ${cause} --drop for that, or close it with no cause (met, stalled or bound with goal on) to keep the PR in review; nothing was closed"
-    keep_build "$1" "${cause}" "${open}" "${heads}"
-    return 0
-  fi
-  # Under the lead's hold (under_lead_hold), a close that ends a build with no cause or a counted one pauses
-  # it: no idle-no-pr incident, no step-up and no attempt (below).
-  if [[ ${counted} == 1 && ! "${cause}" =~ ^(impossible|paused|cleared-on-error)$ ]] && under_lead_hold "$1" close; then lead=1; fi
-  if [[ ${counted} == 1 && -z "${lead}" ]]; then
-    if [[ ! "${cause}" =~ ^(stalled|paused|cleared-on-error|impossible)$ && "$(json "any(p['state'] != 'CLOSED' for p in d)" <<< "${prs}")" != True ]]; then
-      record_incident "$1" "idle-no-pr: closed (${cause:-no cause}) with no open or merged PR on story/$1" "$1"
-      # With the ladder on, the next model takes the build over instead: no attempt, nothing cleared.
-      # A step-up that failed partway closed the builder already: nothing more is done here.
-      # main logs no close then (stepped_up_since): the escalate line ends the stepped-up build.
-      rc=0; ladder_step "$1" no-pr || rc=$?
-      [[ ${rc} != 0 ]] || return 0
-      [[ ${rc} != "${STEP_UP_PARTWAY}" ]] || die "close: $1's step-up failed partway, after its builder was closed, so nothing more was closed or counted; wait --lead tells the lead, so leave $1 alone"
-      [[ ${rc} != "${STEP_UP_BUSY}" ]] || die "close: another step-up or a restart of $1 is running and may be starting its next builder, so nothing was closed or counted: wait on $1, then close it if it still needs closing"
-    fi
-  fi
-  shut_agent "$1"
-  # Its pane could not be closed (close_pane said why): the builder may still be working in its
-  # worktree, so nothing is counted, held, handed on or cleared.
-  if [[ -n "${CLOSE_PANE_KEPT}" ]]; then
-    [[ -n "${CLOSE_REFUSED}" ]] || echo "${NOT_CLOSED/<name>/$1}"   # a refusal said why (close_panes)
-    return 0
-  fi
-  # Each path below that clears the build (clear_build) first checks for work origin does not have,
-  # once the builder has stopped: with any, the worktree and branch stay and only the pane closed.
-  if [[ "${cause}" == impossible || ${counted} == 1 ]] && lost="$(unpushed_work "$1")"; then
-    src="$(repo_dir "$(fm_gone "${f}" repo)")"
-    # restart_build starts only a ready story's builder with no hold (held_by:), so only that one is told to.
-    why=""
-    [[ "$(fm "${f}" status)" != ready || -n "$(get_fm "${f}" held_by)" ]] || why=", and swarm.sh restart $1 starts its builder there again"
-    echo "swarm: $1: kept its worktree $(worktree_for "${src}" "$1") and branch story/$1 in ${src}: ${lost}. So this close closed its pane only, and nothing was counted, held, handed on or cleared. Push the work${why}, or remove the worktree and branch by hand once the work is not wanted" >&2
-    return 0
-  fi
-  if [[ -n "${lead}" ]]; then
-    back_to_ready "$1"
-    clear_build "$1" "the build of $1 stopped under the lead's hold (${LEAD_HOLD_WHY}), which is not an attempt" "${prs}"
-    echo "paused: $1 is held by the lead (${LEAD_HOLD_WHY}), so this close counted no attempt and started no step-up; swarm.sh hold --release $1 lets a conductor start it again"
-    return 0
-  fi
-  if [[ "${cause}" == impossible ]]; then
-    # With --drop, the build is cleared even when failed_build declined (a builder gone, gh down),
-    # so the story builds again after reset; only PRs failed_build listed are closed.
-    # Handed on first, for the same reason as a hold below.
-    impossible_story "$1" "${prs}" "${counted}"
-    clear_build "$1" "the build of $1 stopped (impossible), which is not an attempt" "${prs:-[]}"
-    return 0
-  fi
-  case "${cause}" in paused|cleared-on-error)
-    # Held, its build cleared so it builds again once the hold is lifted, when the close ends a build
-    # (counted). A story whose PR merged or is merging, or whose PRs gh could not list, is left as it was, and for a story
-    # an agent builds the close says so (not held:).
-    # The hold first: a block that cannot be written dies with the build still there, so the story is
-    # not left ready with its build cleared for the next conductor to start again.
-    if [[ ${counted} == 1 ]]; then
-      held_story "$1" "${cause}" "${prs:-[]}"
-      back_to_ready "$1"
-      clear_build "$1" "the build of $1 stopped (${cause}), which is not an attempt" "${prs:-[]}"
-    elif ! impossible_refused "$1" >/dev/null; then
-      echo "not held: $1 (${cause}) ended no build here (no builder open, a PR merged or merging, or gh could not list its PRs), so its story is as it was: list it for the lead and do not start it again"
-    fi
-    return 0 ;;
-  esac
-  if [[ ${counted} != 1 ]]; then
-    [[ -z "${CLOSE_DROP}" || ! -f "${f}" ]] \
-      || echo "not dropped: $1 has no build this close can drop (it is neither ready nor in review or held with a PR open, its builder is closed with no PR open, a PR merged or is merging, or gh could not list its PRs)"
-    return 0
-  fi
-  n="$(get_fm "${f}" attempts)"
-  # Checked before the arithmetic, which would evaluate it.
-  [[ "${n}" =~ ^(0|[1-9][0-9]*)?$ ]] \
-    || { echo "swarm: ${f}: attempts must be a non-negative whole number, not '${n}'; this failed build is not counted or cleared" >&2; return 0; }
-  n=$((${n:-0} + 1))
-  set_fm "${f}" attempts "${n}"
-  back_to_ready "$1"
-  clear_build "$1" "attempt ${n} at $1 failed" "${prs}"
-  escalate_story "$1" "${n}" "${prs}"
+  local rc=0
+  CLOSE_PANE_KEPT=""; CLOSE_REFUSED=""
+  binary_run _close-agent "$@" || rc=$?
+  close_end "${rc}"
 }
 
 # STEP_UP_TRIGGERS: why a build is handed up the ladder: round STEP_UP_FINDINGS of review findings, CI red
@@ -1024,7 +720,7 @@ step_up() {
   shut_agent "${slug}"
   if [[ -n "${CLOSE_PANE_KEPT}" ]]; then
     # Its pane could not be closed (close_pane said why), or close refused a live agent under its cut
-    # (close_panes said why): the old builder may still be working in the worktree, so no second one
+    # (it said why): the old builder may still be working in the worktree, so no second one
     # starts there. A refusal, not a failure partway: nothing changed.
     trap - EXIT
     rm -f "${b}.step-up" "${b}.findings.md"
@@ -1040,7 +736,7 @@ step_up() {
 
 # step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
 # of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# build_story never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as failed_build asks, no PR on story/<slug>
+# build_story never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as a close asks, no PR on story/<slug>
 # merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
 # repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. Run in the caller's shell, so a
 # die is the command's own.
@@ -1239,7 +935,7 @@ step_up_failed() {
   local rc=$? why=""
   [[ ${rc} != 0 ]] || return 0
   if [[ -z "${STEP_UP_CLOSED}" && -n "${CLOSE_PANE_KEPT:-}" ]]; then
-    # Stopped inside the close with the pane still open (close_panes died on it): a refusal, as when
+    # Stopped inside the close with the pane still open (shut_agent exited on it): a refusal, as when
     # step_up sees CLOSE_PANE_KEPT itself. The marker goes, and so does the PARTWAY status.
     rm -f "${PROJECT_DIR}/.swarm/briefs/$1.step-up" "${PROJECT_DIR}/.swarm/briefs/$1.findings.md"
     return 0
@@ -1718,19 +1414,6 @@ handover_from() {
   git -C "$1" merge-base HEAD ${refs:-"origin/$3"}
 }
 
-# impossible_refused <name> — print why `close <name> impossible` cannot hand <name>'s story on, and
-# succeed; fail, printing nothing, when it can: a story on the board, still ready, of a kind an agent
-# builds (agent_kind). Whether its build can be cleared does not matter.
-impossible_refused() {
-  local f="${BOARD}/stories/$1.md" st kind
-  [[ "$1" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || { echo "there is no story file ${f}"; return 0; }
-  st="$(fm "${f}" status)"
-  [[ "${st}" == ready ]] || { echo "its story is ${st:-without a status}, not ready"; return 0; }
-  kind="$(fm "${f}" kind)"
-  agent_kind "${kind}" || { echo "its story is kind: ${kind}, which no agent builds"; return 0; }
-  return 1
-}
-
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
@@ -1765,8 +1448,8 @@ escalate_story() {
 
 # impossible_story <slug> <prs> <listed> — after `close <slug> impossible`, the builder replied
 # IMPOSSIBLE: the story's **Done when** cannot be met, so, like a failed Fable build, it is the lead's
-# to decide: a lead_block with no **You:** step, naming the lead's choices, with <prs> (failed_build's
-# list). Unless <listed> is 1, failed_build listed no PRs, and the block says so. attempts: stays as it was.
+# to decide: a lead_block with no **You:** step, naming the lead's choices, with <prs> (gh's
+# list). Unless <listed> is 1, the close listed no PRs, and the block says so. attempts: stays as it was.
 impossible_story() {
   local when choice none=""
   when="$(reset_at "$1")"
@@ -1854,7 +1537,7 @@ top_rung_story() {
 
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
 # kind (NO_KIND_LINE when it has no kind: line), still ready, and a block in its escalated_file with <text>
-# and every PR in <prs> (failed_build's gh list), or [none] when <prs> has none (by default, that no
+# and every PR in <prs> (gh's list), or [none] when <prs> has none (by default, that no
 # PR was found). Prints how many PRs it named.
 lead_block() {
   local f="${BOARD}/stories/$1.md" e d tmp from urls k=0
@@ -1876,432 +1559,38 @@ lead_block() {
   echo "${k}"
 }
 
-# failed_build <name> — succeed when closing <name> ends a failed build, and print gh's list of the
-# PRs on story/<name>: <name> is a story on the board, still ready, of kind code, docs or chore,
-# whose builder this project has open in herdr under that name (not closed by hand, not already
-# retired), and none of its PRs merged or is open with auto-merge set (else it fails with
-# BUILD_MERGING). With CLOSE_DROP set, a story in review or a held child (blocked, held_by:), or one whose builder is closed, will do
-# while a PR on story/<name> is open, so a build a bare close kept (keep_build) can be dropped. With merge = agent a close
-# that comes before the board is pulled, or while the merge waits on auto-merge, finds the story still
-# ready, so only the PR tells. One gh call answers both; when it fails, nothing is counted or cleared,
-# and stderr says so.
-BUILD_MERGING=3
-failed_build() {
-  local slug="$1" f="${BOARD}/stories/$1.md" src url prs merging st need_open=""
-  [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || return 1
-  st="$(fm "${f}" status)"
-  # A held child (blocked, held_by:) is one a bare close kept, as review holds it.
-  [[ "${st}" == ready || ( -n "${CLOSE_DROP}" && ( "${st}" == review || ( "${st}" == blocked && -n "$(get_fm "${f}" held_by)" ) ) ) ]] || return 1
-  [[ "${st}" == ready ]] || need_open=1
-  case "$(fm "${f}" kind)" in ""|code|docs|chore) ;; *) return 1 ;; esac
-  if [[ -z "$(agent_field "$(agent_name "${slug}")" pane_id)" ]]; then
-    [[ -n "${CLOSE_DROP}" ]] || return 1
-    need_open=1
-  fi
-  src="$(repo_dir "$(fm "${f}" repo)")" \
-    || { echo "swarm: ${slug}: ${src}, so this close counts no failed build and clears nothing" >&2; return 1; }
-  if ! url="$(git -C "${src}" remote get-url origin)" \
-     || ! prs="$(gh pr list -R "${url}" --head "story/${slug}" --state all --json number,state,url,autoMergeRequest,headRefOid)" \
-     || ! merging="$(json "any(p['state'] == 'MERGED' or (p['state'] == 'OPEN' and p.get('autoMergeRequest')) for p in d)" <<< "${prs}")"; then
-    echo "swarm: ${slug}: could not list the PRs on story/${slug}, so this close counts no failed build and clears nothing" >&2
-    return 1
-  fi
-  [[ "${merging}" == False ]] || return "${BUILD_MERGING}"
-  [[ -z "${need_open}" || "$(json "any(p['state'] == 'OPEN' for p in d)" <<< "${prs}")" == True ]] || return 1
-  printf '%s\n' "${prs}"
-}
+# clear_build <slug> <why> <prs> — clear a build away (one reconcile found merged or closed), so the next
+# one starts fresh: its worktree, story/<slug> here and on origin, each of <prs> (gh's list) still open,
+# closed unmerged with a comment saying <why>, and a held child's hold. A step that fails is said on
+# stderr, and the rest still run. The binary's _clear-build (cmd/swarm/close_build.go,
+# internal/clearbuild) does it.
+clear_build() { binary_run _clear-build "$1" "$2" "$3"; }
 
-# clear_build <slug> <why> <prs> — clear a build away (a failed one, or one reconcile found merged or
-# closed), so the next one starts fresh: in
-# the story's repo, its worktree and story/<slug>; each of <prs> (failed_build's gh list) still open,
-# closed unmerged with a comment saying <why> (the attempt, or the cause); then story/<slug> on origin. With
-# CLOSE_DROP set (close --drop), each step that succeeds is printed as dropped:, with the head SHA of
-# each branch (read before it goes) and each PR. A step that fails
-# is said on stderr, and the rest still run. A held child (held_by:) loses the hold and its prs: line,
-# so it no longer counts as open in touches_rows. A story a pulled commit took off the board is
-# cleared in the repo its deleted copy names (fm_gone), and has no hold left to lose.
-clear_build() {
-  local slug="$1" b="story/$1" src wt url head sha
-  src="$(repo_dir "$(fm_gone "${BOARD}/stories/$1.md" repo)")" || { echo "swarm: ${slug}: ${src}; nothing cleared" >&2; return 0; }
-  wt="$(worktree_for "${src}" "${slug}")"
-  if [[ -e "${wt}" ]]; then
-    git -C "${src}" worktree remove --force "${wt}" || echo "swarm: ${slug}: could not remove ${wt}" >&2
-    [[ -z "${CLOSE_DROP}" || -e "${wt}" ]] || echo "dropped: the worktree ${wt}"
-  fi
-  # A worktree whose directory went by hand is still registered, and would keep the branch.
-  git -C "${src}" worktree prune || echo "swarm: ${slug}: could not prune ${src}'s worktrees" >&2
-  if sha="$(git -C "${src}" rev-parse -q --verify "refs/heads/${b}")"; then
-    if git -C "${src}" branch -q -D "${b}"; then
-      [[ -z "${CLOSE_DROP}" ]] || echo "dropped: ${b} in ${src}, head ${sha}"
-    else
-      echo "swarm: ${slug}: could not delete ${b} in ${src}" >&2
-    fi
-  fi
-  while read -r url head; do
-    [[ -n "${url}" ]] || continue
-    gh pr close "${url}" --comment "swarm.sh close: $2, so this PR is closed unmerged and the next build starts fresh." >/dev/null \
-      || { echo "swarm: ${slug}: gh could not close ${url}" >&2; continue; }
-    [[ -z "${CLOSE_DROP}" ]] || echo "dropped: ${url}, closed unmerged, head ${head:-unknown} (git push origin ${head:-<sha>}:refs/heads/${b} and reopen it to restore)"
-  done < <(json "'\n'.join(p['url'] + ' ' + p.get('headRefOid', '') for p in d if p['state'] == 'OPEN')" <<< "${3:-[]}")
-  if sha="$(git -C "${src}" ls-remote --exit-code origin "refs/heads/${b}" 2>/dev/null)"; then
-    if git -C "${src}" push -q origin --delete "${b}"; then
-      [[ -z "${CLOSE_DROP}" ]] || echo "dropped: ${b} on origin, head ${sha%%[[:space:]]*}"
-    else
-      echo "swarm: ${slug}: could not delete ${b} on origin" >&2
-    fi
-  fi
-  [[ -f "${BOARD}/stories/$1.md" ]] || return 0
-  # A held child's hold goes with its build, and so does the prs: line the hold kept; so does a kept: line.
-  if [[ -n "$(get_fm "${BOARD}/stories/$1.md" held_by)" ]]; then
-    state_set "${BOARD}/stories/$1.md" held_by "" prs ""
-  fi
-  [[ -z "$(get_fm "${BOARD}/stories/$1.md" kept)" ]] || state_set "${BOARD}/stories/$1.md" kept ""
-}
-
-# close_panes <name> — close <name>'s pane, or its tab when that was the tab's last pane. Only what
-# .swarm/state records under exactly <name> is taken: its pane line, its tab records, and for a
-# conductor its epic's (close_epic). A conductor's name closes its epic's tabs, with any story panes
-# left in them, except a tab close_tabs keeps for a live agent; the conductor's own pane (own_pane)
-# then closes alone. A conductor whose pane cannot be found while herdr gives no agent list, or could
-# not be closed, is said, and fails; a builder whose pane could not be closed is said, and
-# CLOSE_PANE_KEPT is set (close_pane). herdr's names stop at AGENT_NAME_MAX characters, so with
-# nothing recorded under a name that long, a live agent herdr lists under its cut (cut_live) may be
-# another's: nothing closes, CLOSE_REFUSED says why and CLOSE_PANE_KEPT is set, so nothing is counted,
-# cleared or kept. With nothing recorded and nothing live under the cut, nothing closes, as for a
-# pane closed by hand.
-CLOSE_PANE_KEPT=""; CLOSE_REFUSED=""; CLOSE_KEEP_READ=""
-close_panes() {
-  local state pane own e="" live
-  # Read afresh for each close, unless conductor_busy just read them for this one.
-  [[ -n "${CLOSE_KEEP_READ}" ]] || CLOSE_READ=""
-  CLOSE_KEEP_READ=""; CLOSE_PANE_KEPT=""; CLOSE_REFUSED=""
-  for state in "${STATE_DIR}"/*; do
-    [[ -f "${state}" ]] || continue
-    pane="$(awk -v n="$1" 'NF > 1 && $2 == n { print $1; exit }' "${state}")"
-    [[ -z "${pane}" ]] || { close_pane "${pane}" "$1" "${state}"; return; }
-  done
-  close_lists
-  [[ "$(agent_name "$1")" != conduct-* ]] || e="$(close_epic "$1")"
-  if [[ ${#1} -ge ${AGENT_NAME_MAX} ]] && ! has_records "$1" && { [[ -z "${e}" ]] || ! has_records "${e}"; }; then
-    live="$(cut_live "$1")"
-    if [[ -n "${live}" ]]; then
-      CLOSE_REFUSED="close: nothing in .swarm/state is recorded as $1, and herdr lists $(agent_name "$1"), its first ${AGENT_NAME_MAX} characters, on pane ${live}, which may be another agent's that shares the cut, so nothing was closed, counted, cleared or kept: close by the full recorded name, or, if that pane is $1's, close it by hand (herdr pane close <pane>) and close $1 again"
-      echo "swarm: ${CLOSE_REFUSED}" >&2; CLOSE_PANE_KEPT=1; return 0
-    fi
-  fi
-  own="$(own_pane "$1" "${e}")"
-  [[ -z "${e}" ]] || close_tabs "${e}" "${own}"
-  close_tabs "$1" "${own}"
-  [[ -z "${own}" ]] || close_pane "${own}" "$1" "" alone || true
-  [[ -z "${CLOSE_PANE_KEPT}" ]] || die "close: $1's pane ${own} could not be closed, so it is still open"
-  [[ -n "${own}" || -n "${CLOSE_AGENTS_OK}" || "$(agent_name "$1")" != conduct-* ]] \
-    || die "close: herdr gave no agent list and no tab record names $1's pane, so it could not be found and is still open"
-}
-
-# has_records <label> — a tab record of <label>, or of its numbered overflow, is in .swarm/state.
-has_records() {
-  local s
-  for s in "${STATE_DIR}/$1" "${STATE_DIR}/$1"-*; do
-    [[ -f "${s}" ]] && label_record "${s}" "$1" && return 0
-  done
-  return 1
-}
-
-# close_epic <conductor> — the label of its epic's tabs, or nothing. It is the name without conduct-
-# when a brief of that name exists (.swarm/briefs/<name>.md, whoever's: start_conductor's, or a
-# builder's whose slug it is, as on main), when the name is not AGENT_NAME_MAX long, so not cut, or
-# when the records hold no name under it. A cut that is the backlog conductor's (conductor_name
-# backlog: AGENT_NAME_MAX long for a project directory name of 9 or more characters, its brief under
-# conduct-backlog, so no record is under the name) is backlog's, as conduct_epic maps it. Else, when
-# the records hold one name under the cut (cut_record), it is that one's epic if it is a conductor's:
-# conduct-<epic> with its brief, and no story of that name, since a story's slug may start with
-# conduct- too. Two names under the cut, or one that is no conductor's, give nothing: the cut is not
-# this conductor's alone, and the name without conduct- may be a third epic's label. With two it says
-# so on stderr, since the close goes on and closes no epic's tabs, and stdout is the label.
-close_epic() {
-  local full rc=0
-  if [[ -f "${PROJECT_DIR}/.swarm/briefs/$1.md" || ${#1} -ne ${AGENT_NAME_MAX} ]]; then echo "${1#conduct-}"; return 0; fi
-  [[ "$1" != "$(conductor_name backlog)" ]] || { echo backlog; return 0; }
-  full="$(cut_record "$1")" || rc=$?
-  if [[ ${rc} -eq 1 ]]; then echo "${1#conduct-}"
-  elif [[ ${rc} -eq 0 && "${full}" == conduct-* && -f "${PROJECT_DIR}/.swarm/briefs/${full}.md" && ! -f "${BOARD}/stories/${full}.md" ]]; then
-    echo "${full#conduct-}"
-  elif [[ ${rc} -eq 2 ]]; then
-    echo "swarm: close: $1 is the cut of more than one recorded name, so no epic's tabs were closed: close by the conductor's full name (conduct-<epic>)" >&2
-  fi
-}
-
-# cut_live <name> — the panes this project recorded where herdr lists an agent under <name>'s agent
-# name (CLOSE_AGENTS), comma-separated.
-cut_live() {
-  local p ours out=""
-  ours="$(own_panes)"
-  while read -r p; do
-    # A here-string, not a pipe: grep -q stops at its match, and under pipefail own_panes' SIGPIPE would fail it.
-    if [[ -n "${p}" ]] && grep -qxF -- "${p}" <<< "${ours}"; then out+="${out:+, }${p}"; fi
-  done < <(awk -v n="$(agent_name "$1")" '$3 == n { print $1 }' <<< "${CLOSE_AGENTS}")
-  printf '%s' "${out}"
-}
-
-# own_pane <name> [epic] — the pane this project's agent <name> holds. A conductor's (with its epic)
-# is its tab records' line named conductor (<epic>'s and their numbered overflow's, or its own
-# label's for the backlog), confirmed by herdr's pane list when herdr gave one, so a line a gone pane
-# left is passed over. Else, for a name shorter than AGENT_NAME_MAX, it is herdr's (CLOSE_AGENTS)
-# under that name, on a pane a tab record has: herdr holds a longer name only cut, which never says
-# whose it is.
-own_pane() {
-  local p n s
-  if [[ -n "${2:-}" ]]; then
-    for s in "${STATE_DIR}/$2" "${STATE_DIR}/$2"-* "${STATE_DIR}/$1"; do
-      [[ -f "${s}" ]] || continue
-      label_record "${s}" "$2" || [[ "${s##*/}" == "$1" ]] || continue
-      while read -r p n; do
-        [[ "${n}" == conductor ]] || continue
-        [[ -z "${CLOSE_PANES}" ]] || awk -v p="${p}" '$1 == p { f = 1 } END { exit !f }' <<< "${CLOSE_PANES}" || continue
-        echo "${p}"; return 0
-      done < "${s}"
-    done
-  fi
-  [[ ${#1} -lt ${AGENT_NAME_MAX} ]] || return 0
-  p="$(awk -v n="$(agent_name "$1")" '$3 == n { print $1; exit }' <<< "${CLOSE_AGENTS}")"
-  # A here-string, not a pipe: grep -q stops at its match, and under pipefail own_panes' SIGPIPE would fail it.
-  if [[ -n "${p}" ]] && grep -qxF -- "${p}" <<< "$(own_panes)"; then echo "${p}"; fi
-}
+# has_records <label> — a tab record of <label>, or of its numbered overflow, is in .swarm/state. The
+# binary's _has-records (internal/panes' HasRecords) reads it.
+has_records() { binary_run _has-records "$1"; }
 
 # close_pane <pane> <name> [tab-record] [alone] — close <pane> and drop it from its tab record (found
-# when not given), or close that record's own tab (close_tab, never close_tabs' label sweep, which
-# takes sibling and overflow tabs) when it is the record's last pane, unless alone is given; when that
-# tab is kept for a live agent herdr has in it besides, or herdr has no tab of that label, <pane>
-# closes alone. Fails when no tab record has it. The binary's _pane-gone closes the pane: a pane herdr
-# answers pane_not_found for is gone, and counts as closed, so its record goes and that is said. When
-# herdr could not list that tab or close the pane, the pane and its record are kept, that is said,
-# CLOSE_PANE_KEPT is set for the caller to act on, and it succeeds: under errexit a failure here would
-# stop reconcile's loop over merged stories. A pane it closes by itself, or finds gone, gets its
-# pane-closed line in events.tsv (pane_closed), with the name its tab record held; one it closes with
-# its tab gets it from close_tab.
+# when not given), or close that record's own tab when it is the record's last pane, unless alone is
+# given. Returns 1 when no tab record has it. A pane or tab that could not be closed, or an exit that
+# does not say it closed, sets CLOSE_PANE_KEPT for the caller to act on and returns 0, since under
+# errexit a failure here would stop the caller. The binary's _close-pane (cmd/swarm/close_panes.go,
+# internal/closepanes' ClosePane) does it, and logs the pane's pane-closed line.
 close_pane() {
-  local state="${3:-}" id rec shut
-  if [[ -z "${state}" ]]; then
-    for state in "${STATE_DIR}"/*; do
-      [[ -f "${state}" ]] && record_has "${state}" "$1" && break
-      state=""
-    done
-  fi
-  [[ -n "${state}" ]] || return 1
-  if [[ -z "${4:-}" && $(wc -l < "${state}") -le 1 ]]; then
-    if ! id="$(tab_ids "${state}")"; then
-      echo "kept pane $2 ($1) in tab ${state##*/}: herdr could not list its workspace's tabs, so neither was checked nor closed"
-      CLOSE_PANE_KEPT=1; return 0
-    fi
-    # With no herdr tab of that label there is none to close: the pane closes by itself below.
-    [[ -z "${id}" ]] || close_tab "${state}" "${id}" "$1"
-  fi
-  [[ -f "${state}" ]] || return 0
-  rec="$(awk -v p="$1" 'NF == 2 && $1 == p { print $2; exit }' "${state}")"
-  # The binary closes the pane through herdr and prints closed, gone (herdr has no such pane) or open.
-  # Checked, not left to errexit: a caller's `|| true` turns that off here.
-  if ! shut="$(binary_run _pane-gone "$1")"; then
-    echo "swarm: could not close pane $2 ($1): it is still open, and its tab record keeps it" >&2
-    CLOSE_PANE_KEPT=1; return 0
-  fi
-  record_drop "${state}" "$1"
-  pane_closed "$1" "$2" "${rec}"
-  if [[ "${shut}" == gone ]]; then echo "closed pane $2: herdr had no pane $1 any more, so only its record went"
-  else echo "closed pane $2"
-  fi
+  local rc=0
+  binary_run _close-pane "$@" || rc=$?
+  case "${rc}" in 0) ;; 1) return 1 ;; *) CLOSE_PANE_KEPT=1 ;; esac
 }
 
 # pane_closed <pane> <name> [recorded] [slug] — events.tsv's pane-closed line for a pane this script
-# closed: its target <name> (- for none), its tail pane=<pane> and agent_fields' slug= and role=. Those
-# are read from [recorded], the name the pane's tab record held, which is whole: a retired one
-# (<name>-done) reads the name it held before, on RETIRED_LOG's exact pane and name, so a review
-# agent's name of AGENT_NAME_MAX or more keeps its slug. With no record, or a retired one
-# RETIRED_LOG lacks, from <name>, as agent_fields reads it; so too with a recorded `conductor`, the
-# word start_conductor records in place of the name. [slug], when the caller has it, is the slug.
-pane_closed() {
-  local who="${3:-}" whole="" old kv=()
-  [[ "${who}" != - && "${who}" != conductor ]] || who=""
-  if [[ "${who}" =~ -done[0-9]*$ ]]; then
-    old="$(awk -F'\t' -v p="$1" -v n="${who}" '$1 == p && $2 == n { o = $3 } END { print o }' "${RETIRED_LOG}" 2>/dev/null)" || old=""
-    if [[ -n "${old}" ]]; then who="${old}"; whole=1; fi
-  elif [[ -n "${who}" ]]; then whole=1
-  fi
-  [[ -n "${who}" ]] || who="$2"
-  read -r -a kv <<< "$(agent_fields "${who}" "${4:-}" "${whole}")"
-  record_event pane-closed "${2:--}" ok "pane=$1" "${kv[@]+"${kv[@]}"}"
-}
-
-# tab_conductor <tab-label> — the conductor's name for a tab record's `conductor` line (start_conductor
-# records that word, not its name). The backlog conductor's tab is labelled with its name
-# (conductor_name backlog), so that label, or its numbered overflow, is the name. Otherwise
-# conductor_name of the record's label, or, for a numbered overflow (<label>-<n>) no epic is named
-# for, of <label>.
-tab_conductor() {
-  local l="$1" b
-  b="$(conductor_name backlog)"
-  if [[ "${l}" == "${b}" || ( "${l}" =~ -[0-9]+$ && "${l%-*}" == "${b}" ) ]]; then echo "${b}"; return 0; fi
-  [[ ! "${l}" =~ -[0-9]+$ || -f "${BOARD}/epics/${l}.md" ]] || l="${l%-*}"
-  conductor_name "${l}"
-}
+# closed itself. The binary's _pane-closed (cmd/swarm/close_records.go, internal/closepanes' PaneClosed)
+# writes it, as it does for each pane a close closes.
+pane_closed() { binary_run _pane-closed "$@"; }
 
 # label_record <tab-record> <label> — succeed when the record is <label>'s own or its numbered
-# overflow's (<label>-2 ...), never a longer label's: epic ce-foo's, or a story backlog-x's, is not
-# ce's or the backlog's.
-label_record() {
-  local r="${1#"${STATE_DIR}/$2"}"
-  [[ "${1}" == "${STATE_DIR}/$2"* && ( -z "${r}" || "${r}" =~ ^-[0-9]+$ ) ]]   # loose-match: ok r, the rest after the prefix, is checked to be empty or -<n>
-}
-
-# record_has <tab-record> <pane> — succeed when the record has a line for <pane>.
-record_has() { awk -v p="$2" 'NF <= 2 && $1 == p { f = 1 } END { exit !f }' "$1"; }
-
-# record_drop <tab-record> <pane> — drop <pane>'s line from the record, and the record once it is empty.
-record_drop() {
-  awk -v p="$2" '!(NF <= 2 && $1 == p)' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
-  [[ -s "$1" ]] || rm -f "$1"
-}
-
-# record_kept <tab-record> <pane> <name> <agent> — put a pane close_tabs kept in <tab-record>, its line
-# moved from any other tab record, so the kept tab stays recorded; succeed when the record has it then.
-# Only this project's: a pane in no record whose <agent> has no agents.tsv line here (a user's own
-# session, another project's agent, one with no name) is kept open but never recorded, and fails.
-record_kept() {
-  local s ours=""
-  record_has "$1" "$2" 2>/dev/null && return 0
-  for s in "${STATE_DIR}"/*; do
-    [[ -f "${s}" && "${s}" != "$1" && "${s}" != *.tmp ]] || continue
-    record_has "${s}" "$2" || continue
-    ours=1; record_drop "${s}" "$2"
-  done
-  if [[ -z "${ours}" ]]; then
-    [[ -n "$4" && -f "${AGENTS_LOG}" ]] || return 1
-    awk -F'\t' -v n="$4" '$3 == n { f = 1 } END { exit !f }' "${AGENTS_LOG}" || return 1
-  fi
-  echo "$2 $3" >> "$1"
-}
-
-# close_lists — what close's guard reads once per close (close_panes clears CLOSE_READ): herdr's
-# panes as "<pane> <tab>" lines (CLOSE_PANES, empty when herdr gave none) and agents as "<pane>
-# <status> <name>" lines, "-" for an agent with no name (CLOSE_AGENTS; CLOSE_AGENTS_OK is empty when
-# herdr gave no agent list), Claude Code's list (CLOSE_CLAUDE, claude_agents' JSON or empty when it
-# failed), the tab records' lines (CLOSE_RECORDS) and the names agents started under (CLOSE_STARTED,
-# agents.tsv's). The open PRs (close_heads) and the records' full names (close_stories) are read
-# when first asked for. herdr's status is the word for an agent no session answers for, as in
-# read_state.
-CLOSE_READ=""
-close_lists() {
-  [[ -z "${CLOSE_READ}" ]] || return 0
-  CLOSE_READ=1
-  CLOSE_PANES="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s %s' % (p['pane_id'], p.get('tab_id') or '-') for p in d['result']['panes'])" 2>/dev/null)" || CLOSE_PANES=""
-  CLOSE_AGENTS_OK=1
-  CLOSE_AGENTS="$(herdr agent list 2>/dev/null </dev/null | json "'\n'.join('%s %s %s' % (a['pane_id'], a.get('agent_status') or 'unknown', a.get('name') or '-') for a in d['result']['agents'])" 2>/dev/null)" \
-    || { CLOSE_AGENTS=""; CLOSE_AGENTS_OK=""; }
-  CLOSE_CLAUDE="$(claude_agents </dev/null)" || CLOSE_CLAUDE=""
-  CLOSE_RECORDS="$(cat "${STATE_DIR}"/* 2>/dev/null || true)"
-  CLOSE_STARTED="$(awk -F'\t' 'NF == 7 { print $3 }' "${AGENTS_LOG}" 2>/dev/null || true)"
-  CLOSE_HEADS=""; CLOSE_HEAD_SRCS=""; CLOSE_STORIES=""; CLOSE_STORIES_READ=""
-}
-
-# close_heads <repo-dir> — read the heads of the open PRs on the repo's origin into CLOSE_HEADS
-# ("<repo-dir>\t<head>" lines), once per repo per close; fails (1) with no origin, which has no PR,
-# and (2) when gh cannot tell.
-close_heads() {
-  local rc url heads
-  rc="$(awk -F'\t' -v s="$1" '$1 == s { print $2; exit }' <<< "${CLOSE_HEAD_SRCS}")"
-  if [[ -z "${rc}" ]]; then
-    rc=0
-    if ! url="$(git -C "$1" remote get-url origin 2>/dev/null)"; then rc=1
-    # ponytail: 1000 open PRs per repo; page through gh api if a repo ever holds more.
-    elif ! heads="$(gh pr list -R "${url}" --state open --limit 1000 --json headRefName --jq '.[].headRefName' </dev/null 2>/dev/null)"; then rc=2
-    else CLOSE_HEADS+="$(awk -v s="$1" 'NF { print s "\t" $0 }' <<< "${heads}")"$'\n'; fi
-    CLOSE_HEAD_SRCS+="$1"$'\t'"${rc}"$'\n'
-  fi
-  return "${rc}"
-}
-
-# close_stories — the full names the records hold (cut_names: the stories', the briefs' and the tab
-# records' pane names) into CLOSE_STORIES, once per close, for cut_record to match each herdr name
-# against: a long name's agent is known to herdr by its first AGENT_NAME_MAX characters (agent_name).
-close_stories() {
-  [[ -z "${CLOSE_STORIES_READ}" ]] || return 0
-  CLOSE_STORIES_READ=1
-  CLOSE_STORIES="$(cut_names)"
-}
-
-# live_agents <tab-ids> <tab-record> [pane] — set LIVE to each agent in a pane of those tabs, <pane>'s
-# aside, that a tab close must not take, as "<pane>\t<name>\t<why>\t<herdr's name or ->" lines: the
-# pane running this command (HERDR_PANE_ID), whatever is in it, since a review agent idles there while
-# its own swarm.sh tell or merge runs in the background and steps the build up or reconciles; working
-# or waiting (session_state, else herdr's status), its state unknown (herdr gave no agent list too)
-# or any other not known to be idle or finished, its story's PR open on story/<name>
-# (close_heads) or gh could not say, or, for a name agent_name may have cut, no story found: the
-# records hold no name under it, or two (cut_record), or one that is no story's. The panes are
-# herdr's (close_lists), since a pane moved in by hand closes with the tab and one moved out does
-# not; the record's stand in when herdr lists none in those tabs. <name> is the record's
-# (record_name), else that story's, else herdr's, else the pane. A recorded pane with no agent yet
-# is kept (starting); an unrecorded one, or a story whose repo has no origin, has nothing to keep.
-# It runs in close_tabs' own shell, so what close_heads and close_stories read lasts the close.
-live_agents() {
-  local panes pane st who name s f src rc
-  LIVE=""
-  # The ids space-separated (two tabs can share a label; close_tabs joins them), matched as " <id> ".
-  panes="$(awk -v t=" $1 " 'index(t, " " $2 " ") { print $1 }' <<< "${CLOSE_PANES}")"
-  [[ -n "${panes}" || ! -f "$2" ]] || panes="$(awk '{ print $1 }' "$2")"
-  while read -r pane; do
-    [[ -n "${pane}" && "${pane}" != "${3:-}" ]] || continue
-    name="$(record_name "${pane}" "${CLOSE_RECORDS}")"
-    if [[ "${pane}" == "${HERDR_PANE_ID:-}" ]]; then
-      who="$(awk -v p="${pane}" '$1 == p && $3 != "-" { print $3; exit }' <<< "${CLOSE_AGENTS}")"
-      live_line "${pane}" "${name:-${who:-${pane}}}" "the pane running this command" "${who:--}"; continue
-    fi
-    if [[ -z "${CLOSE_AGENTS_OK}" ]]; then live_line "${pane}" "${name:-${pane}}" "herdr gave no agent list, so its state is unknown" -; continue; fi
-    read -r _ st who <<< "$(awk -v p="${pane}" '$1 == p { print; exit }' <<< "${CLOSE_AGENTS}")"
-    if [[ -z "${st}" ]]; then
-      # No agent in it: one a tab record has may be one still starting (next_pane records the pane
-      # before start_agent's agent start), so it is kept; any other holds nothing to lose.
-      ! awk -v p="${pane}" '$1 == p { f = 1 } END { exit !f }' <<< "${CLOSE_RECORDS}" \
-        || live_line "${pane}" "${name:-${pane}}" "starting: no agent in it yet" -
-      continue
-    fi
-    [[ "${who}" != - ]] || who=""
-    if [[ -z "${name}" && ${#who} -eq ${AGENT_NAME_MAX} ]]; then
-      close_stories
-      # Only a story's: any other name (a review agent's brief) says nothing of what its agent holds.
-      name="$(cut_record "${who}" "${CLOSE_STORIES}")" && [[ -f "${BOARD}/stories/${name}.md" ]] \
-        || { live_line "${pane}" "${who}" "its story could not be found" "${who}"; continue; }
-    fi
-    name="${name:-${who:-${pane}}}"
-    s=herdr; [[ -z "${who}" ]] || s="$(session_state "${who}" "${CLOSE_CLAUDE}" </dev/null)"
-    # No session to ask, or Claude Code lists none live under the recorded id (gone: exited, or a new
-    # session): herdr's status answers, so an agent herdr has working is kept.
-    [[ "${s}" != herdr && "${s}" != gone ]] || s="herdr:${st}"
-    case "${s}" in
-      busy|herdr:working) live_line "${pane}" "${name}" working "${who:--}"; continue ;;
-      waiting*|herdr:blocked) live_line "${pane}" "${name}" waiting "${who:--}"; continue ;;
-      # Finished, as tell and free_agent_name read it.
-      idle|herdr:idle|herdr:done) ;;
-      *)
-        # A retired builder is finished too: retire_agent renames it <slug>-done, a name no agent
-        # started under, so agents.tsv has no line for it (a live builder whose slug ends in -done
-        # was started under it). Any other state (herdr's starting or error, or one that could not
-        # be read) is not known to be idle: kept.
-        if [[ "${who}" =~ -done[0-9]*$ ]] && ! grep -qxF -- "${who}" <<< "${CLOSE_STARTED}"; then :
-        elif [[ "${s}" == unknown || "${s}" == herdr:unknown ]]; then live_line "${pane}" "${name}" "its state could not be read" "${who:--}"; continue
-        else live_line "${pane}" "${name}" "state ${s#herdr:}" "${who:--}"; continue; fi ;;
-    esac
-    f="${BOARD}/stories/${name}.md"
-    [[ "${name}" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || continue
-    src="$(repo_dir "$(fm "${f}" repo)")" || { echo "swarm: ${name}: ${src}, so no PR of its was looked for" >&2; continue; }
-    rc=0; close_heads "${src}" || rc=$?
-    case ${rc} in
-      0) ! grep -qxF -- "${src}"$'\t'"story/${name}" <<< "${CLOSE_HEADS}" || live_line "${pane}" "${name}" "PR open" "${who:--}" ;;
-      2) live_line "${pane}" "${name}" "gh could not list its PRs" "${who:--}" ;;
-    esac
-  done <<< "${panes}"
-}
-
-# live_line <pane> <name> <why> <agent> — one line of LIVE.
-live_line() { LIVE+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\n'; }
+# overflow's (<label>-2 ...), never a longer label's. The binary's _label-record (internal/panes'
+# LabelRecord) reads it.
+label_record() { binary_run _label-record "$1" "$2"; }
 
 # CLOSE_IDLE_SECONDS: how long close_when_idle's waiter waits for a retired review agent's turn to end
 # (a conductor's, and the lead's collect of it) once the command that started the wait has exited,
@@ -2345,80 +1634,6 @@ close_when_idle() {
 # project found from a subdirectory is that subdirectory, and a refused run must write nothing there.
 # The rule is the binary's (internal/initproject's Repo.Check, through cmd/swarm/init.go).
 init_check() { binary_run _init-check; }
-
-# close_tabs <label> [pane] — close every tab this script opened under <label> and its numbered
-# overflow (label_record; close_tab each), <pane>'s agent aside from the check. Every tab, with its herdr ids (tab_ids), is
-# listed before any is kept or closed: keeping one can move a later one's last line out of its
-# record, which then goes, and that tab is visited all the same. A tab whose ids herdr could not list
-# is kept and said (kept_unlisted), and the rest go on.
-CLOSE_ALL=""
-close_tabs() {
-  local state id tabs=""
-  for state in "${STATE_DIR}/$1" "${STATE_DIR}/$1"-*; do
-    [[ -f "${state}" ]] || continue
-    label_record "${state}" "$1" || continue
-    if id="$(tab_ids "${state}")"; then tabs+="${state}"$'\t'"${id}"$'\n'; else kept_unlisted "${state}"; fi
-  done
-  while IFS=$'\t' read -r -u 3 state id; do
-    [[ -z "${state}" ]] || close_tab "${state}" "${id}" "${2:-}"
-  done 3<<< "${tabs}"
-}
-
-# tab_ids <tab-record> — the ids of the herdr tabs labelled as the record is, space-separated (two
-# tabs can carry one label: a run that reopened it); fails when herdr cannot list them. A tab may be
-# in another workspace (a conductor's is its HLD's): the record's first pane id,
-# "<workspace>:<pane>", says which.
-tab_ids() {
-  local ws
-  ws="$(head -1 "$1")"; ws="${ws%%:*}"; ws="${ws:-${HERDR_WORKSPACE_ID}}"
-  herdr tab list --workspace "${ws}" </dev/null 2>/dev/null | python3 -c "
-import json,sys
-print(' '.join(t['tab_id'] for t in json.load(sys.stdin)['result']['tabs'] if t.get('label') == sys.argv[1]))" "${1##*/}"
-}
-
-# kept_unlisted <tab-record> — say a tab whose ids herdr could not list is kept, unchecked.
-kept_unlisted() { echo "kept tab ${1##*/}: herdr could not list its workspace's tabs, so it was neither checked nor closed"; }
-
-# close_tab <tab-record> <tab-ids> [pane] — close the record's herdr tabs (<tab-ids>) and the record,
-# archiving the session of each agent in it first. herdr's tab close asks nothing, so a tab that
-# holds a live agent besides <pane>'s (live_agents) is kept, unless CLOSE_ALL is set (close --all):
-# each such agent is printed as kept and, when it is this project's, joins the tab's record
-# (record_kept), so a later close --all, and tidy, still find the tab once the panes recorded there
-# close; one that is not is said to stay unrecorded. With no tab of that label, nothing is closed and
-# the record goes. A tab herdr could not close keeps its record, and that is said. Once its tabs closed,
-# each pane the record holds gets its pane-closed line (pane_closed), a `conductor` line under its
-# conductor's name (tab_conductor).
-close_tab() {
-  local tab_label="${1##*/}" n p why a t x
-  if [[ -z "${CLOSE_ALL}" && -n "$2" ]]; then
-    close_lists
-    live_agents "$2" "$1" "${3:-}"
-    if [[ -n "${LIVE}" ]]; then
-      while IFS=$'\t' read -r p n why a; do
-        if record_kept "$1" "${p}" "${n}" "${a#-}"; then echo "kept ${n} (${why}) in tab ${tab_label}: --all closes it too"
-        else echo "kept ${n} (${why}) in tab ${tab_label}: no tab record of this project has it, so it stays unrecorded"; fi
-      done <<< "${LIVE%$'\n'}"
-      return 0
-    fi
-  fi
-  if [[ -f "$1" ]]; then while read -r _ n; do [[ -z "${n}" ]] || archive_session "${n}"; done < "$1"; fi
-  for t in $2; do
-    # Checked, as close_pane checks its pane close: errexit would stop reconcile here, and a caller's
-    # `|| true` would drop the record of a tab still open.
-    if ! herdr tab close "${t}" >/dev/null 2>&1 </dev/null; then
-      echo "swarm: could not close tab ${tab_label} (${t}): it is still open, and its record keeps it" >&2
-      return 0
-    fi
-  done
-  if [[ -n "$2" && -f "$1" ]]; then
-    while read -r p n x; do
-      [[ -z "${x}" && "${p}" =~ ^[A-Za-z0-9]+:[A-Za-z0-9]+$ ]] || continue
-      if [[ "${n}" == conductor ]]; then pane_closed "${p}" "$(tab_conductor "${tab_label}")"; else pane_closed "${p}" "${n:--}" "${n}"; fi
-    done < "$1"
-  fi
-  rm -f "$1"
-  echo "closed ${tab_label}"
-}
 
 LEAD_POLL="${SWARM_LEAD_POLL:-30}"    # seconds between wait --lead's reads of the board, at least 1
 LEAD_DRIVE="${SWARM_LEAD_DRIVE:-on}"  # on: each wait --lead poll runs one tick of the drive (lead_drive); off: none
