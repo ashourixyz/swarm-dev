@@ -165,16 +165,8 @@ is "another repo's reds, fix-main-B held_for: the lead: both stay" "$(sorted ' '
   "$(run 'red rx "${B}"; perl -pi -e "s/^(kind: code)\$/\$1\nheld_for: paused/" "${BOARD}/stories/fix-main-${b}.md"; red rx "${A}"; echo "$(on_board)|$(retired)"')"
 is "another repo's reds, fix-main-B escalated to the lead: both stay" "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")|" \
   "$(run 'red rx "${B}"; perl -pi -e "s/^kind: code\$/kind: lead/" "${BOARD}/stories/fix-main-${b}.md"; red rx "${A}"; echo "$(on_board)|$(retired)"')"
-# A build of fix-main-B that starts while A's story is written is seen by the read just before the delete:
-# fix-main-B stays, and A's run says so. ${ROOT}/late/date is the real date, but once A's story is on the
-# board it starts fix-main-B first: bash runs date next as it logs A's main-red.
-mkdir -p "${ROOT}/late"
-printf '#!/bin/sh\n[ ! -e "%s" ] || mkdir -p "%s"\nexec "%s" "$@"\n' "${BOARD}/stories/fix-main-${a}.md" "$(wt "${B}" rx)" "$(command -v date)" > "${ROOT}/late/date"
-chmod +x "${ROOT}/late/date"
-is "another repo's reds, fix-main-B started while A's story is written: both stay, with a warning" \
-  "$(sorted ' ' "fix-main-${a}" "fix-main-${b}")||yes" \
-  "$(run 'red rx "${B}"; red PATH="${ROOT}/late:${PATH}" rx "${A}"
-    echo "$(on_board)|$(retired)|$(grep -q "^warning: fix-main-${b} was started or held" "${ROOT}/out-${a}" && echo yes)"')"
+# A build of fix-main-B that starts while A's story is written is TestFixMainMoveLeavesAFixStartedMeanwhile's
+# (cmd/swarm/fix_main_test.go): the binary starts no program there for a stub to act from.
 # A clone with no origin cannot tell which repo it is: nothing retires by ancestry, and the second red
 # takes the open story into its own. The reds name the repo by px, whose clone has its origin.
 is "a project clone with no origin: fix-main-B moves into fix-main-A" "fix-main-${a}|fix-main-${b} retired: moved into fix-main-${a}" \

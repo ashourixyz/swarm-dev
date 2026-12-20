@@ -800,7 +800,10 @@ Repeat until a step below says stop:
      Then go back to 1.
    - `retro v<x.y.z>`: a minor release is due and no done retro file covers it. Either a stage's
      release is due, or a change since the tag is no fix. `next`'s why says which, and names the
-     story and the `swarm.sh retro --since <w>` line. If `retro-v<x-y-z>` (the dots as dashes) is
+     story and the `swarm.sh retro --since <w>` line.
+     In swarm-dev's own repo, when that change reads `port: true, but it changes <path>, not in ... touches`, first ask the user whether `<path>` may ship in a patch.
+     On a yes, record it in a board PR with a `Patch-touches: #<n> <path>` line in its commit (docs/lead-by-hand.md § Letting a patch past an unlisted test file), then go back to 1.
+     On a no, or for any other change: if `retro-v<x-y-z>` (the dots as dashes) is
      on the board, work it with the user. Otherwise write it, `kind: lead`, through
      `swarm.sh board-pr` (or where the board is when it is outside the repo). Its **You:** steps:
      pick the version (a stage's release takes the stage's v<S>; otherwise a minor or a major,
@@ -891,7 +894,8 @@ Repeat until a step below says stop:
        `v<new> is a minor, and ...: run its retro first` means the minor's retro is not done: keep the PR, the worktree and the branch, and do the retro step (`next` prints `retro v<new>`).
        Once `next` prints `release v<new>`, this arm uses the open PR.
        `v<new> is a patch, but ...: cut a minor after its retro` means a change since the tag is not a fix, so no patch goes out until the next minor.
-       Remove this worktree and the `release/v<new>` branch, close the PR, and tell the user which change the refusal named.
+       The one exception is swarm-dev's own repo, when the change reads `port: true, but it changes <path>, not in ... touches`: keep the PR, the worktree and the branch, ask the user as the `retro v<x.y.z>` step above does, and on a yes record the path the same way, then go back to 1.
+       Otherwise remove this worktree and the `release/v<new>` branch, close the PR, and tell the user which change the refusal named.
        Cut no patch again while that change is on the base: `next` offers none then.
        The next release is a minor, after its retro.
        When the refusal ends `merge it yourself if it may ship without a retro` (a board outside the repo), keep the PR and tell the user it waits on their merge.

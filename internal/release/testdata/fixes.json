@@ -47,7 +47,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -88,7 +88,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -99,7 +99,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471499,
-   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "memo_before": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [
@@ -120,7 +120,7 @@
     "ok": true,
     "gate_calls": [],
     "gh_calls": [],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -131,7 +131,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471210,
-   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+   "memo_before": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [
@@ -149,7 +149,7 @@
     "ok": true,
     "gate_calls": [],
     "gh_calls": [],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\n\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -160,7 +160,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471500,
-   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "memo_before": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [
@@ -186,7 +186,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471500\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "memo": "1768471500\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -223,7 +223,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "memo": "1768471201\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -234,7 +234,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471201,
-   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 board/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "memo_before": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 board/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [
@@ -260,7 +260,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "memo": "1768471201\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -271,7 +271,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471201,
-   "memo_before": "01768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "memo_before": "01768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [
@@ -297,7 +297,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471201\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
+    "memo": "1768471201\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nzzz9999 later\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -354,7 +354,7 @@
    "origin": "https://github.com/Owner/Repo.git",
    "tag": "v1.0.0",
    "now": 1768471600,
-   "memo_before": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+   "memo_before": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
    "origin_before": "https://github.com/Owner/Repo.git owner/repo\n",
    "gate": {
     "lines": [],
@@ -378,7 +378,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -425,7 +425,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -464,7 +464,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -503,7 +503,7 @@
      ]
     ],
     "gh_calls": [],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "  https://github.com/Owner/Repo.git \t owner/repo \n"
    }
   },
@@ -550,7 +550,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -597,7 +597,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -764,7 +764,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": "https://github.com/Owner/Repo.git owner/repo\n"
    }
   },
@@ -883,7 +883,7 @@
       "nameWithOwner"
      ]
     ],
-    "memo": "1768471200\nrule3 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
+    "memo": "1768471200\nrule4 owner/repo 793bd5f4f97fcbd18e6cee6d3ee1bc64e37981f9 2b330c25be2176c7429181da4061607bc86c7cb0 docs/\nabc1234 PR #5 (story/x) is no fix\ndef5678 PR #6 (story/y) is no fix\n",
     "origin_file": null
    }
   },

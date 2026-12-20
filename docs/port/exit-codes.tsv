@@ -86,6 +86,10 @@ _ci-red-scan	2	other than three arguments	cmd/swarm/red_scan.go:redScanCI	none
 _clear-build	0	the build was cleared, each step that failed said on stderr, or its repo was not found	cmd/swarm/close_build.go:runClearBuild	cmd/swarm/close_build_test.go
 _clear-build	1	the story's board state could not be written; says why	cmd/swarm/close_build.go:runClearBuild	none
 _clear-build	2	not three arguments; says so	cmd/swarm/close_build.go:runClearBuild	cmd/swarm/close_build_test.go
+_clear-red-main	0	CI at the sha shows the key's red fixed: main-green logged and its unstarted fixes retired; or there is no such red, CI does not show it, or a newer red was logged meanwhile, and nothing changed	internal/fixmain/clear.go:ClearRed	tests/fix_lock_test.sh
+_clear-red-main	1	the key's fix-main lock could not be taken, a fix could not be taken off the board, or events.tsv could not be read; says why	cmd/swarm/fix_main.go:fixMainDo	none
+_clear-red-main	2	not three arguments, or an empty why; says so	cmd/swarm/fix_main.go:fixMainClear	cmd/swarm/fix_main_test.go
+_clear-red-main	143	a TERM (129 a HUP, 130 an INT) stopped its reads: no lock is taken after it	cmd/swarm/refs.go:refsStopped	none
 _close-agent	0	the agent was closed and its story updated, or there was nothing to close	cmd/swarm/close.go:runCloseAgent	cmd/swarm/close_test.go
 _close-agent	1	a refusal, or a pane that could not be closed or found; says why	cmd/swarm/close.go:closeDie	none
 _close-agent	2	no name, or more than a cause after it; says so	cmd/swarm/close.go:runCloseAgent	cmd/swarm/close_entries_test.go
@@ -94,6 +98,7 @@ _close-agent	4	the pane may be another agent's that shares the name's cut, so no
 _close-cause	0	the word is a cause close takes	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	1	it is not	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	2	not one argument; says so	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_entries_test.go
+_close-idle-start	0	the waiter was started on the pid given, or on this swarm.sh with none, or .swarm/closing could not be made and the pane stays open; says which	bin/lib/lifecycle.sh:close_when_idle	tests/reconcile_arms_test.sh
 _close-pane	0	the pane closed, or was gone	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
 _close-pane	1	no tab record holds the pane	cmd/swarm/close_panes.go:runClosePane	tests/close_test.sh
 _close-pane	2	other than two to four arguments, or a record not under .swarm/state; says so	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
@@ -125,10 +130,23 @@ _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is 
 _findings-goal	0	the builder's /goal was sent and its session log shows it set	cmd/swarm/findings_goal.go:findingsGoal	tests/tell_arms_test.sh
 _findings-goal	1	the goal file could not be written, the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/findings_goal.go:findingsGoal	none
 _findings-goal	2	not five arguments, or a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/findings_goal.go:findingsGoal	none
-_fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
-_fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
+_fix-main	0	the check finished; a fix-main story was written or none was needed	internal/fixmain/clear.go:Run	tests/fix_lock_test.sh
+_fix-main	1	bad argument, unreadable repo, head or CI, a lock it could not take, or a story it could not write; no story written	cmd/swarm/fix_main.go:fixMainDo	cmd/swarm/fix_main_test.go
+_fix-main	2	not three arguments; says so	cmd/swarm/fix_main.go:fixMainRun	cmd/swarm/fix_main_test.go
+_fix-main	143	a TERM (129 a HUP, 130 an INT) stopped its reads: no story is written after it, unless the run held the lock already, and then it writes it whole	cmd/swarm/refs.go:refsStopped	cmd/swarm/fix_main_test.go
+_fix-main-story	0	the red has its fix-main story, or was logged already; main-red logged once	internal/fixmain/write.go:Write	tests/diff_fixtures_merge.sh:fx_merge_red_main
+_fix-main-story	1	the story could not be written, its lock could not be taken, a fix it covers could not be taken off the board, or SWARM_FIX_MAIN_LOG_SECONDS is no whole number; says why	cmd/swarm/fix_main.go:fixMainDo	none
+_fix-main-story	2	not four or five arguments after --target <t>, or a sha that is not whole; says so	cmd/swarm/fix_main.go:fixMainStory	cmd/swarm/fix_main_test.go
+_fix-main-story	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _fix-main's	cmd/swarm/refs.go:refsStopped	none
+_fix-unstarted	0	fix-main-<short sha> is on the board, ready, and no build has begun	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
+_fix-unstarted	1	it is not there, not ready, its build has begun, or a read failed, which it says	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
+_fix-unstarted	2	not one argument, or an empty one; says so	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
 _fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
 _fm-gone	1	the board state file is there but cannot be read; says so	bin/lib/board.sh:fm_gone	none
+_green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	internal/fixmain/clear.go:GreenMains	tests/reconcile_arms_test.sh
+_green-mains	1	a red's fix lock could not be taken, or a fix could not be taken off the board; the reds after it are unread; or events.tsv could not be read	cmd/swarm/fix_main.go:fixMainDo	none
+_green-mains	2	an argument was given; says so	cmd/swarm/fix_main.go:fixMainGreen	cmd/swarm/fix_main_test.go
+_green-mains	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _clear-red-main's	cmd/swarm/refs.go:refsStopped	none
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go
@@ -213,6 +231,9 @@ _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved w
 _pr-fetch	143	a TERM (129 a HUP, 130 an INT) stopped the fetch or the GitHub lookup: its group is killed and the refs deleted, as within's kill and the EXIT trap did	cmd/swarm/refs.go:refsStopped	cmd/swarm/pr_fetch_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
+_pr-words	0	printed the URLs of the prs: value on stdin on one line, nothing when it has none	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	1	stdin could not be read, or stdout could not take the URLs; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	2	given an argument; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
@@ -227,6 +248,8 @@ _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a 
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
+_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	bin/lib/lifecycle.sh:pull_board_repo	tests/reconcile_arms_test.sh
+_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	bin/swarm.sh:dispatch	tests/reconcile_arms_test.sh
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go
@@ -257,6 +280,7 @@ _resend-busy	1	no such command runs	cmd/swarm/prompt_lines.go:promptLinesBusyCmd
 _resend-busy	2	not two or three arguments, a backlog flag that is not 1 or empty, a frame AGENT_NAME_MAX that is no whole number, or a process list it could not read; says so, and resend_busy reads it as busy	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
 _reserved-env	0	no name given is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
 _reserved-env	1	printed the first name given that is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
+_restack-children	0	each story stacked on the merged parent was restacked, or held none; what it could not do it says	bin/lib/lifecycle.sh:restack_children	tests/reconcile_arms_test.sh
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
@@ -328,6 +352,9 @@ _story-env	1	refused the env: (not a one-line list, a name that is no variable n
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
 _story-items	0	printed the items under the heading, none when it has no such heading	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
 _story-items	2	not two arguments, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersItems	cmd/swarm/story_readers_test.go
+_story-note	0	told the story's conductor, and a fix-main story's, that its PR merged, or printed why one was not told, as _conductor-note does	cmd/swarm/story_note.go:storyNoteCmd	tests/merge_note_test.sh
+_story-note	1	a story on the board cannot be read, or the note cannot be written to the temp folder; says so, and a note was not sent	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
+_story-note	2	not <url> <slug> <epic> <why>, or one of the first three empty, or a frame it cannot read; says so and sends nothing	cmd/swarm/story_note.go:storyNoteCmd	cmd/swarm/story_note_test.go
 _story-pr-rows	0	printed the open story PRs' rows	cmd/swarm/lead_lines.go:leadLinesRows	none
 _story-pr-rows	2	given an argument; says so	cmd/swarm/lead_lines.go:leadLinesRows	none
 _stuck-lines	0	printed the stuck: lines	cmd/swarm/lead_stuck.go:leadStuck	cmd/swarm/lead_stuck_test.go

@@ -454,8 +454,8 @@ before any worktree or branch exists, and names the file. Land the edit with `sw
 push it), then start the story again. The check merges the main checkout's copy into origin's, from
 their merge base. A main checkout that is only behind origin passes. An edit origin already has
 passes too, even under another commit with later changes. So does an edit to only the keys above,
-which an older swarm.sh wrote into the file. A story in a sibling repo or an untracked one (`fix_main`'s) is not
-checked, since its builder reads the board's own copy.
+which an older swarm.sh wrote into the file. A story in a sibling repo is not checked, nor is an untracked
+one (a fix-main story, which `internal/fixmain` writes), since its builder reads the board's own copy.
 
 **Pick the wave.** Only `ready` stories that do not clash. Two stories clash only when their
 `touches` name the same file in the same repo and the same part (`file:part`) or a part and a longer one that starts with its words, or when both name

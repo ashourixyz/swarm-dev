@@ -1602,7 +1602,7 @@ CLOSE_CMD_SECONDS=1200
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
-# close_when_idle <name> <pane> — close <pane> once the command running now has exited, where closing
+# close_when_idle <name> <pane> [pid] — close <pane> once the command running now has exited, where closing
 # it now would kill that command, and once <name>'s turn has ended. <name> is either herdr's name for
 # review-<slug>, which merged_review or handed_review just retired because that command (a swarm.sh
 # merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
@@ -1610,7 +1610,8 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # --board just landed (merge_pr), maybe from the conductor's own pane. So it starts the waiter,
 # swarm.sh _close-when-idle (the binary's, internal/idleclose), detached as review_restart starts its run: nohup, in a
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
-# $$, the swarm.sh process running now. It runs from PROJECT_DIR, not this command's cwd: a merge run
+# [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
+# own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
 # in the story's worktree removes that worktree (clear_build) right after, and from a deleted
 # directory `claude agents` fails, so every poll would read unknown and the pane would never close.
 # Its output goes to CLOSING_DIR/<name>.log, never to this
@@ -1625,7 +1626,7 @@ close_when_idle() {
   mkdir -p "${CLOSING_DIR}" 2>/dev/null \
     || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; ${how}"; return 0; }
   SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "${3:-$$}" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
   echo "$!" > "${CLOSING_DIR}/$1.pid"
   echo "$1 closes once this command has exited${when}; if that has not happened ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
 }
@@ -1793,16 +1794,12 @@ LEAD_PRS_WAIT="${SWARM_LEAD_PRS_WAIT:-30}"   # seconds one gh read of the heads 
 LEAD_PRS_WARN_AFTER="${SWARM_LEAD_PRS_WARN_AFTER:-3}"   # heads passes in a row a repo's or a base's read fails before wait --lead warns
 LEAD_REPOS=""                         # "<name> <owner/repo>" per repo this run resolved, so each costs one gh repo view a run
 LEAD_PRS_FAILS=""                     # "<name> <n>": the heads passes in a row that could not read the repo's open PRs
-LEAD_NWO=""                           # the owner/repo lead_nwo last resolved
 LEAD_BASES="${LEAD_DIR}/bases"        # each base's head and its CI as the last heads pass read them (lead_bases), for the lead queue's main-red: lines
 LEAD_BASE_OF=""                       # "<owner/repo> <base>" per repo this run resolved the base of (lead_bases)
 LEAD_FIXES="${LEAD_DIR}/fixes"        # the fix-main runs main_red_fix started for each red base head, for the lead queue's main-red: lines
 LEAD_FIX_TRIES=2                      # runs main_red_fix starts for a red head before its main-red: line names the lead's check
 LEAD_FIX_LOG_SECONDS=60               # how long a run's reads of the failed runs' logs may take (its SWARM_FIX_MAIN_LOG_SECONDS)
 LEAD_FIX_SECONDS=600                  # how long a run may live before main_red_fix stops it and counts it failed
-# What git refuses in a branch name (a space, a control character, ~ ^ : ? * [ \), as a regex held in a
-# variable, so bash 3.2 and 5 read its backslash alike.
-LEAD_REF_BAD='[[:space:][:cntrl:]~^:?*[\]'
 LEAD_BASE_FAILS=""                    # "<what>\t<n>": the heads passes in a row that could not read a base (lead_bases)
 
 # lead_exchange <var> <entry> <input> [arg]... — run the binary's <entry> (cmd/swarm/lead_bases.go) with
@@ -1829,17 +1826,10 @@ lead_exchange() {
   printf -v "$1" '%s' "${out}"
 }
 
-# lead_nwo <name> — set LEAD_NWO to the owner/repo of a repo a story names (<name>, `.` for the project's own),
-# through the binary's _lead-nwo (lead_exchange): LEAD_REPOS' entry, else resolved as repo_slug does (gh repo
-# view on its origin, within LEAD_PRS_WAIT) and added to LEAD_REPOS, so each costs one gh read a run. Fails 2
-# for a repo with no clone or no origin, 1 when gh fails or answers no owner/repo, or when the binary gives no
-# answer; LEAD_NWO is then empty. It runs in the caller's shell, which keeps LEAD_REPOS.
-lead_nwo() { lead_exchange LEAD_NWO _lead-nwo "" "${LEAD_PRS_WAIT}" "$1"; }
-
 # open_story_prs — the heads pass's read of the open story PRs, for the PR lines to read each poll with no gh call
 # (LEAD_PRS), through the binary's _open-story-prs (lead_exchange, internal/prqueue/repos.go) over the repos the
 # stories name (stories_fm repo: its repo:, `.` for the project's own). Each repo, resolved once a run to its
-# owner/name (lead_nwo's rule), prints `= <name> <owner/repo>`, then one `gh pr list` per owner/repo, each gh
+# owner/name (prqueue's Nwo), prints `= <name> <owner/repo>`, then one `gh pr list` per owner/repo, each gh
 # read bounded by LEAD_PRS_WAIT seconds: `+ <owner/repo> <slug> <PR URL> <head> <mergeable> <checks> <opened,
 # epoch seconds>` per open story/* PR from the repo itself, never a fork's. <checks> is green when the rollup
 # GitHub returns has at least one check run and every check run and status in it passed (success, skipped or
@@ -2033,7 +2023,7 @@ lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$
 
 # main_red_fix — for each base head the last heads pass read red (LEAD_BASES) that no main-red covers (key_reds
 # live: none logged, or one a main-green has cleared), start `swarm.sh _fix-main <repo> <base> <sha>`
-# (main_red_run), which writes its fix-main story. <repo> is the board's name for the repo (LEAD_REPOS, `.` for
+# (cmd/swarm/fix_main.go), which writes its fix-main story. <repo> is the board's name for the repo (LEAD_REPOS, `.` for
 # the project's own). The run is detached in a session of its own (setsid, as upgrade_detach), pinned to the
 # project (SWARM_PROJECT), its log reads cut to LEAD_FIX_LOG_SECONDS, its output appended to
 # .swarm/lead/fix-main-<short sha>.log, so neither wait --lead returning nor lead_lock stopping it ends it.
@@ -2043,7 +2033,7 @@ lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$
 # not logged failed, and a later poll starts the next, up to LEAD_FIX_TRIES a head; one alive past
 # LEAD_FIX_SECONDS is stopped and counts as failed. Each stop and each failed run gets a line in the run's log,
 # which a killed run leaves with nothing of its own. A run whose log ends `stale:` found the pass's read out of
-# date (main_red_run) and counts as none; no run starts for that head again until a heads pass has rewritten
+# date (internal/fixmain's Run) and counts as none; no run starts for that head again until a heads pass has rewritten
 # LEAD_BASES since. One whose log ends `not required:` found the head red only on checks the base does not
 # require, which the next pass clears at once (clear_red_main); it counts as none, and no run starts for that
 # head again (state skip). One whose log ends `absent:` waited on a required check with no run: it counts, and
@@ -2222,69 +2212,6 @@ lead_bridge_text() {
   [[ ${rc} -ne 142 ]] || die "_lead-reads ${kind}: $* gave no answer within ${secs} s"
   [[ ${rc} -eq 0 ]] || die "_lead-reads ${kind}: $* exited ${rc}"
   [[ -z "${out}" ]] || while IFS= read -r l; do printf '%s\t%s\n' "${kind}" "${l}"; done <<< "${out}"
-}
-
-# main_red_run <repo> <base> <sha> — swarm.sh _fix-main, which main_red_fix starts detached: CI on <base> of
-# <repo> (the board's name for it, `.` for the project's own) is red at <sha>, and no main-red covers it. It
-# resolves the repo's owner/repo (lead_nwo), reads <sha>'s CI again (ci_gate base, within BASE_CI_WAIT) for the
-# red checks and their URLs (a red head's line holds those alone, not the checks still running), and hands them
-# to fix_main with no merge named (MERGE_TARGET empty), which writes
-# fix-main-<short sha> with <repo> as its repo: and logs main-red. First it reads <base>'s head (within
-# BASE_HEAD_WAIT): the pass's read is out of date when the base has moved off <sha>, or <sha>'s CI reads green
-# or pending now, and then it writes nothing and its last line is `stale: <why>`, which main_red_fix counts
-# as no run. It writes nothing either when ci_gate fixed reads the head as its own red's fix (the base requires
-# checks and each passed), as clear_red_main would on the next pass: its last line is then `not required:`.
-# When none of the red checks is one the base requires (ci_gate required) and fixed waits on a required check, it
-# writes nothing either: `absent: <checks>` for a required check with no run yet, which main_red_fix counts as a
-# run, and `stale:` for one still running. It fails, writing nothing, on a bad argument, a repo it cannot resolve,
-# or a head or CI it cannot read.
-main_red_run() {
-  local rc out head n why req hard names=()
-  [[ "$3" =~ ^[0-9a-f]{40}$ ]] || die "_fix-main: '$3' is not a whole commit sha"
-  [[ -n "$2" && ! "$2" =~ ${LEAD_REF_BAD} ]] || die "_fix-main: '$2' is not a branch name"   # loose-match: ok LEAD_REF_BAD is a regex on purpose
-  rc=0; lead_nwo "$1" || rc=$?
-  (( rc == 0 )) || die "_fix-main: cannot read the owner/repo of repo $1 ($( (( rc == 2 )) && echo "no clone or no origin" || echo "gh failed"))"
-  head="$(within "${BASE_HEAD_WAIT}" gh api --jq .sha "repos/${LEAD_NWO}/commits/$2" </dev/null 2>/dev/null)" || head=""
-  [[ "${head}" =~ ^[0-9a-f]{40}$ ]] || die "_fix-main: cannot read the head of $2; no fix-main story written"
-  [[ "${head}" == "$3" ]] || { echo "stale: $2 is at ${head:0:7} now, not ${3:0:7}; no fix-main story written"; return 0; }
-  rc=0; out="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate base "${LEAD_NWO}" "$3" </dev/null 2>/dev/null)" || rc=$?
-  case ${rc} in
-    1) ;;
-    0) echo "stale: CI on $2 at ${3:0:7} reads green now; no fix-main story written"; return 0 ;;
-    2) echo "stale: CI on $2 at ${3:0:7} reads pending now; no fix-main story written"; return 0 ;;
-    *) die "_fix-main: CI on $2 at ${3:0:7} could not be read (exit ${rc}); no fix-main story written" ;;
-  esac
-  # The red checks' names, as clear_red_main takes them from main-red.
-  while IFS= read -r n; do [[ -z "${n}" ]] || names+=("${n}"); done \
-    <<< "$(awk '{ n = split($0, c, "; "); for (i = 1; i <= n; i++) { sub(" \\((" r ")\\)( .*)?$", "", c[i]); print c[i] } }' r="${CI_CONCLUSIONS}" <<< "${out%%$'\n'*}")"
-  rc=0; why="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate fixed "${LEAD_NWO}" "$3" "$2" "$3" "$(board_paths)" \
-    ${names[@]+"${names[@]}"} </dev/null 2>/dev/null)" || rc=$?
-  if (( rc == 0 )); then
-    echo "not required: CI on $2 at ${3:0:7} is red only on checks $2 does not require; no fix-main story written"; return 0
-  fi
-  # A red check the base requires (ci_gate required) is a red it requires, whatever fixed waits on: with a required
-  # check absent, fixed counts every check, so its own red entries cannot tell. A list it cannot read names none.
-  req="$(within "${BASE_CI_WAIT}" "$(gate_bin)" _ci-gate required "${LEAD_NWO}" "$2" </dev/null 2>/dev/null)" || req=""
-  hard=""; for n in ${names[@]+"${names[@]}"}; do if grep -qxF -- "${n}" <<< "${req}"; then hard=1; fi; done
-  why="$(tr ';' '\n' <<< "${why%%$'\n'*}")"
-  if (( rc == 1 )) && [[ -z "${hard}" ]]; then
-    # A required check with no run yet, none failed: `absent:`, which counts as a run, so one that never reports
-    # on the base ends in the lead's check after LEAD_FIX_TRIES heads passes, never in an endless wait.
-    if grep -qF '(required, absent)' <<< "${why}"; then
-      n="$(awk '/[(]required, absent[)]$/ { sub(/^ /, ""); sub(/ [(]required, absent[)]$/, ""); print }' <<< "${why}" | paste -sd, -)"
-      echo "absent: CI on $2 at ${3:0:7} has no run yet of ${n}, which $2 requires, and no check it requires has failed; no fix-main story written"
-      return 0
-    fi
-    # A required check still running, none failed: whether the red is one the base requires is not known, so the
-    # next heads pass decides again.
-    if grep -qE ' [(](queued|in_progress|waiting|requested|pending)[)]$' <<< "${why}" \
-      && ! grep -qE " [(](${CI_CONCLUSIONS})[)]" <<< "${why}"; then   # loose-match: ok CI_CONCLUSIONS is a regex on purpose
-      echo "stale: CI on $2 at ${3:0:7} has a check $2 requires still running; no fix-main story written"; return 0
-    fi
-  fi
-  # shellcheck disable=SC2034 # fix_main, in merge.sh, reads both
-  MERGE_TARGET="" FIX_MAIN_REPO="$1"
-  fix_main "${LEAD_NWO}" "$3" "$2" "${out%%$'\n'*}"
 }
 
 # prompt_lines — `prompt: <agent> (<kind>), exit: <exit>` for each agent in a pane this project opened
@@ -2606,14 +2533,11 @@ review_restart() {
   return "${rc}"
 }
 
-# pr_words <prs value> — a prs: value's URLs, space-separated: split on spaces and commas as pr_stories
-# splits them, YAML's [ ] and quotes gone. No subshell, so the poll can split every story's.
+# pr_words <prs value> — sets PR_WORDS to a prs: value's URLs, space-separated and spelled as the value
+# spells them: the binary's _pr-words entry (cmd/swarm/pr_words.go, internal/storyprs' Words) splits it. A
+# run that fails exits, so a value it could not split is never one with no PR.
 PR_WORDS=""
-pr_words() {
-  local v="${1//[][\"\']/}" u
-  PR_WORDS=""
-  for u in ${v//,/ }; do PR_WORDS+="${PR_WORDS:+ }${u}"; done
-}
+pr_words() { PR_WORDS="$(binary_run _pr-words <<< "$1")" || exit 1; }
 
 # story_prs <story-file> — its prs: URLs, space-separated (pr_words).
 story_prs() { pr_words "$(fm "$1" prs)"; printf '%s' "${PR_WORDS}"; }
