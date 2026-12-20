@@ -1,0 +1,74 @@
+merged
+merged-epic	items=epics/e review 1
+merged-two	items=a review 1;b review 2;epics/e review 1	prs=1 MERGED;2 MERGED
+merged-two-prs	items=s review 1 2	prs=1 MERGED;2 MERGED
+one-open	items=s review 1 2	prs=1 MERGED;2 OPEN
+open-and-unread	items=s review 1 2	prs=1 OPEN	behind=1
+other-status	items=a draft 1;b done 1;epics/e ready 1;epics/f blocked 1
+no-prs-review	items=s review
+no-prs-epic	items=epics/e review
+no-prs-ready	items=s ready
+no-prs-blocked	items=s blocked	branch=s 7
+branch-merged-review	items=s review	branch=s 7	prs=7 MERGED
+branch-merged-ready	items=s ready	branch=s 7	prs=7 MERGED
+branch-unread-review	items=s review	branch=s unread	behind=1
+branch-unread-ready	items=s ready	branch=s unread	behind=1
+ready-merged	items=s ready 1
+blocked-merged	items=s blocked 1
+blocked-closed	items=s blocked 1	prs=1 CLOSED	behind=1
+ready-closed	items=s ready 1	prs=1 CLOSED
+found-dirty	items=s ready 1	build=s dirty	behind=1
+found-dirty-two	items=a ready 1;b blocked 1	build=a dirty;b dirty	behind=1
+found-unread	items=s blocked 1	build=s unread	behind=1
+found-unread-and-dirty	items=a ready 1;b ready 1	build=a dirty;b unread	behind=1
+review-dirty-not-asked	build=s dirty
+unread	prs=2 OPEN	behind=1
+unread-not-behind	prs=2 OPEN
+unread-two-hold-merged	items=a review 1;b review 2;c review 3	prs=1 MERGED
+unread-no-upstream	items=a review 1;b review 2	upstream=0
+bad-url-unread	items=s review not-a-url	behind=1
+closed	prs=1 CLOSED
+closed-epic	items=epics/e review 1	prs=1 CLOSED
+closed-builder-open	prs=1 CLOSED	builder=s open
+closed-builder-unknown	prs=1 CLOSED	builder=s unknown
+closed-and-merged	items=s review 1 2	prs=1 MERGED;2 CLOSED
+closed-and-unread	items=s review 1 2	prs=2 CLOSED	behind=1
+closed-no-pr-url	items=s review https://example.com/x/1	prs=https://example.com/x/1 CLOSED
+combined	prs=1 CLOSED	into=1 5
+combined-epic	items=epics/e review 1	prs=1 CLOSED	into=1 5
+combined-beside-merged	items=s review 1 2	prs=1 MERGED;2 CLOSED	into=2 5
+combined-two-into-one	items=s review 1 2	prs=1 CLOSED;2 CLOSED	into=1 5;2 5
+combined-into-one-listed	items=s review 1 2	prs=1 CLOSED;2 OPEN	into=1 2
+combined-chain	items=s review 1 2	prs=1 CLOSED;2 CLOSED	into=1 2;2 3
+combined-chain-back	items=s review 2 1	prs=1 CLOSED;2 CLOSED	into=1 2;2 3
+combined-and-none	items=s review 1 2	prs=1 CLOSED;2 CLOSED	into=1 5
+combined-and-no-pr-url	items=s review 1 https://example.com/x/1	prs=1 CLOSED;https://example.com/x/1 CLOSED	into=1 5
+combined-unread	prs=1 CLOSED	into=1 unread	behind=1
+combined-unread-first	items=s review 1 2	prs=1 CLOSED;2 CLOSED	into=1 unread	behind=1
+combined-unread-last	items=s review 1 2	prs=1 CLOSED;2 CLOSED	into=2 unread	behind=1
+combined-unread-holds-merged	items=a review 1;b review 2	prs=1 MERGED;2 CLOSED	into=2 unread
+pane-kept	pane=s
+restack-fails	items=a review 1;b review 2	prs=1 MERGED;2 MERGED	restack=3
+green-fails	green=4
+no-upstream	upstream=0
+behind	items=s draft	behind=1
+not-behind	items=s draft
+empty-board	items=
+pull-fails	pull=fail
+pull-fails-behind	items=s draft	behind=1	pull=fail
+pull-deletes	gone=s
+pull-marks-done	done=s
+pull-mixed	items=a review 1;b review 1;c review 1	gone=b	done=c
+untracked	untracked=s
+untracked-pull-held	items=a review 1;b review 2	untracked=a
+board-outside	in_repo=0	upstream=0
+kept-holds-merged	items=a review 1;b ready 1	build=b dirty
+die-clear	prs=1 CLOSED	die=clear_build
+die-set-reopen	prs=1 CLOSED	die=state_set
+die-set-combined	prs=1 CLOSED	into=1 5	die=state_set
+die-set-found	items=s ready 1	die=state_set
+die-set-done	die=state_set
+die-merged-build	items=a review 1;b review 1	die=merged_build
+die-drop	gone=s	die=state_drop
+die-delete	untracked=s	die=delete_item
+die-drop-gone	die=drop_gone
