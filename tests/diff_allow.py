@@ -726,6 +726,9 @@ def summary(entries, held, moves):
 
 
 def main(argv):
+    # Python 3.9's argparse refuses a "--" after the optional work, so the fixtures are split off here.
+    cut = argv.index("--") if "--" in argv else len(argv)
+    argv, fixtures = argv[:cut], argv[cut + 1:]
     ap = argparse.ArgumentParser(prog="diff_allow.py")
     ap.add_argument("mode", choices=("check", "compare"))
     ap.add_argument("allow_dir")
@@ -738,7 +741,6 @@ def main(argv):
     ap.add_argument("--red", action="append", default=[])
     ap.add_argument("--tree-a")
     ap.add_argument("--moved", action="store_true")
-    ap.add_argument("fixtures", nargs="*")
     args = ap.parse_args(argv)
     allow_dir = os.path.abspath(args.allow_dir)
     REL_ROOT[0] = os.path.dirname(os.path.dirname(allow_dir))
@@ -783,11 +785,11 @@ def main(argv):
         elif read and not entries:
             upto = "every stage" if args.stage is None else ("stage-1" if args.stage == 1 else f"stage-1 through stage-{args.stage}")
             emit(f"allow: no entry file in {rel(allow_dir)}, {upto}, so {red_all}".encode())
-        ran = set(args.fixtures)
+        ran = set(fixtures)
         for e in entries:
             e.skipped = sum(1 for h in e.hunks if h.fixture not in ran)
         status, moves = 0, []
-        for fx in args.fixtures:
+        for fx in fixtures:
             red, moved = compare_fixture(fx, args.work, entries, args)
             moves += [(fx, s, n) for s, n in moved]
             if red:
