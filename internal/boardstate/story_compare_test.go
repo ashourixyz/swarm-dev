@@ -1,11 +1,11 @@
 package boardstate
 
-// This file runs bash's is_escalated, reset_at, impossible_block, last_event, story_prs and
-// costs_tag over the fixture project and every case in testdata/story/cases.json, in one bash
-// process, and compares each answer with the recorded want and with the Go's. So the bash copies that
-// next's loops still call cannot drift from story.go until their last caller is ported. A case whose
-// bash function is gone is skipped, and the Go test still checks it against the recorded want. It
-// reaches inside the bash, so docs/port/tests.tsv lists it, and bash-retired deletes it.
+// This file runs bash's is_escalated, reset_at, impossible_block, last_event and costs_tag over the
+// fixture project and every case in testdata/story/cases.json, in one bash process, and compares each
+// answer with the recorded want and with the Go's. So the bash copies that next's loops still call
+// cannot drift from story.go until their last caller is ported. A case whose bash function is gone, or
+// that the runner does not define (story_prs), is skipped, and the Go test still checks it against the
+// recorded want. It reaches inside the bash, so docs/port/tests.tsv lists it, and bash-retired deletes it.
 
 import (
 	"bytes"
@@ -30,8 +30,9 @@ const (
 var storySourced = []string{"board.sh", "agents.sh"}
 
 // storyLifecycleFns are the lifecycle.sh functions the runner defines: escalated_file, which
-// impossible_block reads, and story_prs with its pr_words.
-var storyLifecycleFns = []string{"escalated_file", "pr_words", "story_prs"}
+// impossible_block reads. story_prs is left out, so its cases are skipped: its split is the binary's
+// _pr-words, which the runner does not have.
+var storyLifecycleFns = []string{"escalated_file"}
 
 // storyCompareTimeout bounds the one bash run over every case.
 const storyCompareTimeout = time.Minute
@@ -131,7 +132,7 @@ func storyIsTest(fn string) bool { return fn == storyFnEscalated || fn == storyF
 // TestStoryBashCompare runs each case through bash and the Go. It goes red when bash no longer gives
 // the recorded want, when the Go gives other than bash, or when a call writes to stderr (a helper the
 // runner lacks would read as false). So a rule changed on one side only, such as last_event taking the
-// first row, fails here. A case whose function bash no longer defines is skipped, and the log says so.
+// first row, fails here. A case whose function the runner does not define is skipped, and the log says so.
 // It reads each bash file with os.ReadFile, the sourced ones too, so go test's cache keys on all
 // three.
 func TestStoryBashCompare(t *testing.T) {
@@ -178,7 +179,7 @@ func TestStoryBashCompare(t *testing.T) {
 		t.Run(c.Fn+"/"+c.Arg, func(t *testing.T) {
 			bash, bashErr, missing := storyBashAnswer(t, out, i, c)
 			if missing {
-				t.Skipf("bash no longer defines %s: the Go test checks this case against the recorded want alone", c.Fn)
+				t.Skipf("the runner does not define bash's %s: the Go test checks this case against the recorded want alone", c.Fn)
 			}
 			if bashErr != "" {
 				t.Errorf("%s %s (%s): bash wrote to stderr: %s", c.Fn, c.Arg, c.Why, bashErr)

@@ -258,9 +258,9 @@ func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) 
 // the entry then starts begins with both ignored, as it did when the bash the entry replaces started
 // it from a background job (a resume tell, say), so tests/diff_run.sh still places its calls in that
 // job's step. The prompt entries (prompt_reads.go) run it before they start herdr, and tell, _tell,
-// _tell-queue-check, _note-wake and _conductor-note (tell.go, tell_check.go, note_wake.go,
-// conductor_note.go) as they start, so the queue check and later wake a tell starts detached begin with
-// both ignored, as bash's & started them.
+// _tell-queue-check, _note-wake, _conductor-note and _story-note (tell.go, tell_check.go, note_wake.go,
+// conductor_note.go, story_note.go) as they start, so the queue check and later wake a tell starts
+// detached begin with both ignored, as bash's & started them.
 func signalsKeepBackground() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)
