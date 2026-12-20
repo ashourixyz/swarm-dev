@@ -1623,9 +1623,9 @@ conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 report_collected() { binary_run _next-form report-collected "$@"; }
 
 # merge_rule_stop — prints why no conductor may start and returns 0 under merge = agent when Claude
-# Code's settings have no allow rule for swarm.sh merge (merge_allowed): Claude Code would refuse the
-# conductor every merge. The line names the files read (claude_settings) and the rule to add, so a rule
-# merge_allowed misreads still says why rather than stopping conductors silently. Returns 1 with
+# Code's settings have no allow rule for swarm.sh merge: Claude Code would refuse the conductor every
+# merge. The line names the files read and the rule to add, so a rule the check misreads still says why
+# rather than stopping conductors silently. Returns 1 with
 # merge = human or with the rule there. The binary's _merge-rule stop (cmd/swarm/merge_rule.go,
 # internal/allowrule) decides and prints the line. Only its exit MERGE_RULE_MAY_START lets a conductor
 # start: a binary that cannot run (binary_run's die ends the subshell) or fails stops it, with a line

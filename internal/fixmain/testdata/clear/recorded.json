@@ -1,0 +1,512 @@
+[
+ {
+  "name": "clear: main-green and the retire",
+  "out": "retired: fix-main-x (CI on main is green)\n",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "event|main-green|cccccccccccccccccccccccccccccccccccccccc|o/r main aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "retire|o/r main|CI on main is green",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "clear: the newest red of the key",
+  "out": "retired: fix-main-x (CI on main is green)\n",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "event|main-green|cccccccccccccccccccccccccccccccccccccccc|o/r main bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "retire|o/r main|CI on main is green",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "clear: a key with no red",
+  "out": "",
+  "died": "",
+  "trace": null
+ },
+ {
+  "name": "clear: a key is text, not a pattern",
+  "out": "",
+  "died": "",
+  "trace": null
+ },
+ {
+  "name": "clear: a red main-green cleared already",
+  "out": "",
+  "died": "",
+  "trace": null
+ },
+ {
+  "name": "clear: a check that went red has no run that passed",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100"
+  ]
+ },
+ {
+  "name": "clear: CI cannot be read",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc"
+  ]
+ },
+ {
+  "name": "clear: a board-only commit is judged by its parent",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/commits/dddddddddddddddddddddddddddddddddddddddd",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...dddddddddddddddddddddddddddddddddddddddd",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=dddddddddddddddddddddddddddddddddddddddd\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/dddddddddddddddddddddddddddddddddddddddd/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/dddddddddddddddddddddddddddddddddddddddd/status?per_page=100"
+  ]
+ },
+ {
+  "name": "clear: a red logged meanwhile",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "clear: the red cleared meanwhile",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "clear: another base's red logged meanwhile",
+  "out": "retired: fix-main-x (CI on main is green)\n",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "event|main-green|cccccccccccccccccccccccccccccccccccccccc|o/r main aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "retire|o/r main|CI on main is green",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "clear: a base with a slash",
+  "out": "retired: fix-main-x (green)\n",
+  "died": "",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/release%2Fv1?per_page=100",
+   "gh|api repos/o/r/branches/release%2Fv1/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-release-v1.lock|10",
+   "event|main-green|cccccccccccccccccccccccccccccccccccccccc|o/r release/v1 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "retire|o/r release/v1|green",
+   "release|@/.swarm/fix-main.o-r-release-v1.lock"
+  ]
+ },
+ {
+  "name": "clear: the lock is held",
+  "out": "",
+  "died": "board state: @/.swarm/fix-main.o-r-main is locked (@/.swarm/fix-main.o-r-main.lock is still there after 10s); if no swarm.sh is writing it, remove @/.swarm/fix-main.o-r-main.lock and run this again",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10"
+  ]
+ },
+ {
+  "name": "clear: the lock cannot be taken",
+  "out": "",
+  "died": "board state: cannot take @/.swarm/fix-main.o-r-main.lock",
+  "trace": [
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10"
+  ]
+ },
+ {
+  "name": "greens: no red",
+  "out": "",
+  "died": "",
+  "trace": null
+ },
+ {
+  "name": "greens: a head unread, one that is no sha, and one cleared",
+  "out": "retired: fix-main-x (CI on main is green at ccccccc)\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/gone",
+   "gh|api --jq .sha repos/o/r/commits/odd",
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10",
+   "event|main-green|cccccccccccccccccccccccccccccccccccccccc|o/r main bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "retire|o/r main|CI on main is green at ccccccc",
+   "release|@/.swarm/fix-main.o-r-main.lock"
+  ]
+ },
+ {
+  "name": "greens: a clear that fails stops it",
+  "out": "",
+  "died": "board state: @/.swarm/fix-main.o-r-main is locked (@/.swarm/fix-main.o-r-main.lock is still there after 10s); if no swarm.sh is writing it, remove @/.swarm/fix-main.o-r-main.lock and run this again",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api repos/o/r/compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...cccccccccccccccccccccccccccccccccccccccc",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=cccccccccccccccccccccccccccccccccccccccc\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/cccccccccccccccccccccccccccccccccccccccc/status?per_page=100",
+   "take|@/.swarm/fix-main.o-r-main.lock|10"
+  ]
+ },
+ {
+  "name": "run: a short sha",
+  "out": "",
+  "died": "_fix-main: 'aaaaaaa' is not a whole commit sha",
+  "trace": null
+ },
+ {
+  "name": "run: no base",
+  "out": "",
+  "died": "_fix-main: '' is not a branch name",
+  "trace": null
+ },
+ {
+  "name": "run: a base with a space",
+  "out": "",
+  "died": "_fix-main: 'ma in' is not a branch name",
+  "trace": null
+ },
+ {
+  "name": "run: a base git refuses",
+  "out": "",
+  "died": "_fix-main: 'main~1' is not a branch name",
+  "trace": null
+ },
+ {
+  "name": "run: gh cannot name the repo",
+  "out": "",
+  "died": "_fix-main: cannot read the owner/repo of repo svc (gh failed)",
+  "trace": null
+ },
+ {
+  "name": "run: no clone",
+  "out": "",
+  "died": "_fix-main: cannot read the owner/repo of repo svc (no clone or no origin)",
+  "trace": null
+ },
+ {
+  "name": "run: the head cannot be read",
+  "out": "",
+  "died": "_fix-main: cannot read the head of main; no fix-main story written",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main"
+  ]
+ },
+ {
+  "name": "run: the base has moved",
+  "out": "stale: main is at ccccccc now, not aaaaaaa; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main"
+  ]
+ },
+ {
+  "name": "run: CI is green now",
+  "out": "stale: CI on main at aaaaaaa reads green now; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100"
+  ]
+ },
+ {
+  "name": "run: CI is pending now",
+  "out": "stale: CI on main at aaaaaaa reads pending now; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100"
+  ]
+ },
+ {
+  "name": "run: CI cannot be read",
+  "out": "",
+  "died": "_fix-main: CI on main at aaaaaaa could not be read (exit 3); no fix-main story written",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100"
+  ]
+ },
+ {
+  "name": "run: red on a check the base does not require",
+  "out": "not required: CI on main at aaaaaaa is red only on checks main does not require; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100"
+  ]
+ },
+ {
+  "name": "run: two required checks have no run",
+  "out": "absent: CI on main at aaaaaaa has no run yet of test,lint, which main requires, and no check it requires has failed; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection"
+  ]
+ },
+ {
+  "name": "run: a required check is red and one has no run",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (failure) https://ci.example/t; scorecard (failure) https://ci.example/s|."
+  ]
+ },
+ {
+  "name": "run: a required check still runs",
+  "out": "stale: CI on main at aaaaaaa has a check main requires still running; no fix-main story written\n",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection"
+  ]
+ },
+ {
+  "name": "run: a required check is red and one still runs",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (failure) https://ci.example/t|."
+  ]
+ },
+ {
+  "name": "run: a required check is red",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (failure) https://ci.example/t; scorecard (failure) https://ci.example/s|."
+  ]
+ },
+ {
+  "name": "run: the base requires none",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (linux) (failure) https://ci.example/t; scorecard (failure) https://ci.example/s|."
+  ]
+ },
+ {
+  "name": "run: the base requires none, and one still runs",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (failure) https://ci.example/t|."
+  ]
+ },
+ {
+  "name": "run: what the base requires cannot be read",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|scorecard (failure) https://ci.example/s|."
+  ]
+ },
+ {
+  "name": "run: ci_gate fixed cannot read the commit",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|scorecard (failure) https://ci.example/s|."
+  ]
+ },
+ {
+  "name": "run: another repo of the board",
+  "out": "",
+  "died": "",
+  "trace": [
+   "gh|api --jq .sha repos/o/r/commits/main",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "gh|api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0026per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100",
+   "gh|api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100",
+   "gh|api --paginate repos/o/r/rules/branches/main?per_page=100",
+   "gh|api repos/o/r/branches/main/protection",
+   "write|o/r|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|main|test (failure) https://ci.example/t|svc"
+  ]
+ }
+]
