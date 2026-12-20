@@ -19,8 +19,7 @@ GraphQL (internal/watch/reads.go:142-156) builds its call from ListArgv, and key
 The query itself is unchanged, so internal/watch/testdata/reads/graphql.query stays as it is.
 
 GraphQL reads through `merge.Share{Store, Dir, Age: Share, Pid, Pause, Now}`.
-Dir is Shared() when that is not "", else the project's PollCache folder.
-So two watches of one board under a token login, or with no hosts.yml, still make one read per poll, as the REST list does.
+Dir is Shared(). When that is "", the login cannot be told (a GH_TOKEN, no hosts.yml), so the GraphQL list is read uncached, as today: never through the project's PollCache, whose key holds no login, so two tokens on one board never share a reply.
 - fetch runs r.Plain under the cut bound as today, and returns an error for any run that does not exit 0, so a failed, cut or unstarted run is never kept, and readsRunWhy gives its reason as today.
 - A wait on another reader's lock that the bound cuts gives readsCut's reason, and the parent ctx's end still returns ctx's error.
 - A reply that exited 0 is kept whole, rateLimit block and all. A watch that takes it keeps that budget in its own .swarm/gh-rate, as loopRead does (internal/watch/loop.go:218-220): the budget is the login's, so it holds for every board, up to one watch_poll old.
@@ -36,7 +35,7 @@ Docs:
 
 **Done when:**
 - tests/watch_cache_test.sh's gh stub answers the GraphQL list (the shape of internal/watch/testdata/reads/graphql_list.json), and its claims run on the GraphQL path: two `watch --epic` runs from two boards under one login make one `api graphql` list read per poll between them in the stub's log.
-- On that path, two logins make two reads per poll, and so does GH_HOST=ghe.example on one watch. Two watches of one board with GH_TOKEN set make one.
+- On that path, two logins make two reads per poll, and so does GH_HOST=ghe.example on one watch. Two watches of one board with two different GH_TOKEN values make two, and nothing is written for either.
 - A failed GraphQL read (HTTP 502) is not kept: the other watch reads again, and each says its REST fallback once. A head that moves is listed on the next poll. ON=0.2 and allow's write-by-rename stay (https://github.com/ashourixyz/swarm-dev/pull/1119).
 - The REST-path cases from shared-list-folder still pass, run by a stub that refuses GraphQL.
 - internal/watch/reads_test.go, the cache's Now pinned: a second GraphQL call within Share seconds takes the copy and starts no gh. At Share seconds it reads again. A run that exits non-zero, or one the bound cuts, is not kept. The taker gets the same rows and budget as the reader. GraphQL's argv equals ListArgv's.
