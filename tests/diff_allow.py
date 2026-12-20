@@ -29,7 +29,8 @@ skipped, neither applied nor counted, and the summary's skipped (in tree a):
 line names it. check parses every entry with it, so a malformed
 one is an error whichever applies. An out/ directory compare cannot find is an error, never an empty
 run. A background step's calls, which diff_run.sh leaves in step.<k> with the step's label on line
-<k> of steps, are the stream calls:<label>, as diff_run.sh names it.
+<k> of steps, are the stream calls:<label>, as diff_run.sh names it. A hunk that starts ^ and only adds
+lines makes a step neither tree has, for a later entry to empty; one left with calls in it is red.
 
 --moved, with --stage alone (--base, --only and no --stage refuse it), passes a step's read calls that
 moved onto the foreground. Once a fixture's hunks have all applied, each step a has and b lacks by
@@ -456,7 +457,10 @@ class Side:
             if got is not None:
                 self.records[path] = [(b"file", b"".join(got))]
             return why
-        if s not in self.plain and s not in b_streams:
+        # A ^ hunk with only + lines may make a step that neither tree has: an entry moved a call into it
+        # and a later one moves the call on. A step no later entry empties is red, as b has none.
+        makes_step = s.startswith(STEP_PREFIX) and hunk.at_start and not hunk.old
+        if s not in self.plain and s not in b_streams and not makes_step:
             return "the run has no such stream"
         got, why = apply(self.plain.get(s, []), hunk)
         if got is not None:

@@ -71,6 +71,8 @@ A hunk's lines work like a unified diff's, with no `@@` line:
 - A line starting with `+` is added.
 - A line starting with a space is context: it is in the stream before and after.
 - `^` as the first line puts the hunk at the stream's start.
+  Such a hunk with only `+` lines may name a background step that neither tree has, when an earlier story moved a call into that step and a later one moved it out.
+  The step is red unless a later entry's hunk empties it.
 - `\ No newline at end of file` after a line means that line has no newline.
 - An empty line counts as an empty context line, since editors strip a lone trailing space.
 
