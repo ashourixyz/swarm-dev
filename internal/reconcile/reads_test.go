@@ -349,8 +349,9 @@ export LC_ALL=C PATH="${ROOT}/bin:${PATH}"
 PROJECT_DIR="${ROOT}/project"; BOARD="${PROJECT_DIR}/board"
 cut_fn() { sed -n "/^$1() {/,/^}/p" "${src}/bin/lib/board.sh"; }
 cut_py() { sed -n "/^PR_BATCH_PY='/,/'\$/p" "${src}/bin/lib/board.sh"; }
-for fn in board pr_key repo_nwo pr_batch pr_batch_read reconcile_reads pr_state; do eval "$(cut_fn "${fn}")"; done
-eval "$(grep '^PR_BATCH_MAX=' "${src}/bin/lib/board.sh")"
+for fn in board reconcile_gh pr_key repo_nwo pr_batch pr_batch_read reconcile_reads pr_state; do eval "$(cut_fn "${fn}")"; done
+eval "$(grep -E '^(PR_BATCH_MAX|RECONCILE_READ_WAIT)=' "${src}/bin/lib/board.sh")"
+eval "$(sed -n '/^within() {/,/^}/p' "${src}/bin/lib/merge.sh")"
 eval "$(cut_py)"
 eval "$(grep -E '^(json|worktree_for)\(\) ' "${src}/bin/swarm.sh")"
 fm() { sed -n "s/^$2: *//p" "$1" | head -1; }
