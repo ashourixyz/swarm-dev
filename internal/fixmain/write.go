@@ -2,7 +2,7 @@ package fixmain
 
 // write.go is bin/lib/merge.sh's fix_main, fix_lock, ignore_fixes, fix_carry and fix_repo_name, rule
 // for rule: the fix-main story a red main gets, written once under the base's lock, and the lines that
-// name it. Nothing runs it yet.
+// name it. cmd/swarm/fix_main.go runs it.
 //
 // As in reds.go, a read that fails gives the answer bash went on with: no red, no story to move, no repo.
 
@@ -67,7 +67,7 @@ type WriteDeps struct {
 	// LogWait is FIX_MAIN_LOG_SECONDS, the time the log reads share.
 	LogWait time.Duration
 	// Lock is state_lock, and LockWait STATE_LOCK_WAIT. It is internal/boardlock's, with a holder file,
-	// since bash's clear_red_main takes the same lock: it breaks one with no holder file once the wait is over.
+	// as ClearRed's is: it breaks one with no holder file once the wait is over.
 	Lock     frontmatter.Lock
 	LockWait time.Duration
 	Stdout   io.Writer

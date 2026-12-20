@@ -1,0 +1,1 @@
+writes each stacked child's lines in .swarm/restack/, its builder's nudge and .swarm/stack/ record, and tells that builder (restack_children)

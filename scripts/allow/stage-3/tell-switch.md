@@ -15,6 +15,7 @@ The hunks below cover three changes: some herdr calls now come from another proc
   The binary runs them through `swarm.sh _upgrade-state`, so they are that run's steps.
 - A tell to a busy agent read its pane for an API-error stop (api_stopped) inside the tell's bash.
   The binary runs `swarm.sh _api-stopped`, so the read is that run's step, in the turn_over fixtures' tells too.
+  #2483 then moved that read to the foreground, so the hunks here only take it out of the tell's step, and wait-agent-pane-wire.md's add it to calls:fg.
 - bash started the queued-tell check and the step-up's note through `${BASH}`, so their steps' labels start with bash's full path (`/usr/bin/bash` on CI).
   The binary starts the check as `bash`, found on PATH, and the note's tell is now the binary's, so its calls move to the `_upgrade-state` and `_note-wake` steps above.
   In tell_ladder_partway the conductor reads busy on CI, so its wake also runs the between-turns check and lists herdr's agents three times, in both trees; on macOS it reads idle and lists them once, so that fixture's hunks apply only on CI.
@@ -25,13 +26,6 @@ The hunks below cover three changes: some herdr calls now come from another proc
 - The two body fixtures (tests/diff_fixtures_tell_ladder.sh) run the binary's tell straight, and only on a tree with bin/ported/tell.
   Against a tree from before the switch, each adds the tell's herdr calls and the files it writes.
 
-
-## tell_queued calls:[bash <tree>/bin/swarm.sh _api-stopped b1 w:9] herdr agent read w:9 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:9 --source recent-unwrapped
-```
 
 ## tell_queued calls:[bash <tree>/bin/swarm.sh tell b1 findings <root>/msg] herdr agent read w:9 --source recent-unwrapped
 
@@ -347,24 +341,10 @@ The hunks below cover three changes: some herdr calls now come from another proc
 +herdr agent read w:9 --source recent-unwrapped
 ```
 
-## turn_over_prompt calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_prompt calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
 
 ```diff
 -herdr agent read w:p1 --source recent-unwrapped
-```
-
-## turn_over_unreadable calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_unreadable calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
@@ -373,24 +353,10 @@ The hunks below cover three changes: some herdr calls now come from another proc
 -herdr agent read w:p1 --source recent-unwrapped
 ```
 
-## turn_over_ended calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_ended calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
 
 ```diff
 -herdr agent read w:p1 --source recent-unwrapped
-```
-
-## turn_over_sidechain calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_sidechain calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
@@ -399,24 +365,10 @@ The hunks below cover three changes: some herdr calls now come from another proc
 -herdr agent read w:p1 --source recent-unwrapped
 ```
 
-## turn_over_past_tail calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_past_tail calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
 
 ```diff
 -herdr agent read w:p1 --source recent-unwrapped
-```
-
-## turn_over_tool_use calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_tool_use calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
@@ -425,24 +377,10 @@ The hunks below cover three changes: some herdr calls now come from another proc
 -herdr agent read w:p1 --source recent-unwrapped
 ```
 
-## turn_over_no_log calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_no_log calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped
 
 ```diff
 -herdr agent read w:p1 --source recent-unwrapped
-```
-
-## turn_over_synthetic calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_synthetic calls:[bash <tree>/bin/swarm.sh tell tob nudge <root>/nudge.md] herdr agent read w:p1 --source recent-unwrapped

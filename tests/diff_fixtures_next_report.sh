@@ -257,8 +257,9 @@ fx_next_report_unlisted() {
 }
 # gh's list of the user's open PRs fails.
 fx_next_report_unlisted_fails() { nr_project; : > "${ROOT}/mine.fail"; }
-# The list outlasts the report's 15 s.
-fx_next_report_unlisted_cut() { nr_project; echo 60 > "${ROOT}/mine.sleep"; FX_ENV+=(SWARM_REPORT_SECONDS=15); }
+# The list outlasts the report's 40 s. It is the last read, so the ones before it must fit in that time: on a
+# slow machine 15 s ran out first, and the list was never asked for.
+fx_next_report_unlisted_cut() { nr_project; echo 60 > "${ROOT}/mine.sleep"; FX_ENV+=(SWARM_REPORT_SECONDS=40); }
 # gh answers with an object, not a list of PRs.
 fx_next_report_unlisted_no_list() { nr_project; echo '{"message":"Not Found"}' > "${ROOT}/mine"; }
 

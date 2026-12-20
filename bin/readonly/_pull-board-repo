@@ -1,0 +1,1 @@
+pulls the main checkout, moves swarm.sh's keys into board state, writes the pull-failed stop's file, and logs its own pull-failed and key-dropped incidents (pull_board_repo)

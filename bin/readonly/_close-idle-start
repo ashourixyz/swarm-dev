@@ -1,0 +1,1 @@
+starts the waiter and writes its pid and log files in .swarm/closing/; the waiter logs its own close-when-idle line (close_when_idle)
