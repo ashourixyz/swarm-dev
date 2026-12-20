@@ -1,0 +1,425 @@
+[
+ {
+  "name": "review, ready and held items, and branches",
+  "calls": null,
+  "out": "o/r pr 1\no/z pr 9\no/r pr 2\no/r branch b\no/r pr 3\no/r pr 4\no/r branch c\no/r branch e\no/r branch f\no/r pr 6\no/r pr 8\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "one origin read per repo",
+  "calls": [
+   "repo\tview\tgit@work:o/other.git\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "o/other branch a\no/other branch b\no/other branch c\no/r branch p\no/r branch q\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a repo gh cannot name is asked once",
+  "calls": [
+   "repo\tview\tgit@work:o/other.git\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a repo that is not there, or has no origin",
+  "calls": null,
+  "out": "o/r pr 1\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "nothing to read",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "1 PR",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "2 PRs",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "o/r#1 OPEN\no/r#2 CLOSED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "51 PRs",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p10: pullRequest(number: 10) { state } p11: pullRequest(number: 11) { state } p12: pullRequest(number: 12) { state } p13: pullRequest(number: 13) { state } p14: pullRequest(number: 14) { state } p15: pullRequest(number: 15) { state } p16: pullRequest(number: 16) { state } p17: pullRequest(number: 17) { state } p18: pullRequest(number: 18) { state } p19: pullRequest(number: 19) { state } p2: pullRequest(number: 2) { state } p20: pullRequest(number: 20) { state } p21: pullRequest(number: 21) { state } p22: pullRequest(number: 22) { state } p23: pullRequest(number: 23) { state } p24: pullRequest(number: 24) { state } p25: pullRequest(number: 25) { state } p26: pullRequest(number: 26) { state } p27: pullRequest(number: 27) { state } p28: pullRequest(number: 28) { state } p29: pullRequest(number: 29) { state } p3: pullRequest(number: 3) { state } p30: pullRequest(number: 30) { state } p31: pullRequest(number: 31) { state } p32: pullRequest(number: 32) { state } p33: pullRequest(number: 33) { state } p34: pullRequest(number: 34) { state } p35: pullRequest(number: 35) { state } p36: pullRequest(number: 36) { state } p37: pullRequest(number: 37) { state } p38: pullRequest(number: 38) { state } p39: pullRequest(number: 39) { state } p4: pullRequest(number: 4) { state } p40: pullRequest(number: 40) { state } p41: pullRequest(number: 41) { state } p42: pullRequest(number: 42) { state } p43: pullRequest(number: 43) { state } p44: pullRequest(number: 44) { state } p45: pullRequest(number: 45) { state } p46: pullRequest(number: 46) { state } p47: pullRequest(number: 47) { state } p48: pullRequest(number: 48) { state } p49: pullRequest(number: 49) { state } p5: pullRequest(number: 5) { state } p50: pullRequest(number: 50) { state } p51: pullRequest(number: 51) { state } p6: pullRequest(number: 6) { state } p7: pullRequest(number: 7) { state } p8: pullRequest(number: 8) { state } } }\t",
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p9: pullRequest(number: 9) { state } } }\t"
+  ],
+  "out": "o/r#1 OPEN\no/r#9 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "1 branch",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "@story/a-b-1 https://github.com/o/r/pull/7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nasked o/r a-b-1\no/r#7 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "2 branches",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: OPEN) { totalCount } h_a_b_2: pullRequests(headRefName: \"story/a-b-2\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_2: pullRequests(headRefName: \"story/a-b-2\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "@story/a-b-1 - -\n@story/a-b-2 https://github.com/o/r/pull/7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nasked o/r a-b-1\nasked o/r a-b-2\no/r#7 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "51 branches",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_1: pullRequests(headRefName: \"story/a-b-1\", states: OPEN) { totalCount } h_a_b_10: pullRequests(headRefName: \"story/a-b-10\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_10: pullRequests(headRefName: \"story/a-b-10\", states: OPEN) { totalCount } h_a_b_11: pullRequests(headRefName: \"story/a-b-11\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_11: pullRequests(headRefName: \"story/a-b-11\", states: OPEN) { totalCount } h_a_b_12: pullRequests(headRefName: \"story/a-b-12\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_12: pullRequests(headRefName: \"story/a-b-12\", states: OPEN) { totalCount } h_a_b_13: pullRequests(headRefName: \"story/a-b-13\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_13: pullRequests(headRefName: \"story/a-b-13\", states: OPEN) { totalCount } h_a_b_14: pullRequests(headRefName: \"story/a-b-14\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_14: pullRequests(headRefName: \"story/a-b-14\", states: OPEN) { totalCount } h_a_b_15: pullRequests(headRefName: \"story/a-b-15\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_15: pullRequests(headRefName: \"story/a-b-15\", states: OPEN) { totalCount } h_a_b_16: pullRequests(headRefName: \"story/a-b-16\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_16: pullRequests(headRefName: \"story/a-b-16\", states: OPEN) { totalCount } h_a_b_17: pullRequests(headRefName: \"story/a-b-17\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_17: pullRequests(headRefName: \"story/a-b-17\", states: OPEN) { totalCount } h_a_b_18: pullRequests(headRefName: \"story/a-b-18\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_18: pullRequests(headRefName: \"story/a-b-18\", states: OPEN) { totalCount } h_a_b_19: pullRequests(headRefName: \"story/a-b-19\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_19: pullRequests(headRefName: \"story/a-b-19\", states: OPEN) { totalCount } h_a_b_2: pullRequests(headRefName: \"story/a-b-2\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_2: pullRequests(headRefName: \"story/a-b-2\", states: OPEN) { totalCount } h_a_b_20: pullRequests(headRefName: \"story/a-b-20\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_20: pullRequests(headRefName: \"story/a-b-20\", states: OPEN) { totalCount } h_a_b_21: pullRequests(headRefName: \"story/a-b-21\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_21: pullRequests(headRefName: \"story/a-b-21\", states: OPEN) { totalCount } h_a_b_22: pullRequests(headRefName: \"story/a-b-22\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_22: pullRequests(headRefName: \"story/a-b-22\", states: OPEN) { totalCount } h_a_b_23: pullRequests(headRefName: \"story/a-b-23\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_23: pullRequests(headRefName: \"story/a-b-23\", states: OPEN) { totalCount } h_a_b_24: pullRequests(headRefName: \"story/a-b-24\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_24: pullRequests(headRefName: \"story/a-b-24\", states: OPEN) { totalCount } h_a_b_25: pullRequests(headRefName: \"story/a-b-25\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_25: pullRequests(headRefName: \"story/a-b-25\", states: OPEN) { totalCount } h_a_b_26: pullRequests(headRefName: \"story/a-b-26\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_26: pullRequests(headRefName: \"story/a-b-26\", states: OPEN) { totalCount } h_a_b_27: pullRequests(headRefName: \"story/a-b-27\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_27: pullRequests(headRefName: \"story/a-b-27\", states: OPEN) { totalCount } h_a_b_28: pullRequests(headRefName: \"story/a-b-28\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_28: pullRequests(headRefName: \"story/a-b-28\", states: OPEN) { totalCount } h_a_b_29: pullRequests(headRefName: \"story/a-b-29\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_29: pullRequests(headRefName: \"story/a-b-29\", states: OPEN) { totalCount } h_a_b_3: pullRequests(headRefName: \"story/a-b-3\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_3: pullRequests(headRefName: \"story/a-b-3\", states: OPEN) { totalCount } h_a_b_30: pullRequests(headRefName: \"story/a-b-30\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_30: pullRequests(headRefName: \"story/a-b-30\", states: OPEN) { totalCount } h_a_b_31: pullRequests(headRefName: \"story/a-b-31\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_31: pullRequests(headRefName: \"story/a-b-31\", states: OPEN) { totalCount } h_a_b_32: pullRequests(headRefName: \"story/a-b-32\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_32: pullRequests(headRefName: \"story/a-b-32\", states: OPEN) { totalCount } h_a_b_33: pullRequests(headRefName: \"story/a-b-33\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_33: pullRequests(headRefName: \"story/a-b-33\", states: OPEN) { totalCount } h_a_b_34: pullRequests(headRefName: \"story/a-b-34\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_34: pullRequests(headRefName: \"story/a-b-34\", states: OPEN) { totalCount } h_a_b_35: pullRequests(headRefName: \"story/a-b-35\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_35: pullRequests(headRefName: \"story/a-b-35\", states: OPEN) { totalCount } h_a_b_36: pullRequests(headRefName: \"story/a-b-36\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_36: pullRequests(headRefName: \"story/a-b-36\", states: OPEN) { totalCount } h_a_b_37: pullRequests(headRefName: \"story/a-b-37\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_37: pullRequests(headRefName: \"story/a-b-37\", states: OPEN) { totalCount } h_a_b_38: pullRequests(headRefName: \"story/a-b-38\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_38: pullRequests(headRefName: \"story/a-b-38\", states: OPEN) { totalCount } h_a_b_39: pullRequests(headRefName: \"story/a-b-39\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_39: pullRequests(headRefName: \"story/a-b-39\", states: OPEN) { totalCount } h_a_b_4: pullRequests(headRefName: \"story/a-b-4\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_4: pullRequests(headRefName: \"story/a-b-4\", states: OPEN) { totalCount } h_a_b_40: pullRequests(headRefName: \"story/a-b-40\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_40: pullRequests(headRefName: \"story/a-b-40\", states: OPEN) { totalCount } h_a_b_41: pullRequests(headRefName: \"story/a-b-41\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_41: pullRequests(headRefName: \"story/a-b-41\", states: OPEN) { totalCount } h_a_b_42: pullRequests(headRefName: \"story/a-b-42\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_42: pullRequests(headRefName: \"story/a-b-42\", states: OPEN) { totalCount } h_a_b_43: pullRequests(headRefName: \"story/a-b-43\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_43: pullRequests(headRefName: \"story/a-b-43\", states: OPEN) { totalCount } h_a_b_44: pullRequests(headRefName: \"story/a-b-44\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_44: pullRequests(headRefName: \"story/a-b-44\", states: OPEN) { totalCount } h_a_b_45: pullRequests(headRefName: \"story/a-b-45\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_45: pullRequests(headRefName: \"story/a-b-45\", states: OPEN) { totalCount } h_a_b_46: pullRequests(headRefName: \"story/a-b-46\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_46: pullRequests(headRefName: \"story/a-b-46\", states: OPEN) { totalCount } h_a_b_47: pullRequests(headRefName: \"story/a-b-47\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_47: pullRequests(headRefName: \"story/a-b-47\", states: OPEN) { totalCount } h_a_b_48: pullRequests(headRefName: \"story/a-b-48\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_48: pullRequests(headRefName: \"story/a-b-48\", states: OPEN) { totalCount } h_a_b_49: pullRequests(headRefName: \"story/a-b-49\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_49: pullRequests(headRefName: \"story/a-b-49\", states: OPEN) { totalCount } h_a_b_5: pullRequests(headRefName: \"story/a-b-5\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_5: pullRequests(headRefName: \"story/a-b-5\", states: OPEN) { totalCount } h_a_b_50: pullRequests(headRefName: \"story/a-b-50\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_50: pullRequests(headRefName: \"story/a-b-50\", states: OPEN) { totalCount } h_a_b_51: pullRequests(headRefName: \"story/a-b-51\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_51: pullRequests(headRefName: \"story/a-b-51\", states: OPEN) { totalCount } h_a_b_6: pullRequests(headRefName: \"story/a-b-6\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_6: pullRequests(headRefName: \"story/a-b-6\", states: OPEN) { totalCount } h_a_b_7: pullRequests(headRefName: \"story/a-b-7\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_7: pullRequests(headRefName: \"story/a-b-7\", states: OPEN) { totalCount } h_a_b_8: pullRequests(headRefName: \"story/a-b-8\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_8: pullRequests(headRefName: \"story/a-b-8\", states: OPEN) { totalCount } } }\t",
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b_9: pullRequests(headRefName: \"story/a-b-9\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b_9: pullRequests(headRefName: \"story/a-b-9\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "asked o/r a-b-1\nasked o/r a-b-10\nasked o/r a-b-11\nasked o/r a-b-12\nasked o/r a-b-13\nasked o/r a-b-14\nasked o/r a-b-15\nasked o/r a-b-16\nasked o/r a-b-17\nasked o/r a-b-18\nasked o/r a-b-19\nasked o/r a-b-2\nasked o/r a-b-20\nasked o/r a-b-21\nasked o/r a-b-22\nasked o/r a-b-23\nasked o/r a-b-24\nasked o/r a-b-25\nasked o/r a-b-26\nasked o/r a-b-27\nasked o/r a-b-28\nasked o/r a-b-29\nasked o/r a-b-3\nasked o/r a-b-30\nasked o/r a-b-31\nasked o/r a-b-32\nasked o/r a-b-33\nasked o/r a-b-34\nasked o/r a-b-35\nasked o/r a-b-36\nasked o/r a-b-37\nasked o/r a-b-38\nasked o/r a-b-39\nasked o/r a-b-4\nasked o/r a-b-40\nasked o/r a-b-41\nasked o/r a-b-42\nasked o/r a-b-43\nasked o/r a-b-44\nasked o/r a-b-45\nasked o/r a-b-46\nasked o/r a-b-47\nasked o/r a-b-48\nasked o/r a-b-49\nasked o/r a-b-5\nasked o/r a-b-50\nasked o/r a-b-51\nasked o/r a-b-6\nasked o/r a-b-7\nasked o/r a-b-8\nasked o/r a-b-9",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "51 PRs and branches",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_s1: pullRequests(headRefName: \"story/s1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s1: pullRequests(headRefName: \"story/s1\", states: OPEN) { totalCount } h_s10: pullRequests(headRefName: \"story/s10\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s10: pullRequests(headRefName: \"story/s10\", states: OPEN) { totalCount } h_s11: pullRequests(headRefName: \"story/s11\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s11: pullRequests(headRefName: \"story/s11\", states: OPEN) { totalCount } h_s12: pullRequests(headRefName: \"story/s12\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s12: pullRequests(headRefName: \"story/s12\", states: OPEN) { totalCount } h_s13: pullRequests(headRefName: \"story/s13\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s13: pullRequests(headRefName: \"story/s13\", states: OPEN) { totalCount } h_s14: pullRequests(headRefName: \"story/s14\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s14: pullRequests(headRefName: \"story/s14\", states: OPEN) { totalCount } h_s15: pullRequests(headRefName: \"story/s15\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s15: pullRequests(headRefName: \"story/s15\", states: OPEN) { totalCount } h_s16: pullRequests(headRefName: \"story/s16\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s16: pullRequests(headRefName: \"story/s16\", states: OPEN) { totalCount } h_s17: pullRequests(headRefName: \"story/s17\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s17: pullRequests(headRefName: \"story/s17\", states: OPEN) { totalCount } h_s18: pullRequests(headRefName: \"story/s18\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s18: pullRequests(headRefName: \"story/s18\", states: OPEN) { totalCount } h_s19: pullRequests(headRefName: \"story/s19\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s19: pullRequests(headRefName: \"story/s19\", states: OPEN) { totalCount } h_s2: pullRequests(headRefName: \"story/s2\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s2: pullRequests(headRefName: \"story/s2\", states: OPEN) { totalCount } h_s20: pullRequests(headRefName: \"story/s20\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s20: pullRequests(headRefName: \"story/s20\", states: OPEN) { totalCount } h_s21: pullRequests(headRefName: \"story/s21\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s21: pullRequests(headRefName: \"story/s21\", states: OPEN) { totalCount } h_s22: pullRequests(headRefName: \"story/s22\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s22: pullRequests(headRefName: \"story/s22\", states: OPEN) { totalCount } h_s23: pullRequests(headRefName: \"story/s23\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s23: pullRequests(headRefName: \"story/s23\", states: OPEN) { totalCount } h_s24: pullRequests(headRefName: \"story/s24\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s24: pullRequests(headRefName: \"story/s24\", states: OPEN) { totalCount } h_s25: pullRequests(headRefName: \"story/s25\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s25: pullRequests(headRefName: \"story/s25\", states: OPEN) { totalCount } h_s3: pullRequests(headRefName: \"story/s3\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s3: pullRequests(headRefName: \"story/s3\", states: OPEN) { totalCount } h_s4: pullRequests(headRefName: \"story/s4\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s4: pullRequests(headRefName: \"story/s4\", states: OPEN) { totalCount } h_s5: pullRequests(headRefName: \"story/s5\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s5: pullRequests(headRefName: \"story/s5\", states: OPEN) { totalCount } h_s6: pullRequests(headRefName: \"story/s6\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s6: pullRequests(headRefName: \"story/s6\", states: OPEN) { totalCount } h_s7: pullRequests(headRefName: \"story/s7\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s7: pullRequests(headRefName: \"story/s7\", states: OPEN) { totalCount } h_s8: pullRequests(headRefName: \"story/s8\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s8: pullRequests(headRefName: \"story/s8\", states: OPEN) { totalCount } h_s9: pullRequests(headRefName: \"story/s9\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s9: pullRequests(headRefName: \"story/s9\", states: OPEN) { totalCount } p1: pullRequest(number: 1) { state } p10: pullRequest(number: 10) { state } p11: pullRequest(number: 11) { state } p12: pullRequest(number: 12) { state } p13: pullRequest(number: 13) { state } p14: pullRequest(number: 14) { state } p15: pullRequest(number: 15) { state } p16: pullRequest(number: 16) { state } p17: pullRequest(number: 17) { state } p18: pullRequest(number: 18) { state } p19: pullRequest(number: 19) { state } p2: pullRequest(number: 2) { state } p20: pullRequest(number: 20) { state } p21: pullRequest(number: 21) { state } p22: pullRequest(number: 22) { state } p23: pullRequest(number: 23) { state } p24: pullRequest(number: 24) { state } p25: pullRequest(number: 25) { state } p26: pullRequest(number: 26) { state } p3: pullRequest(number: 3) { state } p4: pullRequest(number: 4) { state } p5: pullRequest(number: 5) { state } p6: pullRequest(number: 6) { state } p7: pullRequest(number: 7) { state } p8: pullRequest(number: 8) { state } } }\t",
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p9: pullRequest(number: 9) { state } } }\t"
+  ],
+  "out": "asked o/r s1\nasked o/r s10\nasked o/r s11\nasked o/r s12\nasked o/r s13\nasked o/r s14\nasked o/r s15\nasked o/r s16\nasked o/r s17\nasked o/r s18\nasked o/r s19\nasked o/r s2\nasked o/r s20\nasked o/r s21\nasked o/r s22\nasked o/r s23\nasked o/r s24\nasked o/r s25\nasked o/r s3\nasked o/r s4\nasked o/r s5\nasked o/r s6\nasked o/r s7\nasked o/r s8\nasked o/r s9",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a repo with one PR is left out",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"a\", name: \"b\") { h_s: pullRequests(headRefName: \"story/s\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s: pullRequests(headRefName: \"story/s\", states: OPEN) { totalCount } } }\t",
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "asked a/b s",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "one PR on two items",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } } }\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a null alias",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "o/r#1 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "an open PR hides the merged one",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a1: pullRequests(headRefName: \"story/a1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a1: pullRequests(headRefName: \"story/a1\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "@story/a1 - -\nasked o/r a1",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a null count of open PRs",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a1: pullRequests(headRefName: \"story/a1\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a1: pullRequests(headRefName: \"story/a1\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "asked o/r a1",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a merged PR under a moved repo",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b: pullRequests(headRefName: \"story/a-b\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b: pullRequests(headRefName: \"story/a-b\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "@story/a-b https://github.com/new/name/pull/7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nasked o/r a-b\nnew/name#7 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a failed gh with a partial answer",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "o/r#1 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a failed gh with no answer",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"a\", name: \"b\") { h_s: pullRequests(headRefName: \"story/s\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_s: pullRequests(headRefName: \"story/s\", states: OPEN) { totalCount } } }\t",
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "asked a/b s\no/r#1 MERGED",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "an answer that is not JSON",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a repo GitHub does not have",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "from the batch",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t"
+  ],
+  "out": "MERGED\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a null alias from gh pr view",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { p1: pullRequest(number: 1) { state } p2: pullRequest(number: 2) { state } } }\t",
+   "pr\tview\thttps://github.com/o/r/pull/2\t--json\tstate\t"
+  ],
+  "out": "OPEN\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a repo's one PR from gh pr view",
+  "calls": [
+   "pr\tview\thttps://github.com/o/r/pull/1\t--json\tstate\t"
+  ],
+  "out": "CLOSED\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a moved repo's PR from the batch",
+  "calls": [
+   "api\tgraphql\t-f\tquery=query { repository(owner: \"o\", name: \"r\") { h_a_b: pullRequests(headRefName: \"story/a-b\", states: MERGED, first: 1, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { url headRefOid } } o_a_b: pullRequests(headRefName: \"story/a-b\", states: OPEN) { totalCount } } }\t"
+  ],
+  "out": "MERGED\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "a failed gh pr view",
+  "calls": [
+   "pr\tview\thttps://github.com/o/r/pull/1\t--json\tstate\t"
+  ],
+  "out": "",
+  "err": "HTTP 502\n",
+  "code": 1
+ },
+ {
+  "name": "a failed gh pr view with an answer",
+  "calls": [
+   "pr\tview\thttps://github.com/o/r/pull/1\t--json\tstate\t"
+  ],
+  "out": "OPEN\n",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "an answer with no state",
+  "calls": [
+   "pr\tview\thttps://github.com/o/r/pull/1\t--json\tstate\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "a URL that is no PR's",
+  "calls": [
+   "pr\tview\tnot-a-pr\t--json\tstate\t"
+  ],
+  "out": "",
+  "err": "no pull requests found\n",
+  "code": 1
+ },
+ {
+  "name": "URL https://github.com/o/r/pull/7",
+  "calls": null,
+  "out": "o/r 7\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "URL https://github.com/o/r/pull/007",
+  "calls": null,
+  "out": "o/r 007\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "URL https://github.com/a.b/c_d-e/pull/12",
+  "calls": null,
+  "out": "a.b/c_d-e 12\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "URL https://github.com/o/r/pull/7/files",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL https://github.com/o/r/pull/",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL http://github.com/o/r/pull/7",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL https://github.com/o/pull/7",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL https://gitlab.com/o/r/pull/7",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL xhttps://github.com/o/r/pull/7",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "URL ",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "origin https://github.com/o/r.git",
+  "calls": null,
+  "out": "o/r\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin https://github.com/o/r",
+  "calls": null,
+  "out": "o/r\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin https://user@github.com/o/r.git",
+  "calls": null,
+  "out": "o/r\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin git@github.com:o/r.git",
+  "calls": null,
+  "out": "o/r\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin ssh://git@github.com/o/r.git",
+  "calls": null,
+  "out": "o/r\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin https://github.com/o/.git",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "origin https://github.com/o/r/",
+  "calls": [
+   "repo\tview\thttps://github.com/o/r/\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "me/named\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin git@work:o/other.git",
+  "calls": [
+   "repo\tview\tgit@work:o/other.git\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "me/named\n",
+  "err": "",
+  "code": 0
+ },
+ {
+  "name": "origin ",
+  "calls": null,
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "gh names no repo",
+  "calls": [
+   "repo\tview\tgit@work:o/other.git\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 1
+ },
+ {
+  "name": "gh fails",
+  "calls": [
+   "repo\tview\tgit@work:o/other.git\t--json\tnameWithOwner\t-q\t.nameWithOwner\t"
+  ],
+  "out": "",
+  "err": "",
+  "code": 1
+ }
+]
