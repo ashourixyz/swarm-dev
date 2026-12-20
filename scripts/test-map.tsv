@@ -684,7 +684,7 @@ internal/leadqueue/bottleneck*.go cmd/swarm/lead_bottleneck*.go	tests/lead_bottl
 # reconcile's closed-PR read and its _combined-into entry: reconcile_combined_test.sh drives reconcile
 # through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/reconcile/** cmd/swarm/combined_into*.go	tests/reconcile_combined_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The Go funcs over reconcile's bridge arms: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
+# The Go funcs over reconcile's bridge arms, and its pull's: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/finishsafe, which delete_item's _state-drop --item runs to move a finished item's file into done/ on a board outside the repo:
