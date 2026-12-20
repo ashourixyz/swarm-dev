@@ -1370,6 +1370,7 @@ A section that started in time runs to its end, so a run takes at most the deadl
 Build one story.
 It warns when an open story of another epic touches the same part (or one that starts with it) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).
 It refuses a story whose file in the main checkout has an edit `origin/<base>` lacks, uncommitted or in a local commit ([§ Building](reference-building.md#building), Board state).
+Before it reads anything, it refuses a project that is a board PR's worktree, `<repo>-wt/_board-*`, as `SWARM_PROJECT` can name one: that worktree's board is a stale copy, and the refusal names the main checkout to run it from.
 When a start runs nothing, it waits 3 seconds and starts the builder again in the same worktree with the same brief, up to 3 starts in all.
 That covers herdr's `pane ... not found`, `the pane's shell did not take the agent's environment` and `agent_not_found` with nothing sent.
 Each failure it retries logs a `story <slug>` line in events.tsv ending `(try N of 3)`, and a third failure is the command's own line, ending `(try 3 of 3)`.

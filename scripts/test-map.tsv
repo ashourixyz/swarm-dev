@@ -802,6 +802,9 @@ internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_le
 # flow_sections_test.sh read stories through it, escalate_ladder_test.sh checks the step-up brief's story,
 # and nopy_test.sh runs fx_storytext_body. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/dataset_test.sh tests/flow_test.sh tests/flow_sections_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The story entry's board worktree check (internal/story's WorktreeGuard): board_worktree_guard_test.sh runs it,
+# and the diff run's fixture in diff_fixtures_board_worktree.sh. It comes before internal/story's row, which would take it.
+internal/story/worktree_guard*.go tests/diff_fixtures_board_worktree.sh	tests/board_worktree_guard_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The story entry (cmd/swarm/story.go) and the flow it runs (internal/story's Build, its start loop, Path and
 # Unpushed): the tests that run swarm.sh story, plain, --strict, stacked, held and retried, and nopy_test.sh's story
 # body fixtures. It comes before internal/story's row, which would take these files. The Go row's tests are its floor.
