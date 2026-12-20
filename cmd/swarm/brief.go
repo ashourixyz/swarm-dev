@@ -35,7 +35,7 @@ const (
 )
 
 func init() {
-	// story_brief (bin/lib/build.sh) runs it for build_story and the handover brief (bin/lib/lifecycle.sh),
+	// The story entry (story.go) runs it in process, story_brief (bin/lib/build.sh) for the handover brief (bin/lib/lifecycle.sh),
 	// and the tests run `swarm.sh _brief <slug>` for a story's builder brief.
 	register("_brief", entry{needsFrame: true, run: briefEntry})
 }

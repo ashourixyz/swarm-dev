@@ -9,12 +9,12 @@ import (
 )
 
 // roleReasonFlag is story_role's form of _role: a refusal's reason goes on stdout, bare, and the
-// entry exits 1 with nothing on stderr, as bash's story_role printed it for build_story's die.
+// entry exits 1 with nothing on stderr, as bash's story_role printed it for build_story's die. The story entry (story.go) calls story.Role itself.
 const roleReasonFlag = "--reason"
 
 func init() {
-	// swarm.sh _role <slug> (a test hook) runs it through its marker, and bash's story_role
-	// (bin/lib/build.sh) as `_role --reason <slug>`, for build_story.
+	// swarm.sh _role <slug> (a test hook) runs it through its marker, and `_role --reason <slug>` is
+	// the form bash's story_role ran.
 	register("_role", entry{needsFrame: true, run: roleEntry})
 }
 

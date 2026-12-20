@@ -1,6 +1,6 @@
 // Package oldbuild is old_build_hold and clear_old_build (bin/lib/build.sh), once bash's: what keeps a
 // story's old build (its worktree, its story/<slug> branch, or both) from being cleared for a new
-// start, and the clear. Nothing runs it yet: story-port wires it into the story command.
+// start, and the clear. The story entry (cmd/swarm/story.go) runs it.
 //
 // internal/tidy's Worktrees makes near-equal checks, in its own words and order, so the two share no
 // code.

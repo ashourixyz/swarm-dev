@@ -13,7 +13,7 @@ import (
 const goalPreflightArgs = 4
 
 func init() {
-	// bash's goal_preflight (bin/lib/build.sh) runs it for build_story, step_up, step_up_resume and
+	// bash's goal_preflight (bin/lib/build.sh) runs it for step_up, step_up_resume and
 	// start_rung (through restart_fresh_ready too), and sets PREFLIGHT_GOAL from its stdout. Its herdr
 	// call, the agent list, keeps the signals it had under require_claude, which ran no signalsJobQuit.
 	register("_goal-preflight", entry{needsFrame: true, run: goalPreflight})

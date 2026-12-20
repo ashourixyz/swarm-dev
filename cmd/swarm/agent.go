@@ -55,8 +55,8 @@ var agentUUIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 func init() {
 	// `swarm.sh agent`, in place of bash's agent_cmd.
 	register(agentEntry, entry{needsFrame: true, run: func(c *call) int { return agentCmd(c, os.Environ()) }})
-	// bash's start_agent (bin/lib/agents.sh) runs it for its six callers: build_story, review_agent,
-	// start_conductor, start_rung, restart_fresh and codex_fallback.
+	// bash's start_agent (bin/lib/agents.sh) runs it for its five callers: review_agent,
+	// start_conductor, start_rung, restart_fresh and codex_fallback. The story entry runs agentStart in process.
 	register(agentStartEntry, entry{needsFrame: true, run: func(c *call) int { return agentStartCmd(c, os.Environ()) }})
 }
 

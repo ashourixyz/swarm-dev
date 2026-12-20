@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	// bash's start_retryable (bin/lib/build.sh) runs it, for build_story and review_start_failed.
+	// bash's start_retryable (bin/lib/build.sh) runs it, for review_start_failed.
 	register("_start-retryable", entry{run: startRetryableCmd})
 }
 

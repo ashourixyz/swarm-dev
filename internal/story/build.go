@@ -1,8 +1,8 @@
 package story
 
 // This file is build_story (bin/lib/build.sh:320-424 at 5038f55a): a story's checks, its worktree and
-// its brief, in bash's order, then startloop.go's starts. Nothing runs it yet: story-port fills
-// BuildDeps from the packages each step names and deletes the bash.
+// its brief, in bash's order, then startloop.go's starts. The story entry (cmd/swarm/story.go) runs it,
+// filling BuildDeps from the packages each step names.
 //
 // The order is the contract. Nothing is made before the old build is cleared, and the clash record,
 // the open parents and the worktree can still refuse after that, leaving the old build gone and
@@ -45,6 +45,9 @@ const (
 	buildKindLead     = "lead"
 	buildKindOperator = "operator"
 )
+
+// buildDie starts a nested die's line on stderr, which Build says for a read bash's $( ) died in.
+const buildDie = "swarm: "
 
 // The events.tsv commands Build records: a retried try's story line, a stacked retry's stacked line and
 // an escalate build's line.
@@ -180,9 +183,14 @@ func (b *buildRun) file() error {
 	return nil
 }
 
-// status is step 2. A status that cannot be read is not ready, as bash's [[ "$(fm ...)" ]] read it.
+// status is step 2. A status that cannot be read is not ready, as bash's [[ "$(fm ...)" ]] read it,
+// after the read's error on stderr, as fm's die in that $( ) said it.
 func (b *buildRun) status() error {
-	if st, _ := roleValue(b.d.FM.FM, b.story, buildKeyStatus); st != buildReady {
+	st, err := roleValue(b.d.FM.FM, b.story, buildKeyStatus)
+	if err != nil {
+		b.say(buildDie + err.Error() + "\n")
+	}
+	if st != buildReady {
 		return errors.New(b.slug + " is not status: ready")
 	}
 	why, held, err := b.d.LeadHold()

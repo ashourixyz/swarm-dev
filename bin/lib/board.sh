@@ -1145,7 +1145,7 @@ list_lines() {
 }
 
 # story_deps <story>... — for each story or epic file, in order, one line: the depends_on slugs in its
-# front matter (fm_list), then the stacked_on: slug build_story wrote to its state file when
+# front matter (fm_list), then the stacked_on: slug the story command (internal/story's Build) wrote to its state file when
 # stack_on_clash stacked it on a story it clashes with: the stories it waits on. The rule is the
 # binary's (internal/graph's StoryDeps, through cmd/swarm/reader_lists.go), so each call starts it
 # once: a loop over the board passes every story it reads in one call, not one call a story.
@@ -1229,13 +1229,6 @@ open_parents() { (binary_run _reader open-parents "$@") || graph_failed parents 
 # _reader open-pr); fails when there is none or gh cannot tell, a git or gh call past the binary's unblock bound
 # too.
 open_pr() { binary_run _reader open-pr "$1" "$2"; }
-
-# clash_parent <story> — with stack_on_clash = on, the one story a ready <story> starts stacked on in
-# place of waiting for it to merge, and succeed; fail with nothing printed otherwise. The binary's
-# _reader clash-parent decides it (internal/unblock's ClashParent): <story> has no open depends_on, no
-# held_by: and no build yet, and exactly one story whose touches clash with its own is running, which
-# it can start on as unblock would stack it. A board it cannot read waits, as with off.
-clash_parent() { binary_run _reader clash-parent "$1"; }
 
 # last_event <slug> — the command and outcome of the last events.tsv line for <slug>, tab-separated, the
 # outcome without its key=value tail (EVENT_OUTCOME_AWK), so `reconcile<tab>ok (reopened)` compares whole.

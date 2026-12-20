@@ -9,8 +9,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// The folder Unpushed writes its three copies in: a new one per run, under <ProjectDir>/.swarm/,
-// named for the slug, and removed before it returns.
+// The folder Unpushed writes its three copies in: a new one per run, under Board's Tmp (else
+// <ProjectDir>/.swarm/), named for the slug, and removed before it returns.
 const (
 	unpushedParent = "/.swarm"
 	unpushedPrefix = "unpushed-"
@@ -72,6 +72,9 @@ func Unpushed(b Board, slug, src, base string) error {
 // them, and removes the folder. It says whether the merge was clean and gave origin's copy unchanged.
 func unpushedMerge(b Board, slug string, here, base, origin []byte) (bool, error) {
 	parent := b.ProjectDir + unpushedParent
+	if b.Tmp != "" {
+		parent = b.Tmp
+	}
 	if err := b.Store.MkdirAll(parent); err != nil {
 		return false, errors.New(slug + ": mktemp failed; nothing was started")
 	}

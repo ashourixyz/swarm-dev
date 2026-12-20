@@ -1,7 +1,7 @@
 // Package stack is a stacked story's start, from stack_start, stack_brief and merge_clash in
 // bin/lib/build.sh: the worktree on story/<slug> at the first parent's open PR branch, each other
 // parent's branch merged in, a parent whose merge conflicts left out, the stacked event, and the
-// brief's stacked lines. Nothing runs it yet: story-port wires Start and Brief and deletes the bash.
+// brief's stacked lines. The story entry (cmd/swarm/story.go) runs Start, and Build writes Brief.
 //
 // It starts no process itself. Git runs through Repo, each call under a bound, and each parent's open
 // PR is read through Parent, which the wiring fills with unblock.Board's ParentBranch, whose gh the

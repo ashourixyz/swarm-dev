@@ -97,31 +97,45 @@ fx_story_stacked_retry() {
 # turns`, and the /goal sets: exit 0.
 fx_story_goal() { goal_project set; echo "goal = 3" > "${ROOT}/proj/.claude/swarm/config"; }
 
-# story_body <slug> — the body's command: a tree with bin/ported/story runs its binary directly as
-# `story <slug>`, with the frame bash's binary_run hands it and the tree's bin/gh-shim first on PATH,
+# story_body <arg>... — the body's command: a tree with bin/ported/story runs its binary directly as
+# `story <arg>...`, with the frame bash's binary_run hands it and the tree's bin/gh-shim first on PATH,
 # before diff_run.sh's shims, as swarm.sh puts it. It never runs through swarm.sh, whose own start runs
 # awk, so tests/nopy_list.txt can bar python3, awk, sed and perl for it. The frame comes from the
 # tree's swarm.sh story run in the build, from FX_CWD with FX_ENV, with SWARMDEV_BIN a wrapper that
 # writes its environment for `story` and runs the tree's binary for every other entry: the SWARMDEV_
 # frame (its die and fields files empty, as at a nested level) and the gh shim's SWARM_GH_ settings.
-# An older tree runs `swarm.sh story <slug>`, the bash, so stdout, stderr, exit, files and calls are
-# all compared, on this tree and on the one that ports story.
+# That run's .swarm/ (main's events.tsv line, and the folder itself in a fresh project, which lets the
+# gh shim log) is put back as it was, so the command starts on the project the build made.
+# An older tree runs `swarm.sh story <arg>...`, the bash, then drops main's events.tsv line, its last
+# (and the file, left empty where it had none): main logs story's outcome, and the binary run alone
+# never does. So stdout, stderr, exit, files and calls are all compared, on this tree and on the one
+# that ports story, with events.tsv holding the lines story itself wrote.
 # shellcheck disable=SC2016 # the wrapper's and the inner bash's own shells expand their variables
 story_body() {
-  local wrap="${ROOT}/story-frame" out="${ROOT}/story-frame.env" bin line
-  if [[ ! -f "${TREE}/bin/ported/story" ]]; then FX_CMD=(bash "${TREE}/bin/swarm.sh" story "$1"); return 0; fi
+  local wrap="${ROOT}/story-frame" out="${ROOT}/story-frame.env" sw="${FX_CWD:?story_body needs FX_CWD}/.swarm" kept="${ROOT}/story-frame.swarm" bin line
+  if [[ ! -f "${TREE}/bin/ported/story" ]]; then
+    FX_CMD=(bash -c 'ev=$1; shift; had=; t="$(printf "\t")"; [ -e "${ev}" ] && had=1; bash "$@"; rc=$?
+      case "$(tail -n 1 "${ev}" 2>/dev/null)" in
+        *"${t}story${t}${!#}${t}"*) sed "\$d" "${ev}" > "${ev}.tmp" && mv "${ev}.tmp" "${ev}"
+          [ -s "${ev}" ] || [ -n "${had}" ] || rm -f "${ev}" ;;
+      esac
+      exit "${rc}"' _ "${sw}/events.tsv" "${TREE}/bin/swarm.sh" story "$@")
+    return 0
+  fi
   bin="$(moved_bin)"
   printf '%s\n' '#!/bin/sh' '[ "$1" = story ] || exec "${STORY_FRAME_REAL}" "$@"' 'env > "${STORY_FRAME_OUT}"' > "${wrap}"
   chmod +x "${wrap}"
+  rm -rf "${kept}"; [[ ! -e "${sw}" ]] || cp -Rp "${sw}" "${kept}"
   (cd "${FX_CWD:-${ROOT}}" && env -i HOME="${HOME}" TMPDIR="${ROOT}" CLAUDE_CONFIG_DIR="${ROOT}/claude-config" \
     HERDR_BIN_PATH="${FX_HERDR}" "${FX_ENV[@]}" SWARMDEV_BIN="${wrap}" STORY_FRAME_REAL="${bin}" STORY_FRAME_OUT="${out}" \
-    bash "${TREE}/bin/swarm.sh" story "$1") > /dev/null 2>&1 || true
+    bash "${TREE}/bin/swarm.sh" story "$@") > /dev/null 2>&1 || true
+  rm -rf "${sw}"; [[ ! -e "${kept}" ]] || mv "${kept}" "${sw}"
   rm -f "${wrap}"
-  [[ -s "${out}" ]] || { echo "story body: ${TREE}/bin/swarm.sh story $1 never ran the binary's story" >&2; return 1; }
+  [[ -s "${out}" ]] || { echo "story body: ${TREE}/bin/swarm.sh story $* never ran the binary's story" >&2; return 1; }
   while IFS= read -r line; do FX_ENV+=("${line}"); done < <(grep -E '^(SWARMDEV_|SWARM_GH_)' "${out}" \
     | grep -vE '^SWARMDEV_(BIN|DIE_FILE|FIELDS_FILE)='; printf '%s\n' SWARMDEV_DIE_FILE= SWARMDEV_FIELDS_FILE=)
   rm -f "${out}"
-  FX_CMD=(bash -c 'PATH="$1:${PATH}" exec "$2" story "$3"' _ "${TREE}/bin/gh-shim" "${bin}" "$1")
+  FX_CMD=(bash -c 'PATH="$1:${PATH}"; b=$2; shift 2; exec "${b}" story "$@"' _ "${TREE}/bin/gh-shim" "${bin}" "$@")
 }
 
 # The body of fx_story_stacked_left: q left out, through the binary on a tree that ports story.

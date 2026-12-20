@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	// bash's tab_pane (bin/lib/build.sh) runs it for build_story's retry and review_start_failed, with the
+	// bash's tab_pane (bin/lib/build.sh) runs it for review_start_failed, with the
 	// frame's STATE_DIR. herdr runs from PATH, its one pane list bounded by startretry.TabPaneWait.
 	register("_tab-pane", entry{run: tabPaneCmd})
 }

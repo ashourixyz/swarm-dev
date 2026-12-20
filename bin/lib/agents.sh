@@ -158,7 +158,7 @@ START_BACKOFF=3
 # internal/start's notFoundRetries.
 BRIEF_RETRIES=0
 # OUTER_START_RETRY: set by a caller that starts the agent again itself when a start runs nothing
-# (build_story and review_agent, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
+# (review_agent, and the story command's Go, internal/story's Build, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
 # start_agent's own fresh-pane retry stays off and the two never nest. Never from the environment.
 OUTER_START_RETRY=""
 

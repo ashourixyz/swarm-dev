@@ -14,11 +14,11 @@ const clashesArgs = 1
 const clashesFailed = 1
 
 func init() {
-	// bash's clash_parent (bin/lib/board.sh) runs it.
+	// swarm.sh _clashes <slug> runs it through its marker; it reads the board and writes nothing.
 	register("_clashes", entry{needsFrame: true, run: clashes})
 }
 
-// clashes is the _clashes entry, which bash's clash_parent runs as `binary_run _clashes <slug>`. It
+// clashes is the _clashes entry, which swarm.sh runs as `swarm.sh _clashes <slug>`. It
 // prints a `<slug><tab><status>` line for each story of the board, of any epic, whose touches clash
 // with <slug>'s (touchesrows.Clashes), read from the same folders _touches-rows reads, and exits 0;
 // with none it prints nothing. A board it cannot read, or one with no story <slug>, exits

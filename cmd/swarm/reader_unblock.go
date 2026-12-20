@@ -41,7 +41,7 @@ func readerOpenPRForm(c *call) int {
 }
 
 // readerBuildExistsForm is `_reader build-exists <repo-dir> <slug>`, which bash's build_exists
-// (bin/lib/board.sh) runs for build_story and no_agent_lines: unblock.Board's
+// (bin/lib/board.sh) runs for no_agent_lines: unblock.Board's
 // BuildExists, exit 0 while the story's worktree, story/<slug> or origin/story/<slug> is there, and
 // readerUnblockNone otherwise, a show-ref that fails or runs past the bound too. It prints and writes
 // nothing. Any other number of arguments, or a bad bound, exits exitUsage with one line.
@@ -57,7 +57,7 @@ func readerBuildExistsForm(c *call) int {
 }
 
 // readerClashParentForm is `_reader clash-parent <story file>`, which bash's clash_parent
-// (bin/lib/board.sh) runs for build_story: unblock.Board's ClashParent, with stack_on_clash on, the
+// ran (the story entry reads it in process): unblock.Board's ClashParent, with stack_on_clash on, the
 // one story the ready story starts stacked on in place of waiting for it to merge, and a LF, exiting
 // 0. With none it prints nothing and exits readerUnblockNone. A board it cannot read is none too, so
 // the story waits as with the setting off, after a line on stderr saying why. It writes nothing. Any

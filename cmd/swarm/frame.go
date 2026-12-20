@@ -184,7 +184,7 @@ func (f frame) findingKindMax() (string, error) { return f.frameStartField(frame
 // projectBrief is the project brief's path; the file may not exist, and an empty path is a value.
 func (f frame) projectBrief() (string, error) { return f.frameStartField(frameEnvProjectBrief) }
 
-// startsPerReview is how many starts review_agent makes of a review agent, and build_story of a builder.
+// startsPerReview is how many starts review_agent makes of a review agent, and the story entry of a builder.
 func (f frame) startsPerReview() (int, error) { return f.frameWholeField(frameEnvStartsPerReview) }
 
 // capRound is the review round from which the round cap holds findings back.

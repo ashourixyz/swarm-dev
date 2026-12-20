@@ -653,10 +653,6 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    story)  require_herdr; [[ $# -le 2 ]] || die "story: too many arguments: $*"
-            if [[ "${1:-}" == --strict ]]; then build_story "${2:?slug}" strict
-            elif [[ "${2:-}" == --strict ]]; then build_story "$1" strict
-            else [[ -z "${2:-}" ]] || die "story: unknown argument '$2'"; build_story "${1:?slug}"; fi ;;
     conduct) require_herdr; start_conductor "${1:?epic}" ;;
     # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
     step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
