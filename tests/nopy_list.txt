@@ -99,6 +99,7 @@ next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
+pr_words_body python3 awk sed perl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
 stop_lines_body python3 awk sed perl curl

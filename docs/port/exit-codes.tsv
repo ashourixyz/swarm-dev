@@ -213,6 +213,9 @@ _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved w
 _pr-fetch	143	a TERM (129 a HUP, 130 an INT) stopped the fetch or the GitHub lookup: its group is killed and the refs deleted, as within's kill and the EXIT trap did	cmd/swarm/refs.go:refsStopped	cmd/swarm/pr_fetch_test.go
 _pr-lines	0	printed the conflict: and unmerged: lines	cmd/swarm/lead_lines.go:leadLinesPRs	none
 _pr-lines	1	its review_pass read (_lead-reads review-pass) failed, or queue_minutes is not a whole number; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesPRs	none
+_pr-words	0	printed the URLs of the prs: value on stdin on one line, nothing when it has none	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	1	stdin could not be read, or stdout could not take the URLs; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
+_pr-words	2	given an argument; says so	cmd/swarm/pr_words.go:prWords	cmd/swarm/pr_words_test.go
 _pane	0	printed the pane for the agent name	bin/swarm.sh:main	none
 _pane	1	herdr could not open a pane in the tab; says so on stderr	cmd/swarm/next_pane.go:nextPaneRun	none
 _pane	1	not run inside a herdr pane (HERDR_ENV is not 1)	bin/lib/agents.sh:require_herdr	none
