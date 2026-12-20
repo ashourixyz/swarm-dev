@@ -3,7 +3,8 @@ package boardstate
 // story.go holds the reads of one story that next shares with bash: is_escalated, reset_at,
 // impossible_block, last_event and costs_tag from bin/lib/board.sh, and story_prs from
 // bin/lib/lifecycle.sh. Nothing calls them yet. The bash copies stay for their callers across bin/lib,
-// and story_compare_test.go runs each one beside its Go until its last bash caller is ported.
+// and story_compare_test.go runs each one but story_prs beside its Go until its last bash caller is
+// ported. story_prs splits its value with the binary's _pr-words, as StoryPRs does in process.
 //
 // The events.tsv reads split the file as awk -F'\t' does: one record a line, a last line with no
 // newline included, and one field per tab. They compare a slug as a string, where awk compares two
