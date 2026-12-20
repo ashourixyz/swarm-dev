@@ -1318,9 +1318,20 @@ EOF
 # findings are all ones CLEAN_ROUND clears is a clean pass; one that raised a new P1 or P2 is not, and its
 # nudge asks the builder to fix or decline that finding and run codex again. It runs no codex
 # and reads no diff, not even for a body that says `codex skipped:`, which it passes on to whoever merges.
+# For a risk: high story a `codex skipped:` line alone does not pass: no reviewer read the diff, so the
+# agent stops and the merge waits for the lead. A `reviewed by fallback` line passes for any risk.
+# A loop fix in place (AGENTS.md); review-gates-go ports codex_loop_gate and picks it up.
 codex_loop_gate() {
-  local nudge="$3" sw
+  local nudge="$3" sw skipped
   sw="$(printf 'SWARM_PROJECT=%q %q' "${PROJECT_DIR}" "${SWARM_HOME}/bin/swarm.sh")"
+  skipped="A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do
+not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
+merges sees it."
+  [[ "$(fm "${BOARD}/stories/$1.md" risk)" != high ]] || skipped="This story is risk: high, so a \`codex skipped: <why>\`
+line passes this gate only beside a codex run that came back clean or a \`reviewed by fallback <model>: <why>\`
+line. With the skip as the body's only record of the loop, no reviewer read the diff: you still do not
+read it, and stop with \`stopped: no reviewer read the diff of a risk: high story (codex skipped: <why>)\`,
+as above, so the merge waits until a reviewer has read it."
   cat <<EOF
 Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
 fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
@@ -1340,9 +1351,7 @@ it with a reason, run codex again, and record the round that comes back clean. O
 moved: $(follow_moved "$1" "$2" "${sw}"). Otherwise read the body again: with the loop there now, go
 on. Send this nudge once in this session: when the body still records no loop after it, on that head
 or one pushed since, stop with \`stopped: the PR body records no codex loop\`, as above.
-A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do
-not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
-merges sees it.
+${skipped}
 EOF
 }
 
