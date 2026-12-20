@@ -1697,73 +1697,23 @@ herdr_from() {
   )
 }
 
-# story_note <url> <slug> <epic> [why] — once merge has landed story <slug>'s PR <url> and run
-# reconcile: one note to the conductor of <epic>, the story's (conductor_note), that the PR merged and
+# story_note <url> <slug> <epic> <why> — once merge has landed story <slug>'s PR <url> and run
+# reconcile: one note to the conductor of <epic>, the story's (- for none), that the PR merged and
 # which stories of <epic> it made ready: each blocked one whose depends_on names <slug> and has no
-# open slug left (open_deps), nor has its epic's depends_on (epic_deps), which the conductor's unblock readies. To start are those unblock
+# open slug left, nor has its epic's depends_on, which the conductor's unblock readies. To start are those unblock
 # --startable would print: of a kind an agent builds, in an active epic or none, their build not
 # started. One unblock readies as held, by its own rule (a held_by: and the build's worktree still
 # there), is named apart, to merge its base in and be reviewed again, never to start; with no
 # conductor running, the ready now: line marks it (held).
-# With [why], merge's reason the ready ones are not to be started or not known, or with <slug> still
+# With <why>, merge's reason the ready ones are not to be started or not known, or with <slug> still
 # in review (reconcile held its pull, or could not read its PR), the note says that in their place.
+# <why> is always passed, empty for none.
 # Without a why, the note ends with conductor_note's finish: line once <epic> has no agent work left.
 # For a fix-main story the conductor that started it (note_group) also gets a note that it merged.
-# The blocked stories of <epic> have their story_deps read in one start of the binary, however many.
-# When that read fails (list_lines), the note says the ready stories are not listed, in place of
-# listing them or saying there are none, and has no finish: line.
-story_note() {
-  local f e s src slugs="" held="" list live=1 why="${4:-}" msg note fin to i edeps unread="" blocked=() bdeps=()
-  [[ -n "${why}" || "$(fm "${BOARD}/stories/$2.md" status 2>/dev/null)" != review ]] \
-    || why="reconcile has not finished $2 yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it"
-  msg="The PR $1 of story $2 just merged"
-  [[ "$3" == - || "$(fm "${BOARD}/epics/$3.md" status 2>/dev/null)" == active ]] || live=""
-  if [[ -n "${why}" ]]; then
-    msg+=", but ${why%.}."
-  else
-    while IFS= read -r f; do
-      e="$(fm "${f}" epic)"
-      [[ "${e:--}" == "$3" && "$(fm "${f}" status)" == blocked ]] || continue
-      blocked+=("${f}")
-    done < <(board stories)
-    if [[ ${#blocked[@]} -gt 0 ]]; then
-      # A read that fails lists no story, and the note says so in place of "it made no story ready".
-      if list_lines story_deps "${blocked[@]}"; then bdeps=("${LIST_LINES[@]}"); else unread=1; blocked=(); fi
-    fi
-    for i in ${blocked[@]+"${!blocked[@]}"}; do
-      f="${blocked[i]}"; s="$(basename "${f}" .md)"
-      [[ " ${bdeps[i]-} " == *" $2 "* ]] || continue
-      edeps="$(epic_deps "${f}")" || continue   # its epic's deps cannot be read: not listed as ready
-      [[ -z "$(open_deps "${bdeps[i]-} ${edeps}")" ]] || continue
-      if [[ -n "$(get_fm "${f}" held_by)" ]] && src="$(repo_dir "$(fm "${f}" repo)")" && [[ -d "$(worktree_for "${src}" "${s}")" ]]; then
-        held+="${held:+ }${s}"
-      elif [[ -n "${live}" ]] && agent_kind "$(fm "${f}" kind)" && ! one_off_started "${s}"; then slugs+="${slugs:+ }${s}"; fi
-    done
-    if [[ -n "${unread}" ]]; then
-      msg+=", but the depends_on of the blocked stories $(group_of "$3") could not be read, so the stories it made ready are not listed here."
-    elif [[ -n "${slugs}" ]]; then
-      msg+=", and these stories $(group_of "$3") are ready now: ${slugs}. Start them now, within your builder limits, rather than on your next pass."
-    else
-      msg+="; it made no story $(group_of "$3") ready to start."
-    fi
-    [[ -z "${held}" ]] || msg+=" These held child reviews waited on it: ${held}. Unblock readies each as held: merge its base in and review it again, and never run swarm.sh story for it."
-  fi
-  list="${slugs}"; for s in ${held}; do list+="${list:+ }${s} (held)"; done
-  note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")"
-  printf '%s\n' "${msg}" > "${note}"
-  # A merge with a why (the board not settled, or main not green), or one whose ready stories could not
-  # be read, ends no epic: a later note decides.
-  fin=1; [[ -z "${why}${unread}" ]] || fin=""
-  NOTE_FINISH="${fin}" conductor_note "$3" "${note}" "${list}"
-  # A fix-main story has no epic: the stories it made ready go to the backlog's conductor above, and the
-  # conductor that started it (note_group) hears that it merged, with no ready list, for its finish: line.
-  to="$(note_group "$2" "$3")"
-  if [[ "${to}" != "$3" ]]; then
-    printf 'The PR %s of story %s, the fix-main story you started, just merged%s.\n' "$1" "$2" "${why:+, but ${why%.}}" > "${note}"
-    NOTE_FINISH="${fin}" NOTE_WHAT="that $2 merged" conductor_note "${to}" "${note}"
-  fi
-  rm -f "${note}"
-}
+# When the blocked stories' depends_on cannot be read, the note says the ready stories are not listed, in
+# place of listing them or saying there are none, and has no finish: line.
+# The binary's _story-note (cmd/swarm/story_note.go, internal/conductornote) does it all.
+story_note() { binary_run _story-note "$@"; }
 
 # ready_tell <url> <oid> <files> <before> <prev> — once merge --board has landed <url> at the merge commit
 # <oid>: run reconcile, which clears any merged build before it pulls the main checkout. New are the
