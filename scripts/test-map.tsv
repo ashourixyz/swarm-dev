@@ -607,7 +607,7 @@ internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_t
 # fx_plan_unasked_body. It comes before the Go module row and the fixtures row, which would take these
 # paths, and their tests are its floor.
 internal/planunasked/** cmd/swarm/planunasked*.go tests/diff_fixtures_plan_unasked.sh	tests/next_test.sh tests/idle_epic_test.sh tests/swarm_lead_rules_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The board's state drop: the _state-drop entry that state_drop and delete_item run, and internal/frontmatter's
+# The board's state drop: the _state-drop entry that state_drop runs, and internal/frontmatter's
 # Drop and DeleteItem under it, and its fixtures. reconcile_pull_test.sh and escalated_block_test.sh drop state
 # through reconcile and drop, finish_test.sh moves an item off a board outside the repo, merge_test.sh and
 # merge_main_ci_test.sh retire fix-main stories through fix_main, and nopy_test.sh runs fx_state_drop_body. It
@@ -688,15 +688,15 @@ internal/reconcile/** cmd/swarm/reconcile.go cmd/swarm/reconcile_test.go cmd/swa
 # The Go funcs over reconcile's bridge arms, and its pull's: reconcile_arms_test.sh drives the same arms through swarm.sh. The Go
 # row's tests are its floor, since a path takes this row and not that one.
 cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/finishsafe, which delete_item's _state-drop --item runs to move a finished item's file into done/ on a board outside the repo:
+# internal/finishsafe, which _state-drop --item's DeleteItem runs to move a finished item's file into done/ on a board outside the repo:
 # finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/finishsafe/**	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# swarm.sh finish and the _remove-item entry bash's remove_item runs for drop: internal/boarditem through
-# cmd/swarm/finish.go and remove_item.go, and internal/finish's refusal of an epic with an open story PR, which
-# finish runs. finish_test.sh, pr_removes_story_test.sh, board_pr_kinds_test.sh and epic_finish_test.sh drive
-# finish, escalate_ladder_test.sh drop, writer_bounds_test.sh both with their git calls hung, and nopy_test.sh
-# runs fx_finish_body. The Go row's tests are its floor, since a path takes this row and not that one.
-internal/boarditem/** internal/finish/** cmd/swarm/finish.go cmd/swarm/finish_test.go cmd/swarm/remove_item.go tests/diff_fixtures_finish.sh	tests/finish_test.sh tests/pr_removes_story_test.sh tests/board_pr_kinds_test.sh tests/epic_finish_test.sh tests/escalate_ladder_test.sh tests/writer_bounds_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# swarm.sh finish and drop: internal/boarditem through cmd/swarm/finish.go and drop.go, and internal/finish's
+# refusal of an epic with an open story PR, which finish runs. finish_test.sh, pr_removes_story_test.sh,
+# board_pr_kinds_test.sh and epic_finish_test.sh drive finish, escalate_ladder_test.sh, escalated_block_test.sh
+# and events_test.sh drop, writer_bounds_test.sh both with their git calls hung, and nopy_test.sh runs
+# fx_finish_body and fx_drop_body. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/boarditem/** internal/finish/** cmd/swarm/finish.go cmd/swarm/finish_test.go cmd/swarm/drop.go cmd/swarm/drop_test.go tests/diff_fixtures_finish.sh tests/diff_fixtures_drop.sh	tests/finish_test.sh tests/pr_removes_story_test.sh tests/board_pr_kinds_test.sh tests/epic_finish_test.sh tests/escalate_ladder_test.sh tests/escalated_block_test.sh tests/events_test.sh tests/writer_bounds_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
 internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's _scar-review entry, the lead-notes report: upgrade_detached_test.sh drives it through upgrade, and
@@ -737,7 +737,7 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 # internal/fixmain's Write, Clear, Reds and Logs): fix_lock_test.sh holds their lock, retire_fixes_ancestry_test.sh
 # which fix a newer red retires or takes in, merge_test.sh, merge_queue_test.sh and merge_main_ci_test.sh a merge's,
 # wait_lead_heads_test.sh the run's, events_tail_merge_test.sh the log they leave, reconcile_arms_test.sh _green-mains,
-# events_test.sh drop's _fix-unstarted, and nopy_test.sh runs fx_fix_main_body with python3, awk, sed and perl
+# events_test.sh drop's fix-main check through newFixMain, and nopy_test.sh runs fx_fix_main_body with python3, awk, sed and perl
 # stubbed. It comes before the internal/fixmain/** row, which would take its files. The Go row's tests are its floor.
 cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go internal/fixmain/clear*.go internal/fixmain/reds*.go internal/fixmain/logs*.go internal/fixmain/testdata/**	tests/fix_lock_test.sh tests/retire_fixes_ancestry_test.sh tests/merge_test.sh tests/merge_queue_test.sh tests/merge_main_ci_test.sh tests/wait_lead_heads_test.sh tests/events_tail_merge_test.sh tests/next_test.sh tests/reconcile_arms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The red-main log's readers and the helpers CI output goes through (cmd/swarm/fix_reads.go, over

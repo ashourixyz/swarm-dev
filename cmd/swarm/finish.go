@@ -1,8 +1,8 @@
 package main
 
 // finish.go is swarm.sh finish, which takes a merged story or epic, or a finished HLD, off the board:
-// its entry, and finishBoard, the one place internal/boarditem's Board is built, which _remove-item
-// (remove_item.go) runs on too. On a board outside the repo the file goes through _state-drop --item's
+// its entry, and finishBoard, the one place internal/boarditem's Board is built, which drop (drop.go)
+// runs on too. On a board outside the repo the file goes through _state-drop --item's
 // DeleteItem; on one in it, through the board PR board-pr's Go starts and opens.
 
 import (
@@ -73,10 +73,9 @@ func runFinish(c *call) int {
 	})
 }
 
-// finishBoard is the board finish and _remove-item act on: the frame's store, board, project and
-// TMPDIR, and the steps boarditem takes from its caller, wired by finishWire. Each git call boarditem
-// makes is bounded by SWARM_REMOVE_WAIT. Drop's FixUnbuilt is left out: drop_story is still bash, and
-// runs only RemoveItem here.
+// finishBoard is the board finish and drop act on: the frame's store, board, project and TMPDIR, and
+// the steps boarditem takes from its caller, wired by finishWire. Each git call boarditem makes is
+// bounded by SWARM_REMOVE_WAIT. Drop's FixUnbuilt is left out: drop sets it (dropFixUnbuilt).
 func finishBoard(c *call, stop context.Context) boarditem.Board {
 	w := finishWire{c: c, stop: stop, repo: git.Repo{Group: true, Stop: stop}, host: watchHost{host: gh.Host{Group: true}, ctx: stop}}
 	// The gh reads redScanRepoSlug makes run under the call's context, so they end at stop's end too.

@@ -98,6 +98,14 @@ func (w fixMainTestWorld) runOver(t *testing.T, st iface.Store, args ...string) 
 	return entries[args[0]].run(c), out.String(), errs.String()
 }
 
+// unbuilt is drop's FixUnbuilt (dropFixUnbuilt) of the world's fix-main story, and its stderr.
+func (w fixMainTestWorld) unbuilt(t *testing.T) (bool, string) {
+	t.Helper()
+	var errs bytes.Buffer
+	c := &call{stdin: strings.NewReader(""), stdout: &errs, stderr: &errs, frame: readFrame(w.env), store: store.Files{}}
+	return dropFixUnbuilt(c, context.Background(), "fix-main-"+fixMainTestRed[:7]), errs.String()
+}
+
 // fixMainTestStore is the real store, with logged run after each line it appends.
 type fixMainTestStore struct {
 	store.Files
@@ -143,14 +151,14 @@ func TestFixMainEntriesWriteThenClear(t *testing.T) {
 	}
 	w.noLock(t)
 	started := filepath.Join(w.root, "proj-wt", "fix-main-"+fixMainTestRed[:7])
-	if code, _, errs := w.run(t, fixMainUnstartedName, fixMainTestRed[:7]); code != 0 || errs != "" {
-		t.Errorf("_fix-unstarted of a story no build has begun: exit %d, stderr %q; want 0", code, errs)
+	if ok, errs := w.unbuilt(t); !ok || errs != "" {
+		t.Errorf("drop's FixUnbuilt of a story no build has begun: %v, stderr %q; want true", ok, errs)
 	}
 	if err := os.MkdirAll(started, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := w.run(t, fixMainUnstartedName, fixMainTestRed[:7]); code != fixMainNo {
-		t.Errorf("_fix-unstarted of a story whose worktree is there: exit %d, want %d", code, fixMainNo)
+	if ok, _ := w.unbuilt(t); ok {
+		t.Error("drop's FixUnbuilt of a story whose worktree is there: true; want false")
 	}
 	if err := os.Remove(started); err != nil {
 		t.Fatal(err)
@@ -162,8 +170,8 @@ func TestFixMainEntriesWriteThenClear(t *testing.T) {
 	if _, err := os.Stat(w.story); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the cleared red's story: %v; want it gone", err)
 	}
-	if code, _, _ := w.run(t, fixMainUnstartedName, fixMainTestRed[:7]); code != fixMainNo {
-		t.Errorf("_fix-unstarted of a story that is gone: exit %d, want %d", code, fixMainNo)
+	if ok, _ := w.unbuilt(t); ok {
+		t.Error("drop's FixUnbuilt of a story that is gone: true; want false")
 	}
 	want := "main-red " + fixMainTestRed + ", main-green " + fixMainTestGreen + ", fix-main fix-main-" + fixMainTestRed[:7]
 	if got := w.logged(t); got != want {
@@ -238,7 +246,6 @@ func TestFixMainEntriesRefuseOtherArguments(t *testing.T) {
 		{fixMainStoryName, fixMainTargetFlag, "s1", "o/r", fixMainTestRed, "main"},
 		{fixMainStoryName, "o/r", "../../x", "main", "test (failure)"},
 		{fixMainClearName, fixMainTestKey, fixMainTestGreen, ""},
-		{fixMainUnstartedName, ""},
 	} {
 		if code, out, errs := w.run(t, args...); code != exitUsage || out != "" || !strings.Contains(errs, args[0]+" takes ") {
 			t.Errorf("%q: exit %d, stdout %q, stderr %q; want %d and its usage line", args, code, out, errs, exitUsage)

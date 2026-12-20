@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # finish_test.sh — on a board outside the project's repo, swarm.sh finish keeps the finished item's
-# record: delete_item runs the binary's _state-drop --item, which moves the file to done/<slug>.md beside it
+# record: internal/frontmatter's DeleteItem, which _state-drop --item runs, moves the file to done/<slug>.md beside it
 # with `status: done` and every other line as it was, and prints `moved: <old> -> <new>`. next and unblock still read the epic as
 # finished, since every board reader skips done/. When the board folder is a git checkout and git has
 # not committed the file's edits, the moved: line says so, and the edits are in the moved file. A

@@ -62,3 +62,88 @@ The second red's story now carries the first's text, and the first story retires
 +```
 +
 ```
+
+## drop stdout
+
+fx_drop (tests/diff_fixtures_drop.sh, added after this story merged) drops an unstarted fix-main story on a board outside the repo and on one in it, and its refusals name the fix-main case, so the tag run against a tag before this story covers it here.
+
+```diff
+-exit 1
+-err: swarm: drop: fix-main-abcdef1 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
+-event: drop fix-main-abcdef1 drop: fix-main-abcdef1 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
++exit 0
++out: moved: q/board/stories/fix-main-abcdef1.md -> q/board/stories/done/fix-main-abcdef1.md
++out: dropped: fix-main-abcdef1
++event: drop fix-main-abcdef1 ok (a second story for one red)
+```
+
+```diff
+-err: swarm: drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
+-event: drop fix-main-abcdef3 drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
++err: swarm: drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped
++event: drop fix-main-abcdef3 drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped
+```
+
+```diff
+-err: swarm: drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
+-event: drop plain drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
++err: swarm: drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped
++event: drop plain drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped
+```
+
+```diff
+-exit 1
+-err: swarm: drop: fix-main-abcdef2 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
+-event: drop fix-main-abcdef2 drop: fix-main-abcdef2 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped
++exit 0
++out: deleted: proj/board/stories/fix-main-abcdef2.md
++out: dropped: fix-main-abcdef2
++event: drop fix-main-abcdef2 ok (a second story for one red)
+```
+
+## drop files
+
+```diff
+^
++deleted <root>/proj/board/stories/fix-main-abcdef2.md
+```
+
+```diff
+ deleted <root>/q/board/stories/esc.md
++deleted <root>/q/board/stories/fix-main-abcdef1.md
+```
+
+```diff
+ written <root>/q/board/stories/done/esc.md
++written <root>/q/board/stories/done/fix-main-abcdef1.md
+```
+
+## drop file:<root>/proj/.swarm/events.tsv
+
+```diff
+-<time>	drop	fix-main-abcdef2	-	drop: fix-main-abcdef2 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped ~~ version=<version>
++<time>	drop	fix-main-abcdef2	-	ok (a second story for one red) ~~ version=<version>
+```
+
+## drop file:<root>/q/board/stories/done/fix-main-abcdef1.md
+
+```diff
+^
++---
++status: done
++kind: code
++---
++
++# fix-main-abcdef1
+```
+
+## drop file:<root>/q/proj/.swarm/events.tsv
+
+```diff
+-<time>	drop	fix-main-abcdef1	-	drop: fix-main-abcdef1 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped ~~ version=<version>
+-<time>	drop	fix-main-abcdef3	-	drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped ~~ version=<version>
+-<time>	drop	plain	-	drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), so it is not dropped ~~ version=<version>
++<time>	drop	fix-main-abcdef1	-	ok (a second story for one red) ~~ version=<version>
++<time>	drop	fix-main-abcdef3	-	drop: fix-main-abcdef3 is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped ~~ version=<version>
++<time>	drop	plain	-	drop: plain is not an escalated story (ready, kind: lead, with escalated_from:), nor a fix-main story no build has started, so it is not dropped ~~ version=<version>
+```
