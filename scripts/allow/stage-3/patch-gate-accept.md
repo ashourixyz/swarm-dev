@@ -456,3 +456,243 @@ The two fixtures that plant a cached answer (gate_next_cached and gate_next_cach
 +"3259ab8 #2 dependabot/go_modules/golang.org/x/sys-0.30.0: not a story or fix-main branch"
 \ No newline at end of file
 ```
+
+## next_origin_annotated files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+```
+
+## next_origin_annotated file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_origin_moved files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-eb2d3b98615c563eeb12b2483555d05c2e200413-88ad74cc9da754e53140fa2f254ab7f1d82b2324.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-eb2d3b98615c563eeb12b2483555d05c2e200413-88ad74cc9da754e53140fa2f254ab7f1d82b2324.json
+```
+
+## next_origin_moved file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-eb2d3b98615c563eeb12b2483555d05c2e200413-88ad74cc9da754e53140fa2f254ab7f1d82b2324.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_origin_release_pushed files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+```
+
+## next_origin_release_pushed file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_report_release_held files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+```
+
+## next_report_release_held file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_step_release_held_patch files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-790054a8eeec2edcc9ddc025a75094efe6388708.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-790054a8eeec2edcc9ddc025a75094efe6388708.json
+```
+
+## next_step_release_held_patch file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-790054a8eeec2edcc9ddc025a75094efe6388708.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_step_release_minor files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-c5ae2d157a47a55965e339bd194917dbd2a1afbe.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-c5ae2d157a47a55965e339bd194917dbd2a1afbe.json
+```
+
+## next_step_release_minor file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-c5ae2d157a47a55965e339bd194917dbd2a1afbe.json
+
+```diff
+^
++"ba0906a #3 story/s1: docs/stories/s1.md had no fix: true before the merge"
+\ No newline at end of file
+```
+
+## next_step_release_patch files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+```
+
+## next_step_release_patch file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-eb2d3b98615c563eeb12b2483555d05c2e200413.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## next_step_release_retro files
+
+```diff
+-written <root>/gh-cache/o--r/non-fix/rule3-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-ba0906ae58c5aa624f31a64d078cec0acf81e6b5.json
++written <root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-ba0906ae58c5aa624f31a64d078cec0acf81e6b5.json
+```
+
+## next_step_release_retro file:<root>/gh-cache/o--r/non-fix/rule4-docs%2F-a373073ae8b12bcd5f39628db4d3fb084fbe792e-ba0906ae58c5aa624f31a64d078cec0acf81e6b5.json
+
+```diff
+^
++"ba0906a #3 story/s1: docs/stories/s1.md had no fix: true before the merge"
+\ No newline at end of file
+```
+
+## retro_next_covers_late files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-b57b52ceb8468e4e5089df0b5b52eff4a3367402.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-b57b52ceb8468e4e5089df0b5b52eff4a3367402.json
+```
+
+## retro_next_covers_late file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-b57b52ceb8468e4e5089df0b5b52eff4a3367402.json
+
+```diff
+^
++"1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+\ No newline at end of file
+```
+
+## retro_next_done files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-01dd343929ee8a999029ee94184014f86b3674ed.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-01dd343929ee8a999029ee94184014f86b3674ed.json
+```
+
+## retro_next_done file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-01dd343929ee8a999029ee94184014f86b3674ed.json
+
+```diff
+^
++"1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+\ No newline at end of file
+```
+
+## retro_next_none files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
+```
+
+## retro_next_none file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-1a1fc20228fb2008dad2a44c7121fc59f5fbf1b3.json
+
+```diff
+^
++"1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+\ No newline at end of file
+```
+
+## retro_next_note files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c133ef74e13fc62a31d175a787bae7fd3e8d524a.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c133ef74e13fc62a31d175a787bae7fd3e8d524a.json
+```
+
+## retro_next_note file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-c133ef74e13fc62a31d175a787bae7fd3e8d524a.json
+
+```diff
+^
++"1a1fc20 #3 story/s9: docs/stories/s9.md had no fix: true or port: true before the merge"
+\ No newline at end of file
+```
+
+## stage_next_base_copy files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+```
+
+## stage_next_base_copy file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## stage_next_deleted_malformed files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-08453be3f3455c73904d9eb392ad73f31d5e7e27.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-08453be3f3455c73904d9eb392ad73f31d5e7e27.json
+```
+
+## stage_next_deleted_malformed file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-08453be3f3455c73904d9eb392ad73f31d5e7e27.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## stage_next_malformed files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-ebc8392fad9ea8c682e3f38148e20ec4c670c529.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-ebc8392fad9ea8c682e3f38148e20ec4c670c529.json
+```
+
+## stage_next_malformed file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-ebc8392fad9ea8c682e3f38148e20ec4c670c529.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
+
+## stage_next_patch files
+
+```diff
+-written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule3-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
++written <root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+```
+
+## stage_next_patch file:<root>/gh-cache/ashourixyz--swarm-dev/non-fix/rule4-docs%2F-e88c59af8c8a3409da3ec9c2d381cb061a813e15-92446ff7ce51dd4a835a9f200f1ed7eed1245d13.json
+
+```diff
+^
++""
+\ No newline at end of file
+```
