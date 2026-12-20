@@ -86,6 +86,10 @@ _ci-red-scan	2	other than three arguments	cmd/swarm/red_scan.go:redScanCI	none
 _clear-build	0	the build was cleared, each step that failed said on stderr, or its repo was not found	cmd/swarm/close_build.go:runClearBuild	cmd/swarm/close_build_test.go
 _clear-build	1	the story's board state could not be written; says why	cmd/swarm/close_build.go:runClearBuild	none
 _clear-build	2	not three arguments; says so	cmd/swarm/close_build.go:runClearBuild	cmd/swarm/close_build_test.go
+_clear-red-main	0	CI at the sha shows the key's red fixed: main-green logged and its unstarted fixes retired; or there is no such red, CI does not show it, or a newer red was logged meanwhile, and nothing changed	internal/fixmain/clear.go:ClearRed	tests/fix_lock_test.sh
+_clear-red-main	1	the key's fix-main lock could not be taken, a fix could not be taken off the board, or events.tsv could not be read; says why	cmd/swarm/fix_main.go:fixMainDo	none
+_clear-red-main	2	not three arguments, or an empty why; says so	cmd/swarm/fix_main.go:fixMainClear	cmd/swarm/fix_main_test.go
+_clear-red-main	143	a TERM (129 a HUP, 130 an INT) stopped its reads: no lock is taken after it	cmd/swarm/refs.go:refsStopped	none
 _close-agent	0	the agent was closed and its story updated, or there was nothing to close	cmd/swarm/close.go:runCloseAgent	cmd/swarm/close_test.go
 _close-agent	1	a refusal, or a pane that could not be closed or found; says why	cmd/swarm/close.go:closeDie	none
 _close-agent	2	no name, or more than a cause after it; says so	cmd/swarm/close.go:runCloseAgent	cmd/swarm/close_entries_test.go
@@ -121,12 +125,23 @@ _fetch-branch	143	a TERM (129 a HUP, 130 an INT) stopped a read: git's group is 
 _findings-goal	0	the builder's /goal was sent and its session log shows it set	cmd/swarm/findings_goal.go:findingsGoal	tests/tell_arms_test.sh
 _findings-goal	1	the goal file could not be written, the session did not read busy, or the /goal was pasted, refused or never set, or herdr did not take it; says why	cmd/swarm/findings_goal.go:findingsGoal	none
 _findings-goal	2	not five arguments, or a since that is no number, or a prompt timeout or AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/findings_goal.go:findingsGoal	none
-_fix-main	0	the check finished; a fix-main story was written or none was needed	bin/swarm.sh:main	none
-_fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
+_fix-main	0	the check finished; a fix-main story was written or none was needed	internal/fixmain/clear.go:Run	tests/fix_lock_test.sh
+_fix-main	1	bad argument, unreadable repo, head or CI, a lock it could not take, or a story it could not write; no story written	cmd/swarm/fix_main.go:fixMainDo	cmd/swarm/fix_main_test.go
+_fix-main	2	not three arguments; says so	cmd/swarm/fix_main.go:fixMainRun	cmd/swarm/fix_main_test.go
+_fix-main	143	a TERM (129 a HUP, 130 an INT) stopped its reads: no story is written after it, unless the run held the lock already, and then it writes it whole	cmd/swarm/refs.go:refsStopped	cmd/swarm/fix_main_test.go
+_fix-main-story	0	the red has its fix-main story, or was logged already; main-red logged once	internal/fixmain/write.go:Write	tests/diff_fixtures_merge.sh:fx_merge_red_main
+_fix-main-story	1	the story could not be written, its lock could not be taken, a fix it covers could not be taken off the board, or SWARM_FIX_MAIN_LOG_SECONDS is no whole number; says why	cmd/swarm/fix_main.go:fixMainDo	none
+_fix-main-story	2	not four or five arguments after --target <t>, or a sha that is not whole; says so	cmd/swarm/fix_main.go:fixMainStory	cmd/swarm/fix_main_test.go
+_fix-main-story	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _fix-main's	cmd/swarm/refs.go:refsStopped	none
+_fix-unstarted	0	fix-main-<short sha> is on the board, ready, and no build has begun	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
+_fix-unstarted	1	it is not there, not ready, its build has begun, or a read failed, which it says	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
+_fix-unstarted	2	not one argument, or an empty one; says so	cmd/swarm/fix_main.go:fixMainUnstarted	cmd/swarm/fix_main_test.go
 _fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
 _fm-gone	1	the board state file is there but cannot be read; says so	bin/lib/board.sh:fm_gone	none
-_green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	bin/lib/merge.sh:green_mains	tests/reconcile_arms_test.sh
-_green-mains	1	a red's fix lock could not be taken; the reds after it are unread	bin/lib/merge.sh:clear_red_main	none
+_green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	internal/fixmain/clear.go:GreenMains	tests/reconcile_arms_test.sh
+_green-mains	1	a red's fix lock could not be taken, or a fix could not be taken off the board; the reds after it are unread; or events.tsv could not be read	cmd/swarm/fix_main.go:fixMainDo	none
+_green-mains	2	an argument was given; says so	cmd/swarm/fix_main.go:fixMainGreen	cmd/swarm/fix_main_test.go
+_green-mains	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _clear-red-main's	cmd/swarm/refs.go:refsStopped	none
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go
