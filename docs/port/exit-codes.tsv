@@ -221,8 +221,9 @@ _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a 
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
-_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	bin/lib/lifecycle.sh:pull_board_repo	tests/reconcile_arms_test.sh
-_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	bin/swarm.sh:dispatch	tests/reconcile_arms_test.sh
+_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	cmd/swarm/pull_board.go:pullBoard	tests/reconcile_arms_test.sh
+_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	cmd/swarm/pull_board.go:pullBoard	tests/reconcile_arms_test.sh
+_pull-board-repo	143	a TERM (129 a HUP, 130 an INT) stopped the pull: git's group is killed, each change the pull made is put back, and the last stderr line says why	cmd/swarm/refs.go:refsStopped	cmd/swarm/pull_board_test.go
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go

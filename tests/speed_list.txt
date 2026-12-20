@@ -58,6 +58,7 @@ next_board
 next_large_board
 outcomes
 plan_unasked
+pull_board_reconcile
 policy_roles
 prompt_lines
 rate_backoff
