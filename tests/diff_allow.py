@@ -30,7 +30,8 @@ line names it. check parses every entry with it, so a malformed
 one is an error whichever applies. An out/ directory compare cannot find is an error, never an empty
 run. A background step's calls, which diff_run.sh leaves in step.<k> with the step's label on line
 <k> of steps, are the stream calls:<label>, as diff_run.sh names it. A hunk that starts ^ and only adds
-lines makes a step neither tree has, for a later entry to empty; one left with calls in it is red.
+lines may name a step neither tree has: unless a later entry empties that step again, and none fills it
+after, the hunk is refused as one naming no stream of the run.
 
 --moved, with --stage alone (--base, --only and no --stage refuse it), passes a step's read calls that
 moved onto the foreground. Once a fixture's hunks have all applied, each step a has and b lacks by
@@ -84,6 +85,7 @@ FILE_HDR = re.compile(rb"^==> (.*) \((\d+) bytes\) <==\n$")
 LINK_HDR = re.compile(rb"^==> (.*) -> (.*) <==\n$")
 FG = "calls:fg"
 STEP_PREFIX = "calls:["
+NO_STREAM = "the run has no such stream"
 # --moved's read list, by a call's first words; a gh api call is a read only as api_read says.
 READS = (("gh", "pr", "list"), ("gh", "pr", "view"), ("gh", "pr", "checks"), ("gh", "repo", "view"),
          ("herdr", "agent", "list"), ("herdr", "agent", "read"), ("herdr", "pane", "list"),
@@ -458,10 +460,10 @@ class Side:
                 self.records[path] = [(b"file", b"".join(got))]
             return why
         # A ^ hunk with only + lines may make a step that neither tree has: an entry moved a call into it
-        # and a later one moves the call on. A step no later entry empties is red, as b has none.
+        # and a later one moves the call on. compare_fixture refuses a step no later entry leaves empty.
         makes_step = s.startswith(STEP_PREFIX) and hunk.at_start and not hunk.old
         if s not in self.plain and s not in b_streams and not makes_step:
-            return "the run has no such stream"
+            return NO_STREAM
         got, why = apply(self.plain.get(s, []), hunk)
         if got is not None:
             self.plain[s] = got
@@ -665,17 +667,35 @@ def compare_fixture(fx, work, entries, opts):
     b_plain, b_inv, b_recs = read_side(os.path.join(work, f"{fx}.b", "out"))
     b_plain["files"] = b_inv
     red, as_draft = False, opts.draft
+
+    def refuse(e, h, why):
+        nonlocal red
+        e.failed += 1
+        red = True
+        emit(f"ALLOW-FAIL {fx} {h.stream}: {rel(e.path)}:{h.where} ({e.slug}) does not apply: {why}".encode("utf-8", "surrogateescape"))
+
+    # The steps neither tree has that a hunk made, and the last entry to change each stream: such a step
+    # must end empty, and by a later entry than the one that made it.
+    made, last = {}, {}
     for e in entries:
         for h in e.hunks:
             if h.fixture != fx:
                 continue
+            new = h.stream.startswith(STEP_PREFIX) and h.stream not in a.plain and h.stream not in b_plain
             why = a.apply(h, b_plain)
-            if why is None:
-                e.applied += 1
+            if why is not None:
+                refuse(e, h, why)
                 continue
-            e.failed += 1
-            red = True
-            emit(f"ALLOW-FAIL {fx} {h.stream}: {rel(e.path)}:{h.where} ({e.slug}) does not apply: {why}".encode("utf-8", "surrogateescape"))
+            e.applied += 1
+            last[h.stream] = e
+            if new:
+                made[h.stream] = (e, h)
+    for s, (e, h) in made.items():
+        if not a.plain[s] and last[s] is not e:
+            continue
+        e.applied -= 1
+        del a.plain[s]
+        refuse(e, h, NO_STREAM)
     # A hunk that did not apply leaves a's streams half changed, so no move is read from them.
     moved = try_moves(fx, a.plain, b_plain) if opts.moved and not red else []
     a_recs = a.records
