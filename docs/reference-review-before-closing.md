@@ -72,6 +72,7 @@ The builder stops its loop at such a round and names each finding it cleared, an
 The agent passes the gate on that record.
 A new P1 or P2 finding is never cleared this way, even when the body declines it.
 When the last round raised one, the agent nudges the builder to fix or decline it, run codex-review again and record the round that comes back clean.
+For a `risk: high` story, a `codex skipped: <why>` line with no clean codex run or `reviewed by fallback` line beside it does not pass: no reviewer read the diff, so the agent stops with `stopped: no reviewer read the diff of a risk: high story (codex skipped: <why>)` and the merge waits for the lead.
 With no such record or line, the
 agent nudges the builder to add it, which is no round, and stops with
 `stopped: the PR body records no codex loop` when the nudge adds nothing. A read of the body that

@@ -462,6 +462,8 @@ printf '%s\t%s\t%s\t%s\t%s\n' 2026-10-16T09:00:00Z tell:findings s3 - ok 2026-10
   2026-10-16T10:30:00Z tell:findings s3 - ok 2026-10-16T10:40:00Z escalate s3 - ok \
   2026-10-16T10:00:00Z story s4 - ok 2026-10-16T10:30:00Z tell:findings s4 - ok >> "${p}/.swarm/events.tsv"
 back=""; echo "head: STALE" > "${p}/.swarm/reviews/s2.md"
+# s3 is risk: high, so its brief holds a codex skip alone for the lead (the codex skipped hold case below).
+awk '{ print } /^kind: code$/ { print "risk: high" }' "${b}/stories/s3.md" > "${b}/stories/s3.md.new" && mv "${b}/stories/s3.md.new" "${b}/stories/s3.md"
 # With the ladder on, the briefs say what a step-up printed by wait-pr means.
 echo "escalate_ladder = sonnet,opus" > "${p}/.claude/swarm/config"
 for s in s2 s3 s4; do back+="${s}:$(start "${s}") "; done
@@ -472,6 +474,20 @@ check "review-agent s2 to s4 each return within 10s while no review is done" "s2
 check "a stacked story's brief leaves its parents' code out; another's says nothing of stacking" "yes|yes|0" \
   "$(has "This story is stacked on s1: their branches (origin/story/s1) are in its diff against origin/main" "$(cat "${p}/.swarm/briefs/review-s2.md")")|$(has "it is neither a finding nor out of scope" "$(cat "${p}/.swarm/briefs/review-s2.md")")|$(grep -c stacked "${p}/.swarm/briefs/review-s3.md" || true)"
 r1="$(cat "${p}/.swarm/briefs/review-s1.md")"; r3="$(cat "${p}/.swarm/briefs/review-s3.md")"; r4="$(cat "${p}/.swarm/briefs/review-s4.md")"
+# The codex skipped hold case: board-pr-switch (risk: high) merged with no reviewer having read its
+# diff, its body's `codex skipped:` line passed on as the only record. A risk: high story's brief stops
+# on a skip alone, and still passes a fallback's review; another story's still passes the skip. If the
+# gate stops reading the story's risk, or holds every story, this goes red.
+SKIP_PASS="A \`codex skipped: <why>\` line passes this gate too, though no codex reviewed the diff: you still do not read it, and pass the line on instead, as your review's second line and in your reply, so whoever merges sees it."
+SKIP_HOLD="stop with \`stopped: no reviewer read the diff of a risk: high story (codex skipped: <why>)\`, as above, so the merge waits until a reviewer has read it."
+FALLBACK_PASS="It records the loop when it names a codex run that came back clean, a \`codex skipped: <why>\` line or a \`reviewed by fallback <model>: <why>\` line."
+f1="$(tr -s '[:space:]' ' ' <<< "${r1}")"; f3="$(tr -s '[:space:]' ' ' <<< "${r3}")"
+check "a risk: high story's brief stops on a codex skip alone, with the stopped: line, and never passes it on" "yes|no" \
+  "$(has "${SKIP_HOLD}" "${f3}")|$(grep -qF -- "${SKIP_PASS}" <<< "${f3}" && echo yes || echo no)"
+check "a story without risk: high still passes a codex skip on, never stops on it, and its skip rule is not the risk: high story's" "yes|no|differs" \
+  "$(has "${SKIP_PASS}" "${f1}")|$(grep -qF -- "stopped: no reviewer read the diff" <<< "${f1}" && echo yes || echo no)|$([[ "$(grep -cF -- "${SKIP_PASS}" <<< "${f1}")" != "$(grep -cF -- "${SKIP_PASS}" <<< "${f3}")" ]] && echo differs || echo same)"
+check "a risk: high story's brief still passes a reviewed by fallback line" "yes|yes" \
+  "$(has "${FALLBACK_PASS}" "${f3}")|$(has "This story is risk: high, so a \`codex skipped: <why>\` line passes this gate only beside a codex run that came back clean or a \`reviewed by fallback <model>: <why>\` line." "${f3}")"
 # The review agent runs no codex on any round, and no /code-review: the builder ran codex. If a round's
 # brief runs codex-review or asks for /code-review again, this goes red.
 check "round 1's brief, for a PR that changes code, runs no codex-review and no /code-review, and its round line names the gates" "0|yes|no" \
