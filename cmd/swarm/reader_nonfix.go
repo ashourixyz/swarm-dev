@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"io"
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/listfile"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/release"
 )
 
@@ -12,13 +16,15 @@ import (
 const (
 	readerNonfixChange = "non-fix-change"
 	readerNonfixFixes  = "release-fixes"
+	readerNonfixPort   = "port-unlisted"
 )
 
-// How many arguments each form takes after the release head: <owner/repo> <from> <ref>, and <tag>
-// <base>.
+// How many arguments each form takes after the release head: <owner/repo> <from> <ref>, <tag> <base>,
+// and <owner/repo> <n> <head> <base> <branch>.
 const (
 	readerNonfixChangeArgs = 3
 	readerNonfixFixesArgs  = 2
+	readerNonfixPortArgs   = 5
 )
 
 // readerNonfixExitFailed is a form's exit code when the gate cannot answer and its last line is
@@ -28,6 +34,7 @@ const readerNonfixExitFailed = 1
 func init() {
 	registerReader(readerNonfixChange, readerForm{run: readerNonfixChangeForm})
 	registerReader(readerNonfixFixes, readerForm{run: readerNonfixFixesForm})
+	registerReader(readerNonfixPort, readerForm{run: readerNonfixPortForm})
 }
 
 // readerNonfixChangeForm is `_reader non-fix-change <release head> <owner/repo> <from> <ref> --
@@ -72,6 +79,69 @@ func readerNonfixFixesForm(c *call) int {
 	}
 	lines, ok := d.ReleaseFixes(d.NonFixChange, tag, args[1])
 	return readerNonfixPrint(c, readerNonfixFixes, lines, ok)
+}
+
+// readerNonfixPortForm is `_reader port-unlisted <release head> <owner/repo> <n> <head> <base> <branch>
+// -- <excludes>`, which bash's port_unlisted (bin/lib/merge.sh) runs before a story PR merges: the patch
+// gate's rule that a port: true story's touches list each tests/ file its PR changes
+// (release.Deps.PortUnlisted), over PR <n>'s head and origin's <base>, fetched into refs of this run's
+// own and dropped again (merge.PRFetch). It prints nothing and exits 0 when every file is listed, when
+// the rule does not cover the PR, and for a repo that is not this plugin's own, which fetches nothing. It
+// prints one line, merge's refusal, and exits 0 when a file is not. When a read fails, its line is
+// `failed: <why>` and it exits 1. A TERM, HUP or INT drops the refs and exits 128 plus its number
+// (refsStopped). A release head that does not read, or wrong arguments, exits exitUsage with one line on
+// stderr and nothing on stdout.
+func readerNonfixPortForm(c *call) int {
+	d, args, err := releaseDeps(c)
+	if err != nil {
+		return c.die(exitUsage, "_reader "+readerNonfixPort+": "+err.Error())
+	}
+	if len(args) != readerNonfixPortArgs || !prFetchNumber(args[1]) {
+		return c.die(exitUsage, "_reader "+readerNonfixPort+" takes <owner/repo> <n> <head> <base> <branch> after the release head, and was given "+readerNonfixArgs(args))
+	}
+	if !d.Own(args[0]) {
+		return 0
+	}
+	wait, err := strconv.Atoi(droppedCmdEnv(droppedCmdMovedEnv, droppedCmdMovedDefault))
+	if err != nil {
+		return c.die(exitUsage, "_reader "+readerNonfixPort+": "+droppedCmdMovedEnv+" must be a whole number of seconds")
+	}
+	return refsStopped(func(stop context.Context) int {
+		line, err := readerNonfixPortLine(c, d, args, wait, stop)
+		switch {
+		case stop.Err() != nil:
+			return 1 // refsStopped gives the signal's code
+		case err != nil:
+			return readerNonfixPrint(c, readerNonfixPort, []string{readerStageFailed + droppedBreaks.Replace(err.Error())}, false)
+		case line == "":
+			return 0
+		}
+		return readerNonfixPrint(c, readerNonfixPort, []string{line}, true)
+	})
+}
+
+// readerNonfixPortLine is port-unlisted's refusal for args, its form's own arguments, "" for none. The
+// rule runs in the project, as the release gate does, so both read a touches entry's repo alike: a project
+// whose origin is not the PR's repo is an error. Its git runs under stop, and the refs are dropped
+// whatever it answers.
+func readerNonfixPortLine(c *call, d release.Deps, args []string, wait int, stop context.Context) (string, error) {
+	n, into, branch := args[1], args[3], args[4] // outcome-scan: ok the form's own arguments, no file
+	o, deps := droppedCmdOpts(c, wait), droppedCmdDeps(c, prFetchRepo, prFetchHost, stop).Fetch
+	deps.RepoDir = func(string) (string, error) { return d.ProjectDir, nil }
+	got, err := merge.PRFetch(deps, merge.PRFetchArgs{Who: readerNonfixPort, Repo: args[0], N: n, Head: args[2], Base: into,
+		ID: o.ID, Fetch: o.Fetch, FetchSpec: o.FetchSpec, Moved: wait})
+	if err != nil {
+		return "", errors.New(strings.TrimPrefix(err.Error(), readerNonfixPort+": "))
+	}
+	defer merge.DropRefs(deps.Drop, got.Dir, got.Ref)
+	d.Repo = deps.Repo
+	story, paths, err := d.PortUnlisted(branch, got.Tip, args[2], listfile.Is)
+	if err != nil || len(paths) == 0 {
+		return "", err
+	}
+	return "#" + n + " changes " + strings.Join(paths, ", ") + ", not in " + story + "'s touches on " + into +
+		", so merge --release would refuse the next patch: add each to the story's touches in a board PR, merge " + into +
+		" into the PR's branch, and run swarm.sh merge again", nil
 }
 
 // readerNonfixPrint prints lines, each with a LF, and gives 0 when ok, else readerNonfixExitFailed. A

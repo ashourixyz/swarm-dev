@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_merge_rule.sh — tests/diff_run.sh's fixtures for the merge-rule check: whether Claude
-# Code's settings let an agent run swarm.sh merge (merge_allowed, merge_rule_stop), which the binary's
-# _merge-rule entry decides. The user's settings are ${ROOT}/claude-config/settings.json (the
+# Code's settings let an agent run swarm.sh merge, which internal/allowrule decides for init and for the
+# binary's _merge-rule entry (merge_rule_stop). The user's settings are ${ROOT}/claude-config/settings.json (the
 # CLAUDE_CONFIG_DIR diff_run.sh sets). Each runs on diff_fixtures_cmds.sh's empty project and makes no
 # gh or herdr call, so FX_CALLS names none. diff_run.sh sources this file, and every other
 # tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.

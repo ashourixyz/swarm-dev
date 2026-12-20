@@ -365,6 +365,14 @@ A fix-main story's own PR merges over the red, since it is the fix: its slug is 
 `--board`, `--lead` and `--release` are not refused.
 A board PR changes only the board, a lead PR may be the fix itself, and a release changes only `.claude-plugin/plugin.json` under its own checks (§ Releases).
 
+**Unlisted test files.** In swarm-dev's own repo, `merge` refuses the PR of a `port: true` story that changes a `tests/` file its touches do not list on the base.
+[The retro gate](#the-retro-gate) would refuse the next patch over that PR, and once the PR has merged its story file is gone, so no touches line is left to mend.
+The refusal comes before the PR is merged or enqueued, and it names every such file: `#<n> changes tests/<a>, tests/<b>, not in <board>/stories/<slug>.md's touches on <base>, so merge --release would refuse the next patch: add each to the story's touches in a board PR, merge <base> into the PR's branch, and run swarm.sh merge again`.
+Both checks run the same rule, so they name the same files.
+This one reads the base as it is now: if another PR lands the same change to a file first, run the merge again and it passes.
+A `fix: true` story, a change only under `tests/` and the board, a fix-main build and a `--board`, `--lead` or `--release` PR are not checked, and neither is a PR in any other repo.
+When the diff or the touches cannot be read, or the PR conflicts with the base in a file merge does not resolve itself, it warns `warning: merge: cannot tell whether the story's touches list each tests/ file <PR URL> changes (<why>); merge --release checks it again` on stderr, and merges.
+
 **A draft PR.** A story PR opens as a draft, and its review's pass marks it ready for review ([reference-building.md § Building](reference-building.md#building)).
 Once every check above has passed, `merge` runs `swarm.sh _pr-ready --merge <head> <PR URL>`, which marks an open draft ready for review, since `gh pr merge` refuses a draft.
 It prints nothing for a PR that is not a draft, and merge goes on.
@@ -1687,6 +1695,7 @@ In swarm-dev's own repo, `swarm.sh merge` warns when it merges a story PR that w
 Before the merge it prints `note: <slug> has no fix: true or port: true, so the next release after it is a minor`, and then merges as before.
 It reads the two keys from the story's front matter as the gate does.
 It prints no note for a story with either key set to `true`, or for a PR that changes only files under `tests/` and the board.
+There it also refuses, before the merge, the PR of a `port: true` story that changes a `tests/` file its touches do not list, since the gate would refuse the next patch over it ([§ Merging](#merging)).
 A read that fails refuses too, naming it.
 On a pass, merge prints `retro gate: v<new> is a minor; <board>/retros/v<new>.md covers v<a.b.c>..v<new>, done <date>`, or `retro gate: v<new> is a patch; every change since v<old> is from a fix: true story, a fix-main build or a dependency bot's version bump`.
 In swarm-dev's own repo the patch's line is `retro gate: v<new> is a patch; every change since v<old> is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/`.

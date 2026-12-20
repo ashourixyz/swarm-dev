@@ -176,6 +176,8 @@ func TestReaderNonfixRefuses(t *testing.T) {
 	}{
 		{"non-fix-change with two arguments", []string{readerNonfixChange, "", "-", "30", "o/r", "v1.2.0", "--"}},
 		{"release-fixes with three arguments", []string{readerNonfixFixes, "", "-", "30", "v1.2.0", "main", "x", "--"}},
+		{"port-unlisted with four arguments", []string{readerNonfixPort, "", "-", "30", "o/r", "7", "h", "main", "--"}},
+		{"port-unlisted with a PR that is no number", []string{readerNonfixPort, "", "-", "30", "o/r", "x", "h", "main", "story/s", "--"}},
 		{"non-fix-change with no --", []string{readerNonfixChange, "", "-", "30", "o/r", "v1.2.0", "HEAD"}},
 		{"release-fixes with a deadline that does not read", []string{readerNonfixFixes, "", "soon", "30", "v1.2.0", "main", "--"}},
 	} {
