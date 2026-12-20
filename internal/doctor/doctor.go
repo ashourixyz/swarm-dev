@@ -262,8 +262,8 @@ func checkGit(f Found) Result {
 // or scp-like git@github.com:, then <owner>/<repo>.
 var gitHubOrigin = regexp.MustCompile(`^(?:https://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([^/]+)/([^/]+?)(?:\.git)?/*$`)
 
-// mergeOrigin is an origin as merge_allowed (bin/lib/lifecycle.sh) reads one for its PR URLs, kept as
-// loose as bash's so both count the same rules.
+// mergeOrigin is an origin as internal/allowrule reads one for its PR URLs, kept as loose so both count
+// the same rules.
 var mergeOrigin = regexp.MustCompile(`github\.com[:/]+([^/]+)/([^/]+?)(?:\.git)?/*$`)
 
 // ownerRepo gives the owner and repo re finds in origin, or false when it finds none.

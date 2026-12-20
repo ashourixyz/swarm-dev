@@ -6,7 +6,7 @@
 # step and prints no line for the ready work. For a story in review whose epic has no conductor, which
 # next would start after any step, it prints the line once and starts none.
 # With the rule, or under merge = human, both start one. A rule
-# merge_allowed does not read still gets the line, naming the files read and the rule looked for.
+# the merge-rule check does not read still gets the line, naming the files read and the rule looked for.
 # herdr, gh and claude are stubs on PATH; CLAUDE_CONFIG_DIR is a stub dir, never the real one.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -125,7 +125,7 @@ for setup in "agent|Bash(swarm.sh merge *)" "human|"; do
     "$(tail -1 <<< "${out}")|$(herdr_did 'workspace create')|$(herdr_did 'tab create')|$(herdr_did 'agent start conduct-e ')"
 done
 
-# --- A false negative: a rule merge_allowed does not read (the plugin's full path) still gets the line
+# --- A false negative: a rule the merge-rule check does not read (the plugin's full path) still gets the line
 # on next, naming the files read and the rule looked for, never an empty or silent next.
 fresh agent "Bash(${ROOT}/plugin/bin/swarm.sh merge *)"
 out="$(run next || echo "exit $?")"

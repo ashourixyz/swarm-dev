@@ -101,12 +101,12 @@ func TestBriefEntryUsage(t *testing.T) {
 	}
 }
 
-// The rows the review agent's and conductor's briefs, the goals and brief_trailers run through _rule:
+// The rows the review agent's and conductor's briefs and the goals run through _rule:
 // each prints its rule's text from the frame's settings and exits 0. If a row reads the wrong setting
 // or argument, this goes red.
 func TestBriefSharedRules(t *testing.T) {
 	env := []string{"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs",
-		"SWARMDEV_CFG_sign_commits=true", "SWARMDEV_CFG_commit_trailers= A-By: a <a@x> ; B-By: b <b@x>"}
+		"SWARMDEV_CFG_sign_commits=true"}
 	off := []string{"SWARMDEV_HOME=/plugin", "SWARMDEV_PROJECT=/proj", "SWARMDEV_BOARD=/proj/docs", "SWARMDEV_CFG_sign_commits=false"}
 	for _, c := range []struct {
 		name string
@@ -118,8 +118,6 @@ func TestBriefSharedRules(t *testing.T) {
 		{"sign-rule on", env, []string{"sign-rule"}, "Sign every commit and merge with -S. If signing fails, stop and report that you are blocked; never commit unsigned.\n"},
 		{"sign-rule off", off, []string{"sign-rule"}, ""},
 		{"reply-sentence", env, []string{"reply-sentence"}, brief.ReplySentence()},
-		{"config-trailers", env, []string{"config-trailers"}, "A-By: a <a@x>\nB-By: b <b@x>\n"},
-		{"config-trailers unset", off, []string{"config-trailers"}, ""},
 	} {
 		got := runFixture(t, c.env, "", append([]string{"_rule"}, c.args...)...)
 		if got.code != 0 || got.stdout != c.want || got.stderr != "" || len(got.writes) != 0 {

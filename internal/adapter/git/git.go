@@ -24,12 +24,15 @@ var errProbe = errors.New("git: no such probe")
 // Repo reads and changes the repository through git. With Group, Run starts git in a process group of
 // its own, and the end of its bound sends SIGKILL to that whole group: git and what it started (the ssh
 // a fetch over ssh runs), as within's kill -KILL of the negative pid did (bin/lib/merge.sh). Without
-// Group only git is killed, and a program it started runs on. With Stop set, Run's bound counts within
+// Group only git is killed, and a program it started runs on. With Session, Run starts git in a session
+// of its own (setsid), which has no terminal for git, or an ssh it runs, to prompt on, and which its
+// bound kills as it kills a Group. With Stop set, Run's bound counts within
 // it, so its end (the caller's stop on a signal) kills git, its group with Group, at once, as the
 // bound's end does: a git in a group of its own gets no signal the caller's own group gets.
 type Repo struct {
-	Group bool
-	Stop  context.Context
+	Group   bool
+	Session bool
+	Stop    context.Context
 }
 
 var _ iface.Repo = Repo{}
@@ -40,8 +43,8 @@ var _ iface.Repo = Repo{}
 // report.py's subprocess.run does, it reads git's output to its end, even after git exits while a
 // program git started (an ssh, say) still holds it, and stops reading at the bound. TimedOut is set
 // when the bound passed before git
-// and its output were done, or Stop ended first. With Group, the bound's end kills git's whole group,
-// and so does a TimedOut run whose git had exited while a program it started held the output. The
+// and its output were done, or Stop ended first. With Group or Session, the bound's end kills git's
+// whole group, and so does a TimedOut run whose git had exited while a program it started held the output. The
 // error is only for a git that could not start (a Stop already ended included), or a bound that is
 // not positive.
 func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
@@ -56,8 +59,10 @@ func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", call.Dir}, call.Args...)...)
 	cmd.Env = append(os.Environ(), call.Env...)
-	if r.Group {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	ownGroup := r.Group || r.Session
+	if ownGroup {
+		// A new session is a new group too, and a session leader cannot be given another.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: r.Session, Setpgid: !r.Session}
 		cmd.Cancel = func() error { return killGroup(cmd.Process.Pid) }
 	}
 	// Pipes of Run's own, not exec's: Wait then returns once git exits, and Run decides how long to
@@ -91,7 +96,7 @@ func (r Repo) Run(call iface.GitCall) (iface.GitResult, error) {
 	outDone, errDone := readAll(&stdout, outR), readAll(&stderr, errR)
 	waitErr := cmd.Wait()
 	timedOut := ctx.Err() != nil || !ended(ctx, outDone, errDone)
-	if timedOut && r.Group {
+	if timedOut && ownGroup {
 		// git may have exited before the bound, with a program it started still holding its output.
 		_ = killGroup(cmd.Process.Pid)
 	}
