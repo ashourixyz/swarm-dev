@@ -92,6 +92,7 @@ _close-agent	4	the pane may be another agent's that shares the name's cut, so no
 _close-cause	0	the word is a cause close takes	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	1	it is not	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_test.go
 _close-cause	2	not one argument; says so	cmd/swarm/close.go:runCloseCause	cmd/swarm/close_entries_test.go
+_close-idle-start	0	the waiter was started on the pid given, or on this swarm.sh with none, or .swarm/closing could not be made and the pane stays open; says which	bin/lib/lifecycle.sh:close_when_idle	tests/reconcile_arms_test.sh
 _close-pane	0	the pane closed, or was gone	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
 _close-pane	1	no tab record holds the pane	cmd/swarm/close_panes.go:runClosePane	tests/close_test.sh
 _close-pane	2	other than two to four arguments, or a record not under .swarm/state; says so	cmd/swarm/close_panes.go:runClosePane	cmd/swarm/close_panes_test.go
@@ -122,6 +123,8 @@ _fix-main	0	the check finished; a fix-main story was written or none was needed	
 _fix-main	1	bad argument, unreadable repo, head or CI; no story written	bin/lib/lifecycle.sh:main_red_run	none
 _fm-gone	0	printed the item's field, from git's copy for an item a commit deleted, or nothing	bin/lib/board.sh:fm_gone	tests/close_arms_test.sh
 _fm-gone	1	the board state file is there but cannot be read; says so	bin/lib/board.sh:fm_gone	none
+_green-mains	0	each red main whose base's head shows it fixed was cleared; a read that failed cleared nothing	bin/lib/merge.sh:green_mains	tests/reconcile_arms_test.sh
+_green-mains	1	a red's fix lock could not be taken; the reds after it are unread	bin/lib/merge.sh:clear_red_main	none
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go
@@ -218,6 +221,8 @@ _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a 
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
+_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	bin/lib/lifecycle.sh:pull_board_repo	tests/reconcile_arms_test.sh
+_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	bin/swarm.sh:dispatch	tests/reconcile_arms_test.sh
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go
@@ -248,6 +253,7 @@ _resend-busy	1	no such command runs	cmd/swarm/prompt_lines.go:promptLinesBusyCmd
 _resend-busy	2	not two or three arguments, a backlog flag that is not 1 or empty, a frame AGENT_NAME_MAX that is no whole number, or a process list it could not read; says so, and resend_busy reads it as busy	cmd/swarm/prompt_lines.go:promptLinesBusyCmd	cmd/swarm/prompt_lines_test.go
 _reserved-env	0	no name given is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
 _reserved-env	1	printed the first name given that is reserved	cmd/swarm/story_env.go:storyEnvReserved	cmd/swarm/story_env_test.go
+_restack-children	0	each story stacked on the merged parent was restacked, or held none; what it could not do it says	bin/lib/lifecycle.sh:restack_children	tests/reconcile_arms_test.sh
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go

@@ -685,6 +685,12 @@ dispatch() {
     _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     _fm-gone) fm_gone "${1:?item}" "${2:?key}" || exit $? ;;
+    # reconcile's, review's and fix-main's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
+    # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
+    _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
+    _pull-board-repo) pull_board_repo || { echo "${PULL_WHY}" >&2; exit 1; } ;;
+    _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
+    _green-mains) green_mains </dev/null ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     finish) finish_item "${1:?slug}" ;;

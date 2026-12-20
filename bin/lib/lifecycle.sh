@@ -1614,7 +1614,7 @@ CLOSE_CMD_SECONDS=1200
 CLOSE_IDLE_POLL="${SWARM_CLOSE_IDLE_POLL:-5}"
 CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 
-# close_when_idle <name> <pane> — close <pane> once the command running now has exited, where closing
+# close_when_idle <name> <pane> [pid] — close <pane> once the command running now has exited, where closing
 # it now would kill that command, and once <name>'s turn has ended. <name> is either herdr's name for
 # review-<slug>, which merged_review or handed_review just retired because that command (a swarm.sh
 # merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
@@ -1622,7 +1622,8 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # --board just landed (merge_pr), maybe from the conductor's own pane. So it starts the waiter,
 # swarm.sh _close-when-idle (the binary's, internal/idleclose), detached as review_restart starts its run: nohup, in a
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
-# $$, the swarm.sh process running now. It runs from PROJECT_DIR, not this command's cwd: a merge run
+# [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
+# own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
 # in the story's worktree removes that worktree (clear_build) right after, and from a deleted
 # directory `claude agents` fails, so every poll would read unknown and the pane would never close.
 # Its output goes to CLOSING_DIR/<name>.log, never to this
@@ -1637,7 +1638,7 @@ close_when_idle() {
   mkdir -p "${CLOSING_DIR}" 2>/dev/null \
     || { echo "$1 stays open in pane $2: ${CLOSING_DIR} could not be made, so nothing waits to close it; ${how}"; return 0; }
   SWARM_PROJECT="${PROJECT_DIR}" nohup python3 -I -c 'import os, sys; os.chdir(os.environ["SWARM_PROJECT"]); os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
-    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "$$" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
+    "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _close-when-idle "$1" "$2" "${3:-$$}" </dev/null > "${CLOSING_DIR}/$1.log" 2>&1 &
   echo "$!" > "${CLOSING_DIR}/$1.pid"
   echo "$1 closes once this command has exited${when}; if that has not happened ${CLOSE_IDLE_SECONDS}s after this command exits, it is left open, with a close-when-idle line in .swarm/events.tsv"
 }
