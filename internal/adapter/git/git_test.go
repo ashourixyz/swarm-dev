@@ -124,9 +124,13 @@ func gitGone(pid int, wait time.Duration) bool {
 // exited, the child would live out its 30 s and a check goes red. The fake ssh a hung fetch leaves is
 // such a child, and status's diff fixtures saw it outlive the read.
 func TestRunGroupKillsAtBound(t *testing.T) {
-	for _, tc := range []struct{ name, last string }{
-		{"git hangs", "exec sleep 30"},
-		{"git exits, its child holds stdout", "exit 0"},
+	for _, tc := range []struct {
+		name, last string
+		repo       Repo
+	}{
+		{"git hangs", "exec sleep 30", Repo{Group: true}},
+		{"git exits, its child holds stdout", "exit 0", Repo{Group: true}},
+		{"git hangs in its own session", "exec sleep 30", Repo{Session: true}},
 	} {
 		dir := stubGit(t, "sleep 30 & echo $! > \"$(dirname \"$0\")/child\"\n"+tc.last+"\n")
 		child := filepath.Join(dir, "child")
@@ -136,7 +140,7 @@ func TestRunGroupKillsAtBound(t *testing.T) {
 			}
 		})
 		const bound = 5 * time.Second // long enough for a loaded machine to start sh and its child, as above
-		got, err := Repo{Group: true}.Run(iface.GitCall{Dir: ".", Bound: bound})
+		got, err := tc.repo.Run(iface.GitCall{Dir: ".", Bound: bound})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,6 +154,32 @@ func TestRunGroupKillsAtBound(t *testing.T) {
 		if pid := readPID(t, child); !gitGone(pid, 3*time.Second) {
 			t.Errorf("%s: the child %d still runs 3 s after Run returned; want it killed with git's group", tc.name, pid)
 		}
+	}
+}
+
+// With Session, git leads a session of its own, so it has no terminal to prompt on. If Run dropped
+// Setsid, git's session id would be the test's, not its own pid.
+func TestRunSessionOwnSession(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stubGit(t, "exec '"+self+"' "+signerHelperArg+"\n")
+	got, err := Repo{Session: true}.Run(iface.GitCall{Dir: ".", Bound: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pid, sid string
+	for line := range strings.SplitSeq(got.Stdout, "\n") {
+		switch key, value, _ := strings.Cut(line, " "); key {
+		case "pid":
+			pid = value
+		case "sid":
+			sid = value
+		}
+	}
+	if pid == "" || sid != pid {
+		t.Errorf("git's session id is %q and its pid %q, want them equal: a session leader; its stdout:\n%s", sid, pid, got.Stdout)
 	}
 }
 

@@ -590,7 +590,7 @@ func outputOrNone(cmd *exec.Cmd, wait time.Duration) string {
 }
 
 // HasMakeTarget runs make -n target from PATH in dir, as init's within "${INIT_WAIT}" make -n check
-// does, with stdin, stdout and stderr on /dev/null. make runs in a process group of its own, and once
+// did, with stdin, stdout and stderr on /dev/null. make runs in a process group of its own, and once
 // bound passes that whole group is sent SIGKILL, as within kills its group, so a program make started
 // cannot outlive it. It reports whether make exited 0 within bound: false past the bound, for a make
 // that could not start, and for one that failed.
