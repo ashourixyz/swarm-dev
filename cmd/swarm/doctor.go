@@ -25,7 +25,7 @@ const (
 )
 
 // The environment doctor reads: where programs are looked for, whether this shell is in herdr, and
-// where Claude Code keeps its config, as require_trusted and user_settings read them.
+// where Claude Code keeps its config, as require_trusted and init read them.
 const (
 	envPath         = "PATH"
 	envHerdr        = "HERDR_ENV"
@@ -173,7 +173,7 @@ func codexProvider(st iface.Store) string {
 	return codexstart.Provider(string(data))
 }
 
-// userSettings is the user's Claude Code settings file, as bin/lib/lifecycle.sh's user_settings names it.
+// userSettings is the user's Claude Code settings file, as init reads it (internal/allowrule's Files).
 func userSettings() string {
 	dir := os.Getenv(envClaudeConfig)
 	if dir == "" {
@@ -183,7 +183,7 @@ func userSettings() string {
 }
 
 // mergeSettings is the bytes of each Claude Code settings file that can hold the merge rule, as
-// claude_settings lists them: the user's, then the project's shared and local ones. A file that cannot
+// internal/allowrule's Files lists them: the user's, then the project's shared and local ones. A file that cannot
 // be read gives no bytes.
 func mergeSettings(c *call, user string) [][]byte {
 	var out [][]byte

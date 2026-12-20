@@ -455,8 +455,7 @@ load_config
 # abs_path <path> — <path>, relative to the project dir unless it is absolute.
 abs_path() { if [[ "$1" == /* ]]; then echo "$1"; else echo "${PROJECT_DIR}/$1"; fi; }
 # board_rel — the board's path from the project root with a trailing /, empty for a board at the root
-# (a board outside the repo gives its full path, with the /). Read from BOARD when called, so it
-# follows init_project, which resolves BOARD once it has made the board.
+# (a board outside the repo gives its full path, with the /).
 board_rel() { [[ "${BOARD}" == "${PROJECT_DIR}" ]] || echo "${BOARD#"${PROJECT_DIR}"/}/"; }
 # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
 BOARD="$(abs_path "${CFG_board_dir}")"
@@ -693,11 +692,6 @@ dispatch() {
     reconcile) reconcile ;;
     merge)  merge_pr "$@" ;;
     board-pr) board_pr "$@" ;;
-    init)   case "$*" in
-              "") init_project ;;
-              --auto-mode-done) auto_mode_done ;;
-              *) die "usage: swarm.sh init [--auto-mode-done]" ;;
-            esac ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in
