@@ -13,7 +13,7 @@
 story	after	bin/lib/board.sh:after_story bin/lib/board.sh:blocking_leads bin/lib/board.sh:epic_deleted_here bin/lib/board.sh:epic_story_gone
 story	attempts	bin/lib/build.sh:build_story internal/closeagent/close.go:attempt internal/reset/reset.go:Reset internal/story/role.go:Role
 story	checks	internal/recurring/git.go:CheckStory
-story	costs	bin/lib/board.sh:costs_diff internal/graph/costs.go:CostsValue internal/leadqueue/board.go:CostsMoney
+story	costs	internal/costsdiff/costsdiff.go:isCosts internal/graph/costs.go:CostsValue internal/leadqueue/board.go:CostsMoney
 story	depends_on	bin/lib/board.sh:story_deps bin/lib/touches_rows.py:deps internal/boardpull/keys.go:KeysMeetBase internal/flow/context.go:Context internal/graph/lists.go:StoryDeps internal/touchesrows/text.go:Deps
 story	easy	internal/dataset/records.go:recEasy internal/story/role.go:roleSampled
 story	env	cmd/swarm/red_scan.go:redScanStoryEnv cmd/swarm/story_env.go:storyEnvCmd

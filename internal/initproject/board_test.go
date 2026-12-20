@@ -41,9 +41,8 @@ const (
 // boardUnreadable marks a case that needs a mode 000 file to be unreadable, which it is not to root.
 const boardUnreadable = "chmod | 000 |"
 
-// boardStore is the real store with WriteFilePerm, which iface.Store gains in init-store-methods,
-// making a file as open(2) does. It records the perm of each file it writes, and fails each Rename
-// while failRename is set.
+// boardStore is the real store, which records the perm of each file WriteFilePerm writes, and fails
+// each Rename while failRename is set.
 type boardStore struct {
 	store.Files
 	perms      map[string]fs.FileMode
@@ -448,25 +447,5 @@ func TestBoardReplaceFailing(t *testing.T) {
 	want := sha256.Sum256(past)
 	if kind, sum := c.boardKind(t, "p/board/Board.base"); kind != "f" || sum != hex.EncodeToString(want[:]) {
 		t.Errorf("Board.base is %s %s, want the past template, %x", kind, sum, want)
-	}
-}
-
-// boardBashLib holds bash's BOARD_BASE_PAST, one sha256 a line between its quotes.
-const boardBashLib = "../../bin/lib/lifecycle.sh"
-
-// If a sum in boardBasePast drops out or differs from bash's BOARD_BASE_PAST, which tests/init_test.sh
-// holds to every past Board.base in git history, this goes red. init-switch deletes the bash list
-// and moves that history check onto the Go list, and deletes this test with it.
-func TestBoardBasePastIsBashs(t *testing.T) {
-	data, err := os.ReadFile(boardBashLib)
-	boardNoErr(t, err)
-	_, rest, found := strings.Cut(string(data), "\nBOARD_BASE_PAST='")
-	list, _, closed := strings.Cut(rest, "'")
-	if !found || !closed {
-		t.Fatalf("%s has no BOARD_BASE_PAST='...'", boardBashLib)
-	}
-	bash := strings.Split(list, "\n")
-	if !reflect.DeepEqual(boardBasePast, bash) {
-		t.Errorf("boardBasePast is %q, bash's BOARD_BASE_PAST %q", boardBasePast, bash)
 	}
 }
