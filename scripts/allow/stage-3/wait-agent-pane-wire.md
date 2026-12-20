@@ -269,3 +269,57 @@ The calls are the same, in the same order; only where the run places these ones 
  herdr agent list
 +herdr agent read w:20 --source recent-unwrapped
 ```
+
+## tell_queued calls:[bash <tree>/bin/swarm.sh _api-stopped b1 w:9] herdr agent read w:9 --source recent-unwrapped
+
+```diff
+-herdr agent read w:9 --source recent-unwrapped
+```
+
+## turn_over_ended calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_no_log calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_past_tail calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_prompt calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_sidechain calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_synthetic calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_tool_use calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```
+
+## turn_over_unreadable calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
+
+```diff
+-herdr agent read w:p1 --source recent-unwrapped
+```

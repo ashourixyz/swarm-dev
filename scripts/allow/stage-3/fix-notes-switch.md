@@ -22,9 +22,11 @@ stdout, stderr, exit and files are the same.
 ## merge_flaky calls:fg
 
 ```diff
+ gh run rerun 99 --failed --repo o/r
+ gh api --paginate repos/o/r/actions/runs\?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&per_page=100
+ gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs\?per_page=100
  gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
 +gh run view 99 --repo o/r --attempt 1 --log-failed
- herdr agent list
 ```
 
 ## merge_board_flaky calls:[bash <tree>/bin/swarm.sh merge --board https://github.com/o/r/pull/7] gh run view 99 --repo o/r --attempt 1 --log-failed
