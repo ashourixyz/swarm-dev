@@ -435,6 +435,13 @@ before the 59 s it would otherwise wait; the read is then cut and named `ci_gate
 reader stopped, hung, or killed before it wrote its pid), no longer holds the others, and neither does any lock once a reader has waited its max age. Any file
 in the directory older than 10 minutes is deleted whenever a read is kept.
 
+watch keeps its open-PR list in the machine-wide `<root>/<host>/<login>-<c>/` in place of `.swarm/poll-cache/`, so watches from two boards share it under one gh host, login and config folder.
+`<root>` is `SWARM_SHARED_CACHE`, else `$HOME/.swarm/poll-cache`; `<host>` is `GH_HOST`, else `github.com`; `<login>` is the `user:` of that host in gh's `hosts.yml`, and `<c>` the first 12 hex characters of the sha256 of gh's config folder.
+Each level is made at 0700 and must be a folder of yours at 0700, not a symlink; otherwise, and while a gh token variable such as `GH_TOKEN` is set, the list stays in `.swarm/poll-cache/`.
+The login is read on each list read, so after `gh auth switch` the next read goes to the new login's folder.
+The check-run and status reads stay in `.swarm/poll-cache/`, which `next`'s `queued:` lines read.
+`SWARM_SHARED_CACHE=` (set empty) turns the sharing off.
+
 `swarm.sh next` keeps the reads it makes once per repo for its `queued:` and `unlisted:` lines (each repo's `gh repo view` of its origin and `gh pr list` of its open PRs, and the list of your own open PRs) in `.swarm/report-cache/` for 90 seconds.
 Its files have the same form as `.swarm/poll-cache/`'s, and are written by the swarm binary's `_report-reads` entry, which runs the repos' reads all at once, and by its `_report-read` entry.
 A `next` within 90 seconds takes a kept answer instead of asking GitHub, even past its deadline.

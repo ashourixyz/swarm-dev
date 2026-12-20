@@ -113,7 +113,11 @@ func (r Row) String() string {
 // budget in .swarm/gh-rate; the REST reads by Conditional, whose reads are conditional on
 // .swarm/gh-etag too. The list and check-runs reads go through the poll cache's command form at
 // PollCache, taking an entry up to Share seconds old, with Store, Pid and Pause as merge.PollCmd
-// takes them; a Share of 0 is off. Now is the local clock in epoch seconds, read once a list is in.
+// takes them; a Share of 0 is off. Shared, when set, gives the machine-wide folder for this gh host
+// and login, or "" for none: the list read goes through the poll cache there in place of PollCache,
+// so watches from two boards under one login share it. It is called on each list read, so a login
+// switched between polls reads in the new login's folder. Now is the local clock in epoch seconds,
+// read once a list is in.
 type Reads struct {
 	Plain, Conditional iface.CodeHost
 	Store              iface.Store
@@ -121,6 +125,7 @@ type Reads struct {
 	Pause              func(time.Duration)
 	PollCache          string
 	Share              int
+	Shared             func() string
 	Now                func() int64
 }
 
@@ -312,10 +317,11 @@ func readsRow(n readsNode, age int64) Row {
 }
 
 // REST reads repo's open-PR list by REST, as watch_rows does: each story/* PR, newest updated first,
-// paginated, through the poll cache while Share is on. A line that does not parse is left out. When
-// gh fails, the error is the last line of its output, stdout then stderr.
+// paginated, through the poll cache while Share is on, in Shared's folder when it gives one, else
+// PollCache. A line that does not parse is left out. When gh fails, the error is the last line of its
+// output, stdout then stderr.
 func (r Reads) REST(repo string) ([]Row, error) {
-	out, ok := r.shared("api", "--paginate", fmt.Sprintf(readsListPath, repo), "-q", readsListJQ)
+	out, ok := r.shared(r.listCache(), "api", "--paginate", fmt.Sprintf(readsListPath, repo), "-q", readsListJQ)
 	if !ok {
 		return nil, errors.New(readsLastLine(out))
 	}
@@ -354,7 +360,7 @@ type Runs struct {
 // not two counts fails, as a failed read does, the error being the message its JSON body gives, else
 // the last line of its output.
 func (r Reads) CheckRuns(repo, sha string) (Runs, error) {
-	out, ok := r.shared("api", fmt.Sprintf(readsRunsPath, repo, sha), "-q", readsRunsJQ)
+	out, ok := r.shared(r.PollCache, "api", fmt.Sprintf(readsRunsPath, repo, sha), "-q", readsRunsJQ)
 	m := readsRunsRE.FindStringSubmatch(strings.TrimRight(out, "\n"))
 	if !ok || m == nil {
 		return Runs{}, errors.New(readsWhy(out))
@@ -394,13 +400,25 @@ func (r Reads) Mergeable(repo string, n int) (string, bool) {
 	return m, true
 }
 
-// shared runs gh with args by the conditional host through the poll cache's command form, which is
-// off while Share is 0, and gives its output, stderr and stdout in the order the form writes them, as
-// watch_gh's 2>&1 caught them, and whether gh exited 0.
-func (r Reads) shared(args ...string) (string, bool) {
+// listCache is the poll cache's folder for the list read: Shared's while Share is on and it gives one,
+// else PollCache. Shared is not called while Share is 0, as it makes its folder.
+func (r Reads) listCache() string {
+	if r.Share == 0 || r.Shared == nil {
+		return r.PollCache
+	}
+	if dir := r.Shared(); dir != "" {
+		return dir
+	}
+	return r.PollCache
+}
+
+// shared runs gh with args by the conditional host through the poll cache's command form at dir, which
+// is off while Share is 0, and gives its output, stderr and stdout in the order the form writes them,
+// as watch_gh's 2>&1 caught them, and whether gh exited 0.
+func (r Reads) shared(dir string, args ...string) (string, bool) {
 	var out bytes.Buffer
 	cmd := merge.PollCmd{Host: r.Conditional, Store: r.Store, Pid: r.Pid, Pause: r.Pause, Stdout: &out, Stderr: &out}
-	code := merge.PollCache(cmd, append([]string{r.PollCache, strconv.Itoa(r.Share), "--", "gh"}, args...))
+	code := merge.PollCache(cmd, append([]string{dir, strconv.Itoa(r.Share), "--", "gh"}, args...))
 	return out.String(), code == 0
 }
 

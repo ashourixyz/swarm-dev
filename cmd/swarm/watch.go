@@ -14,6 +14,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
@@ -380,7 +381,8 @@ func (w *watchWire) loop(out io.Writer, until *int64) *watch.Loop {
 		EpicNames:   w.epicNames,
 		Resolve:     w.resolve,
 		Reads: watch.Reads{Plain: w.plain, Conditional: w.cond, Store: c.store, Pid: os.Getpid(), Pause: clock.Sleep,
-			PollCache: project + watchPollCache, Share: w.share, Now: func() int64 { return clock.Real().Unix() }},
+			PollCache: project + watchPollCache, Share: w.share, Now: func() int64 { return clock.Real().Unix() },
+			Shared: func() string { return ghEnvShared(os.LookupEnv, store.Files{}) }},
 		Rate:   &ghrate.Loop{Name: "watch", File: ghrate.File{Store: c.store, Path: project + "/" + rateBackoffFile}, Stderr: c.stderr},
 		Store:  c.store,
 		Events: events.New(c.store, project, c.frame.home, c.stderr),

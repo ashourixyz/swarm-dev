@@ -2,6 +2,7 @@
 # 45 lock files, taken with 8 protocols. tests/port_locks_test.sh fails on a take site that has no row here, or that a function takes more often than its row's n.
 # A take site is a lock primitive, or a call to a function that holds one. Each row is keyed by file, function and expr, never by line.
 # lock: the lock file, under the project unless it starts with <TMPDIR>. A call that takes two lock files names both, joined by " + ".
+# A lock that names two paths joined by " or " is one take of either. <root> is the machine-wide poll cache's root: SWARM_SHARED_CACHE, else $HOME/.swarm/poll-cache.
 # A lock that starts with <caller's path> is a path the function's callers pass. Their rows name it, so the count above leaves it out.
 # protocol: perl-mkdir is mkdir(2) through perl, since uutils mkdir lets two racing callers both succeed.
 # mkdir-holder is a mkdir(2) through the binary's _board-lock (internal/boardlock), with a holder file inside naming the holder's pid and when it took the lock.
@@ -67,7 +68,7 @@
 .swarm/drive/pid.reclaim	o-excl	never: a dead pid, or an empty file 10 minutes old, stops the drive, and each due tick prints a need line asking the lead to remove it	cmd/swarm/drive.go	reclaim	CreateExclusive(lock, d.pidLine())	1
 .swarm/drive/pid	o-excl	a dead pid, or an empty file 10 minutes old: taken over by the next tick, removed under .swarm/drive/pid.reclaim only while it still holds what was read, then created again once	cmd/swarm/drive.go	take	CreateExclusive(path, d.pidLine())	1
 <TMPDIR>/swarm-stable.<pid>.<n>	mkdir	never: it is no lock but the folder swarm.sh stable's Files read downloads a release into, made at 0700 under TMPDIR and removed when the read ends, failed or not; one a killed run left is skipped for the next <n>, never used	cmd/swarm/stable_reads.go	tempDir	CreatePrivateDir(dir)	1
-.swarm/poll-cache/<key>.lock	o-excl	a dead pid, or held past the cache's max age: released by the next reader, which takes it then	internal/merge/pollcache_lock.go	lock	CreateExclusive(path, []byte(strconv.Itoa(pid)))	1
+.swarm/poll-cache/<key>.lock or <root>/<host>/<login>-<c>/<key>.lock	o-excl	a dead pid, or held past the cache's max age: released by the next reader, which takes it then	internal/merge/pollcache_lock.go	lock	CreateExclusive(path, []byte(strconv.Itoa(pid)))	1
 .swarm/state/watch-seen	o-excl	never: it is no lock but watch's seen file, made empty where none is as the watch starts, as bash's touch made it, so a reader that counts its records finds it; a file already there is left as it is	cmd/swarm/watch.go	watchRun	CreateExclusive(c.frame.project+watchSeen, nil)	1
 .swarm/merge-waiters/<owner>/<repo>/<n>	o-excl	a pid that no longer runs, one an hour past the whole wait's limit, or no pid 10 s after it was made: removed under its .clear only while it still holds what was read, then created again, 20 tries 0.1 s apart in all	internal/merge/waiter_ends.go	WaiterClaim	CreateExclusive(file, line)	1
 .swarm/merge-waiters/<owner>/<repo>/<n>.clear	mkdir	older than 10 s: removed, and that try takes nothing over	internal/merge/waiter_ends.go	takeOver	MakeDir(clear)	1

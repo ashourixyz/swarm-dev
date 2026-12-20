@@ -797,6 +797,8 @@ A PR whose last commit is not its head, or whose head has more than 100 checks, 
 A GraphQL poll is never shared with another watch, and never conditional.
 Concurrent watches, such as each conductor's and the lead's, share each poll's reads: the open-PR list, each head's check runs and the check-run and status reads behind a queued line.
 A watch keeps each of those reads that succeeded in `.swarm/poll-cache/` for 59 seconds, one less than a poll, and another watch takes a read that recent instead of asking GitHub.
+The open-PR list is kept in a machine-wide folder per gh host, login and config folder instead, so watches from two boards under one login share it too ([§ Flow and features](reference-logs.md#flow-and-features)).
+`SWARM_SHARED_CACHE=` (set empty) keeps it in `.swarm/poll-cache/`.
 Two watches that need one at once make one read between them.
 A failed read is never kept, so the next watch reads again.
 A shared read can be up to 59 seconds old, so a change can take one poll longer to show.
