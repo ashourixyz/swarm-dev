@@ -659,6 +659,10 @@ internal/closepanes/** cmd/swarm/close_panes*.go	tests/close_test.sh tests/close
 # clear_build in Go (internal/clearbuild): the tests whose close or reconcile clears a build, and the Go row's
 # tests as its floor. clear_test.go, on real git, holds the bash's recorded outputs. It comes before the Go module row, which would take it.
 internal/clearbuild/**	tests/close_test.sh tests/reconcile_pull_test.sh tests/reconcile_combined_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# What keeps a story's old build and its clear in Go (internal/oldbuild, old_build_hold's and clear_old_build's port):
+# nothing runs it yet, so its own Go test, on real git, holds the bash's recorded phrases, and go-checks runs it.
+# The Go row's tests are its floor. It comes before the Go module row, which would take it.
+internal/oldbuild/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's build checks and clear wired (newCloseBuilds) and the _clear-build form (cmd/swarm/close_build.go): the
 # tests whose close or reconcile clears a build, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 cmd/swarm/close_build*.go	tests/close_test.sh tests/reconcile_pull_test.sh tests/reconcile_combined_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
