@@ -36,7 +36,7 @@ const (
 )
 
 // fixNotesBadWait is _main-notes' exit on a log wait it cannot read, as bash's failed $(( )) gave.
-// fixNotesUnread and fixNotesDeadline are run_fail_lines' exits 1 and 2, which fix_main tells apart.
+// fixNotesUnread and fixNotesDeadline are run_fail_lines' exits 1 and 2.
 const (
 	fixNotesBadWait  = 1
 	fixNotesUnread   = 1

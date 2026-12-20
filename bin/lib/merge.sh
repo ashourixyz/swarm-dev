@@ -15,12 +15,10 @@ MAIN_CI_RED=1
 MAIN_CI_COVERED=4
 QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
 QUEUE_STOPPED=7         # the binary's _ci-gate queued exit when a TERM, HUP or INT stopped the PR (internal/merge's queuedStopped)
-FIX_MAIN_LINES=20      # FAIL lines main_notes' flaky: line keeps; internal/fixmain's logsLines is the copy a fix-main story reads
 FIX_MAIN_LINE_CHARS=300 # the most of each line of CI output that ci_data keeps; internal/fixmain's logsLineChars is the Go's copy
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
 CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stale|error|skipped|neutral|success'
-FIX_MAIN_LOG_SECONDS=600  # how long main_notes' log reads may take (SWARM_FIX_MAIN_LOG_SECONDS); cmd/swarm/fix_main.go keeps fix_main's copy
 BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps green_mains' copy
 HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's, the lead's and a note's
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
@@ -1820,14 +1818,15 @@ ready_tell() {
 # timestamps taken off, once the run has completed: gh gives no log for a run in progress. Every gh
 # call runs within what is left before <end> (in SECONDS), so a stalled one cannot hang merge.
 # Returns 1 when gh fails (no actions:read scope, a run it cannot find), 2 at <end>. The binary's
-# _run-fail-lines entry reads them, given the seconds left, as SECONDS is this shell's own.
+# _run-fail-lines entry reads them, given the seconds left, as SECONDS is this shell's own. No bash
+# calls it now that fix_main and main_notes run in the binary.
 run_fail_lines() { binary_run _run-fail-lines "$1" "$2" "$(($3 - SECONDS))" ${4:+"$4"}; }
 
 # main_notes <owner/repo> <ci_gate main's ok> — print each warning line after the ok, and for each
 # flaky line (a run whose failed jobs went green on their rerun) flaky: <jobs> (<the FAIL lines of the
 # attempt that failed>), green on rerun, and log a flake event with the run's URL under MERGE_TARGET.
 # The binary's _main-notes entry does it. Its log reads share one deadline, SWARM_FIX_MAIN_LOG_SECONDS
-# or internal/fixmain/logs.go's copy of FIX_MAIN_LOG_SECONDS, beside its FIX_MAIN_LINES and FIX_MAIN_LINE_CHARS.
+# or internal/fixmain/logs.go's logsWait, beside the logsLines and logsLineChars that cap what it keeps.
 main_notes() { binary_run _main-notes "$1" "${MERGE_TARGET}" "$2"; }
 
 # red_names_only <red checks> — ci_gate main's "<name> (<conclusion>) <url>; ..." with each URL, or

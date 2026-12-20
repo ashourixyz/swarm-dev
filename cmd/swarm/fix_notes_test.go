@@ -158,7 +158,7 @@ func TestFixNotesRunStopEndsReadsAndSleeps(t *testing.T) {
 	}
 }
 
-// fix_main tells run_fail_lines' 0, 1 and 2 apart, and reads the lines from stdout: an exit turned round,
+// run_fail_lines' caller tells its 0, 1 and 2 apart, and reads the lines from stdout: an exit turned round,
 // an <end> already past that still started gh, an attempt not passed on, or a poll not read from its
 // setting turns a row red.
 func TestFixNotesRunExits(t *testing.T) {

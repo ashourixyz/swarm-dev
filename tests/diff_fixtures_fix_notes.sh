@@ -1,8 +1,7 @@
 # shellcheck shell=bash
 # diff_fixtures_fix_notes.sh — tests/diff_run.sh's fixture for the binary's _main-notes entry, which bash's
 # main_notes (bin/lib/merge.sh) runs. The public command's fixtures (diff_fixtures_fix_main.sh's
-# fx_merge_flaky and fx_merge_board_flaky) are the parity proof, and fx_merge_red_main and its _fix-main
-# ones are _run-fail-lines'. fx_main_notes_body runs _main-notes alone, for tests/nopy_list.txt: the tree's
+# fx_merge_flaky and fx_merge_board_flaky) are the parity proof. fx_main_notes_body runs _main-notes alone, for tests/nopy_list.txt: the tree's
 # binary, straight, with the SWARMDEV_ frame set here and never through swarm.sh, whose frame starts awk.
 # Its gh is a stub of the fixture's own, first on PATH, so no call reaches diff_run.sh's shim and both
 # trees make the same calls (none). The stub has the log of run 99's first attempt alone. Both trees print
