@@ -40,7 +40,7 @@ const (
 	writeTestLate   = "late"   // a run not finished in time
 )
 
-var writeTestNew, writeTestOld = redsTestSHA("a"), redsTestSHA("b")
+var writeTestNew = redsTestSHA("a")
 
 // writeTestCase is one red on a project. Its zero value is a clone of o/r with its board in it, where
 // the reds cannot be judged by ancestry.
