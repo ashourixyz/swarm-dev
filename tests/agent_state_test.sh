@@ -34,7 +34,6 @@ read_state      the reader's herdr fallback for tell and free_agent_name: codex,
 herdr_wait      wait's herdr fallback: codex, or no session recorded
 herdr_step      herdr_wait's step, its stream or herdr agent wait: codex, or no session recorded
 herdr_events    herdr_wait's event stream (the binary's _herdr-events): codex, or no session recorded
-merged_review   reconcile's close of a merged story's review agent: herdr's word when its session is gone, as swarm.sh close reads it
 upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and herdr's done or idle for upgrade_api_stopped, as stop_kind (the binary's _stop-kind) reads it
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
 turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session

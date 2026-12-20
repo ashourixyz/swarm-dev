@@ -4,71 +4,50 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
+	"github.com/redscaresu/swarm-dev/internal/ghrate"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/reconcile"
 )
 
-// combinedIntoUsage names _combined-into's one argument in its usage line.
-const combinedIntoUsage = "_combined-into takes <pr-url>"
-
-// combinedIntoGhBound bounds each of _combined-into's two gh reads on its own.
+// combinedIntoGhBound bounds each of combinedInto's two gh reads on its own.
 const combinedIntoGhBound = 30 * time.Second
 
 // combinedIntoHost is the host both reads go to: the one reconcile.ParsePR takes a URL on, whatever
 // GH_HOST names.
 const combinedIntoHost = "github.com"
 
-// _combined-into's exits, one per outcome, so bash reads the outcome on the code alone. Unread shares
-// exitUsage's 2: bash reads any exit but 0 and 1 as unread, and leaves the story as it is.
-const (
-	combinedIntoExitInto   = 0
-	combinedIntoExitNone   = 1
-	combinedIntoExitUnread = 2
-)
-
-func init() {
-	// reconcile_board (bin/lib/board.sh) runs it on a PR that closed unmerged, before it reopens the story.
-	register("_combined-into", entry{needsFrame: true, run: func(c *call) int {
-		return combinedIntoCmd(c, gh.Host{})
-	}})
-}
-
-// combinedIntoCmd is the _combined-into entry, which bash runs as `binary_run _combined-into <pr-url>`
-// for a PR that closed unmerged. It reads who closed the PR and the PR's comments through host, each
-// read under its own deadline, and judges them with reconcile.Combined. It prints `combined <n>` and
-// exits 0 when the closer said the PR was combined into #<n>, `none` and exits 1 when no comment of the
-// closer's says so, or when the one that does names the PR itself, and `unread` and exits 2, with why
-// on stderr, when a read failed. A URL that is not a GitHub PR's, or any other number of arguments,
-// exits exitUsage and prints nothing on stdout. It writes no file.
-func combinedIntoCmd(c *call, host iface.CodeHost) int {
-	if len(c.args) != 1 {
-		return c.die(exitUsage, combinedIntoUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")
+// combinedInto is the read reconcile makes of a PR that closed unmerged, before it reopens the story:
+// who closed the PR and its comments, each read through host under its own deadline, judged with
+// reconcile.Combined. It is Into when the closer said the PR was combined into another, None when no
+// comment of the closer's says so, or when the one that does names the PR itself, and Unread, with why
+// on stderr, when a read failed or the URL is not a GitHub PR's. The error is the *RateLimitError of a read
+// GitHub's rate limit refused.
+func combinedInto(stderr io.Writer, host iface.CodeHost, url string) (reconcile.Result, error) {
+	unread := func(err error) (reconcile.Result, error) {
+		var limit *reconcile.RateLimitError
+		if errors.As(err, &limit) {
+			return reconcile.Result{}, err
+		}
+		_, _ = fmt.Fprintln(stderr, "swarm: reconcile: "+err.Error())
+		return reconcile.Result{Outcome: reconcile.Unread}, nil
 	}
-	pr, err := reconcile.ParsePR(c.args[0])
+	pr, err := reconcile.ParsePR(url)
 	if err != nil {
-		return c.die(exitUsage, "_combined-into: "+err.Error())
+		return unread(err)
 	}
-	closer, comments, readErr := combinedIntoRead(host, pr)
-	got := reconcile.Combined(closer, comments, readErr)
+	closer, comments, err := combinedIntoRead(host, pr)
+	if err != nil {
+		return unread(err)
+	}
+	got := reconcile.Combined(closer, comments, nil)
 	if got.Outcome == reconcile.Into && got.Into == pr.Number {
-		got = reconcile.Result{Outcome: reconcile.None} // a PR combined into itself went nowhere
+		return reconcile.Result{Outcome: reconcile.None}, nil // a PR combined into itself went nowhere
 	}
-	line, code := "none", combinedIntoExitNone
-	switch got.Outcome {
-	case reconcile.Into:
-		line, code = "combined "+strconv.Itoa(got.Into), combinedIntoExitInto
-	case reconcile.Unread:
-		line, code = "unread", combinedIntoExitUnread
-		_, _ = fmt.Fprintln(c.stderr, "swarm: _combined-into: "+readErr.Error())
-	}
-	if _, err := fmt.Fprintln(c.stdout, line); err != nil {
-		return c.die(combinedIntoExitUnread, "_combined-into: writing its line: "+err.Error())
-	}
-	return code
+	return got, nil
 }
 
 // combinedIntoRead reads the login that closed pr and pr's comments, oldest first. The error names the
@@ -99,12 +78,16 @@ func combinedIntoRead(host iface.CodeHost, pr reconcile.PR) (string, []reconcile
 }
 
 // combinedIntoGh runs one gh api read of path on combinedIntoHost, with flags before the path, under
-// combinedIntoGhBound, and gives its stdout, or why it failed.
+// combinedIntoGhBound, and gives its stdout, or why it failed: a *reconcile.RateLimitError, naming REST's
+// reset, when GitHub's rate limit refused it.
 func combinedIntoGh(host iface.CodeHost, path string, flags ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), combinedIntoGhBound)
 	defer cancel()
 	args := append(append([]string{"api"}, flags...), path, "--hostname", combinedIntoHost)
 	got := host.Run(ctx, args...)
+	if err := reconcile.RateLimited(host, got, combinedIntoGhBound, ghrate.KeyREST); err != nil {
+		return nil, err
+	}
 	switch {
 	case got.NoStart != nil:
 		return nil, fmt.Errorf("gh could not start: %w", got.NoStart)

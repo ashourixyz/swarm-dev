@@ -244,18 +244,19 @@ merge_fails=0
     "1|0|ended|tab close t2|close-when-idle ${C} closed (pane w:c)" \
     "${first}|${rc}|$(long_waiter)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
 
-  # merged_review retires the review agent whose own pane ran the merge, archives its session, then starts
-  # its waiter, all under set -e. With _archive failing (a stand-in binary that exits 1 for it alone), the
-  # waiter still starts, and closes the pane once the merge has exited.
+  # reconcile retires the review agent whose own pane ran the merge, archives its session, then starts its
+  # waiter. With .swarm/sessions a file, so the archive fails, the waiter still starts, and closes the pane
+  # once the merge has exited.
   fresh; rm -f "${P}"/.swarm/state/*; item s "status: review" "prs: ${URL}"
   echo "review-s w:r idle" > "${ROOT}/h/agents"; echo "w:r review-s" > "${P}/.swarm/state/s"; : > "${ROOT}/h/calls"
-  printf '2026-11-01\treview\treview-s\tclaude\tsonnet\thigh\t-\n' > "${P}/.swarm/agents.tsv"
-  # shellcheck disable=SC2016 # the stand-in expands them when it runs
-  printf '#!/bin/sh\n[ "$1" != _archive ] || { echo run >> "%s"; exit 1; }\nexec "%s" "$@"\n' "${ROOT}/archives" "${SWARMDEV_BIN}" > "${ROOT}/no-archive"; chmod +x "${ROOT}/no-archive"
-  merge HERDR_ENV=1 HERDR_PANE_ID=w:r SWARMDEV_BIN="${ROOT}/no-archive" "${URL}"
-  is "with _archive failing, a merge from review-s's pane still starts its waiter, which closes the retired pane" \
-    "0|yes|ended|pane close w:r|close-when-idle review-s closed (pane w:r)" \
-    "${rc}|$([[ -s "${ROOT}/archives" ]] && echo yes)|$(waiter review-s)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
+  printf '2026-11-01\treview\treview-s\tclaude\tsonnet\thigh\tsess-rs\n' > "${P}/.swarm/agents.tsv"
+  mkdir -p "${CLAUDE_CONFIG_DIR}/projects/p"; echo '{}' > "${CLAUDE_CONFIG_DIR}/projects/p/sess-rs.jsonl"
+  rm -rf "${P}/.swarm/sessions"; : > "${P}/.swarm/sessions"
+  merge HERDR_ENV=1 HERDR_PANE_ID=w:r "${URL}"
+  is "with its archive failing, a merge from review-s's pane still starts its waiter, which closes the retired pane" \
+    "0|1|ended|pane close w:r|close-when-idle review-s closed (pane w:r)" \
+    "${rc}|$(grep -c '^review-s: could not archive session sess-rs' "${ROOT}/out")|$(waiter review-s)|$(closes "${ROOT}")|$(events | grep '^close-when-idle ' || true)"
+  rm -f "${P}/.swarm/sessions"
   exit "${fails}"
 ) &
 wait $! || merge_fails=$?

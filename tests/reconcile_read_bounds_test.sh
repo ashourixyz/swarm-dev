@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # reconcile_read_bounds_test.sh — reconcile bounds each gh read it makes of a repo, PR or branch with
-# RECONCILE_READ_WAIT (here SWARM_RECONCILE_READ_WAIT=1): gh api graphql, gh pr view, the two gh pr list
+# SWARM_RECONCILE_READ_WAIT (here 1; 60 unset): gh api graphql, gh pr view, the two gh pr list
 # of a branch and gh repo view. A gh that hangs on one of them, a stub that starts a sleeping child,
 # ends reconcile within 10 s with the cannot-read and not-pulling lines: the pull that is due is not
 # made, and no process of the hung call's group is left. A gh repo view that fails at once still means

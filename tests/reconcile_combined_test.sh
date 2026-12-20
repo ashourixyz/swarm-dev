@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # reconcile_combined_test.sh — reconcile reads who closed a closed-unmerged PR and its comments
-# (the binary's _combined-into) before it reopens the story. A story whose PR its closer marked
+# (cmd/swarm/combined_into.go) before it reopens the story. A story whose PR its closer marked
 # `combined into #<n>` stays in review, its prs: names #<n> and `reconcile <slug> ok (combined into #<n>)`
 # is logged; once #<n> reads merged, the next reconcile retires it. One with no marker is reopened as
 # before. One whose comment read fails keeps its status and prs:, logs

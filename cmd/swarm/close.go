@@ -107,8 +107,8 @@ func runClose(c *call, panes closeOpener, builds closeagent.Builds) int {
 	return 0
 }
 
-// runCloseAgent is `_close-agent <name> [cause]`, which bash's close_agent runs for merged_build: Close with no --drop and
-// no --all, exiting as the last Shut left the pane, closepanes' ExitClosed, ExitKept or ExitRefused. A
+// runCloseAgent is `_close-agent <name> [cause]`, which reconcile runs in process for a merged build: Close
+// with no --drop and no --all, exiting as the last Shut left the pane, closepanes' ExitClosed, ExitKept or ExitRefused. A
 // die exits 1. With no name, or more than a cause after it, it exits exitUsage.
 func runCloseAgent(c *call, panes closeOpener, builds closeagent.Builds) int {
 	if len(c.args) == 0 || len(c.args) > closeAgentMaxArgs || c.args[0] == "" {

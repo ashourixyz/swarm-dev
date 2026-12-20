@@ -3,8 +3,7 @@
 # call of its function, printing and exiting as it does, and none is logged: events.tsv gets only the
 # function's own lines. _impossible-story (listed 1 and 0), _held-story (paused, cleared-on-error),
 # _escalate-story (an escalate build, and another role), _review-state (to review, and to blocked with
-# its parents printed), _review-pass (a pass and none), _fm-gone (a story on the board, one a commit
-# deleted) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
+# its parents printed), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
 # herdr and gh are stubs on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -96,14 +95,6 @@ fresh
 mkdir -p "${P}/.swarm/reviews"; printf '%s\n' "head: h1" "" "## Findings" "" "none" > "${P}/.swarm/reviews/s1.md"
 check "_review-pass of a passed head exits 0 and logs nothing" "|0|1" "$(arm _review-pass s1 h1)|$(lines)"
 check "_review-pass of a head with no review exits 1 and logs nothing" "|1|1" "$(arm _review-pass s1 h2)|$(lines)"
-
-# _fm-gone: a field of a story on the board, and of one a commit deleted, read from git's copy.
-fresh
-printf '%s\n' --- "status: review" "repo: other" --- "" "# g1" > "${ST}/g1.md"
-"${GIT[@]}" -C "${P}" add -A && "${GIT[@]}" -C "${P}" commit -qm g1
-check "_fm-gone of a story on the board prints its field and logs nothing" "code|0|1" "$(arm _fm-gone "${ST}/s1.md" kind)|$(lines)"
-"${GIT[@]}" -C "${P}" rm -q "${ST}/g1.md" && "${GIT[@]}" -C "${P}" commit -qm "drop g1"
-check "_fm-gone of a story a commit deleted prints git's copy's field and logs nothing" "other|0|1" "$(arm _fm-gone "${ST}/g1.md" repo)|$(lines)"
 
 # _record-incident: a name of 33 characters gives no slug of its own, so [slug] carries slug=.
 long=review-a-slug-of-twenty-six-chars

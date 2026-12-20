@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 )
@@ -32,6 +33,9 @@ import (
 //
 // And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
 // report_cleanup EXIT trap ended status on them. The status entry (status_cmd.go) runs it.
+//
+// And signalsKeptStopContext, under which reconcile (reconcile.go) holds its lock, so a signal kills its read
+// in flight and the lock is freed.
 //
 // And signalsAlarmExit, which the watch entry (watch.go) runs, so a SIGALRM ends it as it ended bash.
 
@@ -70,9 +74,28 @@ func stopName(s os.Signal) string {
 // raises Stopped: the stop it starts runs once, and to the end. A release before any signal stops
 // catching them, so a signal after it does what it did before: at Go's default, it ends the process.
 func stopContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return signalsStopOn(parent, stopSignals())
+}
+
+// signalsKeptStopContext is stopContext, but a signal the process started with ignored, as bash starts
+// each `&` job with INT, is left ignored and never caught, so a program the entry starts inherits the
+// ignore, as under bash. reconcile (reconcile.go) holds its lock under it.
+func signalsKeptStopContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return signalsStopOn(parent, signalsNotIgnored())
+}
+
+// signalsNotIgnored is stops' signals less those the process has ignored.
+func signalsNotIgnored() []os.Signal {
+	return slices.DeleteFunc(stopSignals(), signal.Ignored)
+}
+
+// signalsStopOn is stopContext for sigs; with none, only the release ends its context.
+func signalsStopOn(parent context.Context, sigs []os.Signal) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancelCause(parent)
 	caught := make(chan os.Signal, 1)
-	signal.Notify(caught, stopSignals()...)
+	if len(sigs) > 0 { // Notify with no signals would catch every one
+		signal.Notify(caught, sigs...)
+	}
 	go func() {
 		select {
 		case s := <-caught:
@@ -102,12 +125,7 @@ func ignoreStops(f func()) {
 // bash's walk ran its TERM trap once _state-set returned. A signal the process started with ignored
 // is left ignored, and never held.
 func holdStops(f func()) os.Signal {
-	var sigs []os.Signal
-	for _, s := range stopSignals() {
-		if !signal.Ignored(s) {
-			sigs = append(sigs, s)
-		}
-	}
+	sigs := signalsNotIgnored()
 	caught := make(chan os.Signal, len(sigs))
 	if len(sigs) > 0 { // Notify with no signals would catch every one
 		signal.Notify(caught, sigs...)

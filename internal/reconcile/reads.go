@@ -3,7 +3,7 @@ package reconcile
 // This file is reconcile's read of the PRs it goes by, rule for rule from bin/lib/board.sh: which PRs
 // and branches the board names (reconcile_reads, with pr_key and repo_nwo), the one gh api graphql call
 // a repo that reads them (pr_batch, pr_batch_read and PR_BATCH_PY), and a PR's state from that answer or
-// from gh pr view (pr_state). Nothing runs it yet: reconcile-switch does.
+// from gh pr view (pr_state). cmd/swarm/reconcile.go runs it.
 //
 // Where it differs from the bash: each gh call has a deadline, and one GitHub's rate limit refused is a
 // *RateLimitError, which ends the read, where bash took it for an unread PR.
@@ -48,6 +48,7 @@ const (
 	readsPRAlias = "p"
 	readsMergedA = "h_" // a branch's newest merged PR
 	readsOpenA   = "o_" // the count of a branch's open PRs
+	readsNoName  = "?"  // the <owner>/<repo> of a repo gh did not name in time
 )
 
 var (
@@ -103,7 +104,8 @@ func PRKey(url string) (nwo, number string, ok bool) {
 }
 
 // RepoNWO is repo_nwo <repo-dir>: the repo's <owner>/<repo>, from its origin URL when that is a
-// github.com one, else asked of gh. It is "" when neither gives one. The error is a *RateLimitError.
+// github.com one, else asked of gh. It is "" when neither gives one, and readsNoName when gh was cut at
+// its deadline, so whether the repo is on GitHub is not known. The error is a *RateLimitError.
 func (d ReadsDeps) RepoNWO(dir string) (string, error) {
 	res, err := d.Repo.Run(iface.GitCall{Dir: dir, Bound: buildGitWait, Args: []string{"remote", "get-url", "origin"}})
 	if err != nil || res.TimedOut || res.Code != 0 {
@@ -114,8 +116,14 @@ func (d ReadsDeps) RepoNWO(dir string) (string, error) {
 		nwo = strings.TrimSuffix(m[1], ".git")
 	} else {
 		got, err := d.gh("repo", "view", url, "--json", "nameWithOwner", "-q", ".nameWithOwner")
-		if err != nil || !readsOK(got) {
+		if err != nil {
 			return "", err
+		}
+		if got.CutShort {
+			return readsNoName, nil
+		}
+		if !readsOK(got) {
+			return "", nil
 		}
 		nwo = strings.TrimRight(string(got.Stdout), "\n")
 	}
@@ -128,7 +136,8 @@ func (d ReadsDeps) RepoNWO(dir string) (string, error) {
 // Reads is reconcile_reads: each PR on the prs: line of an item in review, or of a story ready or held
 // (blocked), and the branch of each story whose worktree is there, but one in review with a prs: line or
 // held with none. Each repo's origin is read once. A story whose repo cannot be found, or is not on
-// GitHub, asks for no branch. The error is RepoNWO's.
+// GitHub, asks for no branch. One whose repo gh did not name in time asks for its branch in the repo
+// readsNoName, which BranchMerged fails as unread. The error is RepoNWO's.
 func (d ReadsDeps) Reads() ([]Read, error) {
 	var reads []Read
 	nwos := map[string]string{}
@@ -196,7 +205,8 @@ func (d ReadsDeps) item(file string, story bool) (prs []Read, branch bool) {
 // Batch is pr_batch <reads>: one gh api graphql call for each repo, or each readsBatchMax of its reads.
 // A repo with one PR to read is left to PRState, as gh pr view costs the same one call. A call that
 // fails, or leaves out a PR or branch, adds nothing for it: PRState then reads that PR on its own, and
-// BranchMerged that branch. The error is a *RateLimitError, and no call is made after it.
+// BranchMerged that branch. A branch of the repo readsNoName is noted as asked and not read. The error is
+// a *RateLimitError, and no call is made after it.
 func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
 	s := PRStates{prs: map[string]string{}, branches: map[string][2]string{}, asked: map[string]string{}}
 	count, branches := map[string]int{}, map[string]bool{}
@@ -208,7 +218,9 @@ func (d ReadsDeps) Batch(reads []Read) (PRStates, error) {
 	}
 	// Sorted as sort -u sorts the lines, which keeps a repo's reads together.
 	sorted := slices.SortedFunc(slices.Values(reads), func(a, b Read) int { return cmp.Compare(a.String(), b.String()) })
-	sorted = slices.DeleteFunc(slices.Compact(sorted), func(r Read) bool { return count[r.NWO] == 1 && !branches[r.NWO] })
+	sorted = slices.DeleteFunc(slices.Compact(sorted), func(r Read) bool {
+		return r.NWO == readsNoName || count[r.NWO] == 1 && !branches[r.NWO]
+	})
 	for len(sorted) > 0 {
 		nwo, n := sorted[0].NWO, 1
 		for n < len(sorted) && n < readsBatchMax && sorted[n].NWO == nwo {
@@ -332,15 +344,7 @@ func (d ReadsDeps) gh(args ...string) (iface.GhResult, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	res := d.Host.Run(ctx, args...)
-	if readsOK(res) || !buildRateLimit.Match(res.Stderr) {
-		return res, nil
-	}
-	for _, budget := range []string{ghrate.KeyGraphQL, ghrate.KeyREST} {
-		if _, at, ok := ghrate.Reset(context.Background(), d.Host, wait, budget); ok {
-			return res, &RateLimitError{Resets: at}
-		}
-	}
-	return res, &RateLimitError{}
+	return res, RateLimited(d.Host, res, wait, ghrate.KeyGraphQL, ghrate.KeyREST)
 }
 
 // readsOK reports whether gh ran to its end and exited 0.

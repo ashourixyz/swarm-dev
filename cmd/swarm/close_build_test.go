@@ -12,22 +12,15 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// closeBuildTestSwarm is a bin/swarm.sh that logs each call to calls beside it, its arguments joined by
-// |. Its _fm-gone answers as fm_gone does: the item's repo: when the file is on the board, else what the
-// copy git last had names (the file gone beside it), exiting with the number in exit (0 with none).
+// closeBuildTestSwarm is a bin/swarm.sh that logs each call to calls beside it, its arguments joined by |.
 const closeBuildTestSwarm = `#!/usr/bin/env bash
-d="$(dirname "$0")"
-(IFS='|'; printf '%s\n' "$*") >> "$d/calls"
-if [[ "$1" == _fm-gone ]]; then
-  if [[ -f "$2" ]]; then sed -n 's/^repo: //p' "$2"; else cat "$d/gone" 2>/dev/null; fi
-  exit "$(cat "$d/exit" 2>/dev/null || echo 0)"
-fi
-exit 0
+(IFS='|'; printf '%s\n' "$*") >> "$(dirname "$0")/calls"
 `
 
 // closeBuildTestGit is a git that logs each call to git.log beside it and answers: story/<slug> is there
 // in the repo and on origin, a worktree is at commit 1..., has one tracked file changed, origin names no
-// branch for ls-remote --heads, rev-list counts 0, and origin's URL is https://github.com/o/r.
+// branch for ls-remote --heads, rev-list counts 0, and origin's URL is https://github.com/o/r. HEAD's copy
+// of a file is the file gone beside it, or there is none.
 const closeBuildTestGit = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 printf '%s\n' "$*" >> "$d/git.log"
@@ -37,6 +30,7 @@ case "$1" in
   status) echo ' M f' ;;
   rev-list) echo 0 ;;
   remote) echo https://github.com/o/r ;;
+  show) cat "$d/gone" 2>/dev/null; exit ;;
   ls-remote) [[ "$2" == --heads ]] || printf '2222222222222222222222222222222222222222\t%s\n' "$4" ;;
 esac
 exit 0
@@ -139,8 +133,8 @@ func TestClearBuildClearsAMergedStory(t *testing.T) {
 	if got := f.log(f.bin + "/gh.log"); got != "" {
 		t.Errorf("gh calls %q; want none for an empty PR list", got)
 	}
-	if got, want := f.log(f.home+"/bin/calls"), "_fm-gone|"+f.proj+"/docs/stories/s.md|repo\n"; got != want {
-		t.Errorf("swarm.sh calls %q; want %q", got, want)
+	if got := f.log(f.home + "/bin/calls"); got != "" {
+		t.Errorf("swarm.sh calls %q; want none", got)
 	}
 	if f.out.String() != "" || f.err.String() != "" {
 		t.Errorf("stdout %q, stderr %q; want nothing on either", f.out.String(), f.err.String())
@@ -153,11 +147,12 @@ func TestClearBuildClearsAMergedStory(t *testing.T) {
 	}
 }
 
-// If Resolve reads the repo from the board file and not through _fm-gone, a story a pull took off the
+// If Resolve reads the repo from the board file and not through FMGone, a story a pull took off the
 // board is cleared in the project in place of the repo git's copy names: this goes red.
-func TestClearBuildResolvesAGoneStoryThroughFmGone(t *testing.T) {
+func TestClearBuildResolvesAGoneStoryThroughFMGone(t *testing.T) {
 	f := closeBuildTestSetup(t)
-	if err := os.WriteFile(f.home+"/bin/gone", []byte("alpha\n"), 0o644); err != nil {
+	f.c.frame.boardInRepo = true
+	if err := os.WriteFile(f.bin+"/gone", []byte("---\nrepo: alpha\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code := f.clear("s", "the PR of s closed unmerged", "[]"); code != 0 {
@@ -170,8 +165,8 @@ func TestClearBuildResolvesAGoneStoryThroughFmGone(t *testing.T) {
 			t.Errorf("git calls:\n%s\nwant a line %q", got, line)
 		}
 	}
-	if strings.Contains(got, "-C "+f.proj+" ") {
-		t.Errorf("git calls:\n%s\nwant none in the project %s", got, f.proj)
+	if n := strings.Count(got, "-C "+f.proj+" "); n != 1 {
+		t.Errorf("git calls:\n%s\nwant one in the project %s, the read of git's copy", got, f.proj)
 	}
 }
 
@@ -190,20 +185,20 @@ func TestClearBuildRepoNotFoundClearsNothing(t *testing.T) {
 	}
 }
 
-// If an _fm-gone that fails is read as an empty repo:, the clear runs in the project, which may not be
+// If a repo: that cannot be read is read as an empty one, the clear runs in the project, which may not be
 // the story's repo: this goes red.
-func TestClearBuildFmGoneFailingClearsNothing(t *testing.T) {
+func TestClearBuildUnreadRepoClearsNothing(t *testing.T) {
 	f := closeBuildTestSetup(t)
 	f.story("status: review\nrepo: alpha\n")
-	if err := os.WriteFile(f.home+"/bin/exit", []byte("1\n"), 0o644); err != nil {
+	if err := os.Chmod(f.proj+"/docs/stories/s.md", 0); err != nil {
 		t.Fatal(err)
 	}
 	if code := f.clear("s", "the PR of s merged", "[]"); code != 0 {
 		t.Fatalf("_clear-build exited %d; want 0", code)
 	}
-	want := "swarm: s: the repo: of " + f.proj + "/docs/stories/s.md could not be read (_fm-gone exited 1); nothing cleared\n"
-	if got := f.err.String(); got != want {
-		t.Errorf("stderr %q; want %q", got, want)
+	want := "swarm: s: the repo: of " + f.proj + "/docs/stories/s.md could not be read ("
+	if got := f.err.String(); !strings.HasPrefix(got, want) || !strings.HasSuffix(got, "); nothing cleared\n") {
+		t.Errorf("stderr %q; want one line, %q, why and that nothing was cleared", got, want)
 	}
 	if got := f.log(f.bin + "/git.log"); got != "" {
 		t.Errorf("git calls %q; want none", got)

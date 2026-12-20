@@ -3,8 +3,8 @@ package reconcile
 // This file is the part of reconcile and review that ends a merged build, rule for rule from
 // bin/lib/board.sh: whether a story's branch merged (branch_merged) and its build may go (kept_build),
 // whether the main checkout is behind (has_upstream, behind_upstream), and the closes of the builder,
-// the review agent and review's own pane (merged_build, merged_review, handed_review). Nothing runs it
-// yet: reconcile-switch and review-switch do.
+// the review agent and review's own pane (merged_build, merged_review, handed_review).
+// cmd/swarm/reconcile.go runs it, but for HandedReview, which review-switch will run.
 
 import (
 	"cmp"
@@ -72,10 +72,11 @@ func (e *RateLimitError) Error() string {
 // ReadWait bounds each gh read and HerdrWait each herdr call, as bound_herdr bounds them; 0 gives
 // RECONCILE_READ_WAIT and HERDR_LIST_WAIT. InHerdr is HERDR_ENV == 1 and PaneID is HERDR_PANE_ID.
 //
-// Branch is what the batched read gave for story/<slug>: its newest merged PR's URL and head, both -
-// when it has none or has one open, both "" when the batch got no answer, and the <owner>/<repo> it was
-// asked of, "" when it was not asked. Herdr runs herdr agent list within a bound. Names is the project's
-// agent records with Claude Code's list; its Store and List are set here.
+// Branch is what the batched read gave for story/<slug>: its newest merged PR's URL and head, both - when
+// it has none or has one open, both "" when the batch got no answer, and the <owner>/<repo> it was asked
+// of, "" when it was not asked and readsNoName when gh did not name the repo in time. Herdr runs herdr
+// agent list within a bound. Names is the project's agent records with Claude Code's list; its Store and
+// List are set here.
 //
 // The rest are the closes other packages own. CloseBuilder is close_agent <slug>: kept is
 // CLOSE_PANE_KEPT, and the error its die. ClearBuild is clear_build <slug> <why> <prs>. Shut is
@@ -108,10 +109,14 @@ type BuildDeps struct {
 // holds work the PR did not, or an earlier story's PR under the same slug, gives "". It takes the
 // batch's answer, and asks gh itself only for a branch the batch asked for and did not get. A head the
 // worktree's repo lacks is fetched from refs/pull/<n>/head first. The error is ErrBuildUnread when gh or
-// that fetch failed, and a *RateLimitError when GitHub's rate limit refused gh.
+// that fetch failed, or the branch's repo is readsNoName, and a *RateLimitError when GitHub's rate limit
+// refused gh.
 func (d BuildDeps) BranchMerged(item string) (string, error) {
 	slug := buildSlug(item)
 	url, head, nwo := d.Branch(slug)
+	if nwo == readsNoName {
+		return "", ErrBuildUnread
+	}
 	if url == "" && nwo != "" {
 		var err error
 		if url, head, err = d.branchPR(nwo, buildBranch+slug); err != nil {
@@ -161,15 +166,26 @@ func (d BuildDeps) prList(nwo, branch, state, fields, jq string) (string, error)
 	ctx, cancel := context.WithTimeout(context.Background(), wait)
 	defer cancel()
 	res := d.Host.Run(ctx, "pr", "list", "-R", nwo, "--head", branch, "--state", state, "--json", fields, "--jq", jq)
-	if res.NoStart == nil && !res.CutShort && res.Signal == 0 && res.Exit == 0 {
+	if readsOK(res) {
 		return strings.TrimRight(string(res.Stdout), "\n"), nil
 	}
-	if !buildRateLimit.Match(res.Stderr) {
-		return "", ErrBuildUnread
-	}
 	// gh pr list spends GraphQL's budget.
-	_, at, _ := ghrate.Reset(context.Background(), d.Host, wait, ghrate.KeyGraphQL)
-	return "", &RateLimitError{Resets: at}
+	return "", cmp.Or(RateLimited(d.Host, res, wait, ghrate.KeyGraphQL), ErrBuildUnread)
+}
+
+// RateLimited is a *RateLimitError when res is a gh run GitHub's rate limit refused, and nil for any other,
+// one that worked included. The reset it names is that of the first budget of keys (ghrate's) that is spent,
+// each read through host within wait.
+func RateLimited(host iface.CodeHost, res iface.GhResult, wait time.Duration, keys ...string) error {
+	if readsOK(res) || !buildRateLimit.Match(res.Stderr) {
+		return nil
+	}
+	for _, key := range keys {
+		if _, at, ok := ghrate.Reset(context.Background(), host, wait, key); ok {
+			return &RateLimitError{Resets: at}
+		}
+	}
+	return &RateLimitError{}
 }
 
 // KeptBuild is kept_build <item>: why a merged story's build must stay, as "<worktree> has ...": its

@@ -741,7 +741,7 @@ is "reconcile with rm1's and rm2's panes failing to close finishes both (their f
 is "and keeps rm1's and rm2's builds, since their builders may still be working there, saying so" "worktree branch origin|worktree branch origin|1|1" \
   "$(left rm1)|$(left rm2)|$(grep -c "^build kept: rm1's builder pane is still open" <<< "${out}")|$(grep -c "^build kept: rm2's builder pane is still open" <<< "${out}")"
 rm -f "${P}/.swarm/state/rmt"
-# merged_build reads how _close-agent left the builder's pane by its exit alone. mk's pane is kept (the
+# reconcile reads how its close left the builder's pane by that close's exit alone. mk's pane is kept (the
 # last of its tab, herdr's tab list failing: exit 3) and the long slug's refused (nothing records it, and
 # herdr lists its cut on another agent's pane: exit 4). Either way reconcile leaves the worktree and branch.
 MR=merged-story-of-a-slug-past-thirty-two-characters; MRC="${MR:0:32}"

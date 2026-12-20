@@ -114,7 +114,7 @@ setup() {
 }
 
 # --- A git that hangs on the pull's fetch: reconcile ends with the pull's cannot-fetch line.
-# behind_upstream's fetch, which reconcile makes first to see whether a pull is due, goes through
+# BehindUpstream's fetch (internal/reconcile), made first to see whether a pull is due, goes through
 # (its mkdir makes ROOT/fetched); the next fetch, the pull's, finds it there and hangs.
 setup fe
 stub "${ROOT}/fe-bin" '[[ " $* " == *" fetch "* ]] && ! mkdir "'"${ROOT}"'/fetched" 2>/dev/null'

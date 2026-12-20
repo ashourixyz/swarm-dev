@@ -1,14 +1,12 @@
 package main
 
 // This file holds newCloseBuilds, closeagent.Builds over the adapters and the frame, and the
-// _clear-build form (runClearBuild), which bash's clear_build runs for merged_build and reconcile.
+// _clear-build form (runClearBuild), which reconcile runs in process and bash's clear_build wraps.
 // close_entries.go registers it, and passes newCloseBuilds to the close entries.
 
 import (
-	"bytes"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
@@ -20,14 +18,14 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/closebuild"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/reconcile"
 	"github.com/redscaresu/swarm-dev/internal/unpushed"
 )
 
-// The _clear-build form, the arm Resolve reads the story's repo through, and the lines they print.
+// The _clear-build form, the key Resolve reads the story's repo by, and the lines they print.
 const (
 	closeBuildName       = "_clear-build"
 	closeBuildArgs       = 3 // <slug> <why> <prs>
-	closeBuildFmGone     = "_fm-gone"
 	closeBuildRepoKey    = "repo"
 	closeBuildStories    = "/stories/"
 	closeBuildItem       = ".md"
@@ -103,18 +101,20 @@ func closeBuildClearDeps(c *call) clearbuild.Deps {
 }
 
 // closeBuildResolve is clear_build's `repo_dir "$(fm_gone <story> repo)"` and worktree_for: the repo
-// fm_gone reads through the _fm-gone arm, its stdout cut of its newlines as $( ) cuts it, so a story a
-// pull took off the board is read from git's copy; then base.RepoDir and boardstate.WorktreeFor. The
-// error's text is repo_dir's line for a repo that is not found. An arm that fails (fm_gone's die, or a
-// bash that cannot run) is an error too, its die already on stderr: bash's $( ) read that as an empty
-// repo:, the project, and so would clear another repo's story there.
+// internal/reconcile's FMGone reads, so a story a pull took off the board is read from git's copy; then
+// base.RepoDir and boardstate.WorktreeFor. The error's text is repo_dir's line for a repo that is not
+// found. A repo: that cannot be read is an error too: bash's $( ) read that as an empty repo:, the
+// project, and so would clear another repo's story there.
 func closeBuildResolve(c *call, slug string) (src, wt string, err error) {
-	var out bytes.Buffer
 	item := c.frame.board + closeBuildStories + slug + closeBuildItem
-	if code := c.swarm(&out, closeBuildFmGone, item, closeBuildRepoKey); code != 0 {
-		return "", "", fmt.Errorf("the repo: of %s could not be read (%s exited %d)", item, closeBuildFmGone, code)
+	gone := reconcile.GoneDeps{
+		FM:          frontmatter.Reader{Store: c.store, Board: c.frame.board, ProjectDir: c.frame.project},
+		BoardInRepo: c.frame.boardInRepo, Repo: git.Repo{Stop: c.ctx},
 	}
-	repo := strings.TrimRight(out.String(), "\n")
+	repo, err := gone.FMGone(item, closeBuildRepoKey)
+	if err != nil {
+		return "", "", fmt.Errorf("the repo: of %s could not be read (%w)", item, err)
+	}
 	src, err = base.RepoDir(c.store, c.frame.project, c.frame.setting(reposDirKey), repo)
 	if err != nil {
 		return "", "", err
@@ -122,7 +122,7 @@ func closeBuildResolve(c *call, slug string) (src, wt string, err error) {
 	return src, boardstate.WorktreeFor(src, slug), nil
 }
 
-// runClearBuild is `_clear-build <slug> <why> <prs>`, clear_build for merged_build and reconcile: Resolve,
+// runClearBuild is `_clear-build <slug> <why> <prs>`, clear_build for a merged or closed PR's build: Resolve,
 // then Clear with no --drop. A repo that is not found prints clear_build's nothing cleared line and
 // exits 0, as clear_build returned 0. A board-state write that fails dies with its die text, after the
 // step's own error (stateCause), and exits 1. Any other number of arguments exits exitUsage.

@@ -42,7 +42,7 @@ git -C "${P}" init -q
 cat > "${ROOT}/bin/gh" <<'STUB'
 #!/bin/sh
 [ "$1 $2" = "pr list" ] && { echo 0; exit 0; }   # no story has a PR
-# reconcile's read of who closed a PR (_combined-into): no one named, so c1 is reopened.
+# reconcile's read of who closed a PR: no one named, so c1 is reopened.
 case "$1 $2" in "api repos/"*/issues/*) echo '{"closed_by":null}'; exit 0 ;; esac
 case "$3" in */pull/1) echo '{"state":"MERGED"}' ;; */pull/2) echo '{"state":"CLOSED"}' ;; *) exit 1 ;; esac
 STUB

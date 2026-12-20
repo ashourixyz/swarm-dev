@@ -49,7 +49,7 @@ type Deps struct {
 
 // Build is one clear_build <slug> <why> <prs>. PRs is failed_build's gh list, JSON, "" read as [].
 // Src is the story's repo and Worktree its worktree path, which the caller resolves: repo_dir of the
-// repo fm_gone reads, and worktree_for. Drop is CLOSE_DROP (close --drop).
+// repo internal/reconcile's FMGone reads, and worktree_for. Drop is CLOSE_DROP (close --drop).
 type Build struct {
 	Slug, Why, PRs string
 	Src, Worktree  string

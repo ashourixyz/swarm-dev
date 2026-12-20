@@ -2,8 +2,8 @@ package reconcile
 
 // This file is what reconcile does with the state of an item a pull took off the board, rule for rule from
 // bin/lib/board.sh: which state files go (drop_gone_state), whether such a story's PRs merged first
-// (gone_merged), and a value of an item whose file is gone (fm_gone, gone_copy). Nothing runs it yet:
-// reconcile-switch does.
+// (gone_merged), and a value of an item whose file is gone (fm_gone, gone_copy).
+// cmd/swarm/reconcile.go runs it, and a close (cmd/swarm/close_build.go) reads a story's repo: with FMGone.
 //
 // Where it differs from the bash: each git run has a deadline, and one that gave no answer leaves the item
 // and its state as they were, where bash, with no deadline, waited. A read GitHub's rate limit refused ends
