@@ -109,6 +109,8 @@ _held-story	0	the story is held for the lead with held_for: <cause>, logged held
 _held-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
 _impossible-story	0	the story is held for the lead and said so	bin/lib/lifecycle.sh:impossible_story	tests/close_arms_test.sh
 _impossible-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_init-check	0	the cwd is the git root and the project's root; prints nothing	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
+_init-check	1	not in a git repo, not at its root, or not at the project's root; says which	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
@@ -375,10 +377,10 @@ hooks/lead-stop.sh	0	the hook ran, with or without a block decision on stdout	ho
 hooks/merge-guard.sh	0	the tool call is allowed	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/merge-guard.sh	2	the tool call is refused (a merge, or work-losing command)	hooks/merge-guard.sh:(top level)	tests/merge_guard_test.sh
 hooks/user-caught-reminder.sh	0	the hook ran; it only prints a reminder	hooks/user-caught-reminder.sh:(top level)	tests/user_caught_reminder_test.sh
-init	0	the board and files were set up	bin/swarm.sh:main	none
-init	1	the .swarm/auto-mode-done file could not be written	bin/lib/lifecycle.sh:auto_mode_done	none
-init	1	not in a git repo, not at its root, or not at the project's root	bin/lib/lifecycle.sh:init_check	none
-init	1	an argument init does not know; prints its usage	bin/swarm.sh:dispatch	none
+init	0	the board and files were set up	cmd/swarm/init.go:initCmd	cmd/swarm/init_test.go
+init	1	the .swarm/auto-mode-done file could not be written, or a step that sets the project up failed; says why	cmd/swarm/init.go:initCmd	tests/init_test.sh
+init	1	not in a git repo, not at its root, or not at the project's root	cmd/swarm/init.go:initCheck	cmd/swarm/init_test.go
+init	1	an argument init does not know; prints its usage	cmd/swarm/init.go:initCmd	cmd/swarm/init_test.go
 intervene	0	the intervention was logged as an incident	cmd/swarm/intervene.go:interveneRun	tests/events_test.sh
 intervene	1	unknown kind or cause, empty line, or events log unwritable	cmd/swarm/intervene.go:interveneRun	tests/intervene_test.sh
 lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/moved.go:movedLessons	tests/config_test.sh,tests/removed_test.sh
