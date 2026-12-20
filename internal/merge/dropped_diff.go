@@ -14,7 +14,7 @@ import (
 )
 
 // droppedTextChars is the most characters of a dropped line's text the check prints, Python's
-// TEXT_CHARS (merge.sh's FIX_MAIN_LINE_CHARS).
+// TEXT_CHARS (internal/fixmain's logsLineChars).
 const droppedTextChars = 300
 
 // droppedSection is where a line of the remerged file sits, Python's OUTSIDE, FIRST, SECOND and

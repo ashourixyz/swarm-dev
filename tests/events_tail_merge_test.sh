@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # events_tail_merge_test.sh — merge.sh's and board.sh's events.tsv readers read the outcome without its
 # key=value tail (EVENT_OUTCOME_AWK's outcome()): base_merged (dropped_lines' read too, with an empty
-# slug), base_merged_from, key_reds, red_mains, stacked_parents, last_event and reset_at. Each runs over
+# slug), base_merged_from, key_reds, red_mains, stacked_parents, last_event and reset_at; all but the last two
+# run the binary, which cuts the tail in Go (eventsoutcome). Each runs over
 # two stand-in projects (events_tail_helpers.sh):
 # the committed fixture plus inline rows for forms its cut lacks, plain, and the same with a tail on
 # every row. For every target of the rows it reads (every main_key for key_reds), a text reader prints
@@ -83,9 +84,9 @@ KEYS="$(awk -F'\t' '$2 == "main-red" || $2 == "main-green" { split($5, w, " "); 
 
 # lib <command>... — <command> over the project in the current directory (same_output cd's into it),
 # with the bin/lib files the readers need sourced in swarm.sh's order, and swarm.sh's agent_name
-# stubbed: the conductor names here are already herdr's. stacked_parents runs the binary's
-# _stacked-parents (binary.sh's binary_run, make test's SWARMDEV_BIN), so lib also sets what binary_run
-# reads from swarm.sh: its die, no die file, no config keys, and the board.
+# stubbed: the conductor names here are already herdr's. All but last_event and reset_at run
+# the binary (binary.sh's binary_run, make test's SWARMDEV_BIN), so lib also sets what binary_run reads from
+# swarm.sh: its die, no die file, no config keys, and the board.
 # shellcheck disable=SC2034 # the sourced files read these
 lib() {
   (
@@ -152,6 +153,7 @@ check "key_reds: both of o/r main's reds" both "${R1}"$'\n'"${R2}" key_reds "o/r
 check "key_reds live: the red after the green that names no red" both "${R2}" key_reds "o/r main" live
 check "red_mains: each key's live red, oldest first, a superseded red giving way to the one covering it" \
   both "0000000000000000000000000000000000000002 zzbp/swarm-dev main test (failure)"$'\n'"${R2} o/r main test (failure)"$'\n'"${S2} o/s main test (failure)" red_mains
+check "main_key: the key those rows hold, whatever case the repo's name came in" both "o/r main" main_key O/R main
 check "stacked_parents: zzm's build stacked on zzd" both zzd stacked_parents zzm
 check "stacked_parents: zzc's stacked start, which a close follows, gives no parents" both "" stacked_parents zzc
 check "last_event: zzr's reconcile reopen" both $'reconcile\tok (reopened)' last_event zzr

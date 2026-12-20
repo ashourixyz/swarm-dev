@@ -37,7 +37,7 @@ const (
 // mainredKinds is bin/lib/build.sh's AGENT_KINDS, which the recording passes the binary as SWARMDEV_AGENT_KINDS.
 const mainredKinds = "code docs chore"
 
-// mainredLineChars is FIX_MAIN_LINE_CHARS, which ci_data cuts each line to.
+// mainredLineChars is what ci_data cuts each line to.
 const mainredLineChars = 300
 
 // mainredCase is one poll: red_mains' rows, main_red's line, LEAD_BASES and LEAD_FIXES (each absent
@@ -229,7 +229,7 @@ func mainredLoad(t *testing.T) mainredRecorded {
 }
 
 // mainredCIData is ci_data as $( ) gives it for `ci_data <<< "<checks>"`: the control characters but
-// the newline deleted, each line cut to FIX_MAIN_LINE_CHARS, the trailing newlines dropped.
+// the newline deleted, each line cut to mainredLineChars, the trailing newlines dropped.
 func mainredCIData(checks string) string {
 	kept := strings.Map(func(c rune) rune {
 		if (c < ' ' && c != '\n') || c == 0x7f {

@@ -736,6 +736,14 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 # events_test.sh drop's _fix-unstarted, and nopy_test.sh runs fx_fix_main_body with python3, awk, sed and perl
 # stubbed. It comes before the internal/fixmain/** row, which would take its files. The Go row's tests are its floor.
 cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go internal/fixmain/clear*.go internal/fixmain/reds*.go internal/fixmain/logs*.go internal/fixmain/testdata/**	tests/fix_lock_test.sh tests/retire_fixes_ancestry_test.sh tests/merge_test.sh tests/merge_queue_test.sh tests/merge_main_ci_test.sh tests/wait_lead_heads_test.sh tests/events_tail_merge_test.sh tests/next_test.sh tests/reconcile_arms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The red-main log's readers and the helpers CI output goes through (cmd/swarm/fix_reads.go, over
+# internal/fixmain's Reds and Logs), which bash's key_reds, red_mains, main_red, main_key, ci_data and
+# red_names_only run: events_tail_merge_test.sh reads the log through them, next_test.sh main_red's pick,
+# wait_lead_heads_test.sh wait --lead's, merge_test.sh the red-base freeze, merge_main_ci_test.sh and
+# merge_queue_test.sh merge's lines, retire_fixes_ancestry_test.sh a fix a newer red retires, lead_reads_test.sh
+# the bridge's reads, and nopy_test.sh runs fx_fix_reads_body with python3, awk, sed and perl stubbed. The Go
+# row's tests and the fixtures row's are its floor, since a path takes this row and not those.
+cmd/swarm/fix_reads*.go tests/diff_fixtures_fix_reads.sh	tests/events_tail_merge_test.sh tests/next_test.sh tests/wait_lead_heads_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/retire_fixes_ancestry_test.sh tests/lead_reads_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # fix_main_wrote and fix_main_slug_why's _fix-main-slug entry: epic_overlap_test.sh drives story --strict
 # through both, board_pr_test.sh drives board-pr open through the why line, and events_test.sh checks its
 # bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
