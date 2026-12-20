@@ -41,8 +41,8 @@ func reconcileArmsCloseIdleStart(c *call, name, pane string, pid int) int {
 	return c.bridge("close-idle-start", name, pane, strconv.Itoa(pid))
 }
 
-// reconcileArmsGreenMains is green_mains (bin/lib/merge.sh): it clears each red main whose base's head
-// is green.
+// reconcileArmsGreenMains is swarm.sh _green-mains, which the binary runs (fix_main.go): it clears each red
+// main whose base's head is green.
 func reconcileArmsGreenMains(c *call) int {
 	return c.bridge("green-mains")
 }
