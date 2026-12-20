@@ -185,7 +185,7 @@ func TestGrantsDies(t *testing.T) {
 }
 
 // TestReaderItemFile pins _reader item-file, bash's item_file. If the form stops dying on a slug the
-// board lacks, finish_item and mark_review read an empty file name as an item. If it looks in epics/
+// board lacks, mark_review reads an empty file name as an item. If it looks in epics/
 // first, a story and an epic of one name give the epic.
 func TestReaderItemFile(t *testing.T) {
 	root := grantsTestProject(t)

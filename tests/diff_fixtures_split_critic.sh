@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_split_critic.sh — tests/diff_run.sh's fixture for board-pr open's split critic check
-# (board_pr, bin/lib/lifecycle.sh): the critic's answer counts as newer than the board PR's worktree
+# (cmd/swarm/board_pr.go): the critic's answer counts as newer than the board PR's worktree
 # only in a later whole second of mtime. It reuses eg_git and EG_GIT_ENV from
 # diff_fixtures_epic_guard.sh. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh,
 # by a glob; its header says what a fixture sets.

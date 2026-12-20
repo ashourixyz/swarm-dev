@@ -447,8 +447,9 @@ findings	0	the PR's findings were printed	cmd/swarm/findings.go:findingsRun	test
 findings	1	unknown repo, bad PR number, no GitHub origin, or gh cannot read the PR	internal/findings/findings.go:Run	fx_findings_bad,internal/findings/findings_test.go
 findings	1	a run's notes, the alerts or the PR body cannot be read	internal/findings/findings.go:Run	internal/findings/findings_test.go
 findings	1	a missing or empty <repo> or <pr>	cmd/swarm/findings.go:findingsRun	fx_findings_bad,cmd/swarm/findings_test.go
-finish	0	the finished story, epic or HLD was taken off the board	bin/swarm.sh:main	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
-finish	1	bad slug, no such item, or an HLD that is not finished; says why	bin/lib/board.sh:finish_item	tests/pr_removes_story_test.sh
+finish	0	the finished story, epic or HLD was taken off the board	cmd/swarm/finish.go:runFinish	tests/board_pr_kinds_test.sh,tests/pr_removes_story_test.sh
+finish	1	no slug or more than one, a bad slug, no such item, an HLD that is not finished, or an epic with an open story PR; says why	internal/boarditem/boarditem.go:Finish	tests/pr_removes_story_test.sh cmd/swarm/finish_test.go
+finish	143	a TERM (129 a HUP, 130 an INT) stopped it: the git or gh call under way is killed with what it started, and every later one	cmd/swarm/refs.go:refsStopped	cmd/swarm/finish_test.go
 flow	0	the report printed	cmd/swarm/flow.go:flowCmd	tests/review_yield_test.sh
 flow	1	bad flag or date, outcomes failed, or a section raised an error; says why	internal/flow/flow.go:Report	tests/flow_sections_test.sh,cmd/swarm/flow_test.go
 grants	0	the grants were printed	cmd/swarm/grants.go:grantsRun	tests/grants_test.sh

@@ -1,0 +1,143 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+)
+
+// finishWant runs the binary with args over board-pr's fixture (boardPRSetup: a board in the repo at
+// its root, the story a on origin's main) and fails the test unless it gives code, stdout, stderr and
+// the die file's line ("gone" for none), each with the fixture's root written <root>.
+func (f boardPRFx) finishWant(t *testing.T, code int, stdout, stderr, die string, args ...string) {
+	t.Helper()
+	if err := os.RemoveAll(f.die); err != nil {
+		t.Fatal(err)
+	}
+	gotCode, out, errs := runMain(t, f.env, "", args...)
+	tag := func(s string) string { return strings.ReplaceAll(s, f.root, "<root>") }
+	out, errs = tag(out), tag(errs)
+	if gotDie := tag(pullBoardRead(t, f.die)); gotCode != code || out != stdout || errs != stderr || gotDie != die {
+		t.Errorf("%q: exit %d, stdout %q, stderr %q, die file %q; want %d, %q, %q, %q",
+			args, gotCode, out, errs, gotDie, code, stdout, stderr, die)
+	}
+}
+
+// finish deletes the story in its board PR through board-pr's start and open, and prints the PR and the
+// merge that lands it. If the entry wired no Start or Open, or dropped Open's URL, this goes red.
+func TestFinishThroughBoardPR(t *testing.T) {
+	f := boardPRSetup(t)
+	f.finishWant(t, 0, "deleted: stories/a.md in the board PR "+boardPRTestURL+"\nland it: swarm.sh merge --board "+boardPRTestURL+"\n",
+		"board-pr: finish-a is a finish PR: no codex-review\n", "gone", "finish", "a")
+	if got := refsGit(t, f.proj, "ls-tree", "--name-only", "refs/remotes/origin/board/finish-a", "stories/"); got != "" {
+		t.Errorf("board/finish-a on origin holds %q; want stories/a.md deleted", got)
+	}
+}
+
+// A board-pr start that stops with no die line of its own, as its base read does when origin has none of
+// base_branches, prints that read's line and then finish's die alone, as bash's board_pr left it. If
+// finish printed a die line for the start's empty one, stderr would hold a bare "swarm: " line.
+func TestFinishStartBare(t *testing.T) {
+	f := boardPRSetup(t)
+	f.env = append(f.env, envCfgPrefix+baseBranchesKey+"=nope")
+	die := "finish: cannot start the board PR finish-a"
+	f.finishWant(t, finishFailed, "", "swarm: <root>/proj: origin has none of base_branches (nope)\nswarm: "+die+"\n", die+"\n", "finish", "a")
+}
+
+// finish takes one slug, and _remove-item three or four arguments; any other number is refused before
+// any git runs. If either took a call of another shape, a row goes red.
+func TestFinishUsage(t *testing.T) {
+	f := boardPRSetup(t)
+	for _, args := range [][]string{{"finish"}, {"finish", ""}, {"finish", "a", "b"}} {
+		f.finishWant(t, finishFailed, "", "swarm: "+finishUsage+"\n", finishUsage+"\n", args...)
+	}
+	for _, args := range [][]string{{"_remove-item", "drop", "a"}, {"_remove-item", "drop", "a", "f", "why", "more"}} {
+		want := removeItemUsage + ", and was given " + strconv.Itoa(len(args)-1) + " argument(s)"
+		f.finishWant(t, exitUsage, "", "swarm: "+want+"\n", want+"\n", args...)
+	}
+	if _, err := os.Stat(filepath.Join(f.root, "proj-wt")); !os.IsNotExist(err) {
+		t.Errorf("a refused call left %s/proj-wt (%v); want no board PR started", f.root, err)
+	}
+}
+
+// A TERM while one of finish's git calls runs ends that call at once, with whatever it started, and
+// finish exits 143 with its die line: the board PR's git rm, and the fetch of origin's base that an
+// HLD's check runs after the board PR's start fetched it once. If the entry left either call on no
+// stop, the call, in a group of its own the signal never reaches, would sleep on past the binary or
+// hold it to its bound. The stub sends the TERM to the binary, its parent.
+func TestFinishStops(t *testing.T) {
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, slug, hang, die string }{
+		{"git rm", "a", `*" rm -q "*) n=1`, "finish: git rm stories/a.md failed in <root>/proj-wt/_board-finish-a"},
+		{"the base read's fetch", "h", `*" fetch "*) n=$(($(cat "$(dirname "$0")/fetches" 2>/dev/null || echo 0) + 1)); echo "$n" > "$(dirname "$0")/fetches"; [ "$n" = 2 ] || n=`,
+			// base.Pick names a fetch killed early as one cut at its bound.
+			"<root>/proj: cannot fetch main (git ran past 300 s)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := boardPRSetup(t)
+			f.env = append(f.env, frameEnvBoardPaths+"=stories/\nepics/\nhld/")
+			pullBoardWrite(t, filepath.Join(f.proj, "hld", "h.md"), "---\nstatus: agreed\nplanned: [e]\n---\n# h\n")
+			refsGit(t, f.proj, "add", "-A")
+			refsGit(t, f.proj, "commit", "-q", "-m", "hld")
+			refsGit(t, f.proj, "push", "-q", "origin", "main")
+			bin := filepath.Join(f.root, "bin")
+			writeExecutable(t, filepath.Join(bin, "git"), `#!/bin/sh
+n=
+case " $* " in `+tc.hang+` ;; esac
+[ -z "$n" ] || { echo $$ > "$(dirname "$0")/hung"; kill -TERM $PPID; exec sleep 60; }
+exec `+strconv.Quote(real)+` "$@"
+`)
+			start := time.Now()
+			f.finishWant(t, 128+int(syscall.SIGTERM), "", "swarm: "+tc.die+"\n", tc.die+"\n", "finish", tc.slug)
+			if took := time.Since(start); took > 30*time.Second {
+				t.Errorf("finish ended %v after its start; want it stopped at the TERM", took)
+			}
+			pid, err := strconv.Atoi(strings.TrimSpace(pullBoardRead(t, filepath.Join(bin, "hung"))))
+			if err != nil {
+				t.Fatalf("the hung git never ran: %v", err)
+			}
+			if err := syscall.Kill(pid, 0); err == nil {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+				t.Errorf("the hung git, pid %d, outlived finish", pid)
+			}
+		})
+	}
+}
+
+// The stories of origin's base that count in the epic, past the board's own: each *.md of the folder
+// whose epic: is e, but the README, a dot name, a folder, a story of another epic, an after: lead story
+// that waits on e, and one the board's list names already. If any of those were counted, or a story
+// that counts were missed, this goes red.
+func TestFinishBaseStories(t *testing.T) {
+	root := t.TempDir()
+	board, dir := filepath.Join(root, "board"), filepath.Join(root, "wt", "board", "stories")
+	for name, fm := range map[string]string{
+		"README.md": "epic: e", ".hidden.md": "epic: e", "other.md": "epic: f", "after.md": "epic: e\nkind: lead\nafter: [e]",
+		"listed.md": "epic: e", "counts.md": "epic: e", "also.md": "epic: e\nkind: lead\nafter: [f]",
+	} {
+		pullBoardWrite(t, filepath.Join(dir, name), "---\n"+fm+"\n---\n")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "dir.md"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c := &call{store: store.Files{}, frame: frame{board: board}}
+	got := finishBaseStories(c, []string{board + "/stories/listed.md"}, "e", dir)
+	want := []string{dir + "/also.md", dir + "/counts.md"}
+	if !slices.Equal(got, want) {
+		t.Errorf("finishBaseStories = %q; want %q", got, want)
+	}
+	if got := finishBaseStories(c, nil, "e", ""); got != nil {
+		t.Errorf("finishBaseStories with no folder = %q; want none", got)
+	}
+}

@@ -5,10 +5,6 @@
 # brief names, wherever a line has one: the binary's `_brief-trailers` (internal/brief's BriefTrailers).
 brief_trailers() { binary_run _brief-trailers; }
 
-# board_pr start|open|done <name> ... — swarm.sh board-pr for remove_item, which runs its start and open for
-# finish's and drop's board PR. The binary's board-pr (cmd/swarm/board_pr.go, internal/boardpr) does it.
-board_pr() { binary_run board-pr "$@"; }
-
 # archive_session <name> — keep a gzip'd copy of <name>'s Claude session log (its newest agents.tsv
 # line's session) as .swarm/sessions/<date>-<name>-<session>.jsonl.gz, once per session: Claude Code
 # deletes session logs after cleanupPeriodDays. The binary's _archive entry (cmd/swarm/close_records.go,

@@ -2,7 +2,7 @@
 # diff_fixtures_fix_main_slug.sh — tests/diff_run.sh's fixtures for fix_main_wrote and fix_main_slug_why
 # (bin/lib/board.sh): whether swarm.sh wrote a fix-main- story, and why a planner's story may not take
 # that slug. story --strict (build_story, bin/lib/build.sh) reads both, and board-pr open
-# (board_pr, bin/lib/lifecycle.sh) reads the why line. A base tree runs them in bash; a head tree with
+# (cmd/swarm/board_pr.go) reads the why line. A base tree runs them in bash; a head tree with
 # the binary's _fix-main-slug entry (its marker under bin/ported/) runs that. Each fixture runs on one
 # of three slugs: fix-main-abc1234, which events.tsv's main-red line names, so fix_main wrote it;
 # fix-main-go, a planner's; and plain-story. It makes no gh or herdr call, so FX_CALLS names none.

@@ -691,9 +691,12 @@ cmd/swarm/reconcile_arms*.go	tests/reconcile_arms_test.sh tests/doc_check_test.s
 # internal/finishsafe, which delete_item's _state-drop --item runs to move a finished item's file into done/ on a board outside the repo:
 # finish_test.sh drives finish, next and unblock through it. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/finishsafe/**	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# finish's refusal of an epic with an open story PR: internal/finish's rule, which _finish-open runs for
-# finish_item; finish_test.sh drives it through finish with a stub gh.
-internal/finish/** cmd/swarm/finish_open*.go	tests/finish_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
+# swarm.sh finish and the _remove-item entry bash's remove_item runs for drop: internal/boarditem through
+# cmd/swarm/finish.go and remove_item.go, and internal/finish's refusal of an epic with an open story PR, which
+# finish runs. finish_test.sh, pr_removes_story_test.sh, board_pr_kinds_test.sh and epic_finish_test.sh drive
+# finish, escalate_ladder_test.sh drop, writer_bounds_test.sh both with their git calls hung, and nopy_test.sh
+# runs fx_finish_body. The Go row's tests are its floor, since a path takes this row and not that one.
+internal/boarditem/** internal/finish/** cmd/swarm/finish.go cmd/swarm/finish_test.go cmd/swarm/remove_item.go tests/diff_fixtures_finish.sh	tests/finish_test.sh tests/pr_removes_story_test.sh tests/board_pr_kinds_test.sh tests/epic_finish_test.sh tests/escalate_ladder_test.sh tests/writer_bounds_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # upgrade's _whats-new entry: upgrade_test.sh and upgrade_detached_test.sh drive it through upgrade
 internal/whatsnew/** cmd/swarm/whats_new*.go	tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
 # upgrade's _scar-review entry, the lead-notes report: upgrade_detached_test.sh drives it through upgrade, and

@@ -7,8 +7,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/boarditem"
 )
 
-// readerItemFile is the form's name: bash's item_file (bin/lib/board.sh) runs it, for finish_item and
-// mark_review, and the grants entry (grants.go) calls its rule directly.
+// readerItemFile is the form's name: bash's item_file (bin/lib/board.sh) runs it, for mark_review, and
+// the grants entry (grants.go) calls its rule directly.
 const readerItemFile = "item-file"
 
 // readerItemFileExt ends an item's file name.

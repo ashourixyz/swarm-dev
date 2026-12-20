@@ -343,7 +343,7 @@ board() {
 # and after: (slug_list) names its own epic, alone or in a list. Such a story waits on the epic, so it
 # does not count in it (the epic goes, and reads as done, without it); it stays on the board and is
 # listed with the lead's stories. An after: that does not name its own epic is ignored. after_story
-# and finish_open_prs read a story file with it. epic_planned reads one through counts_in_epic, and
+# reads a story file with it. epic_planned reads one through counts_in_epic, and
 # stories_finished, epic_deleted_here and epic_story_gone read a deleted one through it.
 # An after: that is one bare word is its own slug (bare_word), so it starts no binary.
 # It exits 0 when the story waits, 1 when it does not, and 2 when slug_list fails (the binary gone or
@@ -1250,164 +1250,24 @@ clash_parent() { binary_run _reader clash-parent "$1"; }
 last_event() { awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'$3 == s && $2 != "pane-closed" && !($2 == "hold" && (outcome($5) == "released" || outcome($5) ~ /^lead \(.*\)$/)) { last = $2 "\t" outcome($5) } END { print last }' "${EVENTS_LOG}" 2>/dev/null || true; }
 
 # delete_item <file> — take a story, epic or HLD file off the board where it is, and drop its state
-# (state_drop), so a later item with the slug starts with none: finish's, drop's and reconcile's. The
-# binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's DeleteItem) does it, and
+# (state_drop), so a later item with the slug starts with none: drop's, for a fix-main story no build
+# started. The binary's _state-drop --item (cmd/swarm/state_drop.go, internal/frontmatter's DeleteItem) does it, and
 # internal/fixmain retires a fix-main story through the same DeleteItem. On a board outside the repo it moves the file to done/<slug>.md beside it (internal/finishsafe),
 # where no board reader looks, and prints `moved: <old> -> <new>`, saying when git had not committed its
 # edits: the project's git does not keep that board's files. A file that does not move stops it before
-# the state goes. On a board in the repo (reconcile's file git does not track) it deletes the file and
-# prints `deleted:`. A file not right under the board's stories/, epics/ or hld/ is refused. A delete
+# the state goes. On a board in the repo (a fix-main story, which git does not track there) it deletes the
+# file and prints `deleted:`. A file not right under the board's stories/, epics/ or hld/ is refused. A delete
 # that fails stops the shell, as die does.
 delete_item() {
   board_snap_written
   binary_run _state-drop --item "$1" || exit 1
 }
 
-# finish <slug> — take a merged story or epic off the board, or a finished HLD (<board>/hld/<slug>.md,
-# when no story or epic has the slug): delete its file (remove_item). An HLD hld_unfinished names a
-# reason for is refused before any board PR starts, and an earlier run's finish worktree and branch go
-# with it (unstart), closing a PR that would still delete it; remove_item checks it again on origin's base.
-# An epic one of whose story PRs is still open is refused too (finish_open_prs): on a board outside the repo
-# here, and on one in it by remove_item, before the board PR opens.
-# finish-port (port-board-writers) carries the bash left here into Go.
-finish_item() {
-  local f="${BOARD}/hld/$1.md" why left=""
-  [[ "$1" =~ ^[a-z0-9-]+$ ]] || die "bad slug '$1'"
-  if [[ -f "${BOARD}/stories/$1.md" || -f "${BOARD}/epics/$1.md" || ! -f "${f}" ]]; then
-    f="$(item_file "$1")" || exit 1
-    # A board in the repo is checked in remove_item, against origin's base as the board PR has it.
-    if [[ "${f}" == "${BOARD}/epics/"* && ${BOARD_IN_REPO} != 1 ]]; then why="$(finish_open_prs "$1" 2>&1)" || die "${why#swarm: }"; fi
-  else
-    left="$(hld_epics "$1")" || exit 1
-    why="$(hld_unfinished "$1" "$(cat "${f}")" "${left:+ ${left}}")"
-    if [[ -n "${why}" ]]; then
-      ! hld_pr_open "$1" finish || { unstart "finish-$1"; why+="; board/finish-$1 and its worktree are removed (an open PR on it closes)"; }
-      die "finish: ${why}"
-    fi
-  fi
-  remove_item finish "$1" "${f}"
-}
-
-# finish_open_prs <epic> [<stories dir>] — fail, saying why, while a story that counts in <epic> has an open PR:
-# each story epic_stories lists, and each story file in <stories dir> (the board PR's worktree, which holds
-# origin's base as just fetched) whose epic: names <epic> and that does not wait on it (waits_on_epic). The
-# binary's _finish-open (internal/finish) reads each one's story/<slug> PR in its repo (repo:, else the
-# project's, resolved once a repo by repo_slug) and each PR its prs: names, which reconcile points at the PR a
-# story's PR was combined into, and fails naming each open one. A repo it cannot resolve, or a read that fails,
-# fails too, since whether a PR is open is then not known. It prints its why on stderr, and never dies, so the
-# caller can undo what it started first.
-finish_open_prs() {
-  local s slug name nwo prs files args=() seen=""
-  files="$(epic_stories "$1")"
-  if [[ -n "${2:-}" ]]; then
-    for s in "$2"/*.md; do
-      [[ -f "${s}" && "${s##*/}" != README.md && "$(get_fm - epic < "${s}")" == "$1" ]] || continue
-      ! waits_on_epic "$(get_fm - kind < "${s}")" "$(get_fm - after < "${s}")" "$1" || continue
-      # The board's own file, when epic_stories has it, keeps its state's prs:.
-      grep -qxF "${BOARD}/stories/${s##*/}" <<< "${files}" || files+=$'\n'"${s}"
-    done
-  fi
-  while IFS= read -r s; do
-    [[ -n "${s}" ]] || continue
-    slug="${s##*/}"; slug="${slug%.md}"
-    name="$(get_fm "${s}" repo)"; name="${name//[\"\']/}"
-    nwo="$(awk -v n="${name:-.}" '$1 == n { print $2; exit }' <<< "${seen}")"
-    if [[ -z "${nwo}" ]]; then
-      nwo="$(repo_slug "${name}")" || { echo "swarm: finish: cannot tell the repo of story ${slug}, so whether its PR is open is not known: ${nwo}" >&2; return 1; }
-      seen+="${name:-.} ${nwo}"$'\n'
-    fi
-    # _finish-open splits the prs: value as pr_words does; - is none.
-    prs="$(get_fm "${s}" prs)"
-    args+=("${slug}" "${nwo}" "${prs:--}")
-  done <<< "${files}"
-  (( ${#args[@]} > 0 )) || return 0
-  binary_run _finish-open "$1" "${args[@]}"
-}
-
-# hld_unfinished <hld> <its text> <epics> — why finish refuses the HLD, or nothing: it is a draft (the
-# user's), superseded (another HLD replaced it, and the user removes it), has no planned: (so it was
-# never planned), or <epics> (the slugs whose hld: names it, each after a space) is not empty.
-hld_unfinished() {
-  case "$(get_fm - status <<< "$2")" in
-    draft) echo "the HLD $1 is a draft, the user's; run /hld $1"; return ;;
-    superseded) echo "the HLD $1 is superseded: another HLD replaced it, and the user removes it"; return ;;
-  esac
-  local v; v="$(slug_list "$(get_fm - planned <<< "$2")")"   # as hld_due reads it (internal/hld's Planned)
-  [[ -n "${v//[[:space:]]/}" ]] || { echo "the HLD $1 has no planned:, so it was never planned; run /plan-hld $1"; return; }
-  [[ -z "$3" ]] || echo "the HLD $1 still has epics on the board:$3"
-}
-
-# REMOVE_WAIT: how long, in seconds, each git call of remove_item and unstart may run
-# (SWARM_REMOVE_WAIT sets another). One killed there fails as one that fails does.
-REMOVE_WAIT=60
-
-# remove_item <verb> <slug> <file> [<reason>] — finish's and drop's delete of <file>. A board outside
-# the repo is edited in place; one in it through the board PR <verb>-<slug> (board_pr), never the main
-# checkout, and a second run pushes to that PR. It prints the PR and the merge --board that lands it. A
-# file that is not on origin's base (an unmerged board PR adds it) is refused, and so is an HLD
-# hld_unfinished names a reason for as origin's base has it, which also clears away an earlier run's
-# worktree and branch, closing its PR; any other run that fails clears away the worktree and branch it
-# started (unstart), so the next run starts clean.
-remove_item() {
-  local verb="$1" slug="$2" f="$3" why="${4:-}" rel name wt new="" body url title left base ref p \
-    w="${SWARM_REMOVE_WAIT:-${REMOVE_WAIT}}"
-  [[ ${BOARD_IN_REPO} == 1 ]] || { delete_item "${f}"; return; }
-  rel="${f#"${PROJECT_DIR}"/}"; name="${verb}-${slug}"
-  wt="$(worktree_for "${PROJECT_DIR}" "_board-${name}")"
-  if [[ ! -d "${wt}" ]]; then
-    wt="$(board_pr start "${name}")" || die "${verb}: cannot start the board PR ${name}"
-    new=1
-    [[ -f "${wt}/${rel}" ]] || { unstart "${name}"; die "${verb}: ${rel} is not on origin/$(base_for "${PROJECT_DIR}") (is it in a board PR that has not merged?), so no board PR can delete it; merge that first"; }
-  fi
-  # An HLD is checked again as origin's base has it, the truth: an epic merged there, or the HLD changed
-  # there, and not yet pulled, refuses it. Read from origin/<base> itself with git show, never the
-  # worktree (an earlier run may have started it before such a merge) nor git archive (export-ignore
-  # hides files). A refusal unstarts an earlier run's worktree too: its PR would still delete the HLD.
-  if [[ "${f}" == "${BOARD}/hld/"* ]]; then
-    base="$(base_for "${PROJECT_DIR}")"; ref="origin/${base}"; left=""
-    within "${w}" git -C "${PROJECT_DIR}" cat-file -e "${ref}:${rel}" 2>/dev/null \
-      || { unstart "${name}"; die "${verb}: ${rel} is already gone from ${ref}; board/${name} and its worktree are removed"; }
-    while IFS= read -r p; do
-      [[ "${p}" == *.md && "${p##*/}" != README.md ]] || continue
-      [[ "$(slug_list "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${p}" | get_fm - hld)")" != "${slug}" ]] || left+=" $(basename "${p}" .md)"
-    done < <(within "${w}" git -C "${PROJECT_DIR}" ls-tree --name-only "${ref}" -- "${rel%hld/*}epics/")
-    left="$(hld_unfinished "${slug}" "$(within "${w}" git -C "${PROJECT_DIR}" show "${ref}:${rel}")" "${left}")"
-    [[ -z "${left}" ]] || { unstart "${name}"; die "${verb}: on ${ref}, ${left}; board/${name} and its worktree are removed (an open PR on it closes), pull first"; }
-  fi
-  # An epic is checked as origin's base has it too (finish_open_prs over the worktree's stories): a story
-  # planned there and not yet pulled, whose PR is open, refuses it. As for an HLD, a refusal unstarts an
-  # earlier run's worktree too: its PR would still delete the epic.
-  if [[ "${verb}" == finish && "${f}" == "${BOARD}/epics/"* ]]; then
-    left="$(finish_open_prs "${slug}" "${wt}/${rel%epics/*}stories" 2>&1)" || {
-      unstart "${name}"
-      [[ -n "${new}" ]] || left+="; board/${name} and its worktree are removed (an open PR on it closes)"
-      die "${left#swarm: }"
-    }
-  fi
-  # An earlier run's worktree has the file deleted already; its PR is open, so a failure leaves it.
-  [[ ! -e "${wt}/${rel}" ]] || within "${w}" git -C "${wt}" rm -q -- "${rel}" \
-    || { [[ -z "${new}" ]] || unstart "${name}"; die "${verb}: git rm ${rel} failed in ${wt}"; }
-  case "${verb}" in finish) title="Finish ${slug}" ;; *) title="Drop ${slug}: ${why}" ;; esac
-  body="$(mktemp "${TMPDIR:-/tmp}/swarm-${verb}.XXXXXX")" || { [[ -z "${new}" ]] || unstart "${name}"; die "${verb}: mktemp failed"; }
-  echo "Takes ${slug} off the board (\`swarm.sh ${verb} ${slug}${why:+ ${why}}\`)." > "${body}"
-  url="$(board_pr open "${name}" "${title}" "${body}")" \
-    || { rm -f "${body}"; [[ -z "${new}" ]] || unstart "${name}"; die "${verb}: cannot open the board PR ${name}"; }
-  rm -f "${body}"
-  echo "deleted: ${rel} in the board PR ${url}"
-  echo "land it: swarm.sh merge --board ${url}"
-}
-
-# unstart <name> — undo a board_pr start whose PR never opened: its worktree, board/<name> here, and
-# board/<name> on origin if open pushed it before gh failed. Best effort: it runs on the way to a die,
-# and a call past REMOVE_WAIT is ignored, as one that fails is.
-unstart() {
-  local wt b="board/$1" w="${SWARM_REMOVE_WAIT:-${REMOVE_WAIT}}"; wt="$(worktree_for "${PROJECT_DIR}" "_board-$1")"
-  within "${w}" git -C "${PROJECT_DIR}" worktree remove --force "${wt}" >/dev/null 2>&1 || true
-  within "${w}" git -C "${PROJECT_DIR}" branch -q -D "${b}" >/dev/null 2>&1 || true
-  if within "${w}" git -C "${PROJECT_DIR}" ls-remote --exit-code origin "refs/heads/${b}" >/dev/null 2>&1; then
-    within "${w}" git -C "${PROJECT_DIR}" push -q origin --delete "${b}" >/dev/null 2>&1 || true
-  fi
-}
+# remove_item <verb> <slug> <file> [<reason>] — drop's delete of <file>: the binary's _remove-item
+# (cmd/swarm/remove_item.go, internal/boarditem's RemoveItem), as swarm.sh finish (cmd/swarm/finish.go)
+# runs it. A board outside the repo is edited in place; one in it through the board PR <verb>-<slug>,
+# never the main checkout. Its refusal stops the shell, as die does.
+remove_item() { binary_run _remove-item "$@" || exit 1; }
 
 # reset_at <slug> — when the slug was reset (its first ok reset line in events.tsv), or nothing. A story
 # is reset at most once.

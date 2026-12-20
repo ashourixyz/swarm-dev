@@ -94,7 +94,7 @@ SWARM_RECONCILE_READ_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_RECONCILE_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
 SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
-SWARM_REMOVE_WAIT	setting	bin/lib/board.sh
+SWARM_REMOVE_WAIT	setting	cmd/swarm/finish.go
 SWARM_REPORT_AGENTS_FILE	handoff	bin/lib/merge.sh cmd/swarm/next_arms.go cmd/swarm/pane_check.go
 SWARM_REPORT_CACHE_SECONDS	setting	bin/lib/merge.sh cmd/swarm/next.go
 SWARM_REPORT_END	handoff	bin/lib/board.sh bin/lib/merge.sh cmd/swarm/next_forms.go cmd/swarm/status_agents.go
