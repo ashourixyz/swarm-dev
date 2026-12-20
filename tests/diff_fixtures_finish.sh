@@ -14,7 +14,7 @@
 # fx_finish_body, for tests/nopy_list.txt, finishes a story on a board outside the repo with no swarm.sh
 # around it, as its own start runs awk: a tree with bin/ported/finish runs the tree's binary with the
 # frame set here, and one without it bash's finish_item with board.sh sourced and binary_run's frame set
-# as swarm.sh sets it. It prints the moved: line, its FX_EXPECT.
+# as swarm.sh sets it, with escalated_file, which an older tree's bash state_drop calls. It prints the moved: line, its FX_EXPECT.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -161,6 +161,7 @@ fx_finish_body() {
     # shellcheck disable=SC2016 # the inner bash expands its arguments
     FX_CMD=(bash -c 'SWARM_HOME="$1" PROJECT_DIR="$2" BOARD="$3" CONFIG_KEYS="" BOARD_IN_REPO=0 DIE_FILE="" DIE_LEVEL=-1
       export SWARMDEV_BIN="$4"; die() { echo "swarm: $*" >&2; exit 1; }; board_rel() { :; }
+      escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
       . "$1/bin/lib/binary.sh" && . "$1/bin/lib/board.sh" && finish_item s' _ "${TREE}" "${q}" "${b}" "${bin}")
     return 0
   fi
