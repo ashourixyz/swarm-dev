@@ -76,7 +76,7 @@ func init() {
 }
 
 // storyRun is the story entry: require_herdr's die, then the arguments as the story arm read them
-// (storyArgs), then internal/story's Build over the frame (storyDeps). Build's error is its die line, an
+// (storyArgs), then the refusal of a project that is a board PR's worktree (story.WorktreeGuard), then internal/story's Build over the frame (storyDeps). Build's error is its die line, an
 // *story.Exit for a step that said its own words, or a stack.Refusal with no text for a git that stopped
 // a stacked start, which exits with git's code after its stderr.
 func storyRun(c *call, environ []string) int {
@@ -86,6 +86,10 @@ func storyRun(c *call, environ []string) int {
 	slug, strict, refusal := storyArgs(c.args)
 	if refusal != "" {
 		return c.die(1, refusal)
+	}
+	// The board worktree check, before anything is read: a SWARM_PROJECT naming a _board-* worktree.
+	if err := story.WorktreeGuard(git.Repo{}, c.frame.project); err != nil {
+		return c.die(1, storyEntry+": "+err.Error())
 	}
 	d, err := storyDeps(c, slug, environ)
 	if err != nil {

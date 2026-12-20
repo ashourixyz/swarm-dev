@@ -26,6 +26,7 @@ Stage 4 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 - SWARM_SLEEP_SCALE keeps its check and message (bin/swarm.sh:120-121).
 - The wrapper still runs on bash 3.2.
 - Port rules P13 and P14.
+- When find_project moves to Go, the board worktree check that `swarm.sh story` runs (internal/story's WorktreeGuard, from board-worktree-guard) goes into the frame, so every command that reads the board refuses a SWARM_PROJECT naming a `<repo>-wt/_board-*` worktree, naming the main checkout: next, status, conduct, unblock, watch, wait, review-agent, review, tidy and board-pr among them. The story entry's own call then goes.
 
 **Checks before every stage:**
 - On a merge conflict in a list file (docs/port/*.tsv, tests/speed_list.txt, tests/nopy_list.txt), keep both sides.
