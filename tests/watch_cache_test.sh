@@ -139,13 +139,17 @@ await() {
   until "$@"; do (( SECONDS < end )) || return 1; sleep 0.1; done
 }
 both_napped() { [[ $(naps a) -ge $1 && $(naps b) -ge $1 ]]; }
-# watch <watcher> <scale> [VAR=value]... [arg]... — swarm.sh watch [arg]... in the background as <watcher>,
-# at sleep scale <scale>, with each VAR set; its output in ${ROOT}/out.<watcher>, its pid in LAST.
+# watch <watcher> <scale> [-u VAR]... [VAR=value]... [arg]... — swarm.sh watch [arg]... in the background as
+# <watcher>, at sleep scale <scale>, from project ${WPROJ} (${P} when unset), with each -u VAR unset and each
+# VAR set, and no gh token variable, so gh's login is hosts.yml's; its output in ${ROOT}/out.<watcher>, its
+# pid in LAST.
 watch() {
-  local w="$1" scale="$2" nap envs=(); shift 2
+  local w="$1" scale="$2" nap envs=() unsets=(); shift 2
+  while [[ "${1:-}" == -u ]]; do unsets+=(-u "$2"); shift 2; done
   while [[ "${1:-}" == [A-Z]*=* ]]; do envs+=("$1"); shift; done
   nap="$(awk -v k="${scale}" 'BEGIN { printf "%.3f", 60 * k }')"
-  (cd "${P}" && exec env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" WATCHER="${w}" NAP="${nap}" \
+  (cd "${WPROJ:-${P}}" && exec env -u HERDR_ENV -u SWARM_PROJECT -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN \
+    -u GITHUB_ENTERPRISE_TOKEN ${unsets[@]+"${unsets[@]}"} PATH="${ROOT}/bin:${PATH}" WATCHER="${w}" NAP="${nap}" \
     SWARM_SLEEP_SCALE="${scale}" ${envs[@]+"${envs[@]}"} bash "${SWARM}" watch "$@" > "${ROOT}/out.${w}" 2>&1) &
   LAST=$!; PIDS+=("${LAST}")
 }
@@ -263,5 +267,83 @@ waitpr 20; : > "${ROOT}/gh.log"
 watch1 0.5
 is "wait-pr then watch, cache on: the watch prints what it prints with the cache off" "${off_c}" "${rc}|$(out c)"
 is "wait-pr then watch, cache on: the watch read its filtered check runs from GitHub" 1 "$(runs_q "${A1}" c)"
+
+# --- Two boards: watch --epic e as a from ${P} and as b from ${P2}, a copy of it whose origin is o/svc too,
+# under SWARM_SHARED_CACHE in the root. Under one gh host, login and config folder they share the list
+# through the machine-wide folder, one read per poll between them; each keeps its check runs in its own
+# project's poll cache, two reads per head per poll. Two logins, or two hosts, share nothing.
+P2="${ROOT}/proj2"; SHARED="${ROOT}/shared"; GHA="${ROOT}/gh-a"; GHB="${ROOT}/gh-b"
+cp -R "${P}" "${P2}"; rm -rf "${P2}/.swarm"
+# hosts <dir> <login> [host] — a gh config folder <dir> whose hosts.yml names <login> for github.com, and
+# for [host] too when named, each with a token beside it, as gh writes them.
+hosts() {
+  mkdir -p "$1"
+  { printf 'github.com:\n    oauth_token: gho_kept\n    user: %s\n' "$2"
+    [[ -z "${3:-}" ]] || printf '%s:\n    oauth_token: gho_kept\n    user: %s\n' "$3" "$2"; } > "$1/hosts.yml.tmp"
+  mv -f "$1/hosts.yml.tmp" "$1/hosts.yml"
+}
+# fresh2 — fresh, for both projects, with no machine-wide folder.
+fresh2() {
+  fresh; rm -rf "${SHARED}" "${P2}/.swarm"; mkdir -p "${P2}/.swarm/state"; cp "${SEEN}" "${P2}/.swarm/state/watch-seen"
+}
+# boards <a's VAR=value>... -- <b's VAR=value>... — watch --epic e as a from ${P} and as b from ${P2}, at
+# ${ON}, each with its VARs and SWARM_SHARED_CACHE=${SHARED}, both held at their first nap.
+boards() {
+  local ea=() eb=()
+  while [[ "$1" != -- ]]; do ea+=("$1"); shift; done; shift; eb=("$@")
+  WPROJ="${P}" watch a "${ON}" SWARM_SHARED_CACHE="${SHARED}" "${ea[@]}" --epic e; pa=${LAST}
+  WPROJ="${P2}" watch b "${ON}" SWARM_SHARED_CACHE="${SHARED}" "${eb[@]}" --epic e; pb=${LAST}
+  await 60 both_napped 1 || echo "warning: the watches did not finish their first poll in 60 s"
+}
+# lists_in <dir> — how many poll-cache entries in <dir> hold the open-PR list.
+lists_in() { grep -l 'pulls?state=open' "$1"/*.json 2>/dev/null | wc -l | tr -d ' '; }
+
+fresh2; hosts "${GHA}" tester; boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHA}"; before="$(snap)"
+round 2; round 3; round 4
+is "two boards, one login: one list read per poll between them; check runs read per project" \
+  "3 6 6 6 6" "$(since snap "${before}")"
+tester_dir="$(ls -d "${SHARED}"/github.com/tester-* 2>/dev/null || true)"
+check "two boards, one login: the list is kept in the login's machine-wide folder" test "$(lists_in "${tester_dir:-/nonexistent}")" -ge 1
+check "two boards, one login: no list is kept in either project" test "$(lists_in "${CACHE}")$(lists_in "${P2}/.swarm/poll-cache")" = 00
+# The login switches to other between polls: the next poll reads the list into other's folder.
+hosts "${GHA}" other; before="$(snap)"; round 5
+is "login switched: the next poll reads the list once between them" 1 "$(since snap "${before}" | cut -d' ' -f1)"
+other_dir="$(ls -d "${SHARED}"/github.com/other-* 2>/dev/null || true)"
+check "login switched: the list is kept in other's folder" test "$(lists_in "${other_dir:-/nonexistent}")" -ge 1
+stop_pair
+
+fresh2; hosts "${GHA}" tester; hosts "${GHB}" other; boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHB}"
+before="$(snap)"; round 2; round 3; round 4
+is "two boards, two logins: one list read per watch per poll" 6 "$(since snap "${before}" | cut -d' ' -f1)"
+stop_pair
+
+# One config folder, one login, both hosts: only the host tells the two watches apart.
+fresh2; hosts "${GHA}" tester ghe.example
+boards GH_CONFIG_DIR="${GHA}" -- GH_CONFIG_DIR="${GHA}" GH_HOST=ghe.example
+before="$(snap)"; round 2; round 3; round 4
+is "two boards, two hosts: one list read per watch per poll" 6 "$(since snap "${before}" | cut -d' ' -f1)"
+check "two boards, two hosts: the ghe.example watch keeps its list under its host" \
+  test "$(lists_in "$(ls -d "${SHARED}"/ghe.example/tester-* 2>/dev/null || echo /nonexistent)")" -ge 1
+stop_pair
+
+# --- One watch, SWARM_SHARED_CACHE unset and HOME a temp dir: its list is kept under
+# $HOME/.swarm/poll-cache/github.com/. Left empty, as tests/test_helpers.sh leaves it, nothing appears under
+# HOME and the list is kept in the project's poll cache.
+H="${ROOT}/home"
+# home_watch <-u VAR | VAR=value> — one watch --epic e as c at ${ON}, HOME at ${H}, gh's config ${GHA}, the
+# given variable unset or set, held at its first nap.
+home_watch() {
+  rm -rf "${H}"; mkdir -p "${H}"; fresh; hosts "${GHA}" tester
+  watch c "${ON}" "$@" HOME="${H}" GH_CONFIG_DIR="${GHA}" --epic e; pc=${LAST}
+  await 60 c_napped || echo "warning: the watch did not finish its first poll in 60 s"
+  kill "${pc}" 2>/dev/null || true; wait "${pc}" 2>/dev/null || true
+}
+home_watch -u SWARM_SHARED_CACHE
+check "shared cache unset: the list is kept under \$HOME/.swarm/poll-cache/github.com/" \
+  test "$(lists_in "$(ls -d "${H}"/.swarm/poll-cache/github.com/tester-* 2>/dev/null || echo /nonexistent)")" -ge 1
+check "shared cache unset: no list is kept in the project" test "$(lists_in "${CACHE}")" = 0
+home_watch SWARM_SHARED_CACHE=
+is "shared cache empty: nothing appears under HOME" "" "$(ls -A "${H}")"
+check "shared cache empty: the list is kept in the project's poll cache" test "$(lists_in "${CACHE}")" -ge 1
 
 if [[ ${fails} -eq 0 ]]; then echo "all watch poll-cache tests passed"; else echo "${fails} watch poll-cache test(s) failed"; exit 1; fi
