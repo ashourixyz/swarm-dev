@@ -2,8 +2,8 @@ package conductornote
 
 // story.go is the notes merge and review send about one story: bash's story_note (bin/lib/merge.sh),
 // after its PR has merged and reconcile has run, and review_note (bin/lib/board.sh), once it is in
-// review. Nothing runs it yet. Each writes the note to a temp file, hands it to Note's port of
-// conductor_note and removes the file.
+// review. The _story-note entry (cmd/swarm/story_note.go) runs StoryNote; nothing runs ReviewNote yet.
+// Each writes the note to a temp file, hands it to Note's port of conductor_note and removes the file.
 //
 // A read bash prints an error for and takes as no value goes to StoryNoteDeps.Warn, and the rule goes on
 // without it. One it makes with 2>/dev/null is dropped.
