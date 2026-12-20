@@ -2432,14 +2432,7 @@ behind_upstream() {
 # costs_diff — the path of the first file in a unified diff (stdin) whose added or removed lines include
 # a costs: line, or a block-list line under one: the key above it in the hunk (blank and comment lines
 # skipped), or, past the context, the one git names after the hunk's @@ (the last line above it that
-# starts with a letter).
-costs_diff() {
-  awk '/^diff / { f = ""; key = ""; next }
-    /^--- / { if ($2 != "/dev/null") { f = $2; sub(/^a\//, "", f) }; next }
-    /^\+\+\+ / { if ($2 != "/dev/null") { f = $2; sub(/^b\//, "", f) }; next }
-    /^@@/ { key = $0; if (!sub(/^@@[^@]*@@ ?/, "", key)) key = ""; key = tolower(key); next }
-    /^[ +-]/ { l = substr($0, 2)
-      if (l ~ /^[[:space:]]*(#.*)?$/) next
-      if (l ~ /^([[:space:]]|-)/) { c = 1 } else { c = 0; key = tolower(l) }
-      if ($0 ~ /^[+-]/ && (tolower(l) ~ /^costs:/ || (c && key ~ /^costs:/))) { print f; exit } }'
-}
+# starts with a letter). Nothing when no file does. The binary's _costs-diff entry
+# (cmd/swarm/costs_diff.go, internal/costsdiff's Path) reads the diff. A run that fails exits non-zero,
+# which stops merge under its set -e, so a diff it could not read is never one with no costs: line.
+costs_diff() { binary_run _costs-diff; }

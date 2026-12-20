@@ -633,6 +633,25 @@ minor_note() {
   echo "note: ${MERGE_TARGET} has no fix: true or port: true, so the next release after it is a minor"
 }
 
+# port_unlisted — merge_pr's refusal, before it merges a story PR in this plugin's own repo, when the
+# story is port: true and the PR changes a tests/ file that the story's touches on the base do not list:
+# merge --release would refuse the next patch over it, and by then no touches line is left to mend. The
+# binary's _reader port-unlisted (cmd/swarm/reader_nonfix.go) asks the patch gate's own rule and prints
+# the refusal. Only a line that starts as that refusal does refuses. Anything else, a read that fails or
+# a conflict with the base included, warns on one line and refuses nothing, since a wrong refusal would
+# hold a good PR and merge --release still checks it. A TERM, HUP or INT (128 plus its number) stops merge.
+port_unlisted() {
+  local out rc=0
+  out="$(release_reader --failed-line port-unlisted "${repo}" "${n}" "${head}" "${base}" "${headref}" 2>/dev/null)" || rc=$?
+  case "${rc}:${out}" in
+    0:) ;;
+    "0:#${n} changes "*) merge_fail "${out}" ;;
+    129:*|130:*|143:*) merge_fail "stopped while it read whether the story's touches list each tests/ file ${url} changes" ;;
+    *) out="${out##*$'\n'}"
+      echo "warning: merge: cannot tell whether the story's touches list each tests/ file ${url} changes (${out#failed: }); merge --release checks it again" >&2 ;;
+  esac
+}
+
 # pinned_files — a story PR's files read as <base>...<head> at the pinned head (ci_gate files-status on
 # merge_pr's locals repo, n, changed, base and head), so a push after the pin cannot hide one, each
 # "<status> <path>", a renamed or removed file's old path too. The read tries a transient gh error
@@ -1159,6 +1178,8 @@ short_shas() {
 # changes only plugin.json under release_check.
 # Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
 # port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
+# There too, a port: true story's PR that changes a tests/ file its touches on the base do not list is
+# refused (port_unlisted), as merge --release would refuse the next patch over it.
 # Then a PR that is still a draft (story PRs open as drafts) is marked ready for review (_pr-ready
 # --merge), as gh pr merge refuses a draft, and the merge refuses for a run once CI on the head is green
 # again, as a workflow that runs when a PR is marked ready may start on it; one that cannot be marked refuses too.
@@ -1355,6 +1376,8 @@ merge_pr() {
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
   # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
   [[ -n "${only}" ]] || minor_note
+  # There too, a port: true story whose touches miss a tests/ file the PR changes is refused, not merged.
+  [[ -n "${only}" ]] || port_unlisted
   # Story PRs open as drafts, and gh pr merge refuses one: the binary's _pr-ready marks a draft ready
   # now that every check above has passed, then fails, so this run merges nothing: a workflow that runs
   # when a PR is marked ready starts again on the head (cmd/swarm/pr_ready.go; a failed read only warns).
@@ -1600,9 +1623,9 @@ conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 report_collected() { binary_run _next-form report-collected "$@"; }
 
 # merge_rule_stop — prints why no conductor may start and returns 0 under merge = agent when Claude
-# Code's settings have no allow rule for swarm.sh merge (merge_allowed): Claude Code would refuse the
-# conductor every merge. The line names the files read (claude_settings) and the rule to add, so a rule
-# merge_allowed misreads still says why rather than stopping conductors silently. Returns 1 with
+# Code's settings have no allow rule for swarm.sh merge: Claude Code would refuse the conductor every
+# merge. The line names the files read and the rule to add, so a rule the check misreads still says why
+# rather than stopping conductors silently. Returns 1 with
 # merge = human or with the rule there. The binary's _merge-rule stop (cmd/swarm/merge_rule.go,
 # internal/allowrule) decides and prints the line. Only its exit MERGE_RULE_MAY_START lets a conductor
 # start: a binary that cannot run (binary_run's die ends the subshell) or fails stops it, with a line
@@ -1630,47 +1653,21 @@ live_at() {
 }
 
 # conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
-# - is the backlog's) with <file>, through its inbox (the binary's _tell); [slugs] are the stories it
-# says are ready. One that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
+# - is the backlog's) with <file>, through its inbox; [slugs] are the stories it says are ready. One
+# that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
 # With none running, or only that one, print the ready now: line for [slugs], or nothing without
 # them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
-# runs after merge has merged the PR, or after review has set the story's state, so its herdr calls,
-# the list here (bound_herdr) and those the tell makes (_tell's --herdr-wait, at the same bound), are
-# bounded: neither command hangs on herdr.
-# The conductor's pane is read from that one list (herdr_from), checked to parse (note_agents), so a
-# list that does not, or a read that fails after it, is a warning, never a conductor taken for gone.
+# runs after merge has merged the PR, or after review has set the story's state, so each herdr call it
+# and its tell make is cut off after SWARM_NOTE_HERDR_WAIT seconds (default 30): neither command hangs
+# on herdr.
 # Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
 # sets it (as review_note does).
 # With NOTE_FINISH set (a story's merge or handover, story_note and review_note), the note ends with
 # `finish: epic <epic> has no agent work left` (`the backlog` for -) once agent_work_left is false:
 # the conductor's cue to close its review agents left and write its report. A copy carries the line,
 # so <file>, which a caller may send to several conductors, is left as it is.
-conductor_note() {
-  local name list what="that ${3:-} are ready" later="it finds them on its next pass" note="$2" scope="epic $1"
-  name="$(group_conductor "$1")"
-  [[ "$1" != - ]] || scope="the backlog"
-  [[ -n "${3:-}" ]] || { what="${NOTE_WHAT:-of the merge}"; later="it reads the board on its next pass"; }
-  (
-    bound_herdr
-    if ! list="$(note_agents)"; then
-      echo "warning: herdr cannot list its agents, so ${name} was not told ${what}"; exit 0
-    fi
-    if [[ -z "$(herdr_from "${list}" agent_field "${name}" pane_id)" || -f "$(conductor_report "${name}")" ]]; then
-      [[ -z "${3:-}" ]] || echo "ready now: $3 ($(group_of "$1")); no conductor runs for it yet"
-      exit 0
-    fi
-    if [[ -n "${NOTE_FINISH:-}" ]] && ! agent_work_left "$1"; then
-      note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || note=""
-      if [[ -z "${note}" ]] || ! { cat "$2" && echo "finish: ${scope} has no agent work left"; } > "${note}"; then
-        echo "warning: could not add the finish: line, so ${name} was not told ${scope} has no agent work left"
-        [[ -z "${note}" ]] || rm -f "${note}"; note="$2"
-      fi
-    fi
-    binary_run _tell --herdr-wait "${SWARM_NOTE_HERDR_WAIT:-${HERDR_LIST_WAIT}}" "${name}" note "${note}" &
-    wait $! || echo "warning: could not note ${name} ${what} (exit $?); ${later}"
-    [[ "${note}" == "$2" ]] || rm -f "${note}"
-  )
-}
+# The binary's _conductor-note (cmd/swarm/conductor_note.go, internal/conductornote) does it all.
+conductor_note() { NOTE_FINISH="${NOTE_FINISH:-}" NOTE_WHAT="${NOTE_WHAT:-}" binary_run _conductor-note "$@"; }
 
 # bound_herdr — from here on in this shell, `herdr` is a function that cuts each herdr call off after
 # SWARM_NOTE_HERDR_WAIT seconds (default HERDR_LIST_WAIT): the caller's own and those of the functions
@@ -1807,7 +1804,7 @@ ready_tell() {
     note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || return 0
     printf 'The board PR %s just merged, but reconcile failed after it (%s), so which stories it made ready is not known until swarm.sh reconcile succeeds.\n' \
       "${url}" "${why:-exit ${rc}}" > "${note}"
-    # One list, bounded and read as in conductor_note (note_agents), names the conductors. On fd 3, as below.
+    # One list, bounded and checked to parse (note_agents), names the conductors. On fd 3, as below.
     if ! list="$(bound_herdr; note_agents)"; then
       echo "warning: herdr cannot list its agents, so no conductor was told that ${url} merged"
     else

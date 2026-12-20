@@ -1,11 +1,9 @@
-// Package costsdiff finds a change to a costs: line in a unified diff, read as bash's costs_diff
-// (bin/lib/board.sh) reads it with awk.
+// Package costsdiff finds a change to a costs: line in a unified diff. bash's costs_diff
+// (bin/lib/board.sh) runs it through the binary's _costs-diff entry; it reads a diff as the awk that
+// function held did.
 package costsdiff
 
 import "strings"
-
-// costsKey starts a costs: line, or the key a block-list line sits under, once lower-cased.
-const costsKey = "costs:"
 
 // devNull is the side of a --- or +++ header that names no file: the old side of a new file and
 // the new side of a deleted one.
@@ -19,7 +17,7 @@ const spaces = " \t\n\v\f\r"
 
 // Path returns the path of the first file in diff whose added or removed lines include a costs:
 // line, or a block-list line under one, and "" when no file does. It reads the diff line by line as
-// costs_diff's awk does:
+// costs_diff's awk did:
 //
 //   - a "diff " line clears the file and the key;
 //   - a "--- " or "+++ " line sets the file to awk's $2, less a/ on --- and b/ on +++, unless that
@@ -102,6 +100,7 @@ func carries(text string) bool {
 // isCosts reports whether key starts costs: once lower-cased. It folds ASCII letters only: awk's
 // tolower turns no other letter into one of costs:, where Unicode folding would (ſ folds to s).
 func isCosts(key string) bool {
+	const costsKey = "costs:"
 	if len(key) < len(costsKey) {
 		return false
 	}
