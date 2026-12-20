@@ -1,0 +1,52 @@
+d	story	0			./board-state/stories
+d	epic	0			./board-state/epics
+d	board-at-root	0			./board-state/stories
+d	missing-from-checkout	0			./board-state/stories ./board-state/stories/g ./escalated/g
+d	never-committed	0			./board-state/epics ./board-state/epics/e ./board-state/stories ./board-state/stories/g ./escalated/h
+d	on-the-board	0			./board-state/stories ./board-state/stories/g ./escalated/g
+d	back-uncommitted	0			./board-state/stories ./board-state/stories/g
+d	odd-name	0			./board-state/stories ./board-state/stories/G.x
+d	folder	0			./board-state/stories ./board-state/stories/g
+d	block-with-state	0			./board-state/stories
+d	block-alone	0			
+d	block-kept-with-state	0		cannot read https://github.com/o/r/pull/9; g, pulled off the board, keeps its state until reconcile can read it; if gh never can (its repo deleted or renamed, a bad URL), remove ROOT/project/.swarm/board-state/stories/g, and ROOT/project/.swarm/escalated/g if it is there, by hand\n	./board-state/stories ./board-state/stories/g ./escalated/g
+d	merged	0	merged_build g\nevent reconcile g ok (finished)\nmerged: g, its file already pulled off the board\n		./board-state/stories
+d	merged-block-alone	0	merged_build g\nevent reconcile g ok (finished)\nmerged: g, its file already pulled off the board\n		
+d	not-in-review	0			./board-state/stories
+d	no-prs	0			./board-state/stories
+d	one-open	0			./board-state/stories
+d	unread-after-open	0		cannot read https://github.com/o/r/pull/9; g, pulled off the board, keeps its state until reconcile can read it; if gh never can (its repo deleted or renamed, a bad URL), remove ROOT/project/.swarm/board-state/stories/g, and ROOT/project/.swarm/escalated/g if it is there, by hand\n	./board-state/stories ./board-state/stories/g
+d	epic-in-review	0			./board-state/epics
+d	pane-kept	0	merged_build kept\nbuild kept: kept's builder pane is still open, so its worktree and story/kept stay, and so does its state; the next reconcile clears them once that pane closes\n		./board-state/stories ./board-state/stories/kept ./escalated/kept
+d	build-dies	1	merged_build a\nevent reconcile a ok (finished)\nmerged: a, its file already pulled off the board\nmerged_build dies\n	swarm: build died\n	./board-state/stories ./board-state/stories/dies ./board-state/stories/z
+d	unreadable	1		swarm: board state: cannot read ROOT/project/.swarm/board-state/stories/g; make it readable, or remove it to read ROOT/project/board/stories/g.md as its last commit had it\nswarm: reconcile: g, pulled off the board, has a board state that cannot be read, so it is left as it was; make ROOT/project/.swarm/board-state/stories/g readable, or remove it, then run reconcile again\n	./board-state/stories ./board-state/stories/g ./board-state/stories/z
+d	unreadable-epic	0			./board-state/epics
+d	unread-goes-on	0		cannot read https://github.com/o/r/pull/9; g, pulled off the board, keeps its state until reconcile can read it; if gh never can (its repo deleted or renamed, a bad URL), remove ROOT/project/.swarm/board-state/stories/g, and ROOT/project/.swarm/escalated/g if it is there, by hand\n	./board-state/epics ./board-state/stories ./board-state/stories/g
+m	merged	0	merged\n		
+m	unread	0	unread\n	cannot read https://github.com/o/r/pull/9; g, pulled off the board, keeps its state until reconcile can read it; if gh never can (its repo deleted or renamed, a bad URL), remove ROOT/project/.swarm/board-state/stories/g, and ROOT/project/.swarm/escalated/g if it is there, by hand\n	
+m	not-in-review	0			
+m	unreadable	1		swarm: board state: cannot read ROOT/project/.swarm/board-state/stories/g; make it readable, or remove it to read ROOT/project/board/stories/g.md as its last commit had it\n	./board-state/stories ./board-state/stories/g
+f	on-the-board	0	text\n		
+f	on-the-board-state	0	blocked\n		./board-state/stories ./board-state/stories/g
+f	state	0	review\n		./board-state/stories ./board-state/stories/g
+f	epic-state	0	review\n		./board-state/epics ./board-state/epics/e
+f	state-cleared	0			./board-state/stories ./board-state/stories/g
+f	state-base-holds	0	review\n		./board-state/stories ./board-state/stories/g
+f	state-base-stale	0	blocked\n		./board-state/stories ./board-state/stories/g
+f	state-base-of-none	0	https://github.com/o/r/pull/7\n		./board-state/stories ./board-state/stories/g
+f	state-no-line	0	ready\n		./board-state/stories ./board-state/stories/g
+f	not-a-state-key	0	api\n		./board-state/stories ./board-state/stories/g
+f	not-story-or-epic	0	agreed\n		./board-state/hld ./board-state/hld/g
+f	from-head	0	blocked\n		
+f	from-parent	0	blocked\n		
+f	from-parent-root	0	ready\n		
+f	front-matter-only	0			
+f	never-committed	0			
+f	never-committed-state	0	ready\n		./board-state/stories ./board-state/stories/g
+f	outside-state	0	ready\n		./board-state/stories ./board-state/stories/g
+f	unreadable	1		swarm: board state: cannot read ROOT/project/.swarm/board-state/stories/g; make it readable, or remove it to read ROOT/project/board/stories/g.md as its last commit had it\n	./board-state/stories ./board-state/stories/g
+f	unreadable-other-key	0	api\n		./board-state/stories ./board-state/stories/g
+c	from-head	0	---\nstatus: blocked\n---\nstatus: body\nbody: text\n		
+c	from-parent	0	---\nstatus: blocked\n---\nstatus: body\nbody: text\n		
+c	never-committed	0			
+c	outside	0			

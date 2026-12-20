@@ -5,7 +5,7 @@ package graph
 // lead_blocked, with the helpers they call (board, epic_stories, epic_has_after, after_story,
 // waits_on_epic, epic_deps, by_hand_blocked and agent_kind). EpicStories, EpicHasAfter, WaitsOnEpic and
 // FinishedEpics (stories_finished's epics) give four of those helpers to internal/boardstate, whose
-// EpicBuilt reads them. Front matter is read through
+// EpicBuilt reads them, and EpicDeps gives epic_deps to internal/conductornote. Front matter is read through
 // frontmatter.Reader, the board's folders through iface.Store, and the board's git history through
 // iface.Repo, each git run bounded. Finished stories come from internal/finished, as stories_finished
 // reads them through the binary's _finished entry. The board listing, `board <dir>`, is BoardFiles,
@@ -135,6 +135,14 @@ func WaitsOnEpic(kind, after, epic string) bool { return graphWaitsOnEpic(kind, 
 func (g Graph) OpenDeps(slugs string) (string, error) {
 	r := g.graphRun()
 	return r.openDeps(slugs), r.joined()
+}
+
+// EpicDeps is `epic_deps <story>`: the depends_on slugs of the story's epic, less its parent:, joined by
+// one space; none when the story has no epic or its epic's file is gone. An error means a list could not
+// be read, where epic_deps fails: the epic may still wait on something.
+func (g Graph) EpicDeps(story string) (string, error) {
+	r := g.graphRun()
+	return r.epicDeps(story), r.joined()
 }
 
 // OpenParents is `open_parents <story>`: the words of its StoryDeps that are plain slugs of a story
