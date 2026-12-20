@@ -26,13 +26,6 @@ The hunks below cover three changes: some herdr calls now come from another proc
   Against a tree from before the switch, each adds the tell's herdr calls and the files it writes.
 
 
-## tell_queued calls:[bash <tree>/bin/swarm.sh _api-stopped b1 w:9] herdr agent read w:9 --source recent-unwrapped
-
-```diff
-^
-+herdr agent read w:9 --source recent-unwrapped
-```
-
 ## tell_queued calls:[bash <tree>/bin/swarm.sh tell b1 findings <root>/msg] herdr agent read w:9 --source recent-unwrapped
 
 ```diff

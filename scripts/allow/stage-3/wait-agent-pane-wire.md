@@ -100,12 +100,6 @@ The calls are the same, in the same order; only where the run places these ones 
 +herdr agent read w:9 --source recent-unwrapped
 ```
 
-## tell_queued calls:[bash <tree>/bin/swarm.sh _api-stopped b1 w:9] herdr agent read w:9 --source recent-unwrapped
-
-```diff
--herdr agent read w:9 --source recent-unwrapped
-```
-
 ## wait_api_goal calls:fg
 
 ```diff
