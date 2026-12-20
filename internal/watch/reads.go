@@ -116,8 +116,10 @@ func (r Row) String() string {
 // takes them; a Share of 0 is off. Shared, when set, gives the machine-wide folder for this gh host
 // and login, or "" for none: the list read goes through the poll cache there in place of PollCache,
 // so watches from two boards under one login share it. It is called on each list read, so a login
-// switched between polls reads in the new login's folder. Now is the local clock in epoch seconds,
-// read once a list is in.
+// switched between polls reads in the new login's folder. The GraphQL list goes through merge.Share
+// in Shared's folder alone, never PollCache, whose key holds no login. Now is the local clock in epoch
+// seconds, read once a list is in; ShareNow is the clock a kept GraphQL list's age runs on, the real
+// one when nil.
 type Reads struct {
 	Plain, Conditional iface.CodeHost
 	Store              iface.Store
@@ -127,6 +129,7 @@ type Reads struct {
 	Share              int
 	Shared             func() string
 	Now                func() int64
+	ShareNow           func() time.Time
 }
 
 // GraphQLList is what one GraphQL read of a repo's list found. Why is "" when it was read, and the
@@ -139,25 +142,64 @@ type GraphQLList struct {
 	Why    string
 }
 
-// GraphQL reads repo's open-PR list by one GraphQL query, cut at bound. A gh that fails gives the
-// last line of its stderr that is not empty as the reason, else its exit; a read cut at bound gives
-// "no answer within <bound>s". An answer with no budget is unreadable, as is one that does not decode;
-// one with more open PRs than one page fails with its budget kept. The error is the context's when
-// ctx ended first; the read then found nothing.
+// ListArgv is gh's argv for the GraphQL open-PR list of owner/name. GraphQL runs it and keys its kept
+// reply by it, so the key and the call cannot drift.
+func ListArgv(owner, name string) []string {
+	return []string{"api", "graphql", "-f", "query=" + readsGraphQL, "-f", "o=" + owner, "-f", "r=" + name}
+}
+
+// readsFailed is a GraphQL run that gave no answer, and why: merge.Share keeps no reply a fetch fails.
+type readsFailed struct{ why string }
+
+func (e readsFailed) Error() string { return e.why }
+
+// GraphQL reads repo's open-PR list by one GraphQL query, cut at bound, through merge.Share in Shared's
+// folder while Share is on, so watches under one login take one reply up to Share seconds old. A reply
+// gh exited 0 on is kept whole, budget and all, even one past one page or unreadable; any other run is
+// not. With no Shared folder (a GH_TOKEN, no hosts.yml) it reads uncached. A gh that fails gives the
+// last line of its stderr that is not empty as the reason, else its exit; a read cut at bound, or a
+// wait on another reader's lock cut there, gives "no answer within <bound>s". An answer with no budget
+// is unreadable, as is one that does not decode; one with more open PRs than one page fails with its
+// budget kept. The error is the context's when ctx ended first; the read then found nothing.
 func (r Reads) GraphQL(ctx context.Context, repo string, bound time.Duration) (GraphQLList, error) {
 	cut, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
 	owner, name, _ := strings.Cut(repo, "/")
-	run := r.Plain.Run(cut, "api", "graphql", "-f", "query="+readsGraphQL, "-f", "o="+owner, "-f", "r="+name)
+	argv := ListArgv(owner, name)
+	out, err := r.graphQLShare().Read(cut, argv, func() (string, error) {
+		run := r.Plain.Run(cut, argv...)
+		if why := readsRunWhy(run, bound); why != "" {
+			return "", readsFailed{why}
+		}
+		return string(run.Stdout), nil
+	})
 	if err := ctx.Err(); err != nil {
 		return GraphQLList{}, err
 	}
-	if why := readsRunWhy(run, bound); why != "" {
-		return GraphQLList{Why: readsCutWhy(why)}, nil
+	var failed readsFailed
+	switch {
+	case errors.As(err, &failed):
+		return GraphQLList{Why: readsCutWhy(failed.why)}, nil
+	case err != nil: // only the bound ends a Read but a fetch's failure
+		return GraphQLList{Why: readsCutAt(bound)}, nil
 	}
-	list := readsDecode(run.Stdout, r.Now)
+	list := readsDecode([]byte(out), r.Now)
 	list.Why = readsCutWhy(list.Why)
 	return list, nil
+}
+
+// graphQLShare is the GraphQL list's share: Shared's folder while Share is on, else off. Shared is not
+// called while Share is 0, as it makes its folder.
+func (r Reads) graphQLShare() merge.Share {
+	if r.Share == 0 || r.Shared == nil {
+		return merge.Share{}
+	}
+	return merge.Share{Store: r.Store, Dir: r.Shared(), Age: r.Share, Pid: r.Pid, Pause: r.Pause, Now: r.ShareNow}
+}
+
+// readsCutAt is the reason a read cut at bound gives.
+func readsCutAt(bound time.Duration) string {
+	return fmt.Sprintf(readsCut, strconv.FormatFloat(bound.Seconds(), 'f', -1, 64))
 }
 
 // readsRunWhy is why a GraphQL run gave no answer, "" when gh exited 0.
@@ -166,7 +208,7 @@ func readsRunWhy(run iface.GhResult, bound time.Duration) string {
 	case run.NoStart != nil:
 		return fmt.Sprintf(readsNoStart, run.NoStart)
 	case run.CutShort:
-		return fmt.Sprintf(readsCut, strconv.FormatFloat(bound.Seconds(), 'f', -1, 64))
+		return readsCutAt(bound)
 	case run.Signal == 0 && run.Exit == 0:
 		return ""
 	}

@@ -278,3 +278,95 @@ func TestReadsMergeableIsNeverShared(t *testing.T) {
 		t.Errorf("gh ran %q", g.cond.calls[0])
 	}
 }
+
+// readsTestShare is g's Reads with the GraphQL share on in a fresh folder, its clock at *at.
+func readsTestShare(t *testing.T, g *readsTestRig, at *time.Time) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "shared")
+	g.r.Shared = func() string { return dir }
+	g.r.ShareNow = func() time.Time { return *at }
+	return dir
+}
+
+// If GraphQL stopped keying its call by ListArgv, the two could drift and a kept reply would answer
+// another query: this goes red.
+func TestReadsGraphQLRunsListArgv(t *testing.T) {
+	g := readsTestNew(t)
+	at := time.Unix(readsTestNow, 0)
+	readsTestShare(t, g, &at)
+	g.plain.answer = iface.GhResult{Stdout: readsTestFile(t, "graphql_list.json")}
+	if _, err := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if want := ListArgv("ashourixyz", "swarm-dev"); len(g.plain.calls) != 1 || !slices.Equal(g.plain.calls[0], want) {
+		t.Errorf("gh ran %q, want once with ListArgv's %q", g.plain.calls, want)
+	}
+}
+
+// If the GraphQL list kept no reply, a second watch within Share seconds would run gh again; if it took
+// one Share seconds old, a stale list would never be read again; if a taker decoded the copy
+// differently, its rows or budget would differ from the reader's: a step goes red.
+func TestReadsGraphQLSharesOneReplyForShareSeconds(t *testing.T) {
+	g := readsTestNew(t)
+	at := time.Unix(readsTestNow, 0)
+	readsTestShare(t, g, &at)
+	g.cond.never = true
+	g.plain.answer = iface.GhResult{Stdout: readsTestFile(t, "graphql_list.json")}
+	read, err := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute)
+	if err != nil || read.Why != "" {
+		t.Fatalf("the first read gave %+v, %v", read, err)
+	}
+	g.plain.answer = iface.GhResult{Exit: 1, Stderr: []byte("gh: a second read ran\n")}
+	at = at.Add(time.Duration(g.r.Share-1) * time.Second)
+	took, err := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute)
+	if err != nil || readsTestList(took) != readsTestList(read) {
+		t.Errorf("a read %d s later gave\n%s%v\nwant the reader's\n%s", g.r.Share-1, readsTestList(took), err, readsTestList(read))
+	}
+	if len(g.plain.calls) != 1 {
+		t.Errorf("gh ran %d times within %d s, want 1: the second takes the copy", len(g.plain.calls), g.r.Share)
+	}
+	at = time.Unix(readsTestNow, 0).Add(time.Duration(g.r.Share) * time.Second)
+	again, _ := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute)
+	if len(g.plain.calls) != 2 || again.Why != "gh: a second read ran" {
+		t.Errorf("a read %d s on ran gh %d times and gave %+v; want it read again", g.r.Share, len(g.plain.calls), again)
+	}
+}
+
+// If a run that gh did not exit 0 on, or one the bound cut, were kept, the next watch would take the
+// failure in place of reading: a case goes red. With no Shared folder (a GH_TOKEN) the read is
+// uncached and writes nothing, in neither that folder nor PollCache: the no-login case goes red
+// otherwise.
+func TestReadsGraphQLKeepsNoFailure(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		answer iface.GhResult
+		login  bool
+	}{
+		{"gh exited 1", iface.GhResult{Exit: 1, Stderr: []byte("gh: Bad Gateway (HTTP 502)\n")}, true},
+		{"cut at the bound", iface.GhResult{Exit: -1, CutShort: true}, true},
+		{"no login", iface.GhResult{Stdout: readsTestFile(t, "graphql_list.json")}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := readsTestNew(t)
+			at := time.Unix(readsTestNow, 0)
+			dir := readsTestShare(t, g, &at)
+			if !c.login {
+				g.r.Shared = func() string { return "" }
+			}
+			g.plain.answer = c.answer
+			for range 2 {
+				if _, err := g.r.GraphQL(context.Background(), readsTestRepo, time.Minute); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(g.plain.calls) != 2 {
+				t.Errorf("gh ran %d times, want 2: nothing was kept", len(g.plain.calls))
+			}
+			for _, d := range []string{dir, g.r.PollCache} {
+				if got, _ := filepath.Glob(filepath.Join(d, "*")); len(got) != 0 {
+					t.Errorf("%s holds %q, want nothing kept", d, got)
+				}
+			}
+		})
+	}
+}
