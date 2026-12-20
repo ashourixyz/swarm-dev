@@ -957,6 +957,12 @@ internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.s
 # adapter/store/move.go), which nothing runs yet: their Go tests, which go-checks runs, drive them over a
 # temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
 internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The trailers of the commits swarm.sh makes (internal/brief's BriefTrailers) and the binary's _brief-trailers
+# entry, which bash's brief_trailers runs: board-pr open's commit (board_pr_test.sh), merge's own merge of the
+# base (merge_base_moved_test.sh), and nopy_test.sh, which runs fx_brief_trailers_body with python3, awk, sed
+# and grep stubbed. It comes before the builder's brief row, which would take cmd/swarm/brief_trailers.go, and
+# the internal/brief row. The Go row's tests are its floor.
+internal/brief/trailers*.go internal/brief/testdata/trailers/** cmd/swarm/brief_trailers*.go tests/diff_fixtures_brief_trailers.sh	tests/board_pr_test.sh tests/merge_base_moved_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The builder's brief (internal/brief's StoryBrief) and the rules it shares with the other briefs through
 # _rule (shared.go), and the binary's _brief entry, which bash's story_brief runs: the tests that read the
 # builder's brief (swarm.sh _brief) or a rule it shares, and nopy_test.sh, which runs fx_brief_body with
