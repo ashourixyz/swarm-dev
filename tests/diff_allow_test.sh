@@ -25,7 +25,11 @@
 # stdout, stderr, exit or file; a call moved from a's foreground into a step on b; a step's gh pr
 # merge, or a gh api -iXPOST, moved (a not moved: line names it); b keeping a step of the label with
 # one call left; and checks moved behind a's foreground merge, which are not called moved. --moved
-# with --base, with --only or with no --stage exits 2 naming the flag. (9) The same through
+# with --base, with --only or with no --stage exits 2 naming the flag. Two entries that move a call from
+# one step to another, then to the foreground, pass though neither tree has the step between. Each of
+# these does not apply, as the run has no such stream: the first entry alone, which leaves that step; a
+# second entry that empties the step and fills it again; one entry that makes a step and empties it itself;
+# a ^ hunk with a - line on a step neither tree has; and a ^ hunk for a stream that is no step. (9) The same through
 # diff_run.sh on a and b: a read a backgrounded subshell makes on a and the foreground makes on b
 # passes --stage 1 --moved with its moved: line, is red under --base, and --moved with --base, with
 # --only or with no --stage exits 2 naming the flag.
@@ -269,6 +273,9 @@ R1='gh pr list -R o/r' R2='herdr agent list' R3='gh api -X GET repos/o/r/commits
 X='gh repo view o/r' Y='gh api repos/o/r/pulls/7'
 RUN="${R1};${R2};${R3}"
 DIFF_L="DIFF mv calls:${L}"
+side a "${X}"
+side b "${X}"
+mv_case "compare takes a -- before its fixtures, on Python 3.9 too" 0 "same mv" --stage 1
 side a "${X};${Y}" "${L}" "${RUN}"
 side b "${X};${RUN};${Y}"
 mv_case "a step's three read calls moved unbroken onto b's calls:fg pass" 0 "moved: mv calls:${L} -> calls:fg (3 calls)"
@@ -336,6 +343,32 @@ done
 side a "${X};${R1}" "${mv_args[@]}"
 side b "${mv_all};${X}"
 mv_case "a search past its bound passes no move" 1 "not moved: mv calls:${L}: no place for the passed runs on b's calls:fg was found in 20000 tries"
+# chain <slug> <n> <hunks> — the entry <slug>, PR <n>, in compare's own allow dir.
+chain() {
+  mkdir -p "${W}/allow/stage-1"
+  printf -- '---\nstory: %s\npr: %s\nkind: stage\n---\n\n# %s\n\n%s\n' "$1" "$2" "$1" "$3" > "${W}/allow/stage-1/$1.md"
+}
+LT='[bash <tree>/bin/swarm.sh done x] gh pr list -R o/r'   # the step s1 makes and s2 empties
+NO_STREAM="does not apply: the run has no such stream"
+side a "${X}" "${L}" "${R1}"
+side b "${X};${R1}"
+chain s1 1 "$(hunk mv "calls:${L}" "-${R1}"; hunk mv "calls:${LT}" ^ "+${R1}")"
+mv_case "a step one entry makes, and no later one empties, does not apply" 1 \
+  "ALLOW-FAIL mv calls:${LT}: mv/allow/stage-1/s1.md:16 (s1) ${NO_STREAM}" --stage 1
+chain s2 2 "$(hunk mv "calls:${LT}" "-${R1}"; hunk mv calls:fg " ${X}" "+${R1}")"
+mv_case "a step one entry makes and the next empties passes" 0 "allow s2 (#2, stage, stage-1): 2 of 2 hunks applied" --stage 1
+chain s2 2 "$(hunk mv "calls:${LT}" "-${R1}"; hunk mv "calls:${LT}" ^ "+${R1}")"
+mv_case "a step the next entry empties and fills again does not apply" 1 "${NO_STREAM}" --stage 1
+rm "${W}/allow/stage-1/s2.md"
+side a "${X}"
+side b "${X}"
+chain s1 1 "$(hunk mv "calls:${LT}" ^ "+${R1}"; hunk mv "calls:${LT}" "-${R1}")"
+mv_case "a step one entry makes and empties itself does not apply" 1 "${NO_STREAM}" --stage 1
+chain s1 1 "$(hunk mv "calls:${LT}" ^ "-${R1}" "+${X}")"
+mv_case "a ^ hunk with a - line makes no step" 1 "${NO_STREAM}" --stage 1
+chain s1 1 "$(hunk mv calls:nosuch ^ "+${R1}")"
+mv_case "a ^ hunk makes no stream but a step" 1 "${NO_STREAM}" --stage 1
+rm -r "${W}/allow"
 MV_BAD="diff_allow: --moved goes with --stage alone, never --base or --only"
 mv_case "--moved with --base exits 2 naming the flag" 2 "${MV_BAD}" --base --moved
 mv_case "--moved with --only exits 2 naming the flag" 2 "${MV_BAD}" --stage 1 --only e --moved

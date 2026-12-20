@@ -77,6 +77,9 @@ _brief-trailers	2	an argument, or no project brief field in the frame; says so	c
 _build-started	0	printed when the story's current build started, an empty line for none	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	2	other than one argument	cmd/swarm/red_scan.go:redScanBuildStarted	none
+_ci-data	0	printed the CI output on stdin fit to quote: no control characters, each line cut to 300 characters; nothing for an empty stdin	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
+_ci-data	1	stdin could not be read, or stdout could not take the text; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
+_ci-data	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
 _ci-gate	0	methods: printed the repo's merge method, or an empty line when it allows none	internal/merge/methods.go:methodsMode	none
 _ci-gate	3	methods: a read that failed off the network, or an answer it cannot read; prints error <why>	internal/merge/cigate.go:runMode	none
 _ci-gate	5	methods: every one of its 3 reads failed on the network; prints the read's line	internal/merge/methods.go:methodsMode	none
@@ -162,6 +165,9 @@ _init-check	1	not in a git repo, not at its root, or not at the project's root; 
 _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
+_key-reds	0	printed the shas of the key's main-red lines, with live only those no main-green has cleared; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsKeyReds	cmd/swarm/fix_reads_test.go
+_key-reds	1	events.tsv is there and cannot be read, or stdout could not take the shas; says why, and red_base refuses the merge	cmd/swarm/fix_reads.go:fixReadsPrint	tests/merge_test.sh
+_key-reds	2	no key, more than two arguments, or a second other than live; says so	cmd/swarm/fix_reads.go:fixReadsKeyReds	cmd/swarm/fix_reads_test.go
 _label-record	0	the record is the label's own or its numbered overflow's	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	1	it is not	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	2	not two arguments; says so	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_entries_test.go
@@ -189,6 +195,12 @@ _lead-reads	0	printed the reads' records	bin/swarm.sh:main	tests/lead_reads_test
 _lead-reads	1	an unknown kind, a wrong count of arguments, or a read that failed (protected_holds, story_conductor, claude agents --json, herdr pane process-info) or ran past its bound; says why	bin/lib/lifecycle.sh:lead_bridge_reads	tests/lead_reads_test.sh
 _lead-starts	0	printed the start's record	bin/swarm.sh:main	tests/lead_starts_test.sh
 _lead-starts	1	an unknown kind, a wrong count of arguments, or a try that is not a whole number; says why	bin/lib/lifecycle.sh:lead_bridge_starts	tests/lead_starts_test.sh
+_main-key	0	printed the key a red main is logged under: the repo lower-cased, then the base	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
+_main-key	1	stdout could not take the key; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
+_main-key	2	not two arguments; says so	cmd/swarm/fix_reads.go:fixReadsMainKey	cmd/swarm/fix_reads_test.go
+_main-red	0	printed the newest red main whose fix-main story is buildable with no build, nothing when there is none	cmd/swarm/fix_reads.go:fixReadsMainRed	cmd/swarm/fix_reads_test.go
+_main-red	1	events.tsv or a story could not be read, or stdout could not take the line; says why, after the line when another red gave one	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
+_main-red	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsMainRed	cmd/swarm/fix_reads_test.go
 _main-red-lines	0	printed the main-red: lines	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could not be read; prints no line and says why	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
@@ -248,8 +260,9 @@ _prompt-lines	0	printed the prompt: lines, or LEAD_SEEN's when a read failed; a 
 _prompt-lines	2	not nine or ten arguments, an argument that does not parse, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/prompt_lines.go:promptLinesCmd	cmd/swarm/prompt_lines_test.go
 _prompt-settle	0	printed the verdict: taken, again <status> or unsure <why>	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
 _prompt-settle	2	fewer than four or more than eight arguments, or reads that are no whole number; says so	cmd/swarm/prompt_reads.go:promptReadsSettle	cmd/swarm/prompt_reads_test.go
-_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	bin/lib/lifecycle.sh:pull_board_repo	tests/reconcile_arms_test.sh
-_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	bin/swarm.sh:dispatch	tests/reconcile_arms_test.sh
+_pull-board-repo	0	the main checkout was pulled, or had nothing to pull	cmd/swarm/pull_board.go:pullBoard	tests/reconcile_arms_test.sh
+_pull-board-repo	1	the pull failed or was stopped, and every edit stays; says why as its last stderr line	cmd/swarm/pull_board.go:pullBoard	tests/reconcile_arms_test.sh
+_pull-board-repo	143	a TERM (129 a HUP, 130 an INT) stopped the pull: git's group is killed, each change the pull made is put back, and the last stderr line says why	cmd/swarm/refs.go:refsStopped	cmd/swarm/pull_board_test.go
 _pull-first	0	printed pull_first's sentence	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-first	1	given an argument; says so on stderr	cmd/swarm/base_moved.go:baseMovedPullFirst	cmd/swarm/base_moved_test.go
 _pull-forward	0	printed nothing (no worktree folder, or one that holds the new head), the pulled: line, or `tell: <why>` and the two lines of the message for the builder	internal/merge/pullforward.go:PullForward	cmd/swarm/pull_forward_test.go
@@ -259,6 +272,12 @@ _pull-forward	143	a TERM (129 a HUP, 130 an INT) stopped git: its group is kille
 _rate-backoff	0	printed `<times> <wait> <said reset>`, and said a wait on stderr once a reset; a budget file it cannot read is one interval	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _rate-backoff	2	not one to three arguments, a second word not graphql, rest, both or empty, or a said reset that is no whole number; says so	cmd/swarm/rate_backoff.go:rateBackoff	cmd/swarm/rate_backoff_test.go
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
+_red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
+_red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
+_red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
+_red-names-only	0	printed the red checks with what follows each conclusion, its URL, taken off	cmd/swarm/fix_reads.go:fixReadsNames	cmd/swarm/fix_reads_test.go
+_red-names-only	1	stdout could not take the line; says so	cmd/swarm/fix_reads.go:fixReadsPrint	none
+_red-names-only	2	not one argument; says so	cmd/swarm/fix_reads.go:fixReadsNames	cmd/swarm/fix_reads_test.go
 _ref-in	0	the ref's head is in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	1	the ref's head is not in the branch	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go
 _ref-in	2	git cannot tell: a ref that does not resolve, a merge-base cut at its bound, or a git that did not start	internal/base/refs.go:RefIn	cmd/swarm/refs_test.go

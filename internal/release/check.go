@@ -74,7 +74,7 @@ type CheckOut struct {
 	Version string
 	// Tag is origin's tag v<the base's version> for a patch (RELEASE_TAG), "" for a minor.
 	Tag string
-	// Lines are the retro gate's pass line, and Moved's line before it.
+	// Lines are the retro gate's pass line, with Moved's line and a patch's accepted: lines before it.
 	Lines []string
 }
 
@@ -251,7 +251,8 @@ func checkAbove(v, w []string) bool {
 // digits x.y.z (retroXYZ, as bash's [0-9] test has it). A minor (major.minor above was's, as 10#
 // reads them) passes when RetroDone finds its done retro file at out.Base, and reads no tag. A patch
 // passes when origin's tag v<was> is on out.Base (Tag), which out.Tag then holds, and the patch gate
-// finds every change from it to out.Base a fix (ReleaseChanges), read fresh (checkFresh). line is the
+// finds every change from it to out.Base a fix (ReleaseChanges), read fresh (checkFresh); out.Lines then
+// gains an accepted: line for each Patch-touches trailer the gate used (nonfixGate). line is the
 // pass line; every refusal on a board outside the repo adds checkHand.
 func (d Deps) checkRetro(in CheckIn, out *CheckOut, was string) (line string, err error) {
 	version, hand := out.Version, ""
@@ -276,7 +277,12 @@ func (d Deps) checkRetro(in CheckIn, out *CheckOut, was string) (line string, er
 		return "", errors.New(patch + err.Error() + hand)
 	}
 	out.Tag = tag
-	lines, ok := ReleaseChanges(d.checkFresh().NonFixChange, in.Repo, tag, out.Base)
+	var used []string
+	gate := func(repo, from, ref string) (lines []string, err error) {
+		lines, used, err = d.checkFresh().nonfixGate(repo, from, ref)
+		return lines, err
+	}
+	lines, ok := ReleaseChanges(gate, in.Repo, tag, out.Base)
 	if !ok {
 		why := strings.TrimPrefix(lines[len(lines)-1], fixesFailed)
 		return "", errors.New(patch + "the fixes since v" + was + " cannot be read (" + why + ")" + hand)
@@ -284,6 +290,7 @@ func (d Deps) checkRetro(in CheckIn, out *CheckOut, was string) (line string, er
 	if len(lines) > 0 {
 		return "", errors.New(patch + lines[0] + ": cut a minor after its retro" + hand)
 	}
+	out.Lines = append(out.Lines, used...)
 	if d.Own(in.Repo) {
 		return "retro gate: v" + version + " is a patch; every change since v" + was + " is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/", nil
 	}

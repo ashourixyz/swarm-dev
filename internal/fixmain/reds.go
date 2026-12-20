@@ -2,8 +2,8 @@ package fixmain
 
 // reds.go is bin/lib/merge.sh's key_reds, red_mains, main_red, retire_fixes, fix_ancestry,
 // fix_unstarted, fix_movable, fix_open and fix_superseded, rule for rule: which bases events.tsv says
-// are red, and which of their fix-main stories a newer red's fix covers. cmd/swarm/fix_main.go
-// runs it, all but MainRed, which nothing runs yet.
+// are red, and which of their fix-main stories a newer red's fix covers. cmd/swarm/fix_main.go and
+// fix_reads.go run it.
 //
 // An events.tsv that is not there holds no red. One that is there and cannot be read is an error,
 // given beside what bash went on with: no line. An error beside a yes or no is a read that failed, and
