@@ -8,8 +8,8 @@ import (
 )
 
 func init() {
-	// brief_trailers (bin/lib/lifecycle.sh) runs it for board-pr open's commit and, through base_union
-	// (bin/lib/merge.sh), for the merge of the base that swarm.sh merge commits itself.
+	// brief_trailers (bin/lib/lifecycle.sh) runs it, through base_union (bin/lib/merge.sh), for the merge
+	// of the base that swarm.sh merge commits itself. board-pr open's commit takes briefTrailersText.
 	register("_brief-trailers", entry{needsFrame: true, run: briefTrailersEntry})
 }
 
@@ -26,14 +26,21 @@ func briefTrailersEntry(c *call) int {
 	if err != nil {
 		return c.die(exitUsage, "_brief-trailers: "+err.Error())
 	}
+	// The trailers are the run's whole answer; a stream that fails to take them cannot be told so, as
+	// bash's awk went on too.
+	_, _ = fmt.Fprint(c.stdout, briefTrailersText(c, path))
+	return 0
+}
+
+// briefTrailersText is brief.BriefTrailers for commit_trailers and the brief at path, one trailer a line.
+// A brief that cannot be read names no trailer, and stderr says so.
+func briefTrailersText(c *call, path string) string {
 	var text []byte
 	if c.store.IsFile(path) {
+		var err error
 		if text, err = c.store.ReadFile(path); err != nil {
 			_, _ = fmt.Fprintln(c.stderr, "swarm: could not read "+path+": "+err.Error())
 		}
 	}
-	// The trailers are the run's whole answer; a stream that fails to take them cannot be told so, as
-	// bash's awk went on too.
-	_, _ = fmt.Fprint(c.stdout, brief.BriefTrailers(c.frame.setting(briefTrailersKey), string(text)))
-	return 0
+	return brief.BriefTrailers(c.frame.setting(briefTrailersKey), string(text))
 }

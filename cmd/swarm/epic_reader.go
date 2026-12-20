@@ -9,9 +9,9 @@ import (
 // This file builds the epic guard's two readers over the real git and gh, for the binary's forms of
 // bash's epic_unticketed and stage_gate (reader_epicguard.go).
 
-// epicReaderBoard is bash's board_read for board-pr open, over its worktree wt, the base branch and
-// board_changes' lines, which board_pr holds in its locals wt, base and changes. git runs in wt, and
-// the call's store reads wt's files.
+// epicReaderBoard is board-pr open's reader, over its worktree wt, the base branch and the changes
+// since it (internal/boardpr's Changes). git runs in wt, and the call's store reads wt's files. open
+// builds its own in the binary (internal/boardpr's Checks), so no bash hands these over any more.
 func epicReaderBoard(c *call, wt, base, changes string) epicguard.BoardPRReader {
 	return epicguard.BoardPRReader{Repo: git.Repo{}, Store: c.store, Worktree: wt, BaseBranch: base, Changes: changes}
 }

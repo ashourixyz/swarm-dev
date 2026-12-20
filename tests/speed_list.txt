@@ -6,6 +6,7 @@
 archive_session
 base_pick
 bg_running_monitor
+board_pr_cycle
 close_conductor
 close_idle_review
 close_review

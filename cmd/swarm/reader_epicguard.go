@@ -24,7 +24,7 @@ const (
 )
 
 // The readers the first two forms read a PR through, by the word that names each, and how many
-// arguments follow the word: board-pr open's (board_read: its worktree, base branch and changes) and
+// arguments follow the word: board-pr open's (its worktree, base branch and changes) and
 // merge's (merge_read: the PR's repo, number, base branch, pinned head and only, the two waits and
 // the file that keeps its file list).
 const (
@@ -122,8 +122,8 @@ func readerEpicguardDraftForm(c *call) int {
 	return readerEpicguardPrint(c, readerEpicguardDraft, 0, why)
 }
 
-// readerEpicguardReader reads the reader a form's arguments start with: board and its three, as
-// board-pr open holds them in its locals wt, base and changes, or merge and its eight, as merge_pr
+// readerEpicguardReader reads the reader a form's arguments start with: board and its three, a
+// board PR's worktree, its base branch and the changes since it, or merge and its eight, as merge_pr
 // holds them (repo, n, base, head and only), then its two waits in seconds (BASE_MOVED_WAIT's and
 // MERGE_READ_WAIT's, or the values tests set in their place) and the file that keeps the PR's file
 // list between runs (merge_pr's flist; "" keeps none). It gives the reader and the arguments after it,

@@ -80,7 +80,7 @@ func NeedsPlan(story []byte) bool {
 func Epic(story []byte) string { return value(story, "epic") }
 
 // InScope reports whether epic, a story's epic: value, is the epic of the scope-<scope> plan PR: its
-// name made clean as board_pr_names and story_taken (bin/lib) make an epic's file name clean (each
+// name made clean as Names makes an epic's file name clean (each
 // ASCII capital lower-cased, each run of other characters than a-z and 0-9 turned into one -, and -
 // trimmed from both ends) is scope. An empty epic, or one that cleans to nothing, is in no scope.
 func InScope(epic, scope string) bool {
