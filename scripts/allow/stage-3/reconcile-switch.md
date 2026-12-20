@@ -233,7 +233,7 @@ A failed read of who closed a PR names reconcile, as the `_combined-into` entry 
 ## merge_red_main calls:fg
 
 ```diff
- gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
+ gh repo view <root>/origin.git --json nameWithOwner
 +gh pr view https://github.com/o/r/pull/7 --json state
 ```
 
