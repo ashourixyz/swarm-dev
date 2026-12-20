@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_close.sh — tests/diff_run.sh's fixtures for `swarm.sh close <name> [cause] [--drop]
-# [--all]` (bin/swarm.sh's close arm, bin/lib/lifecycle.sh's close_agent): a builder kept, counted,
+# [--all]` (cmd/swarm/close.go, internal/closeagent): a builder kept, counted,
 # dropped, paused, held or refused, a review agent, a conductor kept, closed, refused or read between
 # turns, and the refusals of a cut and a pane herdr cannot close. A base and a head that port close
 # must print the same lines, exit the same way, write the same files (events.tsv, the tab records,
@@ -213,10 +213,11 @@ fx_close_conductor_between() {
     '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background with ID: b1"}]},"toolUseResult":{"stdout":"","backgroundTaskId":"b1"}}' \
     '{"type":"assistant","message":{"model":"claude-opus-5-5","stop_reason":"end_turn","content":[{"type":"text","text":"Waiting on the builders."}]}}' \
     > "${ROOT}/claude-config/projects/proj/${sid}.jsonl"
-  # Fixed, as gzip keeps it in the archived copy close makes (ARCHIVE_MTIME, tests/diff_fixtures_archive.sh).
+  # Fixed, as gzip keeps it in the archived copy close makes, which archive_plain then compares by its
+  # content (tests/diff_fixtures_archive.sh).
   touch -t "${ARCHIVE_MTIME}" "${ROOT}/claude-config/projects/proj/${sid}.jsonl"
   FX_ENV+=("CLAUDE_PROJECTS_DIR=${ROOT}/claude-config/projects")
-  cl_close conduct-ep
+  cl_close conduct-ep; archive_plain
   FX_CALLS+=("herdr pane close w:20")
 }
 

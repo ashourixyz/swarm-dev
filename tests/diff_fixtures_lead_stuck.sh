@@ -159,7 +159,8 @@ fx_lead_stuck_working() {
   ls_project
   ls_not_stuck busy
 }
-# The builder waits on a background task it launched now (bg_running): the conflict: line.
+# The builder waits on a background task it launched now (bg_running): the conflict: line. That entry's second is
+# in the builder's key in .swarm/lead/stuck (idle:<epoch>), which diff_run.sh masks.
 fx_lead_stuck_bg() {
   ls_project
   ls_not_stuck

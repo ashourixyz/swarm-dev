@@ -7,6 +7,8 @@
 # Stage 1 names python3. A port epic adds a fixture's line once its command starts none of the
 # programs the port removes, and adds awk, sed, perl or curl to a line once the port drops it. A
 # fixture appears on one line only.
+# Put a new row right after the one whose name shares the longest start with yours, never at the end:
+# the order means nothing, and two PRs that both add at the end conflict.
 # Blank lines and lines that start with # are skipped.
 # A fixture may set FX_EXPECT, a line its command's stdout must hold, and then it is red unless its
 # command exits 0 and prints that line: tests/nopy_test.sh's header says how.
@@ -27,11 +29,11 @@ trusted_not_object python3
 trusted_nan python3
 trusted_nested python3
 trusted_deep python3
-archive_session python3
-archive_only_archived python3
-archive_odd_projects python3
-archive_no_session python3
-archive_body python3 awk sed perl curl
+archive_session python3 sed perl gzip
+archive_only_archived python3 sed perl gzip
+archive_odd_projects python3 sed perl gzip
+archive_no_session python3 sed perl gzip
+archive_body python3 awk sed perl curl gzip
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
@@ -42,6 +44,8 @@ reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl
 reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
+close_body_review python3 awk sed perl
+close_body_conductor python3 awk sed perl
 storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
 reader_plugin_own_body python3 awk sed perl curl tr
@@ -54,6 +58,7 @@ release_upgrade_body python3 awk sed perl curl tr
 grants_body python3 awk sed perl
 costs_diff_body python3 awk sed perl
 findings_body python3 awk sed perl
+fix_main_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
 session_id_body python3
@@ -95,6 +100,7 @@ next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
+pr_words_body python3 awk sed perl
 story_pr_rows_body python3 awk sed perl curl
 main_red_lines_body python3 awk sed perl curl
 main_notes_body python3 awk sed perl
@@ -230,6 +236,7 @@ brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
 conductor_note_body python3 awk sed perl
+story_note_body python3 awk sed perl
 brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat

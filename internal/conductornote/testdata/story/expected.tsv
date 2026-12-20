@@ -1,0 +1,49 @@
+s	ready	0		e|s2 s3|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2 s3. Start them now, within your builder limits, rather than on your next pass.\n
+s	none	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	open-dep	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	done-dep	0		e|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	hand-step	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	not-its-dep	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	not-blocked	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	other-epic	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	stacked-on	0		e|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	lead-kind	0		e|c d|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: c d. Start them now, within your builder limits, rather than on your next pass.\n
+s	started	0		e|s3|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s3. Start them now, within your builder limits, rather than on your next pass.\n
+s	backlog	0		-|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories with no epic are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	backlog-none	0		-||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story with no epic ready to start.\n
+s	epic-not-active	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	epic-gone	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	held	0		e|s2 h (held)|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass. These held child reviews waited on it: h. Unblock readies each as held: merge its base in and review it again, and never run swarm.sh story for it.\n
+s	held-alone	0		e|h (held) i (held)|1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start. These held child reviews waited on it: h i. Unblock readies each as held: merge its base in and review it again, and never run swarm.sh story for it.\n
+s	held-no-worktree	0		e|h|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: h. Start them now, within your builder limits, rather than on your next pass.\n
+s	held-no-repo	0		e|h|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: h. Start them now, within your builder limits, rather than on your next pass.\n
+s	held-epic-not-active	0		e|h (held)|1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start. These held child reviews waited on it: h. Unblock readies each as held: merge its base in and review it again, and never run swarm.sh story for it.\n
+s	worktree-not-held	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	epic-waits	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	epic-waits-done	0		e|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	epic-waits-on-parent	0		e|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	epic-deps-unread	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	deps-unread	0		e||||The PR https://github.com/o/r/pull/7 of story s just merged, but the depends_on of the blocked stories of epic e could not be read, so the stories it made ready are not listed here.\n
+s	deps-unread-backlog	0		-||||The PR https://github.com/o/r/pull/7 of story s just merged, but the depends_on of the blocked stories with no epic could not be read, so the stories it made ready are not listed here.\n
+s	deps-unread-none-blocked	0		e||1||The PR https://github.com/o/r/pull/7 of story s just merged; it made no story of epic e ready to start.\n
+s	why	0		e||||The PR https://github.com/o/r/pull/7 of story s just merged, but CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.\n
+s	why-ends-in-dot	0		e||||The PR https://github.com/o/r/pull/7 of story s just merged, but CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.\n
+s	in-review	0		e||||The PR https://github.com/o/r/pull/7 of story s just merged, but reconcile has not finished s yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it.\n
+s	in-review-with-why	0		e||||The PR https://github.com/o/r/pull/7 of story s just merged, but CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.\n
+s	done-on-board	0		e|s2|1||The PR https://github.com/o/r/pull/7 of story s just merged, and these stories of epic e are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\n
+s	story-unreadable	1		
+s	no-temp-folder	1		
+s	fix-main	0		-|s2|1||The PR https://github.com/o/r/pull/7 of story fix-main-1234567 just merged, and these stories with no epic are ready now: s2. Start them now, within your builder limits, rather than on your next pass.\ne||1|that fix-main-1234567 merged|The PR https://github.com/o/r/pull/7 of story fix-main-1234567, the fix-main story you started, just merged.\n
+s	fix-main-why	0		-||||The PR https://github.com/o/r/pull/7 of story fix-main-1234567 just merged, but CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.\ne|||that fix-main-1234567 merged|The PR https://github.com/o/r/pull/7 of story fix-main-1234567, the fix-main story you started, just merged, but CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.\n
+s	fix-main-in-review	0		-||||The PR https://github.com/o/r/pull/7 of story fix-main-1234567 just merged, but reconcile has not finished fix-main-1234567 yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it.\ne|||that fix-main-1234567 merged|The PR https://github.com/o/r/pull/7 of story fix-main-1234567, the fix-main story you started, just merged, but reconcile has not finished fix-main-1234567 yet (it is still in review), so which stories it made ready is not known until swarm.sh reconcile finishes it.\n
+s	fix-main-deps-unread	0		-||||The PR https://github.com/o/r/pull/7 of story fix-main-1234567 just merged, but the depends_on of the blocked stories with no epic could not be read, so the stories it made ready are not listed here.\ne|||that fix-main-1234567 merged|The PR https://github.com/o/r/pull/7 of story fix-main-1234567, the fix-main story you started, just merged.\n
+s	fix-main-no-owner	0		-||1||The PR https://github.com/o/r/pull/7 of story fix-main-1234567 just merged; it made no story with no epic ready to start.\n
+r	one-pr	0		e||1|that s is in review|Story s is in review: its PR https://github.com/o/r/pull/7 now waits to be merged.\n
+r	two-prs	0		e||1|that s is in review|Story s is in review: its PRs https://github.com/o/r/pull/7 https://github.com/o/r2/pull/9 now wait to be merged.\n
+r	no-epic	0		-||1|that s is in review|Story s is in review: its PR https://github.com/o/r/pull/7 now waits to be merged.\n
+r	conductor-ran-it	0		
+r	review-agent-ran-it	0		e||1|that s is in review|Story s is in review: its PR https://github.com/o/r/pull/7 now waits to be merged.\n
+r	backlog-conductor-ran-it	0		
+r	fix-main	0		e||1|that fix-main-1234567 is in review|Story fix-main-1234567 is in review: its PR https://github.com/o/r/pull/7 now waits to be merged.\n
+r	fix-main-owner-ran-it	0		e||1|that fix-main-1234567 is in review|Story fix-main-1234567 is in review: its PR https://github.com/o/r/pull/7 now waits to be merged.\n
+r	no-temp-folder	0	warning: could not write a note, so no conductor was told that s is in review\n	

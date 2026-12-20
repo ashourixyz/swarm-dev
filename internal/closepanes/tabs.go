@@ -1,6 +1,6 @@
-// This file holds close's lists and its tab closers (bin/lib/lifecycle.sh): close_lists, the two
+// This file holds close's lists and its tab closers: close_lists, the two
 // reads conductor_busy makes over them, close_tabs, close_tab, live_agents, close_heads and
-// close_stories. Nothing runs it yet: the wiring fills TabsDeps.
+// close_stories. cmd/swarm/close_panes.go fills TabsDeps.
 
 package closepanes
 

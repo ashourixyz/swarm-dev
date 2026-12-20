@@ -1,0 +1,52 @@
+d	story	board	-	gone stories/g 'status: ready'; state stories/g 'status: blocked'; mkdir "${project}/.swarm/board-state/stories/g.lock"
+d	epic	board	-	gone epics/e 'status: active'; state epics/e 'status: active'
+d	board-at-root	.	-	gone stories/g 'status: ready'; state stories/g 'status: ready'
+d	missing-from-checkout	board	-	put stories/g 'status: ready'; lost stories/g; state stories/g 'status: ready'; block g
+d	never-committed	board	-	state stories/g 'status: ready'; state epics/e 'status: active'; block h
+d	on-the-board	board	-	put stories/g 'status: ready'; state stories/g 'status: ready'; block g
+d	back-uncommitted	board	-	gone stories/g 'status: ready'; new stories/g 'status: ready'; state stories/g 'status: ready'
+d	odd-name	board	-	gone stories/G.x 'status: ready'; state stories/G.x 'status: ready'
+d	folder	board	-	gone stories/g 'status: ready'; mkdir -p "${project}/.swarm/board-state/stories/g"
+d	block-with-state	board	-	gone stories/g 'status: ready'; state stories/g 'status: blocked'; block g
+d	block-alone	board	-	gone stories/g 'status: ready'; block g
+d	block-kept-with-state	board	-	gone stories/g 'status: ready'; state stories/g 'status: review' "prs: $P/9"; block g
+d	merged	board	-	gone stories/g 'status: ready'; state stories/g 'status: review' "prs: $P/7 $P/17"; block g
+d	merged-block-alone	board	-	gone stories/g 'status: review' "prs: $P/7"; block g
+d	not-in-review	board	-	gone stories/g 'status: ready'; state stories/g 'status: ready' "prs: $P/7"
+d	no-prs	board	-	gone stories/g 'status: ready'; state stories/g 'status: review'
+d	one-open	board	-	gone stories/g 'status: ready'; state stories/g 'status: review' "prs: $P/8 $P/7"
+d	unread-after-open	board	-	gone stories/g 'status: ready'; state stories/g 'status: review' "prs: $P/8 $P/9"
+d	epic-in-review	board	-	gone epics/e 'status: active'; state epics/e 'status: review' "prs: $P/7"
+d	pane-kept	board	-	gone stories/kept 'status: ready'; state stories/kept 'status: review' "prs: $P/7"; block kept
+d	build-dies	board	-	gone stories/dies 'status: ready'; gone stories/z 'status: ready'; gone stories/a 'status: ready'; for s in a dies z; do state stories/$s 'status: review' "prs: $P/7"; done
+d	unreadable	board	-	gone stories/g 'status: ready'; gone stories/z 'status: ready'; state stories/g 'status: review' "prs: $P/7"; state stories/z 'status: ready'; shut stories/g
+d	unreadable-epic	board	-	gone epics/e 'status: active'; state epics/e 'status: active'; shut epics/e
+d	unread-goes-on	board	-	gone stories/g 'status: ready'; gone stories/h 'status: ready'; gone epics/e 'status: active'; state stories/g 'status: review' "prs: $P/9"; state stories/h 'status: ready'; state epics/e 'status: active'
+m	merged	board	stories/g	gone stories/g 'status: review' "prs: $P/7"
+m	unread	board	stories/g	gone stories/g 'status: review' "prs: $P/7 $P/9 $P/8"
+m	not-in-review	board	stories/g	gone stories/g 'status: ready' "prs: $P/7"
+m	unreadable	board	stories/g	gone stories/g 'status: ready'; state stories/g 'status: review'; shut stories/g
+f	on-the-board	board	stories/g body	put stories/g 'status: ready'
+f	on-the-board-state	board	stories/g status	put stories/g 'status: ready'; state stories/g 'status: blocked' 'status@base: ready'
+f	state	board	stories/g status	gone stories/g 'status: ready'; state stories/g 'status:   review' 'status: blocked'
+f	epic-state	board	epics/e status	gone epics/e 'status: active'; state epics/e 'status: review'
+f	state-cleared	board	stories/g prs	gone stories/g "prs: $P/7"; state stories/g 'prs:'
+f	state-base-holds	board	stories/g status	gone stories/g 'status:  ready'; state stories/g 'status: review' 'status@base: ready'
+f	state-base-stale	board	stories/g status	put stories/g 'status: ready'; put stories/g 'status: blocked'; cut stories/g; state stories/g 'status: review' 'status@base: ready'
+f	state-base-of-none	board	stories/g prs	gone stories/g 'status: ready'; state stories/g "prs: $P/7" 'prs@base:'
+f	state-no-line	board	stories/g status	gone stories/g 'status: ready'; state stories/g 'attempts: 1'
+f	not-a-state-key	board	stories/g repo	gone stories/g 'repo: api'; state stories/g 'repo: web'
+f	not-story-or-epic	board	hld/g status	gone hld/g 'status: agreed'; state hld/g 'status: draft'
+f	from-head	board	stories/g status	put stories/g 'status: ready'; put stories/g 'status: blocked'; lost stories/g
+f	from-parent	board	stories/g status	put stories/g 'status: ready'; put stories/g 'status: blocked'; cut stories/g; put stories/h 'status: ready'
+f	from-parent-root	.	stories/g status	gone stories/g 'status: ready'
+f	front-matter-only	board	stories/g body	gone stories/g 'status: ready'
+f	never-committed	board	stories/g status	true
+f	never-committed-state	board	stories/g status	state stories/g 'status: ready'
+f	outside-state	..	stories/g status	state stories/g 'status: ready'
+f	unreadable	board	stories/g status	gone stories/g 'status: ready'; state stories/g 'status: review'; shut stories/g
+f	unreadable-other-key	board	stories/g repo	gone stories/g 'repo: api'; state stories/g 'status: review'; shut stories/g
+c	from-head	board	stories/g	put stories/g 'status: ready'; put stories/g 'status: blocked'; lost stories/g
+c	from-parent	board	stories/g	put stories/g 'status: ready'; put stories/g 'status: blocked'; cut stories/g
+c	never-committed	board	stories/g	true
+c	outside	..	stories/g	new stories/h "status: ready"

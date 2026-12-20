@@ -650,24 +650,6 @@ is "cb1 moved into ce keeps ce; ce-2, its record gone with cb1's line, is still 
 echo "sxa w:p80" > "${ROOT}/agents"; echo "w:p80 w:t3" > "${ROOT}/panes"; : > "${CLOSED}"; : > "${ROOT}/panes-closed"
 cs sxa >/dev/null; rm -f "${P}/.swarm/state/aaa-big"
 is "close sxa, its pane first of 20001 recorded panes: herdr's pane for it is found, and closes" "w:p80" "$(cat "${ROOT}/panes-closed")"
-# Every name the close functions assign by read or for is local, so none leaks into a caller's own
-# (close_agent's why, through shut_agent and close_tabs).
-leaks="$(python3 -I - "$(dirname "${SWARM}")/lib/lifecycle.sh" <<'PY'
-import re, sys
-src = open(sys.argv[1]).read()
-for fn in ("close_panes", "own_pane", "close_pane", "record_kept", "close_heads", "close_stories", "live_agents", "close_tabs", "close_tab", "tab_ids"):
-    body = re.search(r"^%s\(\) \{\n(.*?)^\}" % fn, src, re.S | re.M).group(1)
-    body = re.sub(r"^\s*#.*$", "", body, flags=re.M)
-    declared = {w.split("=")[0] for m in re.findall(r"\blocal ([^;\n]*)", body) for w in m.split()}
-    assigned = set(re.findall(r"(?:^|[;&|]|\bdo|\bthen)\s*for ([a-z_][a-z0-9_]*) in\b", body, re.M))
-    for m in re.findall(r"\bread ([^<;\n]*)", body):
-        words = m.split()
-        assigned |= {w for i, w in enumerate(words) if not w.startswith("-") and not (i and words[i - 1] == "-u") and w != "_"}
-    for v in sorted(assigned - declared):
-        print(f"{fn}: {v}")
-PY
-)"
-is "the close functions declare every name they read or loop over as local" "" "${leaks}"
 # Epics ce and ce-foo: with ce's conductor pane gone, ce-foo's live conductor is never taken for it.
 echo '[]' > "${ROOT}/prs.json"; conductor_fixture idle idle; echo "w:p70 conductor" > "${P}/.swarm/state/ce-foo"
 awk '$1 != "conduct-ce"' "${ROOT}/agents" > "${ROOT}/agents.tmp" && mv "${ROOT}/agents.tmp" "${ROOT}/agents"; echo "conduct-ce-foo w:p70 working" >> "${ROOT}/agents"
@@ -759,6 +741,18 @@ is "reconcile with rm1's and rm2's panes failing to close finishes both (their f
 is "and keeps rm1's and rm2's builds, since their builders may still be working there, saying so" "worktree branch origin|worktree branch origin|1|1" \
   "$(left rm1)|$(left rm2)|$(grep -c "^build kept: rm1's builder pane is still open" <<< "${out}")|$(grep -c "^build kept: rm2's builder pane is still open" <<< "${out}")"
 rm -f "${P}/.swarm/state/rmt"
+# merged_build reads how _close-agent left the builder's pane by its exit alone. mk's pane is kept (the
+# last of its tab, herdr's tab list failing: exit 3) and the long slug's refused (nothing records it, and
+# herdr lists its cut on another agent's pane: exit 4). Either way reconcile leaves the worktree and branch.
+MR=merged-story-of-a-slug-past-thirty-two-characters; MRC="${MR:0:32}"
+printf '%s\n' "${U}/23 MERGED" "${U}/24 MERGED" > "${ROOT}/pr-states"
+item mk "status: review" "kind: code" "prs: ${U}/23"; item "${MR}" "status: review" "kind: code" "prs: ${U}/24"; started mk; started "${MR}"
+echo "w:p53 mk" > "${P}/.swarm/state/mk"; echo "w:p54 helper" > "${P}/.swarm/state/mkh"; printf '%s\n' "mk w:p53" "${MRC} w:p54" > "${ROOT}/agents"
+: > "${CLOSED}"; : > "${ROOT}/panes-closed"; touch "${ROOT}/tablistfail"; rc=0; out="$(sw reconcile)" || rc=$?; rm "${ROOT}/tablistfail"
+is "reconcile of merged mk, whose builder's pane the close keeps, and of one whose close is refused: both worktrees and branches stay, nothing closes, exit 0" \
+  "0|worktree branch origin|worktree branch origin||1|1" \
+  "${rc}|$(left mk)|$(left "${MR}")|$(cat "${CLOSED}" "${ROOT}/panes-closed")|$(grep -c "^build kept: mk's builder pane is still open" <<< "${out}")|$(grep -c "^build kept: ${MR}'s builder pane is still open" <<< "${out}")"
+rm -f "${P}/.swarm/state/mk" "${P}/.swarm/state/mkh"; : > "${ROOT}/pr-states"
 # A failed build's close whose pane herdr could not close counts and clears nothing: its builder may
 # still be working in the worktree.
 echo '[]' > "${ROOT}/prs.json"; item pf "status: ready" "kind: code"; started pf w:p88; mkdir -p "${P}/.swarm/zdotdir/pf"
@@ -867,6 +861,42 @@ built "${LC}" review; echo "w:p77 review-${LS}" >> "${P}/.swarm/state/x"; echo "
 cs "review-${LS}" >/dev/null || true
 is "close review-<a slug past the cut> logs its whole slug" "ok ~~ pane=w:p77 slug=${LS} role=review" "$(pane_closed_lines "review-${LS}")"
 rm -f "${P}/.swarm/state/x" "${P}/.swarm/state/other"
+# A review start that fails leaves the pane it opened to close. close_pane returns 1 for one no tab record
+# holds, and the start then closes it through herdr itself, with its pane-closed line. ${ROOT}/rv-bin's
+# herdr fails the start as it opens the pane, listing review-rn in w:p131 and recording it, then drops
+# that record at its second agent list after, between the start's read of the pane and its close. With
+# ${ROOT}/rv-keep it keeps the record and fails its first pane close: close_pane then returns 0 with the pane
+# kept, so the start says so and never closes it again behind its record.
+item rn "status: ready" "kind: code"; printf '\n**Done when:**\n- it is.\n' >> "${P}/docs/stories/rn.md"; started rn; rm "${ROOT}/proj-wt/rn/untracked"
+git -C "${ROOT}/origin.git" symbolic-ref HEAD refs/heads/main   # origin's default branch, which the start reads
+mkdir -p "${ROOT}/rv-bin"; rnhead="$(git -C "${ROOT}/proj-wt/rn" rev-parse HEAD)"
+printf '{"projects":{"%s":{"hasTrustDialogAccepted":true},"%s":{"hasTrustDialogAccepted":true}}}\n' "${P}" "${ROOT}/proj-wt/rn" > "${CLAUDE_CONFIG_DIR}/.claude.json"
+# shellcheck disable=SC2016 # the stub expands them when it runs
+printf '#!/bin/sh\n[ "$1 $2" != "pr view" ] || { echo %s; exit 0; }\nexec "%s" "$@"\n' "${rnhead}" "${ROOT}/bin/gh" > "${ROOT}/rv-bin/gh"
+printf '#!/bin/sh\nH="%s"; R="%s"\n' "${ROOT}" "${P}/.swarm/state/rn" > "${ROOT}/rv-bin/herdr"
+cat >> "${ROOT}/rv-bin/herdr" <<'STUB'
+case "$1 $2" in
+  "--version ") echo "herdr 0.9.5"; exit 0 ;;
+  "tab create") echo "review-rn w:p131" > "$H/agents"; echo "w:p131 review-rn" > "$R"; echo 0 > "$H/rv-lists"; echo "herdr: no tab" >&2; exit 1 ;;
+  "agent list") if [ -e "$H/rv-lists" ]; then
+                  n=$(($(cat "$H/rv-lists") + 1)); echo "$n" > "$H/rv-lists"
+                  [ "$n" -lt 2 ] || [ -e "$H/rv-keep" ] || rm -f "$R"
+                fi ;;
+  "pane close") echo "$3" >> "$H/rv-closes"; if [ -e "$H/rv-keep" ] && [ "$(wc -l < "$H/rv-closes")" -eq 1 ]; then exit 1; fi ;;
+esac
+exec "$H/bin/herdr" "$@"
+STUB
+chmod +x "${ROOT}/rv-bin/gh" "${ROOT}/rv-bin/herdr"; : > "${ROOT}/agents"; : > "${ROOT}/panes"; : > "${ROOT}/panes-closed"
+rv() { rc=0; out="$(cd "${P}" && HERDR_ENV=1 HERDR_PANE_ID=w:me HERDR_WORKSPACE_ID=w PATH="${ROOT}/rv-bin:${ROOT}/bin:${PATH}" bash "${SWARM}" review-agent rn https://github.com/o/proj/pull/41 2>&1)" || rc=$?; }
+rv
+is "a review start that fails with its pane in no tab record closes that pane through herdr, and logs its pane-closed line" \
+  "1|1|w:p131|ok ~~ pane=w:p131 slug=rn" \
+  "${rc}|$(grep -c "review-rn did not start (its pane w:p131 is closed)" <<< "${out}")|$(cat "${ROOT}/panes-closed")|$(pane_closed_lines review-rn)"
+: > "${ROOT}/agents"; : > "${ROOT}/panes-closed"; rm -f "${ROOT}/rv-lists" "${ROOT}/rv-closes"; touch "${ROOT}/rv-keep"; rv
+is "a review start whose pane herdr could not close asks once, leaves its record, and says to close it by hand" \
+  "1|1|w:p131||w:p131 review-rn" \
+  "${rc}|$(grep -c "review-rn did not start (its pane w:p131 could not be closed: close it by hand)" <<< "${out}")|$(cat "${ROOT}/rv-closes")|$(cat "${ROOT}/panes-closed")|$(cat "${P}/.swarm/state/rn" 2>/dev/null)"
+rm -f "${P}/.swarm/state/rn"
 # reconcile from that agent's own pane, once its story merged, retires it (<its first 27>-done, in herdr
 # and its tab record); tidy --yes then closes the pane, and its line carries the whole slug that
 # retire_agent kept in .swarm/retired.tsv.

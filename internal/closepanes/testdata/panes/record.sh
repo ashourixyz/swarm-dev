@@ -1,6 +1,7 @@
 # shellcheck shell=bash disable=SC2034 # the globals the eval'd bash reads
 # record.sh — rewrites each case's want file from bin/lib/lifecycle.sh and bin/swarm.sh, the bash the
-# Go in panes.go replaces. Run it from anywhere, with no argument:
+# Go in panes.go replaced. Run it from anywhere, with no argument, in a checkout whose lifecycle.sh still
+# has close_panes' bash body, from before swarm.sh close ran in the binary (such as e1bdad44):
 # `bash internal/closepanes/testdata/panes/record.sh`.
 #
 # Each folder here is a case. It copies the folder's state/, briefs/ and zdotdir/ to a project's

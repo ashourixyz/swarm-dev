@@ -8,7 +8,8 @@
 # for one byte of stdout, a stdout line moved to stderr, a changed exit code, an extra file, one byte of
 # a file both write, a written file deleted, a built file deleted, a run-times.tsv row's command
 # column, that row missing, an extra gh call and an extra herdr call. (3) A time stamp is masked, but a
-# one-byte change on its line is red. (4) An unanswered gh call fails with the shim's own line while a
+# one-byte change on its line is red; so is .swarm/lead/stuck's idle:<epoch>, a changed word beside it or another
+# fixed, earlier epoch being red. (4) An unanswered gh call fails with the shim's own line while a
 # real gh sits on PATH, the caller's or a fixture's own, and a stub's answer reaches the command.
 # (5) A gh call a backgrounded child makes after the command exits is compared, in its step, and a process alive
 # past --bound is red by its argv, and with FX_STEPS=one two processes' calls are one stream.
@@ -246,6 +247,15 @@ expect "a symbolic link's target" probe_write "probe_write files;"
 printf 'mkdir .swarm; printf "2026-01-01T00:00:00Z\\tnext\\t1.234\\t0.5\\n" > .swarm/run-times.tsv\n' > "${A}/write.sh"
 printf 'mkdir .swarm; printf "2026-01-01T00:00:00Z\\tnext\\t1.234\\t0.5" > .swarm/run-times.tsv\n' > "${B}/write.sh"
 expect "a run-times.tsv row's missing newline" probe_write "probe_write files;"
+# The stuck record, its key's epoch a second apart between the trees: the same, but a changed word beside it is
+# red, and so are two different epochs from before the run. stuck <tree> <epoch, as sh> <kind> writes the record.
+stuck() { printf 'mkdir -p .swarm/lead; printf "x\\tw:b\\tidle:%%s\\t%s\\t1\\n" "%s" > .swarm/lead/stuck\n' "$3" "$2" > "$1/write.sh"; }
+stuck "${A}" '$(date +%s)' -; stuck "${B}" '$(($(date +%s) + 1))' -
+if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "the stuck record's idle:<epoch> is masked"; else bad "the stuck record's idle:<epoch> is masked" "$(cat "${ROOT}/why")"; fi
+stuck "${B}" '$(($(date +%s) + 1))' prompt
+expect "a changed word beside the stuck record's masked epoch" probe_write "probe_write files;"
+stuck "${A}" 1790000000 -; stuck "${B}" 1790000001 -
+expect "the stuck record's epoch from before the run" probe_write "probe_write files;"
 # Two temp files whose names a mask makes the same, their suffixes in the other order on b's side.
 printf 'printf x > tmp/tmp.AAAAAA; printf y > tmp/tmp.ZZZZZZ\n' > "${A}/write.sh"; printf 'printf y > tmp/tmp.AAAAAA; printf x > tmp/tmp.ZZZZZZ\n' > "${B}/write.sh"
 if run 0 "${A}" "${B}" probe_write > "${ROOT}/why"; then ok "masked names set no order"; else bad "masked names set no order" "$(cat "${ROOT}/why")"; fi

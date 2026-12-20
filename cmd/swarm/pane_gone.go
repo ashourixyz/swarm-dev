@@ -24,11 +24,11 @@ type paneGoneCloser interface {
 }
 
 func init() {
-	// bash's close_pane (bin/lib/lifecycle.sh) runs it in place of its own herdr pane close.
+	// Run alone by its fixtures: a close closes its panes through closepanes' ClosePane, by the same rule.
 	register("_pane-gone", entry{run: func(c *call) int { return paneGoneCmd(c, herdr.Runner{}) }})
 }
 
-// paneGoneCmd is the _pane-gone entry, which close_pane runs as `binary_run _pane-gone <pane>`. It
+// paneGoneCmd is the _pane-gone entry, `_pane-gone <pane>`. It
 // closes <pane> through herdr within paneGoneBound and prints closepanes.PaneGone's answer on one line:
 // closed, gone (herdr has no such pane) or open. It exits 0 for closed or gone, and paneGoneOpen for
 // open, or when stdout fails. herdr's own reply is not printed. With any other number of arguments it

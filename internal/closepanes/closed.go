@@ -45,7 +45,7 @@ type ClosedDeps struct {
 	Retired    string
 }
 
-// PaneClosed is pane_closed <pane> <name> [recorded] [slug] (bin/lib/lifecycle.sh). The fields are
+// PaneClosed is pane_closed <pane> <name> [recorded] [slug], which bash runs as _pane-closed. The fields are
 // pane=<pane> and agentnames' Fields, read from Recorded, which is whole: a retired one (<name>-done<N>)
 // reads the name it held before, on RETIRED_LOG's exact pane and name, and is whole only when found
 // there. With no record, or a recorded conductor, they are read from Name, as Fields reads it.

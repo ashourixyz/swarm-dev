@@ -1,7 +1,7 @@
-// Package unpushed is unpushed_work (bin/lib/lifecycle.sh), the check that keeps a close from
+// Package unpushed is unpushed_work, once bash's: the check that keeps a close from
 // clearing a build whose work origin does not have, with its helpers unpushed_count and missing_heads.
-// Its caller resolves the story's repo and worktree, so it reads no front matter. Nothing here runs
-// yet: close-clear-wire wires Unpushed to the adapters and the frame.
+// Its caller resolves the story's repo and worktree, so it reads no front matter.
+// cmd/swarm/close_build.go wires Unpushed to the adapters and the frame.
 package unpushed
 
 import (

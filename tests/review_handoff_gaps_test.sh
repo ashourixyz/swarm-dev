@@ -67,6 +67,7 @@ lib() {
   PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" STATE_DIR="${P}/.swarm/state" HB="${HB}" SRC="${SRC}" WT="${WT}" bash -c '
     CFG_merge=agent; CFG_goal=off; CFG_codex_minutes=10
     DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; PROJECT_BRIEF="${PROJECT_DIR}/.claude/swarm/brief.md"
+    AGENT_NAME_MAX=32   # bin/swarm.sh'"'"'s, which the binary'"'"'s _close-pane needs in its frame
     die() { echo "swarm: $*" >&2; exit 1; }
     event_fields() { :; }   # bin/swarm.sh'"'"'s, which this harness does not source
     agent_name() { printf "%s" "$1"; }
@@ -366,7 +367,7 @@ sed -i.bak -e 's/^status: review/status: ready/' -e '/^prs: /d' "${B}/stories/s1
 # pipefail, out of any condition (its die line, or ok, is the command's own review-agent event), where start_agent fails its first <fails> tries with <err>; with
 # [state], a failed start leaves pane w:p7, which read_state reads as [state] (unlisted: herdr cannot
 # list agents). herdr's pane list lists RETRY_LIVE's panes, and each pane close goes in ${ROOT}/closed. Prints "<starts>|<naps>|<exit>" and then each review-agent outcome in events.tsv, one a line.
-# close_pane closes a pane through the binary's _pane-gone, and tab_pane reads the pane list through its
+# close_pane closes a pane through the binary's _close-pane, and tab_pane reads the pane list through its
 # _tab-pane: each runs herdr from PATH and never sees the herdr function below, so retry-bin/herdr
 # lists RETRY_LIVE's panes and logs a close as the function does.
 mkdir -p "${ROOT}/retry-bin"

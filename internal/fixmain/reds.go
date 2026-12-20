@@ -2,7 +2,8 @@ package fixmain
 
 // reds.go is bin/lib/merge.sh's key_reds, red_mains, main_red, retire_fixes, fix_ancestry,
 // fix_unstarted, fix_movable, fix_open and fix_superseded, rule for rule: which bases events.tsv says
-// are red, and which of their fix-main stories a newer red's fix covers. Nothing runs it yet.
+// are red, and which of their fix-main stories a newer red's fix covers. cmd/swarm/fix_main.go
+// runs it, all but MainRed, which nothing runs yet.
 //
 // An events.tsv that is not there holds no red. One that is there and cannot be read is an error,
 // given beside what bash went on with: no line. An error beside a yes or no is a read that failed, and
@@ -39,6 +40,10 @@ const (
 	redsNamed      = 3                             // the words of a main-green's outcome that names its red
 	redsColumns    = 3                             // the columns of a row that names a command and a target
 )
+
+// ErrNotRetired is what RetireFixes' error wraps when a fix could not be taken off the board, where
+// bash's retire_fixes failed; an error without it is only a read's.
+var ErrNotRetired = errors.New("a fix-main story could not be taken off the board")
 
 // redsSHA is a whole commit sha, the one form a red's ancestry is judged in.
 var redsSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -431,7 +436,7 @@ func (r Reds) redsTips(reds []string) (have, tips []string) {
 // and gives a `retired: <story> (<why>)` line for each. fix_main calls it so only when FixAncestry says
 // yes. With a why (a green main; bash's `- <why>`) it retires every unstarted one, for that why, in any
 // repo. A fix building or in review is left to its builder. A delete that fails stops it, that fix not
-// logged.
+// logged, and the error wraps ErrNotRetired.
 func (r Reds) RetireFixes(key, why string) ([]string, error) {
 	fixes, err := r.redsToRetire(key, why)
 	var lines []string
@@ -446,7 +451,7 @@ func (r Reds) RetireFixes(key, why string) ([]string, error) {
 			said = redsSuperseded + f.By
 		}
 		if _, derr := r.Items.DeleteItem(r.redsStory(f.Short), r.Move); derr != nil {
-			return lines, errors.Join(err, derr)
+			return lines, errors.Join(err, ErrNotRetired, derr)
 		}
 		r.Record(redsFixMain, Prefix+f.Short, redsRetired+said)
 		lines = append(lines, redsRetired+Prefix+f.Short+" ("+said+")")

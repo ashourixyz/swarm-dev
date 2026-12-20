@@ -17,13 +17,17 @@ trap 'stop; fix_stop; [[ -z "${tpid}" ]] || kill "${tpid}" 2>/dev/null; stop_tes
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # shellcheck source=wait_lead_fixture.sh disable=SC1091 # CI lints without -x; shellcheck -x lints it
 . "$(dirname "${BASH_SOURCE[0]}")/wait_lead_fixture.sh"
+# WAKE: how long a run that must end is given, in returned's tenths of a second. A heads pass makes about ten
+# calls, and takes several seconds on a loaded runner. RUN_MS: a run's own timeout, longer than that.
+WAKE=300
+RUN_MS=60000
 # --- review items, by merge mode.
 fresh "merge = human"; checks failure; item r "kind: code" "status: review" "prs: ${URL}"
-start 20000
+start "${RUN_MS}"
 sleep 1
 check "with merge = human, a review story whose head is red does not wake it" nothing_yet
 checks success
-check "once its head is green, it wakes" returned 25
+check "once its head is green, it wakes" returned "${WAKE}"
 check "it prints merge: <slug> <PR URL>" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 check "it logs lead-woken for the review story" test "$(events)" == "lead-woken r"
 
@@ -32,12 +36,12 @@ check "it logs lead-woken for the review story" test "$(events)" == "lead-woken 
 # number and file count, as wait-pr does). If the heads pass drops them, the item wakes it at once.
 fresh "merge = human"; checks failure; mkdir -p "${FX}/wf"; printf 'name: pr\non: pull_request\n' > "${FX}/wf/pr.yml"
 item r "kind: code" "status: review" "prs: ${URL}"
-start 20000
+start "${RUN_MS}"
 checks success; must "it polled" polls 2
 check "with merge = human, a review story whose green head has no run of a pull_request workflow does not wake it" nothing_yet
 check "the heads pass does not count that head green" grep -qxF "red merge: r ${URL}" "${P}/.swarm/lead/heads"
 printf '{"total_count":1,"workflow_runs":[{"id":1,"name":"pr","path":".github/workflows/pr.yml","event":"pull_request","head_sha":"%s","status":"completed","conclusion":"success"}]}\n' "${H}" > "${FX}/runs"
-check "once that workflow's pull_request run on the head is green, it wakes" returned 25
+check "once that workflow's pull_request run on the head is green, it wakes" returned "${WAKE}"
 check "it prints merge: <slug> <PR URL>, once that run is green" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 
 # A workflow read that hangs: the heads pass's ci_gate head runs within SWARM_LEAD_PRS_WAIT, as its read of
@@ -139,47 +143,47 @@ check "the next poll makes no fresh re-read for it" test "$(grep -c '^pr view 8 
 stop
 
 fresh "merge = human"
-start 20000
+start "${RUN_MS}"
 item r "kind: code" "status: review" "prs: ${URL}"; item r2 "kind: code" "status: review" "prs: ${URL}"
-check "two review items turning green at once wake it" returned 25
+check "two review items turning green at once wake it" returned "${WAKE}"
 check "it prints both, so gh never reads the board's lines" test "$(out)" == "merge: r ${URL}"$'\n'"merge: r2 ${URL}"
 stop
 
 fresh "merge = human"
-start 20000
+start "${RUN_MS}"
 item r "kind: code" "status: review" "prs: ${URL}" "costs: money"
-check "with merge = human, a green costs: money review story wakes it too" returned 25
+check "with merge = human, a green costs: money review story wakes it too" returned "${WAKE}"
 check "it prints merge: <slug> <PR URL> for it" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 stop
 
 fresh "merge = agent"
 start 4000
 item r "kind: code" "status: review" "prs: ${URL}"
-check "with merge = agent, a green review story does not wake it, and it times out" returned 60
+check "with merge = agent, a green review story does not wake it, and it times out" returned "${WAKE}"
 check "with merge = agent it times out non-zero with one timeout: line" test "$(out)|$(rc)" == "$(timed_out 1)|1"
 check "with merge = agent nothing is logged" test -z "$(events)"
 
 fresh "merge = agent"
-start 20000
+start "${RUN_MS}"
 item r "kind: code" "status: review" "prs: ${URL}" "costs: money"
-check "with merge = agent, a green costs: money review story wakes it: the user merges it" returned 25
+check "with merge = agent, a green costs: money review story wakes it: the user merges it" returned "${WAKE}"
 check "it prints merge: <slug> <PR URL> for it under merge = agent" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 stop
 
 fresh "merge = agent"; mkdir -p "${P}/docs/epics"
-start 20000
+start "${RUN_MS}"
 item r "kind: code" "status: review" "prs: ${URL}" "costs: money"
 printf -- '---\nstatus: review\nprs: %s\n---\n\n# e\n' "${URL}" > "${P}/docs/epics/e.md"
-check "a held PR that a story and its epic both list wakes it" returned 25
+check "a held PR that a story and its epic both list wakes it" returned "${WAKE}"
 check "it prints the held PR once, under the story" test "$(out)|$(rc)" == "merge: r ${URL}|0"
 stop; rm -rf "${P}/docs/epics"
 
 # The first item listing a held PR is not green (its other PR is red): a later one listing only it still wakes it.
 fresh "merge = agent"; mkdir -p "${P}/docs/epics"; echo "${H2}" > "${FX}/head.8"; checks failure "${H2}"
-start 20000
+start "${RUN_MS}"
 item r "kind: code" "status: review" "prs: ${URL} ${URL%/*}/8" "costs: money"
 printf -- '---\nstatus: review\nprs: %s\n---\n\n# e\n' "${URL}" > "${P}/docs/epics/e.md"
-check "a held PR whose first item is not green still wakes it through a later green one" returned 25
+check "a held PR whose first item is not green still wakes it through a later green one" returned "${WAKE}"
 check "it prints the later item" test "$(out)|$(rc)" == "merge: e ${URL}|0"
 stop; rm -rf "${P}/docs/epics"
 

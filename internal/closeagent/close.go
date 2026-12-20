@@ -12,7 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 )
 
-// closeCauseWords is bin/lib/lifecycle.sh's CLOSE_CAUSE_WORDS, the one list: the causes close takes,
+// closeCauseWords is the one list of the causes close takes,
 // why the builder stopped. met, stalled and bound are attempts; impossible, paused and cleared-on-error
 // are not.
 var closeCauseWords = []string{"met", closeImpossible, closeStalled, "bound", closePaused, closeCleared}
