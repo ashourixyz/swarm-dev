@@ -58,7 +58,7 @@ var leadBasesHost = gh.Host{Group: true}
 
 func init() {
 	// wait --lead's heads pass (lead_wake in bin/lib/lifecycle.sh) runs _open-story-prs and _lead-bases
-	// through their bash wrappers, and _fix-main's main_red_run runs _lead-nwo through lead_nwo's.
+	// through their bash wrappers. No bash runs _lead-nwo: _fix-main (fix_main.go) asks Nwo in process.
 	register("_open-story-prs", entry{needsFrame: true, run: func(c *call) int { return leadBasesOpen(c, leadBasesHost, git.Repo{}) }})
 	register("_lead-bases", entry{needsFrame: true, run: func(c *call) int { return leadBasesBases(c, leadBasesHost, git.Repo{}) }})
 	register("_lead-nwo", entry{needsFrame: true, run: func(c *call) int { return leadBasesNwo(c, leadBasesHost, git.Repo{}) }})

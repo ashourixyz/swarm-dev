@@ -2,7 +2,7 @@ package fixmain
 
 // clear.go is bin/lib/merge.sh's clear_red_main and green_mains and bin/lib/lifecycle.sh's
 // main_red_run, rule for rule: a red main cleared once CI shows it fixed, and wait --lead's _fix-main
-// run, which hands a red base's head to fix_main. Nothing runs it yet.
+// run, which hands a red base's head to fix_main. cmd/swarm/fix_main.go runs it.
 //
 // ci_gate runs in this process, through internal/merge, where bash runs the binary's _ci-gate. The two
 // readers of events.tsv, RedMains and Retire, give an error beside what bash went on with, as reds.go
