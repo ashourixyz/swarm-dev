@@ -1,11 +1,8 @@
 package boardpr
 
 import (
-	"bytes"
 	"io"
 	"strings"
-
-	"github.com/redscaresu/swarm-dev/internal/base"
 )
 
 // startFrom is where a board PR starts from: origin's copy of the base, as base.Pick fetched it.
@@ -45,12 +42,11 @@ func (d Deps) Start(name string) (string, error) {
 	if err := d.startOrigin(name, b); err != nil {
 		return "", err
 	}
-	var out bytes.Buffer
-	branch, err := base.Pick(base.Input{Repo: d.Repo, Dir: d.Project, Branches: d.BaseBranches, Stdout: &out, Stderr: &out})
+	branch, said, err := d.pickBase()
 	if err != nil {
-		return "", Bare{Stderr: out.String() + startDiePrefix + err.Error() + "\n", Code: 1}
+		return "", Bare{Stderr: said, Code: 1}
 	}
-	_, _ = io.WriteString(d.Stderr, out.String())
+	_, _ = io.WriteString(d.Stderr, said)
 	got := d.git(d.LocalBound, d.Project, "worktree", "add", "-q", "-b", b, wt, startFrom+branch)
 	if got.Code != 0 {
 		return "", Refusal{Text: "board-pr: git worktree add failed for " + wt + " from " + startFrom + branch,

@@ -40,8 +40,7 @@ const publishSplitFile = "split-pr"
 // publishDay is date +%F's form.
 const publishDay = "2006-01-02"
 
-// Publish is board_pr open's commit, push and PR (bin/lib/lifecycle.sh, from its remote get-url to its
-// split-pr write), and gives the PR's URL. In bash's order: origin's URL, whose failure is a Bare as
+// Publish is board_pr open's commit, push and PR, from its remote get-url to its split-pr write, and gives the PR's URL. In bash's order: origin's URL, whose failure is a Bare as
 // under set -e; the PRs on the branch, from gh pr list; with none open, the refusal of a PR this
 // branch already had (publishGone); add -A, whose failure is a Bare; a commit when the index holds
 // changes; the push; with no PR open, gh pr create, whose last stdout line is the URL; and, for a

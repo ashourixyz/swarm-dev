@@ -855,7 +855,7 @@ stories_prs() { binary_run _reader stories-prs; }
 hld_grants() { local g; g="$(binary_run _reader hld-grants "$1")" || return; [[ -z "${g}" ]] || printf '%s\n' "${g// /$'\n'}"; }
 
 # AGREED_MAX_AGE: how many days back from today an agreed: date is a ticket. internal/epicguard's
-# AgreedMaxAge is the one the guard checks; board-pr open's and merge's refusals name this one.
+# AgreedMaxAge is the one the guard checks and board-pr open's refusal names; merge's refusal names this one.
 # shellcheck disable=SC2034 # read in another file
 AGREED_MAX_AGE=7
 
@@ -865,54 +865,23 @@ AGREED_MAX_AGE=7
 # Nothing with lead_epics = on. The binary's _reader epic-unticketed decides (internal/epicguard's
 # Ticket): an epic's tickets are an agreed: date from today back AGREED_MAX_AGE days that its base copy
 # and no epic the PR deletes had, a parent: naming an epic active or split at the base, and an hld:
-# naming an HLD agreed and granting epics at both ends. <reader> is the PR's two ends: board <wt>
-# <base> <changes> for board-pr open (board_pr's locals), or merge <repo> <n> <base> <head> <only>
-# <wait> <read wait> <flist> for merge (merge_pr's locals, the contents reads' bound and the nap
-# between file-list reads in seconds, and the file that keeps the PR's file list for the merge).
+# naming an HLD agreed and granting epics at both ends. <reader> is the PR's two ends: merge <repo> <n>
+# <base> <head> <only> <wait> <read wait> <flist> (merge_pr's locals, the contents reads' bound and the
+# nap between file-list reads in seconds, and the file that keeps the PR's file list for the merge).
+# board-pr open asks the same guard in the binary (internal/boardpr).
 # [changed] is every path the PR changes, a renamed file's old path and a deleted file's path too, one
 # a line (<paths> by default). A read error, or an HLD's bad grants:, prints why and fails, so the
 # caller refuses; so does a binary that cannot run.
 epic_unticketed() { binary_run _reader epic-unticketed "$@"; }
 
-# stage_gate <reader> <paths> [changed] — board-pr open's and merge's refusal of an epic set active
-# above the stage the base allows, whatever lead_epics says: for the first <board>/epics/<slug>.md
+# stage_gate <reader> <paths> [changed] — merge's refusal, and board-pr open's in the binary, of an epic
+# set active above the stage the base allows, whatever lead_epics says: for the first <board>/epics/<slug>.md
 # among <paths> (one a line; README.md excepted) that goes active with a stage: that is malformed, or
 # above what the base's newest v<x.y.z> tag and its active epics allow, the line that says so, ending
 # in the exit there is. Nothing for an epic with no stage:. The binary's _reader stage-gate decides
 # (internal/epicguard's StageGate); <reader> and [changed] are epic_unticketed's. A read error prints
 # why and fails.
 stage_gate() { binary_run _reader stage-gate "$@"; }
-
-# story_taken <reader> <paths> <epic> <body file> — board-pr open's refusal of a plan PR that writes
-# over a story another plan owns: for the first <board>/stories/<slug>.md among <paths> (one a line;
-# README.md excepted) that the base has, read through <reader> (board_read, board_pr's), with an
-# epic: other than <epic> or none, the line that says so, naming the slug and that epic. <epic> is the
-# plan's own (scope-<epic>, an epic: made clean as board_pr_names does matching it too), empty for a
-# plan-<hld>, which writes no story. A story the <body file>
-# names on a line of its own, "Folds in: <slug>" (then a space and why, or nothing), passes: the
-# plan's contradiction that folds it in on purpose. A read error prints why and fails.
-# The Go port of board-pr open's checks (board-pr-checks-go) picks this up.
-story_taken() {
-  local pre p s rc was e
-  pre="$(board_rel)"
-  while IFS= read -r p; do
-    s="${p#"${pre}stories/"}"
-    [[ "${p}" == "${pre}stories/"* && "${s}" =~ ^[^/]+\.md$ && "${s}" != README.md ]] || continue
-    s="${s%.md}"
-    rc=0; was="$("$1" base "${p}")" || rc=$?
-    [[ ${rc} -ne 1 ]] || continue
-    [[ ${rc} -eq 0 ]] || { echo "cannot read ${p} at the base"; return 1; }
-    e="$(slug_list "$(get_fm - epic <<< "${was}")")"
-    # The plan's name is the epic's file name made clean, as board_pr_names reads it (H.dot: h-dot).
-    [[ -z "$3" || -z "${e}" || ( "${e}" != "$3" \
-      && "$(tr '[:upper:]' '[:lower:]' <<< "${e}" | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')" != "$3" ) ]] || continue
-    S="Folds in: ${s}" awk '$0 == ENVIRON["S"] || index($0, ENVIRON["S"] " ") == 1 { f = 1 } END { exit !f }' "$4" \
-      && continue
-    if [[ -n "${e}" ]]; then e="epic ${e}'s story"; else e="a story with no epic:"; fi
-    echo "this plan changes ${s}, ${e} on $("$1" ref); give the plan's story another slug, or, to fold ${s} in on purpose, name it under the plan's contradictions and put the line \"Folds in: ${s}\" in the body file"
-    return 0
-  done <<< "$2"
-}
 
 # draft_lead_why <epic file> — why the lead may set this draft epic active with no agreement, through
 # the epic guard's own tickets over the board as it is: "lead_epics = on", "parent <p> is <status>" or

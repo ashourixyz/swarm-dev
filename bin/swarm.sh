@@ -694,7 +694,6 @@ dispatch() {
     drop)   drop_story "${1:-}" "${*:2}" ;;
     review) mark_review "$@" ;;
     merge)  merge_pr "$@" ;;
-    board-pr) board_pr "$@" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
             case "${1:-}" in

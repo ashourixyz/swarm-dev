@@ -19,8 +19,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// This file holds the epic guard's two readers of a PR's files. BoardPRReader is board_read
-// (bin/lib/lifecycle.sh), the reader of board-pr open. MergeReader is merge_read (bin/lib/merge.sh),
+// This file holds the epic guard's two readers of a PR's files. BoardPRReader is what
+// bash's board_read was, the reader of board-pr open (internal/boardpr). MergeReader is merge_read (bin/lib/merge.sh),
 // merge's reader, with the file list it reads through: merge_files, merge_gone and merge_from. Each
 // has the four methods the guard's rules read a PR through. Base and Head give a file's bytes at the
 // PR's base and at its head, From the old path a rename moved a file from, and Ref the base's name.
@@ -35,8 +35,8 @@ import (
 var ErrReaderAbsent = fmt.Errorf("%w", errStageAbsent)
 
 const (
-	// readerGitBound is the longest one git call of BoardPRReader may run. The bash's run within
-	// BOARD_PR_LOCAL_WAIT (bin/lib/lifecycle.sh), 600 s.
+	// readerGitBound is the longest one git call of BoardPRReader may run. The bash's ran within
+	// board-pr's bound for a local call, 600 s.
 	readerGitBound = 30 * time.Second
 	// readerOrigin starts the base's name in the project's clone.
 	readerOrigin = "origin/"
@@ -62,7 +62,7 @@ var (
 	readerTransient = regexp.MustCompile(`(?im)(?:^|[^\p{L}\p{N}_])(?:rate limit|timeout|timed out|connection reset|connection refused|EOF|TLS handshake|no such host|network is unreachable|stream error|HTTP (?:408|429|50[0234]))(?:[^\p{L}\p{N}_]|$)`)
 )
 
-// BoardPRReader is board_read: board-pr open's reader of the board PR in its worktree, the base at
+// BoardPRReader is bash's board_read: board-pr open's reader of the board PR in its worktree, the base at
 // origin/<base> and the head in the worktree's files. Repo runs git in the worktree, and Store reads
 // its files.
 type BoardPRReader struct {

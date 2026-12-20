@@ -1916,15 +1916,6 @@ on_board_paths() {
   return 1
 }
 
-# in_board <path> — <path>, from the repo root, is the board's: under its folder (board_rel), or, for a
-# board at the root, on its own paths (on_board_paths).
-in_board() {
-  local rel
-  rel="$(board_rel)"
-  if [[ -n "${rel}" ]]; then [[ "$1" == "${rel}"* ]]   # loose-match: ok rel ends in /
-  else on_board_paths "$1"; fi
-}
-
 # clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
 # (cmd/swarm/fix_main.go, internal/fixmain's ClearRed) logs main-green and retires <key>'s unstarted fixes,
 # under fix_main's lock, when <sha> shows the key's red fixed. A CI read that fails clears nothing.

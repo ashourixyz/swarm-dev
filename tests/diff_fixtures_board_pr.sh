@@ -1,13 +1,16 @@
 # shellcheck shell=bash
-# diff_fixtures_board_pr.sh — tests/diff_run.sh's fixtures for swarm.sh board-pr (board_pr,
-# bin/lib/lifecycle.sh): start, open and done, their refusals, a split's critic check, a board at the
-# project's root, done's critic rule for a closed plan PR, and open's kind line for each kind of name.
-# Each fixture's command is one script, ${ROOT}/run.sh, that runs the tree's board-pr steps in turn
-# from the main checkout. diff_run.sh's snapshot leaves out every .git, so after each step the script
-# prints its exit, stdout, stderr and new events.tsv lines, then the board/* branches here, git
+# diff_fixtures_board_pr.sh — tests/diff_run.sh's fixtures for swarm.sh board-pr (cmd/swarm/board_pr.go and
+# internal/boardpr; an older tree's board_pr, bin/lib/lifecycle.sh): start, open and done, their refusals,
+# a split's critic check, a board at the project's root, done's critic rule for a closed plan PR, and
+# open's kind line for each kind of name.
+# Each fixture's command but fx_board_pr_body's is one script, ${ROOT}/run.sh, that runs the tree's board-pr
+# steps in turn from the main checkout. diff_run.sh's snapshot leaves out every .git, so after each step the
+# script prints its exit, stdout, stderr and new events.tsv lines, then the board/* branches here, git
 # worktree list --porcelain with its paths made relative to the fixture root, and origin's board/*
 # branches. origin is a local bare repo; gh is ${ROOT}/gh-stub, which lists the PRs a step wrote to
 # ${ROOT}/fx/prs/board-<name> (none without it) and creates ${BPF_URL}.
+# fx_board_pr_body, for tests/nopy_list.txt, runs the steps with no swarm.sh around them, as its own start
+# runs awk.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -268,4 +271,68 @@ kind plan-hld-gaps board/stories/README.md
 kind edit-a board/stories/README.md
 BPF_STEPS
   FX_CALLS=("gh pr list" "gh pr create")
+}
+
+# The body of fx_board_pr_body: bpr, which its prelude defines, through each step, with builtins and git
+# alone, so the programs tests/nopy_list.txt bars can only be the steps' own. It prints each step's exit,
+# stdout, stderr, and the board/* branches here and on origin after it.
+# shellcheck disable=SC2016 # the script expands its own variables
+BPF_BODY='
+wt() { echo "${R}/proj-wt/_board-$1"; }
+step() {
+  local label="$1" rc=0; shift
+  bpr "$@" > "${R}/fx/out" 2> "${R}/fx/err" || rc=$?
+  echo "== ${label}: exit ${rc}"; printf "%s\n" "$(< "${R}/fx/out")" "$(< "${R}/fx/err")"
+  git -C "${P}" branch --list "board/*"; git -C "${P}" ls-remote origin "refs/heads/board/*"
+}
+pr() { printf "[{\"state\":\"%s\",\"url\":\"%s\",\"headRefOid\":\"%s\"}]\n" "$2" "${URL}" "$(git -C "${P}" rev-parse "board/$1")" > "${R}/fx/prs/board-$1"; }
+step "start" start x
+echo changed > "$(wt x)/board/stories/a.md"
+step "open" open x "Board edit" "${R}/body.md"
+git -C "$(wt x)" log -1 --format=%B
+pr x MERGED
+step "done once merged" done x
+step "start a split" start scope-big
+printf -- "---\nstatus: split\ndepends_on: []\n---\n\n# big\n" > "$(wt scope-big)/board/epics/big.md"
+printf -- "---\nstatus: active\nparent: big\ndepends_on: []\n---\n\n# big-a\n" > "$(wt scope-big)/board/epics/big-a.md"
+mkdir -p "${P}/.swarm/big" "${P}/.swarm/h1"; echo "{\"findings\": []}" > "${P}/.swarm/big/split-critic.json"
+touch -t 203001010000 "${P}/.swarm/big/split-critic.json"
+step "open a split with a critic" open scope-big "Split big" "${R}/body.md"
+IFS="	" read -r day url < "${P}/.swarm/big/split-pr"; echo "split-pr: ${day:+<today>} ${url}"; : > "${P}/.swarm/big/split-pr"
+step "start a plan" start plan-h1
+mkdir -p "$(wt plan-h1)/board/hld"; printf -- "---\nstatus: draft\n---\n\n# h1\n" > "$(wt plan-h1)/board/hld/h1.md"
+step "open a plan" open plan-h1 "Plan h1" "${R}/body.md"
+pr plan-h1 CLOSED; echo "{\"findings\": []}" > "${P}/.swarm/h1/critic.json"; touch -t 202001010000 "${P}/.swarm/h1/critic.json"
+step "done on a closed plan" done plan-h1
+if [[ -e "${P}/.swarm/h1/critic.json" ]]; then echo "critic: kept"; else echo "critic: removed"; fi
+'
+
+# The three steps with no swarm.sh around them: start, open and done on a plain name, start and open on a
+# split with its critic, and start, open and done on a plan PR that closed, whose critic.json goes. A tree
+# with the marker runs its binary's entry, with the SWARMDEV_ frame set here. An older one runs its
+# bash board_pr, from a copy of its swarm.sh less the last line, which calls main, so neither side logs an
+# event; it gets its PATH back once sourced, so its gh is the fixture's too, not bin/gh-shim's.
+fx_board_pr_body() {
+  local p="${ROOT}/proj" old="${ROOT}/old" trailer="Co-Authored-By: Lead Bot <lead@example.com>" prelude
+  mkdir -p "${p}/board/epics"
+  printf -- '---\nstatus: active\nagreed: 2026-01-01\n---\n\n# big\n' > "${p}/board/epics/big.md"
+  bpf_project 'board_dir = board' "commit_trailers = ${trailer}"
+  if [[ -f "${TREE}/bin/ported/board-pr" ]]; then
+    FX_ENV+=(SWARMDEV_HOME="${TREE}" SWARMDEV_PROJECT="${p}" SWARMDEV_BOARD="${p}/board" SWARMDEV_BOARD_REL=board/
+      SWARMDEV_BOARD_IN_REPO=1 SWARMDEV_BOARD_PATHS=board/stories/ SWARMDEV_PROJECT_BRIEF="${p}/.claude/swarm/brief.md"
+      "SWARMDEV_CFG_commit_trailers=${trailer}")
+    printf -v prelude 'bpr() { %q board-pr "$@"; }' "$(config_bin)"
+  else
+    mkdir -p "${old}/internal/agentenv"
+    cp -R "${TREE}/bin" "${old}/"
+    # agents.sh reads the agents' environment lists from here; a tree from before the file holds them itself.
+    [[ ! -f "${TREE}/internal/agentenv/lists.txt" ]] || cp "${TREE}/internal/agentenv/lists.txt" "${old}/internal/agentenv/"
+    sed '$d' "${TREE}/bin/swarm.sh" > "${old}/bin/swarm.sh"
+    FX_ENV+=(SWARMDEV_BIN="$(config_bin)")
+    # shellcheck disable=SC2016 # the script expands its own names
+    printf -v prelude 'FX_PATH="${PATH}"; source %q; PATH="${FX_PATH}"; set +euo pipefail\nbpr() { (set -euo pipefail; board_pr "$@"); }' "${old}/bin/swarm.sh"
+  fi
+  printf '%s\nR=%q P=%q URL=%q\n%s' "${prelude}" "${ROOT}" "${p}" "${BPF_URL}" "${BPF_BODY}" > "${ROOT}/body.sh"
+  FX_CMD=(bash "${ROOT}/body.sh")
+  FX_CALLS=("gh pr list" "gh pr create"); FX_EXPECT="${BPF_URL}"
 }
