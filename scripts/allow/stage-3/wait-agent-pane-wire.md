@@ -187,12 +187,6 @@ The calls are the same, in the same order; only where the run places these ones 
 +herdr agent read w:1 --source recent-unwrapped
 ```
 
-## turn_over_ended calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_ended calls:fg
 
 ```diff
@@ -203,24 +197,12 @@ The calls are the same, in the same order; only where the run places these ones 
  herdr agent get w:p1
 ```
 
-## turn_over_no_log calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_no_log calls:fg
 
 ```diff
  herdr agent list
 +herdr agent read w:p1 --source recent-unwrapped
  herdr agent list
-```
-
-## turn_over_past_tail calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_past_tail calls:fg
@@ -231,24 +213,12 @@ The calls are the same, in the same order; only where the run places these ones 
  herdr agent list
 ```
 
-## turn_over_prompt calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_prompt calls:fg
 
 ```diff
  herdr agent list
 +herdr agent read w:p1 --source recent-unwrapped
  herdr agent list
-```
-
-## turn_over_sidechain calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_sidechain calls:fg
@@ -261,12 +231,6 @@ The calls are the same, in the same order; only where the run places these ones 
  herdr agent get w:p1
 ```
 
-## turn_over_synthetic calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_synthetic calls:fg
 
 ```diff
@@ -275,24 +239,12 @@ The calls are the same, in the same order; only where the run places these ones 
  herdr agent list
 ```
 
-## turn_over_tool_use calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
-```
-
 ## turn_over_tool_use calls:fg
 
 ```diff
  herdr agent list
 +herdr agent read w:p1 --source recent-unwrapped
  herdr agent list
-```
-
-## turn_over_unreadable calls:[bash <tree>/bin/swarm.sh _api-stopped tob w:p1] herdr agent read w:p1 --source recent-unwrapped
-
-```diff
--herdr agent read w:p1 --source recent-unwrapped
 ```
 
 ## turn_over_unreadable calls:fg
