@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -19,48 +18,33 @@ exit 3
 `
 
 // If a bridge func runs another arm, drops, reorders or joins an argument, changes the arm's exit code
-// or loses what it prints, this goes red. The pull's last stderr line must come back as its why and not
-// be printed, with the line before it still printed.
+// or loses what it prints, this goes red. The pull has no arm: pull_board_test.go tests it.
 func TestReconcileArmsRunTheirArm(t *testing.T) {
 	const whole = "an earlier line\nthe last line\n"
 	for _, tc := range []struct {
-		name, argv, stderr, why string
-		run                     func(c *call) (int, string)
+		name, argv string
+		run        func(c *call) int
 	}{
-		{"restack", "[_restack-children][p][https://u/1][https://u/2]", whole, "", func(c *call) (int, string) {
-			return reconcileArmsRestack(c, "p", []string{"https://u/1", "https://u/2"}), ""
+		{"restack", "[_restack-children][p][https://u/1][https://u/2]", func(c *call) int {
+			return reconcileArmsRestack(c, "p", []string{"https://u/1", "https://u/2"})
 		}},
-		{"pull", "[_pull-board-repo]", "an earlier line\n", "the last line", reconcileArmsPull},
-		{"close idle start", "[_close-idle-start][review-a][w:1][4321]", whole, "", func(c *call) (int, string) {
-			return reconcileArmsCloseIdleStart(c, "review-a", "w:1", 4321), ""
+		{"close idle start", "[_close-idle-start][review-a][w:1][4321]", func(c *call) int {
+			return reconcileArmsCloseIdleStart(c, "review-a", "w:1", 4321)
 		}},
-		{"green mains", "[_green-mains]", whole, "", func(c *call) (int, string) { return reconcileArmsGreenMains(c), "" }},
+		{"green mains", "[_green-mains]", reconcileArmsGreenMains},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := bridgeStub(t, reconcileArmsStub)
 			var out, errs bytes.Buffer
 			c := bridgeCall(home, &out)
 			c.stderr = &errs
-			code, why := tc.run(c)
-			if code != 3 || why != tc.why || out.String() != "said\n" || errs.String() != tc.stderr {
-				t.Errorf("code %d, why %q, stdout %q, stderr %q; want 3, %q, %q, %q",
-					code, why, out.String(), errs.String(), tc.why, "said\n", tc.stderr)
+			if code := tc.run(c); code != 3 || out.String() != "said\n" || errs.String() != whole {
+				t.Errorf("code %d, stdout %q, stderr %q; want 3, %q, %q", code, out.String(), errs.String(), "said\n", whole)
 			}
 			argv, err := os.ReadFile(filepath.Join(home, "bin", "record"))
 			if err != nil || string(argv) != tc.argv {
 				t.Errorf("the stub was given %s (%v), want %s", argv, err, tc.argv)
 			}
 		})
-	}
-}
-
-// If a pull that succeeds gives a why, or keeps back a line it printed on stderr, this goes red.
-func TestReconcileArmsPullThatSucceeds(t *testing.T) {
-	var out, errs bytes.Buffer
-	c := bridgeCall(bridgeStub(t, strings.Replace(reconcileArmsStub, "exit 3", "exit 0", 1)), &out)
-	c.stderr = &errs
-	code, why := reconcileArmsPull(c)
-	if code != 0 || why != "" || errs.String() != "an earlier line\nthe last line\n" {
-		t.Errorf("code %d, why %q, stderr %q; want 0, no why and both lines", code, why, errs.String())
 	}
 }

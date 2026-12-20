@@ -82,10 +82,10 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json"
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json": "\"\""
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-f34a44ac0df63bbcef2959a5e76e438092c495e1.json": "\"\""
     }
    }
   },
@@ -361,10 +361,10 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
     }
    }
   },
@@ -391,10 +391,10 @@
     "err": "",
     "gh": [],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
     }
    }
   },
@@ -421,10 +421,10 @@
     "err": "",
     "gh": [],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
     }
    }
   },
@@ -450,10 +450,10 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
     }
    }
   },
@@ -684,12 +684,12 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json",
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
+     "o--r/non-fix/rule4-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json",
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"992b3b5 #2 board/plan: not a story or fix-main branch\\nf34a44a #3 story/s1: no board/stories/s1.md before the merge\\n1090ffe #4 story/s2: no board/stories/s2.md before the merge\\ncd4ff15 #5 story/s3: no board/stories/s3.md before the merge\\nfa60db8 #6 fix/x: not a story or fix-main branch\"",
-     "o--r/non-fix/rule3-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-board%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"992b3b5 #2 board/plan: not a story or fix-main branch\\nf34a44a #3 story/s1: no board/stories/s1.md before the merge\\n1090ffe #4 story/s2: no board/stories/s2.md before the merge\\ncd4ff15 #5 story/s3: no board/stories/s3.md before the merge\\nfa60db8 #6 fix/x: not a story or fix-main branch\"",
+     "o--r/non-fix/rule4-docs%2F-6181d60d80d548d0df91d076e86a06f6a7ff34cb-fa60db8658dbc4af27eab3fdc5d9d8745a78640e.json": "\"1090ffe #4 story/s2: docs/stories/s2.md had no fix: true before the merge\\ncd4ff15 #5 story/s3: docs/stories/s3.md had fix: yes before the merge, not true\\nfa60db8 #6 fix/x: not a story or fix-main branch\""
     }
    }
   },
@@ -708,10 +708,10 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json"
+     "o--r/non-fix/rule4-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json": "\"\""
+     "o--r/non-fix/rule4-docs%2F-6d8bf6c8b174a81a6ac9600b091d094114e942b0-14b934be74735fdcf2882a6e3210975c1332ec7a.json": "\"\""
     }
    }
   },
@@ -735,10 +735,10 @@
      "pr list --repo o/r --state merged --search merged:>=2026-01-14 --json number,headRefName,mergeCommit,author --limit 1000"
     ],
     "cache": [
-     "o--r/non-fix/rule3-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json"
+     "o--r/non-fix/rule4-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json"
     ],
     "cache_text": {
-     "o--r/non-fix/rule3-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json": "\"622d1e1 #32 dependabot/github_actions/more: not a story or fix-main branch\\n205684a #33 dependabot/github_actions/by-hand: not a story or fix-main branch\\n52d58fc #34 bump-actions: not a story or fix-main branch\\n7bf7d24 #35 renovate/actions: not a story or fix-main branch\""
+     "o--r/non-fix/rule4-docs%2F-14b934be74735fdcf2882a6e3210975c1332ec7a-4c8ada4b9b2ce3cc273d45ed4a92531c79307f46.json": "\"622d1e1 #32 dependabot/github_actions/more: not a story or fix-main branch\\n205684a #33 dependabot/github_actions/by-hand: not a story or fix-main branch\\n52d58fc #34 bump-actions: not a story or fix-main branch\\n7bf7d24 #35 renovate/actions: not a story or fix-main branch\""
     }
    }
   }

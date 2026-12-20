@@ -1,6 +1,7 @@
 package release
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -378,7 +379,7 @@ func nonfixRulesRun(d Deps, own bool, from string, rows []NonFixRow) (lines []st
 	keep = true
 	lines = []string{}
 	for _, r := range rows {
-		line, k := d.JudgeChange(own, from, r)
+		line, _, k := d.JudgeChange(own, from, r, nil)
 		keep = keep && k
 		if line != "" {
 			lines = append(lines, line)
@@ -525,7 +526,7 @@ func nonfixRulesUnreadBase(t *testing.T, f *nonfixRulesRepo) {
 	const gone = "0123456789abcdef0123456789abcdef01234567"
 	d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
 	row := NonFixRow{Change: f.shas["fix"], Base: gone, Parent: gone, Number: "2", Head: "story/s-fix", Author: "t"}
-	line, keep := d.JudgeChange(false, gone, row)
+	line, _, keep := d.JudgeChange(false, gone, row, nil)
 	if want := f.shas["fix"][:7] + " #2 story/s-fix: git cannot read the commit before it"; line != want || keep {
 		t.Errorf("got %q keep %v, want %q keep false", line, keep, want)
 	}
@@ -551,7 +552,7 @@ func TestPortUnlisted(t *testing.T) {
 			t.Errorf("%s: PortUnlisted: %v", name, err)
 			return nil
 		}
-		line, _ := d.JudgeChange(true, r.Base, r)
+		line, _, _ := d.JudgeChange(true, r.Base, r, nil)
 		_, gate, _ := strings.Cut(line, ": port: true, but it changes ")
 		gate, _, _ = strings.Cut(gate, ", not in ")
 		first := ""
@@ -696,7 +697,7 @@ func TestPortUnlistedTouches(t *testing.T) {
 		if err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %q, %v; want %q", c.slug, got, err, c.want)
 		}
-		line, _ := d.JudgeChange(true, f.shas["plan"], NonFixRow{Change: f.shas["pr"], Base: f.shas["plan"], Parent: f.shas["plan"], Number: "9", Head: branch, Author: "t"})
+		line, _, _ := d.JudgeChange(true, f.shas["plan"], NonFixRow{Change: f.shas["pr"], Base: f.shas["plan"], Parent: f.shas["plan"], Number: "9", Head: branch, Author: "t"}, nil)
 		if passed := line == ""; passed != (len(c.want) == 0) || !passed && !strings.Contains(line, "it changes "+c.want[0]+",") {
 			t.Errorf("%s: the release gate says %q; want it to name %q first", c.slug, line, c.want)
 		}
@@ -712,4 +713,151 @@ func nonfixRulesHasStory(d Deps, r NonFixRow) bool {
 	}
 	res, ok := d.Git("show", r.Base+":"+d.BoardRel+"stories/"+m[1]+".md")
 	return ok && res.Code == 0
+}
+
+// nonfixRulesAcceptReads is the judge's reads with a cache that finds nothing and counts its puts.
+type nonfixRulesAcceptReads struct {
+	nonfixRulesReads
+	puts *int
+}
+
+func (nonfixRulesAcceptReads) NonFixGet(NonFixKey) (string, bool) { return "", false }
+func (r nonfixRulesAcceptReads) NonFixPut(NonFixKey, string)      { *r.puts++ }
+
+// nonfixRulesAcceptHost is a gh that answers every call with the same list.
+type nonfixRulesAcceptHost string
+
+func (h nonfixRulesAcceptHost) Run(context.Context, ...string) iface.GhResult {
+	return iface.GhResult{Stdout: []byte(h)}
+}
+
+// nonfixRulesAcceptPRs is gh's list for number, head and commit triples.
+func nonfixRulesAcceptPRs(prs ...[3]string) string {
+	var items []string
+	for _, p := range prs {
+		items = append(items, fmt.Sprintf(`{"number":%s,"headRefName":%q,"mergeCommit":{"oid":%q},"author":{"login":"t"}}`, p[0], p[1], p[2]))
+	}
+	return "[" + strings.Join(items, ",") + "]"
+}
+
+// nonfixRulesAcceptCommit commits a board file's change under message, as a board PR's squash does, and
+// gives its SHA.
+func nonfixRulesAcceptCommit(f *nonfixRulesRepo, message string) string {
+	f.t.Helper()
+	f.tick++
+	f.write(nonfixRulesBoardRel+"patch-touches.md", strconv.Itoa(f.tick)+"\n")
+	f.git("add", "-A")
+	f.git("commit", "-q", "--no-verify", "-m", message)
+	return f.git("rev-parse", "HEAD")
+}
+
+// nonfixRulesAcceptBoth is the message GitHub gives the squash of a board PR of two commits, each with a
+// Patch-touches trailer for PR #9.
+const nonfixRulesAcceptBoth = "Accept two paths (#10)\n\n* Accept one\n\nPatch-touches: #9 tests/a_test.sh\nCo-Authored-By: T <t@t>\n\n" +
+	"* Accept the other\n\nPatch-touches: #9 tests/b_test.sh\n\n---------\n\nCo-authored-by: T <t@t>"
+
+// TestPatchTouches runs the gate over a port: true PR #9 that changes tests/a_test.sh and
+// tests/b_test.sh, neither in its touches, then one commit with Patch-touches trailers. The range starts
+// at a board PR's commit with trailers for both, so a gate that reads one from before the tag passes
+// every case. It goes red when a path with no trailer passes, when a trailer naming another PR, on a
+// commit from no board/ branch or from before the range counts, when a trailer lets a change that is no
+// port: true story through, and when an answer that turns on a commit gh lists no PR for yet is cached.
+func TestPatchTouches(t *testing.T) {
+	nonfixRulesUnsetGit(t)
+	f := nonfixRulesBuild(t, t.TempDir())
+	f.story("s-acc", "port: true", "touches: [tests/listed_test.sh]")
+	from := nonfixRulesAcceptCommit(f, nonfixRulesAcceptBoth)
+	f.write("bin/acc", "acc\n")
+	f.write("tests/a_test.sh", "a\n")
+	f.write("tests/b_test.sh", "b\n")
+	f.commit("acc")
+	port := f.shas["acc"]
+	const trailerA, trailerB = "Patch-touches: #9 tests/a_test.sh", "Patch-touches: #9 tests/b_test.sh"
+	refused := func(path string) []string {
+		return []string{port[:7] + " #9 story/s-acc: port: true, but it changes " + path + ", not in docs/stories/s-acc.md's touches before the merge"}
+	}
+	for _, c := range []struct {
+		name, head, message string // head is the trailer commit's PR branch, "" for no listed PR
+		story               string // #9's slug, s-acc when ""
+		want                []string
+		accepted            []string // the paths an accepted: line names
+		put                 bool
+	}{
+		{name: "both paths, in a squash of two commits", head: "board/accept", message: nonfixRulesAcceptBoth,
+			accepted: []string{"tests/a_test.sh", "tests/b_test.sh"}, put: true},
+		{name: "the second path has no trailer", head: "board/accept", message: "Accept\n\n" + trailerA,
+			want: refused("tests/b_test.sh"), accepted: []string{"tests/a_test.sh"}, put: true},
+		{name: "trailers from before the tag only", head: "board/accept", message: "Accept nothing",
+			want: refused("tests/a_test.sh"), put: true},
+		{name: "trailers naming another PR", head: "board/accept", message: "Accept\n\nPatch-touches: #8 tests/a_test.sh\nPatch-touches: #99 tests/b_test.sh",
+			want: refused("tests/a_test.sh"), put: true},
+		{name: "trailers on a story PR's commit", head: "story/board", message: "Accept\n\n" + trailerA + "\n" + trailerB,
+			want: refused("tests/a_test.sh"), put: true},
+		{name: "trailers on a commit gh lists no PR for", message: "Accept\n\n" + trailerA + "\n" + trailerB,
+			want: refused("tests/a_test.sh")},
+		{name: "a trailer named mid-sentence", head: "board/accept", message: "Accept\n\nSay " + trailerA + "\n" + trailerA + "x",
+			want: refused("tests/a_test.sh"), put: true},
+		{name: "a story that is no fix and no port", head: "board/accept", message: nonfixRulesAcceptBoth, story: "s-none",
+			want: []string{port[:7] + " #9 story/s-none: docs/stories/s-none.md had no fix: true or port: true before the merge"}, put: true},
+	} {
+		f.git("checkout", "-q", "-B", "accept", port)
+		at := nonfixRulesAcceptCommit(f, c.message)
+		prs := [][3]string{{"7", "board/before", from}, {"9", "story/" + checkOr(c.story, "s-acc"), port}}
+		if c.head != "" {
+			prs = append(prs, [3]string{"10", c.head, at})
+		}
+		puts := 0
+		d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+		d.Reads = nonfixRulesAcceptReads{nonfixRulesReads{projectDir: f.dir, pluginRepo: "o/r"}, &puts}
+		d.Host = nonfixRulesAcceptHost(nonfixRulesAcceptPRs(prs...))
+		got, used, err := d.nonfixGate("o/r", from, at)
+		var accepted []string
+		for _, p := range c.accepted {
+			accepted = append(accepted, "accepted: #9 "+p+" (Patch-touches in "+at[:7]+")")
+		}
+		if err != nil || !slices.Equal(got, c.want) || !slices.Equal(used, accepted) {
+			t.Errorf("%s: got %q, used %q, %v; want %q, used %q", c.name, got, used, err, c.want, accepted)
+		}
+		if (puts == 1) != c.put {
+			t.Errorf("%s: the answer was cached %d times; want cached %v", c.name, puts, c.put)
+		}
+	}
+	// Messages git cannot give are no answer, never a range with no trailer.
+	var calls []iface.GitCall
+	d := nonfixRulesDeps(f.dir, nonfixRulesCase{PluginRepo: "o/r"})
+	d.Reads = nonfixRulesAcceptReads{nonfixRulesReads{projectDir: f.dir, pluginRepo: "o/r"}, new(int)}
+	d.Host = nonfixRulesAcceptHost("[]")
+	d.Repo = nonfixRulesCutRepo{cut: nonfixRulesFirst("log"), calls: &calls}
+	if got, err := d.NonFixChange("o/r", from, port); err == nil || !strings.Contains(err.Error(), "git cannot read the commit messages in") {
+		t.Errorf("git log cut: got %q, %v; want an error", got, err)
+	}
+}
+
+// TestCheckPrintsPatchTouches runs merge --release's check over a patch whose port: true PR #9 needs two
+// Patch-touches trailers: it passes, with an accepted: line for each before the pass line. It goes red
+// when the check uses a trailer and does not say so.
+func TestCheckPrintsPatchTouches(t *testing.T) {
+	tagSetup(t)
+	fx := checkBuild(t, t.TempDir())
+	f := fx.proj
+	checkOn(f, "init", "patch-accept")
+	f.story("s-acc", "port: true", "touches: [bin/x]")
+	f.commit("plan-acc")
+	for _, p := range []string{"bin/x", "README.md", "tests/a_test.sh", "tests/b_test.sh"} {
+		f.write(p, "port\n")
+	}
+	f.commit("acc")
+	at := nonfixRulesAcceptCommit(f, nonfixRulesAcceptBoth)
+	f.git("push", "-q", "origin", "patch-accept")
+	c := checkCase{Base: "patch-accept", Repo: checkOwnRepo, Old: `{"version":"1.2.0"}`, New: `{"version":"1.2.1"}`,
+		PRs: nonfixRulesAcceptPRs([3]string{"8", "board/plan", f.shas["plan-acc"]}, [3]string{"9", "story/s-acc", f.shas["acc"]},
+			[3]string{"10", "board/accept", at})}
+	r := checkNew(fx, c, strings.NewReplacer())
+	out, err := r.d.Check(r.in)
+	in := " (Patch-touches in " + at[:7] + ")"
+	want := []string{"accepted: #9 tests/a_test.sh" + in, "accepted: #9 tests/b_test.sh" + in,
+		"retro gate: v1.2.1 is a patch; every change since v1.2.0 is from a fix: true or port: true story, a fix-main build, a dependency bot's version bump or a change only under tests/"}
+	if err != nil || !slices.Equal(out.Lines, want) {
+		t.Errorf("got lines %q, %v; want %q", out.Lines, err, want)
+	}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 // Keys is what the key rules read through, as bash's reconcile held it: git through Repo, each
-// `git -C Project show` killed once Bound (PULL_LOCAL_WAIT) passes, the item's file and its board
+// `git -C Project show` killed once Bound (Pull's LocalBound) passes, the item's file and its board
 // state through Store, and Project and Board as bash holds PROJECT_DIR and BOARD. Stderr takes what
 // git's reads of HEAD write there, which bash let through to the terminal; nil drops it. The reads of
 // the upstream drop theirs, as bash's 2>/dev/null did.

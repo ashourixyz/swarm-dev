@@ -71,7 +71,8 @@ type nonfixPR struct {
 // NonFixChange is non_fix_change <repo> <from> <ref>, the one definition of a fix for next and merge
 // --release: each change in from..ref that no fix made, one line each, oldest first, and none when
 // every change is a fix. A change is a commit on the first-parent line that touches a file outside
-// the board (Excludes); JudgeChange judges each one. Its PR comes from one gh pr list of the PRs
+// the board (Excludes); JudgeChange judges each one, in the own repo with the range's Patch-touches
+// trailers (nonfixAccepts). Its PR comes from one gh pr list of the PRs
 // merged from the day before from's commit date (UTC), through Host under a context made here that
 // ends at the report's deadline (ReportEnd), else after NonFixWait seconds (60 when it is not a
 // whole number from 1 up). A deadline under a millisecond away cuts the call at once, and gh never
@@ -88,23 +89,38 @@ type nonfixPR struct {
 // change sits at a shallow clone's edge. A range with no change answers nothing and is not cached, as
 // bash returns before its put.
 func (d Deps) NonFixChange(repo, from, ref string) ([]string, error) {
+	lines, _, err := d.nonfixGate(repo, from, ref)
+	return lines, err
+}
+
+// nonfixGate is NonFixChange with used beside its lines: JudgeChange's `accepted:` line for each
+// Patch-touches trailer a change needed, oldest change first. An answer from the cache names none, so a
+// caller that prints them reads past it (checkFresh).
+func (d Deps) nonfixGate(repo, from, ref string) (lines, used []string, err error) {
 	shas, err := d.nonfixShas(repo, from, ref)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	key := NonFixKey{Rule: NonFixRule, Repo: repo, Board: d.BoardRel, From: shas[0], To: shas[1]}
 	if answer, ok := d.Reads.NonFixGet(key); ok {
-		return nonfixLines(strings.TrimRight(answer, "\n")), nil
+		return nonfixLines(strings.TrimRight(answer, "\n")), nil, nil
 	}
-	rows, err := d.nonfixRows(repo, shas[0], shas[1])
+	rows, prs, err := d.nonfixRows(repo, shas[0], shas[1])
 	if err != nil || len(rows) == 0 {
-		return nil, err
+		return nil, nil, err
 	}
+	// Only the own repo has the touches rule a Patch-touches trailer answers.
 	own := d.Own(repo)
+	var accepts PatchTouches
+	if own {
+		if accepts, err = d.nonfixAccepts(shas[0], shas[1], prs); err != nil {
+			return nil, nil, err
+		}
+	}
 	keep, lines := true, []string{}
 	for _, r := range rows {
-		line, k := d.JudgeChange(own, shas[0], r)
-		keep = keep && k
+		line, u, k := d.JudgeChange(own, shas[0], r, accepts)
+		keep, used = keep && k, append(used, u...)
 		if line != "" {
 			lines = append(lines, line)
 		}
@@ -112,13 +128,42 @@ func (d Deps) NonFixChange(repo, from, ref string) ([]string, error) {
 	if keep {
 		d.Reads.NonFixPut(key, strings.Join(lines, "\n"))
 	}
-	return lines, nil
+	return lines, used, nil
+}
+
+// nonfixAccepts is the Patch-touches trailers on from..to's first-parent commits, prs being the range's
+// merged PRs by commit. A trailer counts only on a commit whose PR came from a board/ branch; one on
+// any other PR's commit is left out, and one on a commit prs lacks is kept with no commit. A trailer on
+// two commits names the older.
+func (d Deps) nonfixAccepts(from, to string, prs map[string]nonfixPR) (PatchTouches, error) {
+	res, answered := d.Git("log", "-z", "--first-parent", "--no-show-signature", "--format=%H%n%B", from+".."+to)
+	if !answered || res.Code != 0 {
+		return nil, nonfixFail("git cannot read the commit messages in " + nonfixRulesCut(from) + ".." + nonfixRulesCut(to))
+	}
+	accepts := PatchTouches{}
+	for _, c := range strings.Split(res.Stdout, "\x00") {
+		sha, msg, _ := strings.Cut(c, "\n")
+		pr, listed := prs[sha]
+		if listed && !strings.HasPrefix(pr.head, nonfixRulesBoard) {
+			continue
+		}
+		for _, m := range nonfixRulesTrailer.FindAllStringSubmatch(msg, -1) {
+			k := PatchTouch{Number: m[1], Path: m[2]}
+			if listed {
+				accepts[k] = sha
+			} else if _, ok := accepts[k]; !ok {
+				accepts[k] = ""
+			}
+		}
+	}
+	return accepts, nil
 }
 
 // ChangeRows is the rows NonFixChange judges for repo over from..ref: one per change, oldest first,
 // each with its base, its first parent and its merged PR's number, head and author, as the walk joins
 // them. A caller reads each change through its merged PR and head as merge --release does, and gives
-// JudgeChange each row, with from's full SHA, for NonFixChange's lines.
+// JudgeChange each row, with from's full SHA, for NonFixChange's lines where no Patch-touches trailer
+// counts: it reads none.
 //
 // It makes NonFixChange's checks first and fails with its error text: a board outside the repo, a
 // repo that is no <owner>/<repo>, a from or ref git cannot read as a commit, a commit list or date git
@@ -130,7 +175,8 @@ func (d Deps) ChangeRows(repo, from, ref string) ([]NonFixRow, error) {
 	if err != nil {
 		return nil, err
 	}
-	return d.nonfixRows(repo, shas[0], shas[1])
+	rows, _, err := d.nonfixRows(repo, shas[0], shas[1])
+	return rows, err
 }
 
 // nonfixShas is the checks NonFixChange and ChangeRows make before the walk, in bash's order: the
@@ -185,33 +231,34 @@ func (d Deps) nonfixCommit(q string) (sha string, ok bool) {
 // parent and its merged PR. The changes are one rev-list (--full-history keeps a --no-ff merge that
 // is TREESAME to its second parent, on a git that compares a first-parent walk's merges with later
 // parents too); every commit on the first-parent line, with its parents, is a second, to find each
-// base in. No row and no error when there is no change: gh is then never called.
-func (d Deps) nonfixRows(repo, from, to string) ([]NonFixRow, error) {
+// base in. prs is gh's merged PRs by commit. No row and no error when there is no change: gh is then
+// never called.
+func (d Deps) nonfixRows(repo, from, to string) (rows []NonFixRow, prs map[string]nonfixPR, err error) {
 	span := from + ".." + to
 	unlisted := nonfixFail("git cannot list the commits in " + nonfixRulesCut(from) + ".." + nonfixRulesCut(to))
 	args := append([]string{"rev-list", "--reverse", "--first-parent", "--full-history", span, "--", "."}, d.Excludes...)
 	res, answered := d.Git(args...)
 	if !answered || res.Code != 0 {
-		return nil, unlisted
+		return nil, nil, unlisted
 	}
 	changes := nonfixRulesSubst(res.Stdout)
 	if changes == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
 	res, answered = d.Git("rev-list", "--reverse", "--first-parent", "--parents", span)
 	if !answered || res.Code != 0 {
-		return nil, unlisted
+		return nil, nil, unlisted
 	}
 	all := nonfixRulesSubst(res.Stdout)
 	day, err := d.nonfixDay(from)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	prs, err := d.nonfixList(repo, day)
+	prs, err = d.nonfixList(repo, day)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return nonfixJoin(from, prs, changes, all), nil
+	return nonfixJoin(from, prs, changes, all), prs, nil
 }
 
 // nonfixDay is the day before from's commit date, in UTC, as perl's gmtime gives it.
