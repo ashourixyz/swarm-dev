@@ -1,6 +1,6 @@
-// Package sessionarchive is bash's archive_session (bin/lib/lifecycle.sh) in Go: close's gzip'd copy
+// Package sessionarchive is close's gzip'd copy
 // of an agent's Claude session log, kept once per session under .swarm/sessions, since Claude Code
-// deletes session logs after cleanupPeriodDays. Nothing runs it yet.
+// deletes session logs after cleanupPeriodDays. The _archive entry runs it for bash's archive_session (bin/lib/lifecycle.sh).
 package sessionarchive
 
 import (

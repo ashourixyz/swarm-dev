@@ -268,7 +268,7 @@ CLAUDE_PROJECTS="${CLAUDE_PROJECTS_DIR:-${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/pr
 # `cost` can attribute every token to a role. Beside state/, not in it: state/ holds tab records.
 AGENTS_LOG="${PROJECT_DIR}/.swarm/agents.tsv"
 
-# SESSIONS_DIR: archive_session's gzip copies of closed agents' session logs, which cost and outcomes
+# SESSIONS_DIR: close's (archive_session's) gzip copies of closed agents' session logs, which cost and outcomes
 # read once Claude Code has deleted the original.
 # shellcheck disable=SC2034 # read in another file
 SESSIONS_DIR="${PROJECT_DIR}/.swarm/sessions"
@@ -388,49 +388,10 @@ name_to_slug() { binary_run _name-slug "$1" "$2"; }
 
 # agent_fields <name> [slug] — the fields an incident or reap line on agent <name> carries, on one line
 # for append_event's tail: slug=<slug> role=<role>. A field it cannot know is left out, never empty.
-# role is agents.tsv's column 2 on <name>'s last line there (as tell reads it: internal/tell's Gone), <name> read as
-# agent_name gives it (a slug that starts with a digit is s<slug> there). A name with none that ends in -done<N> (a retired agent, renamed with no line of its
-# own) and is under AGENT_NAME_MAX reads the name before the rename, when that has a line; a longer one
-# may hold a cut name and gives neither field. The slug is [slug], the one the call site
-# has; else it comes from the name, only when the name is whole: agent_name cuts at AGENT_NAME_MAX, so a
-# name that long may be cut and gives none rather than a wrong one. A builder's name (its role a
-# building one, or no role and a story on the board holding the name) is the slug, whatever it starts
-# with; but agent_name puts an s before a slug that starts with no letter, so a name s<not a letter>...
-# is the slug only when the board holds a story of that name and none without the s, the slug without
-# the s for the reverse, and gives none when the board does not say. Otherwise review-<slug> gives <slug> and conduct-<epic> <epic>, when the role is review or
-# conduct or unknown; the backlog's conductor (conductor_name backlog, exactly) gives none, and so does
-# any other agent. <name> - or empty is no agent: only [slug] is given. With [whole] non-empty, <name> is
-# known whole (a tab record's, which next_pane writes as given, never cut): its slug comes from it at
-# any length.
-agent_fields() {
-  local n="${1:-}" s="${2:-}" whole="${3:-}" role="" r b k st="${BOARD}/stories"
-  [[ "${n}" != - ]] || n=""
-  if [[ -n "${n}" ]]; then
-    # As cut_record: a name already in agent_name's form, the usual one, skips its forks.
-    if [[ "${n}" =~ ^[a-z][a-z0-9_-]*$ ]]; then k="${n:0:${AGENT_NAME_MAX}}"; else k="$(agent_name "${n}")"; n="${k}"; fi
-    role="$(awk -F'\t' -v n="${k}" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || role=""
-    # retire_agent cuts the name it renames to 26 or 27 characters before -done<N>, so a retired name of
-    # AGENT_NAME_MAX characters or more may hold a cut that another agent's whole name equals: only a
-    # shorter one is read as the name before it.
-    if [[ -z "${role}" && "${n}" =~ -done[0-9]*$ && ${#n} -lt ${AGENT_NAME_MAX} ]]; then
-      r="$(awk -F'\t' -v n="${n%-done*}" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || r=""
-      [[ -z "${r}" ]] || { role="${r}"; n="${n%-done*}"; }
-    fi
-    if [[ -z "${s}" && ( ${#n} -lt ${AGENT_NAME_MAX} || -n "${whole}" ) ]]; then
-      if [[ "${n}" =~ ^s[^a-z] && ( ( -n "${role}" && " ${BUILDER_ROLES} " == *" ${role} "* ) || -z "${role}" ) ]]; then
-        if [[ -f "${st}/${n}.md" && ! -f "${st}/${n#s}.md" ]]; then s="${n}"
-        elif [[ -f "${st}/${n#s}.md" && ! -f "${st}/${n}.md" ]]; then s="${n#s}"; fi
-      elif [[ -n "${role}" && " ${BUILDER_ROLES} " == *" ${role} "* ]] || [[ -z "${role}" && -f "${st}/${n}.md" ]]; then s="${n}"
-      elif [[ "${n}" == review-?* && "${role:-review}" == review ]]; then s="${n#review-}"
-      elif [[ "${n}" == conduct-?* && "${role:-conduct}" == conduct ]]; then
-        # Not the backlog's conductor; with conductor_name not loaded, no conduct-backlog- name either.
-        b="$(conductor_name backlog 2>/dev/null)" || b=""
-        [[ "${n}" == "${b}" || ( -z "${b}" && "${n}" == conduct-backlog-* ) ]] || s="${n#conduct-}"
-      fi
-    fi
-  fi
-  echo "${s:+slug=${s}}${s:+${role:+ }}${role:+role=${role}}"
-}
+# [slug] is the slug when the call site has it; <name> - or empty is no agent, so only [slug] is given.
+# The binary's _agent-fields (cmd/swarm/close_records.go, internal/agentnames' Fields) reads the rest
+# from agents.tsv and the board.
+agent_fields() { binary_run _agent-fields "$@"; }
 
 # record_incident <name> <outcome> [slug] [key=value...] — record_event's incident line on agent <name>,
 # with agent_fields' slug= and role= in its tail, then any key=value fields given.

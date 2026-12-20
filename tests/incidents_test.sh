@@ -10,8 +10,8 @@
 # tell or a stalled, sign-blocked or sign-clear incident; a wait --stall on a builder whose name is cut
 # at 32 characters logs its stalled incident with its story's whole slug. Then stall_reads' cases, read off
 # the escalate line of a swarm.sh step-up <slug> stalled run by hand on stall_scene's builder with
-# escalate_ladder set. Then, with bin/lib sourced and its helpers stubbed, a close that ends a stuck builder's build with no open or
-# merged PR one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
+# escalate_ladder set. Then, with swarm.sh close run for real and gh a stub too, a close that ends a stuck builder's build with no open or
+# merged PR writes one idle-no-pr line (its waits none), and none for a stalled, paused, cleared-on-error or
 # impossible close or a build with an open PR. The close's and the login's lines carry the builder's
 # slug= and role= (agent_fields, whose cases come next: a review agent, a conductor, a retired -done2
 # name, a name with no agents.tsv line and one cut at 32 characters). With escalate_ladder set, a wait --stall that
@@ -45,46 +45,8 @@ lib_frame() {
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
 }
-# sites <case> — run one close case in a fresh project, in a subshell with agents.sh and lifecycle.sh
-# sourced and their helpers stubbed, and print the incident lines' command, target and outcome (without
-# its tail). Agent a is a code builder in agents.tsv.
-sites() (
-  PROJECT_DIR="${ROOT}/p-$1"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2
-  mkdir -p "${PROJECT_DIR}/.swarm"
-  printf '2026-10-30\tcode\ta\tclaude\topus\thigh\t-\n' > "${PROJECT_DIR}/.swarm/agents.tsv"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  lib_frame
-  impossible_refused() { return 1; }
-  impossible_story() { :; }
-  json() { python3 -c "import json,os,sys; d=json.load(sys.stdin); e=os.environ; print($1)"; }
-  own_target() { echo w:1; }
-  session_state() { echo idle; }
-  login_expired() { return 1; }
-  nudge_reason() { echo "you are idle and story/a has no PR"; }
-  herdr() { :; }
-  archive_session() { :; }
-  close_panes() { :; }
-  clear_build() { :; }
-  held_story() { :; }
-  escalate_story() { :; }
-  get_fm() { :; }
-  set_fm() { :; }
-  stub_prs='[{"state":"CLOSED"}]'
-  failed_build() { echo "${stub_prs}"; }
-  case "$1" in
-    stuck) settle() { echo idle; }; wait_agent a 1000; wait_agent a 1000; close_agent a met ;;
-    stalled|paused|cleared-on-error|impossible) close_agent a "$1" ;;
-    open-pr) stub_prs='[{"state":"OPEN"}]'; close_agent a ;;
-  esac >/dev/null 2>&1 || true
-  awk -F'\t' -v OFS='\t' "${EVENT_OUTCOME_AWK}"'$2 == "incident" { print $2, $3, outcome($5) }' "${EVENTS_LOG}" 2>/dev/null || true
-)
-# site_fields <case> — the fields() of each incident line sites <case> wrote, as `<outcome kind> <k=v>...`
-# (keys sorted), one line each.
-site_fields() { incident_fields "${ROOT}/p-$1/.swarm/events.tsv"; }
-# incident_fields <events.tsv> [key...] — the same over any events.tsv, keeping only the keys named, else
+# incident_fields <events.tsv> [key...] — the fields() of each incident line of events.tsv, as `<outcome kind>
+# <k=v>...` (keys sorted), one line each, keeping only the keys named, else
 # every key but version= (the plugin's own version, on every line swarm.sh writes).
 incident_fields() {
   python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1])
@@ -100,8 +62,8 @@ for line in open(sys.argv[2]):
 
 # --- swarm.sh wait, driven from outside. herdr and claude (tests/claude_stub.sh) are stubs on PATH.
 # herdr lists each "<name> <pane>" line of W/agents with the status in W/hstatus (working by default);
-# its agent wait runs W/on-wait when it exists, then fails at once with W/waitfail, else times out after
-# its --timeout; its process-info prints W/pi when it exists; it reads every pane as empty.
+# its agent wait runs W/on-wait when it exists, then finds the agent idle with W/settled, or fails at once
+# with W/waitfail, else times out after its --timeout; its process-info prints W/pi when it exists; it reads every pane as empty.
 W="${ROOT}/w"; WB="${W}/bin"; mkdir -p "${WB}" "${W}/projects/p"
 cp "${REPO}/tests/claude_stub.sh" "${WB}/claude"
 printf '#!/bin/sh\nH="%s"\n' "${W}" > "${WB}/herdr"
@@ -113,15 +75,19 @@ case "$1 $2" in
       { printf "%s{\"name\":\"%s\",\"agent_status\":\"%s\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, s, $2 }
       END { print "]}}" }' "$H/agents" ;;
   "agent wait") [ -x "$H/on-wait" ] && "$H/on-wait"
+    [ -e "$H/settled" ] && { echo '{"result":{"agent":{"agent_status":"idle"}}}'; exit 0; }
     [ -e "$H/waitfail" ] && { echo '{"error":{"code":"agent_not_found"}}' >&2; exit 1; }
     ms=$(echo "$*" | sed -n 's/.*--timeout \([0-9]*\).*/\1/p')
     sleep "$(awk -v m="${ms:-0}" 'BEGIN { printf "%.3f", m / 1000 }')"
     echo '{"error":{"code":"timeout"}}' >&2; exit 1 ;;
   "pane process-info") [ -e "$H/pi" ] && cat "$H/pi" ;;
+  "tab list") echo '{"result":{"tabs":[]}}' ;;
 esac
 exit 0
 STUB
-chmod +x "${WB}/herdr"
+# gh lists W/prs.json as the story's PRs, and no PR as open on the repo (--state open's heads).
+printf '#!/bin/sh\ncase "$*" in "pr list "*"--state open"*) ;; "pr list "*) cat "%s/prs.json" ;; esac\n' "${W}" > "${WB}/gh"
+chmod +x "${WB}/herdr" "${WB}/gh"
 # ps, on PATH only for act-test: pane w:1's shell (100) runs claude, whose tool shell runs make test.
 PS_BIN="${W}/ps-bin"; mkdir -p "${PS_BIN}"
 printf '%s\n' '#!/bin/sh' "printf '%s\\n' '100 1 20:00 -zsh' '200 100 20:00 claude' '300 200 10:00 /bin/zsh -c make test' '310 300 10:00 make test'" > "${PS_BIN}/ps"
@@ -133,7 +99,7 @@ P="${W}/proj"; OLD=$(($(date +%s) - 7200))
 # <role>, open in pane w:1. With a status, its Claude session sess-a is listed so, and its log holds one
 # tool call, 2 hours old; with -, it has no session and herdr answers for it.
 scene() {
-  rm -rf "${P}" "${P}-wt" "${W}/on-wait" "${W}/waitfail" "${W}/pi" "${W}/hstatus" "${W}/once" "${W}/projects/p" "${W}/claude.json"
+  rm -rf "${P}" "${P}-wt" "${W}/on-wait" "${W}/waitfail" "${W}/settled" "${W}/pi" "${W}/hstatus" "${W}/once" "${W}/projects/p" "${W}/claude.json"
   mkdir -p "${W}/projects/p"
   "${GIT[@]}" init -q "${P}"; mkdir -p "${P}/docs/stories" "${P}/.claude/swarm" "${P}/.swarm/state"
   : > "${P}/.claude/swarm/config"
@@ -167,6 +133,26 @@ wait_on() {
 incidents() { awk -F'\t' -v OFS='\t' '$2 == "incident" { sub(/ ~~ .*/, "", $5); print $2, $3, $5 }' "${P}/.swarm/events.tsv"; }
 # event <command> <target> [outcome] — an events.tsv line in P, as swarm.sh logs one (outcome ok).
 event() { printf '%s\t%s\t%s\tw:1\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "${3:-ok}" >> "${P}/.swarm/events.tsv"; }
+# sites <case> — one swarm.sh close of builder a in a fresh scene, herdr reading it idle and its one PR
+# closed, then the incident lines it wrote: stuck waits on a twice (each nudges it), then closes it met;
+# open-pr closes it with no cause and its PR open; any other case is the cause it is closed with.
+sites() {
+  scene a a code -; echo idle > "${W}/hstatus"; echo "goal = off" > "${P}/.claude/swarm/config"
+  "${GIT[@]}" init -q --bare "${W}/origin.git"; "${GIT[@]}" -C "${P}" remote add origin "${W}/origin.git"
+  "${GIT[@]}" -C "${P}" push -qf origin HEAD:main story/a
+  echo '[{"number":1,"state":"CLOSED","url":"https://github.com/o/r/pull/1","headRefOid":"f1"}]' > "${W}/prs.json"
+  case "$1" in
+    stuck) touch "${W}/settled"; wait_on a 1000; wait_on a 1000; close_on a met ;;
+    open-pr) sed 's/CLOSED/OPEN/' "${W}/prs.json" > "${W}/prs.tmp"; mv "${W}/prs.tmp" "${W}/prs.json"; close_on a ;;
+    *) close_on a "$1" ;;
+  esac
+  incidents
+}
+# close_on <args...> — swarm.sh close <args> in P, from another pane, its output in W/close.out.
+close_on() {
+  (cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_PANE_ID=w:me HERDR_WORKSPACE_ID=w CLAUDE_PROJECTS_DIR="${W}/projects" \
+    CLAUDE_STUB_AGENTS="${W}/claude.json" PATH="${WB}:${PATH}" bash "${REPO}/bin/swarm.sh" close "$@") > "${W}/close.out" 2>&1 || true
+}
 # timeout_scene <case> — one wait whose session (or herdr) never settles, by <case>, then its incidents.
 # Claude Code lists a status swarm.sh does not know (blocked) as unknown.
 timeout_scene() {
@@ -359,7 +345,7 @@ check "stall_reads with nothing running reads all 0" "$(reads none)" "bg=0 test=
 
 check "a stuck builder, waited on twice (nudged) and closed, writes one idle-no-pr line, the close's" "$(sites stuck)" \
   $'incident\ta\tidle-no-pr: closed (met) with no open or merged PR on story/a'
-check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(site_fields stuck)" "idle-no-pr role=code slug=a"
+check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(incident_fields "${P}/.swarm/events.tsv")" "idle-no-pr role=code slug=a"
 # fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
 # build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. Its
 # path_hash runs the binary's _path-hash, so it gets binary_run's frame.

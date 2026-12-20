@@ -10,14 +10,13 @@ import (
 const sessionLogArgs = 2
 
 func init() {
-	// bash's archive_session runs it in place of the inline Python that called report.py's session_log.
+	// Run alone by its tests: close's archive finds the log through the same report.Logs (_archive).
 	register("_session-log", entry{needsFrame: true, run: sessionLog})
 }
 
-// sessionLog is the _session-log entry, which bash's archive_session (bin/lib/lifecycle.sh) runs as
-// `binary_run _session-log <projects> <session>`. It prints report.Logs.SessionLog(projects, session,
-// "") on one line, as the inline program printed session_log's answer: the path of the session's log
-// under <projects>, or an empty line for none. It reads the folders through the store and writes
+// sessionLog is the _session-log entry, `_session-log <projects> <session>`. It prints
+// report.Logs.SessionLog(projects, session, "") on one line, as the inline program printed
+// session_log's answer: the path of the session's log under <projects>, or an empty line for none. It reads the folders through the store and writes
 // nothing, and exits 0. With any other number of arguments it exits exitUsage with one line.
 func sessionLog(c *call) int {
 	if len(c.args) != sessionLogArgs {

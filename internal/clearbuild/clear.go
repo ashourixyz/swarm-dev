@@ -1,5 +1,6 @@
-// Package clearbuild is bin/lib/lifecycle.sh's clear_build: it clears a story's build away (a failed
-// one, or one reconcile found merged or closed), so the next build starts fresh. Nothing runs it yet.
+// Package clearbuild is clear_build, once bash's: it clears a story's build away (a failed
+// one, or one reconcile found merged or closed), so the next build starts fresh.
+// cmd/swarm/close_build.go runs it.
 package clearbuild
 
 import (

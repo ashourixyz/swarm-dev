@@ -10,10 +10,10 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// The tab-record writers and checks close runs, rule for rule from bin/lib/lifecycle.sh's
+// The tab-record writers and checks close runs, rule for rule from the bash it replaced,
 // record_has, record_drop, record_kept, label_record, has_records and tab_ids. A record is the
 // PANE_RECORD file next_pane writes: one "<pane> <name>" line for each pane in the tab, named for
-// the tab's label, under .swarm/state. Nothing runs them yet.
+// the tab's label, under .swarm/state.
 
 // writeOverflow is what follows a label in its numbered overflow's record name: <label>-<n>.
 const writeOverflow = "-"

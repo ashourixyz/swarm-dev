@@ -27,11 +27,11 @@ trusted_not_object python3
 trusted_nan python3
 trusted_nested python3
 trusted_deep python3
-archive_session python3
-archive_only_archived python3
-archive_odd_projects python3
-archive_no_session python3
-archive_body python3 awk sed perl curl
+archive_session python3 sed perl gzip
+archive_only_archived python3 sed perl gzip
+archive_odd_projects python3 sed perl gzip
+archive_no_session python3 sed perl gzip
+archive_body python3 awk sed perl curl gzip
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
 reader_plugin_body python3 awk sed perl
@@ -42,6 +42,8 @@ reader_storyprs_body python3 awk sed perl
 reader_lists_body python3 awk sed perl
 reader_epicguard_body python3 awk sed perl
 base_body python3 awk sed perl
+close_body_review python3 awk sed perl
+close_body_conductor python3 awk sed perl
 storytext_body python3 awk sed perl
 reader_contents_body python3 awk sed perl
 reader_plugin_own_body python3 awk sed perl curl tr

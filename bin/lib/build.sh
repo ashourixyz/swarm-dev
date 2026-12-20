@@ -572,7 +572,7 @@ review_round() {
 # since the story's last build start began (an ok review-agent or review-agent:next line, each on the round
 # review_round gave then), or 0 with none. A review-agent:recheck refused with a full round due counts as
 # the findings round its wording nudge was not, once per round started (none counted since that start), so
-# the brief's --next after it runs. A story start that follows a kept close (keep_build's kept line, then
+# the brief's --next after it runs. A story start that follows a kept close (close's kept line, then
 # that close's own line), with no later ok close, reset or drop line of the slug and no reconcile that
 # reopened it (its PR closed unmerged), keeps both: the kept PR is still the one under review, so the
 # round cap still counts its rounds.
@@ -1944,7 +1944,7 @@ EOF
 }
 
 # goal_rule — with goal on, how a conductor reads why a builder stopped short of its reply, and the
-# close that cause takes. The causes are close_agent's; reading them is the goal spike's.
+# close that cause takes. The causes are close's (internal/closeagent's Causes); reading them is the goal spike's.
 goal_rule() {
   cat <<EOF
 Each builder works to a goal (goal = ${CFG_goal}). When \`swarm.sh wait\` returns idle for a builder

@@ -406,7 +406,7 @@ binary_exe() {
 # so binary_run works it out only for these, on each of their runs; every other entry runs with the name
 # unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
 # callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy _close-when-idle"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields"
 
 # BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
 # HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its

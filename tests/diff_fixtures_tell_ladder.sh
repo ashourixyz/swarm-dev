@@ -53,10 +53,11 @@ rm -rf .swarm/locks/step-up-b1; exit "${rc}"' _ "${TREE}/bin/swarm.sh" "${ROOT}/
 }
 
 # The step-up starts, closes b1's builder, and fails starting the next rung (tell's herdr opens no
-# pane): the findings are not sent, and tell says the step-up failed partway (STEP_UP_PARTWAY, 4).
+# pane): the findings are not sent, and tell says the step-up failed partway (STEP_UP_PARTWAY, 4). The close
+# archives b1's session, compared by its content (archive_plain, tests/diff_fixtures_archive.sh).
 fx_tell_ladder_partway() {
   tlf_project sonnet 2
-  tell_cmd findings
+  tell_cmd findings; archive_plain
   FX_CALLS+=("gh pr list")
 }
 
@@ -76,7 +77,8 @@ tlf_start_herdr() {
 
 # One findings tell counted and one herdr never sent: the first tell is sent (the never-sent one is not
 # counted, so it is round 2), and the next, at step_up_findings - 1 told, steps the build up to opus in
-# w:1 (ladder_step's 0), with the findings in its handover brief, and is not sent.
+# w:1 (ladder_step's 0), with the findings in its handover brief, and is not sent. b1's archived session is
+# compared as fx_tell_ladder_partway's is.
 fx_tell_ladder_step_up() {
   tlf_project sonnet 1
   tlf_never_sent
@@ -85,6 +87,7 @@ fx_tell_ladder_step_up() {
   FX_CMD=(bash -c 'rc=0; bash "$1" tell b1 findings "$2" || rc=$?; echo "first exit=${rc}"
 echo "[{\"sessionId\": \"sb\", \"status\": \"idle\"}]" > "$3/claude.json"
 bash "$1" tell b1 findings "$2"' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg" "${H}")
+  archive_plain
   FX_CALLS+=("herdr agent prompt w:9" "gh pr list" "herdr agent start b1")
 }
 
