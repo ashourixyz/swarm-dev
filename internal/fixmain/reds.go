@@ -40,6 +40,10 @@ const (
 	redsColumns    = 3                             // the columns of a row that names a command and a target
 )
 
+// ErrNotRetired is what RetireFixes' error wraps when a fix could not be taken off the board, where
+// bash's retire_fixes failed; an error without it is only a read's.
+var ErrNotRetired = errors.New("a fix-main story could not be taken off the board")
+
 // redsSHA is a whole commit sha, the one form a red's ancestry is judged in.
 var redsSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
@@ -431,7 +435,7 @@ func (r Reds) redsTips(reds []string) (have, tips []string) {
 // and gives a `retired: <story> (<why>)` line for each. fix_main calls it so only when FixAncestry says
 // yes. With a why (a green main; bash's `- <why>`) it retires every unstarted one, for that why, in any
 // repo. A fix building or in review is left to its builder. A delete that fails stops it, that fix not
-// logged.
+// logged, and the error wraps ErrNotRetired.
 func (r Reds) RetireFixes(key, why string) ([]string, error) {
 	fixes, err := r.redsToRetire(key, why)
 	var lines []string
@@ -446,7 +450,7 @@ func (r Reds) RetireFixes(key, why string) ([]string, error) {
 			said = redsSuperseded + f.By
 		}
 		if _, derr := r.Items.DeleteItem(r.redsStory(f.Short), r.Move); derr != nil {
-			return lines, errors.Join(err, derr)
+			return lines, errors.Join(err, ErrNotRetired, derr)
 		}
 		r.Record(redsFixMain, Prefix+f.Short, redsRetired+said)
 		lines = append(lines, redsRetired+Prefix+f.Short+" ("+said+")")
