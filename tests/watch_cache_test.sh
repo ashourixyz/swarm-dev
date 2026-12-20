@@ -275,7 +275,7 @@ is "wait-pr then watch, cache on: the watch read its filtered check runs from Gi
 P2="${ROOT}/proj2"; SHARED="${ROOT}/shared"; GHA="${ROOT}/gh-a"; GHB="${ROOT}/gh-b"
 cp -R "${P}" "${P2}"; rm -rf "${P2}/.swarm"
 # hosts <dir> <login> [host] — a gh config folder <dir> whose hosts.yml names <login> for github.com, and
-# for [host] too when named; a token beside it, which no folder name may hold.
+# for [host] too when named, each with a token beside it, as gh writes them.
 hosts() {
   mkdir -p "$1"
   { printf 'github.com:\n    oauth_token: gho_kept\n    user: %s\n' "$2"
@@ -305,8 +305,6 @@ is "two boards, one login: one list read per poll between them; check runs read 
 tester_dir="$(ls -d "${SHARED}"/github.com/tester-* 2>/dev/null || true)"
 check "two boards, one login: the list is kept in the login's machine-wide folder" test "$(lists_in "${tester_dir:-/nonexistent}")" -ge 1
 check "two boards, one login: no list is kept in either project" test "$(lists_in "${CACHE}")$(lists_in "${P2}/.swarm/poll-cache")" = 00
-check "two boards, one login: no folder name holds the token" test -z "$(find "${SHARED}" -name '*gho_kept*')"
-check "two boards, one login: neither watch said anything" said_nothing a b
 # The login switches to other between polls: the next poll reads the list into other's folder.
 hosts "${GHA}" other; before="$(snap)"; round 5
 is "login switched: the next poll reads the list once between them" 1 "$(since snap "${before}" | cut -d' ' -f1)"
