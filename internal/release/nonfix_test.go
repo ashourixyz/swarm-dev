@@ -595,8 +595,8 @@ var nonfixTestZone = time.FixedZone("UTC+14", 14*60*60)
 
 // TestNonFixChange runs the walk over every recorded case, each as bash's non_fix_change gave it: its
 // exit, its lines, its why, its one gh call (the day before from's commit date in UTC, which the run
-// reads in a zone where local time is a day on) and the cache files it leaves, rule3-... as bash
-// names them. It goes red when a change's row takes the wrong base or PR, a refusal's line drifts,
+// reads in a zone where local time is a day on) and the cache files it leaves, rule<NonFixRule>-... where
+// bash had rule3-.... It goes red when a change's row takes the wrong base or PR, a refusal's line drifts,
 // an answer is cached that bash would not cache (a no-PR line, a read past an unlisted commit, a
 // shallow edge, an empty range), a cached answer is missed or read when fresh, the day is read in
 // local time, or a cut or failed gh reads as a list.
@@ -787,7 +787,7 @@ func nonfixTestJudged(t *testing.T, d Deps, repo, from string, rows []NonFixRow)
 	}
 	own, lines := d.Own(repo), []string{}
 	for _, r := range rows {
-		if line, _ := d.JudgeChange(own, sha, r); line != "" {
+		if line, _, _ := d.JudgeChange(own, sha, r, nil); line != "" {
 			lines = append(lines, line)
 		}
 	}
