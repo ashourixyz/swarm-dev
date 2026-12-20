@@ -1,0 +1,50 @@
+# record.sh's header says how to read a row.
+s	ready	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	story:s3=status: blocked;depends_on: [s];epic: e
+s	none	epic:e=status: active
+s	open-dep	epic:e=status: active	story:s2=status: blocked;depends_on: [s, x];epic: e	story:x=status: ready;epic: e
+s	done-dep	epic:e=status: active	story:s2=status: blocked;depends_on: [s, x];epic: e	story:x=status: done;epic: e
+s	hand-step	epic:e=status: active	story:s2=status: blocked;depends_on: [s, operator:x];epic: e
+s	not-its-dep	epic:e=status: active	story:s2=status: blocked;depends_on: [ss, s-2];epic: e
+s	not-blocked	epic:e=status: active	story:s2=status: later;depends_on: [s];epic: e
+s	other-epic	epic:e=status: active	epic:f=status: active	story:s2=status: blocked;depends_on: [s];epic: f	story:s3=status: blocked;depends_on: [s]
+s	stacked-on	epic:e=status: active	story:s2=status: blocked;depends_on: [];epic: e	state:s2=stacked_on: s
+s	lead-kind	epic:e=status: active	story:l=status: blocked;depends_on: [s];epic: e;kind: lead	story:d=status: blocked;depends_on: [s];epic: e;kind: docs	story:c=status: blocked;depends_on: [s];epic: e;kind: chore	story:t=status: blocked;depends_on: [s];epic: e;kind: cod
+s	started	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	story:s3=status: blocked;depends_on: [s];epic: e	started=s2
+s	backlog	group=-	epic:e=status: active	story:s2=status: blocked;depends_on: [s]	story:s3=status: blocked;depends_on: [s];epic: e
+s	backlog-none	group=-	epic:e=status: active	story:s3=status: blocked;depends_on: [s];epic: e
+s	epic-not-active	epic:e=status: review	story:s2=status: blocked;depends_on: [s];epic: e
+s	epic-gone	story:s2=status: blocked;depends_on: [s];epic: e
+s	held	epic:e=status: active	story:h=status: blocked;depends_on: [s];epic: e;held_by: s	story:s2=status: blocked;depends_on: [s];epic: e	wt=h
+s	held-alone	epic:e=status: active	story:h=status: blocked;depends_on: [s];epic: e;held_by: s	story:i=status: blocked;depends_on: [s];epic: e;held_by: s	wt=h i
+s	held-no-worktree	epic:e=status: active	story:h=status: blocked;depends_on: [s];epic: e;held_by: s
+s	held-no-repo	epic:e=status: active	story:h=status: blocked;depends_on: [s];epic: e;held_by: s;repo: nowhere-at-all	wt=h
+s	held-epic-not-active	epic:e=status: review	story:h=status: blocked;depends_on: [s];epic: e;held_by: s	wt=h
+s	worktree-not-held	epic:e=status: active	story:w=status: blocked;depends_on: [s];epic: e	wt=w	started=w
+s	epic-waits	epic:e=status: active;depends_on: [g]	epic:g=status: active	story:s2=status: blocked;depends_on: [s];epic: e	story:h=status: blocked;depends_on: [s];epic: e;held_by: s	wt=h
+s	epic-waits-done	epic:e=status: active;depends_on: [g]	epic:g=status: done	story:s2=status: blocked;depends_on: [s];epic: e
+s	epic-waits-on-parent	epic:e=status: active;depends_on: [g];parent: g	epic:g=status: split	story:s2=status: blocked;depends_on: [s];epic: e
+s	epic-deps-unread	epic:e=status: active;depends_on: [g]	story:s2=status: blocked;depends_on: [s];epic: e	epicdeps=fail
+s	deps-unread	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	deps=fail
+s	deps-unread-backlog	group=-	story:s2=status: blocked;depends_on: [s]	deps=fail
+s	deps-unread-none-blocked	epic:e=status: active	deps=fail
+s	why	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	story:h=status: blocked;depends_on: [s];epic: e;held_by: s	wt=h	why=CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is
+s	why-ends-in-dot	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	why=CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.
+s	in-review	epic:e=status: active	story:s=status: review;epic: e	story:s2=status: blocked;depends_on: [s];epic: e
+s	in-review-with-why	epic:e=status: active	story:s=status: review;epic: e	story:s2=status: blocked;depends_on: [s];epic: e	why=CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is
+s	done-on-board	epic:e=status: active	story:s=status: done;epic: e	story:s2=status: blocked;depends_on: [s];epic: e
+s	story-unreadable	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	story:s3=status: blocked;depends_on: [s];epic: e	unreadable=stories/s2.md
+s	no-temp-folder	epic:e=status: active	story:s2=status: blocked;depends_on: [s];epic: e	tmp=gone
+s	fix-main	slug=fix-main-1234567	group=-	owner=e	story:s2=status: blocked;depends_on: [fix-main-1234567]
+s	fix-main-why	slug=fix-main-1234567	group=-	owner=e	why=CI on main at 1234567 is not green (red), so start none of the stories waiting on it until it is.
+s	fix-main-in-review	slug=fix-main-1234567	group=-	owner=e	story:fix-main-1234567=status: review
+s	fix-main-deps-unread	slug=fix-main-1234567	group=-	owner=e	story:s2=status: blocked;depends_on: [fix-main-1234567]	deps=fail
+s	fix-main-no-owner	slug=fix-main-1234567	group=-
+r	one-pr
+r	two-prs	url=https://github.com/o/r/pull/7 https://github.com/o/r2/pull/9
+r	no-epic	group=
+r	conductor-ran-it	agent=conduct-e
+r	review-agent-ran-it	agent=review-s
+r	backlog-conductor-ran-it	group=	agent=conduct-backlog
+r	fix-main	slug=fix-main-1234567	group=	owner=e
+r	fix-main-owner-ran-it	slug=fix-main-1234567	group=	owner=e	agent=conduct-e
+r	no-temp-folder	tmp=gone

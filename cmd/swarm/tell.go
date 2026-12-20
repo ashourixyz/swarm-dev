@@ -1,9 +1,9 @@
 package main
 
-// The tell and _tell entries: swarm.sh tell, and the _tell that bash's tell_agent and conductor_note
-// run, through internal/tell, its Deps filled from the packages that port each of its rules
-// (internal/tells, tellqueue, telldeliver, tellrounds, notes) and, for the rules still in bash,
-// tell-arms' arms through the bridge.
+// The tell and _tell entries: swarm.sh tell, and the _tell that bash's tell_agent runs, through
+// internal/tell, its Deps filled from the packages that port each of its rules (internal/tells,
+// tellqueue, telldeliver, tellrounds, notes) and, for the rules still in bash, tell-arms' arms through
+// the bridge. _conductor-note (conductor_note.go) runs the same tell in its own process.
 
 import (
 	"bytes"

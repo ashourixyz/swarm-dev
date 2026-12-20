@@ -7,6 +7,8 @@
 # Stage 1 names python3. A port epic adds a fixture's line once its command starts none of the
 # programs the port removes, and adds awk, sed, perl or curl to a line once the port drops it. A
 # fixture appears on one line only.
+# Put a new row right after the one whose name shares the longest start with yours, never at the end:
+# the order means nothing, and two PRs that both add at the end conflict.
 # Blank lines and lines that start with # are skipped.
 # A fixture may set FX_EXPECT, a line its command's stdout must hold, and then it is red unless its
 # command exits 0 and prints that line: tests/nopy_test.sh's header says how.
@@ -54,6 +56,7 @@ reader_release_body python3 awk sed perl curl tr
 reader_retro_body python3 awk sed perl curl
 release_upgrade_body python3 awk sed perl curl tr
 grants_body python3 awk sed perl
+costs_diff_body python3 awk sed perl
 findings_body python3 awk sed perl
 touches_rows_body python3
 session_state_body python3
@@ -229,6 +232,7 @@ tab_pane_body python3 awk
 brief_body python3 awk sed
 role_body python3 awk sed
 goal_preflight_body python3 awk
+conductor_note_body python3 awk sed perl
 brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat

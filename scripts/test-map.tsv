@@ -151,9 +151,11 @@ internal/merge/contents*.go internal/merge/testdata/contents/** cmd/swarm/reader
 # and doc_check_test.sh reads own-dir --list. It comes before the _reader row, which would take
 # reader_protected.go, and the internal/merge row, which would take protected.go.
 internal/merge/protected*.go cmd/swarm/reader_protected*.go	tests/merge_protected_hold_test.sh tests/grants_test.sh tests/merge_rules_test.sh tests/merge_protected_setting_test.sh tests/nopy_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The costs: line rule in a diff (internal/costsdiff), costs_diff's awk in Go: grants_test.sh drives it
-# through swarm.sh grants once grants reads it. It comes before the Go module row, which would take it.
-internal/costsdiff/**	tests/grants_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The costs: line rule in a diff (internal/costsdiff) and the _costs-diff entry bash's costs_diff runs it
+# by: merge_costs_setting_test.sh and merge_rules_who_test.sh drive them through merge --board's costs: hold
+# and grants_test.sh the rule through grants, nopy_test.sh runs fx_costs_diff_body with python3, awk, sed and
+# perl stubbed, and diff_run_test.sh reads the fixtures. It comes before the Go module row, which would take it.
+internal/costsdiff/** cmd/swarm/costs_diff*.go tests/diff_fixtures_costs_diff.sh	tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/grants_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # Review wait's causes from events.tsv (internal/reviewwait): no bash test drives it yet, and go-checks
 # runs its Go tests, so its tests are the Go module row's. It comes before that row, which would take it.
 internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -864,6 +866,9 @@ internal/telldeliver/**	tests/tell_blocked_test.sh tests/doc_check_test.sh tests
 # internal/notes, tell's note to a conductor and the prompt that wakes it in Go, which the binary's tell runs: CI's
 # go-checks job runs its Go tests, tell_note_test.sh drives it, and port_locks_test.sh holds its take sites' rows.
 internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/conductornote and the _conductor-note entry, which bash's conductor_note runs: CI's go-checks job runs the
+# Go tests, the merge and handover note tests drive it, and nopy_test.sh runs fx_conductor_note_body.
+internal/conductornote/** cmd/swarm/conductor_note*.go	tests/merge_note_test.sh tests/merge_board_note_test.sh tests/handover_note_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/paneagent, which agent a pane is (review_pane's rule and a note's sender), which the binary's red scan and
 # tell run: CI's go-checks job runs its Go tests, and the escalation, review agent and tell tests drive it.
 internal/paneagent/**	tests/tell_note_test.sh tests/review_agent_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -912,7 +917,7 @@ internal/stable/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/
 # internal/tellqueue, tell_queue to tell_queue_later in Go, which the binary's tell runs: CI's go-checks job runs its
 # Go tests, and the tell tests drive it.
 internal/tellqueue/**	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# The tell and _tell entries (cmd/swarm/tell.go), which swarm.sh tell and bash's tell_agent and conductor_note run:
+# The tell and _tell entries (cmd/swarm/tell.go), which swarm.sh tell and bash's tell_agent run, and _conductor-note in its process:
 # go-checks runs their Go tests, the tell tests drive them, and tell_lock_test.sh holds the queue lock's protocol.
 # The Go row's tests are its floor.
 cmd/swarm/tell.go cmd/swarm/tell_test.go	tests/tell_queue_test.sh tests/tell_queue_reach_test.sh tests/tell_note_test.sh tests/tell_blocked_test.sh tests/tell_lock_test.sh tests/tell_arms_test.sh tests/merge_note_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

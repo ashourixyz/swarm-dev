@@ -9,7 +9,7 @@
 #   internal  no environment sets it: a variable or constant inside the code.
 # files lists the files that name it, space-separated, with no line numbers.
 # name	kind	files
-SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/next/conduct.go internal/next/testdata/conduct/record.sh internal/nextpane/lead_agents.go
+SWARM_AGENT	handoff	bin/gh-shim/gh bin/lib/board.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/lead_cmd.go cmd/swarm/next.go cmd/swarm/next_pane.go hooks/agent-state.sh hooks/lead-session.sh hooks/lead-stop.sh hooks/merge-guard.sh internal/agentenv/names.go internal/conductornote/story.go internal/conductornote/testdata/story/record.sh internal/next/conduct.go internal/next/testdata/conduct/record.sh internal/nextpane/lead_agents.go
 SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_idle_slots.go internal/sections/flow_lead_queue.go
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
@@ -73,7 +73,7 @@ SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go
 SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NAME	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh
 SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh cmd/swarm/next.go
-SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh
+SWARM_NOTE_HERDR_WAIT	setting	bin/lib/merge.sh cmd/swarm/conductor_note.go
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	cmd/swarm/init.go
@@ -84,7 +84,7 @@ SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pol
 SWARM_POLL_CACHE_AGE	handoff	cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/brief/review_rules.go internal/brief/rules.go internal/brief/testdata/review_rules/dropped-lines-cmd.txt internal/brief/testdata/review_rules/dropped-lines.txt internal/brief/testdata/review_rules/finding.txt internal/brief/testdata/rules/codex_review_cmd.out internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out internal/initproject/testdata/board/record.sh internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/brief/review_rules.go internal/brief/rules.go internal/brief/testdata/review_rules/dropped-lines-cmd.txt internal/brief/testdata/review_rules/dropped-lines.txt internal/brief/testdata/review_rules/finding.txt internal/brief/testdata/rules/codex_review_cmd.out internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out internal/conductornote/testdata/story/record.sh internal/initproject/testdata/board/record.sh internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_PULL_LOCAL_WAIT	setting	bin/lib/lifecycle.sh
