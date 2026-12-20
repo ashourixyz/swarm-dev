@@ -3,7 +3,7 @@
 # findings_goal <slug> <since> <goal-file> <from> — send the builder a fresh /goal mid-turn, once its findings
 # are taken up, so the goal drives the fix (sent after the turn, the judge would find it met at once): the
 # findings addressed, the reply its brief asks for in its mode, and the turn bound. Mid-turn it sets at
-# once and costs one extra short turn, as build_story's does. send_goal's rules confirm it from entries newer
+# once and costs one extra short turn, as a story's start does. send_goal's rules confirm it from entries newer
 # than the tell, so the build-time goal never counts; a refusal or no entry fails naming the story.
 # <from> is who sent the tell, review or conductor, as tell read it for the header: the goal names the
 # review agent's findings, or the conductor's review findings, to match. The binary's _findings-goal
@@ -84,7 +84,7 @@ fix_main_rule() { binary_run _rule fix-main; }
 # The binary's `_rule startable` prints it (internal/brief/conduct_merge.go).
 startable_rule() { binary_run _rule startable "$1"; }
 
-# costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (touches_overlap):
+# costs_wait_rule — with merge = agent, a story --strict refusal that ends (costs money) (internal/touchesrows' OverlapCheck):
 # only the user merges the named story, so the conductor reports instead of waiting. Nothing under
 # costs_lifted, where no refusal ends so (money_walk).
 # The binary's `_rule costs-wait` prints it (internal/brief/conduct_merge.go).
@@ -104,7 +104,7 @@ held_ready_rule() { binary_run _rule held-ready; }
 
 # stacked_start_rule — what unblock's (stacked on <parents>) means, for both merge modes. With
 # stack_on_clash = on, also that the one story such a line names may be one it only clashes with
-# (clash_parent), which then holds it back no more.
+# (internal/unblock's ClashParent), which then holds it back no more.
 # The binary's `_rule stacked-start` prints it (internal/brief/conduct_merge.go).
 stacked_start_rule() { binary_run _rule stacked-start; }
 
@@ -121,38 +121,6 @@ story_path() {
     && git -C "${PROJECT_DIR}" ls-files --error-unmatch -- "${BOARD}/stories/$1.md" >/dev/null 2>&1; then
     echo "$(board_rel)stories/$1.md"
   else echo "${BOARD}/stories/$1.md"; fi
-}
-
-# board_text — stdin without the SET_FM_KEYS lines of its front matter: an older swarm.sh wrote its own
-# keys there, and a builder reads none of them (internal/boardpull's KeysOnly compares files the same way).
-board_text() {
-  # shellcheck disable=SC2016 # $0 is awk's
-  awk -v keys=" ${SET_FM_KEYS} " '/^---$/ { n++ } n == 1 && match($0, /^[a-z_]+:/) && index(keys, " " substr($0, 1, RLENGTH - 1) " ") { next } { print }'
-}
-
-# story_unpushed <slug> <src> <base> — refuse a story whose file in the main checkout has an edit
-# origin/<base> lacks, uncommitted (staged or not) or in a local commit. Its builder reads the
-# worktree's copy, made from origin/<base>, so it would miss the edit. The check is a three-way merge
-# of the main checkout's copy into origin's, from their merge base, each read through board_text: it
-# refuses on a conflict or when the merge changes origin's copy. So a main checkout only behind origin
-# passes, and so does an edit origin already has (a squash-merged board PR, even with later origin
-# changes to the file), or one to swarm.sh's own keys alone. A file missing from a side reads as empty,
-# so a story committed only here is refused. Only a story story_path names relative to the worktree is
-# checked: a sibling repo's story and an untracked one (fix_main's) are read from the board itself.
-story_unpushed() {
-  local rel mb tmp rc=0
-  rel="$(story_path "$1" "$2")"
-  [[ "${rel}" != /* ]] || return 0
-  mb="$(git -C "${PROJECT_DIR}" merge-base HEAD "origin/$3")" || mb="origin/$3"   # no shared history: any edit counts
-  tmp="$(mktemp -d)" || die "$1: mktemp failed; nothing was started"
-  board_text < "${PROJECT_DIR}/${rel}" > "${tmp}/here"
-  { git -C "${PROJECT_DIR}" show "${mb}:${rel}" 2>/dev/null || true; } | board_text > "${tmp}/base"
-  { git -C "${PROJECT_DIR}" show "origin/$3:${rel}" 2>/dev/null || true; } | board_text > "${tmp}/origin"
-  git merge-file -p "${tmp}/here" "${tmp}/base" "${tmp}/origin" > "${tmp}/merged" 2>/dev/null || rc=$?
-  cmp -s "${tmp}/merged" "${tmp}/origin" || rc=1
-  rm -rf "${tmp}"
-  [[ ${rc} -ne 0 ]] || return 0
-  die "$1: ${BOARD}/stories/$1.md in the main checkout has an edit origin/$3 lacks (uncommitted or in a local commit), and its builder reads the copy on origin/$3, so it would miss it; nothing was started: land the edit with swarm.sh board-pr (or push it), then start $1 again"
 }
 
 # goal_entry <name> <since-epoch> [<goal-file>] — the kind of the newest goal entry written at or
@@ -215,14 +183,6 @@ agent_kind() {
   return 1
 }
 
-# story_role <slug> — the role a story is built as, from the binary's _role entry (internal/story's
-# Role): escalate for a kind an agent builds once its attempts: reaches escalate_after (> 0), else its
-# kind, code-risky for code with risk: high, and with sonnet_share = N, code-sonnet for the other code
-# stories marked easy: true whose slug's cksum mod N is 0, so a slug always lands in the same arm. Only
-# a first attempt is sampled: a slug with an agents.tsv line already goes back to code. A missing story
-# or a bad attempts: prints the reason and returns 1.
-story_role() { binary_run _role --reason "$1"; }
-
 # goal_preflight <slug> <src> — before a builder starts: with goal off, require_claude and an empty
 # PREFLIGHT_GOAL; else PREFLIGHT_GOAL is the story's goal condition (internal/goal's Condition: its
 # **Done when** and **From review** named by story_path, reply_sentence, an IMPOSSIBLE escape and the
@@ -243,184 +203,6 @@ load_hold() {
   # shellcheck disable=SC2154 # CFG_<key> is set from bin/settings/ by load_settings
   [[ "${CFG_max_load}" != off ]] || return 0
   binary_run _load-hold "$1" "${CFG_max_load}" || exit   # its die line is the outcome
-}
-
-# old_build_hold <slug> <src> <base> — what keeps <slug>'s old build (its worktree, its story/<slug>
-# branch, or both) from being cleared for a new start, as one phrase; nothing when nothing does. Held
-# when, checked in this order: herdr cannot list its agents, or lists <slug>'s builder or review agent;
-# herdr cannot list its panes, or one is open in the worktree or a folder under it (by the path as
-# named or resolved); the folder is no worktree git knows, or git has locked it; `git status
-# --porcelain` in it prints anything; its HEAD, or the branch's tip, is on neither origin/story/<slug>
-# as this clone last saw it (a push sets that ref, and a branch GitHub deleted once its PR merged
-# leaves it behind) nor origin/<base>, which base_for has fetched; the branch has an open PR, or gh
-# cannot tell. These are tidy's worktree checks (internal/tidy's Worktrees), all but the folder name,
-# as the story is on the board here. The port-story epic's build-exists-go story moves this to Go with
-# build_exists.
-old_build_hold() {
-  local slug="$1" src="$2" base="$3" wt real branch="story/$1" agents panes n locked st tip url pr
-  wt="$(worktree_for "${src}" "${slug}")"
-  agents="$(herdr agent list 2>/dev/null </dev/null)" || { echo "herdr gave no agent list, so whether its builder still runs is unknown"; return 0; }
-  for n in "${slug}" "review-${slug}"; do
-    n="$(agent_name "${n}")"
-    [[ -z "$(list_field "${n}" pane_id any <<< "${agents}")" ]] || { echo "agent ${n} is still in herdr (swarm.sh close ${n} once it is done)"; return 0; }
-  done
-  if [[ -e "${wt}" ]]; then
-    real="$(cd "${wt}" && pwd -P)" || real="${wt}"
-    panes="$(herdr pane list 2>/dev/null </dev/null | json "'\n'.join('%s\t%s' % (p.get('pane_id') or '-', (p.get('cwd') or '').rstrip('/')) for p in d['result']['panes'])" 2>/dev/null)" \
-      || { echo "herdr gave no pane list, so whether a pane is open in ${wt} is unknown"; return 0; }
-    # As the path is named here or through any symlink in the way, as herdr may give either.
-    st="$(A="${wt}" B="${real}" awk -F'\t' '$2 != "" && ($2 == ENVIRON["A"] || index($2, ENVIRON["A"] "/") == 1 || $2 == ENVIRON["B"] || index($2, ENVIRON["B"] "/") == 1) { print "pane " $1 " is open in " ENVIRON["A"]; exit }' <<< "${panes}")"
-    [[ -z "${st}" ]] || { echo "${st}"; return 0; }
-    # 1 when git lists the folder as a locked worktree, 0 unlocked, nothing when git does not list it,
-    # matched as git names it or through any symlink in the way.
-    # shellcheck disable=SC2016 # $0 is awk's
-    locked="$(git -C "${src}" worktree list --porcelain 2>/dev/null </dev/null | awk -v a="${wt}" -v b="${real}" '
-      /^worktree / { p = substr($0, 10); on = (p == a || p == b); if (on) f = 1 }
-      on && /^locked/ { l = 1 }
-      END { if (f) print l + 0 }')" || locked=""
-    [[ -n "${locked}" ]] || { echo "${wt} is no worktree git knows (remove it by hand)"; return 0; }
-    [[ "${locked}" == 0 ]] || { echo "${wt} is locked (git worktree unlock it first)"; return 0; }
-    st="$(git -C "${wt}" status --porcelain 2>/dev/null)" || { echo "git status fails in ${wt}"; return 0; }
-    [[ -z "${st}" ]] || { echo "${wt} has uncommitted work"; return 0; }
-  fi
-  for n in worktree branch; do
-    if [[ "${n}" == worktree ]]; then [[ -e "${wt}" ]] || continue; tip="$(git -C "${wt}" rev-parse -q --verify HEAD 2>/dev/null)" || tip=""
-    else tip="$(git -C "${src}" rev-parse -q --verify "refs/heads/${branch}" 2>/dev/null)" || continue; fi
-    { [[ -n "${tip}" ]] && { git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${branch}" 2>/dev/null \
-        || git -C "${src}" merge-base --is-ancestor "${tip}" "refs/remotes/origin/${base}" 2>/dev/null; }; } \
-      || { echo "its ${n} has commits not on origin (${tip:0:7} is on neither origin/${branch} nor origin/${base})"; return 0; }
-  done
-  url="$(git -C "${src}" remote get-url origin 2>/dev/null)" || { echo "${src} has no origin"; return 0; }
-  pr="$(gh pr list -R "${url}" --head "${branch}" --state open --json url --jq '.[0].url // empty' </dev/null 2>/dev/null)" \
-    || { echo "gh could not list the open PRs, so whether ${branch} has one is unknown"; return 0; }
-  [[ -z "${pr}" ]] || echo "${branch} has an open PR, ${pr}"
-}
-
-# clear_old_build <slug> <src> — remove <slug>'s old build once old_build_hold finds nothing holding it:
-# `git worktree remove` (never --force, so git refuses a worktree that gained changes since), a
-# `git worktree prune`, and the local story/<slug>. Says what it removed; dies with nothing started when git refuses. origin's
-# story/<slug>, if GitHub kept it, stays: build_story's brief tells the new build its first push
-# replaces it.
-clear_old_build() {
-  local wt branch="story/$1" err gone=""
-  wt="$(worktree_for "$2" "$1")"
-  if [[ -e "${wt}" ]]; then
-    err="$(git -C "$2" worktree remove "${wt}" 2>&1 </dev/null)" || die "$1: could not remove its old worktree ${wt}: ${err%%$'\n'*}; nothing was started"
-    gone="its worktree ${wt}"
-  fi
-  # A worktree folder removed by hand leaves git's record of it, which keeps the branch from deletion.
-  git -C "$2" worktree prune </dev/null 2>/dev/null || true
-  if git -C "$2" show-ref -q --verify "refs/heads/${branch}"; then
-    err="$(git -C "$2" branch -q -D "${branch}" 2>&1 </dev/null)" || die "$1: could not delete its old branch ${branch}: ${err%%$'\n'*}; nothing was started"
-    gone="${gone:+${gone} and }its branch ${branch}"
-  fi
-  echo "${1}: cleared its old build (${gone:-none here, only origin/${branch}}): nothing uncommitted, every commit on origin, no open PR; starting it afresh"
-}
-
-build_story() {
-  local slug="$1" strict="${2:-}" story="${BOARD}/stories/$1.md" kind repo src role wt branch prompt base epic goal="" parents names since
-  local try rc err why class pane clash="" reused=""
-  [[ -f "${story}" ]] || die "no story ${story}"
-  # A fix-main- slug fix_main did not write is a planner's, and git skips its file (fix_main_slug_why).
-  if [[ -n "${strict}" ]] && ! fix_main_wrote "${slug}"; then
-    why="$(fix_main_slug_why "${slug}")"; [[ -z "${why}" ]] || die "${why}"
-  fi
-  [[ "$(fm "${story}" status)" == ready ]] || die "${slug} is not status: ready"
-  ! under_lead_hold "${slug}" story || die "${slug} is held by the lead (${LEAD_HOLD_WHY}): start it only after swarm.sh hold --release ${slug}; nothing was started"
-  kind="$(fm "${story}" kind)"; kind="${kind:-code}"
-  case "${kind}" in
-    code|docs|chore) ;;
-    lead) die "${slug} is kind: lead — real cloud, credentials or a human step; the lead runs it, not a swarm agent" ;;
-    operator) die "${slug} is kind: operator, which is now kind: lead: change it, and mark the user's step **You:**" ;;
-    *) die "${slug} has kind: ${kind}; an agent builds only code, docs or chore" ;;
-  esac
-  [[ -z "${strict}" ]] || load_hold "${slug}"   # before anything is made, as the clash check below
-  # With stack_on_clash = on, the one open PR it clashes with, which it stacks on in place of waiting.
-  clash="$(clash_parent "${story}")" || clash=""
-  touches_overlap "${slug}" "${strict}" "${clash}"   # before anything is made, so --strict leaves nothing behind
-  repo=$(sed -n 's/^repo: *//p' "${story}" | head -1)   # a repo in repos_dir; empty is the project's own
-  role="$(story_role "${slug}")" || die "${role}"
-  names="$(story_env "${story}")" || die "${names}"
-  binary_run policy "${role}" >/dev/null || exit   # its die line is the outcome
-  src="$(repo_dir "${repo}")" || die "${slug}: ${src}"
-  # Before the worktree exists, so a refusal leaves nothing to clean up.
-  require_trusted "${src}"
-  goal_preflight "${slug}" "${src}"; goal="${PREFLIGHT_GOAL}"
-  base="$(base_for "${src}")"
-  story_unpushed "${slug}" "${src}" "${base}"   # needs base_for's fetch; still before the worktree
-  branch="story/${slug}"; wt="$(worktree_for "${src}" "${slug}")"
-  if build_exists "${src}" "${slug}"; then
-    # Only origin's branch: another machine's build, which a conductor's fresh start would replace.
-    # A small fix in place of build_exists' port (the port-story epic's build-exists-go story).
-    [[ -z "${strict}" || -e "${wt}" ]] || git -C "${src}" show-ref -q --verify "refs/heads/${branch}" \
-      || die "${slug}: started elsewhere: origin/${branch} has no worktree here, so nothing was started: the lead re-adopts that build, or, once no open PR is on ${branch}, runs swarm.sh story ${slug} to build it afresh"
-    [[ -z "$(get_fm "${story}" held_by)" ]] \
-      || die "${slug} was held until its parents merged, and its build is kept in ${wt}: never start it again. Act on the Stacked line swarm.sh status prints for ${slug}, then review it again and run swarm.sh review ${slug} <PR URL>"
-    why="$(old_build_hold "${slug}" "${src}" "${base}")"
-    [[ -z "${why}" ]] \
-      || die "${slug} has a build already (${branch} or ${wt} exists in ${src}), and ${why}: it has started, so wait on its builder, and to build it again from scratch remove that worktree and branch first"
-    clear_old_build "${slug}" "${src}"; reused=1
-  fi
-  # Recorded as the story's stacked_on:, which story_deps reads, so review holds it, unblock readies it
-  # and reconcile restacks it as a depends_on child.
-  [[ -z "${clash}" ]] || state_set "${story}" stacked_on "${clash}"
-  parents="$(open_parents "${story}")" \
-    || die "${slug}: its depends_on could not be read, so whether it starts on a parent's branch is not known; nothing was started"
-  if [[ -n "${parents}" ]]; then stack_start "${story}" "${src}" "${wt}" "${parents}"
-  else
-    git -C "${src}" worktree add -q -b "${branch}" "${wt}" "origin/${base}"
-    # A build on the base has no Stacked line: its record (stack_start's, which the guard reads) holds no
-    # branch, so no parent an earlier build's named stays allowed. A missing record would allow every merge,
-    # as for a build from before the guard.
-    why="$( (binary_run _stack-allow set "${slug}") 2>&1)" \
-      || echo "${slug}: could not empty .swarm/stack/${slug} (${why##*$'\n'}), so the guard lets its builder merge another story's branch" >&2
-  fi
-  prompt="${PROJECT_DIR}/.swarm/briefs/${slug}.md"; mkdir -p "$(dirname "${prompt}")"
-  rm -f "${prompt%.md}.goal.md"   # an earlier build's, which a goal-off retry must not keep
-  story_brief "${slug}" "${src}" "${base}" > "${prompt}"
-  [[ -z "${parents}" ]] || stack_brief "${base}" >> "${prompt}"
-  # A cleared old build may leave origin's story/<slug>, which a plain push of the new branch cannot move.
-  [[ -z "${reused}" ]] \
-    || printf '%s\n' "This slug was built before, and origin may still have that build's ${branch}, with no open PR: if a plain push of your branch is refused as not a fast-forward, push with \`git push --force-with-lease origin ${branch}\`, which replaces it." >> "${prompt}"
-  [[ -z "${clash}" ]] || printf '%s\n' "${clash} is no depends_on of this story: its touches clash with yours, and stack_on_clash = on started you on its branch in place of waiting for its merge." >> "${prompt}"
-  [[ -z "${goal}" ]] || printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
-  # An epic's story gets a pane in the epic's tab; a one-off gets a tab of its own.
-  epic="$(fm "${story}" epic)"
-  # A start that ran nothing (start_retryable; an unclear one, whose brief may have gone, never is) is
-  # tried again in this process, with the same worktree and brief, after a 3-second nap and once the
-  # failed try's pane is closed, up to STARTS_PER_REVIEW starts in all. Each retried failure is a story
-  # event ending (try N of STARTS_PER_REVIEW); the last try's is the command's own, from the die here.
-  # OUTER_START_RETRY keeps start_agent's own fresh-pane retry off, so the two never nest.
-  # Not `if start_agent`: there set -e is ignored inside start_agent too. Its die is the
-  # subshell's, so it writes no outcome, and the die below gives the command its line.
-  for (( try = 1; ; try++ )); do
-    since="$(date +%s)"   # before the brief: send_goal counts a turn that ran since as having taken it
-    set +e; { err="$( set -e; OUTER_START_RETRY=1 start_agent "${epic:-${slug}}" "${slug}" "${wt}" "${role}" "${prompt}" "${slug}" "${names}" 2>&1 1>&3 )"; } 3>&1; rc=$?; set -e
-    if [[ ${rc} -eq 0 ]]; then [[ -z "${err}" ]] || printf '%s\n' "${err}" >&2; break; fi
-    if [[ "${err}" != *"swarm: "* ]]; then [[ -z "${err}" ]] || printf '%s\n' "${err}" >&2; exit "${rc}"; fi
-    why="${err##*swarm: }"; [[ -z "${err%swarm: *}" ]] || printf '%s' "${err%swarm: *}" >&2
-    # Nor is one whose pane may be left open: start_agent could not close it, or herdr cannot list its
-    # agents or panes, so the lookup below would read an open pane as none.
-    class="$(start_retryable "${err}")" && [[ "${err}" != *"could not be closed"* ]] || die "${why}"
-    { herdr agent list && herdr pane list; } >/dev/null 2>&1 \
-      || die "${why} (herdr could not list its agents or panes, so its pane may be left open: it is not started again)"
-    pane="$(agent_field "$(agent_name "${slug}")" pane_id)"; [[ -n "${pane}" ]] || pane="$(tab_pane "${epic:-${slug}}" "${slug}")"
-    if [[ -n "${pane}" ]] && ! herdr pane close "${pane}" >/dev/null 2>&1; then
-      die "${why} (its pane ${pane} could not be closed, so it is not started again: close it by hand)"
-    fi
-    why="${why//$'\n'/ }; it ran nothing: ${class} (try ${try} of ${STARTS_PER_REVIEW})"
-    [[ ${try} -lt ${STARTS_PER_REVIEW} ]] || die "${why}"
-    echo "swarm: ${why}" >&2; record_event story "${slug}" "${why}"
-    # That failed story line ends stack_start's stacked event for stacked_parents, so the next try's
-    # build needs its own, as the same worktree still sits on its parents.
-    [[ -z "${parents}" ]] || record_event stacked "${slug}" "${STACK_ON}"
-    nap 3
-  done
-  # story_role has checked attempts: is a whole number. The build is attempt attempts + 1.
-  [[ "${role}" != escalate ]] || record_event escalate "${slug}" "ok (attempt $(( $(get_fm "${story}" attempts) + 1 )))"
-  # Once the brief is taken up: mid-turn the goal sets at once and costs one extra short turn; after a
-  # short first turn that already ended, it starts a turn of its own.
-  [[ -z "${goal}" ]] || send_goal "${slug}" "${prompt%.md}.goal.md" brief "${since}"
 }
 
 # review_agent <slug> <PR URL> — start review-<slug> on a story's PR in the story's worktree and tab,
@@ -536,7 +318,7 @@ name_clash() {
   binary_run _name-clash "${STATE_DIR}" "$@" <<< "${list}" || exit 1
 }
 
-# STARTS_PER_REVIEW: how many starts review_agent makes of review-<slug>, and build_story of a
+# STARTS_PER_REVIEW: how many starts review_agent makes of review-<slug>, and the story command (internal/story's Build) of a
 # builder, while each one runs nothing (start_retryable).
 STARTS_PER_REVIEW=3
 
@@ -552,7 +334,7 @@ start_unclear() { binary_run _start-unclear "$1"; }
 # pane_not_found or `pane <id> not found`, a pane's shell that did not take the agent's environment
 # (clean_env), or agent_not_found; or the start was unclear (start_unclear) and <state>, read_state's
 # for its agent, is none, gone or herdr: (nothing runs to have the brief). With no <state>
-# (build_story's), an unclear start never is. Line by line, so words from two lines (a warning, then
+# (the story command's), an unclear start never is. Line by line, so words from two lines (a warning, then
 # another failure) never make one of herdr's texts. The binary's _start-retryable entry
 # (cmd/swarm/start_retryable.go, internal/startretry's Retryable) decides.
 start_retryable() { binary_run _start-retryable "$@"; }
@@ -1079,7 +861,7 @@ review_on_head() {
 }
 
 # review_stack_note <slug> <base> — for a story stacked on parents (stacked_parents on: those merged
-# in, not one stack_start left out), that their commits are in its diff against <base> but are not its
+# in, not one internal/stack's Start left out), that their commits are in its diff against <base> but are not its
 # own; nothing for any other story.
 review_stack_note() {
   local parents b="" p
@@ -1687,142 +1469,6 @@ EOF
   rules="$(project_rules)"
   [[ -z "${rules}" ]] || printf '\n%s\n' "${rules}"
 }
-
-# stack_start <story> <repo-dir> <worktree> <parents> — a stacked story's worktree, on story/<slug> at
-# the first parent's branch, with each other parent's branch merged in. A parent's branch is its open
-# PR's head (the binary's _reader parent-branch: the newest open PR of those on story/<p> and in its
-# prs: line), fetched from origin. When a parent has no open PR, its PRs cannot be told apart or its
-# branch cannot be fetched, the story goes back to blocked (in BOARD_STATE_DIR, as unblock's) and
-# nothing is made, after a line saying why. A parent whose merge conflicts is left out: the
-# merge is aborted and the worktree stays on the parents merged so far; its code reaches the child
-# through the base once its PR merges. Any other failed merge leaves no worktree or branch, and says
-# what the parent was merged into and why (merge_clash). For the brief it sets STACK_PRS to every
-# parent's PR URL, STACK_MERGED to the parents merged in (the first among them) and STACK_LEFT to a
-# line per left-out parent (`<p>: conflicts with <q> in <files>`). STACK_ON is the stacked event's
-# outcome, which it records: `ok (on <merged>)`, with `; left <p>: conflicts with <q> in <files>` per
-# left-out parent before the `)` (stacked_parents reads both parts). .swarm/stack/<slug> is made to hold
-# the branches of the parents merged in, and no earlier build's (`_stack-allow set`): the branches the
-# guard lets the builder merge. A failed write says so on stderr and starts the build all the same.
-stack_start() {
-  local story="$1" src="$2" wt="$3" slug p pr br got why merged on files i q sign=() allow=() ps=() refs=()
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ "${CFG_sign_commits}" != true ]] || sign=(-S)
-  slug="$(basename "${story}" .md)"; STACK_PRS=""; STACK_LEFT=""
-  for p in $4; do
-    # `<PR URL> <branch>` on its last line; on a failure, the reason on stderr, or nothing for no open PR.
-    if ! got="$(binary_run _reader parent-branch "${src}" "${p}" 2>&1)"; then
-      set_status "${story}" blocked
-      got="${got##*$'\n'}"; got="${got#"swarm: _reader parent-branch: "}"
-      [[ -n "${got}" ]] || die "${slug}: ${p} has no open PR on story/${p} (or git or gh cannot reach it), so ${slug} is blocked again and nothing was made"
-      die "${slug}: ${got}; ${slug} is blocked again and nothing was made"
-    fi
-    got="${got##*$'\n'}"; pr="${got%% *}"; br="${got#* }"
-    if ! git -C "${src}" fetch -q origin "+refs/heads/${br}:refs/remotes/origin/${br}" 2>/dev/null; then
-      set_status "${story}" blocked
-      die "${slug}: ${p}'s open PR ${pr} is on ${br}, which git cannot fetch from origin, so ${slug} is blocked again and nothing was made"
-    fi
-    STACK_PRS+="${STACK_PRS:+ }${pr}"; ps+=("${p}"); refs+=("origin/${br}")
-  done
-  # No upstream: a plain push must never reach the parent's branch.
-  git -C "${src}" worktree add -q --no-track -b "story/${slug}" "${wt}" "${refs[0]}"
-  merged="${refs[0]}"; on="${ps[0]}"; allow=("${refs[0]#origin/}")
-  for ((i = 1; i < ${#ps[@]}; i++)); do
-    p="${ps[i]}"
-    if why="$(git -C "${wt}" merge -q --no-edit ${sign[@]+"${sign[@]}"} "${refs[i]}" 2>&1)"; then
-      merged+=" ${refs[i]}"; on+=" ${p}"; allow+=("${refs[i]#origin/}"); continue
-    fi
-    why="$(merge_clash "${wt}" "${refs[i]}" "${merged}" "${why##*$'\n'}")"
-    # A conflict (files git left unmerged, as merge_clash read them, and a merge to abort): leave p out
-    # and go on. merge_clash's line is then `<p's ref> and <q's ref> conflict in <files>`, and q is the
-    # parent whose ref that is.
-    files="$(git -C "${wt}" diff --name-only --diff-filter=U)"
-    if [[ -n "${files}" ]] && git -C "${wt}" merge --abort 2>/dev/null; then
-      why="${why#"${refs[i]} and "}"; why="${why%% conflict in *}"
-      for ((q = 0; q < i; q++)); do [[ "${refs[q]}" != "${why}" ]] || { why="${ps[q]}"; break; }; done
-      STACK_LEFT+="${STACK_LEFT:+$'\n'}${p}: conflicts with ${why} in ${files//$'\n'/, }"
-      continue
-    fi
-    git -C "${src}" worktree remove --force "${wt}"; git -C "${src}" branch -q -D "story/${slug}"
-    die "${slug}: ${why}; no worktree or branch was made"
-  done
-  STACK_MERGED="${on}"; STACK_ON="ok (on ${on}${STACK_LEFT:+; left ${STACK_LEFT//$'\n'/; left }})"
-  record_event stacked "${slug}" "${STACK_ON}"
-  # The guard (hooks/merge-guard.sh) lets the builder merge the branches its Stacked line may name: those
-  # of the parents merged in, never one left out. In a subshell, so a binary that cannot run fails only this.
-  # set, not add: an earlier build's record named parents this start may have left out.
-  why="$( (binary_run _stack-allow set "${slug}" "${allow[@]}") 2>&1)" \
-    || echo "${slug}: could not record ${on} in .swarm/stack/${slug} (${why##*$'\n'}), so the guard refuses a merge of their branches that its Stacked line names" >&2
-}
-
-# stack_brief <base> — build_story's stacked lines for the brief, from stack_start's STACK_MERGED,
-# STACK_LEFT and STACK_PRS: the branches it starts on, a line per left-out parent saying its code
-# arrives through <base> once its PR merges, and to open the PR against <base> with Merge after every
-# parent's PR.
-stack_brief() {
-  local l
-  printf '%s\n' "This story is stacked: your branch starts on the branches of ${STACK_MERGED}, whose PRs are still open."
-  while IFS= read -r l; do
-    [[ -z "${l}" ]] || printf '%s\n' "${l%%:*} is left out, as its branch${l#*:}: its code is not in yours. It reaches your branch through \`$1\` once its PR merges, when \`swarm.sh status\` says to merge \`origin/$1\` in."
-  done <<< "${STACK_LEFT}"
-  printf '%s\n' "Open your PR against \`$1\` all the same, with \`Merge after ${STACK_PRS}\` in its body."
-}
-
-# merge_clash <worktree> <ref> <merged refs> <git's last line> — why merging <ref> failed in
-# <worktree>: the first of <merged refs> that changes a file the merge left unmerged, and those files;
-# with none unmerged, what it was merged into and git's line.
-merge_clash() {
-  local r files other=""
-  files="$(git -C "$1" diff --name-only --diff-filter=U)"
-  [[ -n "${files}" ]] || { echo "cannot merge $2 into ${3// / + } (${4})"; return; }
-  for r in $3; do
-    # A here-string, not a pipe: grep -q can exit first, and pipefail would read that as no match.
-    if grep -qFx -f <(printf '%s\n' "${files}") <<< "$(git -C "$1" diff --name-only "$(git -C "$1" merge-base "${r}" "$2")" "${r}")"; then
-      other="${r}"; break
-    fi
-  done
-  echo "$2 and ${other:-${3%% *}} conflict in ${files//$'\n'/, }"
-}
-
-# touches_overlap <slug> [strict] [skip] — warn on stderr for each story of another epic (no epic counts as
-# another) that is open, in review, held (held_by:, its PR open) or with its builder open, and whose
-# touches overlap <slug>'s, but for the story [skip], which <slug> stacks on (clash_parent); with
-# strict, die naming it. builder_state runs only for overlapping ready stories (touches_rows finds
-# them; no other status can have a builder). When it is unknown, or touches_rows fails, strict
-# refuses and plain mode warns that it cannot tell.
-touches_overlap() {
-  local slug="$1" strict="${2:-}" skip="${3:-}" rows other epic status entry state msg
-  if ! rows="$(touches_rows "${slug}")"; then
-    msg="cannot read the board's touches, so cannot tell whether another epic's open story overlaps ${slug}; retry ${slug} once they can be read"
-    [[ -z "${strict}" ]] || die "${slug}: ${msg}"
-    echo "warning: ${msg}" >&2; return 0
-  fi
-  while IFS=$'\t' read -r other epic status entry; do
-    [[ -z "${skip}" || "${other}" != "${skip}" ]] || continue
-    case "${status}" in
-      review|held) state=open ;;
-      ready) state="$(builder_state "${other}" </dev/null)" ;;
-      *) continue ;;
-    esac
-    case "${state}" in
-      open) msg="${other} (epic ${epic}) is open and touches ${entry}; start ${slug} after it merges"
-            # Its merge waits on the user (money_walk), maybe for days.
-            [[ -z "$(money_walk "${other}")" ]] || msg+=" (costs money)" ;;
-      unknown) msg="cannot tell whether the builder of ${other} (epic ${epic}), which touches ${entry}, is open (herdr cannot list its agents); retry ${slug}" ;;
-      *) continue ;;
-    esac
-    [[ -z "${strict}" ]] || die "${slug}: ${msg}"
-    echo "warning: ${msg}" >&2
-  done <<< "${rows}"
-}
-
-# touches_rows <slug> — a line per story of another epic (no epic counts as another) whose touches
-# clash with <slug>'s: slug, epic (none for no epic), status (held for a story with held_by:; both read
-# from its state file first; - for none) and its clashing entries. <slug>'s depends_on parents, and the
-# stories that name <slug> in theirs, are left out: a stacked story starts on its parents' branches. The
-# binary's _touches-rows entry reads the board (cmd/swarm/touches_rows.go); internal/touchesrows' Rows,
-# Entries and Overlap give the rules: how touches are split, when two entries clash, and that a list
-# file never does. It fails, printing no row, when it cannot read the board or <slug> has no story.
-touches_rows() { binary_run _touches-rows "$1"; }
 
 # board_pr_merge_rule — who lands a conductor's board PR: the conductor with merge = agent, the user
 # with merge = human. A story-scope edit, a hold or a finish PR gets no codex-review under either.

@@ -169,7 +169,7 @@ step_up() {
 
 # step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
 # of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# build_story never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as a close asks, no PR on story/<slug>
+# the story command never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as a close asks, no PR on story/<slug>
 # merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
 # repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. Run in the caller's shell, so a
 # die is the command's own.
@@ -419,7 +419,7 @@ step_up_note() {
 }
 
 # restart_build <slug> — `restart`: start a started story's builder again once herdr no longer lists it
-# (the no-agent exit for a ready story, internal/noagent's Exit), in its worktree and on its branch, in the tab build_story puts
+# (the no-agent exit for a ready story, internal/noagent's Exit), in its worktree and on its branch, in the tab the story command puts
 # it in. Its newest agents.tsv line gives its role, kind, model and session. When the resume command
 # resume_file wrote for that Claude session (RESUME_DIR/<session>.argv) names a session that took a
 # prompt (restart_session, restart_took), it reopens that session (restart_resume); else it starts a
@@ -487,7 +487,7 @@ restart_build() {
   names="$(story_env "${f}")" || die "${names}"
   # A builder with no session starts fresh (upgrade's case): restart_fresh's own refusals too.
   [[ -z "${check}" ]] || { restart_fresh_ready "${slug}" "${src}" "${role}"; return 0; }
-  tab="$(fm "${f}" epic)"; tab="${tab:-${slug}}"   # as build_story: the epic's tab, or a one-off's own
+  tab="$(fm "${f}" epic)"; tab="${tab:-${slug}}"   # as the story command: the epic's tab, or a one-off's own
   resume=""
   ! manual_marked "${name}" "${session}" || manual=manual
   if [[ -z "${manual}" && "${kind}" == claude && "${session}" != - && -f "${RESUME_DIR}/${session}.argv" ]]; then
@@ -725,7 +725,7 @@ stepped_up_since() {
 # whose last session dropped to manual mode: the builder's
 # brief (story_brief), then why the build was handed on (for restart-manual, a note naming the open PR
 # or none and the branch head), the PR body's Models: line, for a story
-# stacked on parents with open PRs build_story's Merge after note, the story as the board holds it
+# stacked on parents with open PRs the story command's Merge after note, the story as the board holds it
 # (the last builder may have deleted it from the worktree already), the diff from handover_from
 # (committed, uncommitted and untracked; its first HANDOVER_DIFF_LINES lines, in a fence longer than
 # any run of backticks in it), the review agent's review file when it is of this HEAD (a pass or a

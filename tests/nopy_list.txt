@@ -242,6 +242,9 @@ role_body python3 awk sed
 goal_preflight_body python3 awk
 conductor_note_body python3 awk sed perl
 story_note_body python3 awk sed perl
+story_goal_body python3 awk sed perl
+story_stacked_body python3 awk sed perl
+story_strict_body python3 awk sed perl
 brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat

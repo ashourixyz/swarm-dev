@@ -15,7 +15,7 @@ func init() {
 }
 
 // readerOpenPRParent is `_reader parent-branch <repo-dir> <slug>`, which bash's stack_start
-// (bin/lib/build.sh) runs for each parent of a stacked story: unblock.Board's ParentBranch, the
+// ran for each parent of a stacked story (the story entry reads it in process): unblock.Board's ParentBranch, the
 // parent's open PR and its head branch as `<PR URL> <branch>` and a LF, exiting 0. With no open PR
 // it prints nothing and exits readerUnblockNone, as open_pr failed. When the parent's PRs cannot be
 // told apart (a read that fails, or the newest two opened in the same second), it prints one line on

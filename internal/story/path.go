@@ -16,6 +16,8 @@ const pathGitBound = GitSeconds * time.Second
 // Board is the board and project as bash holds them, for Path and Unpushed: BOARD, PROJECT_DIR,
 // board_rel's output (BoardRel: the board's path from the project root with a trailing /, empty for a
 // board at the root) and BOARD_IN_REPO = 1 (InRepo), with the store and the repo they read through.
+// Tmp is the folder Unpushed makes its copies' folder in, as mktemp -d takes TMPDIR; empty is
+// <ProjectDir>/.swarm.
 type Board struct {
 	Store      iface.Store
 	Repo       iface.Repo
@@ -23,6 +25,7 @@ type Board struct {
 	ProjectDir string
 	BoardRel   string
 	InRepo     bool
+	Tmp        string
 }
 
 // Path is story_path <slug> <src>: the story file as its builder names it. When the board is in the

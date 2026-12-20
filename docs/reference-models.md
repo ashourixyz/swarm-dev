@@ -409,7 +409,7 @@ from its worktree. Next comes the diff: committed and uncommitted changes and un
 the build's merge-base with the base, so the base's newer commits are not in it. It stops at 400
 lines, and the fence around it is longer than any run of backticks inside it. For a story stacked
 on parents whose PRs are still open, the diff starts at their branches instead, and the handover
-carries build_story's `Merge after <PRs>` note. When a parent's PR has merged (squashed, its commits
+carries the story command's `Merge after <PRs>` note. When a parent's PR has merged (squashed, its commits
 are on the base under other ids), the diff is of `origin/<base>` to the branch as if the base were
 merged in, and the handover says to merge it in before pushing. If that merge would conflict, the
 diff stays the one from the merge-base, with the parent's commits in it, and the handover says to
@@ -502,7 +502,7 @@ be read, the step-up prints a warning and ends as it would have.
 
 A step-up is logged as `escalate` with `ok (<trigger>: <from> -> <to>)`; a `stalled` one also carries
 `bg=`, `test=` and `sign=` ([§ Logs and outcomes](reference-logs.md#logs-and-outcomes)). Only a step to the
-escalate role's model starts an escalate build, so `outcomes` pairs only those (and build_story's
+escalate role's model starts an escalate build, so `outcomes` pairs only those (and the story command's
 `ok (attempt N)`) with an escalate build. In `outcomes` a
 target's step-ups, in order, take its builds in agents.tsv order. The rungs of one build are one
 attempt, and each replaced build has a close, with the cause `step-up:<trigger>`.

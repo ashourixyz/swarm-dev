@@ -381,9 +381,9 @@ internal/optimise/** cmd/swarm/optimise*.go	tests/optimise_test.sh tests/doc_che
 internal/slowmachine/** cmd/swarm/slow_machine*.go	tests/select_tests_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A stacked builder's brief rule and its restack nudge (_stack-text): epic_briefs_test.sh finds the rule in a
 # builder's brief, and stacked_restack_test.sh checks the nudge reconcile sends; the rest are the Go floor.
-# A stacked story's start in Go (internal/stack, stack_start's port): nothing runs it yet, so its own Go test, over
-# testdata/ that the bash recorded, is what tests it, and go-checks runs it. The Go row's tests are its floor.
-internal/stack/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A stacked story's start in Go (internal/stack, stack_start's port), which the story entry runs: its own Go test, over
+# testdata/ that the bash recorded, and the stacked tests through swarm.sh story. The Go row's tests are its floor.
+internal/stack/**	tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/backlog_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 internal/stacktext/** cmd/swarm/stack_text*.go	tests/epic_briefs_test.sh tests/stacked_restack_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The parents a stacked PR's body names (_stack-parents), which swarm.sh findings reads: fail_lines_test.sh
 # drives findings over a stacked PR, and events_test.sh checks its bin/readonly/ file; the rest are the Go floor.
@@ -660,9 +660,9 @@ internal/closepanes/** cmd/swarm/close_panes*.go	tests/close_test.sh tests/close
 # tests as its floor. clear_test.go, on real git, holds the bash's recorded outputs. It comes before the Go module row, which would take it.
 internal/clearbuild/**	tests/close_test.sh tests/reconcile_pull_test.sh tests/reconcile_combined_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # What keeps a story's old build and its clear in Go (internal/oldbuild, old_build_hold's and clear_old_build's port):
-# nothing runs it yet, so its own Go test, on real git, holds the bash's recorded phrases, and go-checks runs it.
-# The Go row's tests are its floor. It comes before the Go module row, which would take it.
-internal/oldbuild/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# the story entry runs it. Its own Go test, on real git, holds the bash's recorded phrases; backlog_test.sh and
+# stacked_test.sh start reused slugs. The Go row's tests are its floor. It comes before the Go module row, which would take it.
+internal/oldbuild/**	tests/backlog_test.sh tests/stacked_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's build checks and clear wired (newCloseBuilds) and the _clear-build form (cmd/swarm/close_build.go): the
 # tests whose close or reconcile clears a build, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 cmd/swarm/close_build*.go	tests/close_test.sh tests/reconcile_pull_test.sh tests/reconcile_combined_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -802,7 +802,11 @@ internal/loadhold/** cmd/swarm/load_hold*.go	tests/backlog_test.sh tests/wait_le
 # flow_sections_test.sh read stories through it, escalate_ladder_test.sh checks the step-up brief's story,
 # and nopy_test.sh runs fx_storytext_body. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/storytext/** cmd/swarm/story_text*.go	tests/outcomes_test.sh tests/dataset_test.sh tests/flow_test.sh tests/flow_sections_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# story_role's _role entry (internal/story's Role, with its Path and Unpushed, which no entry runs yet):
+# The story entry (cmd/swarm/story.go) and the flow it runs (internal/story's Build, its start loop, Path and
+# Unpushed): the tests that run swarm.sh story, plain, --strict, stacked, held and retried, and nopy_test.sh's story
+# body fixtures. It comes before internal/story's row, which would take these files. The Go row's tests are its floor.
+cmd/swarm/story.go cmd/swarm/story_test.go internal/story/build*.go internal/story/startloop*.go internal/story/path*.go internal/story/unpushed*.go	tests/stacked_test.sh tests/stacked_status_test.sh tests/stacked_restack_test.sh tests/epic_overlap_test.sh tests/epic_briefs_test.sh tests/start_cold_shell_test.sh tests/step_up_slow_start_test.sh tests/flow_start_failures_test.sh tests/epic_goal_test.sh tests/env_allowlist_test.sh tests/board_state_test.sh tests/events_test.sh tests/backlog_test.sh tests/lead_hold_test.sh tests/concurrency_check_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# story_role's _role entry (internal/story's Role):
 # roles_test.sh lists every role through it, sonnet_easy_test.sh holds the sonnet sample, escalate_triggers_test.sh,
 # epic_briefs_test.sh and close_test.sh the escalate arm, events_test.sh holds _role read-only, and nopy_test.sh runs
 # fx_role_body with python3, awk and sed stubbed. The Go row's tests are its floor, since a path takes this row and not that one.

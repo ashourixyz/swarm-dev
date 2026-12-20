@@ -10,7 +10,7 @@
 # that goes on runs through diff_fixtures_clash.sh's clash_cmd, whose herdr refuses the agent start, so
 # no fixture holds a brief's text. Expected exits on the bash: 1 for each, the refusals at the check and
 # the starts that go on at herdr's refused agent start. fx_story_strict_body runs the passing --strict
-# start through the tree's binary, with the frame set here, once bin/ported/story is there.
+# start through the tree's binary, with the frame story_body takes, once bin/ported/story is there.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -80,29 +80,13 @@ fx_overlap_plain_warns() {
 }
 
 # The body: fx_overlap_strict_pass's start. A tree with bin/ported/story runs its binary straight, with
-# the frame bin/lib/binary.sh's binary_run hands it set here, never through swarm.sh, whose own start
-# runs awk, so tests/nopy_list.txt can bar python3, awk, sed and perl for it; story-port, which adds the
-# marker, sets any field more its entry reads. An older tree runs `swarm.sh story --strict s`, the bash,
-# so both trees' streams are compared on the PR that ports it.
+# the frame bin/lib/binary.sh's binary_run hands it, never through swarm.sh, whose own start runs awk, so
+# tests/nopy_list.txt can bar python3, awk, sed and perl for it. An older tree runs `swarm.sh story
+# --strict s`, the bash, less main's events.tsv line. diff_fixtures_story.sh's story_body sets up both, and
+# both trees' streams are compared. The brief goes after the run, as clash_cmd removes it.
 # shellcheck disable=SC2016 # the inner bash expands its own arguments
 fx_story_strict_body() {
-  local p bin c="${ROOT}/claude-config"
   fx_overlap_strict_pass
-  [[ -f "${TREE}/bin/ported/story" ]] || return 0
-  p="$(cd "${P}" && pwd -P)"
-  bin="$(moved_bin)"
-  FX_CWD="${p}"
-  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" SWARMDEV_BOARD_REL=docs
-    SWARMDEV_BOARD_IN_REPO=1 "SWARMDEV_STATE_DIR=${p}/.swarm/state" "SWARMDEV_PANE_DIR=${p}/.swarm/panes"
-    "SWARMDEV_LEAD_DIR=${p}/.swarm/lead" "SWARMDEV_RESUME_DIR=${c}/swarm-dev/resume"
-    "SWARMDEV_VERSIONS_DIR=${p}/.swarm/versions" "SWARMDEV_RETIRED_LOG=${p}/.swarm/retired.tsv"
-    "SWARMDEV_AGENTS_LOG=${p}/.swarm/agents.tsv" "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv"
-    "SWARMDEV_CLAUDE_PROJECTS=${c}/projects" "SWARMDEV_CLAUDE_JSON=${c}/.claude.json"
-    SWARMDEV_PANES_PER_TAB=4 SWARMDEV_HERDR_START_MS=60000 SWARMDEV_ENV_READY_MS=60000
-    SWARMDEV_PROMPT_TIMEOUT_MS=60000 SWARMDEV_SLOW_PROMPT_TIMEOUT_MS=300000 SWARMDEV_SETTLE_READS=12
-    SWARMDEV_PROMPT_TIMEOUT_SET=0 SWARMDEV_AGENT_NAME_MAX=32 "SWARMDEV_AGENT_SHELL=/bin/zsh -f"
-    "SWARMDEV_BUILDER_ROLES=${AGENT_BODY_ROLES}" SWARMDEV_CFG_min_model=sonnet SWARMDEV_CFG_risky_effort=xhigh
-    SWARMDEV_CFG_max_load=off SWARMDEV_CFG_stack_on_clash=off SWARMDEV_CFG_goal=off)
-  FX_CMD=(bash -c 'b=$1; shift; "$@"; rc=$?; rm -f "${b}"/*.md; exit "${rc}"' _ "${p}/.swarm/briefs"
-    "${bin}" story --strict s)
+  story_body --strict s
+  FX_CMD=(bash -c 'b=$1; shift; "$@"; rc=$?; rm -f "${b}"/*.md; exit "${rc}"' _ "${P}/.swarm/briefs" "${FX_CMD[@]}")
 }

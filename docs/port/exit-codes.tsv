@@ -524,10 +524,11 @@ step-up	0	the build stepped up to the next model, or the resume started	bin/swar
 step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
 step-up	1	refused (bad trigger, ladder off, top rung) or failed; says why	bin/lib/lifecycle.sh:step_up	tests/escalate_ladder_test.sh
 step-up	1	nothing waits to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	tests/escalate_ladder_test.sh
-story	0	the builder started	bin/swarm.sh:main	tests/board_state_test.sh
-story	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
-story	1	story not ready, not a code story, build exists or the start failed	bin/lib/build.sh:build_story	tests/env_allowlist_test.sh,tests/board_state_test.sh
-story	1	too many arguments or an unknown flag; says which	bin/swarm.sh:dispatch	none
+story	0	the builder started	cmd/swarm/story.go:storyRun	tests/board_state_test.sh
+story	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/story.go:storyRun	none
+story	1	story not ready, not a code story, build exists or the start failed	internal/story/build.go:Build	tests/env_allowlist_test.sh,tests/board_state_test.sh
+story	1	too many arguments, an unknown flag or no slug; says which	cmd/swarm/story.go:storyArgs	cmd/swarm/story_test.go
+story	2	the frame's STARTS_PER_REVIEW, STATE_DIR or AGENT_NAME_MAX could not be read; says which	cmd/swarm/story.go:storyDeps	none
 swarms	0	the swarms on this machine listed	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	herdr gave no workspace, pane or agent list, or cut it short, or gave one that is not JSON	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh
 swarms	1	an argument was given; swarms takes none	cmd/swarm/swarms.go:swarmsRun	tests/swarms_test.sh

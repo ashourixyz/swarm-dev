@@ -15,7 +15,7 @@ const touchesRowsUsage = "_touches-rows takes <slug>"
 const reposDirKey = "repos_dir"
 
 func init() {
-	// touches_rows (bin/lib/build.sh) runs it for touches_overlap, in place of touches_rows.py's main mode.
+	// The tests run it; the story entry (story.go) reads touchesrows.Rows in process.
 	register("_touches-rows", entry{needsFrame: true, run: touchesRows})
 }
 
@@ -23,7 +23,7 @@ func init() {
 // with <slug>'s, as touchesrows.Rows gives them (slug, epic, status and the clashing entries, by
 // tabs), read from the frame's board, its state under the project's .swarm/board-state/stories and
 // the repos_dir setting. A board it cannot read, or a <slug> with no story file, prints no row and
-// exits 1 with one line, which touches_overlap reads as a board it cannot read. With any other
+// exits 1 with one line, which bash's touches_overlap read as a board it cannot read. With any other
 // number of arguments it exits exitUsage.
 func touchesRows(c *call) int {
 	if len(c.args) != 1 {
