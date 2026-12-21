@@ -12,9 +12,11 @@
 # runs the tree's swarm.sh _review-round on each <slug>.
 rr_project() {
   diff_empty_project
-  # shellcheck disable=SC2016 # the inner bash expands $1 and $s
-  FX_CMD=(bash -c 'sw="$1"; shift; for s in "$@"; do bash "${sw}" _review-round "${s}" || echo "exit $?"; done' _ \
-    "${TREE}/bin/swarm.sh" "$@")
+  # swarm.sh and the command lead the inner bash's words, as diff_run.sh's missing-command skip reads them,
+  # so a stage run from a tag with no _review-round skips the fixture.
+  # shellcheck disable=SC2016 # the inner bash expands $1, $2 and $s
+  FX_CMD=(bash -c 'sw="$1" cmd="$2"; shift 2; for s in "$@"; do bash "${sw}" "${cmd}" "${s}" || echo "exit $?"; done' _ \
+    "${TREE}/bin/swarm.sh" _review-round "$@")
 }
 
 # rr_line <slug> <command> <outcome>... — append one events.tsv line of <slug> per <command> <outcome> pair.
