@@ -31,11 +31,11 @@
 # The report constants and log paths: wrapper-fixture prints each as bash holds it (a test arm
 # _frame-values, added to the copy's dispatch, prints bash's), the gh cache empty with SWARM_GH_CACHE set
 # empty, and the backlog conductor's name unset, a caller's too. The wrapper's log counts conductor_name's
-# _path-hash runs (path_hash): none for wrapper-fixture, run once or twice in separate $(...) (a test arm
+# `_conductor backlog` runs: none for wrapper-fixture, run once or twice in separate $(...) (a test arm
 # _frame-twice), and one for outcomes (a marker in the copy, run by a stand-in binary), which gets the
-# name _conductor backlog prints, its hash the one cksum gives the project's path. A cksum stub first on
-# PATH shows that none of them starts cksum. With the stand-in's _path-hash failing, outcomes stops on
-# binary_run's line and never runs. swarm.sh _path-hash <dir> prints the six digits and no newline, read
+# name _conductor backlog prints, its hash the one cksum gives the project's path. None of them runs
+# _path-hash, and a cksum stub first on PATH shows that none of them starts cksum. With the stand-in's
+# _conductor failing, outcomes stops on binary_run's line and never runs. swarm.sh _path-hash <dir> prints the six digits and no newline, read
 # from its raw stdout, and logs no events.tsv line.
 # The start fields: wrapper-fixture start-fields prints each path and limit an agent start reads as bash
 # holds it (a test arm _frame-start prints bash's), the prompt timeout and its reads as
@@ -211,7 +211,7 @@ check "writer fields: a caller's SWARMDEV_BOARD_PATHS and SWARMDEV_FINDING_KIND_
 # Where board_paths is not defined, as in a run before merge.sh is sourced, the board's paths reach the
 # binary unset, never a caller's: a test arm _frame-nopaths runs wrapper-fixture writer-fields with it undefined.
 ARM='    _frame-nopaths) unset -f board_paths; binary_run wrapper-fixture writer-fields ;;' \
-  perl -0pi -e 's/^(    _conductor\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+  perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the _frame-nopaths test arm" 1 "$(grep -c '^    _frame-nopaths) ' "${T}/bin/swarm.sh" || true)"
 sw "${T}" SWARMDEV_BOARD_PATHS=stale -- _frame-nopaths
 check "writer fields: with board_paths undefined, the binary gets the board's paths unset, not a caller's" \
@@ -364,7 +364,7 @@ check "the installed copy: per call, one _settings-load of its own settings, the
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 
-# The report constants and log paths. Three test arms go into the copy's dispatch, before _conductor:
+# The report constants and log paths. Three test arms go into the copy's dispatch, before _board-rel:
 # _frame-values prints each as bash holds it, and _frame-twice runs binary_run wrapper-fixture twice, each
 # in its own $(...). _frame-ifs runs it once under a caller's IFS of a comma.
 cat > "${ROOT}/arms" <<'ARMS'
@@ -375,7 +375,7 @@ cat > "${ROOT}/arms" <<'ARMS'
     _frame-twice) _ft1="$(binary_run wrapper-fixture one)"; _ft2="$(binary_run wrapper-fixture two)"; printf '%s\n' "${_ft1}" "${_ft2}" ;;
     _frame-ifs) ( IFS=,; binary_run wrapper-fixture t-ifs ) ;;
 ARMS
-ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the three test arms" 3 "$(grep -cE '^    _frame-(values|twice|ifs)\) ' "${T}/bin/swarm.sh" || true)"
 CP="${ROOT}/claude-projects"
 sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- _frame-values; bash_values="${out}"
@@ -410,7 +410,7 @@ cat > "${ROOT}/start-arms" <<'ARMS'
       "settle_reads = ${SETTLE_READS}" "prompt_timeout_set = ${PROMPT_TIMEOUT_SET}" "agent_shell = ${AGENT_SHELL}" ;;
     _frame-local) frame_local() { local SETTLE_READS=99; binary_run wrapper-fixture start-fields; }; frame_local ;;
 ARMS
-ARMS="$(cat "${ROOT}/start-arms")" perl -0pi -e 's/^(    _conductor\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+ARMS="$(cat "${ROOT}/start-arms")" perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the two start test arms" 2 "$(grep -cE '^    _frame-(start|local)\) ' "${T}/bin/swarm.sh" || true)"
 # START_RE: the start fields' lines that bash holds as variables; claude_json is worked out at each run.
 START_RE='^(state_dir|pane_dir|lead_dir|resume_dir|versions_dir|retired_log|panes_per_tab|herdr_start_ms|env_ready_ms|prompt_timeout_ms|slow_prompt_timeout_ms|settle_reads|prompt_timeout_set|agent_shell) = '
@@ -461,7 +461,7 @@ rm -f "${BRIEF}"
 # The cap round check: finding_rule's round cap is the frame's CAP_ROUND, never a number of the binary's
 # own. A test arm _frame-cap sets CAP_ROUND to 3 and runs finding_rule, which prints round 3.
 ARM='    _frame-cap) CAP_ROUND=3; finding_rule ;;' \
-  perl -0pi -e 's/^(    _conductor\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+  perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the _frame-cap test arm" 1 "$(grep -c '^    _frame-cap) ' "${T}/bin/swarm.sh" || true)"
 sw "${T}" SWARMDEV_CAP_ROUND=stale -- _frame-cap
 check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to 3" \
@@ -490,50 +490,56 @@ sw "${T}" SWARM_MERGE_CI_SECONDS=5 SWARMDEV_MERGE_CI_SECONDS=stale SWARMDEV_MERG
 check "merge fields: SWARM_MERGE_CI_SECONDS=5 leaves the binary 1800, and a caller's SWARMDEV_ names never reach it" \
   "0|merge_ci_seconds = 1800|merge_base_rounds = 3" "${rc}|$(grep -E "${MERGE_RE}" <<< "${out}" | paste -sd '|' -)"
 
-# The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
-# the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum
-# stub first on PATH logs each start, and bash's path_hash started one before the binary did its hash.
+# The backlog conductor's name: conductor_name backlog runs the binary's _conductor once, which the
+# wrapper logs as `start _conductor`, so the log counts the times binary_run works the name out; the
+# binary hashes the path in process, so the log has no `start _path-hash`. A cksum stub first on PATH
+# logs each start, and bash's path_hash started one before the binary did its hash.
 REAL_CKSUM="$(command -v cksum)"
 printf '#!/bin/sh\necho start >> "%s/cksum"\nexec "%s" "$@"\n' "${LOGS}" "${REAL_CKSUM}" > "${STUBS}/cksum"; chmod +x "${STUBS}/cksum"
 cksums() { if [[ -f "${LOGS}/cksum" ]]; then grep -c '' "${LOGS}/cksum"; else echo 0; fi; }
+NAME_START="start _conductor"
+names() { grep -cxF "${NAME_START}" "${LOGS}/wrap" || true; }
 HASH_START="start _path-hash"
 hashes() { grep -cxF "${HASH_START}" "${LOGS}/wrap" || true; }
 # HASH: the project's path hash as the real cksum gives it, its CRC mod 2^24 in six hex digits, which
 # bash's path_hash printed before the binary took it over.
 crc="$(printf '%s' "${P}" | "${REAL_CKSUM}")"; HASH="$(printf '%06x' $((${crc%% *} % 16777216)))"
-n="$(cksums)"; h="$(hashes)"
+# counts — the _conductor, _path-hash and cksum starts since the last mark, joined by |.
+mark() { k="$(names)"; h="$(hashes)"; n="$(cksums)"; }
+counts() { echo "$(( $(names) - k ))|$(( $(hashes) - h ))|$(( $(cksums) - n ))"; }
+mark
 sw "${T}" -- _conductor backlog; conductor="${out}"
-check "the control: _conductor backlog prints the name with cksum's hash of the project's path, from 1 _path-hash run and 0 cksum" \
-  "conduct-backlog-proj-${HASH}|1|0" "${conductor}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
-n="$(cksums)"; h="$(hashes)"
+check "the control: _conductor backlog prints the name with cksum's hash of the project's path and exits 0, from 1 _conductor run, 0 _path-hash and 0 cksum" \
+  "conduct-backlog-proj-${HASH}|0|1|0|0" "${conductor}|${rc}|$(counts)"
+mark
 sw "${T}" -- wrapper-fixture t-count
-check "backlog count: a binary_run of wrapper-fixture, outside the list, runs 0 _path-hash and starts 0 cksum" "0|0|0" \
-  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
-n="$(cksums)"; h="$(hashes)"
+check "backlog count: a binary_run of wrapper-fixture, outside the list, runs 0 _conductor, 0 _path-hash and starts 0 cksum" "0|0|0|0" \
+  "${rc}|$(counts)"
+mark
 sw "${T}" -- _frame-twice
-check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), run 0 _path-hash and start 0 cksum" "0|0|0" \
-  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
+check "backlog count: two binary_runs of wrapper-fixture, each in its own \$(...), run 0 _conductor, 0 _path-hash and start 0 cksum" "0|0|0|0" \
+  "${rc}|$(counts)"
 check "backlog count: both runs reached the binary, each with the name unset" "arg = one|arg = two|2" \
   "$(grep '^arg = ' <<< "${out}" | paste -sd '|' -)|$(grep -c '^backlog_conductor unset$' <<< "${out}" || true)"
 # outcomes, with a marker in the copy, runs a stand-in binary that prints the name it was handed; every
-# other entry, load_settings' _settings-load and _path-hash among them, goes on through the wrapper, which
-# logs it, to make test's binary. With ${ROOT}/hash-fails present, the stand-in's _path-hash fails.
+# other entry, load_settings' _settings-load and _conductor among them, goes on through the wrapper, which
+# logs it, to make test's binary. With ${ROOT}/name-fails present, the stand-in's _conductor fails.
 BACKLOG_BIN="${ROOT}/wrap/backlog"
 # shellcheck disable=SC2016 # the $ names are the stand-in script's own
-printf '#!/bin/sh\nif [ "$1" = outcomes ]; then printf "backlog_conductor = %%s\\n" "${SWARMDEV_BACKLOG_CONDUCTOR-(unset)}"; exit 0; fi\nif [ "$1" = _path-hash ] && [ -e "%s/hash-fails" ]; then echo "the hash failed" >&2; exit 1; fi\nexec "%s" "$@"\n' \
+printf '#!/bin/sh\nif [ "$1" = outcomes ]; then printf "backlog_conductor = %%s\\n" "${SWARMDEV_BACKLOG_CONDUCTOR-(unset)}"; exit 0; fi\nif [ "$1" = _conductor ] && [ -e "%s/name-fails" ]; then echo "the name failed" >&2; exit 1; fi\nexec "%s" "$@"\n' \
   "${ROOT}" "${WRAP}" > "${BACKLOG_BIN}"; chmod +x "${BACKLOG_BIN}"
 : > "${T}/bin/ported/outcomes"
-n="$(cksums)"; h="$(hashes)"
+mark
 sw "${T}" "SWARMDEV_BIN=${BACKLOG_BIN}" SWARMDEV_BACKLOG_CONDUCTOR=stale -- outcomes
-check "backlog count: a binary_run of outcomes runs 1 _path-hash and starts 0 cksum" "0|1|0" \
-  "${rc}|$(( $(hashes) - h ))|$(( $(cksums) - n ))"
+check "backlog count: a binary_run of outcomes runs 1 _conductor, 0 _path-hash and starts 0 cksum" "0|1|0|0" \
+  "${rc}|$(counts)"
 check "backlog count: outcomes gets the name _conductor backlog prints, not a caller's" "backlog_conductor = ${conductor}" "${out}"
 # A name with no hash would be another project's or none: outcomes stops on binary_run's line instead.
-: > "${ROOT}/hash-fails"
+: > "${ROOT}/name-fails"
 sw "${T}" "SWARMDEV_BIN=${BACKLOG_BIN}" -- outcomes
-check "backlog count: with _path-hash failing, outcomes exits 1 on binary_run's line and never runs" \
+check "backlog count: with _conductor failing, outcomes exits 1 on binary_run's line and never runs" \
   "1||1" "${rc}|${out}|$(grep -cxF "swarm: binary: could not work out the backlog conductor's name for outcomes" <<< "${err}" || true)"
-rm -f "${T}/bin/ported/outcomes" "${ROOT}/hash-fails"
+rm -f "${T}/bin/ported/outcomes" "${ROOT}/name-fails"
 # swarm.sh _path-hash <dir>, read from the raw stdout file (a $(...) would drop a newline after the
 # digits): cksum's hash and nothing after it, exit 0, and no events.tsv line, as it is read-only.
 e="$(events)"
