@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// RecheckBound is RECHECK_CI_SECONDS: how long --recheck's reads of the PR's base and file count, and
+// RecheckBound is how long --recheck's reads of the PR's base and file count, and
 // of the new head's CI, may each take, unless Deps.RecheckSeconds sets it.
 const RecheckBound = 60 * time.Second
 
@@ -27,7 +27,7 @@ var (
 	recheckChanged = regexp.MustCompile(`^[0-9]+$`)
 )
 
-// OwnPane is review_own_pane <slug>: nil when this pane is review-<slug>'s, checked as Next checks
+// OwnPane is nil when this pane is review-<slug>'s, checked as Next checks
 // it: no story named review-<slug> on the board, herdr answers and lists a review-<slug>, and
 // d.PaneID is its pane. Else a Refusal as review-agent --recheck.
 func OwnPane(d Deps, slug string) error {
@@ -49,7 +49,7 @@ func OwnPane(d Deps, slug string) error {
 	return nil
 }
 
-// Recheck is review_recheck <slug> <PR URL> <old head> <file:line>..., review-agent --recheck: the
+// Recheck is review-agent --recheck <slug> <PR URL> <old head> <file:line>...: the
 // wording recheck, run by review-<slug> from its own pane (OwnPane) once its builder pushed a wording
 // fix. old is the head review-<slug> last reviewed, as <slug>.head records it, with that round's
 // findings to fix in <slug>.round.md (d.Pass on it), and each point one its findings name (d.Named).

@@ -53,7 +53,7 @@ func conductStopRule(epic, merge string) string {
 }
 
 // conductStopReview is review_rule's text, with home the plugin's root: who reviews a story's PR. Its
-// own review agent (review_agent, review_brief) waits for green, triages, reviews each head, tells the
+// own review agent (review-agent's start, ReviewBrief) waits for green, triages, reviews each head, tells the
 // builder its findings, logs them, and merges the PR or hands it to the user. The conductor starts it on
 // watch's opened line (or a queued: line, or for a kept: story with one PR; a story in review with
 // several PRs, kept or not, is the lead's, as next's review-agent rule (internal/next's ReviewAgentOwns)
@@ -64,7 +64,7 @@ func conductStopRule(epic, merge string) string {
 // its own wait on the builder. Its passed on note, a pass swarm.sh merge held for the user, is acted on
 // as a stop note's held: line is. A second worktree refusal on one head with no base-merged line has the
 // builder pull the PR's head (a worktree at another commit) or commit, push or set aside its changes. A
-// PR review-agent refuses as in another repo than the worktree (review_at_head) goes in the report as
+// PR review-agent refuses as in another repo than the worktree (reviewagent's AtHead) goes in the report as
 // not reviewed.
 func conductStopReview(home string) string {
 	return strings.Join([]string{

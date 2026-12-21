@@ -8,12 +8,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
-// This file is the review agent's whole brief, once bin/lib/build.sh's review_brief: ReviewBrief puts
-// ReviewHead, ReviewGreen, ReviewTail and the project's rules together in the order review_brief's
+// This file is the review agent's whole brief, once bash in bin/lib/build.sh: ReviewBrief puts
+// ReviewHead, ReviewGreen, ReviewTail and the project's rules together in the order the bash brief's
 // heredoc had them, byte for byte. The binary's _review-brief entry (cmd/swarm/review_brief.go) runs it
-// for review_agent. The round line is in _rule's table too, as round-line, for bash's review_next.
+// for review-agent's start. The round line is in _rule's table too, as round-line, for review-agent --next.
 
-// reviewRoundLineName is RoundLine's name in _rule's table, which bash's review_round_line runs.
+// reviewRoundLineName is RoundLine's name in _rule's table, which review-agent --next runs in process.
 const reviewRoundLineName = "round-line"
 
 // The settings the round line reads, by their config keys, and builder_codex's default.
@@ -76,7 +76,7 @@ type ReviewBriefIn struct {
 	ProjectBrief                   string
 }
 
-// ReviewBrief is review_brief <slug> <PR URL> <base> <findings file> <head> <round>: the review
+// ReviewBrief is _review-brief <slug> <PR URL> <base> <findings file> <head> <round>: the review
 // agent's brief, and on warn what its reads went on without (a story that cannot be read, a missing
 // rules.md), each on a line of its own. It reads the story's touches:, repo: and **Done when** through
 // the store.

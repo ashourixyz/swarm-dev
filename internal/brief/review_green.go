@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// ReviewGreenInput is what the review brief's green step and end-of-review check read: bash's
-// review_brief's arguments and the settings it reads for them. ReviewBrief (review.go) runs ReviewGreen.
+// ReviewGreenInput is what the review brief's green step and end-of-review check read: the
+// _review-brief entry's arguments and the settings it reads for them. ReviewBrief (review.go) runs ReviewGreen.
 type ReviewGreenInput struct {
 	Home, Project string // the plugin's root and the project, for the swarm.sh prefix
 	Slug, PR      string // the story and its PR's URL
@@ -21,7 +21,7 @@ type ReviewGreenInput struct {
 }
 
 // ReviewGreen is the review brief from the green step to the end-of-review check (bin/lib/build.sh's
-// review_brief, from "Before you review" through the check's last line): the green step, the
+// bash brief, from "Before you review" through the check's last line): the green step, the
 // dropped-lines check (dropped_lines_rule's Go), gate as given, and the end-of-review check. follow is
 // FollowMoved's text for the story, which both the green step and the check end a sentence with; gate
 // is the round's last gate and the round line under it, bash's ${gate} and ${cr}, with no newline at

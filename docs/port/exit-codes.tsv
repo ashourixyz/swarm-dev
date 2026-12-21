@@ -520,11 +520,12 @@ retro	1	bad flag, no tag to start from, no such tag, no temp file, or a section 
 review	0	the story was set to review with its PRs	cmd/swarm/review.go:reviewCmd	tests/handover_note_test.sh
 review	1	bad head SHA, no PR URL, or the story waits on a parent PR to merge	cmd/swarm/review.go:reviewCmd	tests/handover_note_test.sh
 review	143	a TERM came while the item's state was written: it stops once the write is done (129 on HUP, 130 on INT)	cmd/swarm/review.go:reviewSet	none
-review-agent	0	the review agent started	bin/swarm.sh:main	tests/review_agent_test.sh
-review-agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	bin/lib/agents.sh:require_herdr	none
-review-agent	1	bad slug or PR URL, no story, a review still running or the start failed	bin/lib/build.sh:review_agent	tests/review_agent_test.sh
-review-agent	1	--next refused: bad input, wrong pane, no findings sent or head moved	bin/lib/build.sh:review_next	tests/review_agent_test.sh
-review-agent	1	--recheck refused: bad input, wrong head, point not in findings or CI not green	bin/lib/build.sh:review_recheck	tests/review_agent_test.sh
+review-agent	0	the review agent started	cmd/swarm/review_agent.go:reviewAgentRun	tests/review_agent_test.sh
+review-agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/review_agent.go:reviewAgentRun	cmd/swarm/review_agent_test.go
+review-agent	1	bad slug or PR URL, no story, a review still running or the start failed	internal/reviewagent/start.go:Start	tests/review_agent_test.sh
+review-agent	1	--next refused: bad input, wrong pane, no findings sent or head moved	internal/reviewagent/next.go:Next	tests/review_agent_test.sh
+review-agent	1	--recheck refused: bad input, wrong head, point not in findings or CI not green	internal/reviewagent/recheck.go:Recheck	tests/review_agent_test.sh
+review-agent	2	the frame's paths or limits cannot be read; says so	cmd/swarm/review_agent.go:reviewAgentRun	none
 review-yield	0	prints that review-yield moved into flow's reviewers section	cmd/swarm/moved.go:movedCmd	tests/removed_test.sh
 status	0	the status report was printed	cmd/swarm/status_cmd.go:statusRun	tests/idle_epic_test.sh
 status	1	cannot start the report deadline	cmd/swarm/status_cmd.go:statusRun	none

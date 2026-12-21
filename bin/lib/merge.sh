@@ -847,7 +847,7 @@ pull_first() { binary_run _pull-first; }
 # it is. The git step is the binary's _pull-forward (cmd/swarm/pull_forward.go, internal/merge's
 # PullForward), its fetch within PULL_FORWARD_WAIT: a worktree that is not there or already holds <new>
 # it leaves as it is, printing nothing; one with nothing uncommitted (git status --porcelain, as
-# review_at_head reads it) at <old> it fetches origin's <branch> into and fast-forwards to <new> (git
+# review-agent's AtHead reads it) at <old> it fetches origin's <branch> into and fast-forwards to <new> (git
 # merge --ff-only), printing its `pulled:` line. Any other worktree, and a fetch or fast-forward that
 # fails, it leaves as it is, printing `tell: <why>` and the message for the builder, whom this tells to
 # pull (swarm.sh tell <slug> nudge, which queues it for a busy builder) within PULL_FORWARD_WAIT, with a

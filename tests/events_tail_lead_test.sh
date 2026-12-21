@@ -207,7 +207,7 @@ LEADEV="${ROOT}/lead.tsv"
 
 # story <dir> <slug> <status> — a code story on <dir>'s board.
 story() { printf -- '---\nkind: code\nstatus: %s\n---\n\n# %s\n' "$3" "$2" > "$1/docs/stories/$2.md"; }
-# brief <dir> <slug> <PR URL> — review-agent's brief for <slug>, its first line as review_brief writes it.
+# brief <dir> <slug> <PR URL> — review-agent's brief for <slug>, its first line as ReviewBrief writes it.
 brief() {
   mkdir -p "$1/.swarm/briefs"
   printf 'Review %s, the PR of story %s, at its head abc, in this worktree.\n' "$3" "$2" > "$1/.swarm/briefs/review-$2.md"

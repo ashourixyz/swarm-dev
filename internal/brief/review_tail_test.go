@@ -20,7 +20,7 @@ type reviewTailCase struct {
 }
 
 // reviewTailCases are `swarm.sh _review-brief s1 https://github.com/o/r/pull/7 main
-// "/p r/proj/.swarm/reviews/s1.md" abc1234 <round>` runs of the bash review_brief, recorded at 6fe4206a
+// "/p r/proj/.swarm/reviews/s1.md" abc1234 <round>` runs of the bash brief, recorded at 6fe4206a
 // in a stand-in project "/p r/proj" with the plugin copied to "/plug in", each config holding only the
 // case's settings. Each file is the brief from its `Otherwise, fix or decline each finding.` line to the
 // last line of finding_rule's text, the scratch root's prefix cut from each path.

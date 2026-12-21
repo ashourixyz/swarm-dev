@@ -192,10 +192,11 @@ internal/panecheck/** cmd/swarm/pane_check*.go tests/diff_fixtures_pane_stop.sh	
 # yet, so the Go row's tests are its floor, and go test covers the package. It comes before the Go module row,
 # which would take it.
 internal/tellrounds/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# review-agent's worktree and pane checks, --next and --recheck in Go (internal/reviewagent): nothing runs them
-# yet, so the Go row's tests are its floor, and go test covers the package, replaying the bash's recorded runs
-# (its testdata/record.sh). It comes before the Go module row, which would take it.
-internal/reviewagent/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# review-agent in Go (cmd/swarm/review_agent.go over internal/reviewagent): the tests that run swarm.sh
+# review-agent, its start, --next or --recheck, or read what it writes and logs, then nopy_test.sh and
+# diff_run_test.sh for its body fixtures, and the Go row's tests as its floor; go test covers the package,
+# replaying the bash's recorded runs (its testdata/record.sh). It comes before the Go module row, which would take it.
+cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh tests/review_handoff_gaps_test.sh tests/guard_forms_test.sh tests/fallback_reviewer_test.sh tests/codex_off_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_timeout_test.sh tests/epic_briefs_test.sh tests/review_test.sh tests/wait_lead_review_test.sh tests/no_agent_test.sh tests/events_test.sh tests/restart_test.sh tests/time_in_state_test.sh tests/flow_start_failures_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's failed_build and impossible_refused in Go (internal/closebuild): the tests that run swarm.sh close on a
 # builder, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incidents_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

@@ -31,7 +31,7 @@ func init() {
 	register("_review-on-head", entry{needsFrame: true, run: reviewPassOnHeadCmd})
 }
 
-// reviewPassCmd is `_review-pass <slug> <sha> [file]`: review.Pass over <file> (review_recheck's round
+// reviewPassCmd is `_review-pass <slug> <sha> [file]`: review.Pass over <file> (review-agent --recheck's round
 // file), else, as for an empty <file>, the story's findings file, with the frame's events.tsv as its
 // base reads. It prints nothing and exits 0 for a pass, 1 for none, and exitUsage with one line for
 // other arguments.

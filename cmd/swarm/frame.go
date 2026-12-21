@@ -81,8 +81,8 @@ const (
 	frameEnvFindingKindMax = "SWARMDEV_FINDING_KIND_MAX" // swarm.sh's FINDING_KIND_MAX
 )
 
-// What a story's start and its review brief read, as bash holds it and still reads it (review_agent,
-// review_round_line, review_brief): binary_run sets each on every run, empty values included; read each
+// What a story's start and its review brief read, as bash holds it (bin/swarm.sh and bin/lib/build.sh):
+// binary_run sets each on every run, empty values included; read each
 // through its accessor, which fails when the name is unset, and for the two numbers when the value is no
 // whole number.
 const (
@@ -192,7 +192,7 @@ func (f frame) findingKindMax() (string, error) { return f.frameStartField(frame
 // projectBrief is the project brief's path; the file may not exist, and an empty path is a value.
 func (f frame) projectBrief() (string, error) { return f.frameStartField(frameEnvProjectBrief) }
 
-// startsPerReview is how many starts review_agent makes of a review agent, and the story entry of a builder.
+// startsPerReview is how many starts review-agent's start makes of a review agent, and the story entry of a builder.
 func (f frame) startsPerReview() (int, error) { return f.frameWholeField(frameEnvStartsPerReview) }
 
 // capRound is the review round from which the round cap holds findings back.
