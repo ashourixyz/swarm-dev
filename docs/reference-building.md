@@ -1311,6 +1311,9 @@ When the story's worktree is clean and behind the PR's head by merges alone, suc
 The head is fetched from origin first when the worktree lacks it.
 A worktree with uncommitted changes is refused with a line that names them, one that the head adds a commit to that is no merge is refused as before, and nothing starts.
 `--next` and `--recheck` fast-forward the worktree the same way.
+A read of the PR's head right after a push or a PR open can still give the head before the push.
+When the clean worktree's HEAD descends from the head gh reports and origin's `story/<slug>` is at it, the plain start reads the head again, up to 3 more times, 2 seconds apart, and starts once gh reports that HEAD.
+Every other worktree not at the head, and `--next` and `--recheck`, are refused after one read, with the same line as before.
 When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the base into the PR, and merge could not check the new head), the agent moves its pass aside and runs `review-agent --next` at once, which fast-forwards its clean worktree to the new head with no builder open.
 It then reviews the new head in the same session, with the green step and the round `--next` printed.
 Only when `--next` refuses, as the worktree has uncommitted changes or is off the PR's line, does it nudge the builder to pull its branch (`git pull --ff-only origin story/<slug>`) and follow the new head.
