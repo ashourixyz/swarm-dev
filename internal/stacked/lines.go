@@ -40,6 +40,7 @@ const (
 	RefYes   = 0 // fetched; or the ref's head is in the branch
 	RefNo    = 1 // a failed fetch; or the ref's head is not in the branch
 	RefOther = 2 // origin has no such branch; or git cannot tell
+	RefCut   = 3 // FetchBranch only: a read was cut, or never started, for lack of the window's time
 )
 
 // Field values and words the lines use.
@@ -86,6 +87,9 @@ type Deps struct {
 	// FetchBranch is fetch_branch: RefYes, RefNo for a failed fetch, RefOther when origin has no such
 	// branch.
 	FetchBranch func(dir, branch string) int
+	// HasRef is true when the repo in dir already has ref, such as origin/story/<child> from an earlier
+	// fetch. It is read only after FetchBranch gives RefCut.
+	HasRef func(dir, ref string) bool
 	// RefIn is ref_in: RefYes when ref's head is in branch, RefNo when it is not, RefOther when git
 	// cannot tell.
 	RefIn func(dir, ref, branch string) int
@@ -121,6 +125,7 @@ func Lines(d Deps) []string {
 //	merge origin/<base> (<ps> merged)  parents merged and the base's head is not in the child's branch
 //	could not check <p>             a read about the parent failed, or its slug is not one
 //	could not check story/<child> on origin
+//	could not fetch story/<child> in status's time
 //	could not check the base for <ps>
 //
 // The child's branch is origin's, fetched, so a merge not yet pushed still shows; its local branch
@@ -150,6 +155,14 @@ func Child(d Deps, story string, c *BaseCache) []string {
 		have = linesOriginPfx + linesStoryPfx + child
 	case RefOther:
 		have = linesStoryPfx + child
+	case RefCut:
+		// The window ran out, so origin was not asked: the ref from an earlier fetch stands in, said to
+		// be possibly stale, and with none the line names the time limit.
+		have = linesOriginPfx + linesStoryPfx + child
+		if !d.HasRef(dir, have) {
+			return []string{pfx + "could not fetch " + linesStoryPfx + child + " in status's time" + tail}
+		}
+		tail = " (" + have + " as last fetched)" + tail
 	default:
 		return []string{pfx + "could not check " + linesStoryPfx + child + " on origin" + tail}
 	}

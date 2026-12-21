@@ -1,0 +1,11 @@
+rc 0
+stdout ~
+stderr swarm: herdr: pane_not_found\nswarm: review-agent: review-s1 did not start (its pane %3 is closed); it ran nothing: pane not found (try 1 of 3)\n
+events review-agent:try\ts1\t(try 1 of 3) started\nreview-agent\ts1\treview-agent: review-s1 did not start (its pane %3 is closed); it ran nothing: pane not found (try 1 of 3)\nreview-agent:try\ts1\t(try 2 of 3) started\n
+calls start s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\nclose %3 review-s1\npane-closed %3 review-s1 s1\nnap 3\nstart s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\n
+reviews/s1.md ~
+reviews/s1.md.prev ~
+reviews/s1.stop.md ~
+reviews/s1.stop.md.prev ~
+reviews/s1.head abc123\n
+briefs/review-s1.md \n  Review s1 on main at abc123, round 1.\nmore\n
