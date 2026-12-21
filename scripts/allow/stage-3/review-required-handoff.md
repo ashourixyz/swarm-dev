@@ -666,3 +666,69 @@ The conductor's review rule gains the sentence that acts on that note, so the co
 +conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
 +`review-s1 passed on abc1234: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <root>/norules/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s1.held.md`.
 ```
+
+## review_brief_stacked stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+```
+
+## review_brief_codex_minutes stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+```
+
+## review_brief_risk_high stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+```
+
+## review_brief_fix_main stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-fix-main-abc1234 passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+```
+
+## review_brief_repo stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/proj/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-e note <root>/proj/.swarm/reviews/s.held.md`.
+```
+
+## review_brief_space stdout
+
+```diff
+-When merge refuses with `held:`, the user merges the PR: the review is the handoff. Send the
+-conductor the stop note, as for any other refusal below, naming that line, so it closes the builder.
++When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
++ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
++conductor, so it closes the builder: write <root>/my proj's/.swarm/reviews/s.held.md with the Write tool holding one line,
++`review-s passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/my\ proj\'s <tree>/bin/swarm.sh tell conduct-e note <root>/my proj's/.swarm/reviews/s.held.md`.
+```

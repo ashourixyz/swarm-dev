@@ -1,0 +1,6 @@
+# three failures: the third's line is the command's own
+files	findings
+tab_pane	%9
+start1	1|swarm: herdr: pane_not_found\n|
+start2	1|swarm: herdr: pane_not_found\n|
+start3	1|swarm: herdr: pane_not_found\n|

@@ -313,10 +313,12 @@ _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
-_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
-_review-on-head	1	the head has no review	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
-_review-pass	0	the story's findings file is a pass on the head, or on the head a base merge was made from	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
-_review-pass	1	no pass on the head	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
+_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	tests/watch_opened_test.sh cmd/swarm/review_pass_test.go
+_review-on-head	1	the head has no review	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	tests/watch_opened_test.sh cmd/swarm/review_pass_test.go
+_review-on-head	2	other than two arguments; says so	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	cmd/swarm/review_pass_test.go
+_review-pass	0	the story's findings file (or the file named) is a pass on the head, or on the head a base merge was made from	cmd/swarm/review_pass.go:reviewPassCmd	tests/close_arms_test.sh cmd/swarm/review_pass_test.go
+_review-pass	1	no pass on the head	cmd/swarm/review_pass.go:reviewPassCmd	tests/close_arms_test.sh cmd/swarm/review_pass_test.go
+_review-pass	2	other than two or three arguments; says so	cmd/swarm/review_pass.go:reviewPassCmd	cmd/swarm/review_pass_test.go
 _review-red-scan	0	the scan stepped the story up (Scan's step-up ran)	internal/redscan/review.go:Review	none
 _review-red-scan	1	this red head does not count toward the ladder, or nothing stepped up	internal/redscan/review.go:Review	none
 _review-red-scan	2	other than two to four arguments	cmd/swarm/red_scan.go:redScanReview	none
@@ -379,6 +381,9 @@ _stop-kind	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and 
 _stop-lines	0	printed the stopped: lines	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	1	stdin could not be read, SWARM_STOP_GRACE is not a whole number, or its story_conductor (_lead-reads conductor) or conduct_epic (_next-reads fields) read failed; prints no line and says why	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
 _stop-lines	2	given an argument; says so	cmd/swarm/lead_plans.go:leadPlansStops	cmd/swarm/lead_plans_test.go
+_story-conductor	0	printed the conductor the story's review agent tells when it stops, and said on stderr each read it went on without	cmd/swarm/story_conductor.go:storyConductorCmd	none
+_story-conductor	1	the frame has no backlog conductor's name, or its store cannot make a temp file; says so	cmd/swarm/story_conductor.go:storyConductorCmd	none
+_story-conductor	2	not one slug; says so	cmd/swarm/story_conductor.go:storyConductorCmd	none
 _story-env	0	printed the story's env: names on one line, nothing for none	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	1	refused the env: (not a one-line list, a name that is no variable name or is reserved, or one not set here), or the story cannot be read; prints why on stdout	cmd/swarm/story_env.go:storyEnvCmd	tests/watch_opened_test.sh
 _story-env	2	not one argument; says so	cmd/swarm/story_env.go:storyEnvCmd	none
