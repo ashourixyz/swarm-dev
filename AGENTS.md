@@ -397,6 +397,7 @@ Development rules for anyone, agent or person, working in this repository:
   `status` ignores it too, so a reader that stops early leaves the report to run to its end and remove its files.
   `signals.go` also ignores SIGQUIT for `_next-pane` when it starts with SIGINT ignored, as bash starts each `&` job, so a herdr it starts from a background job ignores both, as under bash.
   `signals.go` also ignores SIGQUIT for `agent` and `_start-agent` when they start with SIGINT ignored, once the start's Claude Code check has run, so each herdr a start runs from a background job (codex-review's fallback reviewer) holds the signals it held under bash.
+  `signals.go` also ignores SIGQUIT for `review-agent` from its start when it starts with SIGINT ignored, so each program a review start runs from wait --lead's restart holds both ignored, as under bash.
   `signals.go` also holds this system's numbers for the four signals that stop a process, which `_kill-check` refuses a kill to send.
   `signals.go` also ends the watch entry on SIGALRM with 142, as the system's default action ends a process, where Go's runtime catches it and does nothing.
   `signals.go` also holds a report entry's catch of TERM, HUP and INT: the first cancels the context the report's reads run under, so each read in flight is killed.

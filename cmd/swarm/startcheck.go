@@ -15,7 +15,7 @@ func init() {
 	// bash's require_claude and require_herdr_version (bin/lib/agents.sh) run them, and keep
 	// CLAUDE_CHECKED and HERDR_CHECKED themselves, so a run checks once. Each herdr call keeps the
 	// signals it had before the port. _require-herdr-version runs signalsJobQuit first, so its herdr
-	// --version, started from a background job (review_agent's start, say), holds SIGINT and SIGQUIT
+	// --version, started from a background job (a restart's, say), holds SIGINT and SIGQUIT
 	// ignored, as bash's require_herdr_version left it. _require-claude does not: its one herdr call,
 	// the agent list, was _session-for-pane's, which runs no signalsJobQuit either.
 	register("_require-claude", entry{run: func(c *call) int {

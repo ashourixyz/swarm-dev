@@ -194,6 +194,8 @@ func signalsIgnorePipe() {
 // agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex_fallback
 // starts its agent from a background job. They run it once the start's Claude Code check has run, as
 // _require-claude ran none.
+// review-agent runs it at its start (review_agent.go), for the same reason: wait --lead restarts a
+// review agent's start from a background job, and every program bash's review-agent ran held both.
 func signalsJobQuit() {
 	if signal.Ignored(syscall.SIGINT) {
 		signal.Ignore(syscall.SIGQUIT)

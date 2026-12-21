@@ -689,12 +689,6 @@ dispatch() {
     review) mark_review "$@" ;;
     merge)  merge_pr "$@" ;;
     codex-review) codex_review "${1:-}" ;;
-    review-agent) require_herdr
-            case "${1:-}" in
-              --next) review_next "${2:-}" "${3:-}" ;;
-              --recheck) review_recheck "${2:-}" "${3:-}" "${4:-}" "${@:5}" ;;
-              *) review_agent "${1:-}" "${2:-}" ;;
-            esac ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
@@ -932,7 +926,7 @@ codex_review() {
   # no SWARM_STORY, role= alone, never a slug read from the agent's name.
   read -r -a kv <<< "$(agent_fields "${SWARM_AGENT:-}" "${SWARM_STORY:-}")"
   for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
-  # codex = off: the PR's review agent triages the review bot in codex's place (review_brief), and no
+  # codex = off: the PR's review agent triages the review bot in codex's place (internal/brief's ReviewBrief), and no
   # call runs codex, the planning passes' included.
   # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_codex}" == off ]]; then codex_end off; echo "codex skipped: off"; return 0; fi

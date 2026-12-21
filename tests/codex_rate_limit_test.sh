@@ -4,7 +4,7 @@
 # incident, and with fallback_reviewer set a fallback reviews in codex's place under "reviewed by fallback
 # <model>: codex rate limit". A review that only quotes the words (codex exits 0, the words sit above its
 # last 5 lines, or a diff line holds them) logs no incident. A failed codex keeps its last 20 lines in
-# .swarm/codex/<story>.tail. The briefs codex_rule and review_brief say "usage or rate limit". codex,
+# .swarm/codex/<story>.tail. The briefs codex_rule and the review brief say "usage or rate limit". codex,
 # herdr and claude are stubs on PATH, as in fallback_reviewer_test.sh: herdr's agent writes its findings
 # file as its brief arrives, then goes idle.
 set -euo pipefail
@@ -168,7 +168,7 @@ NOSTORY=1 review
 check "with no SWARM_STORY, a rate limit's last lines go to .swarm/codex/main.tail, ending in codex's line" "1|${RATE_MSG}" \
   "${rc}|$(tail -1 "${p}/.swarm/codex/main.tail" 2>/dev/null)"
 
-# --- The briefs: codex_rule (in a builder's brief) says "usage or rate limit". review_brief runs no codex:
+# --- The briefs: codex_rule (in a builder's brief) says "usage or rate limit". The review brief runs no codex:
 # it takes the builder's skip line from the PR body, so a limit's run-time lines are not in it. If either
 # drifts, this goes red.
 brief="$(cd "${p}" && env -u SWARM_PROJECT -u HERDR_ENV PATH="${BIN}:${PATH}" bash "${SWARM}" _brief s1 2>&1 | tr -s '[:space:]' ' ')"

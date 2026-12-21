@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	// bash's start_unclear (bin/lib/build.sh) runs it, for start_retryable and review_start_failed.
+	// bash's start_unclear (bin/lib/build.sh) runs it, for start_retryable; review-agent's StartFailed calls startretry.Unclear in process.
 	register("_start-unclear", entry{run: startUnclearCmd})
 }
 

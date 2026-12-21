@@ -63,7 +63,7 @@ func reviewTestOrder(t *testing.T, name, text string, parts ...string) {
 	}
 }
 
-// The brief is its parts in the heredoc's order, each joined as review_brief's heredoc joined it: the
+// The brief is its parts in the heredoc's order, each joined as the bash brief's heredoc joined it: the
 // head with the stack note after the input check, the green step, the gate, then the round line, the
 // end-of-review check, the triage, the pass step, the finding rule, and the project's rules last after
 // a blank line. If a part is dropped, moved or joined with another blank line, this goes red.

@@ -9,7 +9,7 @@ import (
 )
 
 // What a reviewer holds out of scope, and the fallback reviewer's checklist, in _rule's table. bash's
-// codex_story_prompt (bin/swarm.sh) and review_brief (bin/lib/build.sh) run `_rule scope`, and
+// codex_story_prompt (bin/swarm.sh) runs `_rule scope`, ReviewBrief calls Scope in process, and
 // review_checklist runs `_rule review-checklist <story file>`.
 const (
 	scopeName          = "scope"

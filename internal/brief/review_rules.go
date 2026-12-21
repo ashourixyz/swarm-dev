@@ -8,7 +8,7 @@ import (
 )
 
 // The review brief's own rules in _rule's table. bash's finding_rule, dropped_lines_cmd and
-// dropped_lines_rule (bin/lib/build.sh) each run `_rule <name> [args]` for review_brief and review_next.
+// dropped_lines_rule (bin/lib/build.sh) each run `_rule <name> [args]`; ReviewBrief and review-agent --next read them in process.
 const (
 	reviewRulesFindingName      = "finding-rule"
 	reviewRulesDroppedCmdName   = "dropped-lines-cmd"
@@ -109,7 +109,7 @@ func reviewRulesDroppedCmd(in Input, pr, head, base string) string {
 
 // reviewRulesDroppedRule is dropped_lines_rule's text: the review agent's check, after the green step,
 // that the PR's own merges dropped no base line, each round on that round's head (round 1's is head;
-// review_next prints the command on its own), run in the background: its gh read, fetch and git calls
+// review-agent --next prints the command on its own), run in the background: its gh read, fetch and git calls
 // can outlast a foreground Bash call. The _dropped-lines check counts the head's copies of each line a
 // merge dropped, so a line a later commit put back no longer prints. Each line of an exit 1 is a finding
 // to fix that round, restored by the builder in a commit of its own, and logged as finding_rule says
