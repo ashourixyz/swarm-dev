@@ -4,6 +4,9 @@
 # findings rounds of a story's build since its last build start. Each fixture writes events.tsv for a few
 # slugs, one per case of one of review_rounds' rules, and runs _review-round on each in turn, so its stdout
 # is one round per slug. It reads events.tsv alone and makes no gh or herdr call, so FX_CALLS names none.
+# The body fixture review_rounds_body is for tests/nopy_test.sh too: it runs the binary's _review-round,
+# _review-rounds and _decline-only-round straight, with the frame they read, on a tree with their markers,
+# and bash's review_round, review_rounds and decline_only_round, cut from the tree's bin/lib, on one without.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what
 # a fixture sets. diff_empty_project is tests/diff_fixtures_cmds.sh's.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
@@ -96,4 +99,53 @@ fx_review_round_tail() {
   rr_line a "story" "ok ~~ model=sonnet version=0.48.5" tell:findings "ok ~~ round=1" \
     "${RR_KEPT[@]}" story "ok ~~ model=opus" tell:findings "ok ~~ round=2 version=0.48.5"
   rr_line b story ok tell:findings "failed (no such agent) ~~ note=ok"
+}
+
+# RR_BODY: the body's program. Its words: bin or bash, then the tree's binary or the file of its bash
+# functions, then the project, then the line it ends on. It prints each read's output and exit status on
+# a line, then that line.
+# shellcheck disable=SC2016 # the program expands its own names
+RR_BODY='how="$1" run="$2" p="$3" done_line="$4"
+if [[ "${how}" == bin ]]; then
+  rd() { env -i PATH="${PATH}" SWARMDEV_PROJECT="${p}" SWARMDEV_EVENTS_LOG="${p}/.swarm/events.tsv" "${run}" "$@"; }
+else
+  source "${run}"; EVENTS_LOG="${p}/.swarm/events.tsv"; PROJECT_DIR="${p}"
+  rd() { case "$1" in _review-round) review_round "$2" ;; _review-rounds) review_rounds "$2" ;; *) decline_only_round "$2" "$3" ;; esac; }
+fi
+look() { local out rc=0; out="$(rd "$@")" || rc=$?; printf "%s: %s exit=%s\n" "$*" "${out}" "${rc}"; }
+for s in a b c d e f g; do look _review-round "${s}"; look _review-rounds "${s}"; done
+for s in b c d e f; do look _decline-only-round "${s}" aaa1; done
+look _decline-only-round g aaa1
+printf "%s\n" "${done_line}"'
+RR_DONE="review rounds read"
+
+# RR_FOUND: a build start, a review start and a findings tell, round 2 started on round 1.
+RR_FOUND=(story ok review-agent "ok ~~ round=1" tell:findings ok)
+
+# The three reads over one events.tsv: a kept close (a), a review with findings whose head is unmoved
+# with a round file on it (b), moved (c), unmoved with a round file on another head (d) or a folder in
+# place of .head (e), a recheck refused with a full round due and tails (f), and no lines (g).
+fx_review_rounds_body() {
+  local rv="${ROOT}/proj/.swarm/reviews"
+  diff_empty_project
+  mkdir -p "${rv}/e.head"
+  rr_line a "${RR_TWO[@]}" "${RR_KEPT[@]}" story ok tell:findings ok
+  local s
+  for s in b c d e; do rr_line "${s}" "${RR_FOUND[@]}"; done
+  rr_line f story "ok ~~ model=opus" review-agent ok review-agent:recheck "failed (a full round is due) ~~ version=0.48.5" \
+    review-agent:next "ok (round 2)" escalate "ok (findings-2: sonnet -> opus)"
+  printf 'aaa1\n' > "${rv}/b.head"; printf '# Round 1\nhead: aaa1\n' > "${rv}/b.round.md"
+  printf 'bbb2\n' > "${rv}/c.head"
+  printf 'aaa1\n' > "${rv}/d.head"; printf 'head: ccc3\n' > "${rv}/d.round.md"
+  printf 'aaa1\n' > "${rv}/f.head"; printf 'aaa1\n' > "${rv}/g.head"
+  FX_EXPECT="${RR_DONE}"
+  if [[ -f "${TREE}/bin/ported/_review-rounds" ]]; then
+    FX_CMD=(bash -c "${RR_BODY}" _ bin "$(moved_bin)" "${ROOT}/proj" "${RR_DONE}")
+  else
+    local fns="${ROOT}/rounds.sh"
+    { grep -E '^EVENT_SEP=|^EVENT_OUTCOME_AWK=' "${TREE}/bin/lib/agents.sh"
+      sed -n -e '/^review_round() {/,/^}/p' -e '/^review_rounds() {/,/^}/p' -e '/^decline_only_round() {/,/^}/p' \
+        "${TREE}/bin/lib/build.sh"; } > "${fns}"
+    FX_CMD=(bash -c "${RR_BODY}" _ bash "${fns}" "${ROOT}/proj" "${RR_DONE}")
+  fi
 }
