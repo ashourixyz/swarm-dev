@@ -25,3 +25,7 @@ stall_minutes = 105
 # On 2026-12-10 the readers conductor started 11 builders at once and load reached 55 on 14 cores (about 4 per core).
 # Conductors start no new build above 4 per core (3 until 2026-12-19), about 56 here; running builds carry on.
 max_load = 4
+
+# 2026-12-21: patch_batch 1 -> 5 (user: "u decide"). A patch per fix meant a release check, an empty queue and an agent restart
+# for each one. Five fixes now name a patch; a loop: true fix still names one at once.
+patch_batch = 5
