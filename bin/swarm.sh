@@ -632,13 +632,16 @@ EXEC_PORTED="wait-pr watch dropped-lines"
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). Every other
-# name goes to its arm below.
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). A wait with --lead
+# takes its lead form first (wait_lead_form). Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
+  # wait --lead runs its bash here, marker or not (wait_lead_form): the same pid and `swarm.sh wait --lead`
+  # command line lead_holder finds, with its own traps. port-lead-wait removes this line.
+  [[ "${cmd}" != wait || " $* " != *" --lead "* ]] || wait_lead_form "$@"
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
@@ -695,7 +698,6 @@ dispatch() {
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
-    _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
@@ -932,6 +934,7 @@ codex_review() {
   for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
   # codex = off: the PR's review agent triages the review bot in codex's place (review_brief), and no
   # call runs codex, the planning passes' included.
+  # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_codex}" == off ]]; then codex_end off; echo "codex skipped: off"; return 0; fi
   if [[ -n "${SWARM_STORY:-}" ]]; then
     story="${BOARD}/stories/${SWARM_STORY}.md"

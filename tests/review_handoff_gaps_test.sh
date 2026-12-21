@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
-# left unreviewed (bin/lib/build.sh's review_rule, review_handoff, review_brief, review_agent,
-# review_at_head and story_conductor; cmd/swarm/lead_plans.go's _stop-lines):
+# left unreviewed (bin/lib/build.sh's review_rule, review_agent, review_at_head and story_conductor;
+# the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 #    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
 # 2. review-agent's worktree refusal names a base-merged head, and the conductor has the builder pull
@@ -341,9 +341,10 @@ check "3 the conductor starts nothing on a pass refusal" yes \
   "$(has 'When review-agent refuses because its findings file is a pass of that head and the story is no longer ready, the review passed and its hand-off has the PR: start nothing for that head' "${rule}")"
 
 # --- 4. A held: stop note waits for the parent's merge. The note is the one an agent writes from what
-# swarm.sh review prints when it holds a stacked story (its die, so after `swarm: `), as review_handoff
-# says, matched against the pattern the rule gives, with its placeholders filled. swarm.sh review runs
-# from outside on s1, which depends on p, still ready, so it holds s1; s1's file and state are put back.
+# swarm.sh review prints when it holds a stacked story (its die, so after `swarm: `), as the brief's pass
+# step (internal/brief's Handoff) says, matched against the pattern the rule gives, with its placeholders filled.
+# swarm.sh review runs from outside on s1, which depends on p, still ready, so it holds s1; s1's file
+# and state are put back.
 cp "${B}/stories/s1.md" "${ROOT}/s1.md"
 printf -- '---\nstatus: ready\nkind: code\nepic: e\n---\n\n# p\n' > "${B}/stories/p.md"
 awk '{ print } $0 == "epic: e" { print "depends_on: [p]" }' "${ROOT}/s1.md" > "${B}/stories/s1.md"
