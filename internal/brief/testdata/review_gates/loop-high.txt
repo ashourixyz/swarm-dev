@@ -1,0 +1,23 @@
+Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
+fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
+you run no codex of your own and never read the diff. Read the body with
+`gh pr view https://github.com/o/r/pull/7 --json body --jq .body`. When that read fails, run it once more: a second failure
+is no missing loop, so stop with `stopped: could not read the PR body: <gh's last line>`, as above.
+It records the loop when it names a codex run that came back clean, a `codex skipped: <why>` line or
+a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body whose last round raised only findings it clears that way, each named with
+why, records a clean run. One whose last round raised a new P1 or P2 records none.
+When it has none of them, nudge the builder, which is no round: write /work/my project/.swarm/reviews/high.nudge.md as the green step says,
+asking it to add its codex loop to the PR body with `gh pr edit https://github.com/o/r/pull/7 --body-file <file>` and to
+change no code, run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh tell high nudge /work/my project/.swarm/reviews/high.nudge.md`, and wait for it with
+`SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh wait --stall --past <HEAD before the tell> high`, as above.
+When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline
+it with a reason, run codex again, and record the round that comes back clean. On `pushed <sha>`, the head
+moved: run the green step above on the new head, waiting with `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh review-agent --next high https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above. Otherwise read the body again: with the loop there now, go
+on. Send this nudge once in this session: when the body still records no loop after it, on that head
+or one pushed since, stop with `stopped: the PR body records no codex loop`, as above.
+This story is risk: high, so a `codex skipped: <why>`
+line passes this gate only beside a codex run that came back clean or a `reviewed by fallback <model>: <why>`
+line. With the skip as the body's only record of the loop, no reviewer read the diff: you still do not
+read it, and stop with `stopped: no reviewer read the diff of a risk: high story (codex skipped: <why>)`,
+as above, so the merge waits until a reviewer has read it.

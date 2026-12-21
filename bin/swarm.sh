@@ -632,13 +632,16 @@ EXEC_PORTED="wait-pr watch dropped-lines"
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). Every other
-# name goes to its arm below.
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). A wait with --lead
+# takes its lead form first (wait_lead_form). Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
+  # wait --lead runs its bash here, marker or not (wait_lead_form): the same pid and `swarm.sh wait --lead`
+  # command line lead_holder finds, with its own traps. port-lead-wait removes this line.
+  [[ "${cmd}" != wait || " $* " != *" --lead "* ]] || wait_lead_form "$@"
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
@@ -660,7 +663,6 @@ dispatch() {
     # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
-    _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
@@ -676,7 +678,6 @@ dispatch() {
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
-    _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
@@ -860,7 +861,7 @@ stop_codex() {
 story_items() { binary_run _story-items "$1" "$2"; }
 # codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
 # the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
-# internal/goal's Condition), SCOPE_RULE, and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
+# internal/goal's Condition), the scope rule (`_rule scope`), and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
 # declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
 # o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
 # its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
@@ -881,7 +882,7 @@ codex_story_prompt() {
   ! security_story "$2" || security=$'\n\n'"${SECURITY_CHECKLIST}"
   # shellcheck disable=SC2016 # the $(...) is for codex to run
   printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s%s' \
-    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "${SCOPE_RULE}" "${security}" "${declines}"
+    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "$(binary_run _rule scope)" "${security}" "${declines}"
 }
 
 # codex_review <base> — codex's review of the cwd against origin/<base>: no prompt (codex refuses one

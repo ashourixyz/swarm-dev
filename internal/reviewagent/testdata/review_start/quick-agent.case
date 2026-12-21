@@ -1,0 +1,5 @@
+# a quick agent wrote its findings file: it ran, so it is not tried again, and the file stays
+files	findings,stop
+pane	%3
+state	gone
+start1	1|swarm: herdr: pane_not_found\n|findings,stop
