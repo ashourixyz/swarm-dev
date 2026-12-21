@@ -7,7 +7,6 @@ package main
 // failure ends the close with the arm's exit code, its die already on stderr becoming the die file's line. Board state is written under state_lock (frontmatter.Writer over stateLockAs).
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
