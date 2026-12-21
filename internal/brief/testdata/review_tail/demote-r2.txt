@@ -1,0 +1,177 @@
+Otherwise, fix or decline each finding. Under the round cap above, only a regression this PR introduces or a line now false about the
+code is to fix: the builder fixes it, never you. Decline the rest, each with its reason: nit for a nit, an edge case or a
+low-value point, wrong for a mistaken one, out-of-scope for a point only a change to a file outside
+the touches can fix, deferred for a real one inside the story that the round cap holds back (from
+round 2) or, before that round, demote_kinds holds back (kinds duplicate-code, efficiency), and, for a point declined in an earlier round, the reason it was declined with
+then. Rebut the declined ones in the PR, in one comment:
+`gh pr comment https://github.com/o/r/pull/7 --body '<each declined finding and its reason>'`. Log each declined one now, as
+below; log each one to fix only once the builder has pushed, as below. A finding's round is 2 on
+this first review, then the round `review-agent --next` prints.
+
+Then write the review with the Write tool, in one go.
+Its first line is `head: abc1234`; when the PR body says codex was skipped, its second is that
+`codex skipped: <why>` line. Under a `## Findings` heading,
+one line per finding to fix: its reviewer (ci, or conductor for a dropped line), file:line, and the
+finding; with
+none, say so. Under a `## Handled by the review agent` heading, the same for each finding you
+declined, with its reason, and for each point a reviewer raised that only a change to a file
+outside the touches can fix, marked out of scope; with none, say so. Use no `## Declined` or
+`## Out of scope` heading: you have logged and rebutted those already.
+
+A round with nothing to fix is a pass, of abc1234, the head on /p r/proj/.swarm/reviews/s1.md's `head:` line. Write the review to
+/p r/proj/.swarm/reviews/s1.md first: a wait on you ends on it, and once the PR merges, the merge's reconcile retires you
+and removes this worktree, so a file written after would never come. Next, before you hand the PR
+on, run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh _red-runs s1 https://github.com/o/r/pull/7`. It closes each open red run of the story (a PR from a
+`story/s1-red` branch, or one https://github.com/o/r/pull/7's body links on a line that says red run), with a comment naming
+https://github.com/o/r/pull/7. A red run it cannot close, it records for the conductor's report and prints as `not closed:`:
+put that line in your reply, and go on whatever it exits. It runs before review, since review can
+tell the conductor its last story is done, and a record made after the conductor's report misses it.
+Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh _pr-ready s1 https://github.com/o/r/pull/7`. It marks the PR ready for review when /p r/proj/.swarm/reviews/s1.md is a pass of the PR's head and the PR
+is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (`not marked ready:`, as
+the PR's head is not abc1234), go on: review below refuses that head as moved, or takes it as adding only
+merges of the base to abc1234. When review takes it, run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh _pr-ready s1 https://github.com/o/r/pull/7` once more at once, as
+review has recorded that head, and act on it as here. When it exits 1 (`not
+marked ready:`, as /p r/proj/.swarm/reviews/s1.md is missing or no pass, the PR is not open, or a review bot's thread on it
+is unresolved or its threads cannot be read), hand nothing on: send the
+conductor the stop note, as for any other refusal below, naming that line, and stop. When it fails
+(exit 3), run it once more; a second failure goes on too, and your reply says the PR is still a
+draft. Then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review s1 --head abc1234 https://github.com/o/r/pull/7`,
+which puts the story in review. Then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh grants https://github.com/o/r/pull/7`. When a line it prints is `merge`, the agreed HLD over the PR grants merge: when `_pr-ready` printed `marked ready for review: https://github.com/o/r/pull/7 at <head>` above, first run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait-pr --head <that head> https://github.com/o/r/pull/7` in the background and wait for it to exit: a workflow that runs when a PR is marked ready may have started again on it, and only exit 0 goes on to the merge, any other exit being one of the other refusals below. Then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh merge --head abc1234 https://github.com/o/r/pull/7` in the background (Bash run_in_background) and wait for it to exit. When the base gained code since abc1234's CI ran, it first has GitHub merge the base into the PR's branch and waits up to 30 minutes for that new head's CI, 3 rounds at most; after the merge it waits up to 30 minutes for CI on the base, then reconciles. It merges only that head, or the head it made by merging the base in, by the literal PR number with `--match-head-commit`, once every check on it has passed. When it exits 0 with no `merge` line, the review is the handoff: the PR waits on the user's merge, so merge nothing. When it prints a `held:` line, put that line in your reply: it is the reason the PR waits on the user's merge. When it fails, run it once more; a second failure hands the PR to the user too, and your reply says grants failed.
+When review refuses because the PR's head is no longer abc1234 (a push since your review), that head has
+had no review, and the story is not in review. First move your pass of abc1234 aside, with
+`mv /p\ r/proj/.swarm/reviews/s1.md /p\ r/proj/.swarm/reviews/s1.md.prev`, so no review file is there while you follow: a wait on you, or a review agent's
+start, would read it as a finished review. Then write no review file for the new head yet, and
+run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above.
+When merge refuses because the PR's head is no longer abc1234, review had already put the story in
+review, and you do not review that head in this session. Write /p r/proj/.swarm/reviews/s1.md again with the Write tool,
+holding two lines, `head: abc1234` and
+`head moved: <the head merge named>`, then send the conductor the stop note, as below,
+naming that `head moved:` line, and stop: the conductor starts a new review agent on the new head on
+that note (the lead does when no conductor runs). Your reply's first line says `s1 is in review on
+<the new head>, which nobody reviewed`.
+When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR's branch, but
+merge could not check that new head, so it merged nothing. Move your pass of abc1234 aside with
+`mv /p\ r/proj/.swarm/reviews/s1.md /p\ r/proj/.swarm/reviews/s1.md.prev`, then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` at once, with no nudge first: it
+fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open.
+When it prints a round, run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait-pr --head
+<that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, and do that round in this session, as following a moved
+head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes
+or is not at the PR's head: nudge it (/p r/proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/proj/.swarm/reviews/s1.nudge.md`) to pull its branch
+(`git pull --ff-only origin story/s1`) and change nothing else, then review the new head in this
+session: run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder
+is open to pull: send the conductor the stop note, as for any other refusal below, naming both
+refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
+When merge prints `base merged: <PR URL> is now ...`, GitHub merged the base into the PR's branch:
+that head needs no new review, and merge goes on to wait for its CI and merge it, so leave it running
+until it exits. When it prints `already merged:`, the PR merged elsewhere while it waited,
+and merge reconciled the board. When it refuses with `base merged, red:` or `base merged, conflict:`,
+or with a line that ends `merge origin/<base> in, push, and merge the new head`, it merged nothing:
+nudge the builder as the green step says (/p r/proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/proj/.swarm/reviews/s1.nudge.md`), naming the red
+check or the base to merge in, re-run the tests and push, and telling it to pull its branch first
+(`git pull --ff-only origin story/s1`): the PR's head may be GitHub's merge commit, which its
+worktree does not have. Then send the conductor the stop note, as for any other refusal below,
+naming that line, and stop: the head the builder pushes gets a new review agent from the conductor
+once watch reports its checks finished. A nudge to merge the base in carries this line as it stands,
+the base named in place of <base>: Once you have merged `origin/<base>` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with wait-pr, running no local test for it: CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. Run local tests only for the files you changed yourself, such as a conflict you resolved. When it refuses with a line that ends `merge brings <base>
+in itself, with no merge-in from the builder: run merge --head <sha> <PR URL> again`, GitHub did not
+merge the base in and nothing is known to conflict: nudge nobody, and run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh merge --head <sha> https://github.com/o/r/pull/7`,
+with the <sha> it names, once more, in the background as before. A second such refusal is one of the
+other refusals below. A `base merged, head moved:` refusal is a moved
+head, as for merge's above. Any other `base merged, <cause>:` refusal is one of the other refusals below.
+When merge refuses with `the head <sha> is not green` after `_pr-ready` marked the PR ready, a
+workflow that runs when a PR is marked ready may have started again on the head `_pr-ready` named:
+run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait-pr --head <that head> https://github.com/o/r/pull/7` in the background, and when it exits 0, run the merge once more. When it
+refuses with `marked ready for review:` (the PR was still a draft, and merge marked it), run the
+wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+of the other refusals below.
+When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
+ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
+conductor, so it closes the builder: write /p r/proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
+`review-s1 passed on abc1234: <that held: line>`, and run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell conduct-backlog-proj-8cafe6 note /p r/proj/.swarm/reviews/s1.held.md`.
+Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+reply with /p r/proj/.swarm/reviews/s1.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+or timed out after the merge, a story held until its parents merge, a story with a PR you did not
+review), first send the conductor the stop note, leaving /p r/proj/.swarm/reviews/s1.md as it is: after `rm -f /p r/proj/.swarm/reviews/s1.stop.md`, write
+/p r/proj/.swarm/reviews/s1.stop.md with the Write tool holding one line, `review-s1 stopped on <the PR's head>: <the line that
+command printed>`, and run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell conduct-backlog-proj-8cafe6 note /p r/proj/.swarm/reviews/s1.stop.md`. Then reply the same way. When that tell
+fails (no conductor runs for the story), your reply's first line says so: the lead takes it.
+
+With findings to fix, write it to /p r/proj/.swarm/reviews/s1.round.md instead, after `rm -f /p r/proj/.swarm/reviews/s1.round.md` (the Write tool refuses
+to overwrite a file this session has not read), and never to /p r/proj/.swarm/reviews/s1.md, which would end the round as a
+finished review. When every finding to fix is wording (a comment, doc or error-text line that
+misstates the code) and each cites the one file:line it rewrites, send them as a wording nudge in
+place of the findings tell below: a nudge is no round, so the ladder does not move. Write /p r/proj/.swarm/reviews/s1.nudge.md as
+above holding what /p r/proj/.swarm/reviews/s1.round.md holds, wait for the builder as above, run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/proj/.swarm/reviews/s1.nudge.md`,
+and from there go on as below for a findings tell, a `queued:` one included: once the nudge is
+sent, wait for the fix with `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait --stall --past <HEAD before the tell> s1`, as above.
+Otherwise wait before you tell, so the findings go at once and count their round now:
+wait for the builder as above, then run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell s1 findings /p r/proj/.swarm/reviews/s1.round.md`. When tell prints
+`queued:` (the builder took a turn meanwhile), do as above, and tell it nothing more. When tell
+says another step-up or a restart of it is running, wait the same way, then tell it again. When tell says the
+build went to the next model (a step-up), that model has the findings in its handover brief: never
+tell them again, and wait on it as below. When tell fails but says the findings count as delivered
+or as a round, herdr sent them: never tell them as findings again. When it also says to read the
+builder's pane, read it (`herdr agent read s1 --source recent-unwrapped`), and if they never
+arrived, send them as a nudge, which is no round: write /p r/proj/.swarm/reviews/s1.nudge.md as above holding what /p r/proj/.swarm/reviews/s1.round.md
+holds, and run `SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/proj/.swarm/reviews/s1.nudge.md`. Then wait on it as below. When tell says s1 is held
+for the lead, that its step-up failed partway, or refuses for any other reason, stop with what it
+printed, as above. Once the findings are sent, wait for the fix with
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh wait --stall --past <HEAD before the tell> s1`, as above. Then read the builder's reply
+(`herdr agent read s1 --source recent-unwrapped`). When `git rev-parse HEAD`
+is still the head you reviewed (no fix was committed), and the builder declined each finding you
+sent with a reason you accept, the round passes on that head, as one with nothing to fix does: log
+each as declined, with `--because "<the builder's reason, one line>"`, rebut them in the PR as above, in one comment with each finding and the builder's
+reason, and do the pass step above on that head, its review listing them under
+`## Handled by the review agent` with those reasons. When HEAD is still the same otherwise, stop with
+`no fix pushed: <the builder's reply, in one line>`, as above. When HEAD moved, run the green step
+above on it, with wait-pr --head as there: its first line names the head it waits on, so once it
+has run on that head the PR has it (a push that did not land ends it with `the PR's head is <X>,
+not <sha>`, as there). Log nothing before then: a fix in this worktree is not on the PR until the
+push lands. With the PR at that head, log each finding you sent from the gates on it, never from its
+diff: a red check or a conflict as fixed once the green step finds that head green, and a dropped line
+as fixed once a later round's dropped-lines check no longer prints it, as that check says. Log one as
+declined, with the reason that fits and `--because "<the builder's reason, one line>"`, when the
+builder declined it with a reason you accept; rebut those in the PR as
+above, in one comment with each finding and the builder's reason. One it did neither to, or
+declined with a reason you do not accept, is not logged; the next round raises it again if it still
+holds. Once that head is green and triaged with nothing to nudge, after a wording nudge run
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review-agent --recheck s1 https://github.com/o/r/pull/7 <the head you reviewed> <each file:line /p r/proj/.swarm/reviews/s1.round.md cites>`, each
+path relative to the repo root (never under the worktree's path), which counts no round. When it prints `wording recheck passed`, it has written /p r/proj/.swarm/reviews/s1.md, a pass of the head it
+names: do the pass step above from `Then hand the PR on`, with that head in place of abc1234. When it
+says CI has not finished or to run it again, do that. When it refuses naming `review-agent --next`
+(the diff changes more than those lines, say), a full round is due, and the refusal counts the
+round the nudge did not. Then, or after a findings tell, run
+`SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints (its gates again, and no codex):
+review, check the head, triage, and send its findings as above, until a round passes or you stop.
+
+Log each finding that was fixed, and each one declined (rebutted with a reason), from any directory, with:
+
+    SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --reviewer <who> --round <n> <kind> <PR URL> "<one line>"
+    SWARM_PROJECT=/p\ r/proj /plug\ in/bin/swarm.sh log-finding --declined <reason> --reviewer <who> --round <n> <kind> <PR URL> "<the finding, and why it was declined>"
+
+<n> is the review round the finding came from on a story PR: the n-th review of the PR is round n,
+the one that passes included, so a nit the passing review raised and you declined is logged under its
+own round. A review started again (head moved, no `## Findings` section, timed out or crashed) is
+no new round. <n> is 0 for a finding on a plan or a board PR.
+
+<reason> is out-of-scope when the finding is outside the story's touches and **Done when**, nit when
+it is real but not worth the change, wrong when it is mistaken, and deferred when the round cap held
+it back (from review round 2) or demote_kinds did (a kind it lists, before that round).
+<who> is the reviewer that first raised it, whoever passed it on: codex for a finding from
+`swarm.sh codex-review` (fallback when it printed "reviewed by fallback"), ci for the PR review bot's or a
+`swarm.sh findings` note's, conductor for a line the dropped-lines check printed (the review
+agent's check keeps the conductor's old value), and lead only for one from the lead's own reading.
+When a fix finds a defect in work that already merged, log it as `--reviewer escaped` against the
+PR that merged it, not the PR that fixes it.
+A finding declined as deferred that a later round or a fix finds real, and fixes, is logged as
+escaped too, against the PR it was deferred on, never as declined (an escaped row is always fixed),
+and its one line copied exactly from the deferred row's text, so the two rows match:
+`awk -F'\t' '$3 == "<PR URL>" && $7 == "deferred" { print $4 }' /p\ r/proj/.swarm/findings.tsv`
+prints that text.
+The kind is a short kebab-case name for the class of mistake, not this instance (vacuous-test,
+denylist, docs-misstate-code, fails-open); reuse one that
+`awk -F'\t' 'NF < 5 || $5 == "fixed" || $5 == "escaped" { print $2 }' /p\ r/proj/.swarm/findings.tsv 2>/dev/null | sort -u`
+already lists when it fits.

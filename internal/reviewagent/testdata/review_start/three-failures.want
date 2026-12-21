@@ -1,0 +1,11 @@
+rc 1
+stdout ~
+stderr swarm: herdr: pane_not_found\nswarm: review-agent: review-s1 did not start (its pane %9 is closed); /proj/.swarm/reviews/s1.md is put back; it ran nothing: pane not found (try 1 of 3)\nswarm: herdr: pane_not_found\nswarm: review-agent: review-s1 did not start (its pane %9 is closed); /proj/.swarm/reviews/s1.md is put back; it ran nothing: pane not found (try 2 of 3)\nswarm: herdr: pane_not_found\nswarm: review-agent: review-s1 did not start (its pane %9 is closed); /proj/.swarm/reviews/s1.md is put back; it ran nothing: pane not found (try 3 of 3)\n
+events review-agent:try\ts1\t(try 1 of 3) started\nreview-agent\ts1\treview-agent: review-s1 did not start (its pane %9 is closed); /proj/.swarm/reviews/s1.md is put back; it ran nothing: pane not found (try 1 of 3)\nreview-agent:try\ts1\t(try 2 of 3) started\nreview-agent\ts1\treview-agent: review-s1 did not start (its pane %9 is closed); /proj/.swarm/reviews/s1.md is put back; it ran nothing: pane not found (try 2 of 3)\nreview-agent:try\ts1\t(try 3 of 3) started\n
+calls start s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\ntab_pane s1 review-s1\nclose %9 review-s1\nnap 3\nstart s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\ntab_pane s1 review-s1\nclose %9 review-s1\nnap 3\nstart s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\ntab_pane s1 review-s1\nclose %9 review-s1\n
+reviews/s1.md head: OLD\n
+reviews/s1.md.prev ~
+reviews/s1.stop.md ~
+reviews/s1.stop.md.prev ~
+reviews/s1.head ~
+briefs/review-s1.md \n  Review s1 on main at abc123, round 1.\nmore\n

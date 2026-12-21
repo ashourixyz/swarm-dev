@@ -1,0 +1,4 @@
+# no agent listed and no tab record: nothing runs to have the brief, so it is tried again
+files	findings,stop
+start1	1|swarm: review-s1: herdr sent it the brief, but its reply could not be read\n|
+start2	0||

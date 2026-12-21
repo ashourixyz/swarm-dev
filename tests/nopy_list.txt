@@ -190,6 +190,8 @@ base_reads_body python3 awk sed perl curl
 ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 review_rounds_body python3 awk sed perl curl
+review_pass_body python3 awk sed perl curl
+review_pass_follow_body python3 awk sed perl curl
 watch_finished_body python3 awk sed perl curl
 watch_conflict_body python3 awk sed perl curl
 watch_stall_body python3 awk sed perl curl
