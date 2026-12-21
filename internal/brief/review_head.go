@@ -6,13 +6,13 @@ import "strings"
 // (`Review <PR>, the PR of story ...`) to the end of the moved-head paragraph, with the ladder, stepped
 // and stepnote fragments escalate_ladder adds and codex off's word for again, byte for byte.
 // testdata/review_head/record.sh recorded the bash's slice that review_head_test.go compares it with.
-// Nothing runs it yet: review-brief-switch's ReviewBrief does.
+// ReviewBrief (review.go) runs it.
 
 // ReviewHeadInput is what the review brief's head reads, each as review_brief holds it. Findings is the
 // review file ($4), and Round, Nudge and Stop the files beside it. Swarm is the swarm.sh prefix, its
 // project and path quoted (`SWARM_PROJECT=%q %q`). Agent is the builder's herdr name and Conductor the
 // conductor a stop is told to. Touches is the story's touches: as fm reads it, DoneWhen its Done when
-// items as story_items prints them, Scope the scope text and StackNote review_stack_note's text, each as
+// items as story_items prints them, Scope the scope text and StackNote StackNote's text, each as
 // $( ) gives it, trailing newlines cut (StackNote empty for a story stacked on nothing). Ladder is
 // escalate_ladder, and Codex and BuilderCodex the settings of those names.
 type ReviewHeadInput struct {
