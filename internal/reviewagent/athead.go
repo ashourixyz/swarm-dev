@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
+	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -22,8 +23,17 @@ const (
 	ModeRecheck Mode = "recheck"
 )
 
-// FetchBound is how long the fast-forward's fetch of the PR's head may take.
+// FetchBound is how long a git run that reaches origin may take: the fast-forward's fetch of the PR's
+// head, and the start's ls-remote of the story's branch.
 const FetchBound = 60 * time.Second
+
+// AheadReads is how many more times the plain start reads the PR's head when the worktree is past it
+// on a commit origin's story branch already holds, and AheadSeconds the scaled nap before each read:
+// a read right after a push or a PR open can still report the head before the push.
+const (
+	AheadReads   = 3
+	AheadSeconds = 2
+)
 
 // HeadReadBound bounds each gh read of the PR's head. The bash AtHead and Moved port gave it
 // none, so a hung gh held the review agent for good.
@@ -59,7 +69,8 @@ type Head struct{ Src, Worktree, Head string }
 // another repo than the worktree's origin is refused through d.Record, which records it. A clean
 // worktree behind a head that adds only merges to it is fast-forwarded to it first; a dirty one
 // behind the head is refused, naming its uncommitted changes. The start's refusal of a worktree behind
-// a head GitHub made by merging the base in (d.BaseMerged) says so.
+// a head GitHub made by merging the base in (d.BaseMerged) says so. The plain start alone reads the
+// head again (atheadCaughtUp) for a clean worktree past it on a commit origin holds.
 func AtHead(d Deps, slug, pr string, m Mode) (Head, error) {
 	w := WordsFor(slug, m)
 	src, ok := d.RepoDir(slug)
@@ -85,7 +96,8 @@ func AtHead(d Deps, slug, pr string, m Mode) (Head, error) {
 	}
 	at := atheadTrim(r.Stdout)
 	if at != head {
-		if err := atheadBehind(d, w, slug, wt, at, head, m); err != nil {
+		var err error
+		if head, err = atheadBehind(d, w, slug, pr, wt, at, head, m); err != nil {
 			return Head{}, err
 		}
 	}
@@ -112,26 +124,52 @@ func atheadOtherRepo(d Deps, w Words, slug, pr, wt string) error {
 		w.Cmd, rc, pr, slug, w.Undone, w.Again))
 }
 
-// atheadBehind is the refusal of a worktree at at, behind the PR's head, or nil once it was
-// fast-forwarded there.
-func atheadBehind(d Deps, w Words, slug, wt, at, head string, m Mode) error {
+// atheadBehind is the refusal of a worktree at at, not at the PR's head, or the head AtHead goes on
+// with: head once the worktree was fast-forwarded there, at once gh caught up with it.
+func atheadBehind(d Deps, w Words, slug, pr, wt, at, head string, m Mode) (string, error) {
 	// A head GitHub made by merging the base in is the merge's to wait on, never the builder's to push.
 	if m == ModeStart && d.BaseMerged(slug, head) {
-		return refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
+		return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
 			", which is GitHub's merge of the base into the PR (events.tsv's base-merged " + head + "); " + w.Undone +
 			": the swarm.sh merge that made it waits on it and merges it, so start no review for it")
 	}
 	if atheadFastForward(d, w, wt, at, head) {
-		return nil
+		return head, nil
 	}
 	// A fast-forward over uncommitted work would lose it, so the refusal names that work.
 	if atheadDirty(d, wt) {
-		return refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
+		return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head +
 			", and has uncommitted changes, so it was not fast-forwarded; " + w.Undone +
 			": wait for its builder to commit and push, then " + w.Again)
 	}
-	return refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head + "; " + w.Undone +
+	if m == ModeStart && atheadCaughtUp(d, slug, pr, wt, at, head) {
+		return at, nil
+	}
+	return "", refuse(w.Cmd + ": " + slug + "'s worktree is at " + at + ", not the PR's head " + head + "; " + w.Undone +
 		": wait for its builder, then " + w.Again)
+}
+
+// atheadCaughtUp is the plain start's wait for gh to catch up with a push: true once a read of pr's
+// head, of AheadReads more, each after an AheadSeconds nap, gives at. It reads nothing more, and is
+// false, unless the clean worktree's at descends from gh's head and origin's story/<slug> is at at,
+// so an unpushed commit, a worktree behind gh's head or diverged from it is refused after one read.
+func atheadCaughtUp(d Deps, slug, pr, wt, at, head string) bool {
+	if !atheadOK(atheadGit(d, wt, false, GitBound, "merge-base", "--is-ancestor", head, at)) {
+		return false
+	}
+	ls := atheadGit(d, wt, false, FetchBound, "ls-remote", "origin", "refs/heads/story/"+slug)
+	if tip, _, _ := strings.Cut(ls.Stdout, "\t"); !atheadOK(ls) || tip != at {
+		return false
+	}
+	for range AheadReads {
+		if clock.Nap(AheadSeconds) != nil {
+			return false
+		}
+		if atheadPRHead(d.Host, pr) == at {
+			return true
+		}
+	}
+	return false
 }
 
 // atheadFastForward is AtHead's fast-forward: true once wt, clean and behind head by merges alone
