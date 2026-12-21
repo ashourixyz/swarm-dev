@@ -2360,14 +2360,14 @@ lead_wake() {
     # The open story PRs the PR lines read each poll, on the heads pass's cadence: its gh reads come with the pass's.
     # When the pass started, for the restack: lines: a head it read is no newer than that.
     prs_start="$(date +%s)"
-    open_story_prs > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
+    open_story_prs 7>&1 > "${LEAD_PRS}.new" && mv "${LEAD_PRS}.new" "${LEAD_PRS}" && LEAD_PRS_AT="${prs_start}"
     # The review-bot threads of each open story PR an unmerged: line may name, for the PR lines (the binary's
     # _lead-pr-threads); a pass that cannot write them leaves the last pass's, and the poll goes on.
     binary_run _lead-pr-threads --wait "${LEAD_PRS_WAIT}" || true
     # The open story PRs the merge queue dropped, for the queue-dropped: lines, over the repos open_story_prs listed.
     queue_dropped_read
     # Each base's head and its CI, for the main-red: lines, over the repos open_story_prs has just resolved.
-    lead_bases > /dev/null
+    lead_bases 7>&1 > /dev/null
   fi
   # A fix-main story writer for each red base head none covers, started detached here, never in lead_queue's $(...).
   main_red_fix
@@ -2381,7 +2381,7 @@ lead_wake() {
   # a stop it moves out of LEAD_SEEN can wake the lead a second time. Each poll empties the directory first.
   LEAD_READ_DEADLINE=$((SECONDS + RESEND_PASS_WAIT))
   LEAD_READS="${LEAD_DIR}/reads"; rm -rf "${LEAD_READS}"; mkdir -p "${LEAD_READS}" 2>/dev/null || LEAD_READS=""
-  resend_pass >/dev/null 2>&1 || true
+  resend_pass 7>&1 >/dev/null 2>&1 || true
   # No marker, no subshell: most polls have none.
   u=""; ! compgen -G "${PROJECT_DIR}/.swarm/briefs/*.unsent" >/dev/null || u="$(unsent_lines)"
   now="${now}${now:+${u:+$'\n'}}${u}"
@@ -2479,8 +2479,14 @@ lead_exit() {
   trap '' USR1 TERM INT HUP   # a signal now would add a second line
   [[ -z "${LEAD_SLEEP}" ]] || kill "${LEAD_SLEEP}" 2>/dev/null || true
   [[ "$(cat "${LEAD_PID}" 2>/dev/null)" != "$$" ]] || rm -f "${LEAD_PID}"
-  (( $1 == 0 )) || [[ -n "${LEAD_ENDED}" ]] || echo "wait-failed: exit $1, exit: swarm.sh wait --lead" || true
+  (( $1 == 0 )) || [[ -n "${LEAD_ENDED}" ]] || lead_say "wait-failed: exit $1, exit: swarm.sh wait --lead"
 }
+
+# lead_say <line> — print <line> on the run's real stdout. A call whose stdout is redirected away (lead_wake's
+# `lead_bases > /dev/null`, `resend_pass >/dev/null`, `open_story_prs > file`) sends the real stdout to fd 7 for
+# its length (`7>&1 >/dev/null`), and bash runs a trap with that redirect still on fd 1: a signal landing
+# there printed its line to /dev/null. With no fd 7 open it writes to stdout. A failed write is no error.
+lead_say() { { echo "$1" >&7; } 2>/dev/null || echo "$1" || true; }
 
 # lead_signal <status> [replaced] — wait --lead's USR1, TERM, INT and HUP traps, set before its argument
 # checks. USR1 comes only from a newer run's lead_lock: print `replaced: a newer wait --lead watches now`.
@@ -2494,7 +2500,7 @@ lead_signal() {
   [[ -z "${LEAD_SLEEP}" ]] || kill "${LEAD_SLEEP}" 2>/dev/null || true
   LEAD_SLEEP=""
   # A failed write (no stdout) still exits <status>, as lead_exit's does.
-  [[ -z "${2:-}" ]] || { LEAD_ENDED=1; echo "replaced: a newer wait --lead watches now" || true; }
+  [[ -z "${2:-}" ]] || { LEAD_ENDED=1; lead_say "replaced: a newer wait --lead watches now"; }
   exit "$1"
 }
 
