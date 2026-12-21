@@ -56,6 +56,12 @@
 # stand-in whose ps line reads `swarm.sh <command> <arg>`, and _resend-busy over that ps list finds the
 # exec'd swarm.sh wait naming its agent and none for another. A binary run as swarm.sh, with no swarm.sh on
 # PATH, still starts _report-read's detached copy of itself (bridgeDetached) and prints its read.
+# The wait --lead route: with a stand-in marker bin/ported/wait and a binary that logs its argv and
+# exits 9 for wait, swarm.sh wait --lead runs its bash lead form (wait_lead_form) in swarm.sh's own
+# process and never the binary's wait: its pid holds .swarm/lead/pid, its command line is `swarm.sh wait
+# --lead`, and a new wait --lead replaces it (replaced:, 143). wait --past <sha> s --lead prints its
+# refusal and the wait-failed: line, exit 1, and wait s 1000 runs the binary's wait once. From the lead's
+# workspace, wait --lead labels it (lead_rename) before its lead form runs.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -664,6 +670,57 @@ out="$(cd "${ROOT}" || exit 1 && PATH="${GH2}:/usr/bin:/bin" "${BASH}" -c 'exec 
   "${REAL_BIN}" _report-read "${ROOT}/rr" 20 -- gh repo view https://github.com/o/r1 2> "${ROOT}/err")" || rc=$?
 check "exec name: a binary run as swarm.sh starts its detached _report-read copy and prints its read" \
   "0|o/r1|" "${rc}|${out}|$(cat "${ROOT}/err")"
+
+# The wait --lead route (wait_lead_form): with a stand-in marker bin/ported/wait and a binary that logs
+# each argv and exits 9 for wait (any other entry goes on to make test's binary), dispatch still runs
+# wait --lead's bash, after lead_rename and ahead of the ported line, in swarm.sh's own process. A herdr
+# stub that logs each call stands in for herdr.
+LW_BIN="${ROOT}/wrap/lead-wait"; LW_LOG="${LOGS}/lead-wait"; : > "${LW_LOG}"
+# shellcheck disable=SC2016 # the $ names are the stand-in script's own
+printf '#!/bin/sh\necho "$*" >> "%s"\n[ "$1" != wait ] || exit 9\nexec "%s" "$@"\n' "${LW_LOG}" "${REAL_BIN}" > "${LW_BIN}"
+chmod +x "${LW_BIN}"
+printf '#!/bin/sh\necho "$*" >> "%s/herdr"\nexit 1\n' "${LOGS}" > "${STUBS}/herdr"; chmod +x "${STUBS}/herdr"
+: > "${T}/bin/ported/wait"
+# stub_waits — the stand-in's wait runs, one argv a line, joined by |.
+stub_waits() { grep -e '^wait$' -e '^wait ' "${LW_LOG}" | paste -sd '|' - || true; }
+LW=(SWARM_LEAD_DRIVE=off SWARM_LEAD_POLL=1)
+LW_OUT="${ROOT}/lw.out"; LW_ERR="${ROOT}/lw.err"
+# A wait --lead that polls every second runs as a group leader; its pid holds .swarm/lead/pid once it took the lock.
+(cd "${P}" || exit 1
+ in_new_group env -u HERDR_ENV -u SWARM_PROJECT PATH="${STUBS}:${PATH}" SWARMDEV_BIN="${LW_BIN}" "${LW[@]}" \
+   "${BASH}" "${T}/bin/swarm.sh" wait --lead 20000 > "${LW_OUT}" 2> "${LW_ERR}") < /dev/null &
+lpid=$!
+group_record "${lpid}" "${ROOT}/groups"
+for _ in $(seq 1 100); do [[ "$(cat "${P}/.swarm/lead/pid" 2>/dev/null || true)" != "${lpid}" ]] || break; sleep 0.1; done
+check "wait --lead route: under a wait marker, swarm.sh's own pid holds the lead's pid file" "${lpid}" \
+  "$(cat "${P}/.swarm/lead/pid" 2>/dev/null || echo none)"
+check "wait --lead route: its process's command line is swarm.sh wait --lead" "${BASH} ${T}/bin/swarm.sh wait --lead 20000" \
+  "$(ps -p "${lpid}" -ww -o command= 2>/dev/null | sed 's/ *$//' || true)"
+# A new run takes over: the earlier one gets lead_lock's USR1 and ends on its replaced: line, 143.
+sw "${T}" "SWARMDEV_BIN=${LW_BIN}" "${LW[@]}" -- wait --lead 0
+check "wait --lead route: a new wait --lead says it stops the earlier run, and ends its single read with 1" \
+  "1||swarm: wait --lead: stopping the earlier run (pid ${lpid}); this one watches now" "${rc}|${out}|${err}"
+rc=0; wait "${lpid}" || rc=$?
+stop_group "${lpid}" "${ROOT}/groups" || true
+check "wait --lead route: the earlier run is replaced: one replaced: line, exit 143" \
+  "143|replaced: a newer wait --lead watches now" "${rc}|$(cat "${LW_OUT}")"
+check "wait --lead route: neither wait --lead ran the binary's wait" "" "$(stub_waits)"
+# --past with --lead: the bash refusal and its wait-failed: line, exit 1, as before the marker.
+sw "${T}" "SWARMDEV_BIN=${LW_BIN}" -- wait --past aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa s --lead
+check "wait --lead route: --past <sha> s --lead prints its refusal and the wait-failed: line, exit 1" \
+  "1|wait-failed: exit 1, exit: swarm.sh wait --lead|swarm: wait [--stall] --past <sha> <slug> waits on a builder; it takes no --lead" \
+  "${rc}|${out}|${err}"
+check "wait --lead route: --past <sha> s --lead never ran the binary's wait" "" "$(stub_waits)"
+# Without --lead, the marker runs the binary's wait, once.
+sw "${T}" "SWARMDEV_BIN=${LW_BIN}" -- wait s 1000
+check "wait --lead route: wait s 1000 runs the binary's wait once, which exits 9" "9|wait s 1000" "${rc}|$(stub_waits)"
+# From the lead's workspace, lead_rename runs before the lead form: herdr is called to label it, ahead of
+# wait --lead's refusal of its timeout, which polls nothing.
+: > "${LOGS}/herdr"
+sw "${T}" "SWARMDEV_BIN=${LW_BIN}" "${herdr_env[@]}" -- wait --lead bad
+check "wait --lead route: from the lead's workspace, wait --lead labels it before its lead form refuses the timeout" \
+  "1|wait-failed: exit 1, exit: swarm.sh wait --lead|yes" "${rc}|${out}|$([[ -s "${LOGS}/herdr" ]] && echo yes || echo no)"
+rm -f "${T}/bin/ported/wait" "${STUBS}/herdr"
 
 # Every run above had only the stubs for gh and go.
 for s in gh go; do
