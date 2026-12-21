@@ -2,7 +2,7 @@ package review
 
 // A story's PR opens as a draft, so nobody merges it before its review ends: GitHub refuses to merge
 // a draft. When the review passes, the review agent runs `swarm.sh _pr-ready <slug> <PR URL>` just
-// before swarm.sh review hands the PR on (review_handoff's brief in bin/lib/build.sh), and that marks
+// before swarm.sh review hands the PR on (the review brief's pass step, internal/brief's Handoff), and that marks
 // the PR ready for review (AfterPass). swarm.sh merge runs `_pr-ready --merge <head> <PR URL>` once its
 // checks have passed, so a draft it may merge is marked ready, as gh pr merge refuses one, and the
 // merge stops for a run after that PR's CI (AtMerge). Neither ever turns a ready PR back into a draft.

@@ -122,6 +122,7 @@ resume_start_body
 dropped_own_story
 tell_body
 reconcile_merged
+review_brief_stacked
 pane_stop
 brief_plain
 rules_review_r1

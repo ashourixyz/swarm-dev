@@ -91,7 +91,7 @@ const (
 	frameEnvCapRound        = "SWARMDEV_CAP_ROUND"         // build.sh's CAP_ROUND
 )
 
-// The two merge numbers the review brief quotes (review_handoff), as bash holds the bare constants: never
+// The two merge numbers the review brief quotes (internal/brief's Handoff), as bash holds the bare constants: never
 // SWARM_MERGE_CI_SECONDS, which is merge's own wait. binary_run sets each on every run, empty values
 // included; read each through its accessor, which fails when the name is unset or the value is no whole number.
 const (
@@ -138,7 +138,7 @@ type frame struct {
 }
 
 // backlogConductor is the backlog conductor's agent name, as bash's conductor_name backlog gives it.
-// Working it out starts one more binary run (_conductor backlog), so binary_run does it only for the entries
+// Working it out starts four processes, so binary_run does it only for the entries
 // BINARY_BACKLOG_ENTRIES in bin/lib/binary.sh names, and leaves it unset for every other entry. It
 // fails when the name is unset, so an entry that reads it and is missing from that list dies at once,
 // in place of reading an empty name.

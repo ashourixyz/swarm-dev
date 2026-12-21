@@ -311,7 +311,8 @@ _restack-lines	1	its store cannot make a temp file; prints no line and says why	
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restart-session	0	printed the --resume session of the session's resume command	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
 _restart-session	1	the resume command is not the shape resume_file writes	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
-_review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
+_review-brief	0	printed the review agent's brief, and on stderr what its reads went on without	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
+_review-brief	2	an argument short, too many or empty, a round or codex_minutes (with codex off for builders) that is no whole number, or a frame field missing; says so	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none

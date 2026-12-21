@@ -402,11 +402,11 @@ binary_exe() {
 }
 
 # BINARY_BACKLOG_ENTRIES: the entries binary_run hands the backlog conductor's name, as
-# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts the binary's _conductor once,
+# SWARMDEV_BACKLOG_CONDUCTOR. conductor_name backlog starts basename, two tr and the binary's _path-hash,
 # so binary_run works it out only for these, on each of their runs; every other entry runs with the name
 # unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
 # callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor _review-brief"
 
 # BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
 # HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its

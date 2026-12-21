@@ -42,7 +42,7 @@ const (
 )
 
 func init() {
-	// review_handoff's brief (bin/lib/build.sh) has the review agent run it once review has put its story in review.
+	// The review brief's pass step (internal/brief's Handoff) has the review agent run it once review has put its story in review.
 	register("_red-runs", entry{needsFrame: true, run: func(c *call) int { return redRuns(c, gh.Host{}) }})
 }
 

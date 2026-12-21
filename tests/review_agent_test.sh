@@ -228,7 +228,7 @@ check "the brief has the agent write the file, starting with the head reviewed a
 # The green step comes before the review: wait-pr, then the triage of check-run notes and alerts.
 # Each swarm.sh call names the project: the agent runs in the story's worktree, outside it.
 flat="$(tr -s '[:space:]' ' ' <<< "${brief}")"; sw="SWARM_PROJECT=${p} ${SWARM}"
-# The follow the brief gives at each place the PR's head moves under a round (follow_moved).
+# The follow the brief gives at each place the PR's head moves under a round (internal/brief's FollowMoved).
 FOLLOW="run the green step above on the new head, waiting with \`${sw} wait-pr --head <that head, from git rev-parse HEAD> ${PR}\`, then run \`${sw} review-agent --next s1 ${PR}\` and do the round it prints in this session, as following a moved head says above"
 # codex runs once per story, in the builder, never again on the PR: the review agent's brief names no
 # codex-review call. Its one codex-review left is finding_rule's name for where a codex finding came
@@ -1199,7 +1199,7 @@ check "the lead's kept arm starts review-agent once, waits on it (again while bu
 check "the kept arm reads head moved: and stopped: before taking a story in review as a pass, and re-reads each PR's head before a multi-PR review" "yes|yes" \
   "$(python3 -c 'import sys; t = sys.argv[1]; a = t.find(sys.argv[2]); b = t.find(sys.argv[3]); c = t.find(sys.argv[4]); print("yes" if 0 <= a < b < c else "no")' "${kept}" "If it has a \`head moved:\` line" "If the file has a \`stopped:\` line" "Otherwise the file is a pass. If the story is in review with no \`kept:\` line")|$(has "Once every PR has passed, read each PR's head again (\`gh pr view <PR URL> --json headRefOid --jq .headRefOid\`) and compare it with the head noted for it: a PR whose head moved since has had no review, so start the review agent on it again. Only when every PR's head is still the one that passed, run \`swarm.sh review <slug>\` with every PR URL on the line" "${kept}")"
 
-# --- A head that moves under round 1 with no findings tell is followed in the same session (follow_moved):
+# --- A head that moves under round 1 with no findings tell is followed in the same session (FollowMoved):
 # the brief's green step on the new head, its review-agent --next, the round that prints (its dropped-lines
 # check and its PR body check), then its pass step on the new head. The LLM's own steps are not run: each
 # command is taken from the brief or from what --next prints, and run from the review pane. The stubs log
@@ -1310,7 +1310,7 @@ reviews_of() { awk -F'\t' -v s="$1" '$2 == "review" && $3 == s && $5 ~ /^ok/' "$
 : > "${p}/.claude/swarm/config"; : > "${FLOWLOG}"
 PRM=https://github.com/o/svc/pull/15
 mbrief="$(m_start m1 "${PRM}")"
-# mfollow <slug> <PR URL> — the follow the brief gives at each moved-head site (follow_moved).
+# mfollow <slug> <PR URL> — the follow the brief gives at each moved-head site (internal/brief's FollowMoved).
 mfollow() { echo "run the green step above on the new head, waiting with \`SWARM_PROJECT=${p} ${SWARM} wait-pr --head <that head, from git rev-parse HEAD> $2\`, then run \`SWARM_PROJECT=${p} ${SWARM} review-agent --next $1 $2\` and do the round it prints in this session"; }
 MFOLLOW="$(mfollow m1 "${PRM}")"
 # Site 1, the green step: the builder pushed past the first head before any findings went out. The brief's
