@@ -38,7 +38,7 @@ const (
 const prReadyReviews = ".swarm/reviews"
 
 func init() {
-	// review_handoff's brief (bin/lib/build.sh) has the review agent run the first form once its round
+	// The review brief's pass step (internal/brief's Handoff) has the review agent run the first form once its round
 	// passes, before swarm.sh review hands the PR on; merge_pr (bin/lib/merge.sh) runs --merge.
 	register("_pr-ready", entry{needsFrame: true, run: func(c *call) int { return prReady(c, gh.Host{}) }})
 }

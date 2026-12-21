@@ -9,8 +9,9 @@ package main
 //	_review-gate bot <PR URL> <head> <swarm.sh> <codex off for> <codex off>
 //	_review-gate threads <PR URL> <swarm.sh>          the review brief's text for its last gates
 //
-// A review agent runs the first three, as its brief (bin/lib/build.sh's review_brief, through
-// _review-gate) says; the lead may run the first. Each reads bot_logins from the frame.
+// A review agent runs the first three, as its brief (internal/brief's ReviewBrief, which prints the
+// gates' text in process) says; the lead may run the first. Each reads bot_logins from the frame. Nothing
+// runs _review-gate since the brief moved to Go; it stays for the lead, to print a gate's text by hand.
 
 import (
 	"errors"
