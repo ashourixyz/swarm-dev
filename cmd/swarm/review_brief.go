@@ -73,7 +73,7 @@ func reviewBriefInput(c *call) (brief.ReviewBriefIn, int, string) {
 	if len(a) < reviewBriefMinArgs || len(a) > reviewBriefMaxArgs || slices.Contains(a[:reviewBriefMinArgs], "") {
 		return in, exitUsage, usage
 	}
-	in.Slug, in.PR, in.Base, in.Findings, in.Head, in.Round = a[0], a[1], a[2], a[3], a[4], reviewBriefRound
+	in.Slug, in.PR, in.Base, in.Findings, in.Head, in.Round = a[0], a[1], a[2], a[3], a[4], reviewBriefRound // outcome-scan: ok the entry's own arguments, not events.tsv's
 	if len(a) == reviewBriefMaxArgs && a[5] != "" {
 		n, err := strconv.Atoi(a[5])
 		if err != nil {
