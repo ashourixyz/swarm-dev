@@ -174,6 +174,7 @@ no_agent_lines_body python3 awk sed perl curl
 unsent_lines_body python3 awk sed perl curl
 prompt_lines_body python3 awk sed perl curl
 review_lines_body python3 awk sed perl curl
+review_checklist_body python3 awk sed perl curl
 stuck_lines_body python3 awk sed perl curl
 lead_agent_lines_body python3 awk sed perl curl
 refs_body python3 awk sed perl
@@ -191,6 +192,8 @@ ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 review_rounds_body python3 awk sed perl curl
 review_body python3 awk sed perl
+review_pass_body python3 awk sed perl curl
+review_pass_follow_body python3 awk sed perl curl
 watch_finished_body python3 awk sed perl curl
 watch_conflict_body python3 awk sed perl curl
 watch_stall_body python3 awk sed perl curl
@@ -236,6 +239,7 @@ tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
 pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
+story_conductor_body python3 awk sed perl curl
 security_story_body python3 awk sed perl grep
 tab_pane_body python3 awk
 brief_body python3 awk sed

@@ -1295,9 +1295,14 @@ m_start() {
 flow_after() { awk '/^moved$/ { n = 0; delete l; next } { l[++n] = $0 } END { for (i = 1; i <= n; i++) print l[i] }' "${FLOWLOG}" | sed -e "s/$1/H2/g" -e "s/${HEAD_SHA}/H1/g" | awk '!s[$0]++' | paste -sd'|' -; }
 # no_pass_on_h1 <slug> — "none" when <slug>'s review file is no pass of the first head as review_pass
 # (watch's and next's test) reads it, "a pass of H1" when it is. Its libraries load only with set +u.
+# binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for review_pass's
+# _review-pass entry; EVENTS_LOG is the project's, which the entry's base reads take.
 # shellcheck disable=SC1090 # swarm.sh's libraries, in this subshell alone
+# shellcheck disable=SC2034,SC2329 # the frame's names and functions, which the sourced binary_run reads
 no_pass_on_h1() {
-  (set +u; BOARD="${b}"; PROJECT_DIR="${p}"; for f in build merge board; do . "${SWARM%/*}/lib/${f}.sh"; done
+  (set +u; BOARD="${b}"; PROJECT_DIR="${p}"; for f in build merge board binary; do . "${SWARM%/*}/lib/${f}.sh"; done
+   SWARM_HOME="${SWARM%/bin/swarm.sh}"; EVENTS_LOG="${p}/.swarm/events.tsv"
+   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
    if review_pass "$1" "${HEAD_SHA}"; then echo "a pass of H1"; else echo none; fi)
 }
 # reviews_of <slug> — the ok review lines events.tsv has for <slug>: each one a story put in review.

@@ -41,7 +41,7 @@ func ruleEntry(c *call) int {
 	if len(args) != r.Arity {
 		return c.die(exitUsage, "usage: _rule "+c.args[0]+" "+r.Args+" (takes "+strconv.Itoa(r.Arity)+", was given "+strconv.Itoa(len(args))+")")
 	}
-	out, warn := r.Text(brief.Input{Store: c.store, Home: c.frame.home, Project: c.frame.project, Setting: c.frame.setting}, args)
+	out, warn := r.Text(brief.Input{Store: c.store, Home: c.frame.home, Project: c.frame.project, Board: c.frame.board, Setting: c.frame.setting}, args)
 	// The rule's text is the run's whole answer; a stream that fails to take it cannot be told so, as
 	// bash's echo and cat went on too.
 	_, _ = fmt.Fprint(c.stderr, warn)

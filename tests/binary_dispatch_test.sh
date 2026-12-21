@@ -48,6 +48,8 @@
 # with one, and STARTS_PER_REVIEW and CAP_ROUND, as bash holds them; never a caller's.
 # The close fields: wrapper-fixture close-fields prints CLOSE_IDLE_SECONDS (SWARM_CLOSE_IDLE_SECONDS, or 1200),
 # CLOSE_CMD_SECONDS, CLOSE_IDLE_POLL, CLOSING_DIR, STEP_UP_PARTWAY and STEP_UP_BUSY as bash holds them.
+# The merge fields: wrapper-fixture merge-fields prints MERGE_CI_SECONDS and MERGE_BASE_ROUNDS as bash holds
+# the bare constants, with SWARM_MERGE_CI_SECONDS set too; never a caller's.
 # The exec in place: with a marker, wait-pr and watch (EXEC_PORTED) run a stand-in binary in swarm.sh's
 # own process (binary_exec), so a TERM to swarm.sh's pid leaves no process of the run alive, and INT, TERM
 # and HUP to the pid or to its group give the stand-in's own exit codes, which wait-pr's EXIT trap leaves
@@ -471,6 +473,16 @@ sw "${T}" SWARM_CLOSE_IDLE_SECONDS=7 SWARM_CLOSE_IDLE_POLL=0.2 SWARMDEV_CLOSE_ID
 check "close fields: SWARM_CLOSE_IDLE_SECONDS=7 gives 7 and SWARM_CLOSE_IDLE_POLL=0.2 gives 0.2, never a caller's SWARMDEV_ name" \
   "0|close_idle_seconds = 7|close_cmd_seconds = 1200|close_idle_poll = 0.2|closing_dir = ${P}/.swarm/closing|step_up_partway = 4|step_up_busy = 5" \
   "${rc}|$(grep -E "${CLOSE_RE}" <<< "${out}" | paste -sd '|' -)"
+
+# The merge fields: the review brief quotes MERGE_CI_SECONDS and MERGE_BASE_ROUNDS as bash holds the bare
+# constants (bin/lib/merge.sh); SWARM_MERGE_CI_SECONDS, merge's own wait, never changes the first.
+MERGE_RE='^(merge_ci_seconds|merge_base_rounds)'
+sw "${T}" -- wrapper-fixture merge-fields
+check "merge fields: each reaches the binary as bash's constant" \
+  "0|merge_ci_seconds = 1800|merge_base_rounds = 3" "${rc}|$(grep -E "${MERGE_RE}" <<< "${out}" | paste -sd '|' -)"
+sw "${T}" SWARM_MERGE_CI_SECONDS=5 SWARMDEV_MERGE_CI_SECONDS=stale SWARMDEV_MERGE_BASE_ROUNDS=stale -- wrapper-fixture merge-fields
+check "merge fields: SWARM_MERGE_CI_SECONDS=5 leaves the binary 1800, and a caller's SWARMDEV_ names never reach it" \
+  "0|merge_ci_seconds = 1800|merge_base_rounds = 3" "${rc}|$(grep -E "${MERGE_RE}" <<< "${out}" | paste -sd '|' -)"
 
 # The backlog conductor's name: conductor_name backlog runs the binary's _path-hash once (path_hash), which
 # the wrapper logs as `start _path-hash`, so the log counts the times binary_run works the name out. A cksum
