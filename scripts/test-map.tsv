@@ -730,6 +730,10 @@ internal/review/ready*.go cmd/swarm/pr_ready*.go	tests/review_handoff_gaps_test.
 # _review-threads, _bot-review and _review-gate entries): codex_off_test.sh checks the review brief's last gate
 # names _bot-review and _review-threads, and review_handoff_gaps_test.sh the pass step. The Go row's tests are its floor.
 internal/review/threads*.go internal/review/botreview*.go internal/review/gates*.go cmd/swarm/review_threads*.go	tests/codex_off_test.sh tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A review agent's conductor (internal/review's Conductor and the _story-conductor entry, which bash's story_conductor runs)
+# and the fallback reviewer's checklist's body fixtures: review_handoff_gaps_test.sh's cases 1, 5 and 6 reach it through
+# review_brief and wait --lead, and nopy_test.sh runs fx_story_conductor_body and fx_review_checklist_body. The Go row's tests are its floor.
+internal/review/conductor*.go cmd/swarm/story_conductor*.go tests/diff_fixtures_review_checklist.sh	tests/review_handoff_gaps_test.sh tests/review_agent_test.sh tests/fallback_reviewer_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
 # next on a conductor, review_agent_test.sh an unclear review-agent start, and nopy_test.sh runs
 # fx_login_expired_body with python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
