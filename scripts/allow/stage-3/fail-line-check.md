@@ -118,3 +118,140 @@ The start fixtures' gh answers no body read, so each brief gets the could-not-ru
  herdr agent list
 +gh pr view https://github.com/o/proj/pull/7 --json body
 ```
+
+## login_review_running files
+
+```diff
+ written <root>/proj/.swarm/events.tsv
++written <root>/proj/.swarm/gh-calls.tsv
+```
+
+## login_review_running file:<root>/proj/.swarm/briefs/review-s.md
+
+```diff
+ line>`, then stop. When --next refuses any other way, stop with what it printed, as above.
++
++FAIL lines: the check for new tests with no FAIL line in the PR body could not run at this start: gh pr view gave no JSON body; the green step's `swarm.sh findings` checks them again.
+```
+
+## login_review_running file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+^
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
+```
+
+## login_review_running calls:fg
+
+```diff
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
++gh pr view https://github.com/o/svc/pull/1 --json body
+```
+
+## review_start_dies file:<root>/proj/.swarm/briefs/review-s.md
+
+```diff
+ line>`, then stop. When --next refuses any other way, stop with what it printed, as above.
++
++FAIL lines: the check for new tests with no FAIL line in the PR body could not run at this start: gh pr view gave no JSON body; the green step's `swarm.sh findings` checks them again.
+```
+
+## review_start_dies file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review-agent	pr view	graphql	-	0
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
+```
+
+## review_start_dies calls:fg
+
+```diff
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
++gh pr view https://github.com/o/proj/pull/7 --json body
+```
+
+## review_start_failed_body file:<root>/proj/.swarm/briefs/review-s.md
+
+```diff
+ line>`, then stop. When --next refuses any other way, stop with what it printed, as above.
++
++FAIL lines: the check for new tests with no FAIL line in the PR body could not run at this start: gh pr view gave no JSON body; the green step's `swarm.sh findings` checks them again.
+```
+
+## review_start_failed_body file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review-agent	pr view	graphql	-	0
+ <time>	-	swarm.sh review-agent	pr view	graphql	-	0
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
+```
+
+## review_start_failed_body calls:fg
+
+```diff
+^
+ gh pr view https://github.com/o/proj/pull/7 --json headRefOid --jq .headRefOid
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
++gh pr view https://github.com/o/proj/pull/7 --json body
+```
+
+## review_start_retry file:<root>/proj/.swarm/briefs/review-s.md
+
+```diff
+ line>`, then stop. When --next refuses any other way, stop with what it printed, as above.
++
++FAIL lines: the check for new tests with no FAIL line in the PR body could not run at this start: gh pr view gave no JSON body; the green step's `swarm.sh findings` checks them again.
+```
+
+## review_start_retry file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review-agent	pr view	graphql	-	0
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
+```
+
+## review_start_retry calls:fg
+
+```diff
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
++gh pr view https://github.com/o/proj/pull/7 --json body
+```
+
+## review_start_unclear file:<root>/proj/.swarm/briefs/review-s.md
+
+```diff
+ line>`, then stop. When --next refuses any other way, stop with what it printed, as above.
++
++FAIL lines: the check for new tests with no FAIL line in the PR body could not run at this start: gh pr view gave no JSON body; the green step's `swarm.sh findings` checks them again.
+```
+
+## review_start_unclear file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review-agent	pr view	graphql	-	0
++<time>	-	swarm.sh review-agent	pr view	graphql	-	0
+```
+
+## review_start_unclear calls:fg
+
+```diff
+ herdr agent list
+ herdr agent list
+ herdr agent list
+ herdr agent list
++gh pr view https://github.com/o/proj/pull/7 --json body
+```
