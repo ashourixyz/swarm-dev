@@ -72,7 +72,7 @@ REVIEW_BRIEF_STACK_LINE="This story is stacked on p: their branches (origin/stor
 # through the bash bridge (_next-reads), which starts awk. A tree with bin/ported/_review-brief runs its binary
 # straight, with the frame set here, never through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar python3, awk, sed, perl and curl for it. An older tree runs its own bash
-# review_brief, sourced from bin/lib with bin/swarm.sh's agent_name, the same frame as bash globals and
+# review_brief, sourced from bin/lib with bin/swarm.sh's agent_name and story_items, the same frame as bash globals and
 # conductor_name giving the backlog's name above. Once the entry is on main every base has the marker,
 # so that side runs only on the PR that ported it.
 fx_review_brief_body() {
@@ -89,7 +89,9 @@ fx_review_brief_body() {
   FX_EXPECT="${REVIEW_BRIEF_STACK_LINE}"
   FX_CALLS=()
   if [[ ! -f "${TREE}/bin/ported/_review-brief" ]]; then
-    sed -n -e '/^AGENT_NAME_MAX=/p' -e '/^agent_name() {/,/^}/p' "${TREE}/bin/swarm.sh" > "${ROOT}/name.sh"
+    # The tree's own agent_name and story_items: a one-line function is its line alone, any other runs to its }.
+    awk '/^AGENT_NAME_MAX=/ { print } /^(agent_name|story_items)\(\) \{/ { on = 1; if (/\}$/) { print; on = 0; next } } on { print } on && /^}/ { on = 0 }' \
+      "${TREE}/bin/swarm.sh" > "${ROOT}/name.sh"
     # shellcheck disable=SC2016 # the inner bash expands its own names
     FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; STATE_DIR="$2/.swarm/state"; rb_backlog="$4"
       DIE_FILE=""; DIE_LEVEL=-1; BOARD_IN_REPO=1; PROJECT_BRIEF="$2/.claude/swarm/brief.md"
@@ -98,7 +100,6 @@ fx_review_brief_body() {
       die() { echo "swarm: $*" >&2; exit 1; }; event_fields() { :; }; board_rel() { echo docs/; }
       for f in agents reports build board merge lifecycle binary; do . "$1/bin/lib/${f}.sh"; done
       . "$5"; BINARY_EXE_PATH="$3"
-      story_items() { binary_run _story-items "$1" "$2"; }
       conductor_name() { if [[ "$1" == backlog ]]; then echo "${rb_backlog}"; else agent_name "conduct-$1"; fi; }
       review_brief "$6" "$7" main "$8" "$9" 1' _ "${TREE}" "${p}" "${bin}" "${REVIEW_BRIEF_BACKLOG}" "${ROOT}/name.sh" \
       "${f}" "${CALLERS_PR}" "${p}/.swarm/reviews/${f}.md" "${head}")
