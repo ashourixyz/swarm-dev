@@ -42,8 +42,8 @@ printf '%s\n' --- 'status: review' 'epic: gone' --- '' '# orphan' '' 'x (user, 2
 
 # rec <case> [story file] — review_checklist's output, with build.sh and board.sh sourced.
 rec() {
-  PROJECT_DIR="${P}" BOARD="${B}" STATE_DIR="${P}/.swarm/state" SWARM_HOME="${root}" bash -c '
-    . "${SWARM_HOME}/bin/lib/board.sh"; . "${SWARM_HOME}/bin/lib/build.sh"; review_checklist "$1"' _ "${2:-}" \
+  PROJECT_DIR="${P}" BOARD="${B}" STATE_DIR="${P}/.swarm/state" bash -c '
+    . "$1/bin/lib/board.sh"; . "$1/bin/lib/build.sh"; review_checklist "$2"' _ "${root}" "${2:-}" \
     > "${here}/$1.txt"
 }
 rec none
