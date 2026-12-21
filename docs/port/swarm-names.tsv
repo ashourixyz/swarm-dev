@@ -63,7 +63,7 @@ SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
 SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
-SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh internal/waitpr/args.go
+SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh cmd/swarm/frame.go internal/waitpr/args.go
 SWARM_MERGE_LOCK_PIDLESS	seam	bin/lib/merge.sh
 SWARM_MERGE_LOCK_WAIT	setting	bin/lib/merge.sh
 SWARM_MERGE_POLL	setting	bin/lib/merge.sh cmd/swarm/fix_main.go cmd/swarm/fix_notes.go internal/waitpr/args.go
