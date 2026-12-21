@@ -31,7 +31,7 @@ const driveReviewFields = "state,headRefOid,mergeable"
 // driveReviewGhBound is how long one gh read of a held PR's head may take.
 const driveReviewGhBound = 30 * time.Second
 
-// driveReviewTempExt ends the temp file _review-held writes a record through, which is no record.
+// driveReviewTempExt ends the temp file review writes a held record through, which is no record.
 const driveReviewTempExt = ".tmp"
 
 // driveReviewDone is the status of a story that is done on the board.

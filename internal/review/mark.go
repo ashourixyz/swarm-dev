@@ -47,7 +47,7 @@ type MarkAccepted struct {
 	URL, Head, Base, Merges string
 }
 
-// MarkDeps is what Mark reaches outside its own rules. review-switch fills each.
+// MarkDeps is what Mark reaches outside its own rules. The review entry (cmd/swarm/review.go) fills each.
 type MarkDeps struct {
 	Board string // the board folder; an item under <Board>/stories/ is a story
 	Merge string // the merge setting
@@ -272,7 +272,7 @@ func markFields(round, verdict string) []string {
 	return []string{"round=" + round, "verdict=" + verdict}
 }
 
-// markSay puts a held record's failed write or removal on stderr, as _review-held's die line; the
+// markSay puts a held record's failed write or removal on stderr after "swarm: ", as a die line; the
 // review goes on.
 func markSay(d MarkDeps, err error) {
 	if err != nil {

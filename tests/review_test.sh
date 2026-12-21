@@ -779,8 +779,8 @@ for f in agents.json panes.json; do [[ -f "${ROOT}/${f}.keep" ]] && mv "${ROOT}/
 
 # --- review's verdict: a --head pass logs round= and verdict=pass on its review line and writes one
 # review-finished line with the same; a review held for an open parent logs verdict=held and writes no
-# review-finished. A gh of its own: every PR's head is VH, and no other PR is open (review_heads). Its
-# read of the review threads (review_threads_hold) gives the nodes in VB/threads, none when there is no
+# review-finished. A gh of its own: every PR's head is VH, and no other PR is open (internal/review's Heads). Its
+# read of the review threads (the review entry's thread gate) gives the nodes in VB/threads, none when there is no
 # such file, and fails while VB/threads-fail is there.
 VH=cccccccccccccccccccccccccccccccccccccccc; VB="${ROOT}/verdict-bin"; mkdir -p "${VB}"
 printf '#!/bin/sh\nVB="%s"\nVH="%s"\n' "${VB}" "${VH}" > "${VB}/gh"
@@ -809,7 +809,7 @@ vrun review vh --head "${VH}" "${U}/10" >/dev/null || true
 check "review --head held for an open parent: its one line is the held: refusal with round=1 verdict=held, and no review-finished" \
   "review|held: vh waits for vp to merge ~~ round=1 verdict=held" "$(lines_of vh | sed 's/ to merge;.* ~~ / to merge ~~ /')"
 
-# --- review --head and a review-bot thread opened after the review agent's pass (review_threads_hold):
+# --- review --head and a review-bot thread opened after the review agent's pass (the review entry's thread gate):
 # a bot's open thread refuses the review, naming it, and leaves the story as it was, and so does a read
 # of the threads that fails. A thread a person opened, or one resolved, holds nothing.
 VT_BOT='{"id":"T1","isResolved":false,"path":"a.go","line":12,"originalLine":12,"comments":{"nodes":[{"body":"_Potential issue_","author":{"__typename":"Bot","login":"coderabbitai"}}]}}'
@@ -830,7 +830,7 @@ check "review --head with only a person's open thread and a resolved bot one: th
   "0|review" "${rc}|$(val "${b}/stories/vt.md" status)"
 rm -f "${VB}/threads"
 
-# --- review --head and a repo that moved owner (review_heads, moved_twin): a story that records its PR
+# --- review --head and a repo that moved owner (internal/review's Heads, its twin rule): a story that records its PR
 # under the former owner old/x and the current one new/x has one PR when gh resolves old/x to new/x,
 # and two when it does not. Two PR numbers stay two PRs and ask gh nothing about the repo. With the
 # same PR twice among the PRs the review does not name, the refusal names the current owner's URL; a
@@ -960,13 +960,13 @@ out="$(hrun w:lead wait --lead 0)" || true
 check "after that close, wait --lead names no no-review: line for a" "no" "$(grep -q '^no-review: a' <<< "${out}" && echo yes || echo no)"
 
 hlay human; rc=0; out="$(hrun w:lead review a "${U}/1")" || rc=$?
-# Its one `agent list` is review_note's, to find a's conductor: the close asks herdr nothing from a pane
+# Its one `agent list` is the review's note's, to find a's conductor: the close asks herdr nothing from a pane
 # whose tab record does not name review-a.
 check "review a from the lead's pane: review a goes through, nothing is retired, closed or waited on, and the close asks herdr nothing" \
   "0|review||none|review-a w:r working|1" \
   "${rc}|$(val "${HP}/docs/stories/a.md" status)|$(hcalls)|$(hwaiter)|$(grep '^review-a ' "${HD}/agents")|$(grep -cx 'agent list' "${HD}/calls")"
 # A herdr whose agent list hangs: from review-a's own pane the close's list is cut off at
-# SWARM_NOTE_HERDR_WAIT (as review_note's is), so review a still exits 0 well inside the stub's 60 s
+# SWARM_NOTE_HERDR_WAIT (as the review's note's is), so review a still exits 0 well inside the stub's 60 s
 # hang, with the story in review, nothing retired, and a line naming the command that closes the pane.
 hlay human; touch "${HD}/hang"; rc=0; t0=${SECONDS}
 out="$(SWARM_NOTE_HERDR_WAIT=1 hrun w:r review a "${U}/1")" || rc=$?

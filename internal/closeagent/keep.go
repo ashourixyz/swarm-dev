@@ -72,8 +72,8 @@ const keepGhBound = report.GHSeconds * time.Second
 // story's state, and Writer.Board is BOARD. Money is money_walk's board. Today is `date +%F`.
 //
 // Keep's rules: HeadsGreen is `LEAD_FRESH=1 heads_green <urls>`'s exit code; ReviewPass is
-// review_pass <slug> <head>; ReviewState is review_state <file> <kept> <urls> (the binary's
-// `_review-state`), giving REVIEW_HELD, and its die as the error; Shut is shut_agent <slug>, giving
+// review_pass <slug> <head>; ReviewState is review_state <file> <kept> <urls> (internal/review.s
+// MarkState, which close runs in process), giving REVIEW_HELD, and its die as the error; Shut is shut_agent <slug>, giving
 // CLOSE_PANE_KEPT and CLOSE_REFUSED, and a die of close_panes' as the error; Record is record_event,
 // which never fails.
 //

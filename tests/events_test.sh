@@ -443,7 +443,7 @@ check "version cases: with plugin.json unreadable the line has no version= and t
 # head is still the one .swarm/reviews/<slug>.head says the round started on) writes decline-only <slug>
 # ok (round N), N the started round, then review-finished, then its own ok line, each with round=N and
 # verdict=decline-only; any other --head pass writes review-finished and its ok line with verdict=pass and
-# round= review_round's. A project of its own, whose gh prints the head H for every PR (review_heads) and
+# round= review_round's. A project of its own, whose gh prints the head H for every PR (internal/review's Heads) and
 # lists no other open PR.
 P="${ROOT}/decline"; LOG="${P}/.swarm/events.tsv"; DB="${ROOT}/declinebin"
 H=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; OTHER=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

@@ -289,7 +289,7 @@ func (w *closeWire) keepDeps(p closeagent.Panes, writer frontmatter.Writer) clos
 		Writer: writer, Money: money, Today: clock.Real().Format(time.DateOnly),
 		HeadsGreen:  w.headsGreen,
 		ReviewPass:  func(slug, head string) bool { return c.swarm(c.stdout, "_review-pass", slug, head) == 0 },
-		ReviewState: w.reviewState,
+		ReviewState: w.reviewState(writer),
 		Shut: func(slug string) (kept, refused bool, err error) {
 			r, err := p.Shut(slug)
 			return r != closeagent.ShutClosed, r == closeagent.ShutRefused, err
@@ -324,14 +324,14 @@ func (w *closeWire) headsGreen(urls []string) int {
 	return prqueue.HeadsGreen(d, urls, nil).Code
 }
 
-// reviewState is review_state <file> <kept> <urls> through `_review-state`: REVIEW_HELD, the parents the
-// story is held under, empty for none.
-func (w *closeWire) reviewState(file, kept string, urls []string) (string, error) {
-	var out bytes.Buffer
-	if err := closeArm(w.c, &out, "_review-state", append([]string{file, kept}, urls...)...); err != nil {
-		return "", err
+// reviewState is review_state <file> <kept> <urls> in this process (reviewMarkState): the parents the
+// story is held under, empty for none. Its write is writer's, under the close's lock holder, with no key
+// check, as state_set made it.
+func (w *closeWire) reviewState(writer frontmatter.Writer) func(file, kept string, urls []string) (string, error) {
+	writer.CheckKeys = false
+	return func(file, kept string, urls []string) (string, error) {
+		return reviewMarkState(w.c, writer.Set, file, kept, urls)
 	}
-	return strings.TrimRight(out.String(), "\n"), nil
 }
 
 // held is under_lead_hold <slug> close: the why of the lead's hold on slug and whether it has one, read

@@ -2,8 +2,8 @@ package review
 
 // heads.go is review_heads (bin/lib/board.sh), with repo_now, moved_twin and swap_current: review
 // --head's check that every PR of the item is named, and that each named PR's head is the one the review
-// passed, or that head plus only merges of the base that change nothing the review read. Nothing runs
-// it yet; review-switch moves mark_review onto it.
+// passed, or that head plus only merges of the base that change nothing the review read. The review
+// entry (cmd/swarm/review.go) runs it for Mark.
 
 import (
 	"context"

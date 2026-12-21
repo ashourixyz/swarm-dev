@@ -197,7 +197,15 @@ check "3 the conductor starts nothing on a pass refusal" yes \
 # --- 4. A held: stop note waits for the parent's merge. The note is the one an agent writes from what
 # swarm.sh review prints when it holds a stacked story (its die, so after `swarm: `), as review_handoff
 # says, matched against the pattern the rule gives, with its placeholders filled.
-held="$(lib 'review_state() { REVIEW_HELD=p; }; money_walk() { :; }; mark_review s1 '"${URL}" || true)"
+# The hold is the binary's review, on s1 made to depend on p, a story still ready; s1's file and state go
+# back as they were after.
+ST1="${P}/.swarm/board-state/stories/s1"
+cp "${B}/stories/s1.md" "${ROOT}/s1.keep"; [[ ! -e "${ST1}" ]] || cp "${ST1}" "${ROOT}/s1.state.keep"
+awk '{ print } /^kind: code$/ { print "depends_on: [p]" }' "${ROOT}/s1.keep" > "${B}/stories/s1.md"
+printf -- '---\nstatus: ready\nkind: code\n---\n\n# p\n' > "${B}/stories/p.md"
+held="$(lib 'binary_run review s1 '"${URL}" || true)"
+mv "${ROOT}/s1.keep" "${B}/stories/s1.md"; rm -f "${B}/stories/p.md" "${ST1}"
+[[ ! -e "${ROOT}/s1.state.keep" ]] || mv "${ROOT}/s1.state.keep" "${ST1}"
 check "4 swarm.sh review's hold is printed after swarm: " yes "$(has 'swarm: held: s1 waits for p to merge' "${held}")"
 note="review-s1 stopped on ${HB}: ${held%%$'\n'*}"
 pat="$(sed -n 's/.*A why that holds `\(held: <slug> waits for <p> to merge\)` (swarm\.sh review.s refusal, which it prints after `swarm: `) is a stacked story `swarm\.sh review` held until its parents merge: nudge no builder and start no review agent.*/\1/p' <<< "${rule}")"

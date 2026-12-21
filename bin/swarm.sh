@@ -676,7 +676,6 @@ dispatch() {
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
-    _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
     _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     # reconcile's, review's and fix-main's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
@@ -685,7 +684,6 @@ dispatch() {
     _green-mains) green_mains </dev/null ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    review) mark_review "$@" ;;
     merge)  merge_pr "$@" ;;
     codex-review) codex_review "${1:-}" ;;
     review-agent) require_herdr
@@ -1325,7 +1323,7 @@ main_signal() {
 # review-agent:recheck, so the target
 # stays the slug (a board-pr's name). A reset or drop
 # that succeeds logs ok (<reason>), and a review ok (<PR URLs>), so outcomes can tell which PRs an
-# epic's review handed over (mark_review writes a review's decline-only and review-finished lines); a
+# epic's review handed over (the binary's review writes a review's decline-only and review-finished lines); a
 # reset that lifts a hold (held_for:) logs as reset:held. A tell that sent
 # nothing, queued for a busy agent or replaced by a newer one (on its way, or sent or queued since it
 # read the agent's state), logs the queued: or replaced: line the binary's tell leaves in the die file, so

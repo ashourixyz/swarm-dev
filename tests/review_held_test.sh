@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# review_held_test.sh — the record of a held review (mark_review's review_held_record and
-# review_held_drop, the binary's _review-held): through swarm.sh review on a story whose parent is
+# review_held_test.sh — the record of a held review (the review entry's held record, cmd/swarm/review.go's
+# reviewHold and reviewUnhold): through swarm.sh review on a story whose parent is
 # still on the board, a --head review is held as before and writes .swarm/review-held/<slug> with the
 # PR URL, the full head and the parent; the same review with no --head writes no record; and a later
 # pass, once the parent has left the board, removes it. gh and herdr are stubs on PATH.
@@ -17,7 +17,7 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 mkdir -p "${CLAUDE_CONFIG_DIR}"
 fails=0
 U="https://github.com/o/svc/pull"
-# The reviewed head: every PR's head is VH, and no other PR is open (review_heads).
+# The reviewed head: every PR's head is VH, and no other PR is open (internal/review's Heads).
 VH=cccccccccccccccccccccccccccccccccccccccc
 
 check() { # <name> <want> <got>
@@ -43,7 +43,7 @@ p="${ROOT}/proj"; b="${p}/docs"; rec="${p}/.swarm/review-held"
 mkdir -p "${p}/.claude/swarm"; : > "${p}/.claude/swarm/config"
 run() { (cd "${p}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${SWARM}" "$@" 2>&1); }
 # held_line <slug> <output> — held when the review printed its held refusal and no other line: a
-# record's write prints nothing, and a review with no --head starts no _review-held to refuse it.
+# record's write prints nothing, and a review with no --head writes no record to refuse it.
 held_line() {
   if [[ "$2" == *"held: $1 waits for vp to merge"* && "$2" != *$'\n'* ]]; then echo held; else echo "not held alone, got: $2"; fi
 }

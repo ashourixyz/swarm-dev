@@ -199,8 +199,8 @@ func TestCloseRefusesAnUnknownCause(t *testing.T) {
 }
 
 // A bare close of a failed build whose PR is open keeps it: the heads' checks read (gh fails, so not
-// read) and review read (none), the story put in review through `_review-state` with its kept: note,
-// the pane shut, the kept line logged and printed, and nothing cleared.
+// read) and review read (none), the story put in review in process (reviewMarkState) with its PR and
+// its kept: note, the pane shut, the kept line logged and printed, and nothing cleared.
 func TestCloseKeepsABuildWithAnOpenPR(t *testing.T) {
 	f := closeTestSetup(t)
 	f.prs, f.found = closeTestOpenPRs, closeagent.FailedBuild
@@ -208,11 +208,20 @@ func TestCloseKeepsABuildWithAnOpenPR(t *testing.T) {
 		t.Fatalf("close s exited %d; stderr %q", code, f.err.String())
 	}
 	note := "checks not read, not reviewed"
-	file := f.proj + "/docs/stories/s.md"
-	for _, call := range []string{"_review-pass|s|abc123", "_review-state|" + file + "|" + clock.Real().Format(time.DateOnly) + " close (" + note + ")|" + closeTestPR} {
-		if !strings.Contains(f.calls(), call+"\n") {
-			t.Errorf("swarm.sh was not given %q; it got:\n%s", call, f.calls())
+	if call := "_review-pass|s|abc123"; !strings.Contains(f.calls(), call+"\n") {
+		t.Errorf("swarm.sh was not given %q; it got:\n%s", call, f.calls())
+	}
+	r := frontmatter.Reader{Store: store.Files{}, Board: f.c.frame.board, ProjectDir: f.proj}
+	var state []string
+	for _, key := range []string{"status", "prs", "held_by", "kept"} {
+		v, _, err := r.GetFM(f.proj+"/docs/stories/s.md", key)
+		if err != nil {
+			t.Fatalf("read %s: %v", key, err)
 		}
+		state = append(state, strings.TrimSpace(string(v)))
+	}
+	if got, want := strings.Join(state, "|"), "review|"+closeTestPR+"||"+clock.Real().Format(time.DateOnly)+" close ("+note+")"; got != want {
+		t.Errorf("s's status|prs|held_by|kept is %q; want %q", got, want)
 	}
 	want := "kept (" + note + "): s is in review with its PR " + closeTestPR + ", its branch story/s and its worktree, and nothing was counted or cleared; it is not offered to merge until swarm.sh review s " + closeTestPR + " marks it reviewed. swarm.sh close s --drop closes the PR and sends the story back to ready\n"
 	if f.out.String() != want {

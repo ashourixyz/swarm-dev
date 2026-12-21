@@ -4,7 +4,7 @@ package reconcile
 // bin/lib/board.sh: whether a story's branch merged (branch_merged) and its build may go (kept_build),
 // whether the main checkout is behind (has_upstream, behind_upstream), and the closes of the builder,
 // the review agent and review's own pane (merged_build, merged_review, handed_review).
-// cmd/swarm/reconcile.go runs it, but for HandedReview, which review-switch will run.
+// cmd/swarm/reconcile.go runs it, and the review entry (cmd/swarm/review.go) runs HandedReview.
 
 import (
 	"cmp"
