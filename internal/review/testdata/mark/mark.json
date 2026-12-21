@@ -1,0 +1,732 @@
+[
+  {
+    "name": "no slug",
+    "args": [],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: 1: slug\n",
+      "calls": []
+    }
+  },
+  {
+    "name": "a slug with no item",
+    "args": [
+      "zz",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "item_die": "item-file: zz is no story or epic on the board",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: item-file: zz is no story or epic on the board\n",
+      "calls": [
+        "item_file\tzz"
+      ]
+    }
+  },
+  {
+    "name": "a short head",
+    "args": [
+      "a",
+      "--head",
+      "abc1234",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: --head takes a full 40-character SHA, not 'abc1234'\n",
+      "calls": [
+        "item_file\ta"
+      ]
+    }
+  },
+  {
+    "name": "--head with nothing after it",
+    "args": [
+      "a",
+      "--head"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: --head takes a full 40-character SHA, not ''\n",
+      "calls": [
+        "item_file\ta"
+      ]
+    }
+  },
+  {
+    "name": "no PR URL",
+    "args": [
+      "a"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: name the PR URLs\n",
+      "calls": [
+        "item_file\ta"
+      ]
+    }
+  },
+  {
+    "name": "not a PR URL",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1",
+      "https://example.com/x"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: not a PR URL: https://example.com/x\n",
+      "calls": [
+        "item_file\ta"
+      ]
+    }
+  },
+  {
+    "name": "a story put in review under merge = human",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "round": 1,
+    "epic": "e1",
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "event_fields\tround=1\tverdict=pass",
+        "fm\t/p/docs/stories/a.md\tepic",
+        "review_note\ta\te1\thttps://github.com/o/svc/pull/1",
+        "no_agent_granted\ta",
+        "handed_review\ta"
+      ]
+    }
+  },
+  {
+    "name": "an epic, with no note and no round",
+    "args": [
+      "e1",
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/svc/pull/2"
+    ],
+    "kind": "epic",
+    "merge": "human",
+    "round": 4,
+    "want": {
+      "rc": 0,
+      "stdout": "review: e1 https://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2\n",
+      "stderr": "",
+      "calls": [
+        "item_file\te1",
+        "state_set\t/p/docs/epics/e1.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1 https://github.com/o/svc/pull/2\theld_by\t\tkept\t",
+        "event_fields\tverdict=pass"
+      ]
+    }
+  },
+  {
+    "name": "a held story",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "round": 2,
+    "parents": "p1 p2",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: held: a waits for p1 p2 to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again\n",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\tblocked\tprs\thttps://github.com/o/svc/pull/1\theld_by\tp1 p2\tkept\t",
+        "review_round\ta",
+        "money_walk\tp1 p2",
+        "event_fields\tround=2\tverdict=held"
+      ]
+    }
+  },
+  {
+    "name": "a held story whose parent costs money",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "round": 2,
+    "parents": "p1",
+    "money": "p1 costs money",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: held: a waits for p1 (costs money) to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again\n",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\tblocked\tprs\thttps://github.com/o/svc/pull/1\theld_by\tp1\tkept\t",
+        "review_round\ta",
+        "money_walk\tp1",
+        "event_fields\tround=2\tverdict=held"
+      ]
+    }
+  },
+  {
+    "name": "a held --head review of one PR writes the record",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "round": 3,
+    "parents": "p1",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: held: a waits for p1 to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\tblocked\tprs\thttps://github.com/o/svc/pull/1\theld_by\tp1\tkept\t",
+        "review_round\ta",
+        "hold\ta\t1111111111111111111111111111111111111111\tp1\thttps://github.com/o/svc/pull/1",
+        "money_walk\tp1",
+        "event_fields\tround=3\tverdict=held"
+      ]
+    }
+  },
+  {
+    "name": "a held --head review of two PRs writes none",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "merge": "human",
+    "round": 1,
+    "parents": "p1",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: held: a waits for p1 to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1\thttps://github.com/o/api/pull/2",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/api/pull/2",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\tblocked\tprs\thttps://github.com/o/svc/pull/1 https://github.com/o/api/pull/2\theld_by\tp1\tkept\t",
+        "review_round\ta",
+        "money_walk\tp1",
+        "event_fields\tround=1\tverdict=held"
+      ]
+    }
+  },
+  {
+    "name": "a held record that cannot be written",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 1,
+    "parents": "p1",
+    "hold_fail": "_review-held: cannot write /p/.swarm/review-held/a: permission denied",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: _review-held: cannot write /p/.swarm/review-held/a: permission denied\nswarm: held: a waits for p1 to merge; once it has, act on the Stacked line swarm.sh status prints for it, then review it again\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\tblocked\tprs\thttps://github.com/o/svc/pull/1\theld_by\tp1\tkept\t",
+        "review_round\ta",
+        "hold\ta\t1111111111111111111111111111111111111111\tp1\thttps://github.com/o/svc/pull/1",
+        "money_walk\tp1",
+        "event_fields\tround=1\tverdict=held"
+      ]
+    }
+  },
+  {
+    "name": "a pass removes the held record",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 2,
+    "held_file": true,
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "unhold\ta",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "event_fields\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "a held record that cannot be removed",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 2,
+    "held_file": true,
+    "drop_fail": "_review-held --drop: cannot remove /p/.swarm/review-held/a: permission denied",
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "swarm: _review-held --drop: cannot remove /p/.swarm/review-held/a: permission denied\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "unhold\ta",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "event_fields\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "a --head pass with no held record",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 1,
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "event_fields\tround=1\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=1\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "an accepted head and a carried one",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/old/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "heads_accepted": [
+      {
+        "url": "https://github.com/o/svc/pull/1",
+        "head": "2222222222222222222222222222222222222222",
+        "base": "main",
+        "merges": "3333333 4444444"
+      },
+      {
+        "url": "https://github.com/o/api/pull/2",
+        "head": "5555555555555555555555555555555555555555",
+        "base": "main",
+        "merges": "carried"
+      }
+    ],
+    "merge": "agent",
+    "round": 2,
+    "want": {
+      "rc": 0,
+      "stdout": "accepted: https://github.com/o/svc/pull/1's head 2222222 adds only clean merges of main (3333333 4444444) to 1111111, the reviewed head; its pass counts for 2222222\nreview carried: 1111111 -> 5555555 (base merged only)\nreview: a https://github.com/o/svc/pull/1 https://github.com/o/api/pull/2\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/old/svc/pull/1\thttps://github.com/o/api/pull/2",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/api/pull/2",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1 https://github.com/o/api/pull/2\theld_by\t\tkept\t",
+        "review_round\ta",
+        "record_event\tbase-accepted\ta\t2222222222222222222222222222222222222222 from 1111111111111111111111111111111111111111",
+        "record_event\tbase-accepted\ta\t5555555555555555555555555555555555555555 from 1111111111111111111111111111111111111111",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "event_fields\tround=2\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "a decline-only round",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 3,
+    "decline": 2,
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "record_event\tdecline-only\ta\tok (round 2)\tround=2\tverdict=decline-only",
+        "event_fields\tround=2\tverdict=decline-only",
+        "record_event\treview-finished\ta\tok\tround=2\tverdict=decline-only",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "a failed decline-only read is a pass",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 3,
+    "decline_fail": true,
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "decline_only_round\ta\t1111111111111111111111111111111111111111",
+        "event_fields\tround=3\tverdict=pass",
+        "record_event\treview-finished\ta\tok\tround=3\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "the note under money only",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 1,
+    "costs": true,
+    "epic": "e1",
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "event_fields\tround=1\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md",
+        "fm\t/p/docs/stories/a.md\tepic",
+        "review_note\ta\te1\thttps://github.com/o/svc/pull/1"
+      ]
+    }
+  },
+  {
+    "name": "no note under merge = agent",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "agent",
+    "round": 1,
+    "epic": "e1",
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "review_round\ta",
+        "event_fields\tround=1\tverdict=pass",
+        "costs_money\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "the hand-over skipped under a merge grant",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "merge": "human",
+    "round": 1,
+    "epic": "",
+    "granted": true,
+    "want": {
+      "rc": 0,
+      "stdout": "review: a https://github.com/o/svc/pull/1 https://github.com/o/api/pull/2\n",
+      "stderr": "",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1 https://github.com/o/api/pull/2\theld_by\t\tkept\t",
+        "review_round\ta",
+        "event_fields\tround=1\tverdict=pass",
+        "fm\t/p/docs/stories/a.md\tepic",
+        "review_note\ta\t\thttps://github.com/o/svc/pull/1 https://github.com/o/api/pull/2",
+        "no_agent_granted\ta"
+      ]
+    }
+  },
+  {
+    "name": "an open review-bot thread refuses",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1",
+      "https://github.com/o/api/pull/2"
+    ],
+    "merge": "human",
+    "round": 1,
+    "threads": {
+      "https://github.com/o/api/pull/2": {
+        "open": [
+          {
+            "id": "T1",
+            "path": "a.go",
+            "line": 3,
+            "opener": "codex[bot]",
+            "said": "a nil map"
+          },
+          {
+            "id": "T2",
+            "path": "b.go",
+            "line": 0,
+            "opener": "codex[bot]",
+            "said": "(no text)"
+          }
+        ]
+      }
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: a is unchanged, as https://github.com/o/api/pull/2 has a review bot's thread open: open review-bot thread: a.go:3: a nil map (codex[bot], thread T1); open review-bot thread: b.go: (no text) (codex[bot], thread T2); send it to the builder as a round, as the review agent's last gate does, then review the new head\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1\thttps://github.com/o/api/pull/2",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/api/pull/2"
+      ]
+    }
+  },
+  {
+    "name": "threads that cannot be read refuse",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "round": 1,
+    "threads": {
+      "https://github.com/o/svc/pull/1": {
+        "fail": "gh api graphql failed (exit 1): HTTP 502"
+      }
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: a is unchanged, as the review threads of https://github.com/o/svc/pull/1 cannot be read (could not read the review threads of https://github.com/o/svc/pull/1: gh api graphql failed (exit 1): HTTP 502), so whether a review bot's thread is open is unknown; run swarm.sh review again\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1"
+      ]
+    }
+  },
+  {
+    "name": "a heads refusal",
+    "args": [
+      "a",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "heads_die": "review: a also has https://github.com/o/svc/pull/9, which this review did not cover; a is unchanged: once each has passed its own review, run swarm.sh review a with every PR URL",
+    "merge": "human",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: a also has https://github.com/o/svc/pull/9, which this review did not cover; a is unchanged: once each has passed its own review, run swarm.sh review a with every PR URL\n",
+      "calls": [
+        "item_file\ta",
+        "review_heads\t/p/docs/stories/a.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1"
+      ]
+    }
+  },
+  {
+    "name": "depends_on that cannot be read",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "parents_fail": true,
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: review: the depends_on of a could not be read, so whether it waits for a parent is not known; it is unchanged\n",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md"
+      ]
+    }
+  },
+  {
+    "name": "a state write that fails",
+    "args": [
+      "a",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "state_fail": "_state-set: cannot write /p/.swarm/board-state/a: permission denied",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "stderr": "swarm: _state-set: cannot write /p/.swarm/board-state/a: permission denied\n",
+      "calls": [
+        "item_file\ta",
+        "open_parents\t/p/docs/stories/a.md",
+        "state_set\t/p/docs/stories/a.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t"
+      ]
+    }
+  },
+  {
+    "name": "a --head review of an epic",
+    "args": [
+      "e1",
+      "--head",
+      "1111111111111111111111111111111111111111",
+      "https://github.com/o/svc/pull/1"
+    ],
+    "kind": "epic",
+    "heads_named": [
+      "https://github.com/o/svc/pull/1"
+    ],
+    "merge": "human",
+    "decline": 2,
+    "want": {
+      "rc": 0,
+      "stdout": "review: e1 https://github.com/o/svc/pull/1\n",
+      "stderr": "",
+      "calls": [
+        "item_file\te1",
+        "review_heads\t/p/docs/epics/e1.md\t1111111111111111111111111111111111111111\thttps://github.com/o/svc/pull/1",
+        "threads\thttps://github.com/o/svc/pull/1",
+        "state_set\t/p/docs/epics/e1.md\tstatus\treview\tprs\thttps://github.com/o/svc/pull/1\theld_by\t\tkept\t",
+        "decline_only_round\te1\t1111111111111111111111111111111111111111",
+        "record_event\tdecline-only\te1\tok (round 2)\tround=2\tverdict=decline-only",
+        "event_fields\tround=2\tverdict=decline-only",
+        "record_event\treview-finished\te1\tok\tround=2\tverdict=decline-only"
+      ]
+    }
+  }
+]

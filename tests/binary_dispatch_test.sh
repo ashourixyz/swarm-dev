@@ -723,6 +723,27 @@ stop_group "${lpid}" "${ROOT}/groups" || true
 check "wait --lead route: the earlier run is replaced: one replaced: line, exit 143" \
   "143|replaced: a newer wait --lead watches now" "${rc}|$(cat "${LW_OUT}")"
 check "wait --lead route: neither wait --lead ran the binary's wait" "" "$(stub_waits)"
+# The same, with the earlier run inside `lead_bases > /dev/null` when the USR1 lands: bash runs the trap with that
+# redirect still on fd 1, so its replaced: line must go to the run's real stdout (lead_say), not /dev/null.
+# The stand-in's _lead-bases holds the call for 2 s, under lead_lock's 5 s wait for the earlier run to stop.
+LB_BIN="${ROOT}/wrap/lead-bases-slow"; LB_MARK="${ROOT}/lead-bases-started"; rm -f "${LB_MARK}"
+# shellcheck disable=SC2016 # the $ names are the stand-in script's own
+printf '#!/bin/sh\nif [ "$1" = _lead-bases ]; then : > "%s"; sleep 2; fi\nexec "%s" "$@"\n' "${LB_MARK}" "${REAL_BIN}" > "${LB_BIN}"
+chmod +x "${LB_BIN}"
+LB_OUT="${ROOT}/lb.out"; LB_ERR="${ROOT}/lb.err"
+(cd "${P}" || exit 1
+ in_new_group env -u HERDR_ENV -u SWARM_PROJECT PATH="${STUBS}:${PATH}" SWARMDEV_BIN="${LB_BIN}" "${LW[@]}" \
+   "${BASH}" "${T}/bin/swarm.sh" wait --lead 20000 > "${LB_OUT}" 2> "${LB_ERR}") < /dev/null &
+lbpid=$!
+group_record "${lbpid}" "${ROOT}/groups"
+for _ in $(seq 1 100); do [[ ! -e "${LB_MARK}" ]] || break; sleep 0.1; done
+check "wait --lead route: the earlier run is inside lead_bases before the newer one starts" yes \
+  "$([[ -e "${LB_MARK}" ]] && echo yes || echo no)"
+sw "${T}" "SWARMDEV_BIN=${LW_BIN}" "${LW[@]}" -- wait --lead 0
+rc=0; wait "${lbpid}" || rc=$?
+stop_group "${lbpid}" "${ROOT}/groups" || true
+check "wait --lead route: an earlier run replaced inside lead_bases > /dev/null still prints its replaced: line, exit 143" \
+  "143|replaced: a newer wait --lead watches now" "${rc}|$(cat "${LB_OUT}")"
 # --past with --lead: the bash refusal and its wait-failed: line, exit 1, as before the marker.
 sw "${T}" "SWARMDEV_BIN=${LW_BIN}" -- wait --past aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa s --lead
 check "wait --lead route: --past <sha> s --lead prints its refusal and the wait-failed: line, exit 1" \
