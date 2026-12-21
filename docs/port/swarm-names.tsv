@@ -89,7 +89,7 @@ SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_PULL_LOCAL_WAIT	setting	cmd/swarm/pull_board.go
 SWARM_PULL_WAIT	setting	cmd/swarm/pull_board.go
-SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh internal/reviewagent/doc.go internal/reviewagent/recheck.go internal/reviewagent/testdata/record.sh
+SWARM_RECHECK_CI_SECONDS	setting	cmd/swarm/review_agent.go internal/reviewagent/doc.go internal/reviewagent/recheck.go internal/reviewagent/testdata/record.sh
 SWARM_RECONCILE_READ_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_RECONCILE_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
@@ -115,7 +115,7 @@ SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/le
 SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
 SWARM_STALL_READS	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh
-SWARM_START_TRY	handoff	bin/lib/build.sh bin/lib/lifecycle.sh internal/reviewagent/start.go internal/reviewagent/testdata/review_start/record.sh internal/reviewagent/testdata/review_start/start-try-0.want internal/reviewagent/testdata/review_start/start-try-2.case internal/reviewagent/testdata/review_start/start-try-4.want
+SWARM_START_TRY	handoff	bin/lib/lifecycle.sh cmd/swarm/review_agent.go internal/reviewagent/start.go internal/reviewagent/testdata/review_start/record.sh internal/reviewagent/testdata/review_start/start-try-0.want internal/reviewagent/testdata/review_start/start-try-2.case internal/reviewagent/testdata/review_start/start-try-4.want
 SWARM_STOP_GRACE	setting	cmd/swarm/lead_plans.go cmd/swarm/lead_queue.go
 SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
 SWARM_STORY	setting	bin/swarm.sh internal/brief/rules.go internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out

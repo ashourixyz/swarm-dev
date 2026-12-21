@@ -52,7 +52,7 @@ func reviewTailBot(in ReviewTailIn) (second, botfixed string) {
 // reviewTailSub is text as bash's $( ) gave it inside the heredoc: its trailing newlines dropped.
 func reviewTailSub(text string) string { return strings.TrimRight(text, "\n") }
 
-// ReviewTail is the review brief's tail, as review_brief's heredoc printed it from the triage to its end:
+// ReviewTail is the review brief's tail, as the bash brief's heredoc printed it from the triage to its end:
 // fix or decline each finding, write the review, the hand-off text in.Handoff, the findings-to-fix
 // steps (a wording nudge or a findings tell, then the next round) and finding_rule's text.
 func ReviewTail(in ReviewTailIn) string {

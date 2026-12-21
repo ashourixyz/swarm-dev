@@ -1,7 +1,7 @@
 package main
 
 // review_brief.go is the _review-brief entry, the review agent's brief (internal/brief's ReviewBrief),
-// which bash's review_brief (bin/lib/build.sh) runs in one binary_run line for review_agent, and the
+// which the review-agent entry runs in process (reviewBriefCmd), and the
 // tests run as `swarm.sh _review-brief`.
 
 import (
@@ -107,7 +107,7 @@ func reviewBriefInput(c *call) (brief.ReviewBriefIn, int, string) {
 	return in, 0, ""
 }
 
-// reviewBriefConductor runs the _story-conductor entry for slug in this process, as review_brief's
+// reviewBriefConductor runs the _story-conductor entry for slug in this process, as the bash brief's
 // `cond="$(story_conductor <slug>)"` ran it: the name it printed, and its exit code. What it says goes
 // on stderr as it comes. It runs with no die or fields file, as a binary_run inside $( ) got none.
 func reviewBriefConductor(c *call, slug string) (string, int) {

@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// The rules of review-agent --recheck, the wording recheck, as bin/lib/build.sh's recheck_named,
-// recheck_hunks and the ## Handled by the review agent reader in review_recheck give them. Each reads
+// The rules of review-agent --recheck, the wording recheck, as bin/lib/build.sh's awk once gave them:
+// RecheckNamed, RecheckHunks and RecheckHandled, the ## Handled by the review agent reader. Each reads
 // text the caller passes (the round's findings file, the `git diff -U0` text) and returns, for a
 // refusal, the awk's line; "" is a pass. The matchers are written by hand, as the awk's regexes match
 // them (leftmost, then longest), over bytes: every byte a pattern names is ASCII, or the dash's own.
@@ -27,8 +27,8 @@ const (
 	recheckHandled  = "## Handled by the review agent"
 )
 
-// RecheckNamed is recheck_named: "" when the ## Findings section of findings, the bytes of the file
-// the refusal names as file, names each of points (each a file:line, as review_recheck checks them),
+// RecheckNamed is "" when the ## Findings section of findings, the bytes of the file
+// the refusal names as file, names each of points (each a file:line, as reviewagent's Recheck checks them),
 // every finding there (each non-blank line) cites one, and every cite is a point; else the refusal.
 // A cite is a run of [A-Za-z0-9_./-] then :<line> and an optional -<line>, after every worktree+"/"
 // is dropped from the finding. A cite with lines listed or ranged right after it (3,8 3/8 3–8 3—8)
@@ -63,7 +63,7 @@ func RecheckNamed(findings []byte, file, worktree string, points []string) strin
 	return recheckNamedWhy(points, seen, file, miss, missed, left)
 }
 
-// recheckNamedWhy is recheck_named's END: the first point no finding cites, else the first cite no
+// recheckNamedWhy is RecheckNamed's END: the first point no finding cites, else the first cite no
 // point matches, else the first finding that cites no point; "" when there is none.
 func recheckNamedWhy(points []string, seen []bool, file, miss, missed, left string) string {
 	for i, p := range points {
@@ -193,7 +193,7 @@ func recheckLines(b []byte) []string {
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
-// RecheckHunks is recheck_hunks over diff, the `git diff -U0` text from the old head to the new one:
+// RecheckHunks is, over diff (the `git diff -U0` text from the old head to the new one),
 // "" when it rewrites each of points (each a file:line, its line as at the old head) and nothing
 // else, else the refusal. Every old line a hunk changes must be named, no hunk may add more lines
 // than it removes, and each file must be named with only ---, +++ and index lines before its hunks,
@@ -229,7 +229,7 @@ func RecheckHunks(diff []byte, points []string) string {
 	return ""
 }
 
-// recheckHunk is recheck_hunks' awk state as it reads the diff.
+// recheckHunk is RecheckHunks' state as it reads the diff.
 type recheckHunk struct {
 	want    map[string]map[string]bool // each named file's named lines
 	changed map[string]bool            // each file:line a hunk changed
@@ -364,7 +364,7 @@ func recheckNum(s string) int {
 
 // recheckPoint splits a point as the awk's BEGIN does: the file before its last :<digits>, and its
 // line as a number reads, so 03 is 3; a point with no :<digits> is its whole self at line 0.
-// ponytail: a line past int64 prints as awk never would; review_recheck's points are real lines.
+// ponytail: a line past int64 prints as awk never would; Recheck's points are real lines.
 func recheckPoint(p string) (file, line string) {
 	k := strings.LastIndexByte(p, ':')
 	if k < 0 || k+1 == len(p) || recheckDigits(p, k+1) != len(p) {
@@ -398,7 +398,7 @@ const recheckShortSHA = 7
 
 // RecheckHandled is the pass's ## Handled by the review agent section from round, the round file's
 // bytes: "None." when that section holds no line but blanks and none lines, else those lines under
-// a line that names old, the head that round reviewed, as review_recheck carries them.
+// a line that names old, the head that round reviewed, as reviewagent's Recheck carries them.
 func RecheckHandled(round []byte, old string) string {
 	var kept []string
 	in := false

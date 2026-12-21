@@ -120,7 +120,7 @@ never_woke() {
     on && $3 == s && ($2 == "lead-woken" || $2 == "no-agent") { f = 1 } END { exit f }' "${P}/.swarm/events.tsv" 2>/dev/null
 }
 hold_x() { (cd "${P}" && env -u SWARM_PROJECT bash "${SWARM}" hold "$1" "$2" > /dev/null 2>&1); }
-# rbrief <slug> <url> — review-agent's brief for <slug>'s PR <url>, its first line as review_brief writes it.
+# rbrief <slug> <url> — review-agent's brief for <slug>'s PR <url>, its first line as ReviewBrief writes it.
 rbrief() { mkdir -p "${P}/.swarm/briefs"; printf 'Review %s, the PR of story %s, at its head %s, in this worktree.\n' "$2" "$1" "${H}" > "${P}/.swarm/briefs/review-$1.md"; }
 # rhead <slug> — the head review-agent records once review-<slug> has started.
 rhead() { mkdir -p "${P}/.swarm/reviews"; echo "${H}" > "${P}/.swarm/reviews/$1.head"; }
@@ -504,7 +504,7 @@ printf 'head: %s\nhead moved: a new commit\n' "${H}" > "${P}/.swarm/reviews/nr-m
 poll
 check "review-nr-m gone after writing head moved: for its head, the last round's tell just before its start, fires" rev_fires nr-m "${URL}"
 
-# An ok start with no head on record yet is no sign the agent went: review_agent writes it last.
+# An ok start with no head on record yet is no sign the agent went: review-agent's start writes it last.
 fresh; story nr-h "kind: code" "status: ready"; ev story nr-h; built nr-h; listed nr-h; rbrief nr-h "${URL}"; ev review-agent nr-h
 poll; poll
 check "an ok start with no .head and no review-nr-h pane is silent" never_woke nr-h

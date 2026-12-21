@@ -15,7 +15,7 @@ var (
 // nextReviews is the folder under the project of each story's findings, round and head files.
 const nextReviews = "/.swarm/reviews/"
 
-// Moved is review_moved <slug> <PR URL>: the head .swarm/reviews/<slug>.head records when gh reads
+// Moved gives, for slug's pr, the head .swarm/reviews/<slug>.head records when gh reads
 // the PR's head as another one, else "" (the same head, or no head on record). A Refusal, as
 // review-agent --next, when gh cannot read the PR's head.
 func Moved(d Deps, slug, pr string) (string, error) {
@@ -38,7 +38,7 @@ func Moved(d Deps, slug, pr string) (string, error) {
 	return was, nil
 }
 
-// Next is review_next <slug> <PR URL>, review-agent --next: the next review round of review-<slug>,
+// Next is review-agent --next <slug> <PR URL>: the next review round of review-<slug>,
 // run from its own pane. Once the worktree is at the PR's head (AtHead), the last findings file goes
 // aside to <slug>.md.prev, the head goes in <slug>.head, and it gives the round's three lines: what to
 // review, d.RoundLine and the dropped-lines check on the new head against the story's base. A

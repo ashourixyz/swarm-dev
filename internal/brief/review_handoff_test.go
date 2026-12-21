@@ -29,7 +29,7 @@ const (
 )
 
 // reviewHandoffPath is one project the runs were recorded under: its findings file, a swarm.sh call
-// quoted as review_brief quotes its paths, and the follow_moved file recorded for that call. odd's project path
+// quoted as ReviewBrief quotes its paths, and the follow_moved file recorded for that call. odd's project path
 // and plugin paths hold a space and an apostrophe, so the quoting of the pass's move aside shows.
 type reviewHandoffPath struct{ findings, swarm, follow string }
 

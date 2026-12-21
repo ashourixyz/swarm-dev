@@ -1,6 +1,6 @@
 package review
 
-// The review brief's last gates, which bin/lib/build.sh's review_brief prints through
+// The review brief's last gates, which internal/brief's Gate prints in process, as does
 // `swarm.sh _review-gate` (cmd/swarm/review_threads.go): with codex = off or builder_codex = off, the
 // review bot's triage in codex's place (BotGate), and then, whatever the codex setting, the PR's open
 // review-bot threads (ThreadsGate).

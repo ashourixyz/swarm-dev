@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	// bash's start_retryable (bin/lib/build.sh) runs it, for review_start_failed.
+	// bash's start_retryable (bin/lib/build.sh) runs it; review-agent's StartFailed calls startretry.Retryable in process.
 	register("_start-retryable", entry{run: startRetryableCmd})
 }
 

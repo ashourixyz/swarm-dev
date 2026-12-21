@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # review_handoff_gaps_test.sh — every way a review agent stops reaches an owner, and a new head is never
-# left unreviewed (bin/lib/build.sh's review_rule, review_agent, review_at_head and story_conductor;
+# left unreviewed (bin/lib/build.sh's review_rule and story_conductor, reviewagent's Start and AtHead;
 # the review brief, internal/brief's ReviewBrief and its pass step Handoff; cmd/swarm/lead_plans.go's _stop-lines):
 # 1. a stop on a moved head sends the conductor a stop note, and the conductor starts a new review on it;
 #    merge's held: refusal sends none, but a passed on note the conductor acts on as a held: stop note;
@@ -66,7 +66,7 @@ mkdir -p "${P}/.swarm/reviews"
 F="${P}/.swarm/reviews/s1.md"
 
 # The stubs swarm.sh runs from outside, in ${SB}: gh answers every call with HB (the PR's head, as the
-# lib harness's gh did); sleep logs each 3-second nap of review_agent's (0.150 s at SWARM_SLEEP_SCALE
+# lib harness's gh did); sleep logs each 3-second nap of review-agent's start (0.150 s at SWARM_SLEEP_SCALE
 # 0.05) in ${H}/naps; claude answers --version, and lists review-s1's session (its agents.tsv line's)
 # with the status ${H}/session holds, or none. herdr opens each pane as ${H}/pane (w:p7 by default),
 # lists the panes in ${H}/live and the agents its agent start recorded in ${H}/agents, each but those in
@@ -172,7 +172,7 @@ sw() {
 # PR at HB on base main, round <round>, under <config>.
 rbrief() { sw "$1" _review-brief "$2" "${URL}" main "$3" "${HB}" "$4"; }
 
-# rline <brief> — the round line the brief holds (review_round_line's lines), as it is.
+# rline <brief> — the round line the brief holds (RoundLine's lines), as it is.
 rline() { awk '/^This is review round / { on = 1 } on && !NF { exit } on' <<< "$1"; }
 
 # SWQ: the brief's swarm.sh, with SWARM_PROJECT, as every call in it names it.
@@ -181,7 +181,7 @@ SWQ="$(printf 'SWARM_PROJECT=%q %q' "${P}" "${SWARM}")"
 # lib <code> — <code> run with swarm.sh's libraries loaded for the project; die as swarm.sh's, and the
 # PR's head, the story's repo and its worktree stubbed: gh answers HB, the repo is svc, the worktree wt.
 # It runs with binary_run's frame (die, DIE_FILE, DIE_LEVEL, CONFIG_KEYS, BOARD and
-# PROJECT_BRIEF) as swarm.sh sets it, since review_brief and conduct_brief print the rules through the binary.
+# PROJECT_BRIEF) as swarm.sh sets it, since conduct_brief prints the rules through the binary.
 lib() {
   # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
   PROJECT_DIR="${P}" BOARD="${B}" SWARM_HOME="${REPO}" STATE_DIR="${P}/.swarm/state" HB="${HB}" SRC="${SRC}" WT="${WT}" bash -c '
@@ -454,13 +454,13 @@ stubs "agents=review-s1 w:p7"; echo "w:p7 review-s1" > "${P}/.swarm/state/e"
 sw "" review-agent s1 "${URL}" > /dev/null || true
 rm -f "${P}/.swarm/state/e"
 check "6 a refused review-agent start keeps the note" "${NOTE}" "$(cat "${STOP}" 2>/dev/null)"
-# herdr surely sent nothing and no pane is listed (agent start failed, twice): review_start_failed dies.
+# herdr surely sent nothing and no pane is listed (agent start failed, twice): reviewagent's StartFailed dies.
 stubs step=start fails=2
 sw "" review-agent s1 "${URL}" > "${ROOT}/failed" 2>&1 || true
 check "6 a review-agent start that fails with no agent running puts the note back" "yes|${NOTE}" \
   "$(has 'review-agent: review-s1 did not start' "$(cat "${ROOT}/failed")")|$(cat "${STOP}" 2>/dev/null)"
 # The brief may have gone out (herdr's reply to it could not be read), and the agent the start left
-# runs (its session busy): review_start_failed returns.
+# runs (its session busy): reviewagent's StartFailed returns.
 stubs step=prompt fails=1 session=busy
 sw "" review-agent s1 "${URL}" > "${ROOT}/failed" 2>&1 || true
 check "6 an unclear start whose agent runs drops the earlier agent's note" "yes|no|no" \
@@ -511,7 +511,7 @@ rm -f "${F}" "${F%.md}.head" "${P}/.claude/swarm/config" "${ROOT}/bin/gh"; rm -r
 sed -i.bak -e 's/^status: review/status: ready/' -e '/^prs: /d' "${B}/stories/s1.md"; rm -f "${B}/stories/s1.md.bak"
 
 # --- 7. review-agent starts again, up to 3 starts, when a start ran nothing: herdr's texts
-# (docs/lead-by-hand.md, #688) and review_start_failed's yes:none, yes:gone and yes:herdr:. An unclear
+# (docs/lead-by-hand.md, #688) and StartFailed's yes:none, yes:gone and yes:herdr:. An unclear
 # start whose agent runs or cannot be listed makes one start, as before.
 # retry <fails> <step> [knob...] — swarm.sh review-agent s1 under the stubs, with the given knobs, where
 # the first <fails> calls of herdr's <step> fail (an agent_not_found prompt is sent three times a try,

@@ -25,7 +25,7 @@ check() { # <name> <want> <got>
   if [[ "$3" == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want '$2', got '$3'"; fails=$((fails + 1)); fi
 }
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
-# round_line <n> — the line review_round_line gives round <n>: its gates, and no codex.
+# round_line <n> — the line RoundLine gives round <n>: its gates, and no codex.
 round_line() { echo "This is review round $1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."; }
 
 # herdr: logs every call; panes are w:<n>. agent start records "<name> <pane> <session>" in agents;
@@ -288,7 +288,7 @@ logs_findings() {
 LOGS_FINDINGS="fixed codex|declined codex|yes"
 check "the review agent's log-finding lines name the reviewer, and log codex's findings as codex" "${LOGS_FINDINGS}" "$(logs_findings "${brief}")"
 # A base line the PR's own merge dropped reaches the base unseen unless the review agent checks for it
-# on the PR's owner/repo, number, head and base before its PR body check. If review_brief drops the
+# on the PR's owner/repo, number, head and base before its PR body check. If ReviewBrief drops the
 # rule, or fills it from the wrong place, this goes red.
 dl_cmd="${sw} dropped-lines o/svc 1 ${HEAD_SHA} main"
 dl_at="$(grep -bo -F "${dl_cmd}" <<< "${flat}" | head -1 | cut -d: -f1 || true)"
@@ -703,7 +703,7 @@ check "review-n1's start left the PR's head in n1.head, so the refusals below se
 check "--next before any findings tell refuses, as round 1 is a plain review-agent start, and changes no file under .swarm/reviews" "1|yes|yes" \
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "there is no next round" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
 # --- A push during round 1, with no findings tell since: --next follows the new head as round 1 again,
-# once the worktree is at it with nothing uncommitted (review_at_head's refusals, changing nothing, until then).
+# once the worktree is at it with nothing uncommitted (AtHead's refusals, changing nothing, until then).
 NWT="${ROOT}/svc-wt/n1"; H2="$("${GIT[@]}" -C "${NWT}" commit-tree "HEAD^{tree}" -p HEAD -m h2)"; echo "${H2}" > "${ROOT}/head"
 check "a moved head with the worktree behind it is refused as review_at_head refuses it, and changes no file under .swarm/reviews" "1|yes|yes" \
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "n1's worktree is at ${HEAD_SHA}, not the PR's head ${H2}" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
@@ -721,7 +721,7 @@ check "events.tsv logs the follow as review-agent:next n1 ok (round 1), with rou
 "${GIT[@]}" -C "${NWT}" reset -q --hard "${HEAD_SHA}"; echo "${HEAD_SHA}" > "${ROOT}/head"
 echo "${HEAD_SHA}" > "${p}/.swarm/reviews/n1.head"; echo "head: ${HEAD_SHA} ROUND-ONE" > "${p}/.swarm/reviews/n1.md"
 rm -f "${p}/.swarm/reviews/n1.md.prev"; echo mark >> "${ROOT}/herdr.log"; was="$(reviews_now)"
-# A head that reads as moved once, then is back at n1.head's when review_at_head reads it: nothing to follow.
+# A head that reads as moved once, then is back at n1.head's when AtHead reads it: nothing to follow.
 echo "${H2}" > "${ROOT}/headonce"
 check "a head back at n1.head's by review_at_head's read is refused, naming it, and changes no file under .swarm/reviews" "1|yes|yes" \
   "$(set +e; o="$(HERDR_PANE_ID="${NP}" run review-agent --next n1 "${PR}")"; echo "$?|$(has "${PR}'s head is back at ${HEAD_SHA}, the head round 1 of n1 started on" "${o}")")|$([[ "$(reviews_now)" == "${was}" ]] && echo yes || echo no)"
@@ -1207,7 +1207,7 @@ check "the kept arm reads head moved: and stopped: before taking a story in revi
 # and the PR body read the commit the worktree was at; the driver adds the dropped-lines head and the
 # verdict. codex is a stub that logs each call too: the review agent runs none, so a codex line is a fail.
 FLOWBIN="${ROOT}/flow-bin"; FLOWLOG="${ROOT}/flow.log"; mkdir -p "${FLOWBIN}"
-# gh: --next's and review_at_head's head read (--jq .headRefOid, which the merge stub does not filter) is
+# gh: --next's and AtHead's head read (--jq .headRefOid, which the merge stub does not filter) is
 # ${FXH}/head; every other call goes to the merge stub, a check-run read logged with its head first.
 cat > "${FLOWBIN}/gh" <<EOF
 #!/bin/sh
@@ -1450,7 +1450,7 @@ check "review --head on the reviewed head plus a merge of the base that leaves t
 # head (base merge unchecked:). The merge is on origin's story/ff1 only (the origin the review --head
 # checks above left svc on), so the worktree lacks it and sits one merge commit behind. Clean, it is
 # fast-forwarded and the review starts, saying so; with an
-# uncommitted change it is refused as before and left where it was. If review_at_head stops
+# uncommitted change it is refused as before and left where it was. If AtHead stops
 # fast-forwarding, the clean start is refused, and this goes red; if it fast-forwards over uncommitted
 # work, the first check goes red.
 sed "s/s4/ff1/g" "${b}/stories/s4.md" > "${b}/stories/ff1.md"
@@ -1476,7 +1476,7 @@ done_agent review-ff1
 # first: review-ff2 reviewed H, then GitHub merged the base into ff2's PR on origin only, and no builder
 # ff2 is open. review-agent --next fast-forwards the clean worktree to that merge and prints the round
 # again on it, with no tell to anyone; with an uncommitted change it refuses, naming that change, and
-# moves nothing. If review_fast_forward stops fast-forwarding, the clean --next is refused and this goes red.
+# moves nothing. If AtHead's fast-forward stops fast-forwarding, the clean --next is refused and this goes red.
 sed "s/s4/ff2/g" "${b}/stories/s4.md" > "${b}/stories/ff2.md"
 "${GIT[@]}" -C "${ROOT}/svc" worktree add -q -b story/ff2 "${ROOT}/svc-wt/ff2" origin/main
 F2WT="${ROOT}/svc-wt/ff2"; F2AT="$(git -C "${F2WT}" rev-parse HEAD)"; F2TREE="$(git -C "${F2WT}" rev-parse "HEAD^{tree}")"

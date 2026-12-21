@@ -10,10 +10,10 @@ import (
 )
 
 // This file is the review brief's round line and its last gates, once bin/lib/build.sh's
-// review_round_line, codex_loop_gate, follow_moved and review_brief's choice between the codex loop and
+// round line, codex_loop_gate, follow_moved and the bash brief's choice between the codex loop and
 // the review bot, each giving what the bash printed, byte for byte. testdata/review_gates/record.sh
 // recorded the bash's output that review_gates_test.go compares them with. ReviewBrief (review.go) runs
-// them, and _rule's round-line row (review.go) runs RoundLine for bash's review_next.
+// them, and _rule's round-line row (review.go) runs RoundLine for review-agent --next.
 
 // ReviewGates is what the round line and the gates read, each as bash holds it: Codex, BuilderCodex,
 // ReviewVerify and DemoteKinds are the CFG_ settings of the same names, CapRound is CAP_ROUND and
@@ -35,7 +35,7 @@ const reviewGatesHigh = "high"
 // reviewGatesTrust is the round line's words for a round that trusts CI.
 const reviewGatesTrust = "trust CI for the tests; run no local test suite and no mutation run."
 
-// RoundLine is review_round_line <round>: the round's gates and that the agent runs no codex, whether
+// RoundLine is `_rule round-line <round>`: the round's gates and that the agent runs no codex, whether
 // it may run tests (review_verify), from CapRound the round cap, and before it the demote_kinds line.
 // It ends with a newline.
 func (g ReviewGates) RoundLine(round int) string {
@@ -124,7 +124,7 @@ or one pushed since, stop with ` + "`stopped: the PR body records no codex loop`
 ` + skipped + "\n", err
 }
 
-// Gate is review_brief's last gate: with codex off for builders (codex = off or builder_codex = off)
+// Gate is the review brief's last gate: with codex off for builders (codex = off or builder_codex = off)
 // review.BotGate on head, else CodexLoopGate, and then, either way, review.ThreadsGate, so the wiring
 // makes no choice. swarm is the brief's swarm.sh with the project in front. It ends with no newline, as
 // bash's $( ) left it. CodexLoopGate's error comes back beside the text.

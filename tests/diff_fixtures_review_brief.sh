@@ -1,12 +1,12 @@
 # shellcheck shell=bash
-# diff_fixtures_review_brief.sh — tests/diff_run.sh's fixtures for `swarm.sh _review-brief` (review_brief,
-# bin/lib/build.sh), one per input that changes a line of the brief and that diff_fixtures_rules.sh's
+# diff_fixtures_review_brief.sh — tests/diff_run.sh's fixtures for `swarm.sh _review-brief` (internal/brief's
+# ReviewBrief), one per input that changes a line of the brief and that diff_fixtures_rules.sh's
 # fx_rules_review_* fixtures leave at its default: a stacked build (review_stack_note), codex = off with
 # codex_minutes set (internal/review's BotGate), a risk: high story under codex on (codex_loop_gate's skip
 # stop), a fix-main story whose owning conductor is on record (story_conductor), a story with a repo: line
 # (the findings call) and a project path with a space and an apostrophe (the %q-quoted swarm.sh prefix).
 # Each reuses that file's rules_project and rules_review, so each brief is round 1's of story s's PR,
-# CALLERS_PR, at its head on base main, on stdout. A base and a head that port review_brief must give
+# CALLERS_PR, at its head on base main, on stdout. A base and a head that port the bash brief must give
 # the same brief, byte for byte.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 

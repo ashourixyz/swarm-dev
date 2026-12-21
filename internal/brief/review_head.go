@@ -2,13 +2,13 @@ package brief
 
 import "strings"
 
-// This file is the review brief's head: bin/lib/build.sh's review_brief text from its first line
+// This file is the review brief's head: the bash brief's text (bin/lib/build.sh) from its first line
 // (`Review <PR>, the PR of story ...`) to the end of the moved-head paragraph, with the ladder, stepped
 // and stepnote fragments escalate_ladder adds and codex off's word for again, byte for byte.
 // testdata/review_head/record.sh recorded the bash's slice that review_head_test.go compares it with.
 // ReviewBrief (review.go) runs it.
 
-// ReviewHeadInput is what the review brief's head reads, each as review_brief holds it. Findings is the
+// ReviewHeadInput is what the review brief's head reads, each as the bash brief held it. Findings is the
 // review file ($4), and Round, Nudge and Stop the files beside it. Swarm is the swarm.sh prefix, its
 // project and path quoted (`SWARM_PROJECT=%q %q`). Agent is the builder's herdr name and Conductor the
 // conductor a stop is told to. Touches is the story's touches: as fm reads it, DoneWhen its Done when
@@ -48,7 +48,7 @@ func ReviewHeadLadder(in ReviewHeadInput) string {
 	}, "\n")
 }
 
-// reviewHeadStory is the story's file, as review_brief's ${story}.
+// reviewHeadStory is the story's file, as the bash brief's ${story}.
 func (in ReviewHeadInput) reviewHeadStory() string { return in.Board + "/stories/" + in.Slug + ".md" }
 
 // reviewHeadOpen is the brief's opening: the PR and head to review, never editing, the files it writes,
@@ -150,7 +150,7 @@ func reviewHeadTell(in ReviewHeadInput) string {
 	}, "\n")
 }
 
-// reviewHeadAgain is codex off's word for again (review_brief's again): the gates a followed head runs
+// reviewHeadAgain is codex off's word for again (the bash brief's again): the gates a followed head runs
 // again, the review bot's with codex off for builders, else the PR body's codex check, then the threads.
 func reviewHeadAgain(in ReviewHeadInput) string {
 	if off, _ := (Rules{Codex: in.Codex, BuilderCodex: in.BuilderCodex}).rulesCodexOff(); off != "" {

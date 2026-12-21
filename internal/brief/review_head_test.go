@@ -9,7 +9,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 )
 
-// reviewHeadScope is build.sh's SCOPE_RULE, the scope text review_brief gave the recorded runs.
+// reviewHeadScope is build.sh's SCOPE_RULE, the scope text the bash brief gave the recorded runs.
 const reviewHeadScope = "A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
 // reviewHeadIn is the input of the runs testdata/review_head/record.sh recorded: story head-story of

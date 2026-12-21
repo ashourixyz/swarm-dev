@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/policy"
+	"github.com/redscaresu/swarm-dev/internal/reviewagent"
 	"github.com/redscaresu/swarm-dev/internal/story"
 )
 
@@ -97,8 +98,9 @@ func rolesCheckBash(t *testing.T) []string {
 }
 
 // rolesCheckGo is every role a start.Request literal in cmd/swarm's Go names (Role: "<role>"), its
-// tests left out. The agent entries pass their role through, so none names one yet; a ported caller
-// that starts a fixed role adds its literal here.
+// tests left out, and reviewagent.Role, which the review-agent entry's start (internal/reviewagent's
+// Start) starts. The agent entries pass their role through; a ported caller that starts a fixed role
+// adds its literal here.
 func rolesCheckGo(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "cmd", "swarm", "*.go"))
@@ -111,7 +113,7 @@ func rolesCheckGo(t *testing.T) []string {
 			roles = append(roles, rolesCheckGroups(rolesCheckGoStart, rolesCheckRead(t, f))...)
 		}
 	}
-	return roles
+	return append(roles, reviewagent.Role)
 }
 
 // TestRolesCheckGoStart: rolesCheckGo reads a role from a start.Request literal that names one, and
