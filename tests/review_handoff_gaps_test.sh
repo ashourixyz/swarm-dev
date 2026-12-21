@@ -22,8 +22,9 @@
 #     supply it, does not pass, and the agent stops with a stopped: line naming the input.
 # The review agent's brief, its hand-off and its round line are read from swarm.sh _review-brief, and its
 # start, its refusals and --next from swarm.sh review-agent, each run from outside (sw) with gh, herdr,
-# claude and sleep stubs on PATH, s1's repo svc and its worktree real ones. story_conductor, mark_review,
-# review_state, conduct_brief, review_rule and finding_rule are still called through the lib harness.
+# claude and sleep stubs on PATH, s1's repo svc and its worktree real ones, and so is the held review
+# of section 4. story_conductor, conduct_brief, review_rule and finding_rule are still called through
+# the lib harness.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -341,8 +342,13 @@ check "3 the conductor starts nothing on a pass refusal" yes \
 
 # --- 4. A held: stop note waits for the parent's merge. The note is the one an agent writes from what
 # swarm.sh review prints when it holds a stacked story (its die, so after `swarm: `), as review_handoff
-# says, matched against the pattern the rule gives, with its placeholders filled.
-held="$(lib 'review_state() { REVIEW_HELD=p; }; money_walk() { :; }; mark_review s1 '"${URL}" || true)"
+# says, matched against the pattern the rule gives, with its placeholders filled. swarm.sh review runs
+# from outside on s1, which depends on p, still ready, so it holds s1; s1's file and state are put back.
+cp "${B}/stories/s1.md" "${ROOT}/s1.md"
+printf -- '---\nstatus: ready\nkind: code\nepic: e\n---\n\n# p\n' > "${B}/stories/p.md"
+awk '{ print } $0 == "epic: e" { print "depends_on: [p]" }' "${ROOT}/s1.md" > "${B}/stories/s1.md"
+held="$(sw "" review s1 "${URL}" || true)"
+mv "${ROOT}/s1.md" "${B}/stories/s1.md"; rm -rf "${B}/stories/p.md" "${P}/.swarm/board-state/stories/s1"
 check "4 swarm.sh review's hold is printed after swarm: " yes "$(has 'swarm: held: s1 waits for p to merge' "${held}")"
 note="review-s1 stopped on ${HB}: ${held%%$'\n'*}"
 pat="$(sed -n 's/.*A why that holds `\(held: <slug> waits for <p> to merge\)` (swarm\.sh review.s refusal, which it prints after `swarm: `) is a stacked story `swarm\.sh review` held until its parents merge: nudge no builder and start no review agent.*/\1/p' <<< "${rule}")"
