@@ -240,8 +240,8 @@ func TestStackedDepsDeadline(t *testing.T) {
 	t.Run("a fetch that uses up the window", func(t *testing.T) {
 		w := stackedSetup(t, `shift 2; case "$1" in fetch) exec sleep 30 ;; esac; exit 2`, "")
 		win := stackedWindow(w.root, 1)
-		if got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1"); got != stacked.RefNo {
-			t.Errorf("FetchBranch = %d, want %d (failed)", got, stacked.RefNo)
+		if got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1"); got != stacked.RefCut {
+			t.Errorf("FetchBranch = %d, want %d (cut)", got, stacked.RefCut)
 		}
 		if got := stackedSkipped(t, win); got != "git fetch\ngit ls-remote\n" {
 			t.Errorf("skip file = %q, want git fetch then git ls-remote", got)
@@ -259,11 +259,18 @@ func TestStackedDepsDeadline(t *testing.T) {
 		if took := clock.Real().Sub(start); took > secs*time.Second+stackedLateBy {
 			t.Errorf("FetchBranch took %s in a %d s window; ls-remote got more than the time left", took, secs)
 		}
-		if got != stacked.RefNo {
-			t.Errorf("FetchBranch = %d, want %d (failed)", got, stacked.RefNo)
+		if got != stacked.RefCut {
+			t.Errorf("FetchBranch = %d, want %d (cut)", got, stacked.RefCut)
 		}
 		if got := stackedSkipped(t, win); got != "git ls-remote\n" {
 			t.Errorf("skip file = %q, want git ls-remote alone", got)
+		}
+	})
+	t.Run("a fetch that fails with time left is a failure, not a cut", func(t *testing.T) {
+		w := stackedSetup(t, `shift 2; exit 1`, "")
+		win := stackedWindow(w.root, 30)
+		if got := stackedDepsWith(w.c, win, nil).FetchBranch(w.svc, "story/c1"); got != stacked.RefNo {
+			t.Errorf("FetchBranch = %d, want %d (failed)", got, stacked.RefNo)
 		}
 	})
 	t.Run("a gh cut at the deadline", func(t *testing.T) {
@@ -276,4 +283,17 @@ func TestStackedDepsDeadline(t *testing.T) {
 			t.Errorf("skip file = %q, want gh pr list, as report_wrappers names it", got)
 		}
 	})
+}
+
+// If hasRef read a missing ref as present, or a present one as missing, a cut fetch would give a merge
+// line from nothing, or the time-limit line over a ref the repo has, and this goes red.
+func TestStackedDepsHasRef(t *testing.T) {
+	w := baseSetup(t)
+	d := stackedDepsWith(&call{store: store.Files{}, frame: frame{project: w.proj}}, stackedWindow(t.TempDir(), 60), nil)
+	if !d.HasRef(w.svc, "HEAD") {
+		t.Error("HasRef(HEAD) = false, want true")
+	}
+	if d.HasRef(w.svc, "origin/story/none") {
+		t.Error("HasRef(origin/story/none) = true, want false")
+	}
 }
