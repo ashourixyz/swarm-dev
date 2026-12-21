@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/redscaresu/swarm-dev/internal/policy"
-	"github.com/redscaresu/swarm-dev/internal/reviewagent"
 	"github.com/redscaresu/swarm-dev/internal/story"
 )
 
@@ -97,15 +97,24 @@ func rolesCheckBash(t *testing.T) []string {
 	return roles
 }
 
-// rolesCheckGo is every role a start.Request literal in cmd/swarm's Go names (Role: "<role>"), its
-// tests left out, and reviewagent.Role, which the review-agent entry's start (internal/reviewagent's
-// Start) starts. The agent entries pass their role through; a ported caller that starts a fixed role
-// adds its literal here.
+// rolesCheckGo is every role a start.Request literal in the module's Go names (Role: "<role>"):
+// cmd/swarm's and every package's under internal/, their tests left out, since a rules package such as
+// internal/reviewagent builds its own start's request. The agent entries pass their role through; a
+// ported caller that starts a fixed role names it as a literal.
 func rolesCheckGo(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "cmd", "swarm", "*.go"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no Go files under %s/cmd/swarm: %v", rolesCheckRoot, err)
+	}
+	err = filepath.WalkDir(filepath.Join(rolesCheckRoot, "internal"), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".go") {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatalf("walk %s/internal: %v", rolesCheckRoot, err)
 	}
 	var roles []string
 	for _, f := range files {
@@ -113,7 +122,7 @@ func rolesCheckGo(t *testing.T) []string {
 			roles = append(roles, rolesCheckGroups(rolesCheckGoStart, rolesCheckRead(t, f))...)
 		}
 	}
-	return append(roles, reviewagent.Role)
+	return roles
 }
 
 // TestRolesCheckGoStart: rolesCheckGo reads a role from a start.Request literal that names one, and

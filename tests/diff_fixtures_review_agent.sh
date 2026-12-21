@@ -259,14 +259,16 @@ review_body() { review_body_run "$@"; FX_CMD=("${REVIEW_BODY_RUN[@]}"); }
 # review-agent.
 fx_review_next_body() {
   fx_review_next_round2
-  FX_EXPECT="This round's dropped-lines check: run \`swarm.sh dropped-lines o/proj 7 ${HEAD0} main\` in the background and act on its exit as your brief's dropped-lines check says."
+  # nopy_test.sh reads the kept stdout, after diff_run.sh's masks: the round line holds no path.
+  FX_EXPECT="This is review round 2 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it."
   review_body s --next s "${CALLERS_PR}"
 }
 
 # The body of fx_review_recheck_pass: the wording recheck passes and writes s.md for NEW.
 fx_review_recheck_body() {
   fx_review_recheck_pass
-  FX_EXPECT="wording recheck passed: ${P}/.swarm/reviews/s.md holds the findings for ${NEW}"
+  # As nopy_test.sh reads the kept stdout: the project's path masked as diff_run.sh masks it.
+  FX_EXPECT="wording recheck passed: <root>/proj/.swarm/reviews/s.md holds the findings for ${NEW}"
   review_body s --recheck s "${URL}" "${OLD}" doc.md:3
 }
 

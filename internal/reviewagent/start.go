@@ -32,9 +32,6 @@ const (
 	startStop    = ".stop.md"
 )
 
-// Role is the role a review agent starts in.
-const Role = "review"
-
 // The names a start gives: its agent's prefix, the command it is, and its events.
 const (
 	startAgent      = "review-"
@@ -263,7 +260,8 @@ func (r *startRun) tries() error {
 	if err := startRemove(r.d.FM.Store, base+startHead); err != nil {
 		return err
 	}
-	req := start.Request{Command: startCommand, Tab: r.tab, Name: startAgent + r.slug, Cwd: r.wt, Role: Role,
+	// The role is a literal, as the roles tests (tests/roles_test.sh, cmd/swarm/roles_check_test.go) read a start's.
+	req := start.Request{Command: startCommand, Tab: r.tab, Name: startAgent + r.slug, Cwd: r.wt, Role: "review",
 		PromptFile: r.prompt, OuterRetry: true, ClaudeChecked: true}
 	for try := r.first; ; try++ {
 		tries := strconv.Itoa(try) + " of " + strconv.Itoa(r.d.Starts)
