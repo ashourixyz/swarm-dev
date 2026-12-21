@@ -212,7 +212,7 @@ func reviewHeads(c *call, file, want string, urls []string) ([]string, []review.
 	}
 	accepted := make([]review.MarkAccepted, len(res.Accepted))
 	for i, a := range res.Accepted {
-		accepted[i] = review.MarkAccepted{URL: a.URL, Head: a.Head, Base: a.Base, Merges: a.Merges}
+		accepted[i] = review.MarkAccepted(a)
 	}
 	return res.Named, accepted, nil
 }

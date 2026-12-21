@@ -106,18 +106,18 @@ func headsExpected(t *testing.T) map[string]string {
 }
 
 // headsFake is the case's gh, MergesOnly and CIHead, each answering as record.sh's stubs do and
-// logging its call. Each read's context must carry a deadline no later than HeadsSeconds from now.
+// logging its call. Each read's context must carry a deadline no later than HeadsBound from now.
 type headsFake struct {
 	t     *testing.T
 	c     headsCase
 	calls []string
 }
 
-// deadline fails the test unless ctx ends within HeadsSeconds.
+// deadline fails the test unless ctx ends within HeadsBound.
 func (f *headsFake) deadline(ctx context.Context, what string) {
 	d, ok := ctx.Deadline()
-	if !ok || time.Until(d) > HeadsSeconds || time.Until(d) <= 0 {
-		f.t.Errorf("%s: context deadline %v (set %v), want one within %v", what, d, ok, HeadsSeconds)
+	if !ok || time.Until(d) > HeadsBound || time.Until(d) <= 0 {
+		f.t.Errorf("%s: context deadline %v (set %v), want one within %v", what, d, ok, HeadsBound)
 	}
 }
 
