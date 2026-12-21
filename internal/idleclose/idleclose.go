@@ -107,7 +107,7 @@ type Deps struct {
 	// Between is between_turns <name>: herdr reads the conductor done or idle, and its session log
 	// shows its turn ended with only its own swarm.sh waits live (bgtasks.Between).
 	Between func(name string) bool
-	// ConductEpic is `_conduct-epic <name>`: the epic a conductor's name, maybe cut, is for.
+	// ConductEpic is conduct_epic <name> (internal/conductor's Epic): the epic a conductor's name, maybe cut, is for.
 	ConductEpic func(name string) string
 	// ConductorReport is boardstate.ConductorReport for the conductor called name.
 	ConductorReport func(name string) string

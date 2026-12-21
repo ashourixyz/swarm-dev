@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,6 +15,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
 	"github.com/redscaresu/swarm-dev/internal/touchesrows"
@@ -227,8 +227,7 @@ func (r stallsRead) inboxes() map[string]float64 {
 	return out
 }
 
-// backlogInbox reports whether one of inboxes is the backlog conductor's, whose name only
-// _conductor backlog gives.
+// backlogInbox reports whether one of inboxes is the backlog conductor's, by its conduct-backlog- start.
 func backlogInbox(inboxes map[string]float64) bool {
 	for name := range inboxes {
 		if strings.HasPrefix(name, "conduct-backlog-") {
@@ -294,15 +293,9 @@ func (r stallsRead) branches(src string) map[string]bool {
 	return got
 }
 
-// backlogName is the backlog conductor's name, which bash's conductor_name gives (its path hash is
-// not in Go yet): bin/swarm.sh _conductor backlog, through the bridge. "" when that fails.
+// backlogName is the backlog conductor's name, conductor_name backlog's (conductor.Name).
 func (r stallsRead) backlogName() string {
-	var out bytes.Buffer
-	if code := r.c.swarm(&out, "_conductor", "backlog"); code != 0 {
-		r.warn("the backlog conductor's name could not be read, so its older name conduct-backlog is used")
-		return ""
-	}
-	return strings.TrimSpace(out.String())
+	return conductor.Name(r.c.frame.project, conductor.Backlog)
 }
 
 // prs reads the open PR of each ready story with a findings file, one gh pr list per repo, and stops

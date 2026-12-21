@@ -75,7 +75,7 @@ command	_base	dispatch, bin/swarm.sh:705
 command	_role	dispatch, bin/swarm.sh:706
 command	_name	dispatch, bin/swarm.sh:707
 command	_step	dispatch, bin/swarm.sh:708
-command	_conductor	dispatch, bin/swarm.sh:710
+command	_conductor	dispatch, bin/swarm.sh:710; ported, cmd/swarm/conductor.go
 command	_brief	dispatch, bin/swarm.sh:711
 command	_review-brief	dispatch, bin/swarm.sh:712
 command	_board-rel	dispatch, bin/swarm.sh:713

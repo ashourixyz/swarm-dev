@@ -377,13 +377,8 @@ func (w *closeWire) between(name, status string) bool {
 	return tellCheckBetween(c, herdr.Runner{}, s, w.agents, pane, name, status, false)
 }
 
-// conductEpic is conduct_epic through `_conduct-epic`: the epic a conductor is for, backlog for the
-// backlog's.
-func (w *closeWire) conductEpic(name string) string {
-	var out bytes.Buffer
-	_ = w.c.swarm(&out, "_conduct-epic", name)
-	return strings.TrimRight(out.String(), "\n")
-}
+// conductEpic is conduct_epic (conductorEpic): the epic a conductor is for, backlog for the backlog's.
+func (w *closeWire) conductEpic(name string) string { return conductorEpic(w.c, name) }
 
 // origin is `git -C <project> remote get-url origin`, an error for none.
 func (w *closeWire) origin() (string, error) {
