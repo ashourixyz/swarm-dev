@@ -1,8 +1,8 @@
 package main
 
 // merges_only.go is the _base-merges-only entry: bash's base_merges_only (bin/lib/merge.sh), which
-// merge_pr's head check and review_heads run, is one binary_run line of it, so internal/merge's
-// MergesOnly is the one copy of its rules.
+// merge_pr.s head check runs, is one binary_run line of it, and review --head runs it in process
+// (cmd/swarm/review.go), so internal/merge.s MergesOnly is the one copy of its rules.
 
 import (
 	"context"
@@ -29,7 +29,7 @@ const mergesOnlyUsage = "_base-merges-only takes <owner/repo> <n> <reviewed> <he
 	" <owner/repo> and <base> as a PR URL and a branch name hold them, <n> digits, each head a full 40-character SHA" +
 	" and <moved wait> a whole number of seconds"
 
-// mergesOnlyRepo and mergesOnlyBase are the <owner/repo> and <base> merge_pr and review_heads let
+// mergesOnlyRepo and mergesOnlyBase are the <owner/repo> and <base> merge_pr and review --head let
 // through, checked again at the entry, so neither can put a : or a space into the fetch's refspec.
 var (
 	mergesOnlyRepo = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)

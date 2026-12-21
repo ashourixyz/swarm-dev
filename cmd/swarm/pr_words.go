@@ -13,7 +13,7 @@ import (
 const prWordsFailed = 1
 
 func init() {
-	// bash's pr_words (bin/lib/lifecycle.sh) runs it, for review_heads and story_prs. It needs no frame:
+	// bash.s pr_words (bin/lib/lifecycle.sh) runs it, for story_prs. It needs no frame:
 	// it reads nothing but its stdin.
 	register("_pr-words", entry{run: prWords})
 }

@@ -192,6 +192,7 @@ base_reads_body python3 awk sed perl curl
 ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 review_rounds_body python3 awk sed perl curl
+review_body python3 awk sed perl
 review_recheck_body python3 awk sed perl curl
 review_next_body python3 awk sed perl curl
 review_start_body python3 awk sed perl curl

@@ -119,7 +119,7 @@ fx_ci_gate_recheck() {
 }
 
 # review --head <r>: the PR's head <n> is git's own clean merge of main into the reviewed head <r>, so
-# review_heads fetches both from origin (o/r.git, the clone ${ROOT}/r), walks the merge, and takes <n>
+# review --head (internal/review's Heads) fetches both from origin (o/r.git, the clone ${ROOT}/r), walks the merge, and takes <n>
 # once ci_gate head finds it green: an accepted: line, and s stays in review.
 fx_ci_gate_review_head() {
   local b0 r b1 n

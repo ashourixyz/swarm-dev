@@ -720,8 +720,12 @@ internal/upgradeclosed/** cmd/swarm/upgrade_closed*.go	tests/upgrade_reads_test.
 # upgrade's _upgrade-round entry, the round's table of the board's stories and its bound on a state read
 # that gives no answer: upgrade_reads_test.sh drives both through upgrade, and the other upgrade tests the table
 internal/upgraderound/** cmd/swarm/upgrade_round*.go	tests/upgrade_reads_test.sh tests/upgrade_test.sh tests/upgrade_detached_test.sh tests/upgrade_backlog_test.sh tests/doc_check_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh
-# A held review's record: review_held_test.sh drives swarm.sh review through mark_review to the _review-held entry.
-internal/review/held*.go cmd/swarm/review_held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# A held review's record: review_held_test.sh drives swarm.sh review through the review entry (cmd/swarm/review.go) to the record.
+internal/review/held*.go	tests/review_held_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The review entry (cmd/swarm/review.go): Mark, with Heads, the thread gate, the held record, the note and the hand-over, in
+# process: the tests that drive swarm.sh review, close_test.sh for close's keep, and nopy_test.sh and diff_run_test.sh for
+# fx_review_body (tests/diff_fixtures_review_body.sh). The Go row's tests are its floor.
+cmd/swarm/review.go cmd/swarm/review_test.go tests/diff_fixtures_review_body.sh	tests/review_test.sh tests/review_held_test.sh tests/review_head_test.sh tests/review_handoff_gaps_test.sh tests/review_agent_test.sh tests/handover_note_test.sh tests/wait_lead_review_test.sh tests/merge_note_test.sh tests/close_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # A story in two repos: board_pr_test.sh drives board-pr open to its check of them (internal/boardpr), and
 # review_agent_test.sh drives review-agent to the _unreviewed entry. The Go row's tests are its floor.
 internal/review/repos*.go internal/review/unreviewed*.go cmd/swarm/unreviewed*.go	tests/board_pr_test.sh tests/review_agent_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

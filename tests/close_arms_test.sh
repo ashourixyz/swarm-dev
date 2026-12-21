@@ -2,8 +2,7 @@
 # close_arms_test.sh — the dispatch arms the Go close bridges for bash rules other epics own: each is one
 # call of its function, printing and exiting as it does, and none is logged: events.tsv gets only the
 # function's own lines. _impossible-story (listed 1 and 0), _held-story (paused, cleared-on-error),
-# _escalate-story (an escalate build, and another role), _review-state (to review, and to blocked with
-# its parents printed), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
+# _escalate-story (an escalate build, and another role), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
 # herdr and gh are stubs on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -79,16 +78,6 @@ fresh
 printf '2026-10-18\tcode\ts1\tclaude\topus\thigh\tsess-1\n' > "${P}/.swarm/agents.tsv"
 check "_escalate-story of a code build prints nothing and changes nothing" "|0||1" \
   "$(arm _escalate-story s1 2 "${PRS}")|$(state kind)|$(lines)"
-
-# _review-state: p1 open holds s1 blocked, the parents printed; with p1 done, s1 goes to review.
-fresh
-check "_review-state with an open parent: blocked, held_by p1, p1 printed" \
-  "p1|0|blocked|p1|https://github.com/o/proj/pull/5|k1|1" \
-  "$(arm _review-state "${ST}/s1.md" k1 https://github.com/o/proj/pull/5)|$(state status)|$(state held_by)|$(state prs)|$(state kept)|$(lines)"
-fresh
-printf '%s\n' --- "status: done" "kind: code" --- "" "# p1" > "${ST}/p1.md"
-check "_review-state with no open parent: review, nothing printed" "|0|review||1" \
-  "$(arm _review-state "${ST}/s1.md" "" https://github.com/o/proj/pull/5)|$(state status)|$(state held_by)|$(lines)"
 
 # _review-pass: a findings file that is a pass on its head, and a head with none.
 fresh

@@ -1355,7 +1355,7 @@ check "site 3: the pass of the first head is aside before the green step, then t
 
 git -C "${ROOT}/svc" remote set-url origin "${ROOT}/svc.git"
 
-# --- review --head on a head past the reviewed one (review_heads, base_merges_only): a head that adds only
+# --- review --head on a head past the reviewed one (internal/review's Heads, base_merges_only): a head that adds only
 # git's own clean merges of the base takes the pass, with a base-accepted line review_pass follows; a
 # merge with an edit of its own, or a commit of the PR's own, is refused as a moved head, as before.
 # The svc clone's origin moves to ${ROOT}/o/svc.git, so its URL ends in o/svc, the PR's repo; W pushes

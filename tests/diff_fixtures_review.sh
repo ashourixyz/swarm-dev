@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# diff_fixtures_review.sh — tests/diff_run.sh's fixtures for swarm.sh review (bin/lib/board.sh's
-# mark_review, review_heads, moved_twin, review_threads_hold, review_note and review_held_record).
+# diff_fixtures_review.sh — tests/diff_run.sh's fixtures for swarm.sh review (cmd/swarm/review.go:
+# internal/review's Mark and Heads with its twin rule, the thread gate, the note and the held record).
 # Each runs a script of review calls, in turn, on one project: tests/merge_fixture.sh's (through
 # diff_fixtures_ci_gate.sh's diff_ci_gate_project), with its gh, herdr and claude stubs, and conductor
 # conduct-e of epic e running in pane w:c, its inbox woken just now, so a note starts no wake and

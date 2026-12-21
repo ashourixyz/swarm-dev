@@ -277,7 +277,7 @@ merge_caller() {
 
 # pane_review_name — review-<slug> when every tab record for the pane running this (HERDR_PANE_ID)
 # names review-<slug>, not a retired name (-done, -done<N>); else nothing. It reads the records only,
-# never herdr: review_pane's first step, and handed_review's check before it asks herdr anything.
+# never herdr: review_pane's first step.
 pane_review_name() {
   local f tabs=() name
   for f in "${STATE_DIR}"/*; do
@@ -921,7 +921,7 @@ base_merged() { binary_run _base-merged "$1" "$2"; }
 base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 
 # base_accepted_from <slug> <sha> — the reviewed head review --head took <sha> in place of, as adding
-# to it only git's own clean merges of the base (mark_review's `base-accepted <slug> <sha> from <head>`,
+# to it only git's own clean merges of the base (review's `base-accepted <slug> <sha> from <head>`,
 # read without its key=value tail), or nothing. The binary's _base-accepted-from (cmd/swarm/base_reads.go,
 # internal/eventreads' BaseAcceptedFrom).
 base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
@@ -1656,8 +1656,8 @@ live_at() {
 # and its tell make is cut off after SWARM_NOTE_HERDR_WAIT seconds (default 30): neither command hangs
 # on herdr.
 # Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
-# sets it (as review_note does).
-# With NOTE_FINISH set (a story's merge or handover, story_note and review_note), the note ends with
+# sets it (as review's note does).
+# With NOTE_FINISH set (a story's merge or handover, story_note and review's note), the note ends with
 # `finish: epic <epic> has no agent work left` (`the backlog` for -) once agent_work_left is false:
 # the conductor's cue to close its review agents left and write its report. A copy carries the line,
 # so <file>, which a caller may send to several conductors, is left as it is.
