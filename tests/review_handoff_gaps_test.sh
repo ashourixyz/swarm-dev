@@ -22,8 +22,8 @@
 #     supply it, does not pass, and the agent stops with a stopped: line naming the input.
 # The review agent's brief, its hand-off and its round line are read from swarm.sh _review-brief, and its
 # start, its refusals and --next from swarm.sh review-agent, each run from outside (sw) with gh, herdr,
-# claude and sleep stubs on PATH, s1's repo svc and its worktree real ones. story_conductor, mark_review,
-# review_state, conduct_brief, review_rule and finding_rule are still called through the lib harness.
+# claude and sleep stubs on PATH, s1's repo svc and its worktree real ones. story_conductor, conduct_brief,
+# review_rule and finding_rule are still called through the lib harness, and case 4 runs review there.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
