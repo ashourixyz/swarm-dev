@@ -21,8 +21,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 )
 
-// HeadsSeconds is REVIEW_HEAD_SECONDS: how long each of review --head's reads may take.
-const HeadsSeconds = 60 * time.Second
+// HeadsBound is REVIEW_HEAD_SECONDS: how long each of review --head's reads may take.
+const HeadsBound = 60 * time.Second
 
 // headsShort is how much of a SHA review --head's lines show.
 const headsShort = 7
@@ -147,7 +147,7 @@ type headsRun struct {
 }
 
 // headsSecs is how long a read may take, as review_heads' lines say it.
-var headsSecs = strconv.Itoa(int(HeadsSeconds.Seconds())) + "s"
+var headsSecs = strconv.Itoa(int(HeadsBound.Seconds())) + "s"
 
 // open is every PR the item has: its prs: words, then, for a story, each open PR of story/<slug> in
 // each repo the named URLs are in, one list read per repo, in the order the URLs first name it.
@@ -332,7 +332,7 @@ func (h headsRun) taken(url, repo, n, head, base string, changed int) (*HeadsAcc
 		merges = headsShortSHAs(got.Merges)
 		what = "adds only clean merges of " + base + " (" + merges + ") to"
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), HeadsSeconds)
+	ctx, cancel := context.WithTimeout(context.Background(), HeadsBound)
 	defer cancel()
 	rc, out := h.d.CIHead(ctx, repo, head, base, n, changed)
 	if rc == 0 {
@@ -353,11 +353,11 @@ func (h headsRun) taken(url, repo, n, head, base string, changed int) (*HeadsAcc
 		"; once swarm.sh wait-pr --head " + head + " " + url + " exits 0, review --head " + h.want + " takes it"
 }
 
-// read runs gh with args within HeadsSeconds, its own bound, and gives its stdout, or false when gh
+// read runs gh with args within HeadsBound, its own bound, and gives its stdout, or false when gh
 // did not exit 0: a gh that did not start, ran past the bound or died of a signal has Exit -1
 // (iface.GhResult). With pass, gh's stderr goes on to Stderr.
 func (h headsRun) read(pass bool, args ...string) ([]byte, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), HeadsSeconds)
+	ctx, cancel := context.WithTimeout(context.Background(), HeadsBound)
 	defer cancel()
 	got := h.d.Host.Run(ctx, args...)
 	if pass && h.d.Stderr != nil {
