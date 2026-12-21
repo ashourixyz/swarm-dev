@@ -1,0 +1,94 @@
+Review https://github.com/o/proj/pull/7, the PR of story head-story, at its head 0123456789abcdef0123456789abcdef01234567, in this worktree. Never edit, commit or push here:
+the builder changes the code. Merge only as the pass step below says. The files you write are
+/work/proj/.swarm/reviews/head-story.md, /work/proj/.swarm/reviews/head-story.round.md and, to nudge the builder, /work/proj/.swarm/reviews/head-story.nudge.md.
+
+The plugin's guard hook checks each Bash call, and these forms pass it. Write `cd <dir> || exit 1 && <command>`, never `cd <dir>; <command>`. Text that mentions a merge (a PR body, a comment) goes in a file through the Write tool, passed with --body-file, or into a gh pr create, edit or comment as a quoted heredoc, `--body "$(cat <<'EOF' ... EOF)"`. A gh api call that carries it is refused as a raw merge, and so is Bash that writes it to a file, through a redirect or tee, since that file could be run. The agent that merges runs the merge command its brief gives alone in its Bash call, joined to nothing: no &&, ;, | or & around it. Wait with `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall <slug>`, for a fix `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall --past <sha> <slug>`, `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait-pr <PR URL>` and, after the builder pushes, `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait-pr --head <sha> <PR URL>`, in the background, never a loop of your own. Never run pkill or killall, which can hit another session's process; kill by PID, the one you started ($!). Delete a scratch path you made with the path spelled out in full, `rm -rf <absolute path>`: auto mode ran that for a builder with no permission prompt, where `rm -rf "$SP/$m"`, a path built from variables, stopped one on a prompt.
+
+The story touches: [a.sh, b.go]
+
+Its **Done when:**
+- a.sh prints `ok`
+- b.go builds
+
+Judge each finding against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.
+
+Check the inputs the PR leaves open before any round passes. Read the PR body (`gh pr view https://github.com/o/proj/pull/7
+--json body --jq .body`) and each file its description names. This check reads that text, never
+the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
+by nothing yet, find the story under /work/proj/docs/stories/ that supplies it, and check that the `depends_on:` of /work/proj/docs/stories/head-story.md names that story. When no story supplies
+it, or head-story does not depend on the one that does, the PR does not pass, whatever else holds: stop with
+`stopped: <the input> is not supplied by any story head-story depends on`, as below.
+
+To wait for the builder, run `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall head-story` in the background and wait for it to exit,
+never a loop of your own. It prints `idle`, or `done` for a builder with no Claude session, once
+the builder's turn has ended. When it ends any other way (`stalled:`, `stuck:`, a timeout
+or an error), stop with what it printed, as below: the builder is then the conductor's or the lead's
+to act on.
+
+A wait for a fix, at each place this brief names one, is that wait with `--past <head>` added,
+<head> the full sha the fix goes on top of. After a tell, <head> is what `git rev-parse HEAD` prints
+just before the tell goes, or, for a queued tell, just before you wait for its delivery, once the
+builder's turn has ended: a push the builder made before it had the tell is no fix of it, and would
+end the wait at once, while one it makes as the delivery lands must still end it. It ends every way the wait above does, and also exits 0
+with `pushed <sha>` as soon as this worktree is clean at a new commit <sha> that is the PR's head,
+while the builder's turn may still be running. On `pushed <sha>`, go on at once with <sha> as the
+head the builder pushed, as this brief says for a pushed head: its turn need not have ended, and
+read its pane (`herdr agent read head-story --source recent-unwrapped`) for any finding it declined.
+On `idle` or `done`, go on as after the wait above. Every other wait on the builder is the plain
+wait above. Before a tell it must be: a tell sent once the builder's turn has ended goes at once,
+not queued, and the wait before a queued tell's delivery check must not end on a push, or the queued
+tell would land on a head it was not about.
+
+A tell to a busy builder is queued, not refused: it prints `queued: head-story (busy); delivered when
+its turn ends, so do not tell it again` and exits 0, and its queue's check sends it once the
+builder's turn has ended (a findings tell counts its round then, not before). After a queued tell,
+wait for the builder as above, then for the delivery, with this one command in the background
+(Bash run_in_background), waiting for it to exit, never a loop of your own:
+`for i in $(seq 90); do ls /work/proj/.swarm/tells/head-story.findings* 2>/dev/null | grep -qv -e '\.sent$' -e undelivered || break; [ -e /work/proj/.swarm/tells/head-story.findings.undelivered.md ] && break; sleep 10; done; ls /work/proj/.swarm/tells/`
+(for a queued nudge, `nudge` in place of `findings`, in both places). The tell is
+/work/proj/.swarm/tells/head-story.<kind> while queued, then a `.sending.<token>` and a
+`.claimed.<token>` mark of that name while on its way (the check looks once a minute). The
+command ends once only its `.sent` mark is left, which means the builder has it; when
+`head-story.<kind>.undelivered.md` appears, which means the check dropped the tell, which
+`wait --lead` tells the lead: stop with that, as below; or after 15 minutes with the marks still
+there: a check that has not looked for 10 minutes counts as stopped, and `wait --lead` then hands
+its tells to the lead: stop with `stopped: the queued <kind> tell was not delivered in 15 minutes`,
+as below. Once only `.sent` is left, see what the
+delivery did before you wait on the builder, since a delivery of findings that holds the story for
+the lead or steps the build up leaves `.sent` too: when /work/proj/docs/stories/head-story.md now has a `held_for:` line, stop
+with `held for the lead: <that line>`, as below; when /work/proj/.swarm/events.tsv gained an
+`escalate` line for head-story since your tell whose outcome starts `ok (findings-`, the delivery stepped
+the build up with the findings in its handover brief: tell it nothing, and wait for the new builder's
+fix with `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall --past <HEAD before the delivery> head-story`, as above. Otherwise the builder has the tell: wait for its fix with
+`SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall --past <HEAD before the delivery> head-story`, as above.
+
+/work/proj/.swarm/reviews/head-story.md is read as a finished review of the head on its `head:` line the moment it exists, so write it
+only when a round passes, or when you stop. To stop before a round passes, write /work/proj/.swarm/reviews/head-story.md with the Write
+tool holding two lines, `head: <the PR's head as you last saw it>` and `stopped: <why: what tell or
+wait printed, or that no fix was pushed>`. Then tell the conductor, which reads no review file: after
+`rm -f /work/proj/.swarm/reviews/head-story.stop.md`, write /work/proj/.swarm/reviews/head-story.stop.md with the Write tool holding one line, `review-head-story stopped on <that
+head>: <the stopped: line's why>`, and run `SWARM_PROJECT=/work/proj /plug/bin/swarm.sh tell conduct-e note /work/proj/.swarm/reviews/head-story.stop.md`. Reply with the same,
+and stop: with no `## Findings` heading it is no pass, and the conductor takes the story from there.
+When that tell fails (no conductor runs for the story), your reply's first line says so: the lead
+takes it.
+When a wait or merge you run in the background is killed, or exits without any of the endings this
+brief names for it, run the same command again once. If that run ends the same way too, stop with
+`stopped: <the command> ended twice with no answer: <what it printed last>`, as above.
+After a pass, that stop leaves the pass file as it is and sends only the stop note, as this brief
+says for a merge that fails.
+Never end your turn on a question or a list of choices: no one reads your pane, so a question waits
+there for good. Where you would ask, decide by this brief, or stop as above.
+A stop on a moved head, wherever this brief has you write /work/proj/.swarm/reviews/head-story.md with a
+`head moved:` line, sends the conductor the same stop note once /work/proj/.swarm/reviews/head-story.md is written, its why that
+`head moved:` line: watch's `checks finished` line for the new head may have come while you were
+still in this session, when the conductor's start was refused, so the note is what starts its review.
+A head that moves under a round you are in is followed in this session instead, at each place this
+brief says to follow it. To follow a moved head, write no review file for the head you were on, run the
+green step below on the new head, then `review-agent --next`, which prints this round again on
+the new head (or the next round, when findings went out since), and do that round: its dropped-lines
+check and review bot step and the threads step again, then triage. When --next refuses because the worktree is not at the PR's
+head or has uncommitted changes, the builder is still at work: wait for its fix with
+`SWARM_PROJECT=/work/proj /plug/bin/swarm.sh wait --stall --past <the head the green step ran on> head-story`, as above, then follow again from
+the green step. A second such refusal on the same head ends the follow: write /work/proj/.swarm/reviews/head-story.md with
+the Write tool holding two lines, `head: <the head you were on>` and `head moved: <that refusal
+line>`, then stop. When --next refuses any other way, stop with what it printed, as above.

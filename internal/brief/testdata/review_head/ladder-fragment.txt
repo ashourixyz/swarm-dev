@@ -1,0 +1,7 @@
+  When it also prints `stepped up: head-story`, the build's red heads handed it to the next model on the
+  escalation ladder, and the head it waited on is gone: send no nudge; write /work/proj/.swarm/reviews/head-story.md with the Write tool
+  holding two lines, `head: <the head wait-pr waited on>` and `head moved: <that stepped up: line>`,
+  then stop. When it prints `step-up failed: head-story` instead, the builder was closed and no new one runs,
+  so no nudge can reach it: write /work/proj/.swarm/reviews/head-story.md with the Write tool holding `head: <the head wait-pr waited
+  on>`, a `## Findings` heading with that `step-up failed:` line as its one item, and a
+  `## Handled by the review agent` heading with `none`, then stop.
