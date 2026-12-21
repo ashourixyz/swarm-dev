@@ -2,7 +2,7 @@ package main
 
 // The _story-conductor entry: bash's story_conductor (bin/lib/build.sh), the conductor a review agent
 // tells when it stops, through internal/review's Conductor. bash reaches it only through binary_run,
-// for review_brief, review_handoff and `_lead-reads conductor`.
+// for `_lead-reads conductor`; the _review-brief entry (cmd/swarm/review_brief.go) runs it in process.
 
 import (
 	"strconv"

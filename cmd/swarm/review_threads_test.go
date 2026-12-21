@@ -115,8 +115,9 @@ func TestReviewThreadsResolveRefusesAPersonsThread(t *testing.T) {
 	}
 }
 
-// review_brief prints the gates' text through _review-gate. If a form stopped printing its gate, or
-// the bot gate stopped reading codex_minutes, the brief would lose its last step, and this goes red.
+// _review-gate prints each gate's text, as the review brief gives it. If a form stopped printing its
+// gate, or the bot gate stopped reading codex_minutes, a lead's run of it would lose that step, and this
+// goes red.
 func TestReviewGatePrintsEachGate(t *testing.T) {
 	run := func(args ...string) (int, string) {
 		var out, errs strings.Builder

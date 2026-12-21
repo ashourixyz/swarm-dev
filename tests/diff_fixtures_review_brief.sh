@@ -58,3 +58,56 @@ fx_review_brief_space() {
   FX_CMD=(bash "${TREE}/bin/swarm.sh" _review-brief s "${CALLERS_PR}" main "${P}/.swarm/reviews/s.md"
     "$(git -C "${P}" rev-parse HEAD)" 1)
 }
+
+# REVIEW_BRIEF_BACKLOG: the backlog conductor's name both sides of fx_review_brief_body hand over, as
+# conductor_name backlog would give it.
+REVIEW_BRIEF_BACKLOG=conduct-backlog-fixed
+# REVIEW_BRIEF_STACK_LINE: the stack note fx_review_brief_body's brief holds, nopy_test.sh's FX_EXPECT.
+REVIEW_BRIEF_STACK_LINE="This story is stacked on p: their branches (origin/story/p) are in its diff against origin/main, but their code is not this story's. Leave it out of everything you write: it is neither a finding nor out of scope."
+
+# The body: the review brief of fix-main-abc1234, a fix-main story stacked on p whose build no conductor on
+# record started, under codex = off with escalate_ladder set, so its stack note, bot gate, ladder lines and
+# conductor (the backlog's, which Conductor names for a fix-main story with no owner on record) are each the
+# branch off the default. fx_review_brief_fix_main covers an owner on record: its agent fields are read
+# through the bash bridge (_next-reads), which starts awk. A tree with bin/ported/_review-brief runs its binary
+# straight, with the frame set here, never through swarm.sh, whose own start runs awk, so
+# tests/nopy_list.txt can bar python3, awk, sed, perl and curl for it. An older tree runs its own bash
+# review_brief, sourced from bin/lib with bin/swarm.sh's agent_name and story_items, the same frame as bash globals and
+# conductor_name giving the backlog's name above. Once the entry is on main every base has the marker,
+# so that side runs only on the PR that ported it.
+fx_review_brief_body() {
+  local p head bin f="fix-main-abc1234"
+  rules_review 1
+  sed -i.bak '/^epic: e$/d' "${P}/docs/stories/s.md" && rm "${P}/docs/stories/s.md.bak"
+  mv "${P}/docs/stories/s.md" "${P}/docs/stories/${f}.md"
+  mkdir -p "${P}/.swarm"
+  printf '2026-12-01T00:00:00Z\tstacked\t%s\tw:3\tok (on p)\n2026-12-01T00:05:00Z\tstory\t%s\tw:3\tok\n' "${f}" "${f}" \
+    > "${P}/.swarm/events.tsv"
+  p="$(cd "${P}" && pwd -P)"
+  head="$(git -C "${P}" rev-parse HEAD)"
+  bin="$(reader_plugin_bin)"
+  FX_EXPECT="${REVIEW_BRIEF_STACK_LINE}"
+  FX_CALLS=()
+  if [[ ! -f "${TREE}/bin/ported/_review-brief" ]]; then
+    # The tree's own agent_name and story_items: a one-line function is its line alone, any other runs to its }.
+    awk '/^AGENT_NAME_MAX=/ { print } /^(agent_name|story_items)\(\) \{/ { on = 1; if (/\}$/) { print; on = 0; next } } on { print } on && /^}/ { on = 0 }' \
+      "${TREE}/bin/swarm.sh" > "${ROOT}/name.sh"
+    # shellcheck disable=SC2016 # the inner bash expands its own names
+    FX_CMD=(bash -c 'SWARM_HOME="$1"; PROJECT_DIR="$2"; BOARD="$2/docs"; STATE_DIR="$2/.swarm/state"; rb_backlog="$4"
+      DIE_FILE=""; DIE_LEVEL=-1; BOARD_IN_REPO=1; PROJECT_BRIEF="$2/.claude/swarm/brief.md"
+      CONFIG_KEYS="codex codex_minutes escalate_ladder"; CFG_codex=off; CFG_codex_minutes=10; CFG_escalate_ladder=sonnet,opus
+      SRC_codex=config; SRC_codex_minutes=default; SRC_escalate_ladder=config
+      die() { echo "swarm: $*" >&2; exit 1; }; event_fields() { :; }; board_rel() { echo docs/; }
+      for f in agents reports build board merge lifecycle binary; do . "$1/bin/lib/${f}.sh"; done
+      . "$5"; BINARY_EXE_PATH="$3"
+      conductor_name() { if [[ "$1" == backlog ]]; then echo "${rb_backlog}"; else agent_name "conduct-$1"; fi; }
+      review_brief "$6" "$7" main "$8" "$9" 1' _ "${TREE}" "${p}" "${bin}" "${REVIEW_BRIEF_BACKLOG}" "${ROOT}/name.sh" \
+      "${f}" "${CALLERS_PR}" "${p}/.swarm/reviews/${f}.md" "${head}")
+    return 0
+  fi
+  FX_ENV+=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_BACKLOG_CONDUCTOR=${REVIEW_BRIEF_BACKLOG}"
+    "SWARMDEV_EVENTS_LOG=${p}/.swarm/events.tsv" "SWARMDEV_FINDINGS_LOG=${p}/.swarm/findings.tsv" SWARMDEV_CAP_ROUND=2
+    SWARMDEV_MERGE_CI_SECONDS=1800 SWARMDEV_MERGE_BASE_ROUNDS=3 "SWARMDEV_PROJECT_BRIEF=${p}/.claude/swarm/brief.md"
+    SWARMDEV_CFG_codex=off SWARMDEV_CFG_codex_minutes=10 "SWARMDEV_CFG_escalate_ladder=sonnet,opus")
+  FX_CMD=("${bin}" _review-brief "${f}" "${CALLERS_PR}" main "${p}/.swarm/reviews/${f}.md" "${head}" 1)
+}

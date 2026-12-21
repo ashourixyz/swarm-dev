@@ -12,8 +12,8 @@ import (
 // This file is the review brief's round line and its last gates, once bin/lib/build.sh's
 // review_round_line, codex_loop_gate, follow_moved and review_brief's choice between the codex loop and
 // the review bot, each giving what the bash printed, byte for byte. testdata/review_gates/record.sh
-// recorded the bash's output that review_gates_test.go compares them with. Nothing runs it yet:
-// review-brief-switch does.
+// recorded the bash's output that review_gates_test.go compares them with. ReviewBrief (review.go) runs
+// them, and _rule's round-line row (review.go) runs RoundLine for bash's review_next.
 
 // ReviewGates is what the round line and the gates read, each as bash holds it: Codex, BuilderCodex,
 // ReviewVerify and DemoteKinds are the CFG_ settings of the same names, CapRound is CAP_ROUND and
@@ -83,18 +83,19 @@ holding it back is your call, not the builder's.
 	return b.String()
 }
 
-// FollowMoved is follow_moved <slug> <PR URL> <swarm.sh>: how the brief follows a PR head that moved
-// under its round: the green step on the new head, then review-agent --next on it, in the same session.
+// FollowMoved is how the brief follows a PR head that moved under its round, once bash's follow_moved
+// <slug> <PR URL> <swarm.sh>: the green step on the new head, then review-agent --next on it, in the
+// same session.
 func FollowMoved(slug, url, swarm string) string {
 	return "run the green step above on the new head, waiting with `" + swarm + " wait-pr --head <that head, from git rev-parse HEAD> " + url +
 		"`, then run `" + swarm + " review-agent --next " + slug + " " + url + "` and do the round it prints in this session, as following a moved head says above"
 }
 
-// CodexLoopGate is codex_loop_gate <slug> <PR URL> <nudge file>, with swarm the brief's swarm.sh and the
-// project in front: the PR body records the builder's codex loop, or a nudge asks for it once. For a
-// story whose risk: is high a `codex skipped:` line alone does not pass. It ends with a newline. A story
-// that is there but cannot be read gets the plain skip text, as bash's fm printed nothing, and its error
-// comes back beside it.
+// CodexLoopGate is the PR body's codex loop gate, once bash's codex_loop_gate <slug> <PR URL> <nudge
+// file>, with swarm the brief's swarm.sh and the project in front: the PR body records the builder's
+// codex loop, or a nudge asks for it once. For a story whose risk: is high a `codex skipped:` line alone
+// does not pass. It ends with a newline. A story that is there but cannot be read gets the plain skip
+// text, as bash's fm printed nothing, and its error comes back beside it.
 func (g ReviewGates) CodexLoopGate(slug, url, nudge, swarm string) (string, error) {
 	fm := frontmatter.Reader{Store: g.Store, Board: g.Board, ProjectDir: g.Project}
 	risk, _, err := fm.FM(g.Board+"/stories/"+slug+".md", "risk")

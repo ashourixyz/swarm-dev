@@ -179,8 +179,8 @@ for cfg in "merge_costs = on" "merge_costs = off"; do
 done
 rm -f "${ROOT}/agents.fail"; rm -rf "${P}/docs/epics"
 
-# --- From review-s's pane, under merge = agent: a passed review's hand-off, in the order review_handoff's
-# brief (bin/lib/build.sh) gives it. Story s has costs: money and is not yet in review; its PR is a green
+# --- From review-s's pane, under merge = agent: a passed review's hand-off, in the order the brief's pass
+# step (internal/brief's Handoff) gives it. Story s has costs: money and is not yet in review; its PR is a green
 # draft at ${H1}. The agent writes a pass of ${H1} to .swarm/reviews/s.md, runs _pr-ready, then review
 # --head and merge --head. With merge_costs = on the PR merges once, at ${H1}; with it off, merge holds it.
 # Every other case here starts at merge, outside herdr.

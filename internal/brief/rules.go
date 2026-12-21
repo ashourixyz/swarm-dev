@@ -38,7 +38,7 @@ const rulesOff = "off"
 const rulesSelectTests = "scripts/select-tests.sh"
 
 // CleanRound is build.sh's CLEAN_ROUND: when a codex round counts as clean, in the builder's codex
-// loop (CodexRule) and the review agent's PR body check (codex_loop_gate), the same words in each.
+// loop (CodexRule) and the review agent's PR body check (CodexLoopGate), the same words in each.
 const CleanRound = "A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it."
 
 // rulesSwarm is swarm.sh under the plugin's home, as the briefs name it.

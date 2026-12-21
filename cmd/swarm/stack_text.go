@@ -19,8 +19,9 @@ const (
 )
 
 func init() {
-	// story_brief (bin/lib/build.sh) prints the rule and the push line from it, clash_rule and
-	// review_handoff (bin/lib/build.sh) the push line, and restack_nudge (bin/lib/lifecycle.sh) the nudge.
+	// story_brief (bin/lib/build.sh) prints the rule and the push line from it, clash_rule the push line,
+	// and restack_nudge (bin/lib/lifecycle.sh) the nudge; the review brief's pass step (internal/brief's
+	// Handoff) takes the push line from internal/stacktext in process.
 	register("_stack-text", entry{run: stackText})
 }
 

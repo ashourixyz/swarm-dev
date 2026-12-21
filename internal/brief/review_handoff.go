@@ -19,7 +19,7 @@ type HandoffArgs struct {
 	CIMinutes, BaseRounds    int    // MERGE_CI_SECONDS in whole minutes, and MERGE_BASE_ROUNDS
 }
 
-// Handoff is review_handoff's text (bin/lib/build.sh), the review brief's pass step, byte for byte. A
+// Handoff is the review brief's pass step, once bash's review_handoff (bin/lib/build.sh), byte for byte. A
 // round with nothing to fix writes its review file first: a wait on the agent ends on it, and once the
 // PR merges, the merge's reconcile retires the agent and removes its worktree. It then closes the
 // story's red runs (_red-runs) before review can tell the conductor the story is done, marks the draft
@@ -145,7 +145,7 @@ func reviewHandoffNext(a HandoffArgs) string {
 		" reply says grants failed."
 }
 
-// StackNote is review_stack_note's text (bin/lib/build.sh): for a story stacked on parents (internal/
+// StackNote is the review brief's stack note, once bash's review_stack_note: for a story stacked on parents (internal/
 // stacked's Parents in its on mode, as the caller reads them), that their branches are in its diff
 // against origin/<base> but their code is not its own. It is "" when parents is "", as bash printed
 // nothing then. The parents are split as bash's `${parents//,/ }` was, on commas and whitespace.

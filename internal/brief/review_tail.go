@@ -9,7 +9,7 @@ import (
 // prefix, CapRound and FindingsLog for the round cap and the finding rule), the codex settings
 // (Codex and BuilderCodex, read through rulesCodexOff), the story's slug, its PR, the findings file
 // ($4), the head and round under review, demote_kinds as the config holds it, the builder's herdr name
-// and the hand-off text review_handoff gives.
+// and the hand-off text Handoff gives.
 type ReviewTailIn struct {
 	Frame                    Input
 	Codex                    Rules
