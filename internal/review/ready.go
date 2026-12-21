@@ -152,9 +152,9 @@ const (
 	readyHeld      = "held: "
 )
 
-// readyLinks is how many carried heads AfterPass follows back from the PR's head at most, as
-// review_pass follows them (build.sh's BASE_MERGED_LINKS).
-const readyLinks = 10
+// readyLinks is how many carried heads AfterPass follows back from the PR's head at most, as Pass
+// follows them (pass.go's passLinks).
+const readyLinks = passLinks
 
 // readyCarries reports whether head, the PR's, was made from passed by merging the base in, one
 // carried head after another, readyLinks at most: such a head brings only the base's code, so the

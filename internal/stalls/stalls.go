@@ -377,7 +377,7 @@ func (b Board) epicSlugs() []string {
 func unmergedLine(b Board, slug string) (string, bool) {
 	st := b.Stories[slug]
 	if st.FM["status"] != statusReady || !agentBuilt(st.FM) || st.FM["kept"] != "" || st.PR == nil || st.Review == nil ||
-		!passes(st.Review.Text, st.PR.Head) || b.Now-st.Review.MTime < b.queue() {
+		!review.Pass(st.Review.Text, st.PR.Head, review.Bases{}) || b.Now-st.Review.MTime < b.queue() {
 		return "", false
 	}
 	exit := "swarm.sh review " + slug + " --head " + st.PR.Head + " " + st.PR.URL
@@ -389,15 +389,6 @@ func unmergedLine(b Board, slug string) (string, bool) {
 		exit = "triage .swarm/reviews/" + slug + ".md, then " + exit + " once every finding is declined"
 	}
 	return fmt.Sprintf("unmerged: %s %s, for %s, exit: %s", slug, st.PR.URL, Age(b.Now-st.Review.MTime), exit), true
-}
-
-// passes reports whether a findings file's text is a pass on head, as review_pass reads one: a line
-// head: <head>, a line that starts ## Findings, and no line that starts head moved:.
-func passes(text, head string) bool {
-	lines := strings.Split(text, "\n")
-	return slices.Contains(lines, "head: "+head) &&
-		slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "## Findings") }) &&
-		!slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "head moved:") })
 }
 
 // noFindings is a ## Findings line that lists nothing, as findings_open reads it.
