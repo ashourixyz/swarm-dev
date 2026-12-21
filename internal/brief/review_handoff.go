@@ -12,7 +12,7 @@ import (
 // reviewed, and what the review brief works out once for all its parts.
 type HandoffArgs struct {
 	Slug, PR, Findings, Head string
-	Swarm                    string // the brief's swarm.sh call, SWARM_PROJECT in front, each path quoted
+	Swarm                    string // the brief's swarm.sh call, the project named in front, each path quoted
 	Conductor                string // the conductor the agent tells when it stops (bash's story_conductor)
 	Follow                   string // how the brief follows a moved head (FollowMoved's text for Slug, PR and Swarm)
 	Merge                    string // the merge setting: agent, or any other value for the user's merge

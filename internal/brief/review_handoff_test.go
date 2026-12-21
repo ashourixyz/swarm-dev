@@ -28,15 +28,15 @@ const (
 	reviewHandoffHead = "0123456789abcdef0123456789abcdef01234567"
 )
 
-// reviewHandoffPath is one project the runs were recorded under: its findings file, the brief's swarm.sh
-// call as review_brief quotes it, and the follow_moved file recorded for that call. odd's project path
-// holds a space and an apostrophe, so the quoting of the pass's move aside shows.
+// reviewHandoffPath is one project the runs were recorded under: its findings file, a swarm.sh call
+// quoted as review_brief quotes its paths, and the follow_moved file recorded for that call. odd's project path
+// and plugin paths hold a space and an apostrophe, so the quoting of the pass's move aside shows.
 type reviewHandoffPath struct{ findings, swarm, follow string }
 
 var (
-	reviewHandoffPlain = reviewHandoffPath{"/p/proj/.swarm/reviews/s1.md", "SWARM_PROJECT=/p/proj /plug/bin/swarm.sh", "follow-plain"}
+	reviewHandoffPlain = reviewHandoffPath{"/p/proj/.swarm/reviews/s1.md", "/plug/bin/swarm.sh", "follow-plain"}
 	reviewHandoffOdd   = reviewHandoffPath{"/p r/it's proj/.swarm/reviews/s1.md",
-		`SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh`, "follow-odd"}
+		`/plug\ in/it\'s/bin/swarm.sh`, "follow-odd"}
 )
 
 // reviewHandoffRead is the recorded file <name>.txt.
