@@ -1,0 +1,11 @@
+rc 0
+stdout review-agent: review-s1's start was unclear, but the agent is running; the last review is kept aside in /proj/.swarm/reviews/s1.md.prev: it has the PR, so a conductor starts nothing; the lead may wait for it with swarm.sh wait review-s1\n
+stderr swarm: review-s1: herdr sent it the brief, but its reply could not be read\n
+events review-agent:try\ts1\t(try 1 of 3) started\n
+calls start s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\ntook review-s1   Review s1 on main at abc123, round 1.\n
+reviews/s1.md ~
+reviews/s1.md.prev head: OLD\n
+reviews/s1.stop.md ~
+reviews/s1.stop.md.prev ~
+reviews/s1.head abc123\n
+briefs/review-s1.md \n  Review s1 on main at abc123, round 1.\nmore\n

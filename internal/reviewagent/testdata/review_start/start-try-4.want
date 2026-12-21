@@ -1,0 +1,11 @@
+rc 1
+stdout ~
+stderr swarm: review-agent: SWARM_START_TRY is '4', not a try from 1 to 3; nothing was started\n
+events ~
+calls ~
+reviews/s1.md ~
+reviews/s1.md.prev ~
+reviews/s1.stop.md ~
+reviews/s1.stop.md.prev ~
+reviews/s1.head ~
+briefs/review-s1.md ~
