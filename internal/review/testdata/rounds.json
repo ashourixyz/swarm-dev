@@ -1,0 +1,1511 @@
+{
+ "rounds": [
+  {
+   "name": "no lines",
+   "slug": "a",
+   "events": [],
+   "want": "1 0"
+  },
+  {
+   "name": "unreadable log",
+   "slug": "a",
+   "events": null,
+   "want": "1 0"
+  },
+  {
+   "name": "a build start alone",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "two ok findings tells",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "3 0"
+  },
+  {
+   "name": "tells before the last story start",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "a failed story start resets nothing",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "failed (no pane)"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "an ok story start with words after ok",
+   "slug": "a",
+   "events": [
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok (sonnet)"
+    ],
+    [
+     "tell",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "tells that count and tells that do not",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "failed (herdr sent it the brief, and no turn started)"
+    ],
+    [
+     "tell",
+     "a",
+     "failed (herdr sent it the brief, and no turn started)"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "failed (no such agent)"
+    ],
+    [
+     "tell:nudge",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok (late)"
+    ],
+    [
+     "tell:resume",
+     "a",
+     "failed (herdr sent it the brief)"
+    ]
+   ],
+   "want": "4 0"
+  },
+  {
+   "name": "findings step-ups",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-2: sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (stalled: sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "failed (findings-2: sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-x: sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-: sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-12 sonnet -> opus)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-10: opus -> opus)"
+    ]
+   ],
+   "want": "3 0"
+  },
+  {
+   "name": "a kept close keeps the count",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (https://github.com/o/proj/pull/9)"
+    ],
+    [
+     "close:stalled",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "4 0"
+  },
+  {
+   "name": "a kept line whose close is still to come",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (https://github.com/o/proj/pull/9)"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "a kept close through a bare close line",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (https://github.com/o/proj/pull/9)"
+    ],
+    [
+     "close",
+     "a",
+     "failed (herdr could not close the pane)"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "a failed kept line keeps nothing",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "failed (no PR)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "no kept line: a story start resets",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a later ok close ends the keep",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close:stalled",
+     "a",
+     "ok"
+    ],
+    [
+     "close:idle",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a later ok reset ends the keep",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "reset",
+     "a",
+     "ok (re-scoped)"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a later ok drop ends the keep",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "drop",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a later failed close keeps it",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "close",
+     "a",
+     "failed (herdr could not close the pane)"
+    ],
+    [
+     "reset",
+     "a",
+     "failed (no story)"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "a reconcile that reopened ends the keep",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "reconcile",
+     "a",
+     "ok (reopened)"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a reconcile with another outcome keeps it",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "reconcile",
+     "a",
+     "ok (done)"
+    ],
+    [
+     "reconcile",
+     "a",
+     "ok (reopened) later"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "a second kept line after a kept close",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "3 0"
+  },
+  {
+   "name": "review starts",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:next",
+     "a",
+     "ok (round 2)"
+    ],
+    [
+     "review-agent",
+     "a",
+     "failed (no PR)"
+    ],
+    [
+     "review-agent:next",
+     "a",
+     "failed (CI red)"
+    ]
+   ],
+   "want": "2 2"
+  },
+  {
+   "name": "a story start resets the review start",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a kept close keeps the review start",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 1"
+  },
+  {
+   "name": "a recheck refused with a full round due, once per round started",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (the diff changes more than those lines: a full round is due: swarm.sh review-agent --next a u)"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (the diff changes more than those lines: a full round is due: swarm.sh review-agent --next a u)"
+    ],
+    [
+     "review-agent:next",
+     "a",
+     "ok (round 2)"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (a full round is due)"
+    ]
+   ],
+   "want": "3 2"
+  },
+  {
+   "name": "a recheck refused before any review start",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (a full round is due)"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a recheck after a findings tell in the round",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (a full round is due)"
+    ]
+   ],
+   "want": "2 1"
+  },
+  {
+   "name": "rechecks that count no round",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (CI is still running)"
+    ],
+    [
+     "review-agent",
+     "a",
+     "failed (a full round is due)"
+    ]
+   ],
+   "want": "1 1"
+  },
+  {
+   "name": "key=value tails",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok ~~ model=sonnet version=0.48.5"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok ~~ round=1"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u) ~~ version=0.48.5"
+    ],
+    [
+     "close:stalled",
+     "a",
+     "ok ~~ version=0.48.5"
+    ],
+    [
+     "story",
+     "a",
+     "ok ~~ model=opus"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok ~~ round=2 version=0.48.5"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok ~~ round=3"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (a full round is due) ~~ version=0.48.5"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-3: sonnet -> opus) ~~ model=opus"
+    ]
+   ],
+   "want": "5 3"
+  },
+  {
+   "name": "a tail that says ok after a failed tell",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "failed (no such agent) ~~ note=ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "failed ~~ herdr sent it the brief"
+    ],
+    [
+     "reconcile",
+     "a",
+     "ok (reopened) ~~ version=0.48.5"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "a reopened reconcile with a tail ends the keep",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "kept",
+     "a",
+     "ok (u)"
+    ],
+    [
+     "close",
+     "a",
+     "ok"
+    ],
+    [
+     "reconcile",
+     "a",
+     "ok (reopened) ~~ version=0.48.5"
+    ],
+    [
+     "story",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "1 0"
+  },
+  {
+   "name": "other slugs' lines",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "ab",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "b",
+     "ok"
+    ],
+    [
+     "story",
+     "ab",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "A",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a ",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "short rows and blank lines",
+   "slug": "a",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    "",
+    "2026-12-01T09:00:00Z\ttell:findings\ta",
+    "2026-12-01T09:00:00Z\ttell:findings\ta\tw:1",
+    "2026-12-01T09:00:00Z\ttell:findings\ta\tw:1\tok\textra",
+    "2026-12-01T09:00:00Z\ttell:findings"
+   ],
+   "want": "2 0"
+  },
+  {
+   "name": "an empty slug reads rows with an empty target",
+   "slug": "",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "",
+     "ok"
+    ],
+    "",
+    "2026-12-01T09:00:00Z\ttell:findings"
+   ],
+   "want": "2 0"
+  }
+ ],
+ "decline_only": [
+  {
+   "name": "no review start",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "no findings round since the review start",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "no .head",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "the head the round started on, no round file",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "a .head with no newline and one with many",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:next",
+     "a",
+     "ok (round 2)"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n\n\n",
+   "want": "2",
+   "code": 0
+  },
+  {
+   "name": "a .head with no newline",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1",
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "a moved .head",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "bbb2\n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "a .head that holds the sha and more",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1 \n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "a round file with no head: line",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "# Round 1\n\nfix x\nthe head: aaa1 is named here\n",
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "a round file on the sha",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "# Round 1\nhead: aaa1\nfix x\n",
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "a round file on another head",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "# Round 1\nhead: ccc3\nfix x\n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "a round file whose head: line holds more",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "head: aaa1 (moved)\n",
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "a round file with two head: lines, one on the sha",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "head: ccc3\nhead: aaa1",
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "an unreadable round file",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "round": "head: ccc3\n",
+   "round_unreadable": true,
+   "want": "1",
+   "code": 0
+  },
+  {
+   "name": "an unreadable .head",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "head_unreadable": true,
+   "want": "",
+   "code": 1
+  },
+  {
+   "name": "an unreadable .head with no review start",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "tell:findings",
+     "a",
+     "ok"
+    ]
+   ],
+   "head": "aaa1\n",
+   "head_unreadable": true,
+   "want": "",
+   "code": 0
+  },
+  {
+   "name": "the round a recheck counted",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": [
+    [
+     "story",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent",
+     "a",
+     "ok"
+    ],
+    [
+     "review-agent:recheck",
+     "a",
+     "failed (a full round is due)"
+    ],
+    [
+     "review-agent:next",
+     "a",
+     "ok (round 2)"
+    ],
+    [
+     "escalate",
+     "a",
+     "ok (findings-2: sonnet -> opus)"
+    ]
+   ],
+   "head": "aaa1\n",
+   "want": "2",
+   "code": 0
+  },
+  {
+   "name": "an unreadable log",
+   "slug": "a",
+   "sha": "aaa1",
+   "events": null,
+   "head": "aaa1\n",
+   "want": "",
+   "code": 0
+  }
+ ]
+}
