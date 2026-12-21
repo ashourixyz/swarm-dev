@@ -57,8 +57,8 @@ type Deps struct {
 	// Between is between_turns <name>: herdr reads the conductor done or idle with only swarm.sh waits
 	// live.
 	Between func(name string) bool
-	// ConductEpic is the `_conduct-epic <name>` arm: the epic the conductor is for, backlog for the
-	// backlog's.
+	// ConductEpic is conduct_epic <name> (internal/conductor's Epic): the epic the conductor is for,
+	// backlog for the backlog's.
 	ConductEpic func(name string) string
 	// Deliver is prompt.DeliverOnce: send the conductor in pane the text once, failing only when herdr
 	// does.

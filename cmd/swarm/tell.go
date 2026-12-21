@@ -443,7 +443,7 @@ func (w *tellWire) noteSender() string {
 }
 
 // noteDeps is notes' Deps: the queue's note_lock, the conductor's state through `_upgrade-state` (its
-// first read NoteGone's), between_turns, `_conduct-epic`, a prompt sent once, cut at --herdr-wait when
+// first read NoteGone's), between_turns, conduct_epic (conductorEpic), a prompt sent once, cut at --herdr-wait when
 // the tell has it (bound_herdr cut bash's there), and the later wake started as a detached
 // `_note-wake`, given --herdr-wait too.
 func (w *tellWire) noteDeps() notes.Deps {
@@ -462,11 +462,8 @@ func (w *tellWire) noteDeps() notes.Deps {
 			}
 			return w.upgradeState(name, pane)
 		},
-		Between: func(name string) bool { return w.between(nil, "", name, "", false) },
-		ConductEpic: func(name string) string {
-			out, _ := w.read(c, 0, "_conduct-epic", name)
-			return out
-		},
+		Between:     func(name string) bool { return w.between(nil, "", name, "", false) },
+		ConductEpic: func(name string) string { return conductorEpic(c, name) },
 		Deliver: func(name, pane, text string) error {
 			r := w.runner
 			if w.wait > 0 {

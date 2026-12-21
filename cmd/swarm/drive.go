@@ -22,9 +22,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
-	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/collected"
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/config"
 	"github.com/redscaresu/swarm-dev/internal/drive"
 	"github.com/redscaresu/swarm-dev/internal/events"
@@ -32,7 +32,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/next"
-	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/review"
 	"github.com/redscaresu/swarm-dev/internal/screen"
 	"github.com/redscaresu/swarm-dev/internal/stalls"
@@ -425,10 +424,6 @@ func (d driveTick) reports(rows [][]string, holds *driveHolds) ([]drive.Report, 
 		}
 		e := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(f), driveConductor), driveReportExt)
 		name, whole := d.conductor(e)
-		if name == "" {
-			d.warn("the backlog conductor's name could not be read, so its report " + f + " is not collected")
-			continue
-		}
 		byName = append(byName, collected.Report{Conductor: name, File: f, Time: info.ModTime()})
 		byFull = append(byFull, collected.Report{Conductor: whole, File: f, Time: info.ModTime()})
 		epic[f], full[f] = e, whole
@@ -454,16 +449,12 @@ func (d driveTick) reports(rows [][]string, holds *driveHolds) ([]drive.Report, 
 }
 
 // conductor is epic's conductor's agent name and its full name: conduct-<epic> as agent_name cuts it,
-// or for the backlog conductor_name's, which bin/swarm.sh _conductor backlog prints ("" when that fails).
+// or for the backlog conductor_name's (conductor.Name), both.
 func (d driveTick) conductor(epic string) (name, full string) {
+	name = conductor.Name(d.c.frame.project, epic)
 	if epic != driveBacklog {
-		return agentnames.Cut(driveConductor+epic, report.AgentNameMax), driveConductor + epic
+		return name, driveConductor + epic
 	}
-	var out bytes.Buffer
-	if d.quiet().swarm(&out, "_conductor", driveBacklog) != 0 {
-		return "", ""
-	}
-	name = strings.TrimSpace(out.String())
 	return name, name
 }
 

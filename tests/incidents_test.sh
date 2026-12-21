@@ -347,8 +347,8 @@ check "a stuck builder, waited on twice (nudged) and closed, writes one idle-no-
   $'incident\ta\tidle-no-pr: closed (met) with no open or merged PR on story/a'
 check "the close's idle-no-pr line carries the story's slug and the builder's role" "$(incident_fields "${P}/.swarm/events.tsv")" "idle-no-pr role=code slug=a"
 # fields_for <name> [slug] — agent_fields over a fixture agents.tsv and a board holding stories b9 and 7-fix, with
-# build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. Its
-# path_hash runs the binary's _path-hash, so it gets binary_run's frame.
+# build.sh's conductor_name loaded; fields_for --backlog prints the backlog conductor's name instead. It
+# runs the binary's _conductor, so it gets binary_run's frame.
 fields_for() (
   PROJECT_DIR="${ROOT}/p-fields"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_goal=off
   # shellcheck source=bin/lib/agents.sh
