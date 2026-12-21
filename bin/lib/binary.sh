@@ -406,7 +406,7 @@ binary_exe() {
 # so binary_run works it out only for these, on each of their runs; every other entry runs with the name
 # unset, and cmd/swarm/frame.go's accessor for it fails there. A cache would save nothing: binary_run's
 # callers run it in $(...), which drops any variable it sets.
-BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields"
+BINARY_BACKLOG_ENTRIES="outcomes dataset flow next _step _next-form _lead-queue status tidy reconcile _close-when-idle close _close-agent _shut-agent _close-pane _pane-closed _agent-fields _story-conductor"
 
 # BINARY_RELAY_ENTRIES: the entries binary_run starts in the background and waits for, sending each TERM,
 # HUP and INT swarm.sh gets on to the binary (binary_relay). status catches them itself: its
@@ -519,6 +519,7 @@ binary_frame_exec() {
   export SWARMDEV_FINDING_KIND_RE="${FINDING_KIND_RE-}" SWARMDEV_FINDING_KIND_MAX="${FINDING_KIND_MAX-}"
   export SWARMDEV_PROJECT_BRIEF="${PROJECT_BRIEF-}" SWARMDEV_STARTS_PER_REVIEW="${STARTS_PER_REVIEW-}" \
     SWARMDEV_CAP_ROUND="${CAP_ROUND-}"
+  export SWARMDEV_MERGE_CI_SECONDS="${MERGE_CI_SECONDS-}" SWARMDEV_MERGE_BASE_ROUNDS="${MERGE_BASE_ROUNDS-}"
   export SWARMDEV_CLOSE_IDLE_SECONDS="${CLOSE_IDLE_SECONDS-}" SWARMDEV_CLOSE_CMD_SECONDS="${CLOSE_CMD_SECONDS-}" \
     SWARMDEV_CLOSE_IDLE_POLL="${CLOSE_IDLE_POLL-}" SWARMDEV_CLOSING_DIR="${CLOSING_DIR-}" \
     SWARMDEV_STEP_UP_PARTWAY="${STEP_UP_PARTWAY-}" SWARMDEV_STEP_UP_BUSY="${STEP_UP_BUSY-}"

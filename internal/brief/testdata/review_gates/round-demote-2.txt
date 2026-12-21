@@ -1,0 +1,7 @@
+This is review round 2 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it.
+Tests (review_verify = ci): trust CI for the tests; run no local test suite and no mutation run.
+Round cap (from round 2): of the findings that are real and inside the story,
+send the builder only a regression this PR introduces or a line now false about the code; this
+replaces the rule that each of them is to fix. Decline the rest as deferred: rebut them in the PR with
+the other declined ones, and log each with `--declined deferred` and no `--because`, since holding
+it back is your call, not the builder's.

@@ -102,16 +102,9 @@ run() { (cd "${P}" && env -u SWARM_PROJECT HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERD
 starts() { grep -c '^agent start' "${ROOT}/herdr.log" 2>/dev/null || true; }
 last_event() { tail -1 "${P}/.swarm/events.tsv" | awk -F'\t' '{ print $2 " " $3 " " $5 }' | no_version; }
 restarts() { grep -c $'\trestart\t'"$1"$'\tw:lead\tok' "${P}/.swarm/events.tsv" || true; }
-# lifecycle <slug> — build_started and review_round for <slug>, as swarm.sh's libraries compute them.
-lifecycle() {
-  # shellcheck disable=SC1090,SC1091 # the libraries, from the repo under test
-  PROJECT_DIR="${P}" BOARD="${P}/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c '
-    agent_name() { printf "%s" "$1"; }
-    for f in agents board build lifecycle binary; do . "${SWARM_HOME}/bin/lib/${f}.sh"; done 2>/dev/null
-    # build_started runs the binary'"'"'s _build-started: binary_run'"'"'s frame, as swarm.sh sets it.
-    die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0; AGENT_NAME_MAX=32
-    echo "$(build_started "$1") $(review_round "$1")"' _ "$1"
-}
+# lifecycle <slug> — "<build_started> <review_round>" for <slug>: swarm.sh's read-only _build-started and
+# _review-round, run from the lead's pane as run() runs every command, so neither adds an event line.
+lifecycle() { echo "$(run _build-started "$1") $(run _review-round "$1")"; }
 
 # --- an epic's story with a recorded session: that session is reopened.
 before="$(lifecycle e1)"
@@ -258,7 +251,7 @@ KEPT=("kept ok (https://github.com/o/proj/pull/9)" "close:stalled ok")
 round_after() { # <slug> <event>... — <slug>'s review_round once events.tsv gains these "<command> <outcome>" lines
   local e
   for e in "${@:2}"; do printf '2026-10-02T09:00:00Z\t%s\t%s\tw:lead\t%s\n' "${e%% *}" "$1" "${e#* }"; done >> "${P}/.swarm/events.tsv"
-  lifecycle "$1" | cut -d' ' -f2
+  run _review-round "$1"
 }
 check "after a story ok line, two ok findings tells and a findings-3 escalate, review_round is 4" 4 "$(round_after rk1 "${FOUR[@]}")"
 check "it stays 4 across a story ok line that follows a kept line and its close" 4 "$(round_after rk1 "${KEPT[@]}" "story ok")"

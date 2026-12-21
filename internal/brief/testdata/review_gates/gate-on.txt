@@ -1,0 +1,37 @@
+Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
+fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
+you run no codex of your own and never read the diff. Read the body with
+`gh pr view https://github.com/o/r/pull/7 --json body --jq .body`. When that read fails, run it once more: a second failure
+is no missing loop, so stop with `stopped: could not read the PR body: <gh's last line>`, as above.
+It records the loop when it names a codex run that came back clean, a `codex skipped: <why>` line or
+a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body whose last round raised only findings it clears that way, each named with
+why, records a clean run. One whose last round raised a new P1 or P2 records none.
+When it has none of them, nudge the builder, which is no round: write /work/my project/.swarm/reviews/plain.nudge.md as the green step says,
+asking it to add its codex loop to the PR body with `gh pr edit https://github.com/o/r/pull/7 --body-file <file>` and to
+change no code, run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh tell plain nudge /work/my project/.swarm/reviews/plain.nudge.md`, and wait for it with
+`SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh wait --stall --past <HEAD before the tell> plain`, as above.
+When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline
+it with a reason, run codex again, and record the round that comes back clean. On `pushed <sha>`, the head
+moved: run the green step above on the new head, waiting with `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh review-agent --next plain https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above. Otherwise read the body again: with the loop there now, go
+on. Send this nudge once in this session: when the body still records no loop after it, on that head
+or one pushed since, stop with `stopped: the PR body records no codex loop`, as above.
+A `codex skipped: <why>` line passes this gate too, though no codex reviewed the diff: you still do
+not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
+merges sees it.
+Then read the PR's review-bot threads, the last step of that gate, whatever the codex setting:
+run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh _review-threads https://github.com/o/r/pull/7`. It reads the PR's unresolved inline review threads and
+keeps each one a bot opened (a GitHub bot account, a login ending `[bot]`, or one the `bot_logins`
+setting names); a thread a person opened never holds the pass. It prints
+`no open review-bot thread on https://github.com/o/r/pull/7` and exits 0 when none is open, as in a repo with no review bot.
+Otherwise it exits 1 and prints one line for each, `open review-bot thread: <path>:<line>: <its first
+line> (<the bot>, thread <id>)`. Each is a finding from ci: read the code it names to judge it, then fix
+or decline it as any finding below, logged with `--reviewer ci`. A bot comment the triage above raised
+already is that same finding. The round passes only once this command prints no open thread: run it
+again just before you write a pass. Resolve each thread yourself once you log it, as fixed (the code it
+names, read at the head the builder pushed, no longer has what it raised) or as declined: write your
+reply (the fix's commit, or why not) to a file with the Write tool, then run
+`SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh _review-threads --resolve https://github.com/o/r/pull/7 <id> <that file>`, which posts the file on the
+thread and resolves it. It resolves only an open review-bot thread of this PR. When either form exits 3
+(a read of GitHub that failed), run it once more: a second failure stops the review with
+`stopped: could not read the review threads: <what it printed>`, as above.

@@ -122,6 +122,7 @@ func stackedDepsWith(c *call, window reportwindow.Window, run nextArmsRunner) st
 		Builder:     w.builder,
 		PRList:      w.prList,
 		FetchBranch: w.fetchBranch,
+		HasRef:      w.hasRef,
 		RefIn:       w.refIn,
 		Base:        w.base,
 	}
@@ -247,16 +248,29 @@ func (w *stackedWire) prList(dir, p string) (string, error) {
 }
 
 // fetchBranch is fetch_branch in dir: each of its two reads gets the time the window has left when it
-// starts, and a cut one is named in the skip file.
+// starts, and a cut one is named in the skip file. A fetch that failed with a read cut or never
+// started is RefCut, not RefNo, so a lack of time does not read as a branch that is not there.
 func (w *stackedWire) fetchBranch(dir, branch string) int {
-	reads := base.Reads{Bound: w.left, Cut: w.cut}
+	cut := false
+	reads := base.Reads{Bound: w.left, Cut: func(read string) { cut = true; w.cut(read) }}
 	switch (base.Refs{Repo: w.repo, Dir: dir}).FetchBranch(branch, reads) {
 	case base.FetchOK:
 		return stacked.RefYes
 	case base.FetchNoBranch:
 		return stacked.RefOther
 	}
+	if cut {
+		return stacked.RefCut
+	}
 	return stacked.RefNo
+}
+
+// hasRef is `git rev-parse --verify --quiet <ref>` in dir: a local read the window does not bound, as
+// refIn's is.
+func (w *stackedWire) hasRef(dir, ref string) bool {
+	got, err := w.repo.Run(iface.GitCall{Dir: dir, Bound: base.RefReadWait,
+		Args: []string{"rev-parse", "--verify", "--quiet", ref + "^{commit}"}})
+	return err == nil && !got.TimedOut && got.Code == 0
 }
 
 // refIn is ref_in in dir, under RefReadWait: a local read the window does not bound, as status's git
