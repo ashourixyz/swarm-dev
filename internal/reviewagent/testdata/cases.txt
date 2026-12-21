@@ -1,0 +1,518 @@
+# cases.txt — the cases record.sh runs through bash's review_at_head, review_next and review_recheck,
+# and athead_test.go, next_test.go and recheck_test.go replay through the Go. A case is `=== <name>`
+# then `<key> <value>` lines; @a to @f stand for a's to f's 40-character SHA. record.sh's header lists
+# the keys.
+
+=== at-start-at-head
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head @b
+
+=== at-next-at-head
+run at s https://github.com/o/r/pull/7 next
+at @b
+gh-head @b
+
+=== at-start-base-merged-at-head
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head @b
+base-merged @b
+
+=== at-start-behind
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+ancestor 0
+
+=== at-next-behind
+run at s https://github.com/o/r/pull/7 next
+at @a
+gh-head @b
+ancestor 0
+
+=== at-recheck-behind
+run at s https://github.com/o/r/pull/7 recheck
+at @a
+gh-head @b
+ancestor 0
+
+=== at-start-base-merged
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+base-merged @b
+
+=== at-next-base-merged
+run at s https://github.com/o/r/pull/7 next
+at @a
+gh-head @b
+base-merged @b
+nonmerge @d
+
+=== at-start-dirty
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head @b
+dirty 1
+
+=== at-start-dirty-behind
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+dirty 1
+
+=== at-next-dirty-behind
+run at s https://github.com/o/r/pull/7 next
+at @a
+gh-head @b
+dirty 1
+
+=== at-start-ff
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+
+=== at-next-ff-fetch
+run at s https://github.com/o/r/pull/7 next
+at @a
+gh-head @b
+have 0
+
+=== at-start-fetch-slow
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+have 0
+fetch slow
+
+=== at-start-fetch-fail
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+have 0
+fetch fail
+
+=== at-start-nonmerge
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+nonmerge @d
+
+=== at-start-ff-fails
+run at s https://github.com/o/r/pull/7
+at @a
+gh-head @b
+ff fail
+
+=== at-start-other-repo
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head @b
+origin git@github.com:x/y.git
+record 1 https://github.com/o/r/pull/7 is in o/r, not in x/y, the repo of s's worktree; nothing was started: review-agent reviews a PR only in its story's worktree, so no review agent reviews this one. .swarm/unreviewed/s records it
+
+=== at-start-record-fails
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head @b
+record 3
+
+=== at-next-record-fails
+run at s https://github.com/o/r/pull/7 next
+at @b
+gh-head @b
+record 3
+
+=== at-start-no-worktree
+run at s https://github.com/o/r/pull/7
+no-worktree 1
+gh-head @b
+
+=== at-start-repo-fail
+run at s https://github.com/o/r/pull/7
+repo-fail no repo at /nowhere/x
+gh-head @b
+
+=== at-start-head-unread
+run at s https://github.com/o/r/pull/7
+at @b
+gh-head fail
+
+=== at-next-head-bad
+run at s https://github.com/o/r/pull/7 next
+at @b
+gh-head nope
+
+=== next-round2
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @b
+gh-head @b
+head-file @c
+findings 1
+
+=== next-round2-no-findings
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 3 1
+at @b
+gh-head @b
+
+=== next-bad-slug
+run next S https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+
+=== next-bad-pr
+run next s https://github.com/o/r/pull/x
+herdr-pane w:1
+pane w:1
+
+=== next-no-story
+run next s https://github.com/o/r/pull/7
+no-story 1
+herdr-pane w:1
+pane w:1
+
+=== next-review-story
+run next s https://github.com/o/r/pull/7
+review-story 1
+herdr-pane w:1
+pane w:1
+
+=== next-list-fail
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+list-fail 1
+
+=== next-no-pane
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+
+=== next-other-pane
+run next s https://github.com/o/r/pull/7
+herdr-pane w:2
+pane w:1
+
+=== next-no-pane-id
+run next s https://github.com/o/r/pull/7
+pane w:1
+
+=== next-round1
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 1 0
+at @b
+gh-head @b
+
+=== next-round1-started
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 1 1
+at @c
+gh-head @c
+head-file @c
+
+=== next-earlier-build
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 0
+at @b
+gh-head @b
+
+=== next-started
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 2
+at @b
+gh-head @b
+head-file @b
+
+=== next-followed
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 2
+at @b
+gh-head @b
+head-file @c
+findings 1
+
+=== next-follow-no-newline
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 2
+at @b
+gh-head @b
+head-file-raw @c
+
+=== next-back
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 2
+at @c
+gh-head @b @c
+head-file @c
+
+=== next-moved-unread
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 2
+at @b
+gh-head fail
+head-file @c
+
+=== next-base-fail
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @b
+gh-head @b
+base fail
+findings 1
+
+=== next-base-merged
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @a
+gh-head @b
+base-merged @b
+ancestor 0
+findings 1
+
+=== next-ff
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @a
+gh-head @b
+base-merged @b
+
+=== next-dirty
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @b
+gh-head @b
+dirty 1
+findings 1
+
+=== next-other-repo
+run next s https://github.com/o/r/pull/7
+herdr-pane w:1
+pane w:1
+rounds 2 1
+at @b
+gh-head @b
+record 1 https://github.com/o/r/pull/7 is in o/r, not in x/y; no round was started
+findings 1
+
+=== recheck-pass
+run recheck s https://github.com/o/r/pull/7 @c a.go:3 b.go:7
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+findings 1
+pass 1
+prinfo main 3
+round head: @c
+round
+round ## Findings
+round
+round - a.go:3 says x
+round
+round ## Handled by the review agent
+round
+round - declined y: out of scope
+round None.
+
+=== recheck-pass-none
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+round head: @c
+round ## Findings
+round - a.go:3 says x
+
+=== recheck-ff
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @a
+gh-head @b
+head-file @c
+pass 1
+round head: @c
+round ## Findings
+round - a.go:3 says x
+
+=== recheck-bad-slug
+run recheck s_1 https://github.com/o/r/pull/7 @c a.go:3
+
+=== recheck-bad-pr
+run recheck s https://github.com/o/pull/7 @c a.go:3
+
+=== recheck-bad-old
+run recheck s https://github.com/o/r/pull/7 abc123 a.go:3
+
+=== recheck-no-points
+run recheck s https://github.com/o/r/pull/7 @c
+
+=== recheck-bad-point
+run recheck s https://github.com/o/r/pull/7 @c a.go:3 b.go
+
+=== recheck-no-story
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+no-story 1
+
+=== recheck-review-story
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+review-story 1
+herdr-pane w:1
+pane w:1
+
+=== recheck-list-fail
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+list-fail 1
+
+=== recheck-no-pane
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+
+=== recheck-other-pane
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+pane w:1
+
+=== recheck-not-at-head
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @a
+gh-head @b
+ancestor 0
+head-file @c
+pass 1
+
+=== recheck-old-mismatch
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @d
+pass 1
+
+=== recheck-no-pass
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+
+=== recheck-named
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+named a.go:3 is not named in the findings
+
+=== recheck-hunks
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+hunks adds a line at a.go:9
+
+=== recheck-prinfo-fail
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+prinfo fail
+
+=== recheck-prinfo-bad
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+prinfo main 3 more
+
+=== recheck-red
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+findings 1
+pass 1
+ci 1
+ci-out red 1:test (failure)\nnot waited on: speed\n
+
+=== recheck-running
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+ci 2
+ci-out pending 1:test (in_progress)\n
+
+=== recheck-ci-other
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+ci 3
+
+=== recheck-secs
+run recheck s https://github.com/o/r/pull/7 @c a.go:3
+herdr-pane w:1
+pane w:1
+at @b
+gh-head @b
+head-file @c
+pass 1
+secs 5
+ci 142
