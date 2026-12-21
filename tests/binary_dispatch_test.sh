@@ -211,7 +211,7 @@ check "writer fields: a caller's SWARMDEV_BOARD_PATHS and SWARMDEV_FINDING_KIND_
 # Where board_paths is not defined, as in a run before merge.sh is sourced, the board's paths reach the
 # binary unset, never a caller's: a test arm _frame-nopaths runs wrapper-fixture writer-fields with it undefined.
 ARM='    _frame-nopaths) unset -f board_paths; binary_run wrapper-fixture writer-fields ;;' \
-  perl -0pi -e 's/^(    _review-brief\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+  perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the _frame-nopaths test arm" 1 "$(grep -c '^    _frame-nopaths) ' "${T}/bin/swarm.sh" || true)"
 sw "${T}" SWARMDEV_BOARD_PATHS=stale -- _frame-nopaths
 check "writer fields: with board_paths undefined, the binary gets the board's paths unset, not a caller's" \
@@ -364,7 +364,7 @@ check "the installed copy: per call, one _settings-load of its own settings, the
   "$(paste -sd '|' - < "${LOGS}/installed" 2>/dev/null || true)"
 rm -f "${T}/swarm"
 
-# The report constants and log paths. Three test arms go into the copy's dispatch, before _review-brief:
+# The report constants and log paths. Three test arms go into the copy's dispatch, before _board-rel:
 # _frame-values prints each as bash holds it, and _frame-twice runs binary_run wrapper-fixture twice, each
 # in its own $(...). _frame-ifs runs it once under a caller's IFS of a comma.
 cat > "${ROOT}/arms" <<'ARMS'
@@ -375,7 +375,7 @@ cat > "${ROOT}/arms" <<'ARMS'
     _frame-twice) _ft1="$(binary_run wrapper-fixture one)"; _ft2="$(binary_run wrapper-fixture two)"; printf '%s\n' "${_ft1}" "${_ft2}" ;;
     _frame-ifs) ( IFS=,; binary_run wrapper-fixture t-ifs ) ;;
 ARMS
-ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _review-brief\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+ARMS="$(cat "${ROOT}/arms")" perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the three test arms" 3 "$(grep -cE '^    _frame-(values|twice|ifs)\) ' "${T}/bin/swarm.sh" || true)"
 CP="${ROOT}/claude-projects"
 sw "${T}" "CLAUDE_PROJECTS_DIR=${CP}" -- _frame-values; bash_values="${out}"
@@ -410,7 +410,7 @@ cat > "${ROOT}/start-arms" <<'ARMS'
       "settle_reads = ${SETTLE_READS}" "prompt_timeout_set = ${PROMPT_TIMEOUT_SET}" "agent_shell = ${AGENT_SHELL}" ;;
     _frame-local) frame_local() { local SETTLE_READS=99; binary_run wrapper-fixture start-fields; }; frame_local ;;
 ARMS
-ARMS="$(cat "${ROOT}/start-arms")" perl -0pi -e 's/^(    _review-brief\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
+ARMS="$(cat "${ROOT}/start-arms")" perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARMS}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the two start test arms" 2 "$(grep -cE '^    _frame-(start|local)\) ' "${T}/bin/swarm.sh" || true)"
 # START_RE: the start fields' lines that bash holds as variables; claude_json is worked out at each run.
 START_RE='^(state_dir|pane_dir|lead_dir|resume_dir|versions_dir|retired_log|panes_per_tab|herdr_start_ms|env_ready_ms|prompt_timeout_ms|slow_prompt_timeout_ms|settle_reads|prompt_timeout_set|agent_shell) = '
@@ -461,7 +461,7 @@ rm -f "${BRIEF}"
 # The cap round check: finding_rule's round cap is the frame's CAP_ROUND, never a number of the binary's
 # own. A test arm _frame-cap sets CAP_ROUND to 3 and runs finding_rule, which prints round 3.
 ARM='    _frame-cap) CAP_ROUND=3; finding_rule ;;' \
-  perl -0pi -e 's/^(    _review-brief\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
+  perl -0pi -e 's/^(    _board-rel\) )/$ENV{ARM}\n$1/m' "${T}/bin/swarm.sh"
 check "the copy's dispatch has the _frame-cap test arm" 1 "$(grep -c '^    _frame-cap) ' "${T}/bin/swarm.sh" || true)"
 sw "${T}" SWARMDEV_CAP_ROUND=stale -- _frame-cap
 check "cap round: finding_rule prints the round cap bash holds, CAP_ROUND set to 3" \
