@@ -696,7 +696,6 @@ dispatch() {
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
-    _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;
     _board-rel) board_rel ;;                                      # test hook: the board's path from the project root
@@ -933,6 +932,7 @@ codex_review() {
   for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
   # codex = off: the PR's review agent triages the review bot in codex's place (review_brief), and no
   # call runs codex, the planning passes' included.
+  # shellcheck disable=SC2154 # assigned in another file
   if [[ "${CFG_codex}" == off ]]; then codex_end off; echo "codex skipped: off"; return 0; fi
   if [[ -n "${SWARM_STORY:-}" ]]; then
     story="${BOARD}/stories/${SWARM_STORY}.md"

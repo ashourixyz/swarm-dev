@@ -3,7 +3,7 @@
 # swarm.sh wait --lead within one poll, under merge = agent, while the story's conductor runs in a pane
 # of the project's own and has written no report (issue 2032). Each case is one `wait --lead 0`, a poll
 # that reads the queue once, after a priming poll that notes the board as it stood.
-# (a) A refusal the review agent sends its conductor as a stop note (bin/lib/build.sh's review_handoff):
+# (a) A refusal the review agent sends its conductor as a stop note (internal/brief's Handoff):
 #     the head not green twice, the head moved, the base merged in red or conflicting, and the PR not
 #     marked ready. The tell reached the running conductor (its .told marker), and the note gets its
 #     stopped: line on the first poll past the stop grace, none before (internal/prqueue/stops.go's
