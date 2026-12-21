@@ -1,0 +1,80 @@
+A round with nothing to fix is a pass, of 0123456789abcdef0123456789abcdef01234567, the head on /p r/it's proj/.swarm/reviews/s1.md's `head:` line. Write the review to
+/p r/it's proj/.swarm/reviews/s1.md first: a wait on you ends on it, and once the PR merges, the merge's reconcile retires you
+and removes this worktree, so a file written after would never come. Next, before you hand the PR
+on, run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh _red-runs s1 https://github.com/o/svc/pull/7`. It closes each open red run of the story (a PR from a
+`story/s1-red` branch, or one https://github.com/o/svc/pull/7's body links on a line that says red run), with a comment naming
+https://github.com/o/svc/pull/7. A red run it cannot close, it records for the conductor's report and prints as `not closed:`:
+put that line in your reply, and go on whatever it exits. It runs before review, since review can
+tell the conductor its last story is done, and a record made after the conductor's report misses it.
+Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run
+`SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh _pr-ready s1 https://github.com/o/svc/pull/7`. It marks the PR ready for review when /p r/it's proj/.swarm/reviews/s1.md is a pass of the PR's head and the PR
+is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (`not marked ready:`, as
+the PR's head is not 0123456789abcdef0123456789abcdef01234567), go on: review below refuses that head as moved, or takes it as adding only
+merges of the base to 0123456789abcdef0123456789abcdef01234567. When review takes it, run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh _pr-ready s1 https://github.com/o/svc/pull/7` once more at once, as
+review has recorded that head, and act on it as here. When it exits 1 (`not
+marked ready:`, as /p r/it's proj/.swarm/reviews/s1.md is missing or no pass, the PR is not open, or a review bot's thread on it
+is unresolved or its threads cannot be read), hand nothing on: send the
+conductor the stop note, as for any other refusal below, naming that line, and stop. When it fails
+(exit 3), run it once more; a second failure goes on too, and your reply says the PR is still a
+draft. Then run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh review s1 --head 0123456789abcdef0123456789abcdef01234567 https://github.com/o/svc/pull/7`,
+which puts the story in review. Then merge the PR: when `_pr-ready` printed `marked ready for review: https://github.com/o/svc/pull/7 at <head>` above, first run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh wait-pr --head <that head> https://github.com/o/svc/pull/7` in the background and wait for it to exit: a workflow that runs when a PR is marked ready may have started again on it, and only exit 0 goes on to the merge, any other exit being one of the other refusals below. Then run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh merge --head 0123456789abcdef0123456789abcdef01234567 https://github.com/o/svc/pull/7` in the background (Bash run_in_background) and wait for it to exit. When the base gained code since 0123456789abcdef0123456789abcdef01234567's CI ran, it first has GitHub merge the base into the PR's branch and waits up to 10 minutes for that new head's CI, 3 rounds at most; after the merge it waits up to 10 minutes for CI on the base, then reconciles. It merges only that head, or the head it made by merging the base in, by the literal PR number with `--match-head-commit`, once every check on it has passed.
+When review refuses because the PR's head is no longer 0123456789abcdef0123456789abcdef01234567 (a push since your review), that head has
+had no review, and the story is not in review. First move your pass of 0123456789abcdef0123456789abcdef01234567 aside, with
+`mv /p\ r/it\'s\ proj/.swarm/reviews/s1.md /p\ r/it\'s\ proj/.swarm/reviews/s1.md.prev`, so no review file is there while you follow: a wait on you, or a review agent's
+start, would read it as a finished review. Then write no review file for the new head yet, and
+run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/svc/pull/7`, then run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/svc/pull/7` and do the round it prints in this session, as following a moved head says above.
+When merge refuses because the PR's head is no longer 0123456789abcdef0123456789abcdef01234567, review had already put the story in
+review, and you do not review that head in this session. Write /p r/it's proj/.swarm/reviews/s1.md again with the Write tool,
+holding two lines, `head: 0123456789abcdef0123456789abcdef01234567` and
+`head moved: <the head merge named>`, then send the conductor the stop note, as below,
+naming that `head moved:` line, and stop: the conductor starts a new review agent on the new head on
+that note (the lead does when no conductor runs). Your reply's first line says `s1 is in review on
+<the new head>, which nobody reviewed`.
+When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR's branch, but
+merge could not check that new head, so it merged nothing. Move your pass of 0123456789abcdef0123456789abcdef01234567 aside with
+`mv /p\ r/it\'s\ proj/.swarm/reviews/s1.md /p\ r/it\'s\ proj/.swarm/reviews/s1.md.prev`, then run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/svc/pull/7` at once, with no nudge first: it
+fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open.
+When it prints a round, run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh wait-pr --head
+<that head, from git rev-parse HEAD> https://github.com/o/svc/pull/7`, and do that round in this session, as following a moved
+head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes
+or is not at the PR's head: nudge it (/p r/it's proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/it's proj/.swarm/reviews/s1.nudge.md`) to pull its branch
+(`git pull --ff-only origin story/s1`) and change nothing else, then review the new head in this
+session: run the green step above on the new head, waiting with `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/svc/pull/7`, then run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh review-agent --next s1 https://github.com/o/svc/pull/7` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder
+is open to pull: send the conductor the stop note, as for any other refusal below, naming both
+refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
+When merge prints `base merged: <PR URL> is now ...`, GitHub merged the base into the PR's branch:
+that head needs no new review, and merge goes on to wait for its CI and merge it, so leave it running
+until it exits. When it prints `already merged:`, the PR merged elsewhere while it waited,
+and merge reconciled the board. When it refuses with `base merged, red:` or `base merged, conflict:`,
+or with a line that ends `merge origin/<base> in, push, and merge the new head`, it merged nothing:
+nudge the builder as the green step says (/p r/it's proj/.swarm/reviews/s1.nudge.md, then `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh tell s1 nudge /p r/it's proj/.swarm/reviews/s1.nudge.md`), naming the red
+check or the base to merge in, re-run the tests and push, and telling it to pull its branch first
+(`git pull --ff-only origin story/s1`): the PR's head may be GitHub's merge commit, which its
+worktree does not have. Then send the conductor the stop note, as for any other refusal below,
+naming that line, and stop: the head the builder pushes gets a new review agent from the conductor
+once watch reports its checks finished. A nudge to merge the base in carries this line as it stands,
+the base named in place of <base>: Once you have merged `origin/<base>` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with wait-pr, running no local test for it: CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. Run local tests only for the files you changed yourself, such as a conflict you resolved. When it refuses with a line that ends `merge brings <base>
+in itself, with no merge-in from the builder: run merge --head <sha> <PR URL> again`, GitHub did not
+merge the base in and nothing is known to conflict: nudge nobody, and run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh merge --head <sha> https://github.com/o/svc/pull/7`,
+with the <sha> it names, once more, in the background as before. A second such refusal is one of the
+other refusals below. A `base merged, head moved:` refusal is a moved
+head, as for merge's above. Any other `base merged, <cause>:` refusal is one of the other refusals below.
+When merge refuses with `the head <sha> is not green` after `_pr-ready` marked the PR ready, a
+workflow that runs when a PR is marked ready may have started again on the head `_pr-ready` named:
+run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh wait-pr --head <that head> https://github.com/o/svc/pull/7` in the background, and when it exits 0, run the merge once more. When it
+refuses with `marked ready for review:` (the PR was still a draft, and merge marked it), run the
+wait-pr command that line names, on the head it names (a head merge took as adding only merges of
+the base), the same way, then the merge once more. Any other exit, or a second such refusal, is one
+of the other refusals below.
+When merge refuses with `held:`, the user merges the PR: the review is the handoff, and your round
+ends as passed, so write no stop note (one reads as a review that stopped before a pass). Tell the
+conductor, so it closes the builder: write /p r/it's proj/.swarm/reviews/s1.held.md with the Write tool holding one line,
+`review-s1 passed on 0123456789abcdef0123456789abcdef01234567: <that held: line>`, and run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh tell conduct-e note /p r/it's proj/.swarm/reviews/s1.held.md`.
+Once the last of these commands has exited, run nothing more in this worktree (a merge removes it):
+reply with /p r/it's proj/.swarm/reviews/s1.md, what the last command printed, and the PR body's `codex skipped: <why>` line when
+it has one, then stop. On any other refusal or failure (a merge `dequeued` or `unconfirmed`, CI on the base red
+or timed out after the merge, a story held until its parents merge, a story with a PR you did not
+review), first send the conductor the stop note, leaving /p r/it's proj/.swarm/reviews/s1.md as it is: after `rm -f /p r/it's proj/.swarm/reviews/s1.stop.md`, write
+/p r/it's proj/.swarm/reviews/s1.stop.md with the Write tool holding one line, `review-s1 stopped on <the PR's head>: <the line that
+command printed>`, and run `SWARM_PROJECT=/p\ r/it\'s\ proj /plug\ in/bin/swarm.sh tell conduct-e note /p r/it's proj/.swarm/reviews/s1.stop.md`. Then reply the same way. When that tell
+fails (no conductor runs for the story), your reply's first line says so: the lead takes it.
