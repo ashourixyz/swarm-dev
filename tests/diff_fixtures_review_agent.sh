@@ -157,14 +157,18 @@ fx_review_start_retry() {
   FX_CALLS=("herdr agent start review-s" "herdr agent prompt")
 }
 
-# A start whose brief's two sends herdr gives no reply to that can be read, while Claude Code lists the
-# agent's session busy: the start is unclear, but the agent runs, so the head is recorded and the last
-# findings file stays aside as s.md.prev.
+# A start whose brief's one send herdr gives no reply to that can be read, while herdr reads the agent
+# starting, a status the send cannot be settled against, and Claude Code lists its session busy: the
+# start is unclear, but the agent runs, so the head is recorded and the last findings file stays aside
+# as s.md.prev. The brief goes once, so its text is in the herdr log and the calls once.
 # shellcheck disable=SC2016 # the wrapper expands its own arguments
 fx_review_start_unclear() {
   review_start_project
   { printf '#!/bin/sh\n'
-    printf 'case "$1 $2" in "agent prompt") %q "$@" > /dev/null; echo "herdr: connection reset" >&2; exit 1 ;; esac\n' "${ROOT}/herdr-stub"
+    printf 'case "$1 $2" in\n'
+    printf '  "agent prompt") %q "$@" > /dev/null; echo "herdr: connection reset" >&2; exit 1 ;;\n' "${ROOT}/herdr-stub"
+    printf '  "agent get") %q "$@" > /dev/null; echo %q; exit 0 ;;\n' "${ROOT}/herdr-stub" '{"result":{"agent":{"agent_status":"starting"}}}'
+    printf 'esac\n'
     printf 'exec %q "$@"\n' "${ROOT}/herdr-stub"
   } > "${ROOT}/herdr-unread"
   # Every session agents.tsv records reads busy.
