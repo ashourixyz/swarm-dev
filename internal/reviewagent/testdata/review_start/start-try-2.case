@@ -1,0 +1,6 @@
+# SWARM_START_TRY at 2: the first try is 2, and is not seen by the start
+try	2
+files	stop
+tab_pane	%9
+start1	1|swarm: herdr: pane_not_found\n|
+start2	1|swarm: herdr: pane_not_found\n|

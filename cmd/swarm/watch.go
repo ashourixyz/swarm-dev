@@ -60,7 +60,6 @@ const (
 const (
 	watchBranch  = "story/"
 	watchFixMain = "fix-main-"
-	watchReview  = "review-"
 )
 
 // The settings a watch reads, and the value that turns the conductor's hold off.
@@ -484,18 +483,15 @@ func watchMinutes(s string) (int, bool) {
 }
 
 // onHead is review_on_head's reads for slug: its findings and .head files, its carried heads from
-// events.tsv, and whether review-<slug> is open in a pane of this project, read from herdr's list
-// only when asked.
+// events.tsv, and whether review-<slug> is open in a pane of this project (reviewPassOpen, as
+// _review-on-head reads it), read from herdr's list only when asked.
 func (w *watchWire) onHead(slug string) watch.OnHead {
 	c := w.c
 	findings, head := w.reviews(slug)
 	text, _ := c.store.ReadFile(c.frame.eventsLog)
 	merged, accepted := stalls.Carried(string(text))
 	return watch.OnHead{Findings: findings, Head: head, Merged: merged[slug], Accepted: accepted[slug],
-		Open: func() bool {
-			name, ok := redScanAgentName(c, watchReview+slug)
-			return ok && redScanAgents(c, herdr.Runner{Ctx: c.ctx, Group: true}).pane(name) != ""
-		}}
+		Open: func() bool { return reviewPassOpen(c, slug) }}
 }
 
 // workLeft is agent_work_left <epic>: internal/next's rule over the board as it is now. A board that

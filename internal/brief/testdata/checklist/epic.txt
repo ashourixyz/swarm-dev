@@ -1,0 +1,14 @@
+Hold the PR to these as well:
+- An exception to the scope rule above: a comment, doc or error-text line the changed code no longer matches is a finding at its file:line, even when that file is outside the touches.
+- Another exception to the scope rule: a PR that changes what a user runs, sees or must do and does not update README.md, AGENTS.md, docs/ or command text to match is a finding.
+- Report it at the stale doc's file:line, or at the change when no doc covers it. Example: swarm-dev's env: line, which kept the old env allowlist in AGENTS.md and README.md after the code changed.
+- For each wait, external call (gh, herdr, curl) and status the diff adds, name its timeout, its failure, what clears it and what a second concurrent run does; a missing answer is a finding.
+- A change that contradicts a decision marked `(user, <date>)` in the epic or story is a finding, even when it is stricter.
+
+The user's decisions, from the story and its epic:
+- docs/stories/s.md:8: Keep the cap (user, 2026-12-03).
+- docs/stories/s.md:13: odd ` tick (user, 2026-12-06)
+- docs/stories/s.md:19: - after it (user, 2026-12-08)
+- docs/epics/e.md:7: Scope (user, 2026-12-01): only the reader.
+- docs/epics/e.md:10: - the epic holds (user, 2026-12-02)
+Read each decision in full at that line (it may continue on the following lines or list items) before you judge the PR against it.

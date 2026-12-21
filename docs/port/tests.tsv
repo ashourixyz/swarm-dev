@@ -165,7 +165,7 @@ tests/record_lock_test.sh	lib	rewrite-from-outside		port-agent-starts
 tests/removed_test.sh	text	rewrite-from-outside	the removed-name grep also reads every Go file under cmd/ and internal/	first-port
 tests/report_deadline_test.sh	lib	rewrite-from-outside		port-status
 tests/report_snapshot_test.sh	lib	rewrite-from-outside		port-board-readers
-tests/restart_test.sh	lib	rewrite-from-outside		port-board-writers
+tests/restart_test.sh		rewrite-from-outside		port-review-agent
 tests/resume_report_test.sh	python3-stub	rewrite-from-outside		port-agent-starts
 tests/retire_fixes_ancestry_test.sh		rewrite-from-outside		port-reconcile
 tests/retro_done_test.sh	lib,text	becomes-a-Go-test	TestRetroDone in internal/release/retro_test.go runs retro_done's cases on the same git fixture, each want recorded from the bash, in place of the board_rel the test pulls out of bin/swarm.sh	port-release-gates
@@ -173,7 +173,7 @@ tests/retro_findings_test.sh		rewrite-from-outside		port-reports
 tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared
 tests/review_agent_test.sh	lib	rewrite-from-outside		port-board-readers
-tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside		port-tell
+tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside	still reached inside, through its lib harness: story_conductor, mark_review, review_state, conduct_brief, review_rule and finding_rule	port-review-agent
 tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
 tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews

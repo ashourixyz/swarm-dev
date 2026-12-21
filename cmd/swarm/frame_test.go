@@ -622,6 +622,57 @@ func TestFixturePrintsTheCloseFields(t *testing.T) {
 	}
 }
 
+// frameMergeHandoff is handoff with the merge fields, as binary_run hands them over, and name taken out
+// when it is not empty.
+func frameMergeHandoff(name string) []string {
+	env := append(handoff("", ""), frameEnvMergeCISeconds+"=1800", frameEnvMergeBaseRounds+"=3")
+	return slices.DeleteFunc(env, func(kv string) bool { return name != "" && strings.HasPrefix(kv, name+"=") })
+}
+
+// frameMergeWholeReads are the merge fields' accessors, each with the name it reads and frameMergeHandoff's value.
+var frameMergeWholeReads = []struct {
+	name string
+	read func(frame) (int, error)
+	want int
+}{
+	{frameEnvMergeCISeconds, frame.mergeCISeconds, 1800},
+	{frameEnvMergeBaseRounds, frame.mergeBaseRounds, 3},
+}
+
+// If a merge field's accessor reads another field or drops its value, or stops failing on its field unset or
+// on a value that is no whole number, the review brief quotes a wrong or empty wait: this goes red.
+func TestFrameMergeFields(t *testing.T) {
+	unset := func(name string) string {
+		return name + " is unset: bin/lib/binary.sh's binary_run sets it on every run, so run this entry through bin/swarm.sh"
+	}
+	for _, r := range frameMergeWholeReads {
+		if got, err := r.read(readFrame(frameMergeHandoff(""))); err != nil || got != r.want {
+			t.Errorf("the accessor for %s = %d, %v; want %d, no error", r.name, got, err, r.want)
+		}
+		if got, err := r.read(readFrame(frameMergeHandoff(r.name))); err == nil || err.Error() != unset(r.name) || got != 0 {
+			t.Errorf("the accessor for %s with it unset = %d, %v; want 0 and %q", r.name, got, err, unset(r.name))
+		}
+		want := r.name + ` is "2x", not a whole number: bin/lib/binary.sh's binary_run hands it over as bash holds it`
+		if got, err := r.read(readFrame(append(frameMergeHandoff(r.name), r.name+"=2x"))); err == nil || err.Error() != want || got != 0 {
+			t.Errorf("the accessor for %s set to 2x = %d, %v; want 0 and %q", r.name, got, err, want)
+		}
+	}
+}
+
+// If wrapper-fixture's merge-fields form drops a field or prints a failed one as a value, the dispatch check
+// reads the wrong lines: this goes red.
+func TestFixturePrintsTheMergeFields(t *testing.T) {
+	r := runFixture(t, frameMergeHandoff(""), "", "wrapper-fixture", fixtureMergeForm)
+	want := "merge_ci_seconds = 1800\nmerge_base_rounds = 3\n"
+	if r.code != 0 || r.stdout != want || r.stderr != "" {
+		t.Errorf("wrapper-fixture %s: code %d, stdout %q, stderr %q; want 0, %q, nothing", fixtureMergeForm, r.code, r.stdout, r.stderr, want)
+	}
+	r = runFixture(t, frameMergeHandoff(frameEnvMergeBaseRounds), "", "wrapper-fixture", fixtureMergeForm)
+	if !slices.Contains(strings.Split(r.stdout, "\n"), "merge_base_rounds unset") {
+		t.Errorf("wrapper-fixture %s: stdout %q; want a line merge_base_rounds unset", fixtureMergeForm, r.stdout)
+	}
+}
+
 // frameOutcomeCall is a call whose frame's die file is dieFile, over the real store.
 func frameOutcomeCall(dieFile string) (*call, *bytes.Buffer, *bytes.Buffer) {
 	out, errs := &bytes.Buffer{}, &bytes.Buffer{}
