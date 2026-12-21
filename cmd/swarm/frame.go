@@ -91,6 +91,14 @@ const (
 	frameEnvCapRound        = "SWARMDEV_CAP_ROUND"         // build.sh's CAP_ROUND
 )
 
+// The two merge numbers the review brief quotes (review_handoff), as bash holds the bare constants: never
+// SWARM_MERGE_CI_SECONDS, which is merge's own wait. binary_run sets each on every run, empty values
+// included; read each through its accessor, which fails when the name is unset or the value is no whole number.
+const (
+	frameEnvMergeCISeconds  = "SWARMDEV_MERGE_CI_SECONDS"  // bin/lib/merge.sh's MERGE_CI_SECONDS
+	frameEnvMergeBaseRounds = "SWARMDEV_MERGE_BASE_ROUNDS" // merge.sh's MERGE_BASE_ROUNDS
+)
+
 // What close and step-up read, as bash holds it and keeps it (close_when_idle, its waiter and step-up's exit
 // statuses): binary_run sets each on every run, empty values included; read each through its accessor, which
 // fails when the name is unset, for CLOSE_IDLE_POLL when the value is no number of seconds, and for the other
@@ -189,6 +197,12 @@ func (f frame) startsPerReview() (int, error) { return f.frameWholeField(frameEn
 
 // capRound is the review round from which the round cap holds findings back.
 func (f frame) capRound() (int, error) { return f.frameWholeField(frameEnvCapRound) }
+
+// mergeCISeconds is how long merge waits for CI on a head it merged the base into, and on the base after.
+func (f frame) mergeCISeconds() (int, error) { return f.frameWholeField(frameEnvMergeCISeconds) }
+
+// mergeBaseRounds is how many rounds of merging a moved base in merge takes before it refuses.
+func (f frame) mergeBaseRounds() (int, error) { return f.frameWholeField(frameEnvMergeBaseRounds) }
 
 // closeIdleSeconds is how long close_when_idle's waiter waits for a retired review agent's turn to end.
 func (f frame) closeIdleSeconds() (int, error) { return f.frameWholeField(frameEnvCloseIdleSeconds) }
@@ -398,10 +412,14 @@ const fixtureStoryForm = "story-fields"
 // fixtureCloseForm is wrapper-fixture's first argument that prints the close fields alone (fixtureCloseFields).
 const fixtureCloseForm = "close-fields"
 
+// fixtureMergeForm is wrapper-fixture's first argument that prints the merge fields alone (fixtureMergeFields).
+const fixtureMergeForm = "merge-fields"
+
 // wrapperFixture is the wrapper's test entry. With a first argument in fixtureBashForms it runs that
 // form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
 // with fixtureWriterForm the writers' fields alone (fixtureWriterFields), and with fixtureStoryForm the
-// story fields alone (fixtureStoryFields), and with fixtureCloseForm the close fields alone (fixtureCloseFields).
+// story fields alone (fixtureStoryFields), and with fixtureCloseForm the close fields alone (fixtureCloseFields),
+// and with fixtureMergeForm the merge fields alone (fixtureMergeFields).
 // Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
@@ -426,6 +444,9 @@ func wrapperFixture(c *call) int {
 	}
 	if len(c.args) > 0 && c.args[0] == fixtureCloseForm {
 		return fixtureCloseFields(c)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureMergeForm {
+		return fixtureMergeFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -507,6 +528,16 @@ func fixtureCloseFields(c *call) int {
 		{"close_idle_seconds", fixtureWhole(f.closeIdleSeconds)}, {"close_cmd_seconds", fixtureWhole(f.closeCmdSeconds)},
 		{"close_idle_poll", fixtureSeconds(f.closeIdlePoll)}, {"closing_dir", f.closingDir},
 		{"step_up_partway", fixtureWhole(f.stepUpPartway)}, {"step_up_busy", fixtureWhole(f.stepUpBusy)},
+	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureMergeFields prints the merge fields through their accessors, one `<name> = <value>` line each,
+// or `<name> unset` where the accessor fails: merge's CI wait, then its base rounds.
+func fixtureMergeFields(c *call) int {
+	f := c.frame
+	fields := []fixtureField{
+		{"merge_ci_seconds", fixtureWhole(f.mergeCISeconds)}, {"merge_base_rounds", fixtureWhole(f.mergeBaseRounds)},
 	}
 	return fixturePrintFields(c, fields)
 }
