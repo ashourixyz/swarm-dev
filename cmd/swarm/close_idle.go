@@ -1,10 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
@@ -52,8 +50,8 @@ func runCloseWhenIdle(c *call, args []string, closers idleclose.Closers) int {
 }
 
 // closeIdleDeps fills Wait's Deps from the frame and the adapters: herdr and claude from PATH, each
-// call bounded by closeIdleWait, the session's state through internal/sessions, `_conduct-epic`
-// through the bridge, and the report's path and collect read through boardstate and next in process.
+// call bounded by closeIdleWait, the session's state through internal/sessions, conduct_epic
+// (conductorEpic), and the report's path and collect read through boardstate and next in process.
 func closeIdleDeps(c *call, closers idleclose.Closers) (idleclose.Deps, error) {
 	d, err := closeIdleFrame(c)
 	if err != nil {
@@ -133,10 +131,5 @@ func closeIdleBetween(c *call, runner herdr.Runner, s sessions.Sessions, state, 
 	return tellCheckBetween(c, runner, s, list, pane, name, status, false)
 }
 
-// closeIdleConductEpic is conduct_epic <name> through the `_conduct-epic` arm: what it printed, less
-// its trailing newlines, as $( ) takes it; a failed arm gives what it printed before it failed.
-func closeIdleConductEpic(c *call, name string) string {
-	var out bytes.Buffer
-	_ = c.swarm(&out, "_conduct-epic", name)
-	return strings.TrimRight(out.String(), "\n")
-}
+// closeIdleConductEpic is conduct_epic <name> (conductorEpic).
+func closeIdleConductEpic(c *call, name string) string { return conductorEpic(c, name) }

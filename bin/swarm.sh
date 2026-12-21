@@ -664,7 +664,6 @@ dispatch() {
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
-    _conduct-epic) conduct_epic "${1:?name}" || exit $? ;;
     _review-round) review_round "${1:?slug}" || exit $? ;;
     _top-rung) top_rung "${1:?slug}" || exit $? ;;
     _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
@@ -697,7 +696,6 @@ dispatch() {
             esac ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
-    _conductor) conductor_name "${1:?epic or backlog}"; echo ;;   # test hook: a conductor's agent name
     _review-brief) review_brief "${1:?slug}" "${2:?PR URL}" "${3:?base}" "${4:?findings file}" "${5:?head}" "${6:-1}" ;;   # test hook: a story's review agent brief
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
     _epic-planned) if epic_planned "${1:?epic}"; then echo yes; else echo no; fi ;;

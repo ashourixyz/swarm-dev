@@ -761,8 +761,8 @@ cmd/swarm/fix_notes*.go tests/diff_fixtures_fix_notes.sh	tests/merge_test.sh tes
 # through both, board_pr_test.sh drives board-pr open through the why line, and events_test.sh checks its
 # bin/readonly/ file. The Go row's tests are its floor, since a path takes this row and not that one.
 internal/fixmain/** cmd/swarm/fix_main_slug*.go	tests/epic_overlap_test.sh tests/board_pr_test.sh tests/events_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# path_hash's _path-hash entry (internal/pathhash): binary_dispatch_test.sh counts its runs for the backlog
-# conductor's name and checks its raw output, workspace_labels_test.sh, incidents_test.sh and
+# path_hash's _path-hash entry (internal/pathhash): binary_dispatch_test.sh checks that the backlog
+# conductor's name runs none and checks its raw output, workspace_labels_test.sh, incidents_test.sh and
 # review_handoff_gaps_test.sh reach it through conductor_name and internal/workspaces' labels, nopy_test.sh
 # runs fx_path_hash_body with python3, awk, sed, perl and cksum stubbed, events_test.sh checks its
 # bin/readonly/ file, and wait_lead_drive_test.sh runs the drive, whose backlog conductor name it hashes.
@@ -904,6 +904,10 @@ cmd/swarm/story_note*.go internal/conductornote/story*.go tests/diff_fixtures_st
 # internal/conductornote and the _conductor-note entry, which bash's conductor_note runs: CI's go-checks job runs the
 # Go tests, the merge and handover note tests drive it, and nopy_test.sh runs fx_conductor_note_body.
 internal/conductornote/** cmd/swarm/conductor_note*.go	tests/merge_note_test.sh tests/merge_board_note_test.sh tests/handover_note_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/conductor and the _conductor and _conduct-epic entries, which bash's conductor_name and conduct_epic run:
+# CI's go-checks job runs the Go tests, binary_dispatch_test.sh counts the backlog name's runs, the close, tell, stall,
+# watch and drive tests reach both, events_test.sh checks the read-only list, and nopy_test.sh runs fx_conductor_body.
+internal/conductor/** cmd/swarm/conductor.go cmd/swarm/conductor_test.go tests/diff_fixtures_conductor.sh	tests/binary_dispatch_test.sh tests/close_test.sh tests/conductor_close_test.sh tests/tell_arms_test.sh tests/review_handoff_gaps_test.sh tests/incidents_test.sh tests/stalls_test.sh tests/watch_test.sh tests/wait_lead_drive_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/paneagent, which agent a pane is (review_pane's rule and a note's sender), which the binary's red scan and
 # tell run: CI's go-checks job runs its Go tests, and the escalation, review agent and tell tests drive it.
 internal/paneagent/**	tests/tell_note_test.sh tests/review_agent_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

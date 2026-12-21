@@ -170,8 +170,5 @@ func (w noteWakeWire) between(name string) bool {
 	return err == nil && yes
 }
 
-// conductEpic is the `_conduct-epic` arm: the epic the conductor is for, backlog for the backlog's.
-func (w noteWakeWire) conductEpic(name string) string {
-	out, _ := w.read(w.c, "_conduct-epic", name)
-	return out
-}
+// conductEpic is conduct_epic (conductorEpic): the epic the conductor is for, backlog for the backlog's.
+func (w noteWakeWire) conductEpic(name string) string { return conductorEpic(w.c, name) }
