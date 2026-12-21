@@ -665,7 +665,6 @@ dispatch() {
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
     _conduct-epic) conduct_epic "${1:?name}" || exit $? ;;
-    _review-round) review_round "${1:?slug}" || exit $? ;;
     _top-rung) top_rung "${1:?slug}" || exit $? ;;
     _top-rung-since) top_rung_since "${1:?slug}" || exit $? ;;
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;

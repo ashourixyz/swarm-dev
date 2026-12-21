@@ -73,6 +73,7 @@ restart_took
 retro_default_tag
 retro_lists
 retro_sections
+review_round_kept
 screen_tell_typed
 session_state_waiting
 session_took_log

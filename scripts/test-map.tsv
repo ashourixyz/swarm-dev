@@ -730,6 +730,10 @@ internal/review/ready*.go cmd/swarm/pr_ready*.go	tests/review_handoff_gaps_test.
 # _review-threads, _bot-review and _review-gate entries): codex_off_test.sh checks the review brief's last gate
 # names _bot-review and _review-threads, and review_handoff_gaps_test.sh the pass step. The Go row's tests are its floor.
 internal/review/threads*.go internal/review/botreview*.go internal/review/gates*.go cmd/swarm/review_threads*.go	tests/codex_off_test.sh tests/review_handoff_gaps_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The review round (internal/review's rounds.go and its recorded testdata/rounds.json, the _review-round, _review-rounds
+# and _decline-only-round entries): the review agent's, restart's, review's and tell's tests read the round,
+# events_test.sh holds _review-round read-only, and nopy_test.sh and diff_run_test.sh run the fixtures. The Go row's tests are its floor.
+internal/review/rounds*.go internal/review/testdata/rounds.json cmd/swarm/review_rounds*.go tests/diff_fixtures_review_rounds.sh	tests/review_agent_test.sh tests/restart_test.sh tests/review_test.sh tests/events_test.sh tests/review_handoff_gaps_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # login_expired's _login-expired entry: epic_wait_test.sh drives wait through it, next_agents_test.sh wait and
 # next on a conductor, review_agent_test.sh an unclear review-agent start, and nopy_test.sh runs
 # fx_login_expired_body with python3 stubbed. The Go row's tests are its floor, since a path takes this row and not that one.
