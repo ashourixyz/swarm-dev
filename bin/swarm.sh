@@ -660,7 +660,6 @@ dispatch() {
     # The Go's bridge to rules other epics own, so the Go keeps no second copy: each exits as its function
     # returns, called as its bash callers call it (in a condition, so set -e does not cut it short); not logged.
     _ladder-step) ladder_step "${1:?slug}" "${2:?trigger}" "${3:-}" || exit $? ;;
-    _review-on-head) review_on_head "${1:?slug}" "${2:?sha}" || exit $? ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e; top_rung_hold under set +e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
@@ -678,7 +677,6 @@ dispatch() {
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
     _review-state) review_state "${1:?file}" "${2?kept}" "${@:3}"; echo "${REVIEW_HELD}" ;;
-    _review-pass) review_pass "${1:?slug}" "${2:?head}" || exit $? ;;
     # reconcile's, review's and fix-main's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
