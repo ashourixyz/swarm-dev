@@ -1,0 +1,381 @@
+== head equal
+rc 0
+named https://github.com/o/r/pull/7
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+== epic reads no list
+rc 0
+named https://github.com/o/r/pull/7
+call gh pr view 7 --repo o/r --json headRefOid
+== epic prs uncovered
+rc 1
+stderr swarm: review: s also has https://github.com/o/r/pull/8, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+== list read once per repo
+rc 0
+named https://github.com/o/r/pull/7 https://github.com/p/q/pull/3 https://github.com/o/r/pull/8
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr list --repo p/q --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 3 --repo p/q --json headRefOid
+call gh pr view 8 --repo o/r --json headRefOid
+== prs brackets commas quotes
+rc 0
+named https://github.com/o/r/pull/7 https://github.com/o/r/pull/8
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 8 --repo o/r --json headRefOid
+== prs leading zeroes
+rc 1
+stderr swarm: review: s also has https://github.com/o/r/pull/007, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+== prs mixed case owner
+rc 1
+stderr swarm: review: s also has https://github.com/O/r/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh repo view O/r --json nameWithOwner --jq .nameWithOwner
+call gh repo view o/r --json nameWithOwner --jq .nameWithOwner
+== prs mixed case owner resolved
+rc 0
+named https://github.com/o/r/pull/7
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh repo view O/r --json nameWithOwner --jq .nameWithOwner
+call gh pr view 7 --repo o/r --json headRefOid
+== prs mixed case repo
+rc 1
+stderr swarm: review: s also has https://github.com/o/R/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+== second open pr uncovered
+rc 1
+stderr swarm: review: s also has https://github.com/o/r/pull/9, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+== uncovered named under current owner
+rc 1
+stderr swarm: review: s also has https://github.com/new/x/pull/9, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+== uncovered former owner first not resolved
+rc 1
+stderr swarm: review: s also has https://github.com/old/x/pull/9 https://github.com/new/x/pull/9, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+== former owner twin folded
+rc 0
+named https://github.com/new/x/pull/7
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh pr view 7 --repo new/x --json headRefOid
+== former owner twin not resolved
+rc 1
+stderr swarm: review: s also has https://github.com/old/x/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+== former owner view fails
+rc 1
+stderr swarm: review: s also has https://github.com/old/x/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+== former owner view slow
+rc 1
+stderr swarm: review: s also has https://github.com/old/x/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+== former owner view not a repo
+rc 1
+stderr swarm: review: s also has https://github.com/old/x/pull/7, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+== named under both owners
+rc 0
+named https://github.com/new/x/pull/7
+call gh pr list --repo old/x --head story/s --state open --json url
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh pr view 7 --repo old/x --json headRefOid
+call gh pr view 7 --repo new/x --json headRefOid
+== named under former owner only
+rc 0
+named https://github.com/old/x/pull/7
+call gh pr list --repo old/x --head story/s --state open --json url
+call gh repo view new/x --json nameWithOwner --jq .nameWithOwner
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh pr view 7 --repo old/x --json headRefOid
+== named under current then former
+rc 0
+named https://github.com/new/x/pull/7
+call gh pr list --repo new/x --head story/s --state open --json url
+call gh pr list --repo old/x --head story/s --state open --json url
+call gh repo view old/x --json nameWithOwner --jq .nameWithOwner
+call gh pr view 7 --repo new/x --json headRefOid
+call gh pr view 7 --repo old/x --json headRefOid
+== two numbers ask no view
+rc 1
+stderr swarm: review: s also has https://github.com/new/x/pull/8, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo new/x --head story/s --state open --json url
+== same pr twice uncovered
+rc 1
+stderr swarm: review: s also has https://github.com/o/r/pull/9, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+== word not a url uncovered
+rc 1
+stderr swarm: review: s also has #9 #9, which this review did not cover; s is unchanged: once each has passed its own review, run swarm.sh review s with every PR URL
+call gh pr list --repo o/r --head story/s --state open --json url
+== list fails
+rc 1
+stderr HTTP 502: Bad Gateway
+stderr swarm: review: gh could not list the open PRs of story/s in o/r within 60s, so whether s has one this review did not cover is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+== list slow
+rc 1
+stderr swarm: review: gh could not list the open PRs of story/s in o/r within 60s, so whether s has one this review did not cover is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+== list null
+rc 1
+stderr swarm: review: gh could not list the open PRs of story/s in o/r within 60s, so whether s has one this review did not cover is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+== list no url
+rc 1
+stderr swarm: review: gh could not list the open PRs of story/s in o/r within 60s, so whether s has one this review did not cover is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+== list not json
+rc 1
+stderr swarm: review: gh could not list the open PRs of story/s in o/r within 60s, so whether s has one this review did not cover is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+== head fails
+rc 1
+stderr HTTP 502: Bad Gateway
+stderr swarm: review: gh could not read the head of https://github.com/o/r/pull/7 within 60s, so whether it is still aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+== head slow
+rc 1
+stderr swarm: review: gh could not read the head of https://github.com/o/r/pull/7 within 60s, so whether it is still aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+== head short
+rc 1
+stderr swarm: review: gh could not read the head of https://github.com/o/r/pull/7 within 60s, so whether it is still aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+== head missing
+rc 1
+stderr swarm: review: gh could not read the head of https://github.com/o/r/pull/7 within 60s, so whether it is still aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+== merges only green
+rc 0
+named https://github.com/o/r/pull/7
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main ccccccc ddddddd
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only none
+rc 0
+named https://github.com/o/r/pull/7
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main none
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== carried green
+rc 0
+named https://github.com/o/r/pull/7
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main carried
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only red
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is red: check test failed on bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only not finished
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is not finished: test has not finished; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only unread
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is unread: no answer within 60s; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only unread control
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is unread: ghsaid no; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== merges only ci slow
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is unread: no answer within 60s; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== carried red
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb only merges main in, its own diff the same as on aaaaaaa, but CI on it is red: lint failed; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== carried not finished
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb only merges main in, its own diff the same as on aaaaaaa, but CI on it is not finished: no answer within 60s; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== not merges only
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee is not a merge
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== not merges only control
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: firstpart
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== merges read dies
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: base-merges: git fetch failed
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== merges read dies twice prefixed
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: swarm: inner
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== merges read dies multi line
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: second
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== merges read dies empty
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb is not aaaaaaa plus clean merges of main: the read of its merges said nothing
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+== info fails
+rc 1
+stderr HTTP 502: Bad Gateway
+stderr swarm: review: gh could not read the base branch and changed file count of https://github.com/o/r/pull/7 within 60s, so whether its head bbbbbbb adds only merges of the base to aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+== info slow
+rc 1
+stderr swarm: review: gh could not read the base branch and changed file count of https://github.com/o/r/pull/7 within 60s, so whether its head bbbbbbb adds only merges of the base to aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+== info count a string
+rc 1
+stderr swarm: review: gh could not read the base branch and changed file count of https://github.com/o/r/pull/7 within 60s, so whether its head bbbbbbb adds only merges of the base to aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+== info count negative
+rc 1
+stderr swarm: review: gh could not read the base branch and changed file count of https://github.com/o/r/pull/7 within 60s, so whether its head bbbbbbb adds only merges of the base to aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+== info base with a space
+rc 1
+stderr swarm: review: gh could not read the base branch and changed file count of https://github.com/o/r/pull/7 within 60s, so whether its head bbbbbbb adds only merges of the base to aaaaaaa is unknown; s is unchanged: run swarm.sh review again
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+== info base slashed
+rc 0
+named https://github.com/o/r/pull/7
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb release/v1.2 ccccccc ddddddd
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb release/v1.2
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb release/v1.2 7 0
+== two named one moved
+rc 0
+named https://github.com/o/r/pull/7 https://github.com/o/r/pull/8
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main carried
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+call gh pr view 8 --repo o/r --json headRefOid
+== two named both moved first red
+rc 1
+stderr review: https://github.com/o/r/pull/7's head bbbbbbb adds only clean merges of main (ccccccc ddddddd) to aaaaaaa, but CI on it is red: red; once swarm.sh wait-pr --head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb https://github.com/o/r/pull/7 exits 0, review --head aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa takes it
+stderr swarm: review: the head of https://github.com/o/r/pull/7 is bbbbbbb, not aaaaaaa, the head that passed review; s is unchanged: the new head needs a review of its own (from review-s's pane, swarm.sh review-agent --next s https://github.com/o/r/pull/7, after a pass as after findings; with review-s gone, a new swarm.sh review-agent s https://github.com/o/r/pull/7)
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+== two named both moved accepted
+rc 0
+named https://github.com/o/r/pull/7 https://github.com/o/r/pull/8
+accepted https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main ccccccc ddddddd
+accepted https://github.com/o/r/pull/8 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main carried
+call gh pr list --repo o/r --head story/s --state open --json url
+call gh pr view 7 --repo o/r --json headRefOid
+call gh pr view 7 --repo o/r --json baseRefName,changedFiles
+call mo o/r 7 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+call gh pr view 8 --repo o/r --json headRefOid
+call gh pr view 8 --repo o/r --json baseRefName,changedFiles
+call mo o/r 8 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main
+call ci _ci-gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 8 3
