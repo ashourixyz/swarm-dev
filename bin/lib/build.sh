@@ -325,10 +325,9 @@ start_retryable() { binary_run _start-retryable "$@"; }
 # `ok (findings-N: ...)`), whose brief carried the findings in place of a tell, and, which the ladder does
 # not count, a wording recheck refused with a full round due (review_rounds). A step-up or a
 # restarted builder (escalate, agent) keeps the same PR, so neither starts the count again, and nor
-# does a build started after a kept close (review_rounds).
-review_round() {
-  review_rounds "$1" | cut -d' ' -f1
-}
+# does a build started after a kept close (review_rounds). The binary's _review-round entry
+# (cmd/swarm/review_rounds.go, internal/review's Round) decides.
+review_round() { binary_run _review-round "$1"; }
 
 # review_rounds <slug> — "<round> <started>": review_round's round, and the round the newest review start
 # since the story's last build start began (an ok review-agent or review-agent:next line, each on the round
@@ -337,21 +336,9 @@ review_round() {
 # the brief's --next after it runs. A story start that follows a kept close (close's kept line, then
 # that close's own line), with no later ok close, reset or drop line of the slug and no reconcile that
 # reopened it (its PR closed unmerged), keeps both: the kept PR is still the one under review, so the
-# round cap still counts its rounds.
-review_rounds() {
-  awk -F'\t' -v s="$1" "${EVENT_OUTCOME_AWK}"'
-    $3 != s { next } { o = outcome($5) }
-    $2 == "kept" && o ~ /^ok/ { kept = 2; next }   # 2: its own close line is still to come
-    ($2 == "close" || $2 ~ /^close:/) && kept == 2 { kept = 1; next }
-    ($2 == "close" || $2 ~ /^close:/ || $2 == "reset" || $2 == "drop") && o ~ /^ok/ { kept = 0 }
-    $2 == "reconcile" && o == "ok (reopened)" { kept = 0 }   # the kept PR closed unmerged
-    $2 == "story" && o ~ /^ok/ && !kept { n = 0; at = 0 }
-    ($2 == "tell" || $2 == "tell:findings") && (o == "ok" || o ~ /herdr sent it the brief/) { n++ }
-    $2 == "escalate" && o ~ /^ok \(findings-[0-9]+:/ { n++ }
-    $2 == "review-agent:recheck" && o ~ /a full round is due/ && at == n + 1 { n++ }
-    ($2 == "review-agent" || $2 == "review-agent:next") && o ~ /^ok/ { at = n + 1 }
-    END { print n + 1, at + 0 }' "${EVENTS_LOG}" 2>/dev/null || echo "1 0"
-}
+# round cap still counts its rounds. With no readable events.tsv it is "1 0". The binary's _review-rounds
+# entry (cmd/swarm/review_rounds.go, internal/review's Rounds) decides.
+review_rounds() { binary_run _review-rounds "$1"; }
 
 # decline_only_round <slug> <sha> — the round a decline-only reply ended, for mark_review's decline-only line:
 # review_rounds' <started>, printed when a review started (started > 0), a findings round came after it
@@ -359,16 +346,9 @@ review_rounds() {
 # reply to the findings: .swarm/reviews/<slug>.head holds <sha>, and so does the head: line of
 # <slug>.round.md, the round's findings to fix, when that file has one (a wording recheck that passed
 # moved .head to the fixed head and left .round.md at the head the findings were on); else nothing.
-# Fails, printing nothing, when the head file is there and cannot be read.
-decline_only_round() {
-  local round started head f="${PROJECT_DIR}/.swarm/reviews/$1.head" r="${PROJECT_DIR}/.swarm/reviews/$1.round.md"
-  read -r round started <<< "$(review_rounds "$1")"
-  [[ "${started}" -gt 0 && "${round}" -gt "${started}" && -e "${f}" ]] || return 0
-  head="$(cat "${f}" 2>/dev/null)" || return 1
-  [[ "${head}" == "$2" ]] || return 0
-  if grep -q '^head: ' "${r}" 2>/dev/null && ! grep -qx "head: $2" "${r}"; then return 0; fi
-  echo "${started}"
-}
+# Fails, printing nothing, when the head file is there and cannot be read. The binary's _decline-only-round
+# entry (cmd/swarm/review_rounds.go, internal/review's DeclineOnlyRound) decides.
+decline_only_round() { binary_run _decline-only-round "$1" "$2"; }
 
 # review_words <slug> [next|recheck] — for review-agent's refusals (its start, --next's or --recheck's):
 # the command, what the refusal left undone and how to try again, in REVIEW_CMD, REVIEW_UNDONE and REVIEW_AGAIN.

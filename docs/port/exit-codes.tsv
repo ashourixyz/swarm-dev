@@ -117,6 +117,9 @@ _conductor	0	printed the conductor's agent name	bin/swarm.sh:main	none
 _costs-diff	0	printed the first file in the diff on stdin whose added or removed lines change a costs: line, nothing when no file does	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
 _costs-diff	1	stdin could not be read, or stdout could not take the path; says so	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
 _costs-diff	2	given an argument; says so	cmd/swarm/costs_diff.go:costsDiff	cmd/swarm/costs_diff_test.go
+_decline-only-round	0	printed the round a decline-only reply ended, or nothing when no review started, no findings round came since, or the story's .head or round file is on another head	internal/review/rounds.go:DeclineOnlyRound	cmd/swarm/review_rounds_test.go
+_decline-only-round	1	the story's .head is there and cannot be read, printing nothing; or stdout cannot take the round, saying so	cmd/swarm/review_rounds.go:reviewRoundsDeclineOnly	cmd/swarm/review_rounds_test.go
+_decline-only-round	2	not two arguments; says so	cmd/swarm/review_rounds.go:reviewRoundsUsage	cmd/swarm/review_rounds_test.go
 _deliver-prompt	0	the agent took the prompt (once: herdr sent it)	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	1	herdr refused or did not take up the prompt, or the prompt file cannot be read; says so as deliver_prompt's die did	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
 _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or backoff that is no whole number; says so	cmd/swarm/deliver_prompt.go:deliverPrompt	cmd/swarm/deliver_prompt_test.go
@@ -323,7 +326,12 @@ _review-red-scan	2	other than two to four arguments	cmd/swarm/red_scan.go:redSca
 _review-restart-try	0	printed restart <N>, unclear <N>, or nothing	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	1	events.tsv is a file it cannot read; says why	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
 _review-restart-try	2	not two arguments, or a <starts per review> that is no whole number; says so	cmd/swarm/no_agent.go:noAgentTryCmd	cmd/swarm/no_agent_test.go
-_review-round	0	printed the story's review round	bin/lib/build.sh:review_round	tests/tell_arms_test.sh
+_review-round	0	printed the story's review round	internal/review/rounds.go:Round	tests/tell_arms_test.sh cmd/swarm/review_rounds_test.go
+_review-round	1	stdout cannot take the round; says so	cmd/swarm/review_rounds.go:reviewRoundsPrint	none
+_review-round	2	not one argument; says so	cmd/swarm/review_rounds.go:reviewRoundsUsage	cmd/swarm/review_rounds_test.go
+_review-rounds	0	printed the story's review round and the round its newest review start began, 1 0 when events.tsv cannot be read	internal/review/rounds.go:Rounds	cmd/swarm/review_rounds_test.go
+_review-rounds	1	stdout cannot take them; says so	cmd/swarm/review_rounds.go:reviewRoundsPrint	none
+_review-rounds	2	not one argument; says so	cmd/swarm/review_rounds.go:reviewRoundsUsage	cmd/swarm/review_rounds_test.go
 _review-state	0	the item is in review, or blocked with its open parents printed	bin/lib/board.sh:review_state	tests/close_arms_test.sh
 _review-state	1	its depends_on could not be read, or its state could not be written; says so, the item unchanged	bin/lib/board.sh:review_state	none
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
