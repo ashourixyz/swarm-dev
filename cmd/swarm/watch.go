@@ -17,6 +17,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/conductor"
 	"github.com/redscaresu/swarm-dev/internal/eventreads"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
@@ -243,15 +244,13 @@ func (w *watchWire) heldLogged() {
 		"reason="+w.reason, "seconds="+strconv.FormatInt(secs, 10))
 }
 
-// conductor is conductor_name of the watch's scope: conduct-<epic>, or the backlog conductor's name,
-// which bash still works out (bin/swarm.sh _conductor backlog, through the bridge).
+// conductor is conductor_name of the watch's scope: conduct-<epic>, or the backlog conductor's name
+// (conductor.Name).
 func (w *watchWire) conductor() string {
 	if w.sc.scope != watchBacklog {
 		return next.FrontConductor(w.sc.scope)
 	}
-	var out bytes.Buffer
-	w.c.swarm(&out, "_conductor", "backlog")
-	return strings.TrimSpace(out.String())
+	return conductor.Name(w.c.frame.project, conductor.Backlog)
 }
 
 // watchScopeOf is watch_scope --cloned over c's arguments, and the epic watch_prs says epic-done for:

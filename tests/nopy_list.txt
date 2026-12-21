@@ -250,6 +250,7 @@ brief_body python3 awk sed
 board_pr_body python3 awk sed perl curl paste tr grep head tail basename dirname mktemp cat rm date
 role_body python3 awk sed
 goal_preflight_body python3 awk
+conductor_body python3 awk sed perl basename ls tr cksum
 conductor_note_body python3 awk sed perl
 story_note_body python3 awk sed perl
 story_goal_body python3 awk sed perl

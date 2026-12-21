@@ -718,16 +718,8 @@ path_hash() { binary_run _path-hash "${PROJECT_DIR}"; }
 # conductor_name <epic>|backlog — a conductor's agent name. herdr's names span projects and every
 # project has a backlog, so the backlog conductor's is conduct-backlog-<the dir's name, cut to 9>-<6 hex
 # of the project's path>: 32 characters at most, distinct for two dirs of one name, and never ending
-# like a retired agent's (-done). The backlog's returns 1, printing nothing, when its hash cannot be
-# worked out, so binary_run's check of it, and a caller under set -e, stop on a name with no hash.
-conductor_name() {
-  local n h
-  [[ "$1" == backlog ]] || { agent_name "conduct-$1"; return; }
-  # Sanitized before the cut: a multibyte character can become several dashes.
-  n="$(agent_name "conduct-backlog-$(basename "${PROJECT_DIR}")")"
-  h="$(path_hash)" || return 1
-  printf '%s-%s' "${n:0:25}" "${h}"
-}
+# like a retired agent's (-done). The binary's _conductor works it out (internal/conductor's Name).
+conductor_name() { binary_run _conductor "$1"; }
 
 # conductor_report <agent> — where a conductor writes its report as its last act.
 conductor_report() { echo "${PROJECT_DIR}/.swarm/conduct-$(conduct_epic "$1").report.md"; }
@@ -737,19 +729,10 @@ conductor_inbox() { echo "${PROJECT_DIR}/.swarm/inbox/$1"; }
 # conduct_epic <agent> — the epic a conductor's agent name is for. The name may be cut at 32
 # characters, so it is matched against the conductors started here (their briefs), which outlive
 # the epic's own file. Two long epics can share a cut name; the newest brief is the one running.
-# With no brief, it is the one epic on the board whose conductor's name it is (name_to_slug), so a
-# cut name still finds its epic; else the name without conduct-.
-conduct_epic() {
-  local f e want
-  want="$(agent_name "$1")"
-  [[ "${want}" != "$(conductor_name backlog)" ]] || { echo backlog; return; }   # even with no brief
-  # shellcheck disable=SC2012 # newest first; brief names are epic slugs, [a-z0-9-]
-  while IFS= read -r f; do
-    e="$(basename "${f}" .md)"; e="${e#conduct-}"
-    [[ "$(conductor_name "${e}")" == "${want}" ]] && { echo "${e}"; return; }
-  done < <(ls -t "${PROJECT_DIR}/.swarm/briefs"/conduct-*.md 2>/dev/null)
-  board epics | name_to_slug "${want}" conduct- 2>/dev/null || echo "${want#conduct-}"
-}
+# With no brief, it is the one epic on the board whose conductor's name it is, so a cut name still
+# finds its epic; else the name without conduct-. The binary's _conduct-epic works it out
+# (internal/conductor's Epic).
+conduct_epic() { binary_run _conduct-epic "$1"; }
 
 # epic_env <epic> — the env: names of the stories in <epic> (empty: the stories with no epic) that a
 # builder may still get: open (ready, blocked, or review, whose PR may close unmerged and send it back
