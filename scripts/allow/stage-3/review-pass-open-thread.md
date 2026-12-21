@@ -13,6 +13,7 @@ The merge_base_* fixtures (tests/diff_fixtures_merge_base.sh, added after this s
 The merge_union_* fixtures (tests/diff_fixtures_merge_union.sh, added after this story merged) make the same one read, so the tag run against a tag before this story covers it here.
 merge_flaky and merge_board_flaky (tests/diff_fixtures_fix_main.sh, added after this story merged) make the same one read, so the tag run against a tag before this story covers it here.
 So do the merge_*reconcile_fail fixtures (tests/diff_fixtures_merge_after.sh, added after this story merged).
+The review fixtures (tests/diff_fixtures_review.sh, added after this story merged) make the same read at each review --head that reaches it, so the tag run against a tag before this story covers it here; in review_head, the open bot thread and the threads that cannot be read now refuse the review (exit 1, no board-state file, the refusal's review line in events.tsv), where the tag passed both.
 
 ## ci_gate_review_head file:<root>/gh.log
 
@@ -1533,5 +1534,220 @@ allow wait-pr-switch (the PR of story/wait-pr-switch, stage, stage-3): 0 of 8 hu
 
 ```diff
  gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## review_held file:<root>/gh.log
+
+```diff
+^
+ pr list --repo o/r --head story/hh --state open --json url
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+```diff
+ api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+ pr list --repo o/r --head story/hh --state open --json url
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## review_held file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+^
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+## review_held calls:fg
+
+```diff
+^
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## review_head stdout
+
+```diff
+-review: thread https://github.com/o/r/pull/7
+-exit=0
++swarm: review: thread is unchanged, as https://github.com/o/r/pull/7 has a review bot's thread open: open review-bot thread: a.go:12: _Potential issue_ (coderabbitai, thread T1); send it to the builder as a round, as the review agent's last gate does, then review the new head
++exit=1
+```
+
+```diff
+-review: unread https://github.com/o/r/pull/7
+-exit=0
++swarm: review: unread is unchanged, as the review threads of https://github.com/o/r/pull/7 cannot be read (could not read the review threads of https://github.com/o/r/pull/7: gh api graphql failed (exit 1): gh: HTTP 502), so whether a review bot's thread is open is unknown; run swarm.sh review again
++exit=1
+```
+
+## review_head files
+
+```diff
+-written <root>/proj/.swarm/board-state/stories/thread
+-written <root>/proj/.swarm/board-state/stories/unread
+```
+
+## review_head file:<root>/gh.log
+
+```diff
+ pr list --repo o/r --head story/at --state open --json url
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+```diff
+ api repos/o/r/contents/.github/workflows?ref=ec3683ba4181edcfa8bf0733805424e4124328c5
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+```diff
+ api repos/o/r/contents/.github/workflows?ref=eec0b8eac82c2f93d49ec8c6253b04833904447e
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+```diff
+ pr view 7 --repo old/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=old -f name=r -F number=7
+```
+
+```diff
+ pr list --repo o/r --head story/thread --state open --json url
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+```diff
+ pr list --repo o/r --head story/unread --state open --json url
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+  b writes no such file: a files hunk that drops its written line drops its content too
+  b writes no such file: a files hunk that drops its written line drops its content too
+## review_head file:<root>/proj/.swarm/events.tsv
+
+```diff
+-<time>	review-finished	thread	-	ok ~~ round=1 verdict=pass version=<version>
+-<time>	review	thread	-	ok (https://github.com/o/r/pull/7) ~~ round=1 verdict=pass version=<version>
+-<time>	review-finished	unread	-	ok ~~ round=1 verdict=pass version=<version>
+-<time>	review	unread	-	ok (https://github.com/o/r/pull/7) ~~ round=1 verdict=pass version=<version>
++<time>	review	thread	-	review: thread is unchanged, as https://github.com/o/r/pull/7 has a review bot's thread open: open review-bot thread: a.go:12: _Potential issue_ (coderabbitai, thread T1); send it to the builder as a round, as the review agent's last gate does, then review the new head ~~ version=<version>
++<time>	review	unread	-	review: unread is unchanged, as the review threads of https://github.com/o/r/pull/7 cannot be read (could not read the review threads of https://github.com/o/r/pull/7: gh api graphql failed (exit 1): gh: HTTP 502), so whether a review bot's thread is open is unknown; run swarm.sh review again ~~ version=<version>
+```
+
+## review_head file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+^
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/:id/check-runs	rest	paginate	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/:id/status	rest	paginate	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/refs/pull/:id/merge	rest	-	1
+ <time>	-	swarm.sh review	api repos/o/r/contents/.github/workflows	rest	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	api repos/o/r/contents/.github/workflows	rest	-	0
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/:id/check-runs	rest	paginate	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/:id/status	rest	paginate	0
+ <time>	-	swarm.sh review	api repos/o/r/commits/refs/pull/:id/merge	rest	-	1
+ <time>	-	swarm.sh review	api repos/o/r/contents/.github/workflows	rest	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	repo view	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	repo view	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+```diff
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
+ <time>	-	swarm.sh review	api graphql	graphql	-	0
+ <time>	-	swarm.sh review	pr list	graphql	-	0
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	1
+```
+
+## review_head calls:fg
+
+```diff
+^
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+```diff
+ gh api repos/o/r/contents/.github/workflows\?ref=ec3683ba4181edcfa8bf0733805424e4124328c5
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+```diff
+ gh api repos/o/r/contents/.github/workflows\?ref=eec0b8eac82c2f93d49ec8c6253b04833904447e
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+```diff
+ gh repo view old/r --json nameWithOwner --jq .nameWithOwner
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=old -f name=r -F number=7
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
+
+## review_decline file:<root>/gh.log
+
+```diff
+ pr view 7 --repo o/r --json headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## review_decline file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh review	pr view	graphql	-	0
++<time>	-	swarm.sh review	api graphql	graphql	-	0
+```
+
+## review_decline calls:fg
+
+```diff
+^
 +gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
 ```
