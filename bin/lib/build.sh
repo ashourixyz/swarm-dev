@@ -808,37 +808,22 @@ review_start_failed() {
   die "review-agent: review-$1 did not start${note}${back}${retry}"
 }
 
-# BASE_MERGED_LINKS: how many base-merged or base-accepted heads review_pass follows back from a head to a reviewed one.
-BASE_MERGED_LINKS=10
-
-# review_pass <slug> <sha> [file] [links] — true when <slug>'s findings file (or <file>, as review_recheck's
+# review_pass <slug> <sha> [file] — true when <slug>'s findings file (or <file>, as review_recheck's
 # round file) is a pass on <sha>: its head: line is <sha>, and it has a ## Findings section and no head
 # moved: line (review_rule's test). A head that merge made by merging the base into the PR (events.tsv's
 # `base-merged <sha> from <head>`, base_merged_from), or that review --head took as adding only clean
 # merges of the base to the head it named (`base-accepted <slug> <sha> from <head>`, base_accepted_from),
-# passes when that head does, since its only new content is the base's; <links> counts the heads
-# followed so far, BASE_MERGED_LINKS at most.
-review_pass() {
-  local f="${3:-${PROJECT_DIR}/.swarm/reviews/$1.md}" from
-  if grep -qx "head: $2" "${f}" 2>/dev/null && grep -q '^## Findings' "${f}" && ! grep -q '^head moved:' "${f}"; then return 0; fi
-  (( ${4:-0} < BASE_MERGED_LINKS )) || return 1
-  from="$(base_merged_from "$1" "$2")"
-  [[ -n "${from}" ]] || from="$(base_accepted_from "$1" "$2")"
-  [[ -n "${from}" && "${from}" != "$2" ]] && review_pass "$1" "${from}" "${3:-}" $(( ${4:-0} + 1 ))
-}
+# passes when that head does, since its only new content is the base's, followed back ten heads at most.
+# The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
+review_pass() { binary_run _review-pass "$@"; }
 
 # review_on_head <slug> <sha> — true while <sha> has a review agent's review, for watch and next
 # (queued_line): its findings file for <sha> is a pass, <sha> is a head merge made from a head that
 # passed (review_pass), or, with no file for <sha> yet, a review agent
 # started on it (.swarm/reviews/<slug>.head) and review-<slug> is still open in a pane this project
-# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review.
-review_on_head() {
-  local f="${PROJECT_DIR}/.swarm/reviews/$1.md"
-  if grep -qx "head: $2" "${f}" 2>/dev/null; then review_pass "$1" "$2"; return; fi
-  # A head merge made from a reviewed head by merging the base in (review_pass) is reviewed too.
-  if review_pass "$1" "$2"; then return 0; fi
-  [[ "$(cat "${f%.md}.head" 2>/dev/null)" == "$2" && -n "$(agent_field "$(agent_name "review-$1")" pane_id)" ]]
-}
+# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
+# _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
+review_on_head() { binary_run _review-on-head "$1" "$2"; }
 
 # review_stack_note <slug> <base> — for a story stacked on parents (stacked_parents on: those merged
 # in, not one internal/stack's Start left out), that their commits are in its diff against <base> but are not its

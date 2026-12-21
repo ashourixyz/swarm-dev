@@ -313,10 +313,12 @@ _review-brief	0	printed the review agent's brief	bin/swarm.sh:main	none
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	1	a read it needs failed; says why and prints no line	cmd/swarm/lead_heads.go:leadHeadsLines	none
 _review-lines	2	an argument	cmd/swarm/lead_heads.go:leadHeadsLines	none
-_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
-_review-on-head	1	the head has no review	bin/lib/build.sh:review_on_head	tests/watch_opened_test.sh
-_review-pass	0	the story's findings file is a pass on the head, or on the head a base merge was made from	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
-_review-pass	1	no pass on the head	bin/lib/build.sh:review_pass	tests/close_arms_test.sh
+_review-on-head	0	the head has a review: its findings file is a pass, it is a head merge from a passed head, or a review agent started on it is still open	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	tests/watch_opened_test.sh cmd/swarm/review_pass_test.go
+_review-on-head	1	the head has no review	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	tests/watch_opened_test.sh cmd/swarm/review_pass_test.go
+_review-on-head	2	other than two arguments; says so	cmd/swarm/review_pass.go:reviewPassOnHeadCmd	cmd/swarm/review_pass_test.go
+_review-pass	0	the story's findings file (or the file named) is a pass on the head, or on the head a base merge was made from	cmd/swarm/review_pass.go:reviewPassCmd	tests/close_arms_test.sh cmd/swarm/review_pass_test.go
+_review-pass	1	no pass on the head	cmd/swarm/review_pass.go:reviewPassCmd	tests/close_arms_test.sh cmd/swarm/review_pass_test.go
+_review-pass	2	other than two or three arguments; says so	cmd/swarm/review_pass.go:reviewPassCmd	cmd/swarm/review_pass_test.go
 _review-red-scan	0	the scan stepped the story up (Scan's step-up ran)	internal/redscan/review.go:Review	none
 _review-red-scan	1	this red head does not count toward the ladder, or nothing stepped up	internal/redscan/review.go:Review	none
 _review-red-scan	2	other than two to four arguments	cmd/swarm/red_scan.go:redScanReview	none
