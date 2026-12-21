@@ -52,6 +52,7 @@ with_lib() {
   source "${REPO}/bin/lib/merge.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
+  # shellcheck disable=SC2329  # bin/lib's readers call it, which shellcheck no longer traces from here
   agent_name() { local n="${1//[^a-z0-9_-]/-}"; [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
   # build_started runs the binary's _build-started, so binary_run gets swarm.sh's die and settings.
   # shellcheck source=bin/lib/binary.sh
