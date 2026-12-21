@@ -12,7 +12,7 @@ import (
 const costsDiffFailed = 1
 
 func init() {
-	// bash's costs_diff (bin/lib/board.sh) runs it, for merge's costs: hold on a --board or --lead PR.
+	// merge_pr (bin/lib/merge.sh) runs it, for its costs: hold on a --board or --lead PR.
 	// It needs no frame: it reads nothing but its stdin.
 	register("_costs-diff", entry{run: costsDiff})
 }

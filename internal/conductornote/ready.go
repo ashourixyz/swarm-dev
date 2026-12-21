@@ -1,7 +1,7 @@
 package conductornote
 
-// ready.go is what a board PR's merge tells: bash's ready_tell, with at_rev and live_at
-// (bin/lib/merge.sh). Nothing runs it yet: merge-calls-swap does.
+// ready.go is what a board PR's merge tells: what bash's ready_tell was, with at_rev and live_at. The
+// _ready-tell entry (cmd/swarm/ready_tell.go) runs it for merge --board.
 
 import (
 	"fmt"

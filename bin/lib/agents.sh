@@ -521,8 +521,8 @@ WAIT_GH_SECONDS=30
 WAIT_GIT_SECONDS=10
 
 # wait_bound <seconds> <program> <args>... — <program> within <seconds>; or, when the caller has made
-# <program> a function of its own (report_wrappers' herdr and gh, under a report's deadline;
-# herdr_from's; bound_herdr's), that function, which keeps its own deadline and answers: within runs the
+# <program> a function of its own (report_wrappers' herdr and gh, under a report's deadline),
+# that function, which keeps its own deadline and answers: within runs the
 # program, past it, as upgrade_herdr says.
 wait_bound() {
   local s="$1"; shift
@@ -1476,7 +1476,7 @@ free_agent_name() { binary_run _free-agent-name "$@" || exit 1; }
 # agent_field <name> <field> [any] — <field> (agent_status, pane_id) of this project's agent called
 # <name> (its pane is one own_panes recorded), or nothing. With "any", of whichever project's agent
 # holds the name: herdr names are unique across all workspaces. bash reads herdr's list, so a herdr
-# wrapped as a function (herdr_from, bound_herdr, report_wrappers) answers it.
+# wrapped as a function (report_wrappers) answers it.
 agent_field() { herdr agent list 2>/dev/null | list_field "$@" || true; }
 
 # list_field <name> <field> [any] — agent_field over herdr's agent list on stdin, read once by a caller

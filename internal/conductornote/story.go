@@ -1,6 +1,6 @@
 package conductornote
 
-// story.go is the notes merge and review send about one story: bash's story_note (bin/lib/merge.sh),
+// story.go is the notes merge and review send about one story: what bash's story_note was,
 // after its PR has merged and reconcile has run, and review_note (bin/lib/board.sh), once it is in
 // review. The _story-note entry (cmd/swarm/story_note.go) runs StoryNote, and the review entry
 // (cmd/swarm/review.go) ReviewNote.

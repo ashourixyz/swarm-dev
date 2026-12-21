@@ -242,7 +242,6 @@ func TestFixMainEntriesRefuseOtherArguments(t *testing.T) {
 	w := fixMainTestSetup(t)
 	for _, args := range [][]string{
 		{fixMainRunName, ".", "main"},
-		{fixMainGreenName, "o/r"},
 		{fixMainStoryName, fixMainTargetFlag, "s1", "o/r", fixMainTestRed, "main"},
 		{fixMainStoryName, "o/r", "../../x", "main", "test (failure)"},
 		{fixMainClearName, fixMainTestKey, fixMainTestGreen, ""},

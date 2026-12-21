@@ -3,8 +3,8 @@
 # reconcile (cmd/swarm/reconcile.go) alone, with diff_fixtures_reconcile.sh's project and gh stub. A tree with
 # bin/ported/reconcile runs its binary straight, with the frame its swarm.sh hands it (oc_frame,
 # diff_fixtures_outcomes_cmd.sh) and the tree's gh shim first on PATH; an older tree runs `swarm.sh reconcile`,
-# the bash. The red-mains read still runs bin/swarm.sh, so tests/nopy_list.txt gets this fixture's line once
-# that read is the binary's own. It has a file of its own, so a change to it runs no other reconcile fixture
+# the bash. The clear of the red mains is the binary's own too, so tests/nopy_list.txt bars python3, awk, sed
+# and perl for this fixture. It has a file of its own, so a change to it runs no other reconcile fixture
 # against the stage's tag (scripts/tag-run.sh). diff_run.sh sources it by a glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 

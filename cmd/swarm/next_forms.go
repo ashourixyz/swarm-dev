@@ -164,8 +164,8 @@ func nextFormPlannableRun(w *nextWire, _ []string) int {
 }
 
 // nextFormRunningRun is running_conductors over the agent list on stdin: bash's one line pipes
-// `herdr agent list` in, so a caller that answers it from a list it read (herdr_from) keeps that list,
-// inside a pane or not.
+// `herdr agent list` in, so a caller that answers it from a list it read keeps that list, inside a
+// pane or not.
 func nextFormRunningRun(w *nextWire, _ []string) int {
 	in, err := io.ReadAll(w.c.stdin)
 	if err != nil {

@@ -13,13 +13,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// internal/fixmain's logs_test.go holds the rules against bash's recorded runs; these hold what the two
-// entries hand them, and what each prints, logs and exits.
+// internal/fixmain's logs_test.go holds the rules against bash's recorded runs; these hold what _main-notes
+// hands them, and what it prints, logs and exits, and that its Logs stop with it.
 
-// The gh calls the two entries make for run 99 of o/r, joined with spaces.
+// The gh calls a read of run 99 of o/r makes, joined with spaces.
 const (
 	fixNotesTestStatus  = "run view 99 --repo o/r --json status --jq .status"
-	fixNotesTestLog     = "run view 99 --repo o/r --log-failed"
 	fixNotesTestAttempt = "run view 99 --repo o/r --attempt 1 --log-failed"
 )
 
@@ -49,7 +48,7 @@ func (h *fixNotesTestHost) Run(ctx context.Context, args ...string) iface.GhResu
 	return iface.GhResult{Exit: 1}
 }
 
-// fixNotesTestRun runs one of the two entries in a project of its own, with the settings' names unset
+// fixNotesTestRun runs the entry in a project of its own, with the settings' names unset
 // unless env gives them, and gives its exit, stdout, stderr and events.tsv.
 func fixNotesTestRun(t *testing.T, run func(*call, context.Context, iface.CodeHost) int, stop context.Context,
 	host iface.CodeHost, env map[string]string, args ...string) (code int, out, errs, events string) {
@@ -141,64 +140,23 @@ const (
 	fixNotesTestLimit = 15 * time.Second
 )
 
-// gh runs in a group of its own, so only the stop can end a read, or the sleep between two, early: if
-// either ran on to its own end, this goes red.
-func TestFixNotesRunStopEndsReadsAndSleeps(t *testing.T) {
+// fixNotesLogs cuts each gh read and each sleep between two at its stop, so only the stop can end a read of
+// a failed run's log, or the sleep between two, early: if either ran on to its own end, this goes red.
+func TestFixNotesLogsStopEndsReadsAndSleeps(t *testing.T) {
+	t.Setenv("SWARM_MERGE_POLL", fixNotesTestLeft)
+	left, err := time.ParseDuration(fixNotesTestLeft + "s")
+	if err != nil {
+		t.Fatal(err)
+	}
 	sleeping := &fixNotesTestHost{answers: map[string]iface.GhResult{fixNotesTestStatus: {Stdout: []byte("in_progress\n")}}}
 	for name, host := range map[string]iface.CodeHost{"a read": fixNotesTestHang{}, "a sleep": sleeping} {
 		t.Run(name, func(t *testing.T) {
 			stop, cancel := context.WithCancel(context.Background())
 			time.AfterFunc(50*time.Millisecond, cancel)
 			start := time.Now()
-			fixNotesTestRun(t, fixNotesRun, stop, host, map[string]string{"SWARM_MERGE_POLL": fixNotesTestLeft}, "o/r", "99", fixNotesTestLeft)
+			_, _ = fixNotesLogs(stop, host).RunFailLines("o/r", "99", start.Add(left), "")
 			if took := time.Since(start); took > fixNotesTestLimit {
-				t.Errorf("the entry ran %v, want it done within %v of its stop", took, fixNotesTestLimit)
-			}
-		})
-	}
-}
-
-// run_fail_lines' caller tells its 0, 1 and 2 apart, and reads the lines from stdout: an exit turned round,
-// an <end> already past that still started gh, an attempt not passed on, or a poll not read from its
-// setting turns a row red.
-func TestFixNotesRunExits(t *testing.T) {
-	done := iface.GhResult{Stdout: []byte("completed\n")}
-	log := iface.GhResult{Stdout: []byte(fixNotesTestFail)}
-	both := map[string]iface.GhResult{fixNotesTestStatus: done, fixNotesTestLog: log}
-	running := map[string]iface.GhResult{fixNotesTestStatus: {Stdout: []byte("in_progress\n")}}
-	cases := []struct {
-		name, poll string
-		answers    map[string]iface.GhResult
-		args       []string
-		code       int
-		out, errs  string
-		calls      string
-	}{
-		{name: "a finished run", answers: both, args: []string{"o/r", "99", "60"}, out: "FAIL tests/x_test.sh\n",
-			calls: fixNotesTestStatus + "\n" + fixNotesTestLog},
-		{name: "an attempt", answers: map[string]iface.GhResult{fixNotesTestAttempt: log}, args: []string{"o/r", "99", "60", "1"},
-			out: "FAIL tests/x_test.sh\n", calls: fixNotesTestAttempt},
-		{name: "gh fails", args: []string{"o/r", "99", "60"}, code: 1, calls: fixNotesTestStatus},
-		{name: "gh cut short", answers: map[string]iface.GhResult{fixNotesTestStatus: {Exit: -1, CutShort: true}},
-			args: []string{"o/r", "99", "60"}, code: 2, calls: fixNotesTestStatus},
-		{name: "no time left", answers: both, args: []string{"o/r", "99", "0"}, code: 2},
-		{name: "past the end", answers: both, args: []string{"o/r", "99", "-5"}, code: 2},
-		{name: "a bad poll", poll: "soon", answers: running, args: []string{"o/r", "99", "60"}, code: 2,
-			errs: "swarm: _run-fail-lines: the merge poll \"soon\" is not a number of seconds\n", calls: fixNotesTestStatus},
-		{name: "a bad end", answers: both, args: []string{"o/r", "99", "soon"}, code: 2,
-			errs: "swarm: _run-fail-lines: <end> is no number of seconds: \"soon\"\n"},
-		{name: "two arguments", answers: both, args: []string{"o/r", "99"}, code: 2,
-			errs: "swarm: _run-fail-lines takes <owner/repo> <run id> <end> [attempt], and was given 2 argument(s)\n"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			h := &fixNotesTestHost{answers: tc.answers}
-			code, out, errs, _ := fixNotesTestRun(t, fixNotesRun, context.Background(), h, map[string]string{"SWARM_MERGE_POLL": tc.poll}, tc.args...)
-			if code != tc.code || out != tc.out || errs != tc.errs {
-				t.Errorf("exit %d, stdout %q, stderr %q; want %d, %q, %q", code, out, errs, tc.code, tc.out, tc.errs)
-			}
-			if got := strings.Join(h.calls, "\n"); got != tc.calls {
-				t.Errorf("gh ran %q; want %q", got, tc.calls)
+				t.Errorf("the read ran %v, want it done within %v of its stop", took, fixNotesTestLimit)
 			}
 		})
 	}

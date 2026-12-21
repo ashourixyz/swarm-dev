@@ -65,9 +65,9 @@ dropped_lines_rule() { binary_run _rule dropped-lines-rule "$@"; }
 # The binary's `_rule conduct-merge` prints it (internal/brief/conduct_merge.go).
 conduct_merge_rule() { binary_run _rule conduct-merge "$1"; }
 
-# merge_note_rule <epic>|backlog — a merge note in the conductor's inbox (story_note) is its cue to start
+# merge_note_rule <epic>|backlog — a merge note in the conductor's inbox (_story-note's) is its cue to start
 # what the merge made ready, through the startable pass after each inbox pass. A note's finish: line
-# (conductor_note) is the stop rule's cue.
+# (internal/conductornote's) is the stop rule's cue.
 # The binary's `_rule merge-note` prints it (internal/brief/conduct_merge.go).
 merge_note_rule() { binary_run _rule merge-note "$1"; }
 
@@ -115,7 +115,7 @@ reply_sentence() { binary_run _rule reply-sentence; }
 
 # story_path <slug> <src> — the story file as its builder names it: relative to the worktree when the
 # board is in the repo it builds and git tracks the story (the copy it reads, and its PR deletes),
-# else the board's own: an untracked one (fix_main's) is not in the worktree.
+# else the board's own: an untracked one (_fix-main-story's) is not in the worktree.
 story_path() {
   if [[ ${BOARD_IN_REPO} == 1 && "$2" == "${PROJECT_DIR}" ]] \
     && git -C "${PROJECT_DIR}" ls-files --error-unmatch -- "${BOARD}/stories/$1.md" >/dev/null 2>&1; then

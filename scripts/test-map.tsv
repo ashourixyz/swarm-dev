@@ -748,7 +748,7 @@ cmd/swarm/turn_stopped*.go	tests/next_agents_test.sh tests/doc_check_test.sh tes
 # A red main's fix-main story, its clear and wait --lead's _fix-main run (cmd/swarm/fix_main.go over
 # internal/fixmain's Write, Clear, Reds and Logs): fix_lock_test.sh holds their lock, retire_fixes_ancestry_test.sh
 # which fix a newer red retires or takes in, merge_test.sh, merge_queue_test.sh and merge_main_ci_test.sh a merge's,
-# wait_lead_heads_test.sh the run's, events_tail_merge_test.sh the log they leave, reconcile_arms_test.sh _green-mains,
+# wait_lead_heads_test.sh the run's, events_tail_merge_test.sh the log they leave, reconcile_arms_test.sh reconcile's clear of its green mains,
 # events_test.sh drop's fix-main check through newFixMain, and nopy_test.sh runs fx_fix_main_body with python3, awk, sed and perl
 # stubbed. It comes before the internal/fixmain/** row, which would take its files. The Go row's tests are its floor.
 cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go internal/fixmain/clear*.go internal/fixmain/reds*.go internal/fixmain/logs*.go internal/fixmain/testdata/**	tests/fix_lock_test.sh tests/retire_fixes_ancestry_test.sh tests/merge_test.sh tests/merge_queue_test.sh tests/merge_main_ci_test.sh tests/wait_lead_heads_test.sh tests/events_tail_merge_test.sh tests/next_test.sh tests/reconcile_arms_test.sh tests/events_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -760,8 +760,8 @@ cmd/swarm/fix_main.go cmd/swarm/fix_main_test.go internal/fixmain/write*.go inte
 # the bridge's reads, and nopy_test.sh runs fx_fix_reads_body with python3, awk, sed and perl stubbed. The Go
 # row's tests and the fixtures row's are its floor, since a path takes this row and not those.
 cmd/swarm/fix_reads*.go tests/diff_fixtures_fix_reads.sh	tests/events_tail_merge_test.sh tests/next_test.sh tests/wait_lead_heads_test.sh tests/merge_test.sh tests/merge_main_ci_test.sh tests/merge_queue_test.sh tests/retire_fixes_ancestry_test.sh tests/lead_reads_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/diff_run_hooks_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# main_notes' and run_fail_lines' _main-notes and _run-fail-lines entries: merge_main_ci_test.sh and merge_test.sh drive
-# main_notes through a merge (a flaky run's line and event, a warning), and nopy_test.sh runs fx_main_notes_body.
+# The _main-notes entry, which merge runs on a green base: merge_main_ci_test.sh and merge_test.sh drive
+# it through a merge (a flaky run's line and event, a warning), and nopy_test.sh runs fx_main_notes_body.
 # The rules they run, internal/fixmain/logs.go, are in the row above. The Go row's tests are its floor, since a path
 # takes this row and not that one.
 cmd/swarm/fix_notes*.go tests/diff_fixtures_fix_notes.sh	tests/merge_test.sh tests/merge_main_ci_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -909,7 +909,11 @@ internal/notes/**	tests/tell_note_test.sh tests/doc_check_test.sh tests/port_swa
 # the Go tests, the merge tests that read its note drive it, and nopy_test.sh runs fx_story_note_body. It comes before
 # the internal/conductornote row, which would take story.go. The Go row's tests are its floor.
 cmd/swarm/story_note*.go internal/conductornote/story*.go tests/diff_fixtures_story_note.sh	tests/merge_note_test.sh tests/merge_test.sh tests/epic_finish_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# internal/conductornote and the _conductor-note entry, which bash's conductor_note runs: CI's go-checks job runs the
+# The _ready-tell entry, which merge --board runs once a board PR has merged, and the rule it runs: CI's go-checks job
+# runs the Go tests, merge_board_note_test.sh drives it through merge --board, and nopy_test.sh runs fx_ready_tell_body.
+# It comes before the internal/conductornote row, which would take ready.go. The Go row's tests are its floor.
+cmd/swarm/ready_tell*.go internal/conductornote/ready*.go tests/diff_fixtures_ready_tell.sh	tests/merge_board_note_test.sh tests/merge_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/conductornote and the _conductor-note entry, whose Note the merges' entries run in process: CI's go-checks job runs the
 # Go tests, the merge and handover note tests drive it, and nopy_test.sh runs fx_conductor_note_body.
 internal/conductornote/** cmd/swarm/conductor_note*.go	tests/merge_note_test.sh tests/merge_board_note_test.sh tests/handover_note_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/paneagent, which agent a pane is (review_pane's rule and a note's sender), which the binary's red scan and

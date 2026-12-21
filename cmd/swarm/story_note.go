@@ -1,7 +1,8 @@
 package main
 
-// The _story-note entry: bash's story_note (bin/lib/merge.sh), the note a merge sends the story's
-// conductor once reconcile has run, through internal/conductornote's StoryNote.
+// The _story-note entry: what bash's story_note was, the note a merge sends the story's conductor once
+// reconcile has run, through internal/conductornote's StoryNote. merge_pr and merge_landed
+// (bin/lib/merge.sh) run it.
 
 import (
 	"slices"

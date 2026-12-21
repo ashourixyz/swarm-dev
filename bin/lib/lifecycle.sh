@@ -1288,7 +1288,7 @@ open_story_prs() {
 # last read when its head or CI cannot be read, its red head reads red or pending again, or its repo's base or
 # name cannot be told; a green head is read again for two hours, then once the base moves. Each failed read
 # counts towards a warning on stderr at LEAD_PRS_WARN_AFTER passes in a row (LEAD_BASE_FAILS). On a concluded
-# head of a base red_mains holds, it runs clear_red_main, as reconcile's green_mains does. It prints nothing on
+# head of a base red_mains holds, it runs clear_red_main, as reconcile's clear of its green mains does. It prints nothing on
 # stdout, and when the binary gives no answer it fails with LEAD_BASES and the memory as they were.
 lead_bases() {
   local none
@@ -1417,7 +1417,7 @@ restack_children() {
       # A child with no record, a build from before the guard, is left with none.
       ( binary_run _stack-allow add "${child}" "story/${parent}" ) > /dev/null 2>&1 \
         || echo "restack: could not record story/${parent} in .swarm/stack/${child}, so the guard refuses ${child}'s builder a merge of it"
-      # In the background, as reconcile runs green_mains, its output kept for the line it ends on.
+      # In the background, as reconcile clears its green mains, its output kept for the line it ends on.
       ( set -e; tell_agent "${child}" nudge "${nudge}" ) > "${told}" 2>&1 &
       rc=0; wait $! || rc=$?
       out="$(awk 'NF { l = $0 } END { print l }' "${told}" 2>/dev/null)" || out=""; rm -f "${told}"
@@ -1461,7 +1461,7 @@ lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$
 # project (SWARM_PROJECT), its log reads cut to LEAD_FIX_LOG_SECONDS, its output appended to
 # .swarm/lead/fix-main-<short sha>.log, so neither wait --lead returning nor lead_lock stopping it ends it.
 # None starts while a run for that head is alive, while ps shows a `swarm.sh merge` of a PR in that repo (ps
-# shows neither the base nor the project, so any such merge holds it: its own fix_main may log the red), while
+# shows neither the base nor the project, so any such merge holds it: its own _fix-main-story may log the red), while
 # ps cannot be read, or while this run has not resolved the repo's name. A run that is gone with the red still
 # not logged failed, and a later poll starts the next, up to LEAD_FIX_TRIES a head; one alive past
 # LEAD_FIX_SECONDS is stopped and counts as failed. Each stop and each failed run gets a line in the run's log,
@@ -1548,7 +1548,7 @@ main_red_fix() {
 #                             when the record is the label's own or its numbered overflow's.
 #   red-checks                `red-checks <checks>` for each line of stdin: red_names_only, then ci_data.
 #   ci-data                   `ci-data <line>` for each line of stdin, through ci_data.
-#   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes fix_main's lock and
+#   clear-red <key> <head> <why>  `clear-red <exit>`: clear_red_main's exit. It takes the fix-main lock and
 #                             logs main-green itself; its output is dropped, as the heads pass drops it.
 #   claude-agents <seconds>   `claude-agents <line>` for each line `claude agents --json` prints, read
 #                             within <seconds> (the stuck: lines' read, cmd/swarm/lead_stuck.go).

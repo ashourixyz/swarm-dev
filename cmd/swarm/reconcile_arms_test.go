@@ -31,7 +31,6 @@ func TestReconcileArmsRunTheirArm(t *testing.T) {
 		{"close idle start", "[_close-idle-start][review-a][w:1][4321]", func(c *call) int {
 			return reconcileArmsCloseIdleStart(c, "review-a", "w:1", 4321)
 		}},
-		{"green mains", "[_green-mains]", reconcileArmsGreenMains},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := bridgeStub(t, reconcileArmsStub)
