@@ -35,6 +35,30 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-21):** the stories were re-read against main at a77cdb52 (reread-port-conduct). 2 kept, 0 dropped, 17 re-scoped. The plan was written at d0577dd0. None is dropped: each still ports or tests bash that main runs. codex_review and its fallback are bin/swarm.sh:799-1317, conduct_brief to start_conductor bin/lib/build.sh:1475-2004 and poll_while bin/lib/agents.sh:1159-1166. release_stage is Go, but its two 60 s gh waits still stand (internal/release/nonfix.go:19, fixes.go:33). The epic's Done when and Constraints keep the plan's line numbers. Kept: codex-exec-check and codex-run-go, whose citations still hold. What changed since the plan, each now in its story:
+- codex-review's own events.tsv line carries findings=<n> for a run that reviewed (codex_findings, CODEX_FINDING_RE): codex-review-fixtures, codex-output-go, codex-after-go, codex-fallback-go, codex-review-go.
+- fallback_brief carries guard_rule's cd sentence: codex-review-fixtures, codex-fallback-go.
+- pane_name_of, record_name and security_story lost every caller but codex-review's, so codex-review-go deletes them. More fixtures reach codex-review (the fallback's brief and rules, the story prompt), which codex-review-fixtures names and codex-review-go must keep clean.
+- wait_conductor's Go is internal/waitagent's Conductor, and pane_name_of's is agentnames.Holder: codex-fallback-go.
+- the conductor's brief gained max_load_rule's sentence, the to-lead inbox paragraph (to-lead-notes, issue 2033) and the prefix clash sentence. STEP_UP_RED_HEADS has a Go copy in internal/redscan, so conduct-brief-go reads it there and adds no frame field.
+- clash_rule and stacked_rule print internal/stacktext's push line, and clash_rule's part rule changed: conduct-rules-go.
+- start_conductor's clash check is free_agent_name's own (agentnames.FreeNameUnclashed): conduct-start-go.
+- conductor_name's two halves are Go (next.FrontConductor, drive.BacklogConductor), and seven Go callers reach `_conductor` or `_conduct-epic` through bash: conduct-names-go joins the halves and moves those callers in process.
+- port-next's epic file is gone, and next starts `swarm.sh conduct` from cmd/swarm/next.go: conduct-go.
+- rule-fixtures added fx_rules_conduct_ladder, with no step_up_findings, and docs/port/tests.tsv's pr_removes_story row says the board-pr lines are read out of build.sh: conduct-tests-outside.
+- two Go claude starts (claude.go, plugin.go) have no deadline of their own, so listing claude in the deadline check reaches them: calls-with-deadlines, which also lists its allow entry.
+- lead-stop's 45 s is internal/leadstop's: release-calls-in-budget.
+- lines only: codex-prompt-go, codex-stop-go, codex-stop-grace, conduct-env-go.
+- tests/ files and comments that a port story changes and its touches missed: codex-review-go, conduct-brief-go, conduct-go, conduct-tests-outside.
+
+No depends_on, fix, port, kind or epic line changed. Carve-out: release-calls-in-budget changes internal/release, so it is listed and written `later` until the go. No other changed story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or names env:. Your part names calls-with-deadlines, from before the plan moved that story's release part into release-calls-in-budget.
+
+Re-checks in this gate's scope. The lead reads each story against main once its upstream merges:
+- codex-review-go, codex-fallback-go and codex-prompt-go, on review-shared-rules-go.
+- conduct-brief-go, on merge-frame-fields. It adds no frame field now, so the edge only orders it.
+- codex-fallback-go, on the port-wait-agent epic (wait-agent-switch makes waitagent's Conductor the one that runs).
+- the 18 stories on port-merge (all but conduct-names-go).
+
 **Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
 - add port-close, port-wait-agent, port-tell and port-board-writers to this epic's depends_on. codex's fallback needs archive_session, the tab close and the per-byte name cut (close-archive-go, close-tabs-go, close-fields-go) and wait_conductor (port-wait-agent, bin/lib/agents.sh:2059, called at bin/swarm.sh:1404). conduct needs the inbox path and the `_conduct-epic` arm (note-path-go, tell-arms) and the board-state writer (state-writer-switch). Each of the four depends only on readers-exit and port-agent-starts, so no cycle forms. Without them the Go would run bash through the bridge, which the Go-first rule forbids. port-wait-agent has no stories, so codex-fallback-go names wait_conductor's Go in its scope and has no needs line or depends_on for it: the epic blocker is what holds it. port-review-agent stays a story-level dependency (review-shared-rules-go), never an epic one: port-review-agent's own stories will wait on story-readers-go, and two epic edges between these epics could deadlock.
 - release-calls-in-budget changes a bound. With no report deadline, release_stage's two gh calls share one 30 s deadline in place of 60 s each, so `_step` ends inside lead-stop's 45 s. Recommended: 30 s, the report's own default. The other way is a deadline taken from lead-stop's budget, which the Go cannot read. Its PR is the user's to merge (protected internal/release).
