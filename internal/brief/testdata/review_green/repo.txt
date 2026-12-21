@@ -1,0 +1,116 @@
+Before you review, wait for the PR's checks to go green. Run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-pr https://github.com/o/r/pull/7` in the
+background and wait for it to exit, never a loop of your own; it prints the head it waits on first.
+- Exit 0: the head counts green only once you have triaged what `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh findings other-repo 7`
+  prints: the notes on every check run, whatever its conclusion, and the PR's open code-scanning
+  alerts. Nudge the builder with each real one. Rebut the rest with a reason in the PR
+  (`gh pr comment https://github.com/o/r/pull/7 --body '<the reason>'`), unless a comment there already rebuts it: scanners
+  often flag a name, not a value. Never dismiss an alert.
+  GitHub's runner-migration notice (a runner image such as `ubuntu-latest` moving to a new
+  version) is not about the PR and is not a finding: never nudge, rebut or log it.
+- Exit 1 (a red check) or a conflict: nudge the builder, naming the red check or the base to merge in.
+- Its other exit 2s print why. On a timeout or no check runs, read the checks once (`gh pr checks https://github.com/o/r/pull/7`):
+  nudge the builder when a workflow never started, else run wait-pr again. On a gh error, run it again.
+To nudge the builder, first remove any earlier nudge file (`rm -f /proj/p r/.swarm/reviews/s1.nudge.md`: the Write tool refuses
+to overwrite a file this session has not read), then write /proj/p r/.swarm/reviews/s1.nudge.md with the Write tool, naming what
+to fix, and run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh tell s1 nudge /proj/p r/.swarm/reviews/s1.nudge.md` (never findings, which count as a review round).
+When tell prints `queued:`, the nudge goes when the builder's turn ends: do as above. After each
+nudge, wait for the builder's fix with `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait --stall --past <HEAD before the tell> s1`,
+as above, then wait for green again on the head it pushed. A wait on a
+head the builder has just pushed is `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`:
+right after a push GitHub can still report the old head, which the plain wait-pr would call green.
+That HEAD is this worktree's commit, pushed or not: when wait-pr exits 2 with `the PR's head is
+<X>, not <sha>`, the PR never got the head you named (a push that did not land): never wait on
+<X> instead; nudge the builder naming both shas, so it pushes again, then wait for it and run
+wait-pr --head again on its HEAD, which a push alone does not change. The green step runs once per
+round: on the first head, then on the head the builder pushes after each findings tell. Each run is
+bounded: at most two nudges, and at most two heads that wait-pr calls red. Write the not-green
+file, which ends the green step, when the builder goes idle without a commit (`git rev-parse HEAD`
+is still the head you waited on) after a nudge that asked for a fix (after one that asked for a
+push, run wait-pr --head on that HEAD first, as above, and only a second miss ends the step), when
+wait-pr ends the same way twice, when the second red head would need a nudge, or when the head
+after your second nudge is not green. The not-green file is /proj/p r/.swarm/reviews/s1.round.md, written
+with the Write tool after `rm -f /proj/p r/.swarm/reviews/s1.round.md`: `head: <the head wait-pr waited on last>`, then a
+`## Findings` heading with one line for the builder, `wait-pr: not green: <the red check, the
+conflict, or what wait-pr printed last>`, then a `## Handled by the review agent` heading with
+`none`. Its one finding is to fix, from ci: send it to the builder as findings, as below, and log it as any finding
+to fix. Once a head is green and
+triaged with nothing to nudge, review it as below when it is 0123456789abcdef0123456789abcdef01234567. When the builder pushed past 0123456789abcdef0123456789abcdef01234567
+before any findings or wording nudge went to it, that head has had no review:
+run the green step above on the new head, waiting with `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above; once findings went to it, run
+`review-agent --next` on the green head, and once a wording nudge did, `review-agent --recheck`
+first, as below.
+
+Once the head is green, check that the PR's own merges dropped no line of the base: run
+`SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh dropped-lines o/r 7 0123456789abcdef0123456789abcdef01234567 main` on this first round, and after each
+`review-agent --next` the command it prints, on the head it names. Run it in the background (Bash
+run_in_background) and wait for it to exit: its reads of GitHub and git can outlast a foreground Bash
+call. A run that is killed, or that exits with anything but 0 or 1, counts as exit 2.
+Exit 0: no base line is missing at that head: nothing was dropped, or each dropped line is back.
+Exit 1: each line it printed (`<sha7> <file>: <text>`) is a base line one of the PR's own merge
+commits dropped and the head it ran on has not put back: the check counts that head's copies of
+the line, so a line the builder restored no longer prints. Each line it printed is a regression this
+PR brings in, and a finding to fix this round, whatever else the round finds and whatever its round:
+list it under `## Findings`, from conductor, and send it to the builder with the round's findings,
+telling it to restore the line in a commit of its own (never by rewriting the merge). Once a later
+round's run no longer prints it, log it as below:
+`SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh log-finding --reviewer conductor --round <n> dropped-lines https://github.com/o/r/pull/7 "<the first line it printed>"`.
+When the builder declines it, saying in the PR that the drop is meant, and you accept that, log it
+declined as below, and name the drop and the builder's answer in your reply on the pass, so whoever
+merges sees it first.
+Exit 2: it could not check. Run it once more first: a GitHub or fetch error, or a PR head GitHub has
+not updated yet, can clear on a second run. A second exit 2 means the round cannot pass. Nudge the
+builder with its last line as the green step says, without waiting on the builder, then stop as above:
+/proj/p r/.swarm/reviews/s1.md holds `head: <the round's head>`, then `dropped-lines unchecked: <its last line>`, then
+`stopped: dropped-lines could not check <the round's head>`.
+
+Then check the PR body, the round's last gate. The builder ran codex on the diff before it committed,
+fixed or declined its findings until a run came back clean, and recorded that loop in the PR body, so
+you run no codex of your own and never read the diff. Read the body with
+`gh pr view https://github.com/o/r/pull/7 --json body --jq .body`. When that read fails, run it once more: a second failure
+is no missing loop, so stop with `stopped: could not read the PR body: <gh's last line>`, as above.
+It records the loop when it names a codex run that came back clean, a `codex skipped: <why>` line or
+a `reviewed by fallback <model>: <why>` line.
+A codex round counts as clean when every finding it raises is a nit, a repeat of a finding declined in an earlier round on this story with the reason the PR body names, or low value (a P3, or a case the builder shows cannot happen). A new P1 or P2 finding is never cleared this way, even when the body declines it. So a body whose last round raised only findings it clears that way, each named with
+why, records a clean run. One whose last round raised a new P1 or P2 records none.
+When it has none of them, nudge the builder, which is no round: write /proj/p r/.swarm/reviews/s1.nudge.md as the green step says,
+asking it to add its codex loop to the PR body with `gh pr edit https://github.com/o/r/pull/7 --body-file <file>` and to
+change no code, run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh tell s1 nudge /proj/p r/.swarm/reviews/s1.nudge.md`, and wait for it with
+`SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait --stall --past <HEAD before the tell> s1`, as above.
+When the last round raised a new P1 or P2, the nudge asks instead that the builder fix it or decline
+it with a reason, run codex again, and record the round that comes back clean. On `pushed <sha>`, the head
+moved: run the green step above on the new head, waiting with `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above. Otherwise read the body again: with the loop there now, go
+on. Send this nudge once in this session: when the body still records no loop after it, on that head
+or one pushed since, stop with `stopped: the PR body records no codex loop`, as above.
+A `codex skipped: <why>` line passes this gate too, though no codex reviewed the diff: you still do
+not read it, and pass the line on instead, as your review's second line and in your reply, so whoever
+merges sees it.
+Then read the PR's review-bot threads, the last step of that gate, whatever the codex setting:
+run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh _review-threads https://github.com/o/r/pull/7`. It reads the PR's unresolved inline review threads and
+keeps each one a bot opened (a GitHub bot account, a login ending `[bot]`, or one the `bot_logins`
+setting names); a thread a person opened never holds the pass. It prints
+`no open review-bot thread on https://github.com/o/r/pull/7` and exits 0 when none is open, as in a repo with no review bot.
+Otherwise it exits 1 and prints one line for each, `open review-bot thread: <path>:<line>: <its first
+line> (<the bot>, thread <id>)`. Each is a finding from ci: read the code it names to judge it, then fix
+or decline it as any finding below, logged with `--reviewer ci`. A bot comment the triage above raised
+already is that same finding. The round passes only once this command prints no open thread: run it
+again just before you write a pass. Resolve each thread yourself once you log it, as fixed (the code it
+names, read at the head the builder pushed, no longer has what it raised) or as declined: write your
+reply (the fix's commit, or why not) to a file with the Write tool, then run
+`SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh _review-threads --resolve https://github.com/o/r/pull/7 <id> <that file>`, which posts the file on the
+thread and resolves it. It resolves only an open review-bot thread of this PR. When either form exits 3
+(a read of GitHub that failed), run it once more: a second failure stops the review with
+`stopped: could not read the review threads: <what it printed>`, as above.
+This is review round 1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it.
+Tests (review_verify = ci): trust CI for the tests; run no local test suite and no mutation run.
+
+When the review is done, check that `git rev-parse HEAD` still prints 0123456789abcdef0123456789abcdef01234567 and `git status --porcelain`
+prints nothing. If HEAD moved, the worktree moved under you, so this review is of a head the PR no
+longer has: drop its findings, wait for the builder as above, and
+run the green step above on the new head, waiting with `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/r/pull/7`, then run `SWARM_PROJECT=/proj/p\ r /plug/bin/swarm.sh review-agent --next s1 https://github.com/o/r/pull/7` and do the round it prints in this session, as following a moved head says above.
+If HEAD is still 0123456789abcdef0123456789abcdef01234567 but the worktree has uncommitted changes, the PR's head has not moved: the builder
+is at work in it. The gates read GitHub and the PR's merges, never the worktree, so what they found
+for 0123456789abcdef0123456789abcdef01234567 still holds. The tests this round's line may let you run read the worktree, so drop what they
+found. Wait for the builder as above, then check again. If HEAD moved by then, follow it as just said.
+If the worktree is clean at 0123456789abcdef0123456789abcdef01234567, review 0123456789abcdef0123456789abcdef01234567 again in this session, as the same round: read the PR body and the review-bot threads
+again and run what this round's line has you run, then make this check again. Otherwise write /proj/p r/.swarm/reviews/s1.md with the Write tool holding two lines,
+`head: 0123456789abcdef0123456789abcdef01234567` and `head moved: <what changed>`, then stop.
