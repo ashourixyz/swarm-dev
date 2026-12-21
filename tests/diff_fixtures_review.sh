@@ -11,9 +11,9 @@
 #   fx_review         without --head: a story under merge = human, noted to its conductor, and one the
 #                     conductor reviews itself (SWARM_AGENT), not noted; under merge = agent a story that
 #                     costs money, noted, and one that does not; an epic; a story held for open parents,
-#                     one of which costs money; a URL that is no PR; and a --head review held for an open
-#                     parent, its .swarm/review-held record printed, then passed once the parent is done,
-#                     which removes it
+#                     one of which costs money; and a URL that is no PR
+#   fx_review_held    a --head review held for an open parent, its .swarm/review-held record printed,
+#                     then passed once the parent is done, which removes it
 #   fx_review_head    --head on a real origin (o/r.git, the clone ${ROOT}/r): the reviewed head; a head
 #                     that adds a clean merge of the base and is green (accepted:, base-accepted); one
 #                     whose merge leaves the PR's own diff as it was (carried); a clean merge that is red;
@@ -62,8 +62,6 @@ fx_review() {
   item p1 "status: ready" "kind: code" "epic: e"
   item p2 "status: ready" "kind: code" "epic: e" "costs: money"
   item k "status: ready" "kind: code" "epic: e" "depends_on: [p1, p2]"
-  item p3 "status: ready" "kind: code" "epic: e"
-  item hh "status: ready" "kind: code" "epic: e" "depends_on: [p3]"
   cat >> "${ROOT}/run.sh" <<'RUN'
 U=https://github.com/o/r/pull
 step "merge = human: noted to conduct-e" h "${U}/7"
@@ -74,13 +72,26 @@ step "merge = agent, no cost: no note" plain "${U}/7"
 step "an epic: no note" e "${U}/9"
 step "held for open parents, one of which costs money" k "${U}/7"
 step "a URL that is no PR" plain https://github.com/o/r/issues/7
+RUN
+  FX_CALLS=("herdr agent list")
+}
+
+# fx_review_held: under merge = agent, story hh, which costs nothing, waits on p3: a --head review is
+# held and writes .swarm/review-held/hh, printed; with p3 done, the next --head review passes and
+# removes it. No note goes out, so every call is gh's.
+fx_review_held() {
+  review_fx_project agent
+  item p3 "status: ready" "kind: code" "epic: e"
+  item hh "status: ready" "kind: code" "epic: e" "depends_on: [p3]"
+  cat >> "${ROOT}/run.sh" <<'RUN'
+U=https://github.com/o/r/pull
 step "--head held for an open parent" hh --head "$(cat "${FX}/head")" "${U}/7"
 echo "record:"; cat "${P}/.swarm/review-held/hh" 2>&1 || true
 sed 's/^status: ready$/status: done/' "${P}/docs/stories/p3.md" > "${P}/docs/stories/p3.new" && mv "${P}/docs/stories/p3.new" "${P}/docs/stories/p3.md"
 step "--head again, its parent done: a pass, the record removed" hh --head "$(cat "${FX}/head")" "${U}/7"
 ls "${P}/.swarm/review-held" 2>&1 || true
 RUN
-  FX_CALLS=("herdr agent list" "gh pr view")
+  FX_CALLS=("gh pr view")
 }
 
 # review_fx_git <args>... — diff_ci_gate_git in the project.
@@ -149,7 +160,7 @@ rm -f "${FX}/threads"; : > "${FX}/threads.fail"
 step "the threads cannot be read" unread --head "${R}" "${U}/7"
 rm -f "${FX}/threads.fail"
 RUN
-  FX_CALLS=("gh pr view" "gh pr list" "gh api graphql" "gh repo view")
+  FX_CALLS=("gh pr view" "gh pr list" "gh repo view")
 }
 
 # fx_review_decline: story d's build started, its review agent started, and a findings tell went out
