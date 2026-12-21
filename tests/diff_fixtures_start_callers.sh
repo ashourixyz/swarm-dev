@@ -81,8 +81,8 @@ callers_worktree() {
 }
 
 # A review agent on story s's PR whose first pane's shell never prints the marker: with
-# OUTER_START_RETRY, start_agent dies, its stderr teed for review_start_failed, which closes nothing
-# more and ends (try 1 of 3); review_agent logs a review-agent event, naps, and starts it again in a
+# OuterRetry, the start dies, its stderr handed to reviewagent's StartFailed, which closes nothing
+# more and ends (try 1 of 3); review-agent's start logs a review-agent event, naps, and starts it again in a
 # fresh pane, which takes it, then records the PR's head.
 fx_start_review_agent() {
   callers_project review code

@@ -38,7 +38,7 @@ const (
 var (
 	// exitFullHead is a head: value merge --head can pin: 40 lower-case hex digits.
 	exitFullHead = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	// exitBriefLine is review_brief's first line, `Review <PR URL>, the PR of story <slug>, ...`.
+	// exitBriefLine is the review brief's first line, `Review <PR URL>, the PR of story <slug>, ...`.
 	exitBriefLine = regexp.MustCompile(`^Review (https:[^ ,]*), the PR of story .*`)
 )
 
@@ -164,7 +164,7 @@ func Granted(d ExitDeps, slug string) (bool, error) {
 }
 
 // ReviewBriefURL is `review_brief_url <slug>`: the PR URL on the first line of
-// .swarm/briefs/review-<slug>.md, as review_brief writes it, or "". A brief that is not there gives ""
+// .swarm/briefs/review-<slug>.md, as ReviewBrief writes it, or "". A brief that is not there gives ""
 // and no error.
 func ReviewBriefURL(d ExitDeps, slug string) (string, error) {
 	data, err := d.Reader.Store.ReadFile(d.Reader.ProjectDir + exitBriefsDir + slug + exitItemSuffix)

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// recheckFile holds the cases and what bin/lib/build.sh's awk gave for each: recheck_named over a
-// findings file, recheck_hunks over a diff's text and the ## Handled by the review agent reader over a
+// recheckFile holds the cases and what bin/lib/build.sh's awk gave for each: RecheckNamed's over a
+// findings file, RecheckHunks' over a diff's text and the ## Handled by the review agent reader over a
 // round file. The PR that added it gives the commands that recorded it.
 const recheckFile = "testdata/recheck.json"
 

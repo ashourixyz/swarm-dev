@@ -158,7 +158,7 @@ START_BACKOFF=3
 # internal/start's notFoundRetries.
 BRIEF_RETRIES=0
 # OUTER_START_RETRY: set by a caller that starts the agent again itself when a start runs nothing
-# (review_agent, and the story command's Go, internal/story's Build, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
+# (review-agent's and the story command's Go, internal/reviewagent's Start and internal/story's Build, up to STARTS_PER_REVIEW starts, each in a fresh pane), so
 # start_agent's own fresh-pane retry stays off and the two never nest. Never from the environment.
 OUTER_START_RETRY=""
 
@@ -1079,7 +1079,7 @@ PAST_GH_MIN=5
 
 # past_pushed <end-ms> — on a wait --past, print the worktree's HEAD and succeed once the builder has
 # pushed past PAST_SHA: HEAD is another commit, the worktree is clean (git status --porcelain prints
-# nothing, as review_at_head requires) and the PR's head (gh pr view --json headRefOid) is HEAD, with
+# nothing, as review-agent's AtHead requires) and the PR's head (gh pr view --json headRefOid) is HEAD, with
 # HEAD and the clean worktree read again once gh has answered (each git status cut at WAIT_GIT_SECONDS,
 # read as not clean). git reads the worktree on every call;
 # gh is asked only once HEAD has moved and the worktree is clean, so a poll with nothing new costs no

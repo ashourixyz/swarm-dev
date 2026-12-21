@@ -1,8 +1,8 @@
 package reviewagent
 
-// This file is review_agent's start (bin/lib/build.sh:229-304 at 8dda2f2e) and review_start_failed
-// with stop_back (:762-829): the checks before a review agent starts, its tries, and what a failed
-// try leaves. Nothing runs it yet: review-agent-go wires it, filling StartDeps from the packages each
+// This file is review-agent's start (bin/lib/build.sh:229-304 at 8dda2f2e) and StartFailed with its
+// put-back of the stop note (:762-829): the checks before a review agent starts, its tries, and what a
+// failed try leaves. The review-agent entry (cmd/swarm) runs it, filling StartDeps from the packages each
 // func names.
 
 import (
@@ -32,10 +32,9 @@ const (
 	startStop    = ".stop.md"
 )
 
-// The names a start gives: its agent's prefix, its role, the command it is, and its events.
+// The names a start gives: its agent's prefix, the command it is, and its events.
 const (
 	startAgent      = "review-"
-	startRole       = "review"
 	startCommand    = "review-agent"
 	startEventTry   = "review-agent:try"
 	startKeyStatus  = "status"
@@ -91,7 +90,7 @@ type StartDeps struct {
 	StartTry func() string
 	// DoneWhen is story_items <story> 'Done when'.
 	DoneWhen func(story string) (string, error)
-	// AtHead is review_at_head: the story's repo folder, its worktree and the PR's head.
+	// AtHead is AtHead in ModeStart: the story's repo folder, its worktree and the PR's head.
 	AtHead func() (src, wt, head string, err error)
 	// Pass is review_pass <slug> <head>.
 	Pass func(head string) bool
@@ -104,7 +103,7 @@ type StartDeps struct {
 	// Base is base_for, and Round review_round <slug>.
 	Base  func(src string) (string, error)
 	Round func() (string, error)
-	// Brief is review_brief <slug> <pr> <base> <out> <head> <round>: the brief's text.
+	// Brief is the _review-brief entry over <slug> <pr> <base> <out> <head> <round>: the brief's text.
 	Brief func(base, out, head, round string) (string, error)
 	// Start is start_agent with OUTER_START_RETRY set: what it wrote on stderr, its die line included,
 	// and its exit code. What it prints on stdout goes to stdout itself.
@@ -115,7 +114,7 @@ type StartDeps struct {
 	Nap func(seconds float64) error
 }
 
-// StartFailure is one failed try, as review_agent hands it to review_start_failed: the slug, whether
+// StartFailure is one failed try, as Start hands it to StartFailed: the slug, whether
 // this try moved the findings file aside, the start's stderr, the stop note's path, and the try as
 // "N of M" ("" for none).
 type StartFailure struct {
@@ -134,7 +133,7 @@ type startRun struct {
 	first                 int
 }
 
-// Start is review_agent <slug> <PR URL>: it starts review-<slug> on the story's PR in its worktree, or
+// Start is review-agent <slug> <PR URL>: it starts review-<slug> on the story's PR in its worktree, or
 // refuses, its error the die line without "swarm: ". In bash's order: SWARM_START_TRY read and checked;
 // the slug, the URL, the story, no review-<slug> story, a Done when; the PR's head; a pass of that head
 // on a story no longer ready; the name clash; an open review-<slug> with no findings file; the trust,
@@ -261,7 +260,8 @@ func (r *startRun) tries() error {
 	if err := startRemove(r.d.FM.Store, base+startHead); err != nil {
 		return err
 	}
-	req := start.Request{Command: startCommand, Tab: r.tab, Name: startAgent + r.slug, Cwd: r.wt, Role: startRole,
+	// The role is a literal, as the roles tests (tests/roles_test.sh, cmd/swarm/roles_check_test.go) read a start's.
+	req := start.Request{Command: startCommand, Tab: r.tab, Name: startAgent + r.slug, Cwd: r.wt, Role: "review",
 		PromptFile: r.prompt, OuterRetry: true, ClaudeChecked: true}
 	for try := r.first; ; try++ {
 		tries := strconv.Itoa(try) + " of " + strconv.Itoa(r.d.Starts)
@@ -334,11 +334,11 @@ func startRemove(st iface.Store, path string) error {
 	return nil
 }
 
-// StartFailed is review_start_failed: after a try of review-<slug> failed with f.Err, it returns the
+// StartFailed runs after a try of review-<slug> failed with f.Err: it returns the
 // line to print on stdout, and no error, only when the start was unclear (startretry.Unclear) and the
 // agent runs: busy, waiting or herdr's working or blocked, or idle with its session log holding the
 // brief's first line and no expired login. The findings file then stays aside. Otherwise its error is
-// the die line, and each die first puts the stop note back (stop_back). An unclear start whose agent
+// the die line, and each die first puts the stop note back (startFailedDie). An unclear start whose agent
 // herdr cannot list, that took its brief and stopped on an expired login, or that reads any other
 // state but none, gone or herdr: keeps the findings file aside and says what to do. In every other
 // case it closes the pane (the agent's, else its tab's record for review-<slug>) through Close, puts
@@ -441,7 +441,7 @@ func startFailedClose(d StartFailedDeps, f StartFailure, state, pane, name strin
 	return note + back + retry, nil
 }
 
-// startFailedDie puts the stop note back, as stop_back: unless stop is "" or a stop note is there
+// startFailedDie puts the stop note back, unless stop is "" or a stop note is there
 // again (the new agent's). The die line is the error.
 func startFailedDie(d StartFailedDeps, stop, line string) error {
 	st := d.FM.Store

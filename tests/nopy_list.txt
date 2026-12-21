@@ -195,6 +195,10 @@ ci_red_scan_body python3 awk sed perl curl
 review_red_scan_body python3 awk sed perl curl
 review_rounds_body python3 awk sed perl curl
 review_body python3 awk sed perl
+review_recheck_body python3 awk sed perl curl
+review_next_body python3 awk sed perl curl
+review_start_body python3 awk sed perl curl
+review_start_failed_body python3 awk sed perl curl
 review_pass_body python3 awk sed perl curl
 review_pass_follow_body python3 awk sed perl curl
 watch_finished_body python3 awk sed perl curl

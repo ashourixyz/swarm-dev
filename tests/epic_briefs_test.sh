@@ -176,7 +176,7 @@ PUSH_RULE() { printf '%s' "Once you have merged \`origin/$1\` into your branch w
 check "a builder pushes a clean merge of the base at once and tests only the files it resolved" "yes|yes" \
   "$(has "$(PUSH_RULE dev)" "$(tr -s '[:space:]' ' ' <<< "${brief}")")|$(has "resolve it (keep both sides of any list), re-run the tests for the files you resolved and push" "$(tr -s '[:space:]' ' ' <<< "${brief}")")"
 # f1's review brief carries no checklist: its agent reads no diff, so the docs-move-with-behaviour line
-# and its env: example are the fallback reviewer's alone. If review_brief carries the checklist again,
+# and its env: example are the fallback reviewer's alone. If ReviewBrief carries the checklist again,
 # this goes red. The gh stub answers the PR's head with the worktree's while ${ROOT}/head exists; it
 # is removed after the check. The review-f1 agent in the herdr stub, its events and f1's
 # Done when stay for the checks below.

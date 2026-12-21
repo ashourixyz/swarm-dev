@@ -1,6 +1,6 @@
 // Package startretry holds the rules a start's retry reads, moved to Go from bash. tabpane.go is bash's
 // tab_pane (bin/lib/build.sh), which the binary's _tab-pane entry (cmd/swarm/tab_pane.go) runs for
-// build_story's retry and review_start_failed.
+// build_story's retry; reviewagent's StartFailed calls TabPane in process.
 package startretry
 
 import (

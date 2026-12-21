@@ -15,17 +15,17 @@ import (
 // Mode is the form a refusal speaks for: review-agent's start, --next or --recheck.
 type Mode string
 
-// The three forms, as review_words takes them.
+// The three forms, as WordsFor takes them.
 const (
 	ModeStart   Mode = ""
 	ModeNext    Mode = "next"
 	ModeRecheck Mode = "recheck"
 )
 
-// FetchBound is REVIEW_FETCH_SECONDS: how long the fast-forward's fetch of the PR's head may take.
+// FetchBound is how long the fast-forward's fetch of the PR's head may take.
 const FetchBound = 60 * time.Second
 
-// HeadReadBound bounds each gh read of the PR's head. bash's review_at_head and review_moved gave it
+// HeadReadBound bounds each gh read of the PR's head. The bash AtHead and Moved port gave it
 // none, so a hung gh held the review agent for good.
 const HeadReadBound = 60 * time.Second
 
@@ -35,10 +35,10 @@ const GitBound = 60 * time.Second
 // atheadSHA is a full commit SHA, as gh's headRefOid gives it.
 var atheadSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// Words is review_words: the command a refusal names, what it left undone and how to try again.
+// Words is the command a refusal names, what it left undone and how to try again.
 type Words struct{ Cmd, Undone, Again string }
 
-// WordsFor is review_words <slug> <mode>.
+// WordsFor is the Words of a refusal for slug in mode m.
 func WordsFor(slug string, m Mode) Words {
 	switch m {
 	case ModeNext:
@@ -54,7 +54,7 @@ func WordsFor(slug string, m Mode) Words {
 // REVIEW_WT and REVIEW_HEAD).
 type Head struct{ Src, Worktree, Head string }
 
-// AtHead is review_at_head <slug> <PR URL> <mode>: the story's repo, worktree and PR head, once the
+// AtHead gives, for slug's pr in mode m, the story's repo, worktree and PR head, once the
 // worktree is at the PR's head with nothing uncommitted, else a Refusal in mode's words. A PR in
 // another repo than the worktree's origin is refused through d.Record, which records it. A clean
 // worktree behind a head that adds only merges to it is fast-forwarded to it first; a dirty one
@@ -134,7 +134,7 @@ func atheadBehind(d Deps, w Words, slug, wt, at, head string, m Mode) error {
 		": wait for its builder, then " + w.Again)
 }
 
-// atheadFastForward is review_fast_forward: true once wt, clean and behind head by merges alone
+// atheadFastForward is AtHead's fast-forward: true once wt, clean and behind head by merges alone
 // (GitHub's merge of the base into the PR, which the builder never pulled), is fast-forwarded to it,
 // saying so on d.Stderr. The head is fetched from origin first, within FetchBound, when wt lacks it.
 // False, changing nothing, for a dirty worktree, one not an ancestor of the head, a head whose

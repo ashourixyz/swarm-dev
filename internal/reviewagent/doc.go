@@ -1,7 +1,7 @@
 // Package reviewagent is review-agent's rules in Go, rule for rule from bin/lib/build.sh: the
-// worktree and PR head check every form runs (AtHead, review_at_head, with review_fast_forward and
-// review_words), the pane checks (OwnPane, review_own_pane), the moved head (Moved, review_moved),
-// --next (Next, review_next) and --recheck (Recheck, review_recheck). Nothing runs it yet:
+// worktree and PR head check every form runs (AtHead, with its fast-forward and WordsFor), the pane
+// checks (OwnPane), the moved head (Moved), --next (Next), --recheck (Recheck) and the start (Start,
+// StartFailed). The review-agent entry (cmd/swarm) runs it, filling Deps' functions.
 // review-agent-go wires it, filling Deps' functions.
 //
 // A refusal is a Refusal, whose text is bash's die message past "swarm: ": the caller prints it and
@@ -26,7 +26,7 @@ type Deps struct {
 	Project, Board string
 	// PaneID is HERDR_PANE_ID, "" when it is not set.
 	PaneID string
-	// RecheckSeconds is SWARM_RECHECK_CI_SECONDS, "" when it is not set (RECHECK_CI_SECONDS then).
+	// RecheckSeconds is SWARM_RECHECK_CI_SECONDS, "" when it is not set (RecheckBound then).
 	RecheckSeconds string
 	Stderr         io.Writer // the fast-forward's line
 
@@ -45,15 +45,15 @@ type Deps struct {
 	Rounds func(slug string) (round, started int)
 	// Base is base_for of the story's repo: its base branch, or ok false.
 	Base func(src string) (base string, ok bool)
-	// RoundLine is review_round_line: the round's instruction.
+	// RoundLine is internal/brief's RoundLine (_rule round-line): the round's instruction.
 	RoundLine func(round int) string
 	// DroppedCmd is dropped_lines_cmd: the dropped-lines check of pr at head against base.
 	DroppedCmd func(pr, head, base string) string
 	// Pass is review_pass of head on file.
 	Pass func(slug, head, file string) bool
-	// Named is recheck_named: "" and true when file's findings name each point, else why and false.
+	// Named is internal/review's RecheckNamed: "" and true when file's findings name each point, else why and false.
 	Named func(file, worktree string, points []string) (why string, ok bool)
-	// Hunks is recheck_hunks: "" and true when old..head rewrites each point alone, else why and false.
+	// Hunks is internal/review's RecheckHunks: "" and true when old..head rewrites each point alone, else why and false.
 	Hunks func(worktree, old, head string, points []string) (why string, ok bool)
 	// Handled is the lines of file's ## Handled by the review agent that are not blank or none.
 	Handled func(file string) string

@@ -64,7 +64,7 @@ const (
 var (
 	// eventsPR is a PR URL in an outcome, as no_review_events' awk match reads it: leftmost, longest.
 	eventsPR = regexp.MustCompilePOSIX(`https://[^ ']*/pull/[0-9]+`)
-	// eventsAtHead is review_agent's refusal while the builder's worktree is not at the PR's head.
+	// eventsAtHead is review-agent's refusal while the builder's worktree is not at the PR's head.
 	eventsAtHead = regexp.MustCompile(`worktree is at .*, not the PR.s head`)
 	// eventsFindingsStepUp is an ok escalate whose brief carried a findings round.
 	eventsFindingsStepUp = regexp.MustCompile(`^ok \(findings-[0-9]+:`)
@@ -289,11 +289,11 @@ type eventsReviewState struct {
 // slug with a review start on record since its newest ok story start or reopen.
 //
 // An ok review-agent:next line (the next round, in its own session) counts as an ok start; a failed
-// one changes nothing. A failed start's URL is taken only where review_agent took it as one, never
+// one changes nothing. A failed start's URL is taken only where review-agent's start took it as one, never
 // from its "is not a PR URL" refusal. A round is under way when a findings round came after the start
 // (a findings tell that is ok or that herdr sent, or a findings step-up), or when the start was refused
 // because the builder is still at work with a findings round on record. A start wrote the brief when it
-// is ok or failed after the brief (review_start_failed's messages, or its mktemp). A refusal that leaves
+// is ok or failed after the brief (reviewagent's StartFailed's messages, or its mktemp). A refusal that leaves
 // an earlier ok start of this build in place (review-<slug> still reviewing, or its name still held)
 // changes nothing, and so does a refusal of a head whose findings file passes it. A slug whose ok start
 // an ok close of its review agent followed is left out: the close is the conductor's own act.
@@ -374,7 +374,7 @@ func eventsReviewStart(s *eventsReviewState, slug, rname, o string, ok bool) {
 	s.wrote = ok || o == eventsMktempFailed || strings.HasPrefix(o, failed+" did not start") ||
 		strings.HasPrefix(o, failed+"'s start was unclear") || strings.HasPrefix(o, failed+" took its brief")
 	s.atwork = !ok && (eventsAtHead.MatchString(o) || strings.Contains(o, eventsUncommitted))
-	// Only a URL review_agent took as one: every message but its "is not a PR URL" refusal names a URL
+	// Only a URL review-agent's start took as one: every message but its "is not a PR URL" refusal names a URL
 	// that passed its check.
 	if !ok && !strings.Contains(o, eventsNotPRURL) {
 		s.url = eventsPR.FindString(o)

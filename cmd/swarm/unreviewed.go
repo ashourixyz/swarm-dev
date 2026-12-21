@@ -37,7 +37,7 @@ const (
 )
 
 func init() {
-	// review_at_head (bin/lib/build.sh) runs it before it compares the story's worktree with the PR's head.
+	// reviewagent's AtHead runs it in process (review-agent's record) before it compares the worktree with the PR's head.
 	register("_unreviewed", entry{needsFrame: true, run: func(c *call) int { return unreviewed(c, gh.Host{}) }})
 }
 
@@ -49,7 +49,7 @@ const (
 )
 
 // unreviewed is the _unreviewed entry, `record <slug> <origin URL> <PR URL> <what was not done>`,
-// which review_at_head runs before it compares the story's worktree with the PR's head. When
+// which reviewagent's AtHead runs before it compares the story's worktree with the PR's head. When
 // review.OtherRepo finds the PR in another repo than origin, the worktree's remote, it asks gh for each
 // repo's current owner/name (gh api follows GitHub's redirect from a renamed or moved repo), and a PR
 // of the same repo under both names prints nothing and exits 0. For a PR in another repo still, it
@@ -57,8 +57,8 @@ const (
 // from its story file and the board's state), to .swarm/unreviewed/<slug>, a new line on each refusal
 // (review.UnreviewedSection lists each PR once). It then prints review-agent's refusal, which names
 // both repos and <what was not done>, and exits unreviewedOther. Otherwise it prints nothing, writes
-// nothing and exits 0, and review_at_head's own refusal follows. A gh read that fails stops it with
-// unreviewedFailed, which review_at_head refuses on.
+// nothing and exits 0, and AtHead's own refusal follows. A gh read that fails stops it with
+// unreviewedFailed, which AtHead refuses on.
 func unreviewed(c *call, host iface.CodeHost) int {
 	if len(c.args) != unreviewedArgs || c.args[0] != unreviewedRecord {
 		return c.die(exitUsage, unreviewedUsage+", and was given "+strconv.Itoa(len(c.args))+" argument(s)")

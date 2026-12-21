@@ -25,7 +25,7 @@ const (
 	reviewPrefix    = "review-"            // a review agent's name is this and the story's slug
 	reviewRole      = "review"             // agents.tsv's role for a review agent
 	noPRURL         = "<PR URL>"           // the exit's placeholder when the brief names no PR
-	briefPRStart    = "Review "            // review_brief's first line starts with it, then the PR URL
+	briefPRStart    = "Review "            // the review brief's first line starts with it, then the PR URL
 	briefPRSep      = ", the PR of story " // and goes on with it, then the slug
 	agentsRoleCol   = 1
 	agentsNameCol   = 2
@@ -111,7 +111,7 @@ func IsReviewAgent(agentsTSV, name string) bool {
 	return role == reviewRole
 }
 
-// BriefPR is the PR URL on the first line of a story's review brief, which review_brief writes as
+// BriefPR is the PR URL on the first line of a story's review brief, which ReviewBrief writes as
 // `Review <PR URL>, the PR of story <slug>, ...`, or "" when the line is not of that form for slug.
 func BriefPR(brief, slug string) string {
 	first, _, _ := strings.Cut(brief, "\n")

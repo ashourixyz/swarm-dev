@@ -8,8 +8,8 @@ import (
 )
 
 func init() {
-	// bash's tab_pane (bin/lib/build.sh) runs it for review_start_failed, with the
-	// frame's STATE_DIR. herdr runs from PATH, its one pane list bounded by startretry.TabPaneWait.
+	// bash's tab_pane (bin/lib/build.sh) runs it, with the frame's STATE_DIR; reviewagent's StartFailed
+	// calls startretry.TabPane in process. herdr runs from PATH, its one pane list bounded by startretry.TabPaneWait.
 	register("_tab-pane", entry{run: tabPaneCmd})
 }
 

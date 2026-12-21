@@ -292,7 +292,7 @@ func atheadDeps(r *atheadRun, proj string, stderr *bytes.Buffer) Deps {
 	}
 }
 
-// atheadHandled is review_recheck's awk over the round file: each line of its ## Handled by the
+// atheadHandled is the bash --recheck's awk over the round file: each line of its ## Handled by the
 // review agent that is not blank and not a none.
 func atheadHandled(file string) string {
 	data, _ := os.ReadFile(file)
@@ -413,7 +413,7 @@ func atheadReplayAll(t *testing.T, form string) {
 	}
 }
 
-// Each AtHead case's output, calls and files are bash review_at_head's: at the head, behind it, on a
+// Each AtHead case's output, calls and files are bash's, as bash.txt records them: at the head, behind it, on a
 // base-merged head, dirty, fast-forwarded, a fetch past FetchBound, another repo and a record that
 // fails, in each mode's words.
 func TestAtHeadMatchesBash(t *testing.T) { atheadReplayAll(t, "at") }
@@ -432,7 +432,7 @@ func TestAtHeadEveryCaseRecorded(t *testing.T) {
 	}
 }
 
-// The fast-forward's fetch runs under FetchBound, 60 seconds as REVIEW_FETCH_SECONDS: a fetch that
+// The fast-forward's fetch runs under FetchBound, 60 seconds as bash's bound was: a fetch that
 // takes longer is cut and the worktree is refused, not fast-forwarded.
 func TestAtHeadFetchBound(t *testing.T) {
 	if FetchBound != 60*time.Second {

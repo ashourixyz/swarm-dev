@@ -63,7 +63,7 @@ type Request struct {
 	Names                            string // the story's env: names, which the caller checked
 	Model                            string // a step-up's rung, run in place of the policy's model; empty keeps it
 	// OuterRetry is set by a caller that starts the agent again itself when a start runs nothing
-	// (build_story and review_agent), so Start's own fresh-pane retry stays off and the two never nest.
+	// (build_story and reviewagent's Start), so Start's own fresh-pane retry stays off and the two never nest.
 	OuterRetry bool
 	// PaneWorkspace is the workspace the pane opens in when the caller names one (start_conductor's).
 	PaneWorkspace string
@@ -389,7 +389,7 @@ func codexArgs(d Deps, c Config, a *agent) error {
 // herdrStart runs herdr agent start in the pane. A freshly split pane is not always an available shell
 // yet (agent_pane_busy): it tries once more. A refusal that found no agent or pane (retryable) gets
 // notFoundRetries in all, each after a longer nap and said on stderr in words that hold none of herdr's
-// codes, as build_story and review_agent read those codes from this stderr. A start refused as not ready
+// codes, as build_story and reviewagent's Start read those codes from this stderr. A start refused as not ready
 // still holds the name in its pane, so that pane is closed and the next try opens a fresh one.
 func herdrStart(d Deps, c Config, a *agent) error {
 	out := ""

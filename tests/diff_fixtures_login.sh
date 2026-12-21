@@ -5,7 +5,7 @@
 # the same way, write the same files and make the same herdr calls. Two commands reach it:
 # `swarm.sh wait <agent>` on an idle agent (wait_agent), and the agent start `swarm.sh review-agent
 # <slug> <PR URL>` whose start was unclear while the agent sits idle with its brief in its session log
-# (review_start_failed). diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# (reviewagent's StartFailed). diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
 # glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
@@ -120,7 +120,7 @@ LOGIN_DATE='2026-11-01T12:00:00Z'
 # s of epic e (repo svc), whose worktree ROOT/svc-wt/s is at the PR's head. The brief's send to the
 # agent is unclear (herdr's prompt call fails with no reply), and the agent sits idle: herdr and
 # claude list it idle. herdr's next agent list after the send writes the brief into its session log as
-# a user prompt, so only review_start_failed's own read finds it; with <flavour> auth, the turn the
+# a user prompt, so only StartFailed's own read finds it; with <flavour> auth, the turn the
 # brief started stops on an expired login. gh answers every call with the PR's head. claude and a
 # python3 that mints the one session id LOGIN_SID, so every run's files and calls hold the same id, go
 # first on PATH. A prompt timeout of 5 s has prompt_settle read the agent once a send, not 12 times.
