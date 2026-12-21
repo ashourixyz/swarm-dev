@@ -1,0 +1,11 @@
+rc 1
+stdout ~
+stderr swarm: herdr: pane_not_found\nswarm: review-agent: review-s1 did not start (its pane %3 is closed); the last review is kept aside in /proj/.swarm/reviews/s1.md.prev\n
+events review-agent:try\ts1\t(try 1 of 3) started\n
+calls start s1 review-s1 /src-wt review review-s1.md outer=1 try=unset\nclose %3 review-s1\n
+reviews/s1.md head: NEW\n
+reviews/s1.md.prev head: OLD\n
+reviews/s1.stop.md stopped: new\n
+reviews/s1.stop.md.prev stopped: old\n
+reviews/s1.head ~
+briefs/review-s1.md \n  Review s1 on main at abc123, round 1.\nmore\n

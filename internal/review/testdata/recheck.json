@@ -1,0 +1,514 @@
+{
+ "recorded": {
+  "awk": "awk version 20200816",
+  "git": "git version 2.56.1"
+ },
+ "cases": [
+  {
+   "name": "a finding citing its point",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 says it twice\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "the worktree prefix dropped",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- /tmp/a work tree/doc.md:3 is wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "the worktree prefix dropped twice over",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- /tmp/a work/tmp/a work tree/ tree/doc.md:3 x\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a point no finding cites",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 is wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3",
+    "doc.md:8"
+   ],
+   "want": "doc.md:8 is no point the ## Findings of .swarm/reviews/s.round.md name"
+  },
+  {
+   "name": "a cite of no point",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 is wrong, as is other.md:4\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite other.md:4, which is no point given, so a pass would drop it: - doc.md:3 is wrong, as is other.md:4"
+  },
+  {
+   "name": "a hyphen range",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 x\n- doc.md:3-8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite doc.md:3-8, which is no point given, so a pass would drop it: - doc.md:3-8 are wrong"
+  },
+  {
+   "name": "a comma list",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3,8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite doc.md:3,8, which is no point given, so a pass would drop it: - doc.md:3,8 are wrong"
+  },
+  {
+   "name": "a comma list hides its second point",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3,8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3",
+    "doc.md:8"
+   ],
+   "want": "doc.md:8 is no point the ## Findings of .swarm/reviews/s.round.md name"
+  },
+  {
+   "name": "a slash list",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3/8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite doc.md:3/8, which is no point given, so a pass would drop it: - doc.md:3/8 are wrong"
+  },
+  {
+   "name": "an en-dash range",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3–8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite doc.md:3–8, which is no point given, so a pass would drop it: - doc.md:3–8 are wrong"
+  },
+  {
+   "name": "an em-dash range",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3—8 are wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite doc.md:3—8, which is no point given, so a pass would drop it: - doc.md:3—8 are wrong"
+  },
+  {
+   "name": "an em dash with no line after it",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3— the wording\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a bare :line",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 (and :8) is wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite :8, which is no point given, so a pass would drop it: - doc.md:3 (and :8) is wrong"
+  },
+  {
+   "name": "a finding that cites a time",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 ran at 10:30\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite 10:30, which is no point given, so a pass would drop it: - doc.md:3 ran at 10:30"
+  },
+  {
+   "name": "a finding that names no point",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 is wrong\n- the tone is off\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md hold a finding that names no point given, which a pass would drop: - the tone is off"
+  },
+  {
+   "name": "a path with a space",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- my doc.md:3 is wrong\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "other sections and blank lines",
+   "kind": "named",
+   "findings": "head: abc\ndoc.md:9 before\n## Findings\n\n \t\n- doc.md:3 x\n## Handled by the review agent\n- other.md:4 declined\n## Findings again\n- doc.md:8 y\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3",
+    "doc.md:8"
+   ],
+   "want": ""
+  },
+  {
+   "name": "no Findings section",
+   "kind": "named",
+   "findings": "head: abc\n## Notes\n- doc.md:3 x\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "doc.md:3 is no point the ## Findings of .swarm/reviews/s.round.md name"
+  },
+  {
+   "name": "a point given twice",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 x\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3",
+    "doc.md:3"
+   ],
+   "want": "doc.md:3 is no point the ## Findings of .swarm/reviews/s.round.md name"
+  },
+  {
+   "name": "CRLF lines",
+   "kind": "named",
+   "findings": "head: abc\r\n## Findings\r\n\r\n- doc.md:3 x\r\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "the first refusal of three kinds",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- the tone\n- other.md:1 x\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "doc.md:3 is no point the ## Findings of .swarm/reviews/s.round.md name"
+  },
+  {
+   "name": "a miss before a bare line",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 (:9)\n- doc.md:3-4\n",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "the ## Findings of .swarm/reviews/s.round.md cite :9, which is no point given, so a pass would drop it: - doc.md:3 (:9)"
+  },
+  {
+   "name": "no newline at the end",
+   "kind": "named",
+   "findings": "head: abc\n\n## Findings\n\n- doc.md:3 x",
+   "file": ".swarm/reviews/s.round.md",
+   "worktree": "/tmp/a work tree",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a named line rewritten",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..23bdeae 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+line three\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "adds more lines than it removes",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..b931db7 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3,2 @@ line 2\n-line 3\n+a\n+b\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "adds 1 line(s) to doc.md at line 3, more than it removes"
+  },
+  {
+   "name": "a line added",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..9d06562 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3,0 +4 @@ line 3\n+new\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "adds 1 line(s) to doc.md at line 3, more than it removes"
+  },
+  {
+   "name": "a line removed",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..87b7aac 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +2,0 @@ line 2\n-line 3\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": ""
+  },
+  {
+   "name": "an old line no point names",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..5d0f636 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\n@@ -5 +5 @@ line 4\n-line 5\n+y\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes doc.md at line 5, which no file:line point names"
+  },
+  {
+   "name": "adjacent edits in one hunk",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..05bceee 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3,2 +3,2 @@ line 2\n-line 3\n-line 4\n+x\n+y\n",
+   "points": [
+    "doc.md:3",
+    "doc.md:4"
+   ],
+   "want": ""
+  },
+  {
+   "name": "two hunks and two files",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..8204ce5 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -2 +2 @@ line 1\n-line 2\n+x\n@@ -9 +9 @@ line 8\n-line 9\n+y\ndiff --git a/z.md b/z.md\nindex b680253..d7f758c 100644\n--- a/z.md\n+++ b/z.md\n@@ -1 +1 @@\n-z\n+zz\n",
+   "points": [
+    "doc.md:2",
+    "doc.md:9",
+    "z.md:1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "an added file",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..cd62ede 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\ndiff --git a/new.md b/new.md\nnew file mode 100644\nindex 0000000..8ba3a16\n--- /dev/null\n+++ b/new.md\n@@ -0,0 +1 @@\n+n\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes more than lines of a/new.md b/new.md (new file mode 100644)"
+  },
+  {
+   "name": "a deleted file",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..cd62ede 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\ndiff --git a/gone.md b/gone.md\ndeleted file mode 100644\nindex 01058d8..0000000\n--- a/gone.md\n+++ /dev/null\n@@ -1 +0,0 @@\n-g\n",
+   "points": [
+    "doc.md:3",
+    "gone.md:1"
+   ],
+   "want": "changes more than lines of a/gone.md b/gone.md (deleted file mode 100644)"
+  },
+  {
+   "name": "a renamed file",
+   "kind": "hunks",
+   "diff": "diff --git a/a.md b/a.md\ndeleted file mode 100644\nindex de98044..0000000\n--- a/a.md\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-a\n-b\n-c\ndiff --git a/b.md b/b.md\nnew file mode 100644\nindex 0000000..de98044\n--- /dev/null\n+++ b/b.md\n@@ -0,0 +1,3 @@\n+a\n+b\n+c\n",
+   "points": [
+    "a.md:1"
+   ],
+   "want": "changes more than lines of a/a.md b/a.md (deleted file mode 100644)"
+  },
+  {
+   "name": "a mode-changed file",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nold mode 100644\nnew mode 100755\nindex fa2da6e..cd62ede\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes more than lines of a/doc.md b/doc.md (old mode 100644)"
+  },
+  {
+   "name": "a binary file",
+   "kind": "hunks",
+   "diff": "diff --git a/bin.dat b/bin.dat\nindex b2ea043..20eece0 100644\nBinary files a/bin.dat and b/bin.dat differ\n",
+   "points": [
+    "bin.dat:1"
+   ],
+   "want": "changes more than lines of a/bin.dat b/bin.dat (Binary files a/bin.dat and b/bin.dat differ)"
+  },
+  {
+   "name": "an empty diff",
+   "kind": "hunks",
+   "diff": "",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes nothing"
+  },
+  {
+   "name": "a named point left unchanged",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..cd62ede 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\n",
+   "points": [
+    "doc.md:3",
+    "doc.md:08"
+   ],
+   "want": "does not change doc.md:08, a named point"
+  },
+  {
+   "name": "a point with a leading zero",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..cd62ede 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\n",
+   "points": [
+    "doc.md:03"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a file no point names",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex fa2da6e..cd62ede 100644\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@ line 2\n-line 3\n+x\ndiff --git a/other.md b/other.md\nindex 13e7564..1a9cc2b 100644\n--- a/other.md\n+++ b/other.md\n@@ -1 +1 @@\n-o\n+p\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes other.md, which no file:line point names"
+  },
+  {
+   "name": "a no-newline-at-end marker",
+   "kind": "hunks",
+   "diff": "diff --git a/end.md b/end.md\nindex 0a207c0..817f660 100644\n--- a/end.md\n+++ b/end.md\n@@ -2 +2 @@ a\n-b\n\\ No newline at end of file\n+c\n\\ No newline at end of file\n",
+   "points": [
+    "end.md:2"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a diff path with a space",
+   "kind": "hunks",
+   "diff": "diff --git a/my doc.md b/my doc.md\nindex 7898192..6178079 100644\n--- a/my doc.md\t\n+++ b/my doc.md\t\n@@ -1 +1 @@\n-a\n+b\n",
+   "points": [
+    "doc.md:1"
+   ],
+   "want": "changes my doc.md\t, which no file:line point names"
+  },
+  {
+   "name": "a context line",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\n--- a/doc.md\n+++ b/doc.md\n@@ -3 +3 @@\n-line 3\n+x\n ctx\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "has a line recheck cannot read:  ctx"
+  },
+  {
+   "name": "a line before any header",
+   "kind": "hunks",
+   "diff": "junk\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "has a line recheck cannot read: junk"
+  },
+  {
+   "name": "headers that disagree",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/x.md\n--- a/doc.md\n+++ b/x.md\n@@ -3 +3 @@\n-a\n+b\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes a/doc.md b/x.md, which no file:line point names"
+  },
+  {
+   "name": "a hunk with no file header",
+   "kind": "hunks",
+   "diff": "@@ -3 +3 @@\n-a\n+b\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes  at line 3, which no file:line point names"
+  },
+  {
+   "name": "a marker in the headers",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\n\\ odd\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "changes more than lines of a/doc.md b/doc.md (\\ odd)"
+  },
+  {
+   "name": "headers only",
+   "kind": "hunks",
+   "diff": "diff --git a/doc.md b/doc.md\nindex 1..2 100644\n--- a/doc.md\n+++ b/doc.md\n",
+   "points": [
+    "doc.md:3"
+   ],
+   "want": "does not change doc.md:3, a named point"
+  },
+  {
+   "name": "handled lines carried",
+   "kind": "handled",
+   "round": "head: x\n## Findings\n- a\n## Handled by the review agent\n\n- declined doc.md:4 as a nit\n- None.\n * NONE\nnone\n- also handled  \n## Next\n- not this\n",
+   "old": "0123456789abcdef0123456789abcdef01234567",
+   "want": "Carried from the round on 0123456, each logged and rebutted then:\n- declined doc.md:4 as a nit\n- also handled  "
+  },
+  {
+   "name": "handled with none lines only",
+   "kind": "handled",
+   "round": "head: x\n## Handled by the review agent\n- None.\n\n",
+   "old": "0123456789abcdef0123456789abcdef01234567",
+   "want": "None."
+  },
+  {
+   "name": "no handled section",
+   "kind": "handled",
+   "round": "head: x\n## Findings\n- a\n",
+   "old": "0123456789abcdef0123456789abcdef01234567",
+   "want": "None."
+  },
+  {
+   "name": "a short old head",
+   "kind": "handled",
+   "round": "## Handled by the review agent\n- kept\n",
+   "old": "abc",
+   "want": "Carried from the round on abc, each logged and rebutted then:\n- kept"
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+
+This story is stacked on pa pb: their branches (origin/story/pa, origin/story/pb) are in its diff against origin/main, but their code is not this story's. Leave it out of everything you write: it is neither a finding nor out of scope.

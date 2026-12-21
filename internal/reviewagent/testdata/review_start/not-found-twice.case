@@ -1,0 +1,8 @@
+# pane_not_found twice, then a start
+epic	e1
+files	findings,stop
+pane	%3
+state	gone
+start1	1|swarm: herdr: pane_not_found\n|
+start2	1|swarm: herdr: pane_not_found\n|
+start3	0||

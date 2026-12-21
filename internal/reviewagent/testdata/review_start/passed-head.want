@@ -1,0 +1,11 @@
+rc 1
+stdout ~
+stderr swarm: review-agent: /proj/.swarm/reviews/s1.md is a pass of abc123, the PR's head, and s1 is no longer ready, so its hand-off (review, then merge or the user's merge) has the PR; nothing was started: a conductor starts nothing for this head, and the lead moves /proj/.swarm/reviews/s1.md aside first to review it again\n
+events ~
+calls ~
+reviews/s1.md head: OLD\n
+reviews/s1.md.prev ~
+reviews/s1.stop.md ~
+reviews/s1.stop.md.prev ~
+reviews/s1.head ~
+briefs/review-s1.md ~
