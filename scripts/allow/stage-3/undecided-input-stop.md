@@ -450,3 +450,16 @@ The login_review fixtures start a review agent, so its brief, the prompt herdr s
 +it, or s does not depend on the one that does, the PR does not pass, whatever else holds: stop with
 +`stopped: <the input> is not supplied by any story s depends on`, as below.
 ```
+
+## review_brief_body stdout
+
+```diff
+ Judge each finding against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.
++
++Check the inputs the PR leaves open before any round passes. Read the PR body (`gh pr view https://github.com/o/proj/pull/7
++--json body --jq .body`) and each file its description names. This check reads that text, never
++the diff. When it says a value or resource the change needs is undecided, left for the lead, or made
++by nothing yet, find the story under <root>/proj/docs/stories/ that supplies it, and check that the `depends_on:` of <root>/proj/docs/stories/fix-main-abc1234.md names that story. When no story supplies
++it, or fix-main-abc1234 does not depend on the one that does, the PR does not pass, whatever else holds: stop with
++`stopped: <the input> is not supplied by any story fix-main-abc1234 depends on`, as below.
+```

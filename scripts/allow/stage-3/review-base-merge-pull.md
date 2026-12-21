@@ -543,3 +543,21 @@ The two fixtures that start a review agent show the new lines in the brief, the 
 +is open to pull: send the conductor the stop note, as for any other refusal below, naming both
 +refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
 ```
+
+## review_brief_body stdout
+
+```diff
+ <the new head>, which nobody reviewed`.
++When merge refuses with `base merge unchecked:`, GitHub merged the base into the PR's branch, but
++merge could not check that new head, so it merged nothing. Move your pass of 7bfdead12abbb4550e4faa9fa6972bcb43167d44 aside with
++`mv <root>/proj/.swarm/reviews/fix-main-abc1234.md <root>/proj/.swarm/reviews/fix-main-abc1234.md.prev`, then run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh review-agent --next fix-main-abc1234 https://github.com/o/proj/pull/7` at once, with no nudge first: it
++fast-forwards a clean worktree that is behind a head adding only merges, so it needs no builder open.
++When it prints a round, run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh wait-pr --head
++<that head, from git rev-parse HEAD> https://github.com/o/proj/pull/7`, and do that round in this session, as following a moved
++head says above. Nudge the builder only when it refuses because the worktree has uncommitted changes
++or is not at the PR's head: nudge it (<root>/proj/.swarm/reviews/fix-main-abc1234.nudge.md, then `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell fix-main-abc1234 nudge <root>/proj/.swarm/reviews/fix-main-abc1234.nudge.md`) to pull its branch
++(`git pull --ff-only origin story/fix-main-abc1234`) and change nothing else, then review the new head in this
++session: run the green step above on the new head, waiting with `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh wait-pr --head <that head, from git rev-parse HEAD> https://github.com/o/proj/pull/7`, then run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh review-agent --next fix-main-abc1234 https://github.com/o/proj/pull/7` and do the round it prints in this session, as following a moved head says above. When that tell refuses with `could not reach`, no builder
++is open to pull: send the conductor the stop note, as for any other refusal below, naming both
++refusals, and stop. When --next refuses any other way, stop with what it printed, as above.
+```
