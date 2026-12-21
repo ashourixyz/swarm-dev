@@ -632,13 +632,16 @@ EXEC_PORTED="wait-pr watch dropped-lines"
 # dispatch <command> [args] — run one command. A ported command, one with a marker bin/ported/<name>
 # (is_ported), runs in the binary (binary_run), inside this frame: the project, the board and the
 # settings are resolved above, and SWARM_FORBID_PROJECT and the gh shim already apply. A marked name in
-# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). Every other
-# name goes to its arm below.
+# EXEC_PORTED replaces swarm.sh's process with the binary instead (binary_exec). A wait with --lead
+# takes its lead form first (wait_lead_form). Every other name goes to its arm below.
 dispatch() {
   cmd="${1:-}"; shift || true
   # The lead's first command labels its herdr workspace; the test hooks and lead-stop.sh's _step
   # (whose stderr the hook drops, which would hide a refusal) do not.
   [[ "${cmd}" == _* ]] || lead_rename
+  # wait --lead runs its bash here, marker or not (wait_lead_form): the same pid and `swarm.sh wait --lead`
+  # command line lead_holder finds, with its own traps. port-lead-wait removes this line.
+  [[ "${cmd}" != wait || " $* " != *" --lead "* ]] || wait_lead_form "$@"
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
