@@ -1,0 +1,3 @@
+# a start on the first try drops the last review and stop note, and records the head
+files	findings,stop
+start1	0|a warning\n|

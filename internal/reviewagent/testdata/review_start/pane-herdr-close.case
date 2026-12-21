@@ -1,0 +1,6 @@
+# close_pane fails and herdr closes it: logged, and tried again
+pane	%3
+state	gone
+close	herdr
+start1	1|swarm: herdr: pane_not_found\n|
+start2	0||

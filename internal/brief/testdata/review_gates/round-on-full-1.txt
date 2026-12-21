@@ -1,0 +1,7 @@
+This is review round 1 of the story: its gates are the green step, the dropped-lines check and the PR body's codex loop, and you run no codex: the builder ran it.
+Tests (review_verify = full): on this round, round 1, you may run the project's tests for the
+files the PR changes, as its AGENTS.md or Makefile selects them, never its whole suite, and check the
+builder's mutation proofs: each FAIL line its PR body pastes names a test the diff adds or changes, and
+any proof you run again breaks the fix in a copy of this worktree, never here. Leave this worktree as
+you found it: delete any file the tests wrote, so `git status --porcelain` prints nothing at the
+end-of-review check. Rounds 2 and later run no tests of their own.

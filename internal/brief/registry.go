@@ -9,13 +9,14 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// Input is what a rule reads: the store, the plugin's root (the frame's home) and the project's
-// (PROJECT_DIR), and Setting, a setting's value by key (bash's CFG_<key>), as the frame gives them.
+// Input is what a rule reads: the store, the plugin's root (the frame's home), the project's
+// (PROJECT_DIR) and the board's (BOARD), and Setting, a setting's value by key (bash's CFG_<key>), as the frame gives them.
 type Input struct {
 	CapRound      int    // the review round from which the round cap holds findings back (bash's CAP_ROUND)
 	FindingsLog   string // the findings log's path
 	Store         iface.Store
 	Home, Project string
+	Board         string
 	Setting       func(key string) string
 }
 

@@ -1,0 +1,6 @@
+# a pane the closer cannot close is never tried again
+files	findings,stop
+pane	%3
+state	gone
+close	no
+start1	1|swarm: herdr: pane_not_found\n|

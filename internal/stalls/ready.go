@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
+	"github.com/redscaresu/swarm-dev/internal/review"
 )
 
 // The words the who-merges rules read.
@@ -35,13 +36,6 @@ var epicName = regexp.MustCompile(`^[a-z0-9-]*$`)
 
 // grantValues are the values an HLD's grants: may hold, as board.sh's GRANTS lists them.
 var grantValues = []string{"epics", "stories", "merge", "release"}
-
-// baseMergedLinks is how many base-merged or base-accepted heads a pass is followed back through, as
-// build.sh's BASE_MERGED_LINKS.
-const baseMergedLinks = 10
-
-// alnumHead is a from-head base_merged_from and base_accepted_from give.
-var alnumHead = regexp.MustCompile(`^[[:alnum:]]+$`)
 
 // ReadyLines is every open story PR that is no draft and does not conflict with its base, whose head's
 // checks are green and whose findings file is a pass on that head (passesOn) and lists no finding
@@ -164,27 +158,11 @@ func grants(v string) []string {
 }
 
 // passesOn reports whether slug's findings file is a pass on its PR's head, or on the head it was
-// made from by merging the base in, followed back baseMergedLinks heads at most, as review_pass reads
-// them: such a head's only new content is the base's.
+// made from by merging the base in, as review.Pass reads them: such a head's only new content is the
+// base's.
 func (b Board) passesOn(slug string) bool {
 	st := b.Stories[slug]
-	h := st.PR.Head
-	for links := 0; ; links++ {
-		if passes(st.Review.Text, h) {
-			return true
-		}
-		if links >= baseMergedLinks {
-			return false
-		}
-		from := b.BaseMerged[slug][h]
-		if !alnumHead.MatchString(from) {
-			from = b.BaseAccepted[slug][h]
-		}
-		if !alnumHead.MatchString(from) || from == h {
-			return false
-		}
-		h = from
-	}
+	return review.Pass(st.Review.Text, st.PR.Head, review.CarriedBases(b.BaseMerged[slug], b.BaseAccepted[slug]))
 }
 
 // Carried is events.tsv's record of the heads made by merging the base into a story's PR, by slug,

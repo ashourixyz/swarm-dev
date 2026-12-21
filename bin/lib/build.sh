@@ -828,37 +828,22 @@ review_start_failed() {
   die "review-agent: review-$1 did not start${note}${back}${retry}"
 }
 
-# BASE_MERGED_LINKS: how many base-merged or base-accepted heads review_pass follows back from a head to a reviewed one.
-BASE_MERGED_LINKS=10
-
-# review_pass <slug> <sha> [file] [links] — true when <slug>'s findings file (or <file>, as review_recheck's
+# review_pass <slug> <sha> [file] — true when <slug>'s findings file (or <file>, as review_recheck's
 # round file) is a pass on <sha>: its head: line is <sha>, and it has a ## Findings section and no head
 # moved: line (review_rule's test). A head that merge made by merging the base into the PR (events.tsv's
 # `base-merged <sha> from <head>`, base_merged_from), or that review --head took as adding only clean
 # merges of the base to the head it named (`base-accepted <slug> <sha> from <head>`, base_accepted_from),
-# passes when that head does, since its only new content is the base's; <links> counts the heads
-# followed so far, BASE_MERGED_LINKS at most.
-review_pass() {
-  local f="${3:-${PROJECT_DIR}/.swarm/reviews/$1.md}" from
-  if grep -qx "head: $2" "${f}" 2>/dev/null && grep -q '^## Findings' "${f}" && ! grep -q '^head moved:' "${f}"; then return 0; fi
-  (( ${4:-0} < BASE_MERGED_LINKS )) || return 1
-  from="$(base_merged_from "$1" "$2")"
-  [[ -n "${from}" ]] || from="$(base_accepted_from "$1" "$2")"
-  [[ -n "${from}" && "${from}" != "$2" ]] && review_pass "$1" "${from}" "${3:-}" $(( ${4:-0} + 1 ))
-}
+# passes when that head does, since its only new content is the base's, followed back ten heads at most.
+# The binary's _review-pass (cmd/swarm/review_pass.go, internal/review's Pass).
+review_pass() { binary_run _review-pass "$@"; }
 
 # review_on_head <slug> <sha> — true while <sha> has a review agent's review, for watch and next
 # (queued_line): its findings file for <sha> is a pass, <sha> is a head merge made from a head that
 # passed (review_pass), or, with no file for <sha> yet, a review agent
 # started on it (.swarm/reviews/<slug>.head) and review-<slug> is still open in a pane this project
-# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review.
-review_on_head() {
-  local f="${PROJECT_DIR}/.swarm/reviews/$1.md"
-  if grep -qx "head: $2" "${f}" 2>/dev/null; then review_pass "$1" "$2"; return; fi
-  # A head merge made from a reviewed head by merging the base in (review_pass) is reviewed too.
-  if review_pass "$1" "$2"; then return 0; fi
-  [[ "$(cat "${f%.md}.head" 2>/dev/null)" == "$2" && -n "$(agent_field "$(agent_name "review-$1")" pane_id)" ]]
-}
+# opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
+# _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
+review_on_head() { binary_run _review-on-head "$1" "$2"; }
 
 # review_stack_note <slug> <base> — for a story stacked on parents (stacked_parents on: those merged
 # in, not one internal/stack's Start left out), that their commits are in its diff against <base> but are not its
@@ -869,10 +854,6 @@ review_stack_note() {
   for p in ${parents//,/ }; do b+="${b:+, }origin/story/${p}"; done
   printf '\n%s\n' "This story is stacked on ${parents}: their branches (${b}) are in its diff against origin/$2, but their code is not this story's. Leave it out of everything you write: it is neither a finding nor out of scope."
 }
-
-# SCOPE_RULE: what a reviewer holds out of scope, in the review agent's brief and codex's story prompt
-# (so the fallback reviewer's too), the same words in each.
-SCOPE_RULE="A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it."
 
 # SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
 # a story security_story picks.
@@ -891,73 +872,16 @@ SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secr
 # commands/plan-epic.md asks the same questions of a risk: high story's plan.
 security_story() { binary_run _security-story "$1"; }
 
-# DECISION_MAX_BYTES: the most of one marked line a review brief carries; a longer one is cut on a
-# character boundary, with "…". DECISIONS_MAX_BYTES: the most all of them take together; a line past
-# it is left out, and the brief says how many were and in which files they are.
-DECISION_MAX_BYTES=1500
-DECISIONS_MAX_BYTES=2000
-
-# user_decisions <file>... — each line of the files that holds a `(user, <date>` mark, verbatim, as
-# `- <path>:<line>: <text>` (the path relative to the project), while they fit in DECISIONS_MAX_BYTES. A mark inside a fenced block (a
-# ``` line toggles it), an inline code span or the first file's (the story's) **Done when** section,
-# which the brief already quotes, is not a decision; an epic's decisions sit in its Done when.
-user_decisions() {
-  LC_ALL=C awk -v max="${DECISION_MAX_BYTES}" -v all="${DECISIONS_MAX_BYTES}" -v story="$1" -v root="${PROJECT_DIR}/" '
-    function rel(f) { return index(f, root) == 1 ? substr(f, length(root) + 1) : f }
-    function marked(s) { gsub(/`[^`]*`/, "", s); return s ~ /\(user, [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ }
-    FNR == 1 { fence = 0; dw = 0 }
-    /^ *```/ { fence = !fence; next }
-    fence { next }
-    /^\*\*|^#/ { dw = FILENAME == story && index($0, "**Done when") == 1 }
-    dw || !marked($0) { next }
-    {
-      d = $0
-      if (length(d) > max) {
-        # Back off while the byte after the cut is a UTF-8 continuation byte (10xxxxxx).
-        for (n = max; n > 0 && substr(d, n + 1, 1) >= "\200" && substr(d, n + 1, 1) < "\300"; n--) ;
-        d = substr(d, 1, n) "…"
-      }
-      d = (out == "" ? "" : "\n") "- " rel(FILENAME) ":" FNR ": " d
-      if (length(out) + length(d) <= all) out = out d
-      else { left++; if (!(FILENAME in named)) { named[FILENAME]; where = where (where == "" ? "" : ", ") rel(FILENAME) } }
-    }
-    END {
-      if (out != "") print out
-      if (left) printf "\n%d more decision%s left out of this brief (past %d bytes): read %s.\n", left, (left > 1 ? "s are" : " is"), all, where
-    }' "$@"
-}
-
 # review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
-# reviewer's brief alone (a review agent reads no diff, so review_brief carries none); the generic ones
-# live in rules.md (project_rules). With
-# a story file, also the check on the user's decisions and each decision its story and its epic mark
-# (user_decisions).
-review_checklist() {
-  local epic decisions files
-  cat <<'EOF'
-Hold the PR to these as well:
-- An exception to the scope rule above: a comment, doc or error-text line the changed code no longer matches is a finding at its file:line, even when that file is outside the touches.
-- Another exception to the scope rule: a PR that changes what a user runs, sees or must do and does not update README.md, AGENTS.md, docs/ or command text to match is a finding.
-- Report it at the stale doc's file:line, or at the change when no doc covers it. Example: swarm-dev's env: line, which kept the old env allowlist in AGENTS.md and README.md after the code changed.
-- For each wait, external call (gh, herdr, curl) and status the diff adds, name its timeout, its failure, what clears it and what a second concurrent run does; a missing answer is a finding.
-EOF
-  [[ -f "${1:-}" ]] || return 0
-  # shellcheck disable=SC2016 # the backticks are for the reader
-  echo '- A change that contradicts a decision marked `(user, <date>)` in the epic or story is a finding, even when it is stricter.'
-  files=("$1"); epic="$(fm "$1" epic)"
-  [[ -z "${epic}" || ! -f "${BOARD}/epics/${epic}.md" ]] || files+=("${BOARD}/epics/${epic}.md")
-  decisions="$(user_decisions "${files[@]}")"
-  [[ -z "${decisions}" ]] || printf '\n%s\n%s\n%s\n' "The user's decisions, from the story and its epic:" "${decisions}" \
-    "Read each decision in full at that line (it may continue on the following lines or list items) before you judge the PR against it."
-}
+# reviewer's brief alone (a review agent reads no diff, so review_brief carries none); with a story file,
+# also the check on the user's decisions and each decision its story and its epic mark. The binary's
+# `_rule review-checklist` (internal/brief/scope.go's Checklist) prints them.
+review_checklist() { binary_run _rule review-checklist "${1:-}"; }
 
 # story_conductor <slug> — the conductor a review agent of <slug> tells when it stops: its epic's, or the
 # backlog conductor's for a story with no epic, but for a fix-main story the conductor that started its
-# build (note_group: an epic's conductor builds one).
-story_conductor() {
-  local e; e="$(fm "${BOARD}/stories/$1.md" epic 2>/dev/null || true)"
-  group_conductor "$(note_group "$1" "${e:--}")"
-}
+# build. The binary's _story-conductor (cmd/swarm/story_conductor.go, internal/review's Conductor) names it.
+story_conductor() { binary_run _story-conductor "$1"; }
 
 # follow_moved <slug> <PR URL> <swarm.sh> — how the review brief follows a PR head that moved under the
 # round it is in (review_brief's three moved-head sites): the green step on the new head, then
@@ -1255,7 +1179,7 @@ The story touches: $(fm "${story}" touches)
 Its **Done when:**
 $(story_items "${story}" 'Done when')
 
-Judge each finding against these touches and items. ${SCOPE_RULE}
+Judge each finding against these touches and items. $(binary_run _rule scope)
 
 Check the inputs the PR leaves open before any round passes. Read the PR body (\`gh pr view $2
 --json body --jq .body\`) and each file its description names. This check reads that text, never
