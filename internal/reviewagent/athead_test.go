@@ -157,7 +157,16 @@ func (g atheadRepo) Run(call iface.GitCall) (iface.GitResult, error) {
 		}
 		return ok, nil
 	case "merge-base":
+		if r.c.kv["ahead"] != "" {
+			// The worktree's HEAD descends from gh's head: only an ancestry check of its HEAD passes.
+			return pick(call.Args[len(call.Args)-1] == r.at), nil
+		}
 		return pick(r.c.kv["ancestor"] != "0"), nil
+	case "ls-remote":
+		if t := r.c.kv["origin-tip"]; t != "" {
+			return iface.GitResult{Stdout: t + "\trefs/heads/story/s\n"}, nil
+		}
+		return ok, nil
 	case "rev-list":
 		if m := r.c.kv["nonmerge"]; m != "" {
 			return iface.GitResult{Stdout: m + "\n"}, nil
@@ -403,7 +412,7 @@ func atheadReplayAll(t *testing.T, form string) {
 			if !ok {
 				t.Fatalf("testdata/bash.txt has no %s: run testdata/record.sh", c.name)
 			}
-			if got, _ := atheadReplay(t, c); got != want {
+			if got, _ := atheadReplay(t, c); atheadPastBash(got, c) != want {
 				t.Errorf("the Go's record differs from bash's\n got:\n%s\nwant:\n%s", got, want)
 			}
 		})
@@ -411,6 +420,23 @@ func atheadReplayAll(t *testing.T, form string) {
 	if n == 0 {
 		t.Fatalf("cases.txt has no %s case", form)
 	}
+}
+
+// atheadPastBash is got without the calls the plain start's catch-up (atheadCaughtUp) adds past bash,
+// which had none: its ancestry check of gh's head against the worktree's and its ls-remote.
+// TestAtHeadStartAhead holds them.
+func atheadPastBash(got string, c atheadCase) string {
+	drop := map[string]bool{
+		"git merge-base --is-ancestor " + c.kv["gh-head"] + " " + c.kv["at"]: true,
+		"git ls-remote origin refs/heads/story/s":                            true,
+	}
+	var out []string
+	for _, l := range strings.Split(got, "\n") {
+		if !drop[l] {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // Each AtHead case's output, calls and files are bash's, as bash.txt records them: at the head, behind it, on a
@@ -448,5 +474,56 @@ func TestAtHeadFetchBound(t *testing.T) {
 	}
 	if want := "not the PR's head " + strings.Repeat("b", 40) + "; nothing was started: wait for its builder"; !strings.Contains(ref.Msg, want) {
 		t.Errorf("the refusal %q does not say %q", ref.Msg, want)
+	}
+}
+
+// atheadReads is how many times a run read the PR's head.
+func atheadReads(r *atheadRun) int {
+	n := 0
+	for _, l := range r.calls {
+		if strings.Contains(l, "headRefOid") {
+			n++
+		}
+	}
+	return n
+}
+
+// The plain start reads the PR's head again, up to AheadReads more times, only for a clean worktree
+// past gh's head on the commit origin's story branch is at, and goes on once gh reports it. Every other
+// worktree not at the head, and --next and --recheck, are refused after one read as before.
+func TestAtHeadStartAhead(t *testing.T) {
+	t.Setenv("SWARM_SLEEP_SCALE", "0.001")
+	a, b := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	refused := "s's worktree is at " + b + ", not the PR's head " + a + ";"
+	for _, tc := range []struct {
+		name, mode, want string
+		kv               map[string]string
+		reads            int
+	}{
+		{"caught up on the second read", "", "head=" + b, map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": b}, 2},
+		{"never caught up", "", refused, map[string]string{"ahead": "1", "gh-head": a, "origin-tip": b}, 1 + AheadReads},
+		{"origin lacks the head", "", refused, map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": a}, 1},
+		{"no origin branch", "", refused, map[string]string{"ahead": "1", "gh-head": a + " " + b}, 1},
+		{"not past gh's head", "", refused, map[string]string{"gh-head": a + " " + b, "origin-tip": b, "ancestor": "0"}, 1},
+		{"dirty", "", "uncommitted changes", map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": b, "dirty": "1"}, 1},
+		{"base-merged", "", "GitHub's merge of the base", map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": b, "base-merged": a}, 1},
+		{"--next", "next", "review-agent --next: " + refused, map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": b}, 1},
+		{"--recheck", "recheck", "review-agent --recheck: " + refused, map[string]string{"ahead": "1", "gh-head": a + " " + b, "origin-tip": b}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.kv["at"] = b
+			r, d, _ := atheadSetup(t, atheadCase{name: tc.name, kv: tc.kv})
+			h, err := AtHead(d, "s", "https://github.com/o/r/pull/7", Mode(tc.mode))
+			got := "head=" + h.Head
+			if err != nil {
+				got = err.Error()
+			}
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("AtHead gave %q, not %q", got, tc.want)
+			}
+			if n := atheadReads(r); n != tc.reads {
+				t.Errorf("AtHead read the PR's head %d times, not %d:\n%s", n, tc.reads, strings.Join(r.calls, "\n"))
+			}
+		})
 	}
 }
