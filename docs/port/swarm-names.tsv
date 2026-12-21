@@ -89,7 +89,7 @@ SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_PULL_LOCAL_WAIT	setting	cmd/swarm/pull_board.go
 SWARM_PULL_WAIT	setting	cmd/swarm/pull_board.go
-SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh
+SWARM_RECHECK_CI_SECONDS	setting	bin/lib/build.sh internal/reviewagent/doc.go internal/reviewagent/recheck.go internal/reviewagent/testdata/record.sh
 SWARM_RECONCILE_READ_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_RECONCILE_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
