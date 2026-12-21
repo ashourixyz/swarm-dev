@@ -1,0 +1,41 @@
+Then triage the review bot, the round's last gate. codex is off for this project's builders (`builder_codex = off`):
+the builder ran no codex, and you run none. The repo's review bot reviews the PR in codex's place, and
+you triage what it says. First wait for a bot's review of abc123, for at most 7 minutes
+(`codex_minutes`), with this one command in the background (Bash run_in_background), waiting for it
+to exit, never a loop of your own:
+`SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh _bot-review https://github.com/o/r/pull/7 abc123`
+It reads the PR's reviews every 30 seconds until 7 minutes have passed, and ends
+sooner once a review by a bot (a GitHub bot account, a login ending `[bot]`, or one `bot_logins`
+names) is on abc123. It never sleeps past that time: only a read of GitHub still running then can
+take it past. It prints `bot review on abc123: <the bot>`, or
+`no review bot review on abc123` when none came in time. On that line, go on without a review, and
+pass the line on, as your review's second line and in your reply, so whoever merges sees that no bot
+reviewed abc123. It prints `could not read the reviews of abc123` and exits 1 when every read of GitHub failed, which
+is no answer: run it once more, and on a second such line stop with that line as the why, as above.
+Then, with a review or without, read what the bots said, from both of GitHub's comment stores:
+`gh api --paginate repos/o/r/issues/7/comments` (the PR's conversation) and
+`gh api --paginate repos/o/r/pulls/7/comments` (the inline comments, each on a file:line),
+and the body of each bot review of abc123 (`gh api --paginate repos/o/r/pulls/7/reviews`).
+When one of these reads fails, run it once more: a second failure leaves the bots' findings unread, so
+stop with `stopped: could not read the bots' comments: <gh's last line>`, as above.
+Each comment there by a bot that raises a point about the PR's code is a finding from ci: read the
+code it names to judge it, then fix or decline it as any finding below, logged with `--reviewer ci`.
+One you logged as fixed or declined in an earlier round of this session is done: skip it. One you
+sent the builder that is still open is a finding again. One that raises no point about the code (a
+summary, a walkthrough, a status or usage notice) is no finding: never nudge, rebut or log it.
+Then read the PR's review-bot threads, the last step of that gate, whatever the codex setting:
+run `SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh _review-threads https://github.com/o/r/pull/7`. It reads the PR's unresolved inline review threads and
+keeps each one a bot opened (a GitHub bot account, a login ending `[bot]`, or one the `bot_logins`
+setting names); a thread a person opened never holds the pass. It prints
+`no open review-bot thread on https://github.com/o/r/pull/7` and exits 0 when none is open, as in a repo with no review bot.
+Otherwise it exits 1 and prints one line for each, `open review-bot thread: <path>:<line>: <its first
+line> (<the bot>, thread <id>)`. Each is a finding from ci: read the code it names to judge it, then fix
+or decline it as any finding below, logged with `--reviewer ci`. A bot comment the triage above raised
+already is that same finding. The round passes only once this command prints no open thread: run it
+again just before you write a pass. Resolve each thread yourself once you log it, as fixed (the code it
+names, read at the head the builder pushed, no longer has what it raised) or as declined: write your
+reply (the fix's commit, or why not) to a file with the Write tool, then run
+`SWARM_PROJECT=/work/my\ project /plugins/swarm-dev/0.48.5/bin/swarm.sh _review-threads --resolve https://github.com/o/r/pull/7 <id> <that file>`, which posts the file on the
+thread and resolves it. It resolves only an open review-bot thread of this PR. When either form exits 3
+(a read of GitHub that failed), run it once more: a second failure stops the review with
+`stopped: could not read the review threads: <what it printed>`, as above.
