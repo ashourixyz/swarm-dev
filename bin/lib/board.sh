@@ -579,7 +579,7 @@ next_lines() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPO
 # running_conductors — this project's conductors in herdr, a name a line, in herdr's order: conduct-*
 # agents not retired (renamed <name>-done, -done2 ...), in panes this project opened (herdr lists every
 # project's agents). The binary's _next-form running-conductors (internal/next's RunningConductors)
-# reads herdr's list on its stdin, from the herdr the caller has: a list it read (herdr_from) included.
+# reads herdr's list on its stdin, from the herdr the caller has.
 running_conductors() { herdr agent list 2>/dev/null | binary_run _next-form running-conductors; }
 
 # conductor_stop <conductor> — auth when it stopped on an expired login (as in wait, only an idle
@@ -671,14 +671,14 @@ lead_bottleneck() {
 # the group whose conductor started it (its last ok story line's pane, a conductor's in the tab records), once its build has started
 # (one_off_started), in any status until its PR merges; one not started yet is nobody's. Stories the
 # brief has the conductor list for the lead without a board mark (a build that died, a not held: line)
-# still count: the brief exempts them. conductor_note's finish: line is its negation.
+# still count: the brief exempts them. a conductor note's finish: line (internal/conductornote) is its negation.
 # agent_work_left <epic> count — the same exit status, after printing how many such stories there are
 # (the reported: line's n); without count it stops at the first. The binary's _next-form agent-work-left
 # (internal/next's AgentWorkLeft and AgentWorkCount) counts.
 agent_work_left() { binary_run _next-form agent-work-left "$@"; }
 
 # fix_main_wrote <slug> — true when swarm.sh wrote story <slug> as a fix-main story: <slug> is
-# fix-main-<short sha>, and events.tsv has a main-red line for a sha that starts with it. fix_main logs
+# fix-main-<short sha>, and events.tsv has a main-red line for a sha that starts with it. _fix-main-story logs
 # that line only once the story is written, whether a merge or wait --lead's run called it. It is the
 # record the rest of the red-main flow reads too (red_mains, key_reds): with it missing, nothing knows
 # main is red, and the lead starts the story with plain story, which checks no slug. The binary's
@@ -686,10 +686,10 @@ agent_work_left() { binary_run _next-form agent-work-left "$@"; }
 fix_main_wrote() { binary_run _fix-main-slug "$1" "${EVENTS_LOG}" > /dev/null; }
 
 # fix_main_slug_why <slug> — why a planner's story may not take <slug>, or nothing when it may: a slug
-# that starts with fix-main- is swarm.sh's own (fix_main), which git-ignores
+# that starts with fix-main- is swarm.sh's own (_fix-main-story), which git-ignores
 # <board>/stories/fix-main-*.md in the clone's info/exclude, which every worktree of it shares, so a
 # git add skips such a story and says nothing. story --strict and board-pr open refuse it. The
-# binary's _fix-main-slug entry prints the line, and exits 1 when fix_main did not write <slug>, which
+# binary's _fix-main-slug entry prints the line, and exits 1 when _fix-main-story did not write <slug>, which
 # is no failure here.
 fix_main_slug_why() { binary_run _fix-main-slug "$1" "${EVENTS_LOG}" || [[ $? -eq 1 ]]; }
 
@@ -1346,22 +1346,3 @@ get_fm_or_gone() {
 # BuilderState) reads herdr's list once, bounded; where this shell has read its one list already
 # (LEAD_AGENTS_READ: lead_agents, or _next-reads' list), it hands that list on stdin, as no_agent_lines does.
 builder_state() { binary_run _builder-state "$1" ${LEAD_AGENTS_READ:+--list "${LEAD_AGENTS_OK:-0}"} <<< "${LEAD_AGENTS-}"; }
-
-# reconcile — for each item in review: finish it once every PR it lists has merged; send it back to ready when
-# one closed without merging; otherwise leave it waiting. Then pull the main checkout, when that is due. The
-# binary's reconcile (cmd/swarm/reconcile.go, internal/reconcile's Board) does it, one at a time per project,
-# under .swarm/reconcile.lock, for swarm.sh reconcile too. --pid names the command a retired review agent's
-# pane waits for. Its die is the caller's, kept when the caller runs at DIE_LEVEL (binary_run).
-reconcile() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run reconcile --pid "$$"; }
-
-# has_upstream — true when the board is in the project repo and its main checkout has an upstream: the binary's
-# _has-upstream (cmd/swarm/reconcile.go), for ready_tell.
-has_upstream() { binary_run _has-upstream; }
-
-# costs_diff — the path of the first file in a unified diff (stdin) whose added or removed lines include
-# a costs: line, or a block-list line under one: the key above it in the hunk (blank and comment lines
-# skipped), or, past the context, the one git names after the hunk's @@ (the last line above it that
-# starts with a letter). Nothing when no file does. The binary's _costs-diff entry
-# (cmd/swarm/costs_diff.go, internal/costsdiff's Path) reads the diff. A run that fails exits non-zero,
-# which stops merge under its set -e, so a diff it could not read is never one with no costs: line.
-costs_diff() { binary_run _costs-diff; }

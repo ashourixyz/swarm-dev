@@ -121,7 +121,7 @@
 # background.
 # How some shapes are placed (bin/ and hooks/ have the first three, and none of the last three):
 #   - A subshell waited on at once (`( ... ) & wait $!`, as bin/swarm.sh runs dispatch and
-#     bin/lib/merge.sh runs reconcile and story_note) is on the foreground path, its calls on calls:fg
+#     bin/lib/merge.sh runs the binary's reconcile, _story-note and _ready-tell) is on the foreground path, its calls on calls:fg
 #     in place, and so is a command substitution (`x="$(gh ... | jq ...)"`), whose parent reads its
 #     output from a pipe until it ends. Where /proc names what the parent sleeps in (Linux), a wait or
 #     a pipe read counts and a FIFO open does not, in any of the parent's threads, and every thread's

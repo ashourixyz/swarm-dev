@@ -98,7 +98,7 @@ CALL_LINE=""
 # event_fields <key=value>... — fields for the logged command's line, which main appends after its
 # outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
 # only while DIE_FILE is main's own (EV_ERR): a nested $(...), or a subshell with a die file of its
-# own (upgrade_restart, ready_tell), keeps none. Each value's whitespace becomes _ and an empty value is -,
+# own (upgrade_restart), keeps none. Each value's whitespace becomes _ and an empty value is -,
 # so append_event never leaves a pair out for its value.
 event_fields() {
   local x v
@@ -677,11 +677,10 @@ dispatch() {
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
     _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
-    # reconcile's, review's and fix-main's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
+    # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
-    _green-mains) green_mains </dev/null ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     merge)  merge_pr "$@" ;;
@@ -695,7 +694,6 @@ dispatch() {
     _mtime) session_mtime "${1:?name}" ;;                         # test hook: the session-log mtime the stall rule reads
     _trusted) require_trusted "${1:?cwd}"; echo trusted ;;        # test hook: whether Claude Code trusts a folder
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
-    _fix-main) main_red_run "${1:?repo}" "${2:?base}" "${3:?sha}" ;;   # wait --lead's detached fix-main writer for a red base head (main_red_fix)
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
     _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
     wait)   wait_command "$@" ;;
@@ -723,7 +721,7 @@ dispatch() {
 # _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
 # _clashes reads the board's stories and writes nothing.
 # _dropped-lines is the dropped-lines check, which the dropped-lines command runs in-process: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
-# _fix-main writes a fix-main story, and logs its own main-red line (fix_main), as merge does.
+# _fix-main writes a fix-main story, and logs its own main-red line, as merge's _fix-main-story does.
 # _close-when-idle closes a retired review pane or a reported conductor, and logs its own close-when-idle line (the binary's, internal/idleclose).
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
 # doctor writes nothing: it reads files and runs version and login probes.

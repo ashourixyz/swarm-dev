@@ -429,7 +429,7 @@ func conductListsNotStarted(text, slug string) bool {
 // warning naming its exit code and its output's last line, as tail -1 reads it, and the run fails.
 // Start's command logs its own conduct event, so ConductReady writes none.
 //
-// With say (ready_tell's call; next's has none, so its lines stay as they are), it also says why it
+// With say (_ready-tell's call; next's has none, so its lines stay as they are), it also says why it
 // starts none where it would otherwise be silent: when no story is ready to build (or only fix-main
 // ones, which next names) and none in review waits on a review agent, and for each of groups
 // (board_ready's epic column) whose conductor runs already.

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# reconcile_arms_test.sh — the dispatch arms the Go of reconcile, review and fix-main bridges for bash
+# reconcile_arms_test.sh — the dispatch arms the Go of reconcile and review bridges for bash
 # rules it does not own: each is one call of its function, printing and exiting as it does, and none is
 # logged: events.tsv gets only the function's own lines. _restack-children (a stacked child whose builder
 # is open, and a story with no child), _pull-board-repo (a pull that goes, and one that fails with its
-# why on stderr), _close-idle-start (the waiter given the pid, and swarm.sh's own with none) and
-# _green-mains (a red main whose base is green now). herdr, gh and claude are stubs on PATH: herdr lists
+# why on stderr) and _close-idle-start (the waiter given the pid, and swarm.sh's own with none). Last,
+# reconcile clears a red main whose base is green now in its own process, where an arm did it once. herdr, gh and claude are stubs on PATH: herdr lists
 # the agents in ${ROOT}/agents (`<name> <pane> <status>`) and logs each prompt to ${ROOT}/prompts, and
 # gh lists c1's open PR and has every head's checks green. The remote is a bare repo.
 set -euo pipefail
@@ -128,8 +128,10 @@ got="$(arm _close-idle-start review-a w:r)"
 check "_close-idle-start with no pid starts the waiter on its own swarm.sh" "0|review-a w:r $(cat "${ROOT}/pid")" "${got##*|}|$(waits_on)"
 stop_waiters
 
-# _green-mains: main's head is green, so the red is cleared, with clear_red_main's main-green line alone.
-check "_green-mains clears the red main whose base is green, prints nothing and exits 0" "||0" "$(arm _green-mains)"
+# reconcile's clear of the red mains, in its own process: with every story done it reads no PR, and
+# main's head is green, so the red is cleared, with its main-green line alone.
+for s in p z c1; do story "${s}" "status: done" "kind: code"; done
+check "reconcile clears the red main whose base is green, prints nothing and exits 0" "||0" "$(arm reconcile)"
 check "  ... and logs only its main-green line" "${before},main-green|${G}|o/r main ${R}" \
   "$(logged)|$(tail -1 "${EV}" | cut -f3)|$(tail -1 "${EV}" | cut -f5 | no_version)"
 

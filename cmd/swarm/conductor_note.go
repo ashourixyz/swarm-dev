@@ -1,7 +1,8 @@
 package main
 
-// The _conductor-note entry: bash's conductor_note (bin/lib/merge.sh), one note to a group's conductor
-// once a PR has merged or a story is in review, through internal/conductornote's Note.
+// The _conductor-note entry: what bash's conductor_note was, one note to a group's conductor once a PR
+// has merged or a story is in review, through internal/conductornote's Note. The merges' notes run Note
+// in their own processes (_story-note, _ready-tell); newConductorNote is their Deps too.
 
 import (
 	"errors"

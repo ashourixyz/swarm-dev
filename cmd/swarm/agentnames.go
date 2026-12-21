@@ -12,7 +12,7 @@ import (
 func init() {
 	// bash's own_panes and list_field (bin/lib/agents.sh) and name_clash (bin/lib/build.sh) run them, each
 	// in place of its awk and json reads. herdr's agent list comes on stdin: bash reads it, so a herdr that
-	// bash wraps as a function (herdr_from, bound_herdr, report_wrappers, _next-reads' one list) still
+	// bash wraps as a function (report_wrappers, _next-reads' one list) still
 	// answers it.
 	register("_own-panes", entry{run: agentnamesOwnPanesCmd})
 	register("_agent-field", entry{run: agentnamesFieldCmd})

@@ -18,8 +18,9 @@ QUEUE_STOPPED=7         # the binary's _ci-gate queued exit when a TERM, HUP or 
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
 CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stale|error|skipped|neutral|success'
-BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps green_mains' copy
-HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's, the lead's and a note's
+BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps reconcile's green mains' copy
+# shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
+HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's and the lead's; cmd/swarm/conductor_note.go keeps a note's copy
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
 # SWARM_REPORT_SECONDS when it is a whole number above 0, else 30. A 0, a negative or a word would put
 # the deadline at the start, so every read would be skipped unrun.
@@ -1185,13 +1186,13 @@ short_shas() {
 # waits on merge_lock first. A --release enqueue holds it until the release has merged, and joins only
 # while release_queue_empty finds no other PR in the queue; any other merge frees it once it has
 # enqueued. Then wait for CI on the merge commit and, without --board or --release, run
-# reconcile, even after a red main, since the PR has merged, then for a story story_note notes its
+# reconcile, even after a red main, since the PR has merged, then for a story _story-note notes its
 # conductor, saying so when reconcile failed, CI on the base is not green or the queue merged another
 # head; with --board, on a green main with an
-# upstream, ready_tell reconciles and notes conductors of the stories the PR made ready. Each step is one events.tsv line, under
+# upstream, _ready-tell reconciles and notes conductors of the stories the PR made ready. Each step is one events.tsv line, under
 # the slug (or the URL with --board or --release): merge <why> for a refusal, merge unconfirmed (...) when gh pr
 # merge ran but the PR never read as merged, else merge ok, main-ci ok|red|timeout|error|covered by <sha> (PR #<n>) (a red one
-# then fix_main's main-red, an ok one main-green when it clears a red main), then reconcile's own.
+# then _fix-main-story's main-red, an ok one main-green when it clears a red main), then reconcile's own.
 # A story's merge leaves its wait for CI on the base to a newer story merge's that covers it (covered by:
 # ci_gate main's <waits dir>). Fails on anything but a green main or one left to that newer merge.
 # Through the merge queue, main-ci ok (queue run on <sha7>) when the queue's run on the pushed commit
@@ -1263,7 +1264,7 @@ merge_pr() {
     [[ -n "${any}" ]] || merge_fail "no story or epic lists ${url} on its prs: line: run swarm.sh review <slug> ${url} first, or pass --board for a board-only PR"
     if [[ -z "${f}" ]]; then MERGE_TARGET="$(basename "${any}" .md)"; merge_fail "${MERGE_TARGET} is $(fm "${any}" status), not review"; fi
     MERGE_TARGET="$(basename "${f}" .md)"
-    # A story's epic (- for none), for story_note: its file may be gone once the PR merges.
+    # A story's epic (- for none), for _story-note: its file may be gone once the PR merges.
     [[ "${f}" != "${BOARD}/stories/"* ]] || { grp="$(fm "${f}" epic)"; grp="${grp:--}"; }
   elif [[ "${only}" == --lead ]]; then
     lead_pr
@@ -1337,7 +1338,10 @@ merge_pr() {
   if [[ "${only}" == --board || "${only}" == --lead ]]; then
     # A board or lead PR could lift a hold (costs: money to none, or a story deleted) before it merges.
     info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "${only}: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
-    p="$(costs_diff <<< "${info}")"
+    # The binary's _costs-diff (cmd/swarm/costs_diff.go) prints the first file whose added or removed lines
+    # change a costs: line; one that fails stops merge under set -e, so a diff it could not read never
+    # reads as one with no costs: line.
+    p="$(binary_run _costs-diff <<< "${info}")"
     # Under costs_lifted it is no hold: said and logged as merge_hold's lifted line is, with no hold= field.
     if [[ -n "${p}" ]] && costs_lifted; then
       why="costs: ${url} changes a costs: line in ${p}, merged under merge_costs = on"
@@ -1367,7 +1371,7 @@ merge_pr() {
     queue="$(ci_gate queue "${repo}" "${base}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")" \
       || merge_fail "could not read whether ${base} has a merge queue: ${queue}"
   fi
-  # What is ready before the merge, for ready_tell: a reconcile during the CI wait may pull the board.
+  # What is ready before the merge, for _ready-tell: a reconcile during the CI wait may pull the board.
   [[ "${only}" != --board ]] || ready="$(board_ready --review)"
   # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
   [[ -n "${only}" ]] || minor_note
@@ -1399,7 +1403,7 @@ merge_pr() {
     fi
     queue_merge "${n}" "${repo}" "${head}" "${base}"
     [[ -n "${QUEUE_FREE}" ]] || { rm -rf "${lock}"; trap - EXIT; }
-    oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for ready_tell: oid becomes the batch's
+    oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for _ready-tell: oid becomes the batch's
     # The release's tag must name its own merge commit, not a later one in the same push (release_upgrade).
     [[ "${only}" != --release ]] || RELEASE_EXACT="${moid}"
     # A batch is pushed at its last commit, and the push-only workflows run there alone.
@@ -1464,7 +1468,9 @@ merge_pr() {
     elif why="$(ci_gate main "${repo}" "${oid}" "${base}" "${n}" "${changed}" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
         "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" "${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" \
         "${SWARM_MERGE_POLL_MAX:-$(scaled "${MERGE_POLL_MAX}")}" "${waits}")"; then
-      main_notes "${repo}" "${why}"; why=ok
+      # The binary's _main-notes (cmd/swarm/fix_notes.go) prints each warning line after the ok, and a
+      # flaky: line and a flake event under MERGE_TARGET for each run green on its rerun.
+      binary_run _main-notes "${repo}" "${MERGE_TARGET}" "${why}"; why=ok
     else
       rc=$?; why="${why:-error (exit ${rc})}"
     fi
@@ -1473,7 +1479,7 @@ merge_pr() {
     elif [[ ${rc} -eq ${MAIN_CI_COVERED} ]]; then
       rc=3; why="error ci_gate main said ${why//$'\n'/; }"
     fi
-    # A red's second line is a note on its rerun, for fix_main.
+    # A red's second line is a note on its rerun, for _fix-main-story.
     [[ "${why}" != *$'\n'"note: "* ]] || { note="${why#*$'\n'note: }"; why="${why%%$'\n'*}"; }
     record_event main-ci "${MERGE_TARGET}" "${why}"
     # why names checks the code under test may name: shown through ci_data, as the story shows them.
@@ -1487,11 +1493,16 @@ merge_pr() {
       ( set -e; clear_red_main "$(main_key "${repo}" "${base}")" "${oid}" "CI on ${base} is green at ${oid:0:7}" ) &
       wait $! || echo "main green, and clearing its red main failed (exit $?)"
     elif [[ ${rc} -eq ${MAIN_CI_RED} ]]; then
-      ( fix_main "${repo}" "${oid}" "${base}" "${why#red }" "${note}" ) || echo "main red, and fix_main failed (exit $?)"
+      # The binary's _fix-main-story (cmd/swarm/fix_main.go) writes the fix-main story under the lock of
+      # this repo and base, logs main-red, and prints fix-main:, the CI output and story:.
+      ( SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _fix-main-story --target "${MERGE_TARGET}" "${repo}" "${oid}" "${base}" "${why#red }" "${note}" ) \
+        || echo "main red, and fix_main failed (exit $?)"
     fi
   fi
-  # A board PR can make stories ready: their conductor hears now, not on its next pass. In the
-  # background, so set -e holds inside it; it never fails the merge.
+  # A board PR can make stories ready: their conductor hears now, not on its next pass. The binary's
+  # _ready-tell (cmd/swarm/ready_tell.go) reconciles, with a die file of its own, then notes each
+  # conductor of the stories the PR made ready. In the background, so set -e holds inside it; it never
+  # fails the merge.
   if [[ "${only}" == --board && -n "${oid}" && ${rc} -eq ${MAIN_CI_OK} ]]; then
     # The board before the PR: its merge commit's first parent, or, for a rebase, as many commits
     # back as the PR has. ponytail: a queue that rebases is read at ^1; ask gh its method if one does.
@@ -1499,7 +1510,7 @@ merge_pr() {
     if [[ "${method}" == rebase && -z "${moid}" ]]; then
       k="$(gh pr view "${n}" --repo "${repo}" --json commits | json "len(d['commits'])")" && [[ "${k}" =~ ^[1-9][0-9]*$ ]] && prev="${oid}~${k}"
     fi
-    ( set -e; ready_tell "${url}" "${moid:-${oid}}" "${files}" "${ready}" "${prev}" ) &
+    ( set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _ready-tell --pid "$$" "${url}" "${moid:-${oid}}" "${files}" "${ready}" "${prev}" ) &
     wait $! || echo "warning: telling conductors what ${url} made ready failed (exit $?)"
   fi
   # An epic's Finish PR (swarm.sh finish <epic>, on board/finish-<epic>) has merged: its conductor, which
@@ -1520,14 +1531,17 @@ merge_pr() {
     release_upgrade "${repo}" "${moid:-${oid}}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
   fi
   if [[ -z "${only}" ]]; then
+    # The binary's reconcile (cmd/swarm/reconcile.go) finishes each item in review whose PRs merged and
+    # pulls the main checkout; --pid names this swarm.sh, which a retired review agent's pane waits for.
     # In the background, so set -e holds inside it; its die line is reconcile's, as main would log it.
     # shellcheck disable=SC2034 # read in another file
-    ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; reconcile ) &
+    ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run reconcile --pid "$$" ) &
     wait $! || {
       rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
       record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
     }
-    # The story's conductor hears it merged now, a failed reconcile too. In the background, so set -e
+    # The story's conductor hears it merged now, a failed reconcile too, through the binary's _story-note
+    # (cmd/swarm/story_note.go), which names the stories it made ready. In the background, so set -e
     # holds inside it; it never fails the merge.
     if [[ -n "${grp}" ]]; then
       [[ -z "${QUEUE_BAD}" ]] || caveat="the merge queue merged a head nobody checked (${QUEUE_BAD}), so start none of the stories waiting on it until what merged is reviewed"
@@ -1541,7 +1555,7 @@ merge_pr() {
       # dependents, and the startable pass the note's wake prompt asks for would start them.
       [[ ( ${rc} -eq ${MAIN_CI_OK} || ${rc} -eq ${MAIN_CI_COVERED} ) && -z "${QUEUE_BAD}" ]] \
         || caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
-      ( set -e; story_note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
+      ( set -e; binary_run _story-note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
       wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
     fi
     [[ -z "${rwhy}" ]] || { merge_release; die "merge: reconcile failed after the merge; run swarm.sh reconcile"; }
@@ -1554,8 +1568,8 @@ merge_pr() {
 # merge_landed <line> — merge_pr's PR merged while this run waited (base_rounds' BASE_LANDED, or a look
 # from a wait, merge_waited), by another swarm.sh merge or by hand: log `merged elsewhere`, print <line>
 # and exit 0, with no merge ok and no wait for CI on the base, which are the merge's own. A story's merge
-# (merge_pr's locals only, url, base and grp) still reconciles and notes the story's conductor, as
-# nothing else may after a merge by hand: reconcile takes its turn and finds nothing left after another
+# (merge_pr's locals only, url, base and grp) still reconciles and notes the story's conductor (the
+# binary's reconcile and _story-note, as at merge_pr's end), as nothing else may after a merge by hand: reconcile takes its turn and finds nothing left after another
 # run's, and the note goes even after a failed reconcile, naming it, as at merge_pr's end. Its caller
 # frees merge's lock first, when this run holds it.
 merge_landed() {
@@ -1566,7 +1580,7 @@ merge_landed() {
   echo "$1"
   [[ -z "${only}" ]] || exit 0
   # shellcheck disable=SC2034 # read in another file
-  ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; reconcile ) &
+  ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run reconcile --pid "$$" ) &
   wait $! || {
     rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
     record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
@@ -1577,7 +1591,7 @@ merge_landed() {
     caveat="this run did not make the merge, so it did not wait for CI on ${base}; start none of the stories waiting on it until CI on ${base} is green"
     [[ -z "${rwhy}" ]] || caveat+=", and reconcile failed after it (${rwhy}), so which stories it made ready is not known until swarm.sh reconcile succeeds"
     caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
-    ( set -e; story_note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
+    ( set -e; binary_run _story-note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
     wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
   fi
   [[ -z "${rwhy}" ]] || die "merge: reconcile failed after the merge; run swarm.sh reconcile"
@@ -1603,7 +1617,7 @@ group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1
 # conductor (group_conductor) is not in herdr, and print a line for each start and each group it skips;
 # return 1 when a start failed. The binary's _next-form conduct-ready (internal/next's ConductReady)
 # decides, and says when it starts none (internal/next/conduct.go). With --say <groups>
-# (ready_tell's call), it also says why it starts none where it would otherwise be silent: when no
+# (_ready-tell's, which runs the form in its own process), it also says why it starts none where it would otherwise be silent: when no
 # story is ready to build (or only fix-main ones, which next names) and none in review waits on a
 # review agent, and for each of <groups>
 # (board_ready's epic column, one a line) whose conductor runs already.
@@ -1634,200 +1648,6 @@ merge_rule_stop() {
 # MERGE_RULE_MAY_START: _merge-rule stop's exit when a conductor may start (mergeRuleMayStart).
 MERGE_RULE_MAY_START=3
 
-# at_rev <rev> <path> <key> — <key>'s first value in the board file <path> at <rev>, or nothing.
-at_rev() { { git -C "${PROJECT_DIR}" show "$1:$2" 2>/dev/null || true; } | sed -n "s/^$3: *//p" | head -1 || true; }
-
-# live_at <rev> <path> — true when the board file <path> at <rev> is an active epic, or a story
-# buildable_story would build there: ready, an agent's kind, with no epic or an active one.
-live_at() {
-  local e
-  if [[ "${2%/*}" == *epics ]]; then [[ "$(at_rev "$1" "$2" status)" == active ]]; return; fi
-  [[ "$(at_rev "$1" "$2" status)" == ready ]] && agent_kind "$(at_rev "$1" "$2" kind)" || return 1
-  e="$(at_rev "$1" "$2" epic)"
-  [[ -z "${e}" || "$(at_rev "$1" "${2%stories/*}epics/${e}.md" status)" == active ]]
-}
-
-# conductor_note <epic> <file> [slugs] — note the running conductor of <epic> (board_ready's column:
-# - is the backlog's) with <file>, through its inbox; [slugs] are the stories it says are ready. One
-# that has written its report has finished (next's queued lines skip it): nobody reads its inbox.
-# With none running, or only that one, print the ready now: line for [slugs], or nothing without
-# them. A herdr that cannot list its agents, or a tell that fails, is a warning: it never fails. It
-# runs after merge has merged the PR, or after review has set the story's state, so each herdr call it
-# and its tell make is cut off after SWARM_NOTE_HERDR_WAIT seconds (default 30): neither command hangs
-# on herdr.
-# Without [slugs] a warning says the conductor was not told "of the merge", or NOTE_WHAT when the call
-# sets it (as review's note does).
-# With NOTE_FINISH set (a story's merge or handover, story_note and review's note), the note ends with
-# `finish: epic <epic> has no agent work left` (`the backlog` for -) once agent_work_left is false:
-# the conductor's cue to close its review agents left and write its report. A copy carries the line,
-# so <file>, which a caller may send to several conductors, is left as it is.
-# The binary's _conductor-note (cmd/swarm/conductor_note.go, internal/conductornote) does it all.
-conductor_note() { NOTE_FINISH="${NOTE_FINISH:-}" NOTE_WHAT="${NOTE_WHAT:-}" binary_run _conductor-note "$@"; }
-
-# bound_herdr — from here on in this shell, `herdr` is a function that cuts each herdr call off after
-# SWARM_NOTE_HERDR_WAIT seconds (default HERDR_LIST_WAIT): the caller's own and those of the functions
-# it calls (within runs the program, not the function). Call it in a subshell: a note goes after the
-# PR has merged or the story is in review, and neither merge nor review may hang on herdr.
-bound_herdr() {
-  # shellcheck disable=SC2329 # called by name, by what runs after it
-  herdr() { within "${SWARM_NOTE_HERDR_WAIT:-${HERDR_LIST_WAIT}}" herdr "$@"; }
-}
-
-# note_agents — herdr's agent list (bounded once bound_herdr has run), printed when it reads as one:
-# JSON whose result.agents is a list. Fails otherwise, so a list herdr could not give, or gave cut
-# short, is never read as no agents running.
-note_agents() {
-  local list
-  list="$(herdr agent list </dev/null 2>/dev/null)" || return 1
-  json "isinstance(d['result']['agents'], list) or sys.exit(1)" <<< "${list}" >/dev/null 2>&1 || return 1
-  printf '%s\n' "${list}"
-}
-
-# herdr_from <list> <command>... — run <command> in a subshell where `herdr agent list` prints <list>,
-# a list already read, and any other herdr call fails: what it reads of the agents is that one list.
-herdr_from() {
-  (
-    # shellcheck disable=SC2329 # called by name, by the command
-    herdr() { [[ "$1 $2" == "agent list" ]] && printf '%s\n' "${HERDR_LIST}"; }
-    HERDR_LIST="$1"; shift
-    "$@"
-  )
-}
-
-# story_note <url> <slug> <epic> <why> — once merge has landed story <slug>'s PR <url> and run
-# reconcile: one note to the conductor of <epic>, the story's (- for none), that the PR merged and
-# which stories of <epic> it made ready: each blocked one whose depends_on names <slug> and has no
-# open slug left, nor has its epic's depends_on, which the conductor's unblock readies. To start are those unblock
-# --startable would print: of a kind an agent builds, in an active epic or none, their build not
-# started. One unblock readies as held, by its own rule (a held_by: and the build's worktree still
-# there), is named apart, to merge its base in and be reviewed again, never to start; with no
-# conductor running, the ready now: line marks it (held).
-# With <why>, merge's reason the ready ones are not to be started or not known, or with <slug> still
-# in review (reconcile held its pull, or could not read its PR), the note says that in their place.
-# <why> is always passed, empty for none.
-# Without a why, the note ends with conductor_note's finish: line once <epic> has no agent work left.
-# For a fix-main story the conductor that started it (note_group) also gets a note that it merged.
-# When the blocked stories' depends_on cannot be read, the note says the ready stories are not listed, in
-# place of listing them or saying there are none, and has no finish: line.
-# The binary's _story-note (cmd/swarm/story_note.go, internal/conductornote) does it all.
-story_note() { binary_run _story-note "$@"; }
-
-# ready_tell <url> <oid> <files> <before> <prev> — once merge --board has landed <url> at the merge commit
-# <oid>: run reconcile, which clears any merged build before it pulls the main checkout. New are the
-# stories buildable now (board_ready) that <before> (its --review lines before the merge) does not list and
-# whose file, or whose epic's, is among <files>, the paths <url> changes, and <url> made live (live_at):
-# not at <prev>, the board <url> merged onto, but at <oid>, its own merge commit (not a queue batch's tip): not one reconcile sent back to ready, a
-# fix-main story merge wrote, nor one another board PR, merged before it and never pulled here, readied. For each epic with new stories, send its running conductor (the
-# backlog's, for stories with no epic) one note naming them, to start them now (conductor_note); with none running,
-# say so. With no new story, say that <url> made none ready. An epic <url> made active that has no
-# stories gets no conductor, whose stop rule (stop_rule) would have it report at once with the epic
-# unplanned: a line says to plan it, and whether next offers plan-epic for it yet (plannable_epics),
-# or, for a built one (epic_built), which next never plans again, that none started.
-# Then conduct_ready --say starts the conductors ready work lacks, and says why it starts none for a
-# group of new stories whose conductor runs, or when nothing is ready. With no upstream nothing is
-# pulled, so nothing is new and nothing starts, and a line says so. A failed reconcile (logged as merge logs one) is a
-# warning, and each running conductor still gets a note that <url> merged, naming the failure, its
-# herdr calls bounded (bound_herdr). That, a
-# checkout still without <oid>, a herdr that cannot list its agents, or a failed tell is a warning,
-# and the first two start nothing either: the merge has landed either way.
-ready_tell() {
-  local url="$1" oid="$2" new rc why dief e c slugs note list p was="" d k
-  d="$(board_rel)"
-  if ! has_upstream; then
-    echo "no conductor started for ${url}: the board's checkout has no upstream to pull it from; pull the board, then run swarm.sh next"
-    return 0
-  fi
-  # A die file of its own: reconcile's die line must not become the merge's logged outcome.
-  dief="$(mktemp "${TMPDIR:-/tmp}/swarm-die.XXXXXX")" || dief=/dev/null
-  # shellcheck disable=SC2034 # read in another file
-  ( DIE_FILE="${dief}"; DIE_LEVEL="${BASH_SUBSHELL}"; set -e; reconcile ) &
-  wait $! || {
-    rc=$?; why="$(head -1 "${dief}" 2>/dev/null || true)"; [[ "${dief}" == /dev/null ]] || rm -f "${dief}"
-    record_event reconcile - "${why:-failed (exit ${rc})}"
-    echo "warning: reconcile failed after the merge (${why:-exit ${rc}}), so no conductor was told what ${url} made ready; run swarm.sh reconcile"
-    # What it made ready is not known, so every running conductor hears it merged.
-    note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || return 0
-    printf 'The board PR %s just merged, but reconcile failed after it (%s), so which stories it made ready is not known until swarm.sh reconcile succeeds.\n' \
-      "${url}" "${why:-exit ${rc}}" > "${note}"
-    # One list, bounded and checked to parse (note_agents), names the conductors. On fd 3, as below.
-    if ! list="$(bound_herdr; note_agents)"; then
-      echo "warning: herdr cannot list its agents, so no conductor was told that ${url} merged"
-    else
-      while read -r c <&3; do
-        [[ -n "${c}" ]] || continue
-        e="$(conduct_epic "${c}")"; [[ "${e}" != backlog ]] || e=-
-        conductor_note "${e}" "${note}"
-      done 3<<< "$(herdr_from "${list}" running_conductors)"
-    fi
-    rm -f "${note}"
-    return 0
-  }
-  [[ "${dief}" == /dev/null ]] || rm -f "${dief}"
-  # reconcile exits 0 without pulling when it cannot fetch, or holds the pull for a PR it cannot read.
-  git -C "${PROJECT_DIR}" merge-base --is-ancestor "${oid}" HEAD 2>/dev/null || {
-    echo "warning: reconcile did not pull ${oid:0:7} into ${PROJECT_DIR}, so no conductor was told what ${url} made ready; run swarm.sh reconcile"
-    return 0
-  }
-  # Each board file <url> changes, and 0 when <url> made it live (live_at): not at <prev>, but at
-  # <oid>, so not a later PR pulled with it.
-  while IFS= read -r p; do
-    [[ "${p}" == "${d}stories/"*.md || "${p}" == "${d}epics/"*.md ]] || continue   # loose-match: ok a story or epic file under the board, which has no subdirectories
-    if ! live_at "$5" "${p}" && live_at "${oid}" "${p}"; then was+="${p}"$'\t'0$'\n'; else was+="${p}"$'\t'1$'\n'; fi
-  done <<< "$3"
-  new="$(comm -13 <(sort <<< "$4") <(board_ready | sort) | WAS="${was}" DIR="${d}stories/" EPICS="${d}epics/" awk '
-    BEGIN { n = split(ENVIRON["WAS"], c, "\n"); d = ENVIRON["DIR"]; ed = ENVIRON["EPICS"]
-      for (i = 1; i <= n; i++) {
-        split(c[i], kv, "\t"); f = kv[1]; sub(/\.md$/, "", f)
-        if (index(f, d) == 1 && kv[2] != 1) ch[substr(f, length(d) + 1)] = 1
-        if (index(f, ed) == 1 && kv[2] != 1) ep[substr(f, length(ed) + 1)] = 1 } }
-    $1 in ch || $2 in ep')"
-  # On fd 3: herdr and the tell below must not read the list.
-  while read -r e <&3; do
-    [[ -n "${e}" ]] || continue
-    slugs="$(awk -v e="${e}" '$2 == e { print $1 }' <<< "${new}" | paste -sd' ' -)"
-    note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")"
-    printf 'The board PR %s just merged, and these stories %s are ready now: %s. Start them now, within your builder limits, rather than on your next pass.\n' \
-      "${url}" "$(group_of "${e}")" "${slugs}" > "${note}"
-    conductor_note "${e}" "${note}" "${slugs}"
-    rm -f "${note}"
-  done 3< <(awk '{ print $2 }' <<< "${new}" | sort -u)
-  # Said of <url> alone: conduct_ready may still start a conductor for ready work an older PR made.
-  [[ -n "${new}" ]] || echo "${url} made no story ready"
-  # An epic <url> made active with no stories waits for its plan, not a conductor.
-  while IFS=$'\t' read -r p k; do
-    [[ "${k}" == 0 && "${p}" == "${d}epics/"*.md ]] || continue   # loose-match: ok an epic file under the board, which has no subdirectories
-    e="$(basename "${p}" .md)"
-    # Still active on the pulled board: a later PR pulled with it may have changed or deleted it.
-    [[ "$(fm "${BOARD}/epics/${e}.md" status 2>/dev/null)" == active ]] || continue
-    ! epic_has_stories "${e}" || continue
-    # A built epic (its stories merged and gone) is never planned again: next's conduct step has it.
-    if epic_built "${e}"; then
-      echo "epic ${e} is active with its stories all built: no conductor started for it"
-    elif grep -qxF -- "${e}" <<< "$(plannable_epics)"; then
-      echo "epic ${e} is active with no stories: plan it (next offers plan-epic ${e})"
-    else
-      echo "epic ${e} is active with no stories: plan it once next offers plan-epic ${e}"
-    fi
-  done <<< "${was}"
-  conduct_ready --say "$(awk '{ print $2 }' <<< "${new}" | sort -u)" || true   # a failed start has printed its warning
-}
-
-# run_fail_lines <owner/repo> <run id> <end> [attempt] — the FAIL lines of a run's failed jobs (of
-# that attempt, read at once, with one above 0), ANSI colour and
-# timestamps taken off, once the run has completed: gh gives no log for a run in progress. Every gh
-# call runs within what is left before <end> (in SECONDS), so a stalled one cannot hang merge.
-# Returns 1 when gh fails (no actions:read scope, a run it cannot find), 2 at <end>. The binary's
-# _run-fail-lines entry reads them, given the seconds left, as SECONDS is this shell's own. No bash
-# calls it now that fix_main and main_notes run in the binary.
-run_fail_lines() { binary_run _run-fail-lines "$1" "$2" "$(($3 - SECONDS))" ${4:+"$4"}; }
-
-# main_notes <owner/repo> <ci_gate main's ok> — print each warning line after the ok, and for each
-# flaky line (a run whose failed jobs went green on their rerun) flaky: <jobs> (<the FAIL lines of the
-# attempt that failed>), green on rerun, and log a flake event with the run's URL under MERGE_TARGET.
-# The binary's _main-notes entry does it. Its log reads share one deadline, SWARM_FIX_MAIN_LOG_SECONDS
-# or internal/fixmain/logs.go's logsWait, beside the logsLines and logsLineChars that cap what it keeps.
-main_notes() { binary_run _main-notes "$1" "${MERGE_TARGET}" "$2"; }
-
 # red_names_only <red checks> — ci_gate main's "<name> (<conclusion>) <url>; ..." with each URL, or
 # whatever follows the conclusion, taken off: the binary's _red-names-only (cmd/swarm/fix_reads.go,
 # internal/fixmain's RedNamesOnly).
@@ -1840,13 +1660,6 @@ ci_data() { binary_run _ci-data; }
 # main_key <owner/repo> <base> — what a red main is logged and cleared under: the binary's _main-key
 # (cmd/swarm/fix_reads.go, internal/fixmain's MainKey).
 main_key() { binary_run _main-key "$1" "$2"; }
-
-# fix_main <owner/repo> <sha> <base> <red checks> [note] — CI on <base> is red at <sha>, a commit merge
-# merged (MERGE_TARGET; ci_gate main's note on its rerun last): the binary's _fix-main-story
-# (cmd/swarm/fix_main.go, internal/fixmain's Write) writes the one-off story fix-main-<short sha> under the
-# lock of that repo and base, logs main-red, retires or moves the unstarted fixes it covers, and prints
-# fix-main:, the CI output and story:. It fails, saying so, on a story it cannot write.
-fix_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _fix-main-story --target "${MERGE_TARGET}" "$@"; }
 
 # key_reds <key> [live] — the shas of <key>'s main-red lines, each once; with live, only those no
 # main-green has cleared: the binary's _key-reds (cmd/swarm/fix_reads.go, internal/fixmain's KeyReds). It
@@ -1886,17 +1699,13 @@ on_board_paths() {
 
 # clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
 # (cmd/swarm/fix_main.go, internal/fixmain's ClearRed) logs main-green and retires <key>'s unstarted fixes,
-# under fix_main's lock, when <sha> shows the key's red fixed. A CI read that fails clears nothing.
+# under the fix-main lock _fix-main-story takes, when <sha> shows the key's red fixed. A CI read that fails clears nothing.
 clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "$@"; }
-
-# green_mains — reconcile's read of a red base's CI (wait --lead's heads pass, lead_bases, is the other):
-# the binary's _green-mains clears each red main whose base's head shows it fixed, however it got there.
-green_mains() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _green-mains; }
 
 # main_red — "<sha> <owner/repo> <base> <checks>" for the newest red main whose fix-main story is on the
 # board and buildable, with no build, or nothing: the binary's _main-red (cmd/swarm/fix_reads.go,
 # internal/fixmain's MainRed). It reads the board and events.tsv alone, never gh: next's step runs it on every status
-# and next, and reconcile's green_mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
+# and next, and reconcile's clear of its green mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
 main_red() { binary_run _main-red; }
 
 # red_required <red checks> <required names> — those of the red checks (red_names_only's line, joined by

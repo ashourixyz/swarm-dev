@@ -1,8 +1,8 @@
 package main
 
 // This file is the binary's reconcile: internal/reconcile's Board over the frame and the adapters, one at
-// a time per project, under .swarm/reconcile.lock. The restack and the red mains run through swarm.sh's
-// arms (reconcile_arms.go). The pull and the closes are in process.
+// a time per project, under .swarm/reconcile.lock. The restack runs through swarm.sh's arm
+// (reconcile_arms.go). The pull, the closes and the clear of the red mains are in process.
 
 import (
 	"context"
@@ -46,9 +46,10 @@ const (
 )
 
 func init() {
-	// bin/swarm.sh's dispatch runs it for `swarm.sh reconcile`, and bash's reconcile (bin/lib/board.sh) for a merge.
+	// bin/swarm.sh's dispatch runs it for `swarm.sh reconcile`, merge_pr (bin/lib/merge.sh) for a story's
+	// merge, and _ready-tell (ready_tell.go) in its own process for a board PR's.
 	register(reconcileName, entry{needsFrame: true, run: reconcileCmd})
-	// bash's has_upstream (bin/lib/board.sh) runs it, for ready_tell.
+	// A test hook now: _ready-tell asks reconcileUpstream in its own process.
 	register("_has-upstream", entry{needsFrame: true, run: reconcileHasUpstream})
 }
 
@@ -264,16 +265,25 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 			res, err := repo.Run(iface.GitCall{Dir: r.frame.project, Bound: closeGitBound, Args: []string{"ls-files", "--error-unmatch", "--", item}})
 			return err != nil || res.TimedOut || res.Code != reconcileUntracked // a git that gave no answer deletes nothing
 		},
-		GreenMains: func() int { return r.step(func() int { return reconcileArmsGreenMains(r.call) }) },
+		GreenMains: func() int { return r.step(func() int { return reconcileGreenMains(r.call) }) },
 		DropGone:   gone.DropGone,
 		Out:        r.stdout, Err: r.stderr,
 	}, nil
 }
 
-// step runs a close, the pull or a bash arm (reconcile_arms.go) between two looks for a signal. An arm
-// changes things, so it is let end: it gets the command's own call, not one under ctx. A signal to swarm.sh
-// still reaches it, as swarm.sh ends its whole process tree. The pull catches the signal too, and puts back
-// what it changed.
+// reconcileGreenMains is the clear of each red main whose base's head is green: fix_main.go's
+// newFixMain and GreenMains in this process, as the _green-mains entry ran them under the bridge arm that
+// went. Its die and its event fields are its own, never reconcile's, as that bash's swarm.sh's were.
+func reconcileGreenMains(c *call) int {
+	g := *c
+	g.args, g.stdin, g.frame.dieFile, g.frame.fieldsFile = nil, nil, "", ""
+	return fixMainDo(&g, fixMainGreenName, fixMain.GreenMains)
+}
+
+// step runs a close, the pull, the clear of the red mains or a bash arm (reconcile_arms.go) between two
+// looks for a signal. An arm changes things, so it is let end: it gets the command's own call, not one
+// under ctx. A signal to swarm.sh still reaches it, as swarm.sh ends its whole process tree. The pull and
+// the clear catch the signal too: the pull puts back what it changed, and the clear stops its reads.
 func (r *reconcileRun) step(run func() int) int {
 	r.here()
 	code := run()
@@ -381,12 +391,17 @@ func (h reconcileHost) Run(ctx context.Context, args ...string) iface.GhResult {
 	return res
 }
 
-// reconcileHasUpstream is `_has-upstream`, has_upstream for ready_tell: exit 0 when the board is in the
-// project's repo and its main checkout has an upstream, else 1.
+// reconcileHasUpstream is `_has-upstream`: exit 0 when reconcileUpstream holds, else 1.
 func reconcileHasUpstream(c *call) int {
-	build := reconcile.BuildDeps{FM: frontmatter.Reader{ProjectDir: c.frame.project}, BoardInRepo: c.frame.boardInRepo, Repo: git.Repo{}, Err: c.stderr}
-	if build.HasUpstream() {
+	if reconcileUpstream(c) {
 		return 0
 	}
 	return 1
+}
+
+// reconcileUpstream is has_upstream, which _ready-tell asks: the board is in the project's repo and its
+// main checkout has an upstream to pull it from.
+func reconcileUpstream(c *call) bool {
+	build := reconcile.BuildDeps{FM: frontmatter.Reader{ProjectDir: c.frame.project}, BoardInRepo: c.frame.boardInRepo, Repo: git.Repo{}, Err: c.stderr}
+	return build.HasUpstream()
 }

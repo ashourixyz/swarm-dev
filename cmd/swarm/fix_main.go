@@ -3,9 +3,9 @@ package main
 // fix_main.go runs internal/fixmain over the project: the fix-main story a red main gets, its clear once
 // CI shows it fixed, and wait --lead's _fix-main run. newFixMain is the one place its deps are built, and
 // every taker of a base's fix-main lock goes through it, so they all take the lock by one protocol
-// (stateLockAs). bash's fix_main, clear_red_main and green_mains (bin/lib/merge.sh) are one
-// binary_run line each over the entries here, and drop (drop.go) reads a fix-main story's build through
-// newFixMain too.
+// (stateLockAs). merge runs _fix-main-story, bash's clear_red_main (bin/lib/merge.sh) is one binary_run
+// line over _clear-red-main, reconcile clears its green mains in process (reconcileGreenMains), and drop
+// (drop.go) reads a fix-main story's build through newFixMain too.
 
 import (
 	"context"
@@ -30,7 +30,9 @@ import (
 )
 
 const (
-	fixMainRunName   = "_fix-main"
+	fixMainRunName = "_fix-main"
+	// fixMainGreenName is what reconcile's clear of its green mains is named in its die line and lock
+	// holder, as the _green-mains entry that ran it was.
 	fixMainGreenName = "_green-mains"
 	fixMainStoryName = "_fix-main-story"
 	fixMainClearName = "_clear-red-main"
@@ -66,7 +68,6 @@ var fixMainSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func init() {
 	register(fixMainRunName, entry{needsFrame: true, run: fixMainRun})
-	register(fixMainGreenName, entry{needsFrame: true, run: fixMainGreen})
 	register(fixMainStoryName, entry{needsFrame: true, run: fixMainStory})
 	register(fixMainClearName, entry{needsFrame: true, run: fixMainClear})
 }
@@ -243,17 +244,8 @@ func fixMainRun(c *call) int {
 	return fixMainDo(c, fixMainRunName, func(f fixMain) error { return f.Run(c.args[0], c.args[1], c.args[2]) })
 }
 
-// fixMainGreen is the _green-mains entry, which green_mains and reconcile's bridge arm run: fixmain.Clear's
-// GreenMains.
-func fixMainGreen(c *call) int {
-	if len(c.args) != 0 {
-		return fixMainUsage(c, fixMainGreenName+" takes no argument")
-	}
-	return fixMainDo(c, fixMainGreenName, fixMain.GreenMains)
-}
-
 // fixMainStory is the _fix-main-story entry, `[--target <t>] <owner/repo> <sha> <base> <checks> [note]`,
-// which fix_main runs for merge_pr: fixmain.Write for a red merge found, <t> the story or PR it merged.
+// which merge_pr runs: fixmain.Write for a red merge found, <t> the story or PR it merged.
 func fixMainStory(c *call) int {
 	args, target := c.args, ""
 	if len(args) > 1 && args[0] == fixMainTargetFlag {
