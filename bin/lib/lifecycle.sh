@@ -2502,7 +2502,7 @@ lead_signal() {
 # bash runs a trap only once the foreground command it cut into ends.
 lead_sleep() { sleep "$1" & LEAD_SLEEP=$!; wait "${LEAD_SLEEP}"; LEAD_SLEEP=""; }
 
-# lead_traps — wait --lead's EXIT, USR1, TERM, INT and HUP traps (lead_exit, lead_signal). wait_command sets
+# lead_traps — wait --lead's EXIT, USR1, TERM, INT and HUP traps (lead_exit, lead_signal). wait_lead_form sets
 # them as soon as its arguments name --lead, before any check of them, so a flag it refuses (--past with
 # --lead) ends with the wait-failed: line too; wait_lead sets them again, for a call from anywhere else.
 lead_traps() {
@@ -2588,7 +2588,7 @@ lead_poll() {
 #   wait-failed: exit <rc>, exit: swarm.sh wait --lead   any other non-zero exit with nothing printed (an
 #     invalid argument, a lock it cannot take, a failed queue read, a die, a TERM, INT or HUP), from its
 #     EXIT trap (lead_exit); exit <rc>, 143 for a TERM, 130 for an INT, 129 for a HUP.
-# The EXIT, USR1, TERM, INT and HUP traps (lead_traps) are set before the argument checks: by wait_command as soon as
+# The EXIT, USR1, TERM, INT and HUP traps (lead_traps) are set before the argument checks: by wait_lead_form as soon as
 # its arguments name --lead, ahead of its own check of --past with --lead, and here again.
 # Its own bash edits
 # no board file but to retire a red base's unstarted fix-main stories once that base reads fixed (lead_bases,
@@ -4236,7 +4236,7 @@ past_target() {
 
 # wait_command [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] | --lead [timeout-ms]
 # — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
-# lead's (wait_lead). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
+# lead's (wait_lead_form). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
 # wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
 # `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. Its wait_agent
 # runs with WAIT_IDLE set, so a builder whose turn is over as tell reads it (turn_idle) ends the wait
@@ -4244,16 +4244,26 @@ past_target() {
 # --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
 # (wait_conductor's idle, turn_stopped). --past <sha>,
 # on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
-# with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). A wait --lead's traps go on
-# first (lead_traps), so its refusal of --past with --lead ends with the wait-failed: line as well.
-# Every other wait runs in the background (wait_stoppable), so a signal ends the herdr wait it started too.
+# with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). Its lead form goes first
+# (wait_lead_form). Every other wait runs in the background (wait_stoppable), so a signal ends the herdr
+# wait it started too.
 wait_command() {
+  wait_lead_form "$@"
+  wait_stoppable wait_body "$@"
+}
+
+# wait_lead_form [args] — wait's lead form, which wait_command runs first and dispatch runs ahead of its
+# ported line for a wait argv with --lead anywhere, so wait --lead runs its bash in swarm.sh's own process,
+# bin/ported/wait or not. An argv whose last --lead or --until-report is --lead gets the traps (lead_traps)
+# before any check, so every exit of a wait --lead says why, the refusal below included (lead_exit). --past
+# with --lead or --until-report is refused. With --lead first, wait_lead runs and the command exits with
+# its status; otherwise it returns, and the rest of the wait runs under those traps.
+wait_lead_form() {
   local a past="" other=""
   for a in "$@"; do case "${a}" in --past) past=1 ;; --lead|--until-report) other="${a}" ;; esac; done
-  [[ "${other}" != --lead ]] || lead_traps   # every exit of a wait --lead says why, the check below included (lead_exit)
+  [[ "${other}" != --lead ]] || lead_traps
   [[ -z "${past}" || -z "${other}" ]] || die "wait [--stall] --past <sha> <slug> waits on a builder; it takes no ${other}"
-  [[ "${1:-}" != --lead ]] || { wait_lead "${2:-}"; return; }
-  wait_stoppable wait_body "$@"
+  [[ "${1:-}" != --lead ]] || { wait_lead "${2:-}"; exit; }
 }
 
 # wait_stoppable <function> [args] — run <function> in the background and wait for it, with INT, TERM and
