@@ -267,3 +267,53 @@ func TestLinesState(t *testing.T) {
 		}
 	}
 }
+
+// If a fetch the window cut read as a branch that is not there, or a cut fetch with an earlier origin
+// ref gave no merge line, or one with none gave "could not check", or a branch origin lacks lost its
+// own line, this goes red. The child's fetch answers fetch; the parent's always succeeds and is not in
+// the child's branch.
+func TestLinesFetchCut(t *testing.T) {
+	const child, parent = "c", "p"
+	for _, tc := range []struct {
+		name   string
+		fetch  int
+		hasRef bool
+		want   []string
+	}{
+		{"a cut fetch with a local origin ref", RefCut, true,
+			[]string{"c: merge origin/story/p (origin/story/c as last fetched)"}},
+		{"a cut fetch with no local ref", RefCut, false,
+			[]string{"c: could not fetch story/c in status's time"}},
+		{"a branch origin does not have", RefOther, true,
+			[]string{"c: merge origin/story/p"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := Deps{
+				Stories:     func() []string { return []string{"stories/c.md"} },
+				Field:       func(story, key string) string { return map[string]string{"status": "ready"}[key] },
+				HasStory:    func(string) bool { return true },
+				RepoDir:     func(string) (string, error) { return "/repo", nil },
+				HasWorktree: func(string, string) bool { return true },
+				Parents: func(c, mode string) string {
+					if mode == ModeOn {
+						return parent
+					}
+					return ""
+				},
+				PRList: func(string, string) (string, error) { return `[{"state":"OPEN"}]`, nil },
+				FetchBranch: func(dir, branch string) int {
+					if branch == "story/"+child {
+						return tc.fetch
+					}
+					return RefYes
+				},
+				HasRef: func(dir, ref string) bool { return tc.hasRef && ref == "origin/story/c" },
+				RefIn:  func(dir, ref, branch string) int { return RefNo },
+			}
+			got := Lines(d)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Lines = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
