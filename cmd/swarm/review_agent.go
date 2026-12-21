@@ -417,13 +417,14 @@ func (w *reviewAgentWire) freeName(name string) error {
 }
 
 // brief is the review brief bash wrote to <prompt>: _review-brief's text, at the command's own level, so its die
-// is the command's; one that failed exits with its code.
+// is the command's; one that failed exits with its code. Before its green step goes the start's FAIL-line
+// paragraph (reviewagent.FailLines), which _review-brief, reading no PR, never has.
 func (w *reviewAgentWire) brief(slug, pr, on, out, head, round string) (string, error) {
 	var text bytes.Buffer
 	if code := reviewBriefCmd(w.sub(&text, w.c.stderr, true, slug, pr, on, out, head, round)); code != 0 {
 		return "", reviewAgentExit{code}
 	}
-	return text.String(), nil
+	return reviewagent.FailLinesInto(text.String(), reviewagent.FailLines(reviewAgentHost, pr, head)), nil
 }
 
 // start is start_agent in the review's frame, as the bash start ran it inside its tee: SWARM_CALL_LINE is

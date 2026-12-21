@@ -1207,6 +1207,8 @@ A workflow that skips draft PRs (`if: github.event.pull_request.draft == false`)
 Before `gh pr create`, and before each push that adds a test, its brief has it write the PR body to a file and run `swarm.sh fail-lines <body-file>` in its worktree.
 fail-lines runs the check `swarm.sh findings` runs once the PR is open ([reference-logs.md § The outer loop](reference-logs.md#the-outer-loop)).
 So a missing FAIL line is fixed before the review round, not found in it.
+Before its green step, a review agent's start brief lists each test the PR adds whose FAIL line the body lacks, as findings' `rules-unchecked` line; it lists nothing when every new test has one.
+When gh cannot give the PR's body or diff, the brief says the check could not run and why; `review-agent --next` adds no list, since the green step's `swarm.sh findings` prints it each round.
 
 **The security pass.** Some stories get a security checklist in codex's review prompt, after the scope rule.
 A story gets it when it is `risk: high`, or when its touches, its title or its scope (the text above its first bold line) name credentials, tokens, secrets, auth, identity or permissions.
