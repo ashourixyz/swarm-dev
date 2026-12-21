@@ -1,0 +1,58 @@
+# record.sh's and heads_test.go's cases: see record.sh for the keys.
+head equal	urls=https://github.com/o/r/pull/7
+epic reads no list	story=no	urls=https://github.com/o/r/pull/7	list=fail
+epic prs uncovered	story=no	prs=https://github.com/o/r/pull/7 https://github.com/o/r/pull/8	urls=https://github.com/o/r/pull/7
+list read once per repo	urls=https://github.com/o/r/pull/7 https://github.com/p/q/pull/3 https://github.com/o/r/pull/8	list@o/r=[{"url":"https://github.com/o/r/pull/7"},{"url":"https://github.com/o/r/pull/8"}]	list@p/q=[{"url":"https://github.com/p/q/pull/3"}]
+prs brackets commas quotes	prs=[https://github.com/o/r/pull/7, 'https://github.com/o/r/pull/8']	urls=https://github.com/o/r/pull/7 https://github.com/o/r/pull/8
+prs leading zeroes	prs=[https://github.com/o/r/pull/007]	urls=https://github.com/o/r/pull/7
+prs mixed case owner	prs=https://github.com/O/r/pull/7	urls=https://github.com/o/r/pull/7
+prs mixed case owner resolved	prs=https://github.com/O/r/pull/7	urls=https://github.com/o/r/pull/7	view@O/r=o/r
+prs mixed case repo	prs=https://github.com/o/R/pull/7	urls=https://github.com/o/r/pull/7	view@o/R=o/r
+second open pr uncovered	urls=https://github.com/o/r/pull/7	list=[{"url":"https://github.com/o/r/pull/7"},{"url":"https://github.com/o/r/pull/9"}]
+uncovered named under current owner	prs=https://github.com/old/x/pull/9 https://github.com/new/x/pull/9	urls=https://github.com/new/x/pull/7	view@old/x=new/x
+uncovered former owner first not resolved	prs=https://github.com/old/x/pull/9 https://github.com/new/x/pull/9	urls=https://github.com/new/x/pull/7
+former owner twin folded	prs=https://github.com/old/x/pull/7 https://github.com/new/x/pull/7	urls=https://github.com/new/x/pull/7	view@old/x=new/x
+former owner twin not resolved	prs=https://github.com/old/x/pull/7 https://github.com/new/x/pull/7	urls=https://github.com/new/x/pull/7
+former owner view fails	prs=https://github.com/old/x/pull/7	urls=https://github.com/new/x/pull/7	view@old/x=fail
+former owner view slow	prs=https://github.com/old/x/pull/7	urls=https://github.com/new/x/pull/7	view@old/x=slow:new/x
+former owner view not a repo	prs=https://github.com/old/x/pull/7	urls=https://github.com/new/x/pull/7	view@old/x=new/x\nmore
+named under both owners	prs=https://github.com/old/x/pull/7 https://github.com/new/x/pull/7	urls=https://github.com/old/x/pull/7 https://github.com/new/x/pull/7	view@old/x=new/x
+named under former owner only	prs=https://github.com/new/x/pull/7	urls=https://github.com/old/x/pull/7	view@old/x=new/x
+named under current then former	urls=https://github.com/new/x/pull/7 https://github.com/old/x/pull/7	view@old/x=new/x
+two numbers ask no view	prs=https://github.com/new/x/pull/7 https://github.com/new/x/pull/8	urls=https://github.com/new/x/pull/7
+same pr twice uncovered	prs=https://github.com/o/r/pull/9 https://github.com/o/r/pull/9	urls=https://github.com/o/r/pull/7
+word not a url uncovered	prs=#9 #9	urls=https://github.com/o/r/pull/7
+list fails	urls=https://github.com/o/r/pull/7	list=fail
+list slow	urls=https://github.com/o/r/pull/7	list=slow:[]
+list null	urls=https://github.com/o/r/pull/7	list=null
+list no url	urls=https://github.com/o/r/pull/7	list=[{"number":7}]
+list not json	urls=https://github.com/o/r/pull/7	list=nope
+head fails	urls=https://github.com/o/r/pull/7	head=fail
+head slow	urls=https://github.com/o/r/pull/7	head=slow:{"headRefOid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+head short	urls=https://github.com/o/r/pull/7	head={"headRefOid":"abc"}
+head missing	urls=https://github.com/o/r/pull/7	head={}
+merges only green	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+merges only none	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=merges:
+carried green	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=carried
+merges only red	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci=1:check test failed on bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\nsecond line
+merges only not finished	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci=2:test has not finished
+merges only unread	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci=3:
+merges only unread control	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci=4:gh\tsaid\x7f no\x01
+merges only ci slow	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci=slow
+carried red	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=carried	ci=1:lint failed
+carried not finished	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=carried	ci=2:
+not merges only	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=why:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee is not a merge
+not merges only control	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=why:first\tpart\x7f
+merges read dies	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=err:base-merges: git fetch failed
+merges read dies twice prefixed	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=err:swarm: inner
+merges read dies multi line	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=err:first\nsecond
+merges read dies empty	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo=err:
+info fails	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info=fail
+info slow	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info=slow:{"baseRefName":"main","changedFiles":3}
+info count a string	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info={"baseRefName":"main","changedFiles":"3"}
+info count negative	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info={"baseRefName":"main","changedFiles":-1}
+info base with a space	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info={"baseRefName":"ma in","changedFiles":3}
+info base slashed	urls=https://github.com/o/r/pull/7	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	info={"baseRefName":"release/v1.2","changedFiles":0}
+two named one moved	urls=https://github.com/o/r/pull/7 https://github.com/o/r/pull/8	head@o/r/7={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo@o/r/7=carried
+two named both moved first red	urls=https://github.com/o/r/pull/7 https://github.com/o/r/pull/8	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	ci@o/r/7=1:red
+two named both moved accepted	urls=https://github.com/o/r/pull/7 https://github.com/o/r/pull/8	head={"headRefOid":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}	mo@o/r/8=carried
