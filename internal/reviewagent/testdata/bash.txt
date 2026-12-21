@@ -1,0 +1,1055 @@
+=== at-start-at-head
+rc=0
+--- stdout
+src=<root>/proj wt=<root>/proj-wt/s head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+=== at-next-at-head
+rc=0
+--- stdout
+src=<root>/proj wt=<root>/proj-wt/s head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+=== at-start-base-merged-at-head
+rc=0
+--- stdout
+src=<root>/proj wt=<root>/proj-wt/s head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+=== at-start-behind
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-next-behind
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; no round was started: wait for its builder, then run swarm.sh review-agent --next s <PR URL> again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-recheck-behind
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was written: wait for its builder, then run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-base-merged
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, which is GitHub's merge of the base into the PR (events.tsv's base-merged bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb); nothing was started: the swarm.sh merge that made it waits on it and merges it, so start no review for it
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- files
+=== at-next-base-merged
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; no round was started: wait for its builder, then run swarm.sh review-agent --next s <PR URL> again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-dirty
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree has uncommitted changes, so it is not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder to commit and push, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+=== at-start-dirty-behind
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, and has uncommitted changes, so it was not fast-forwarded; nothing was started: wait for its builder to commit and push, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git status --porcelain
+--- files
+=== at-next-dirty-behind
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, and has uncommitted changes, so it was not fast-forwarded; no round was started: wait for its builder to commit and push, then run swarm.sh review-agent --next s <PR URL> again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git status --porcelain
+--- files
+=== at-start-ff
+rc=0
+--- stdout
+src=<root>/proj wt=<root>/proj-wt/s head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+review-agent: fast-forwarded <root>/proj-wt/s from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa to the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, which adds only merges to it
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge -q --ff-only bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-next-ff-fetch
+rc=0
+--- stdout
+src=<root>/proj wt=<root>/proj-wt/s head=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+review-agent --next: fast-forwarded <root>/proj-wt/s from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa to the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, which adds only merges to it
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git fetch -q origin bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge -q --ff-only bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-fetch-slow
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git fetch -q origin bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-fetch-fail
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git fetch -q origin bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-nonmerge
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-ff-fails
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was started: wait for its builder, then start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+git rev-parse HEAD
+base_merged s bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge -q --ff-only bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+=== at-start-other-repo
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: https://github.com/o/r/pull/7 is in o/r, not in x/y, the repo of s's worktree; nothing was started: review-agent reviews a PR only in its story's worktree, so no review agent reviews this one. .swarm/unreviewed/s records it
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s git@github.com:x/y.git https://github.com/o/r/pull/7 nothing was started
+--- files
+=== at-start-record-fails
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: the binary's _unreviewed record failed (exit 3), so whether https://github.com/o/r/pull/7 is in s's worktree's repo is unknown; nothing was started: start the review again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was started
+--- files
+=== at-next-record-fails
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: the binary's _unreviewed record failed (exit 3), so whether https://github.com/o/r/pull/7 is in s's worktree's repo is unknown; no round was started: run swarm.sh review-agent --next s <PR URL> again
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+--- files
+=== at-start-no-worktree
+rc=1
+--- stdout
+--- stderr
+swarm: s: no worktree at <root>/proj-wt/s: review-agent reviews a story built here
+--- calls
+repo_dir
+--- files
+=== at-start-repo-fail
+rc=1
+--- stdout
+--- stderr
+swarm: s: no repo at /nowhere/x
+--- calls
+repo_dir
+--- files
+=== at-start-head-unread
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent: could not read https://github.com/o/r/pull/7's head (gh pr view --json headRefOid)
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+--- files
+=== at-next-head-bad
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: could not read https://github.com/o/r/pull/7's head (gh pr view --json headRefOid)
+--- calls
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+--- files
+=== next-round2
+rc=0
+--- stdout
+Review round 2 of story s: review https://github.com/o/r/pull/7 at its new head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, as your brief says, but with bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in place of every head the brief names: when the review is done, check that `git rev-parse HEAD` still prints bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; write this round's findings to fix to <root>/proj/.swarm/reviews/s.round.md, and <root>/proj/.swarm/reviews/s.md only on a pass or a stop, each afresh with `head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` as its first line. If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again.
+This is review round 2 of the story.
+This round's dropped-lines check: run `swarm.sh dropped-lines https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main` in the background and act on its exit as your brief's dropped-lines check says.
+--- stderr
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+base_for <root>/proj
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+s.md.prev
+  old findings
+=== next-round2-no-findings
+rc=0
+--- stdout
+Review round 3 of story s: review https://github.com/o/r/pull/7 at its new head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, as your brief says, but with bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in place of every head the brief names: when the review is done, check that `git rev-parse HEAD` still prints bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; write this round's findings to fix to <root>/proj/.swarm/reviews/s.round.md, and <root>/proj/.swarm/reviews/s.md only on a pass or a stop, each afresh with `head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` as its first line. If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again.
+This is review round 3 of the story.
+This round's dropped-lines check: run `swarm.sh dropped-lines https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main` in the background and act on its exit as your brief's dropped-lines check says.
+--- stderr
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+base_for <root>/proj
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+=== next-bad-slug
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: bad slug 'S' (swarm.sh review-agent --next <slug> <PR URL>)
+--- calls
+--- files
+=== next-bad-pr
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: 'https://github.com/o/r/pull/x' is not a PR URL (swarm.sh review-agent --next <slug> <PR URL>)
+--- calls
+--- files
+=== next-no-story
+rc=1
+--- stdout
+--- stderr
+swarm: no story <root>/proj/board/stories/s.md
+--- calls
+--- files
+=== next-review-story
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: the board has a story named review-s, whose builder's agent name would be the same; no round was started
+--- calls
+--- files
+=== next-list-fail
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: herdr could not list its agents, so whether review-s runs is unknown; no round was started: run swarm.sh review-agent --next s <PR URL> again once herdr answers, and start no new review agent
+--- calls
+agent_field review-s pane_id
+herdr agent list
+--- files
+=== next-no-pane
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: herdr lists no review-s this project started, so no round was started: start one with swarm.sh review-agent s <PR URL>
+--- calls
+agent_field review-s pane_id
+herdr agent list
+--- files
+=== next-other-pane
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: only review-s, in its pane w:1, runs its next round, not pane w:2; no round was started
+--- calls
+agent_field review-s pane_id
+--- files
+=== next-no-pane-id
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: only review-s, in its pane w:1, runs its next round, not pane (none: HERDR_PANE_ID is not set); no round was started
+--- calls
+agent_field review-s pane_id
+--- files
+=== next-round1
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: no findings went to s's builder since its build started, so there is no next round (round 1 is a plain review-agent start); no round was started
+--- calls
+agent_field review-s pane_id
+rounds s
+--- files
+=== next-round1-started
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: no findings went to s's builder since its build started, so there is no next round (round 1 is a plain review-agent start); no round was started
+--- calls
+agent_field review-s pane_id
+rounds s
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== next-earlier-build
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: no review-agent start of s is on record since its build started, so review-s is from an earlier build; no round was started: close it, then start one with swarm.sh review-agent s <PR URL>
+--- calls
+agent_field review-s pane_id
+rounds s
+--- files
+=== next-started
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: round 2 of s has started already, and no findings went to its builder since; no round was started: send this round's findings with swarm.sh tell s findings <file> first, then run it again
+--- calls
+agent_field review-s pane_id
+rounds s
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+=== next-followed
+rc=0
+--- stdout
+Review round 2 of story s again: https://github.com/o/r/pull/7's head moved from cccccccccccccccccccccccccccccccccccccccc to bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb with no findings sent since this round started, so the round stays 2; review https://github.com/o/r/pull/7 at its new head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, as your brief says, but with bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in place of every head the brief names: when the review is done, check that `git rev-parse HEAD` still prints bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; write this round's findings to fix to <root>/proj/.swarm/reviews/s.round.md, and <root>/proj/.swarm/reviews/s.md only on a pass or a stop, each afresh with `head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` as its first line. If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again.
+This is review round 2 of the story.
+This round's dropped-lines check: run `swarm.sh dropped-lines https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main` in the background and act on its exit as your brief's dropped-lines check says.
+--- stderr
+--- calls
+agent_field review-s pane_id
+rounds s
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+base_for <root>/proj
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+s.md.prev
+  old findings
+=== next-follow-no-newline
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: round 2 of s has started already, and no findings went to its builder since; no round was started: send this round's findings with swarm.sh tell s findings <file> first, then run it again
+--- calls
+agent_field review-s pane_id
+rounds s
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== next-back
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: https://github.com/o/r/pull/7's head is back at cccccccccccccccccccccccccccccccccccccccc, the head round 2 of s started on, since --next first read it; no round was started: run swarm.sh review-agent --next s <PR URL> again
+--- calls
+agent_field review-s pane_id
+rounds s
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== next-moved-unread
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: could not read https://github.com/o/r/pull/7's head (gh pr view --json headRefOid), so whether it moved since this round started is unknown; no round was started: run swarm.sh review-agent --next s <PR URL> again
+--- calls
+agent_field review-s pane_id
+rounds s
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== next-base-fail
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: could not tell s's base branch, which its dropped-lines check needs; no round was started: run swarm.sh review-agent --next s <PR URL> again
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+base_for <root>/proj
+--- files
+s.md
+  old findings
+=== next-base-merged
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; no round was started: wait for its builder, then run swarm.sh review-agent --next s <PR URL> again
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+s.md
+  old findings
+=== next-ff
+rc=0
+--- stdout
+Review round 2 of story s: review https://github.com/o/r/pull/7 at its new head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, as your brief says, but with bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb in place of every head the brief names: when the review is done, check that `git rev-parse HEAD` still prints bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; write this round's findings to fix to <root>/proj/.swarm/reviews/s.round.md, and <root>/proj/.swarm/reviews/s.md only on a pass or a stop, each afresh with `head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` as its first line. If the worktree moved, write neither: follow the new head as your brief says, with the green step on it, then review-agent --next again.
+This is review round 2 of the story.
+This round's dropped-lines check: run `swarm.sh dropped-lines https://github.com/o/r/pull/7 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main` in the background and act on its exit as your brief's dropped-lines check says.
+--- stderr
+review-agent --next: fast-forwarded <root>/proj-wt/s from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa to the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, which adds only merges to it
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge -q --ff-only bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+base_for <root>/proj
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+=== next-dirty
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: s's worktree has uncommitted changes, so it is not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; no round was started: wait for its builder to commit and push, then run swarm.sh review-agent --next s <PR URL> again
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+git rev-parse HEAD
+git status --porcelain
+--- files
+s.md
+  old findings
+=== next-other-repo
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --next: https://github.com/o/r/pull/7 is in o/r, not in x/y; no round was started
+--- calls
+agent_field review-s pane_id
+rounds s
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 no round was started
+--- files
+s.md
+  old findings
+=== recheck-pass
+rc=0
+--- stdout
+wording recheck passed: <root>/proj/.swarm/reviews/s.md holds the findings for bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3 b.go:7
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3 b.go:7
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+s.md
+  head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  
+  ## Findings
+  
+  None: the wording recheck passed. ccccccc..bbbbbbb changes only the lines the last findings named, and the head is green.
+  
+  ## Handled by the review agent
+  
+  Carried from the round on ccccccc, each logged and rebutted then:
+  - declined y: out of scope
+s.md.prev
+  old findings
+s.round.md
+  head: cccccccccccccccccccccccccccccccccccccccc
+  
+  ## Findings
+  
+  - a.go:3 says x
+  
+  ## Handled by the review agent
+  
+  - declined y: out of scope
+  None.
+=== recheck-pass-none
+rc=0
+--- stdout
+wording recheck passed: <root>/proj/.swarm/reviews/s.md holds the findings for bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+s.md
+  head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  
+  ## Findings
+  
+  None: the wording recheck passed. ccccccc..bbbbbbb changes only the lines the last findings named, and the head is green.
+  
+  ## Handled by the review agent
+  
+  None.
+s.round.md
+  head: cccccccccccccccccccccccccccccccccccccccc
+  ## Findings
+  - a.go:3 says x
+=== recheck-ff
+rc=0
+--- stdout
+wording recheck passed: <root>/proj/.swarm/reviews/s.md holds the findings for bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+--- stderr
+review-agent --recheck: fast-forwarded <root>/proj-wt/s from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa to the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, which adds only merges to it
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git rev-list --first-parent --no-merges aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git merge -q --ff-only bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+s.md
+  head: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  
+  ## Findings
+  
+  None: the wording recheck passed. ccccccc..bbbbbbb changes only the lines the last findings named, and the head is green.
+  
+  ## Handled by the review agent
+  
+  None.
+s.round.md
+  head: cccccccccccccccccccccccccccccccccccccccc
+  ## Findings
+  - a.go:3 says x
+=== recheck-bad-slug
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: bad slug 's_1' (swarm.sh review-agent --recheck <slug> <PR URL> <old head> <file:line>...)
+--- calls
+--- files
+=== recheck-bad-pr
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: 'https://github.com/o/pull/7' is not a PR URL (swarm.sh review-agent --recheck <slug> <PR URL> <old head> <file:line>...)
+--- calls
+--- files
+=== recheck-bad-old
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: 'abc123' is not a full commit SHA (swarm.sh review-agent --recheck <slug> <PR URL> <old head> <file:line>...)
+--- calls
+--- files
+=== recheck-no-points
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: no file:line point named (swarm.sh review-agent --recheck <slug> <PR URL> <old head> <file:line>...)
+--- calls
+--- files
+=== recheck-bad-point
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: 'b.go' is not a file:line point (swarm.sh review-agent --recheck <slug> <PR URL> <old head> <file:line>...)
+--- calls
+--- files
+=== recheck-no-story
+rc=1
+--- stdout
+--- stderr
+swarm: no story <root>/proj/board/stories/s.md
+--- calls
+--- files
+=== recheck-review-story
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: the board has a story named review-s, whose builder's agent name would be the same; nothing was written
+--- calls
+--- files
+=== recheck-list-fail
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: herdr could not list its agents, so whether review-s runs is unknown; nothing was written: run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again once herdr answers
+--- calls
+agent_field review-s pane_id
+herdr agent list
+--- files
+=== recheck-no-pane
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: herdr lists no review-s this project started, so nothing was written: start one with swarm.sh review-agent s <PR URL>
+--- calls
+agent_field review-s pane_id
+herdr agent list
+--- files
+=== recheck-other-pane
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: only review-s, in its pane w:1, runs its wording recheck, not pane (none: HERDR_PANE_ID is not set); nothing was written
+--- calls
+agent_field review-s pane_id
+--- files
+=== recheck-not-at-head
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: s's worktree is at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, not the PR's head bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; nothing was written: wait for its builder, then run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+git cat-file -e bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb^{commit}
+git merge-base --is-ancestor aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+git status --porcelain
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-old-mismatch
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: cccccccccccccccccccccccccccccccccccccccc is not the head review-s last reviewed (<root>/proj/.swarm/reviews/s.head); nothing was written: a full round is due: swarm.sh review-agent --next s https://github.com/o/r/pull/7
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+--- files
+s.head
+  dddddddddddddddddddddddddddddddddddddddd
+=== recheck-no-pass
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: <root>/proj/.swarm/reviews/s.round.md holds no finished review of cccccccccccccccccccccccccccccccccccccccc (its head: line and a ## Findings section); nothing was written: a full round is due: swarm.sh review-agent --next s https://github.com/o/r/pull/7
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-named
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: a.go:3 is not named in the findings; nothing was written: a full round is due: swarm.sh review-agent --next s https://github.com/o/r/pull/7
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-hunks
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: ccccccc..bbbbbbb adds a line at a.go:9; nothing was written: a full round is due: swarm.sh review-agent --next s https://github.com/o/r/pull/7
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-prinfo-fail
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: could not read https://github.com/o/r/pull/7's base branch and changed file count (gh pr view --json baseRefName,changedFiles) within 60s, so the workflows its pull_request runs are unknown; nothing was written: run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-prinfo-bad
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: could not read https://github.com/o/r/pull/7's base branch and changed file count (gh pr view --json baseRefName,changedFiles) within 60s, so the workflows its pull_request runs are unknown; nothing was written: run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-red
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: the head bbbbbbb is not green: red 1:test (failure); not waited on: speed; nothing was written: a full round is due: swarm.sh review-agent --next s https://github.com/o/r/pull/7
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+s.md
+  old findings
+=== recheck-running
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: CI on bbbbbbb has not finished: pending 1:test (in_progress); nothing was written: wait for it (swarm.sh wait-pr https://github.com/o/r/pull/7), then run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-ci-other
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: could not read CI on bbbbbbb: no answer within 60s; nothing was written: run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
+=== recheck-secs
+rc=1
+--- stdout
+--- stderr
+swarm: review-agent --recheck: could not read CI on bbbbbbb: no answer within 5s; nothing was written: run swarm.sh review-agent --recheck s <PR URL> <old head> <file:line>... again
+--- calls
+agent_field review-s pane_id
+repo_dir
+gh pr view https://github.com/o/r/pull/7 --json headRefOid --jq .headRefOid
+git remote get-url origin
+record s https://github.com/o/r.git https://github.com/o/r/pull/7 nothing was written
+git rev-parse HEAD
+git status --porcelain
+pass s cccccccccccccccccccccccccccccccccccccccc <root>/proj/.swarm/reviews/s.round.md
+named <root>/proj/.swarm/reviews/s.round.md <root>/proj-wt/s a.go:3
+hunks <root>/proj-wt/s cccccccccccccccccccccccccccccccccccccccc bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb a.go:3
+gh pr view https://github.com/o/r/pull/7 --json baseRefName,changedFiles --jq .baseRefName + " " + (.changedFiles | tostring)
+ci_gate head o/r bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb main 7 3
+--- files
+s.head
+  cccccccccccccccccccccccccccccccccccccccc
