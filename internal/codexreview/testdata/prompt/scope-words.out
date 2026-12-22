@@ -1,0 +1,14 @@
+Review the changes on this branch against origin/main, committed or not: git diff $(git merge-base origin/main HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: [bin/a.sh:fn_one, docs/a.md]
+
+Its Done when:
+- (1) the rows line up.
+- (2) a test holds it.
+
+Review them against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.
+
+This story is risk: high, or names credentials, tokens, secrets, auth, identity or permissions, so review it against this security checklist too. Start the title of each finding it raises with its kind and a colon, as in `security-secrets: the token is logged`.
+- security-secrets: a secret that is printed, logged, written to a file, a commit or a PR, or passed on a command line, or one inspected with a denylist in place of an allowlist of its fields.
+- security-auth: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
+- security-injection: input from outside (a file, a flag, an API reply, a PR) that reaches a shell, a query, a path or a pattern unvalidated.
+- security-privilege: a token, role, scope, permission or file mode wider than the change needs.
+- security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop.
