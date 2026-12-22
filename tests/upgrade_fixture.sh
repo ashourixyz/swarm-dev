@@ -31,6 +31,8 @@
 # behind (the binary's _note-wake) that reads both stubs a minute later, in a later case; it gets the plain list
 # and JSON, uncounted, so it cannot use up a failure or a count set for that case's run (a stray read
 # once took listfail1, and the conductor it should leave was moved).
+# Every stub writes each log line in one write, as upgrade_reads_test.sh's window needs: it ends at the
+# first line that begins "agent list", and a line split by a shim's "proc" line beside it would not.
 # shellcheck disable=SC2034,SC2153,SC2154 # the files that source it set H and the rest, and use these variables
 P="${H}/my proj"; LOG="${H}/herdr.log"
 NEW="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "${REPO}/.claude-plugin/plugin.json")"
@@ -75,7 +77,7 @@ argv x1 sonnet --session-id sx > "${H}/argv-w:x1"
 printf '#!/bin/sh\nH="%s"\n' "${H}" > "${H}/bin/herdr"
 cat >> "${H}/bin/herdr" <<'STUB'
 [ "$1" = --version ] && { echo "herdr 0.9.5"; exit 0; }
-{ for a in "$@"; do printf '%s ' "$a"; done; echo; } >> "$H/herdr.log"
+ln=""; for a in "$@"; do ln="$ln$a "; done; printf '%s\n' "$ln" >> "$H/herdr.log"   # one write, so a line another process appends beside it cannot split this one
 case "$1 $2" in
   "agent list") if [ -n "${UPGRADE_TEST_RUN:-}" ] && [ "${UPGRADE_TEST_RUN}" = "$(cat "$H/run" 2>/dev/null)" ]; then mine=1; else mine=""; fi   # the case's own run
                 [ -z "$mine" ] || [ ! -e "$H/listdown" ] || exit 1
