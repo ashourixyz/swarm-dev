@@ -292,7 +292,7 @@ func stepUpNewest(s iface.Store, path, name string) string {
 		if len(f) > 2 && f[2] == name {
 			last = f[1] + " "
 			if len(f) > 4 {
-				last += f[4]
+				last += f[4] // outcome-scan: ok agents.tsv, whose fifth field is the model
 			}
 		}
 	}
