@@ -1,0 +1,28 @@
+Give up on a builder when `swarm.sh wait --stall <slug>` returns stalled with no hung command to
+stop (below), or stalls again after you stopped one. A PR's review rounds are its review agent's
+and the ladder's to limit, never yours. Run `swarm.sh close <slug> stalled --drop`: on a code, docs or chore story still `ready` it
+counts the attempt and clears its worktree, branch and PR (a bare close keeps an open PR). Those and the goal rule's closes are the only ones before a review passes. Start the story again in a later
+wave with `swarm.sh story --strict <slug>`, and never choose a model: escalation is off (escalate_after = 0), so once a story has failed twice
+(`attempts: 2`), do not start it again: report it to the lead.
+A builder idle short of its reply is not one to give up on here: it is the goal rule's, which picks
+its close and whether the story is started again.
+A stalled line ends `; longest-running: ...`, and after `stepped up:` the same text is a line of
+its own. `pid <PID>, <N> min: <program> (under <parents>)` names what the builder's foreground Bash
+call runs, the leaf of its chain of parents, by program name only. It may still be wrong (a server
+the builder started on purpose, or gone once a step-up closed the pane). Read the chain, and check
+the PID with `ps -o pid,ppid,etime,command -p <PID>` before you stop anything. Stop only a hung
+leaf, by its PID (`kill <PID>`, never pkill or killall), then tell the builder what you killed and
+why with `swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background. That wait is
+your wait on it again, so start no other beside it, and do not close it.
+`none named (<why>)` leaves nothing to stop. A stepped-up build's next rung works in the same
+worktree, so a hung command there is still yours to stop.
+A story that comes back `kind: lead` with `escalated_from:` is the lead's to decide: report it
+to the lead, and do not count it as waiting on the user.
+
+A builder whose wait prints `waiting: dialog open` may be on Fable's usage-credits consent. Answer it
+only when it is an escalate build (`swarm.sh _role <slug>` prints `escalate`) and its pane
+(`swarm.sh _target <slug>` prints it) shows that consent in `herdr agent read <pane>`. Then accept it
+with `herdr pane send-keys <pane> <key>...`, run `swarm.sh dialog <slug> accepted` (or `dismissed`
+if it would not accept, and tell the lead), and wait on it again. Never close or tell it over a
+dialog: a dialog is not an attempt. Any other dialog, and every permission or tool prompt, is not
+yours to answer: never send keys to it; leave it for the lead.
