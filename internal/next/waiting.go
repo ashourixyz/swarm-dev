@@ -8,7 +8,7 @@ package next
 // store, as ready.go reads them. A blocked story's reason is the Graph's BlockedWhy, a draft's lead
 // ticket is epicguard's Draft.LeadWhy, an HLD's due is hld.PlanBoard.Due, an agreed: value is
 // graph.SlugList's and today is clock.Today, the local date. The reads bash takes from across bin/lib
-// (merge_rows with protected_holds and costs_tags, staged_draft, stage_worktrees, hld_blocked,
+// (merge_rows with protected_holds and costs_tags, which mergerows.go ports, staged_draft, stage_worktrees, hld_blocked,
 // hld_pr_open, epic_has_stories and is_escalated) come in as WaitDeps' funcs, so this file waits on no
 // port of them.
 //
@@ -48,7 +48,8 @@ const (
 //
 // The funcs are the board-state reads bash calls across bin/lib:
 //   - MergeRows is merge_rows for every item in review at once, in their order: for each, its
-//     "awaiting your merge" rows joined by newlines, with its costs_tags tag. It reads protected_holds
+//     "awaiting your merge" rows joined by newlines, with its costs_tags tag, "" for an item whose PRs
+//     the swarm merges (MergeRows in mergerows.go). It reads protected_holds
 //     once for them all, or, with given, takes holds as the caller read them;
 //   - StagedDraft is staged_draft <epic file>...: a "<slug> <stage> <prev>" line for each staged draft;
 //   - StageWorktrees is stage_worktrees: the x.y.z of each open stage board PR's worktree;
@@ -85,9 +86,9 @@ type WaitDeps struct {
 //
 // holds and given are bash's [holds]: with given, holds is protected_holds' output as the caller read
 // it, so its rows and the caller's own lines agree. Every review item goes to one MergeRows call, so
-// the holds are read once for them all. An item MergeRows gives no rows for is
-// "review: <name> (its merge rows could not be read)", never left out, and never a merge row a reader
-// of them could merge.
+// the holds are read once for them all. An item MergeRows gives "" for has no row: the swarm merges
+// its PRs. An item it gives no entry for, a read that failed, is "review: <name> (its merge rows could
+// not be read)", never left out, and never a merge row a reader of them could merge.
 func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 	w := &waitRun{d: d, r: ReadyDeps{Graph: d.Graph, AgentKinds: d.AgentKinds}.readyRun()}
 	stories := w.r.board(readyStories)
@@ -140,7 +141,7 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 				w.add("  kept: " + slug + " " + w.r.fm(f, waitKeyPRs) + " (not reviewed)")
 				continue
 			}
-			w.add(rows[r])
+			w.addRows(rows[r])
 			r++
 		}
 	}
@@ -152,7 +153,7 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 		case waitDraft:
 			w.add(w.draftRow(f, slug, staged))
 		case readyReview:
-			w.add(rows[r])
+			w.addRows(rows[r])
 			r++
 		}
 	}
@@ -179,6 +180,13 @@ type waitRun struct {
 
 // add appends a row, or the lines of rows MergeRows gave, one row a line.
 func (w *waitRun) add(row string) { w.out = append(w.out, strings.Split(row, "\n")...) }
+
+// addRows is add for an item's MergeRows rows, of which "" is none.
+func (w *waitRun) addRows(rows string) {
+	if rows != "" {
+		w.add(rows)
+	}
+}
 
 // getFM is `$(get_fm <file> <key>)`: frontmatter's GetFM with its trailing newlines dropped.
 func (w *waitRun) getFM(file, key string) string {
@@ -217,8 +225,8 @@ func (w *waitRun) whys(blocked []string) []string {
 	return out
 }
 
-// mergeRows is MergeRows over every review item at once, and a row saying so for an item it gave
-// none for.
+// mergeRows is MergeRows over every review item at once, and a row saying so for an item it gave no
+// entry for.
 func (w *waitRun) mergeRows(rev []string, holds string, given bool) []string {
 	if len(rev) == 0 {
 		return nil
@@ -227,7 +235,7 @@ func (w *waitRun) mergeRows(rev []string, holds string, given bool) []string {
 	w.r.note(err)
 	rows := make([]string, len(rev))
 	for i, f := range rev {
-		if i < len(got) && got[i] != "" {
+		if i < len(got) {
 			rows[i] = got[i]
 			continue
 		}

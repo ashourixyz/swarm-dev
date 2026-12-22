@@ -297,7 +297,7 @@ unread() {
   check "$1: one wait-failed: line for its non-zero exit, no timeout: line" failed_nonzero
   check "$1: seen stays as the last good read left it" cmp -s "${ROOT}/seen.before" "${P}/.swarm/lead/seen"
 }
-# A story's board-state file: protected_holds' awk fails on it, and so would held_for's read (state_value's die).
+# A story's board-state file: protected_holds' read fails on it, and so would held_for's read (state_value's die).
 fresh; mkdir -p "${P}/.swarm/board-state/stories"; printf 'status: ready\nstatus@base: ready\n' > "${P}/.swarm/board-state/stories/h"
 unread "a story's board-state file it cannot read" "${P}/.swarm/board-state/stories/h"
 check "its stderr names the file" grep -q '.swarm/board-state/stories/h' "${ROOT}/err"
@@ -310,28 +310,9 @@ unread "an epic's board-state file it cannot read" "${P}/.swarm/board-state/epic
 rm -rf "${P}/.swarm/board-state" "${P}/docs/epics"
 # A story file: only held_for's read fails on it (get_fm's awk; protected_holds reads no story file).
 fresh; unread "a story file it cannot read" "${B}/h.md"
-# A state file a merge's reconcile removes between protected_holds' list and its awk is gone, not unreadable: the
-# poll reads the holds again and goes on. A poll's protected_holds reads with urls= empty are the heads pass's
-# (lead_heads, every poll here) and then lead_queue's: the awk stub counts them in ${ROOT}/gonest/n and removes
-# the file at the second, never at the heads pass's read of the hold URLs (urls=urls).
-fresh; mkdir -p "${P}/.swarm/board-state/stories" "${ROOT}/gonest"; ST_H="${P}/.swarm/board-state/stories/h"
-printf 'status: ready\nstatus@base: ready\n' > "${ST_H}"
-printf '#!/bin/sh\nREAL="%s"; V="%s"; N="%s"\n' "$(command -v awk)" "${ST_H}" "${ROOT}/gonest/n" > "${ROOT}/gonest/awk"
-cat >> "${ROOT}/gonest/awk" <<'STUB'
-u=""; v=""
-for a in "$@"; do [ "${a}" != "urls=" ] || u=1; [ "${a}" != "${V}" ] || v=1; done
-if [ -n "${u}" ] && [ -n "${v}" ]; then
-  echo x >> "${N}"
-  [ "$(wc -l < "${N}")" -ne 2 ] || rm -f "${V}"
-fi
-exec "${REAL}" "$@"
-STUB
-chmod +x "${ROOT}/gonest/awk"
-lead 0; again
-lead PATH="${ROOT}/gonest:${ROOT}/bin:${PATH}" 0
-check "a state file gone at protected_holds' read: it went at lead_queue's read" test ! -e "${ST_H}" -a "$(wc -l < "${ROOT}/gonest/n" | tr -d ' ')" == 2
-check "a state file gone at protected_holds' read: the poll goes on, with nothing new" test "$(out)|$(rc)" == "|1"
-rm -rf "${P}/.swarm/board-state" "${ROOT}/gonest"
+# A state file a merge's reconcile removes between protected_holds' list and its read is gone, not
+# unreadable: it holds nothing and the read goes on. protected_holds is the binary's now, in one process,
+# so no stub can remove the file between the two: internal/next's TestProtectedHolds holds that case.
 
 # --- INT and HUP from outside end a run as a TERM does: one wait-failed: line, the signal's exit code, and no pid
 # file left. Untrapped, bash 3.2 ran its EXIT trap with the wrong $?: an INT gave `wait-failed: exit 129` and exit

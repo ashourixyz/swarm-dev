@@ -183,6 +183,7 @@ tests/skill_test.sh	text	rewrite-from-outside	skill_test reads the command names
 tests/sleep_scale_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/stacked_test.sh		rewrite-from-outside		port-status
 tests/state_lock_test.sh	lib	rewrite-from-outside		port-board-writers
+tests/status_merge_rows_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/status_section_budget_test.sh		rewrite-from-outside		port-status
 tests/status_time_limit_test.sh	lib,py	rewrite-from-outside		helpers-panes
 tests/subagent_cost_test.sh	py	rewrite-from-outside		helpers-reports

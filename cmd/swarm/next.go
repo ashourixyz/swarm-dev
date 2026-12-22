@@ -1032,6 +1032,7 @@ func (w *nextWire) stepDeps() next.StepDeps {
 			rows, err := w.wait().WaitingOnUser("", false)
 			return strings.Join(rows, "\n"), err
 		},
+		ReviewStories: w.reviewStories,
 	}
 }
 
