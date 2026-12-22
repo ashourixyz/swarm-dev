@@ -118,8 +118,11 @@ fx_step_up_stalled_hand() {
 # stubs), then <setup> run there, all in a subshell with ROOT, P and H that case's.
 su_case() {
   local c="$1"; shift
-  ( ROOT="${ROOT}/${c}"; mkdir -p "${ROOT}"; su_project; "$@" ) > /dev/null
+  mkdir -p "${ROOT}/${c}"
+  ( ROOT="${ROOT}/${c}" su_case_build "$@" ) > /dev/null
 }
+# su_case_build <setup>... — su_case's body, under the case's ROOT.
+su_case_build() { su_project; "$@"; }
 
 # su_cases <command words> -- <case> <args>... — the fixture's command over the cases su_case built:
 # from each case's project, in turn, `swarm.sh <command words> <args>`, its stdout and stderr each
