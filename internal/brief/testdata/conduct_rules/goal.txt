@@ -1,0 +1,31 @@
+Each builder works to a goal (goal = 3). When `swarm.sh wait` returns idle for a builder
+short of its reply, read why it stopped from its reply and its transcript, never its pane. The
+transcript is `/claude/projects/*/<session>.jsonl`, where <session> is field 7 of the last line in
+.swarm/agents.tsv whose name (field 3) is the builder's agent name: its slug lowercased, each
+character outside a-z, 0-9, _ and - made -, an s in front unless it starts with a letter, then cut
+to 32 characters. That line is the current build. Read the reply first: `IMPOSSIBLE:` or the story's reply. Then read
+the `reason` of the last `goal_status` entry with `met:true`. Act on the cause:
+- met: the story's reply is there. Its PR's review agent reviews it (below).
+- impossible: the reply starts `IMPOSSIBLE:`.
+  Run `swarm.sh close <slug> impossible --drop`, which makes the story `kind: lead`, and list it for the lead.
+- stalled: `wait --stall` returned stalled.
+  When its line names a hung command (`longest-running: pid ...`), stop it as the give-up rule
+  below says and wait on the builder again. When nothing is named, or it stalls again after that,
+  close it: Run `swarm.sh close <slug> stalled --drop` and start the story again in a later wave.
+- bound: the reply is not there, and the met entry's reason says the stop-after clause applied.
+  Run `swarm.sh close <slug> bound --drop` and start the story again in a later wave.
+- paused: the goal is still set, with no met entry since, and the builder is idle.
+  Send it one `swarm.sh tell <slug> resume <file>` and wait on it again.
+  If it stops paused again, run `swarm.sh close <slug> paused --drop`. It counts nothing and holds the
+  story for the lead (`kind: lead`, `held_for: paused`): list it for the lead, as for cleared-on-error.
+- cleared-on-error: the transcript holds a `/goal` refusal (a `system` `local_command` entry whose
+  stdout refuses `/goal`, with no `goal_status` after it), or the goal is gone and the transcript
+  ends on an API error (wait prints `stuck: api error` or `stuck: model error (<line>)` for it); or `swarm.sh story` failed on a refused goal.
+  Run `swarm.sh close <slug> cleared-on-error --drop`, start nothing more in this wave, and list it for
+  the lead, who decides whether to build it again. The close holds the story for the lead
+  (`kind: lead`, `held_for: cleared-on-error`), so no wave builds it until the lead lifts the hold.
+  If either close prints no `held:` line (it prints `not held:` instead), the story stays `ready`
+  with nothing on it to say so: do not start it again in a later wave. It waits for the lead.
+- none of the above fits (no reply, no refusal, no stall, and no goal entry, or a met entry whose
+  reason is not the stop-after clause): run `swarm.sh close <slug> stalled --drop`, which counts the
+  attempt so escalate_after bounds the retries, and start the story again in a later wave.

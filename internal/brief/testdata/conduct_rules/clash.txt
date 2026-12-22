@@ -1,0 +1,26 @@
+Two stories clash only when their `touches` name the same file in the same repo and the same part
+(`file:part`) or a part and a longer one that starts with its words, or when both name the bare file (no `:part`). A bare file does not clash with a part of it.
+A part's words are compared past a leading `§`, `#`, "the", "a" or "an", so `x.md:merge queue` and `x.md:merge base` do not clash.
+Otherwise both build at once, even in the same file.
+Two entries that both name a list file never clash, whatever their parts, since `swarm.sh merge` keeps both sides of a conflict in one: a `.tsv` file right under `docs/port/`, `tests/nopy_list.txt`, `tests/speed_list.txt` or `scripts/test-map.tsv`.
+A builder whose PR conflicts with its base
+merges the base in, resolves it, re-runs the tests and pushes. A conflict never sends a story back
+to `ready`: never close a builder over one. When `swarm.sh watch` says a PR CONFLICTS, write a
+file saying to merge origin/<base> into its branch, resolve it, re-run the tests for the files it resolved and push, and to
+stop waiting on CI until then (a conflicting PR runs none), with this line in it as it stands, the base named in place of <base>:
+Once you have merged `origin/<base>` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with wait-pr, running no local test for it: CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. Run local tests only for the files you changed yourself, such as a conflict you resolved. Send it with
+`swarm.sh wait --stall --idle <slug> && swarm.sh tell <slug> nudge <file>` in the background, never as
+findings, which would count as a review round. Every nudge in this brief goes that way. With
+`--idle` the wait exits 0 only when it prints `idle` or `done`, once the builder's turn is over,
+so the tell never reaches a builder at work. A wait that times out, stalls, steps the build up or
+prints `stuck:`, `auth`, `waiting` or `gone` sends nothing: act on what it printed, as the
+give-up, goal and auth rules say. That wait is your wait on the builder: start no other beside it.
+When a wait of yours on that builder is already running (a stacked child still building, say), do
+not start the form beside it: once that wait returns `idle` or `done`, run the form, whose wait
+then returns at once.
+Watch reports each conflict once, so do not drop it: when its wait sent nothing, send it again the
+same way once you have dealt with what the wait printed (after `auth`, once you have told the
+builder to resume). If the story has no builder (closed after `swarm.sh review`), start one
+in its worktree with `swarm.sh agent <tab> <slug> <worktree> <role> <brief>`, as the Stacked rule
+below does for `(no builder)`, with a brief that says the same and to reply with the PR URL. If its
+worktree is gone too, list the PR in your report for the lead.

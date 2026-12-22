@@ -1,0 +1,25 @@
+After each `swarm.sh wait` or `swarm.sh watch` returns (after its inbox pass, below), and after a
+builder opens a PR, run `swarm.sh unblock --startable e`, and start each story it prints as `startable:` (every ready story of this epic whose build has not started, whether or not this unblock readied it) that clashes with no running one, with `swarm.sh story --strict <slug>`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a `not held:` line left `ready` for the lead. Never start a line that ends `(its PR <url> was closed unmerged)`: list it in your report for the lead. For each `startable:` story you do not start, other than a closed-unmerged one, run `swarm.sh hold <slug> '<why>'`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, `not held:`). Run it at most once per wave for a story, and in a later wave only when the reason changed. Yours is a story with `epic: e`; a ready story whose worktree exists has
+started: never run `swarm.sh story` for it. Then run `swarm.sh status` and read its Stacked lines.
+Unblock's `ready:` lines and the Stacked lines cover the whole board: act only on a line whose
+<child> is yours, and leave the rest to their own conductor.
+- `<child>: merge <ref>`: write a file saying to merge <ref> into its branch, re-run the tests and
+  push, and send it with `swarm.sh wait --stall --idle <child> && swarm.sh tell <child> nudge <file>` in the
+  background (not findings: those count review rounds). When <ref> is the base, the file carries this
+  line as it stands in place of the re-run, the base named in place of <base>:
+  Once you have merged `origin/<base>` into your branch with no change of your own (git merged it clean), push that merge at once and wait on its CI with wait-pr, running no local test for it: CI's full run tests the merge, and a local run under load lets the base move on and the merge go stale. Run local tests only for the files you changed yourself, such as a conflict you resolved.
+  On a line that ends `(no builder)`,
+  first start a builder in the child's worktree (`<repo>-wt/<child>` beside its repo) with
+  `swarm.sh agent <tab> <child> <worktree> <role> <brief>`, where <tab> is the child's `epic:` (its
+  slug when it has none), <role> is what `swarm.sh _role <child>` prints, and the brief says the
+  same and to reply with the PR URL. Any review of the child from before that merge is stale: once
+  its builder replies that it pushed, start the child's review agent on the new head, as the review
+  rule below says. The line stays until the child pushes the merge, so send each merge once: until the
+  child's builder replies to that tell (or brief), skip a line for the same child and ref, unless
+  its wait ended without the tell (the clash rule above).
+- `<child>: lost story/<p>`: on a ready child whose builder is open, run `swarm.sh close <child>
+  paused --drop`, which holds it for the lead. If the line ends `(no builder)`, or close prints
+  `not held:`, the child stays ready on a dead parent: do not start it, and list it in your report
+  for the lead. A lost line on a held (blocked) child goes in your report too.
+- `<child>: could not check <what>`: a gh or git call failed, so nothing is known: read status
+  again after your next wait, and if the line stays, list it in your report.
