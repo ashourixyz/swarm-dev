@@ -25,6 +25,8 @@ The hunks below cover three changes: some herdr calls now come from another proc
   The binary makes that read on the foreground, so each note in the merge_*reconcile_fail fixtures moves one herdr list there.
 - The two body fixtures (tests/diff_fixtures_tell_ladder.sh) run the binary's tell straight, and only on a tree with bin/ported/tell.
   Against a tree from before the switch, each adds the tell's herdr calls and the files it writes.
+- step-up-fixtures' step_up_auto_partway sends the same note as tell_ladder_partway, from `_step-up` to a conductor in w:5.
+  Its hunks are that fixture's, and apply only on CI for the same reason.
 
 
 ## tell_queued calls:[bash <tree>/bin/swarm.sh tell b1 findings <root>/msg] herdr agent read w:9 --source recent-unwrapped
@@ -435,5 +437,50 @@ The hunks below cover three changes: some herdr calls now come from another proc
 ```diff
  gh pr view 7 --repo o/r --json state\,headRefOid
  herdr agent list
++herdr agent list
+```
+
+## step_up_auto_partway calls:[/usr/bin/bash <tree>/bin/swarm.sh tell conduct-e note <root>/tmp/swarm-note.<tmp>] herdr agent list
+
+```diff
+-herdr agent list
+```
+
+## step_up_auto_partway calls:[/usr/bin/bash <tree>/bin/swarm.sh tell conduct-e note <root>/tmp/swarm-note.<tmp>] herdr agent list #2
+
+```diff
+-herdr agent list
+```
+
+## step_up_auto_partway calls:[/usr/bin/bash <tree>/bin/swarm.sh tell conduct-e note <root>/tmp/swarm-note.<tmp>] herdr agent list #3
+
+```diff
+-herdr agent list
+-herdr agent list
+-herdr agent list
+-herdr agent prompt w:5 From\ swarm:\ the\ lead\ left\ you\ a\ note\ in\ <root>/proj/.swarm/inbox/conduct-e.md.\ Process\ your\ inbox\ now\,\ as\ your\ brief\ says:\ if\ <root>/proj/.swarm/inbox/conduct-e.reading.md\ is\ there\,\ read\ it\,\ act\ on\ it\ and\ delete\ it\ first\;\ then\ mv\ the\ inbox\ to\ <root>/proj/.swarm/inbox/conduct-e.reading.md\,\ read\ that\ copy\,\ act\ on\ it\ and\ delete\ it.\ Then\ run\ swarm.sh\ unblock\ --startable\ e\ and\ start\ each\ story\ it\ prints\ as\ startable:\,\ by\ the\ rule\ in\ your\ brief.\ Then\ end\ your\ turn\,\ leaving\ any\ wait\ or\ watch\ you\ have\ running\ alone\;\ start\ one\ only\ if\ none\ runs.
+```
+
+## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _note-wake conduct-e <root>/proj/.swarm/inbox/conduct-e <epoch>.<token>] herdr agent list
+
+```diff
+^
++herdr agent list
++herdr agent list
++herdr agent list
++herdr agent prompt w:5 From\ swarm:\ the\ lead\ left\ you\ a\ note\ in\ <root>/proj/.swarm/inbox/conduct-e.md.\ Process\ your\ inbox\ now\,\ as\ your\ brief\ says:\ if\ <root>/proj/.swarm/inbox/conduct-e.reading.md\ is\ there\,\ read\ it\,\ act\ on\ it\ and\ delete\ it\ first\;\ then\ mv\ the\ inbox\ to\ <root>/proj/.swarm/inbox/conduct-e.reading.md\,\ read\ that\ copy\,\ act\ on\ it\ and\ delete\ it.\ Then\ run\ swarm.sh\ unblock\ --startable\ e\ and\ start\ each\ story\ it\ prints\ as\ startable:\,\ by\ the\ rule\ in\ your\ brief.\ Then\ end\ your\ turn\,\ leaving\ any\ wait\ or\ watch\ you\ have\ running\ alone\;\ start\ one\ only\ if\ none\ runs.
+```
+
+## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _upgrade-state conduct-e w:5] herdr agent list
+
+```diff
+^
++herdr agent list
+```
+
+## step_up_auto_partway calls:[bash <tree>/bin/swarm.sh _upgrade-state conduct-e w:5] herdr agent list #2
+
+```diff
+^
 +herdr agent list
 ```
