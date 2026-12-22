@@ -11,6 +11,7 @@ The Go makes the same calls, with the same arguments and in the same order, in t
 So on every fixture that has GitHub merge the base in, each of those reads moves from its own step to calls:fg.
 On the list-file conflict fixtures (diff_fixtures_merge_union.sh), the read of the PR's head after GitHub's 422 moves the same way, to just after the request, before the isCrossRepository read union-switch's entry moved there.
 Nothing else changes: the stdout, stderr, exit and every file the run writes are the same.
+The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
 
 ## merge_base_board_other calls:fg
 
@@ -531,6 +532,33 @@ Nothing else changes: the stdout, stderr, exit and every file the run writes are
 ```
 
 ## merge_elsewhere_reconcile_fail calls:fg
+
+```diff
+ gh api -X PUT -f expected_head_sha=1111111111111111111111111111111111111111 repos/o/r/pulls/7/update-branch
++gh pr view 7 --repo o/r --json headRefOid
++gh api repos/o/r/commits/3333333333333333333333333333333333333333
++gh api repos/o/r/branches/main
+```
+
+## merge_admin_recheck calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api repos/o/r/branches/main
+
+```diff
+-gh api repos/o/r/branches/main
+```
+
+## merge_admin_recheck calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh api repos/o/r/commits/3333333333333333333333333333333333333333
+
+```diff
+-gh api repos/o/r/commits/3333333333333333333333333333333333333333
+```
+
+## merge_admin_recheck calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view 7 --repo o/r --json headRefOid
+
+```diff
+-gh pr view 7 --repo o/r --json headRefOid
+```
+
+## merge_admin_recheck calls:fg
 
 ```diff
  gh api -X PUT -f expected_head_sha=1111111111111111111111111111111111111111 repos/o/r/pulls/7/update-branch

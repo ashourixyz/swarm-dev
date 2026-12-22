@@ -16,6 +16,7 @@ So on fx_merge_readers_release_head_500 gh's `Server Error (HTTP 500)` line is g
 
 On fx_release_docs_line_e_acute, release-docs-switch's entry already brings the base's calls to the head's CI reads, so the body read's one insertion covers it here as on the other fixtures.
 macOS's bash 3.2 printed `view: unbound variable` from release_grant's EXIT trap, and its Python 3.9 a traceback of its own, and the parents' entries name CI's bash 5 and Python 3.14 output instead, so no hunk is here for them.
+The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
 
 ## release_check_key_order calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
 
@@ -915,6 +916,19 @@ macOS's bash 3.2 printed `view: unbound variable` from release_grant's EXIT trap
 ```
 
 ## release_queue_101 calls:fg
+
+```diff
+ gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111
++gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## merge_release_queue calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo ashourixyz/swarm-dev --json body] gh pr view 7 --repo ashourixyz/swarm-dev --json body
+
+```diff
+-gh pr view 7 --repo ashourixyz/swarm-dev --json body
+```
+
+## merge_release_queue calls:fg
 
 ```diff
  gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=1111111111111111111111111111111111111111

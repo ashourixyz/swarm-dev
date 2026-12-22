@@ -12,6 +12,7 @@ The call, its arguments and its place in the run are the same.
 A PR gh cannot read no longer prints Python's traceback, as no Python reads gh's answer now: the line gh printed and reconcile's own stay.
 
 A failed read of who closed a PR names reconcile, as the `_combined-into` entry it named is gone.
+The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
 
 ## dropped_merge_head_carried calls:[bash <tree>/bin/swarm.sh merge --head 29bca9d346df074b69baa153563d68e1379a0c7c https://github.com/o/r/pull/7] gh pr view https://github.com/o/r/pull/7 --json state
 
@@ -354,4 +355,17 @@ A failed read of who closed a PR names reconcile, as the `_combined-into` entry 
 ```diff
 ^
 +gh pr view https://github.com/o/r/pull/1 --json state
+```
+
+## merge_queue_bad calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+-gh pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_queue_bad calls:fg
+
+```diff
+ gh api graphql -f o=o -f r=r -F n=7 -f $'query=query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $n) {\n  id state headRefOid isInMergeQueue autoMergeRequest { enabledAt } mergeCommit { oid } mergeStateStatus mergeQueueEntry { state headCommit { oid } }\n  timelineItems(last: 5, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason createdAt } } } } } }'
++gh pr view https://github.com/o/r/pull/7 --json state
 ```

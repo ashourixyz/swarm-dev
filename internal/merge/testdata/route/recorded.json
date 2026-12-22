@@ -1,0 +1,985 @@
+[
+ {
+  "Name": "no arguments",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "two URLs",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "a flag alone",
+  "Out": "",
+  "Err": "swarm: merge: not a PR URL: --board\n",
+  "Code": 1,
+  "Events": [
+   "merge\t--board\tnot a PR URL: --board"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "upgrade on the story route",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "upgrade with board",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "upgrade with lead",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "an unknown flag",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\t--bogus\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "head with no URL",
+  "Out": "",
+  "Err": "swarm: merge: usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>\n",
+  "Code": 1,
+  "Events": [
+   "merge\t-\tusage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "board and lead",
+  "Out": "",
+  "Err": "swarm: merge: --board and --lead do not go together\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board and --lead do not go together"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "lead and release",
+  "Out": "",
+  "Err": "swarm: merge: --lead and --release do not go together\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead and --release do not go together"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "board and release",
+  "Out": "",
+  "Err": "swarm: merge: --board and --release do not go together\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board and --release do not go together"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "release and board",
+  "Out": "",
+  "Err": "swarm: merge: --release and --board do not go together\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release and --board do not go together"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "all three",
+  "Out": "",
+  "Err": "swarm: merge: --lead and --release do not go together\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead and --release do not go together"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "a clash with no URL",
+  "Out": "",
+  "Err": "swarm: merge: not a PR URL: --lead\n",
+  "Code": 1,
+  "Events": [
+   "merge\t--lead\tnot a PR URL: --lead"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "board twice",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles board/stories/x.md\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "a bad URL",
+  "Out": "",
+  "Err": "swarm: merge: not a PR URL: https://github.com/o/r/pulls/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pulls/7\tnot a PR URL: https://github.com/o/r/pulls/7"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "a URL with a path after",
+  "Out": "",
+  "Err": "swarm: merge: not a PR URL: https://github.com/o/r/pull/7/files\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7/files\tnot a PR URL: https://github.com/o/r/pull/7/files"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "a short head",
+  "Out": "",
+  "Err": "swarm: merge: --head takes a full 40-character SHA, not 'abc1234'\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--head takes a full 40-character SHA, not 'abc1234'"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "an upper-case head",
+  "Out": "",
+  "Err": "swarm: merge: --head takes a full 40-character SHA, not 'ABCDEF2222222222222222222222222222222222'\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--head takes a full 40-character SHA, not 'ABCDEF2222222222222222222222222222222222'"
+  ],
+  "Calls": null
+ },
+ {
+  "Name": "an empty head",
+  "Out": "end x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a refused pane",
+  "Out": "",
+  "Err": "swarm: merge: pane 3 is one this project started\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tpane 3 is one this project started"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 "
+  ]
+ },
+ {
+  "Name": "a caller that fails",
+  "Out": "",
+  "Err": "swarm: merge: cannot tell whose pane this is\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tcannot tell whose pane this is"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 "
+  ]
+ },
+ {
+  "Name": "a closed PR",
+  "Out": "",
+  "Err": "swarm: merge: https://github.com/o/r/pull/7 is CLOSED, not open\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\thttps://github.com/o/r/pull/7 is CLOSED, not open"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a merged PR",
+  "Out": "",
+  "Err": "swarm: merge: https://github.com/o/r/pull/7 is MERGED, not open\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\thttps://github.com/o/r/pull/7 is MERGED, not open"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a read missing the head",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a read missing the count",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "an empty head SHA",
+  "Out": "",
+  "Err": "swarm: merge: gh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a base that is no branch",
+  "Out": "",
+  "Err": "swarm: merge: gh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a count that is text",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a count below zero",
+  "Out": "",
+  "Err": "swarm: merge: gh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh gave no head SHA, base branch or file count for https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a float count, a null branch",
+  "Out": "end x grp 1765000000 1111111111111111111111111111111111111111 main 3 -\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a branch with spaces",
+  "Out": "end x grp 1765000000 1111111111111111111111111111111111111111 main 1 a  b\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a list for the read",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a read that is not JSON",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a gh that fails",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a gh that fails with JSON",
+  "Out": "",
+  "Err": "swarm: merge: gh cannot read https://github.com/o/r/pull/7\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tgh cannot read https://github.com/o/r/pull/7"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "the reviewed head",
+  "Out": "end x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a carried pin",
+  "Out": "review carried: 2222222 -> 1111111 (base merged only)\nend x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "an accepted pin",
+  "Out": "accepted: https://github.com/o/r/pull/7's head 1111111 adds only clean merges of main (3333333 4444444) to 2222222, the reviewed head; merging 1111111\nend x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "an accepted pin with no merges",
+  "Out": "accepted: https://github.com/o/r/pull/7's head 1111111 adds only clean merges of main (none) to 2222222, the reviewed head; merging 1111111\nend x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "a refused pin",
+  "Out": "",
+  "Err": "swarm: merge: the head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and 3333333 is [31mnot a merge of the base: review the new head\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tthe head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and 3333333 is [31mnot a merge of the base: review the new head"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "a refused pin, two lines",
+  "Out": "",
+  "Err": "swarm: merge: the head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and second line: review the new head\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tthe head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and second line: review the new head"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "a pin whose merges cannot be read",
+  "Out": "",
+  "Err": "swarm: merge: the head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and its merges cannot be read: git cannot fetch the head: review the new head\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tthe head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and its merges cannot be read: git cannot fetch the head: review the new head"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "a pin whose read says nothing",
+  "Out": "",
+  "Err": "swarm: merge: the head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and the read of its merges said nothing: review the new head\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tthe head of https://github.com/o/r/pull/7 is 1111111, not 2222222, and the read of its merges said nothing: review the new head"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "base_merges_only o/r 7 2222222222222222222222222222222222222222 1111111111111111111111111111111111111111 main"
+  ]
+ },
+ {
+  "Name": "a story in review",
+  "Out": "end x grp 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "a story in review with no epic",
+  "Out": "end x - 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "an epic in review",
+  "Out": "end e  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "an item not in review",
+  "Out": "",
+  "Err": "swarm: merge: a is ready, not review\n",
+  "Code": 1,
+  "Events": [
+   "merge\ta\ta is ready, not review"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "the second item in review",
+  "Out": "end b f 1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "none lists it",
+  "Out": "",
+  "Err": "swarm: merge: no story or epic lists https://github.com/o/r/pull/7 on its prs: line: run swarm.sh review <slug> https://github.com/o/r/pull/7 first, or pass --board for a board-only PR\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tno story or epic lists https://github.com/o/r/pull/7 on its prs: line: run swarm.sh review <slug> https://github.com/o/r/pull/7 first, or pass --board for a board-only PR"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "no board items",
+  "Out": "",
+  "Err": "swarm: merge: no story or epic lists https://github.com/o/r/pull/7 on its prs: line: run swarm.sh review <slug> https://github.com/o/r/pull/7 first, or pass --board for a board-only PR\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tno story or epic lists https://github.com/o/r/pull/7 on its prs: line: run swarm.sh review <slug> https://github.com/o/r/pull/7 first, or pass --board for a board-only PR"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 ",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "board: not in the repo",
+  "Out": "",
+  "Err": "swarm: merge: --board: the board is not in the project's repo\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: the board is not in the project's repo"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "board: an origin that fails saying why",
+  "Out": "",
+  "Err": "swarm: merge: --board: gh repo view failed (x)\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: gh repo view failed (x)"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo"
+  ]
+ },
+ {
+  "Name": "board: an origin that fails saying nothing",
+  "Out": "",
+  "Err": "swarm: merge: --board: ROOT/project, the board's repo, has no origin\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: ROOT/project, the board's repo, has no origin"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo"
+  ]
+ },
+ {
+  "Name": "board: another repo",
+  "Out": "",
+  "Err": "swarm: merge: --board: https://github.com/o/r/pull/7 is not in o/other, the board's repo\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: https://github.com/o/r/pull/7 is not in o/other, the board's repo"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo"
+  ]
+ },
+ {
+  "Name": "board: the repo in another case",
+  "Out": "end https://github.com/O/R/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles board/stories/x.md\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/O/R/pull/7 --board",
+   "gh pr view 7 --repo O/R --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files O/R 7 2"
+  ]
+ },
+ {
+  "Name": "board: the files not listed",
+  "Out": "",
+  "Err": "swarm: merge: --board: cannot list every file https://github.com/o/r/pull/7 changes: gh failed\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: cannot list every file https://github.com/o/r/pull/7 changes: gh failed"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board: a file outside",
+  "Out": "",
+  "Err": "swarm: merge: --board: https://github.com/o/r/pull/7 changes bin/swarm.sh, outside board/\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: https://github.com/o/r/pull/7 changes bin/swarm.sh, outside board/"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board: no files",
+  "Out": "",
+  "Err": "swarm: merge: --board: https://github.com/o/r/pull/7 changes , outside board/\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: https://github.com/o/r/pull/7 changes , outside board/"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board: every file on the board",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles board/stories/x.md\nboard/epics/y.md\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board at the root: a file outside",
+  "Out": "",
+  "Err": "swarm: merge: --board: https://github.com/o/r/pull/7 changes Board.base.py, outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: https://github.com/o/r/pull/7 changes Board.base.py, outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board at the root: its paths",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles stories/x.md\nepics/y.md\nhld/z.md\nBoard.base\n.obsidian/a\nretros/v1.0.0.md\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "board at the root: a retro script",
+  "Out": "",
+  "Err": "swarm: merge: --board: https://github.com/o/r/pull/7 changes retros/x.sh, outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--board: https://github.com/o/r/pull/7 changes retros/x.sh, outside the board's paths (stories/, epics/, hld/, Board.base, .obsidian/, retros/*.md)"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --board",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: an origin that fails saying nothing",
+  "Out": "",
+  "Err": "swarm: merge: --release: ROOT/project, the project's repo, has no origin\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release: ROOT/project, the project's repo, has no origin"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo"
+  ]
+ },
+ {
+  "Name": "release: another repo",
+  "Out": "",
+  "Err": "swarm: merge: --release: https://github.com/o/r/pull/7 is not in o/other, the project's repo\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release: https://github.com/o/r/pull/7 is not in o/other, the project's repo"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo"
+  ]
+ },
+ {
+  "Name": "release: the files not listed",
+  "Out": "",
+  "Err": "swarm: merge: --release: cannot list every file https://github.com/o/r/pull/7 changes: \n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release: cannot list every file https://github.com/o/r/pull/7 changes: "
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: another file",
+  "Out": "",
+  "Err": "swarm: merge: --release: https://github.com/o/r/pull/7 changes README.md, not only .claude-plugin/plugin.json\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release: https://github.com/o/r/pull/7 changes README.md, not only .claude-plugin/plugin.json"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: no files",
+  "Out": "",
+  "Err": "swarm: merge: --release: https://github.com/o/r/pull/7 changes , not only .claude-plugin/plugin.json\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--release: https://github.com/o/r/pull/7 changes , not only .claude-plugin/plugin.json"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: the manifest alone",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles .claude-plugin/plugin.json\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: upgrade",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles .claude-plugin/plugin.json\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "release: the board not in the repo",
+  "Out": "end https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles .claude-plugin/plugin.json\n",
+  "Err": "",
+  "Code": 0,
+  "Events": null,
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --release",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "origin_repo",
+   "ci_gate files o/r 7 2"
+  ]
+ },
+ {
+  "Name": "lead: stories cannot be listed",
+  "Out": "",
+  "Err": "swarm: merge: --lead: cannot list ROOT/project/board/stories, so whether a story or epic lists https://github.com/o/r/pull/7 is unknown\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: cannot list ROOT/project/board/stories, so whether a story or epic lists https://github.com/o/r/pull/7 is unknown"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "lead: epics cannot be listed",
+  "Out": "",
+  "Err": "swarm: merge: --lead: cannot list ROOT/project/board/epics, so whether a story or epic lists https://github.com/o/r/pull/7 is unknown\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: cannot list ROOT/project/board/epics, so whether a story or epic lists https://github.com/o/r/pull/7 is unknown"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName"
+  ]
+ },
+ {
+  "Name": "lead: a refusal with its prefix",
+  "Out": "",
+  "Err": "swarm: merge: --lead: story x lists https://github.com/o/r/pull/7 on its prs: line, so it merges as that item's\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: story x lists https://github.com/o/r/pull/7 on its prs: line, so it merges as that item's"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 story/x"
+  ]
+ },
+ {
+  "Name": "lead: a refusal with no prefix",
+  "Out": "",
+  "Err": "swarm: merge: --lead: _lead-pr: cannot read stories/x.md\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: _lead-pr: cannot read stories/x.md"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 story/x"
+  ]
+ },
+ {
+  "Name": "lead: a refusal of two lines",
+  "Out": "",
+  "Err": "swarm: merge: --lead: last\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: last"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 story/x"
+  ]
+ },
+ {
+  "Name": "lead: an empty failure",
+  "Out": "",
+  "Err": "swarm: merge: --lead: the binary _lead-pr failed (exit 1) and said nothing\n",
+  "Code": 1,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\t--lead: the binary _lead-pr failed (exit 1) and said nothing"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 story/x"
+  ]
+ },
+ {
+  "Name": "lead: a taken PR",
+  "Out": "lead PR: no story or epic lists https://github.com/o/r/pull/7, so it merges as the lead's own\nend https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 2 story/x\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tlead PR: no story or epic lists https://github.com/o/r/pull/7, so it merges as the lead's own"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 story/x"
+  ]
+ },
+ {
+  "Name": "lead: a taken PR on no branch",
+  "Out": "lead PR: no story or epic lists https://github.com/o/r/pull/7, so it merges as the lead's own\nend https://github.com/o/r/pull/7  1765000000 1111111111111111111111111111111111111111 main 0 -\nfiles \n",
+  "Err": "",
+  "Code": 0,
+  "Events": [
+   "merge\thttps://github.com/o/r/pull/7\tlead PR: no story or epic lists https://github.com/o/r/pull/7, so it merges as the lead's own"
+  ],
+  "Calls": [
+   "caller https://github.com/o/r/pull/7 --lead",
+   "gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName",
+   "_lead-pr https://github.com/o/r/pull/7 -"
+  ]
+ }
+]
