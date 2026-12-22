@@ -23,7 +23,8 @@ go_paths_project() {
   GO_PATHS_URL="https://github.com/${own}/pull/7"
   item s "status: review" "prs: ${GO_PATHS_URL}"; echo "{\"nameWithOwner\":\"${own}\"}" > "${FX}/origin"
   # date: +%s is GO_PATHS_EPOCH, so the hold's record (protected: <url> <head> <epoch> <path>, which
-  # diff_run.sh does not mask) is the same on every run; any other form is the real date's.
+  # diff_run.sh does not mask) is the same on every run; any other form is the real date's. A tree whose
+  # merge is Go reads the same pin from SWARM_DASH_NOW (go_paths_merge).
   printf '#!/bin/sh\n[ "$*" != +%%s ] || { echo %s; exit 0; }\nexec %s "$@"\n' "${GO_PATHS_EPOCH}" "$(command -v date)" > "${ROOT}/bin/date"
   chmod +x "${ROOT}/bin/date"
 }
@@ -35,6 +36,7 @@ go_paths_merge() {
   printf '[{"filename":"docs/stories/s.md","status":"modified"},{"filename":"%s","status":"modified"}]\n' "$1" > "${FX}/files"
   echo 2 > "${FX}/nfiles"
   diff_merge "${GO_PATHS_URL}"
+  FX_ENV+=("SWARM_DASH_NOW=${GO_PATHS_EPOCH}")
 }
 
 # Before #1038 each merges; from it, each is held for the user, with a held: line and a merge event.
