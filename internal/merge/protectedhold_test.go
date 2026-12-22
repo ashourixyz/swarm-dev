@@ -312,8 +312,9 @@ func TestProtectedHoldGrant(t *testing.T) {
 		{"code, Hooks/x.sh: held", protectedHoldTestPR("code", 0, "modified Hooks/x.sh"), true, under, protectedHoldWant{
 			calls: []string{"hld", "grants", "own", "record"}, records: []string{"Hooks/x.sh"}, refusal: protectedHoldHeldFor("Hooks/x.sh", ""), hold: ProtectedHoldKind,
 		}},
-		{"off, Hooks/x.sh: no protected hold", protectedHoldTestPR("off", 0, "modified Hooks/x.sh"), false, under, protectedHoldWant{
-			calls: []string{"hld", "grants", "money"},
+		// Under off, story_files keeps the files too (protected-hold-grant), and the hold lifts none.
+		{"off, Hooks/x.sh: held", protectedHoldTestPR("off", 0, "modified Hooks/x.sh"), true, under, protectedHoldWant{
+			calls: []string{"hld", "grants", "own", "record"}, records: []string{"Hooks/x.sh"}, refusal: protectedHoldHeldFor("Hooks/x.sh", ""), hold: ProtectedHoldKind,
 		}},
 		{"on, an unreadable list", protectedHoldTestPR("on", 2, "error the compare took over 60s"), true, under, protectedHoldWant{
 			calls: []string{"hld", "grants", "record"}, records: []string{"unreadable: error the compare took over 60s"},

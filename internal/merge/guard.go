@@ -30,7 +30,6 @@ const guardFilesMode = "files-status"
 const (
 	guardMergeAgent = "agent"
 	guardMergeHuman = "human"
-	guardOff        = "off"
 	guardOn         = "on"
 )
 
@@ -75,7 +74,7 @@ func GuardPinnedFiles(c GuardPinnedCall, gate Deps) (out string, ok bool) {
 }
 
 // GuardStory is one story_files, on the story route or --lead: the PR (its URL, pinned head, repo and
-// changed-file count), the merge, merge_protected and lead_epics settings, whether the board is in the
+// changed-file count), the merge and lead_epics settings, whether the board is in the
 // project's repo (BOARD_IN_REPO) and its path there (board_rel: "" at the root, else ending in /), the
 // item in review's file ("" with none, as on --lead), the project's folder, and BASE_MOVED_WAIT as
 // given, which the origin's no-answer line names. Its reads:
@@ -84,15 +83,15 @@ func GuardPinnedFiles(c GuardPinnedCall, gate Deps) (out string, ok bool) {
 //   - StoryRepo is the repo: value of the item's file (fm <file> repo).
 //   - Origin is OriginRepo for the project: the board's repo.
 type GuardStory struct {
-	URL, Head, Repo                  string
-	Changed                          int
-	Merge, MergeProtected, LeadEpics string
-	BoardInRepo                      bool
-	BoardRel, Item, Project, Limit   string
-	Pinned                           func() (out string, ok bool)
-	Protected                        func(ok bool, out string) (refusal, hold string)
-	StoryRepo                        func(file string) string
-	Origin                           func() (string, *OriginCause)
+	URL, Head, Repo                string
+	Changed                        int
+	Merge, LeadEpics               string
+	BoardInRepo                    bool
+	BoardRel, Item, Project, Limit string
+	Pinned                         func() (out string, ok bool)
+	Protected                      func(ok bool, out string) (refusal, hold string)
+	StoryRepo                      func(file string) string
+	Origin                         func() (string, *OriginCause)
 }
 
 // GuardRead is one GuardPinnedFiles read, as the grant's protected hold takes it.
@@ -111,16 +110,17 @@ type GuardFiles struct {
 
 // GuardStoryFiles is story_files: the PR's files read once, at the pinned head, and only where a check
 // reads them. Under merge = agent the protected hold reads them. The guard reads them when the board
-// is in the repo, lead_epics is not on and the PR changes a file. Under merge = human with
-// merge_protected not off, the grant's protected hold takes the read. A read the guard needs that
-// failed refuses; with no path under the board's epics/, or a story whose PR is in another repo than
-// the board's (guardElsewhere), the guard reads none.
+// is in the repo, lead_epics is not on and the PR changes a file. Under merge = human the grant's
+// protected hold takes the read, whatever merge_protected says: the grant lookup reads the paths as
+// written, so only that hold sees Hooks/x.sh as hooks/x.sh, and with merge_protected = off it lifts
+// none. A read the guard needs that failed refuses; with no path under the board's epics/, or a story
+// whose PR is in another repo than the board's (guardElsewhere), the guard reads none.
 func GuardStoryFiles(s GuardStory) GuardFiles {
 	guard := s.BoardInRepo && s.LeadEpics != guardOn && s.Changed != 0
-	lift := s.Merge == guardMergeHuman && s.MergeProtected != guardOff
+	grant := s.Merge == guardMergeHuman
 	var r GuardFiles
 	out, ok := "", true
-	if s.Merge == guardMergeAgent || guard || lift {
+	if s.Merge == guardMergeAgent || guard || grant {
 		out, ok = s.Pinned()
 	}
 	if s.Merge == guardMergeAgent {
@@ -128,7 +128,7 @@ func GuardStoryFiles(s GuardStory) GuardFiles {
 			return r
 		}
 	}
-	if lift {
+	if grant {
 		r.Grant = &GuardRead{OK: ok, Out: out}
 	}
 	switch {

@@ -6,7 +6,9 @@
 # it too, saying why: a transient gh error is read again, a 404 is not, a hung read stops at
 # BASE_MOVED_WAIT, and a PR of over 300 files or of no file is never listed. A PR that changes none of
 # the paths merges, a --board PR reads no compare, and under merge = human merge_grant still refuses one
-# under an HLD granting merge, the names as written (Hooks/x.sh is not hooks/x.sh to it). In the
+# under an HLD granting merge, the names as written (Hooks/x.sh is not hooks/x.sh to it), while the
+# grant's protected hold holds the path in any other case of letters whatever merge_protected says,
+# unless it lifts it: one case per path of the full list, as written, in other case and dropped. In the
 # plugin's own repo (plugin.json's repository, its URL in any case) internal/guard/, internal/merge/,
 # internal/release/, internal/agentenv/, internal/layers/ and .claude-plugin/ hold too, in any case of
 # letters, but not internal/guardian/ or internal/layersx/; in o/r they merge, unless plugin.json names
@@ -112,22 +114,27 @@ fresh; merge --board "${URL}"
 check "a --board PR under merge = agent: gh pr merge ran" merged
 is "a --board PR under merge = agent: no compare of main with the head" 0 "$(compare_reads)"
 
-# --- merge = human: an HLD granting merge does not cover a protected path, and the hold reads no files.
-# granted — merge = human; story s in review under epic g, under agreed HLD h granting merge.
+# --- merge = human: an HLD granting merge does not cover a protected path, in any case of letters.
+# granted [url] [config line]... — merge = human and each config line; story s in review listing <url>
+# (URL when none), under epic g, under agreed HLD h granting merge; the board's origin <url>'s repo.
 granted() {
-  fresh "merge = human"; mkdir -p "${P}/docs/hld" "${P}/docs/epics"
-  printf -- '---\nstatus: agreed\ngrants: [merge]\n---\n\n# h\n' > "${P}/docs/hld/h.md"
-  printf -- '---\nstatus: active\nhld: h\n---\n\n# g\n' > "${P}/docs/epics/g.md"
-  item s "status: review" "prs: ${URL}" "epic: g"
+  local url="${1:-${URL}}" repo
+  [[ $# -eq 0 ]] || shift
+  repo="${url#https://github.com/}"
+  fresh "merge = human" "$@"; hld h merge g
+  item s "status: review" "prs: ${url}" "epic: g"; echo "{\"nameWithOwner\":\"${repo%/pull/*}\"}" > "${FX}/origin"
 }
+# hold_field — the hold= field of events.tsv's last merge line, "" with none.
+hold_field() { awk -F'\t' '$2 == "merge"' "${P}/.swarm/events.tsv" | tail -1 | grep -o 'hold=[a-z-]*' || true; }
 granted; changes hooks/x.sh; merge "${URL}"
 refused "merge = human, granted, a story PR changing hooks/x.sh" "${URL} waits on the user's merge (merge = human, and the PR changes hooks/x.sh, which only the user merges)"
 granted; changes bin/x.sh; merge "${URL}"
 is "merge = human, granted, a story PR changing bin/x.sh merges" "${OK}" "$(events | paste -sd'|' -)"
 is "merge = human, granted: two pinned compare reads, the epic guard's and the grant's" 2 "$(compare_reads)"
-# The grant's rule takes the names as written, as before: only the hold reads them in any case.
+# The grant's rule takes the names as written, so Hooks/x.sh passes it, but the grant's protected hold
+# reads them in any case under merge_protected = off too, and holds it.
 granted; changes Hooks/x.sh; merge "${URL}"
-is "merge = human, granted, a story PR changing Hooks/x.sh merges: the grant lookup matches the case as written" "${OK}" "$(events | paste -sd'|' -)"
+held_s "merge = human, granted, a story PR changing Hooks/x.sh" Hooks/x.sh
 rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- In the plugin's own repo (plugin.json's repository, read as merge_fixture.sh reads it), a story
@@ -182,6 +189,45 @@ fresh; changes hooks/x.sh; norepo_merge "${URL}"
 held_s "o/r, plugin.json naming no repository: a story PR changing hooks/x.sh" hooks/x.sh
 fresh; changes bin/x.sh; norepo_merge "${URL}"
 is "o/r, plugin.json naming no repository: a story PR changing bin/x.sh merges" "${OK}" "$(events | paste -sd'|' -)"
+
+# --- merge = human, merge_protected = off, under an HLD granting merge: one case per path of the full
+# list, in o/r for every repo's and in the plugin's own repo for its own. As written, the grant lookup
+# refuses it with no hold=; in other case of letters the lookup passes it and the grant's protected
+# hold holds it with hold=protected (before protected-hold-grant it merged); with the path dropped, the
+# same PR merges.
+# grant_cases <url> <path>:<path in other case>... — the three cases for each pair, on <url>.
+grant_cases() {
+  local url="$1" pair p q; shift
+  for pair in "$@"; do
+    p="${pair%%:*}"; q="${pair#*:}"
+    granted "${url}"; changes "${p}"; merge "${url}"
+    refused "merge = human, off, granted, ${p}" "${url} waits on the user's merge (merge = human, and the PR changes ${p}, which only the user merges)"
+    is "merge = human, off, granted, ${p}: no hold= field" "" "$(hold_field)"
+    granted "${url}"; changes "${q}"; merge "${url}"
+    held_s "merge = human, off, granted, ${q}" "${q}"
+    is "merge = human, off, granted, ${q}: hold=protected" hold=protected "$(hold_field)"
+    granted "${url}"; changes; merge "${url}"
+    is "merge = human, off, granted, ${p} dropped: merges" "${OK}" "$(events | paste -sd'|' -)"
+  done
+}
+OWN_GRANT="https://github.com/${OWN_REPO}/pull/7"
+grant_cases "${URL}" .claude/swarm/config:.Claude/swarm/config .claude/settings.json:.CLAUDE/settings.json \
+  .github/workflows/ci.yml:.GitHub/workflows/ci.yml Makefile:MAKEFILE GNUmakefile:GNUMakefile makefile:MakeFile hooks/x.sh:Hooks/x.sh
+grant_cases "${OWN_GRANT}" internal/guard/x.go:Internal/Guard/x.go internal/merge/x.go:Internal/Merge/x.go \
+  internal/release/x.go:INTERNAL/release/x.go internal/agentenv/x.go:internal/AgentEnv/x.go \
+  internal/layers/x_test.go:internal/Layers/x_test.go .claude-plugin/plugin.json:.Claude-Plugin/plugin.json
+# The boundary merge_protected sets under the grant: on lifts Hooks/x.sh, saying and logging so; code
+# lifts Internal/Merge/x.go in the plugin's own repo and still holds Hooks/x.sh.
+granted "${URL}" "merge_protected = on"; changes Hooks/x.sh; merge "${URL}"
+is "merge = human, on, granted, Hooks/x.sh: merges with the lifted line" \
+  "merge s protected path: Hooks/x.sh, merged under merge_protected = on|${OK}" "$(events | paste -sd'|' -)"
+check "merge = human, on, granted, Hooks/x.sh: gh pr merge ran" merged
+granted "${OWN_GRANT}" "merge_protected = code"; changes Internal/Merge/x.go; merge "${OWN_GRANT}"
+is "merge = human, code, granted, the plugin's own repo, Internal/Merge/x.go: merges with the lifted line" \
+  "merge s protected path: Internal/Merge/x.go, merged under merge_protected = code|${OK}" "$(events | paste -sd'|' -)"
+granted "${URL}" "merge_protected = code"; changes Hooks/x.sh; merge "${URL}"
+held_s "merge = human, code, granted, Hooks/x.sh" Hooks/x.sh
+rm -rf "${P}/docs/hld" "${P}/docs/epics"
 
 # --- The protected-path check runs in merge's process now, so no binary can fail it: internal/merge's
 # TestProtectedHoldCheckErrorHolds holds a PR whose check cannot run, saying so.
