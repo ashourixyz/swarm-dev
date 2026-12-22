@@ -1,9 +1,9 @@
 package merge
 
 // merge.sh's net_error and net_read: a read made again when it fails on the network, every try under
-// one deadline set at the first. merge's head check (headgreen.go) and the dropped-lines reads run them
-// in process, and the binary's _net-read entry (cmd/swarm/net_read.go) runs NetRead for bash's net_read:
-// merge's red base read (red_base, through bin/swarm.sh's _red-base arm). A rate limit is no failure on the network here; queued waits for
+// one deadline set at the first. merge's head check (headgreen.go), its red base step (redbase.go, through
+// cmd/swarm/merge_branch.go) and the dropped-lines reads run them in process, as does the binary's
+// _net-read entry (cmd/swarm/net_read.go). A rate limit is no failure on the network here; queued waits for
 // its reset itself (queued_rate.go).
 
 import (

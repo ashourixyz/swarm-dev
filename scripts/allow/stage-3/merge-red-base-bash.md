@@ -16,6 +16,7 @@ merge_union_resolved (tests/diff_fixtures_merge_union.sh, added after this story
 merge_flaky (tests/diff_fixtures_fix_main.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
 merge_reconcile_fail (tests/diff_fixtures_merge_after.sh, added after this story merged) makes them too.
 The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
+merge_red_base (tests/diff_fixtures_merge_routes.sh, added by merge-refuse-red-base) reads main red at 7777777 on lint, so it refuses where a tag before this story merges, and makes none of the merge's later reads.
 
 ## merge_base_board_other files
 
@@ -998,4 +999,167 @@ The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## merge_red_base stdout
+
+```diff
+-merged: https://github.com/o/r/pull/7 (squash, head 1111111, merge commit aaaaaaa); waiting for CI on main
+-main-ci: ok
+-deleted: <root>/proj/docs/stories/s.md
+```
+
+## merge_red_base stderr
+
+```diff
+ swarm: merge: the GraphQL read of o/r failed (gh: Not Found (HTTP 404)), so polls read it by REST until one succeeds
++swarm: merge: main is red at 7777777: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then
+```
+
+## merge_red_base exit
+
+```diff
+-0
++1
+```
+
+## merge_red_base files
+
+```diff
+-deleted <root>/proj/docs/stories/s.md
+-written <root>/agents.log
+```
+
+```diff
+-written <root>/fx/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.checks.n
+-written <root>/fx/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.runs.n
+-written <root>/fx/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.status.n
++written <root>/fx/7777777777777777777777777777777777777777.checks.n
++written <root>/fx/7777777777777777777777777777777777777777.status.n
+```
+
+```diff
+ written <root>/fx/branch.n
++written <root>/fx/commit.main.n
+```
+
+```diff
+-written <root>/fx/mergecommit
+```
+
+```diff
+-written <root>/fx/state
+-written <root>/fx/wf.ci.yml.n
+```
+
+```diff
+-written <root>/fx/workflows.n
+```
+
+## merge_red_base file:<root>/fx/7777777777777777777777777777777777777777.checks.n
+
+```diff
+^
++1
+```
+
+## merge_red_base file:<root>/fx/7777777777777777777777777777777777777777.status.n
+
+```diff
+^
++1
+```
+
+## merge_red_base file:<root>/fx/commit.main.n
+
+```diff
+^
++1
+```
+
+## merge_red_base file:<root>/fx/files.n
+
+```diff
+-2
++1
+```
+
+## merge_red_base file:<root>/gh.log
+
+```diff
+-pr merge 7 --repo o/r --squash --match-head-commit 1111111111111111111111111111111111111111
+-pr view 7 --repo o/r --json state,mergeCommit
++api --jq .sha repos/o/r/commits/main
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs?per_page=100
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status?per_page=100
+```
+
+```diff
+-api repos/o/r/contents/.github/workflows?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+-api -H Accept: application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+-api --paginate repos/o/r/pulls/7/files?per_page=100
+-api --paginate repos/o/r/actions/runs?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&per_page=100
+-api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs?per_page=100
+-api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status?per_page=100
+-pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_red_base file:<root>/proj/.swarm/events.tsv
+
+```diff
+-<time>	merge	s	-	ok ~~ version=<version>
+-<time>	main-ci	s	-	ok ~~ version=<version>
+-<time>	reconcile	s	-	ok (finished) ~~ version=<version>
++<time>	merge	s	-	main is red at 7777777: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then ~~ version=<version>
+```
+
+## merge_red_base file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+-<time>	-	swarm.sh merge	pr merge	graphql	-	0
+-<time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+```diff
+-<time>	-	swarm.sh merge	api repos/o/r/contents/.github/workflows	rest	-	0
+-<time>	-	swarm.sh merge	api repos/o/r/contents/.github/workflows/ci.yml	rest	-	0
+-<time>	-	swarm.sh merge	api repos/o/r/pulls/:id/files	rest	paginate	0
+-<time>	-	swarm.sh merge	api repos/o/r/actions/runs	rest	paginate	0
+-<time>	-	swarm.sh merge	api repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs	rest	paginate	0
+-<time>	-	swarm.sh merge	api repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status	rest	paginate	0
+-<time>	-	swarm.sh merge	pr view	graphql	-	0
+```
+
+## merge_red_base calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,mergeCommit] gh pr view 7 --repo o/r --json state\,mergeCommit
+
+```diff
+-gh pr view 7 --repo o/r --json state\,mergeCommit
+```
+
+## merge_red_base calls:[bash <tree>/bin/gh-shim/gh pr view https://github.com/o/r/pull/7 --json state] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+-gh pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_red_base calls:fg
+
+```diff
+-gh pr merge 7 --repo o/r --squash --match-head-commit 1111111111111111111111111111111111111111
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+```diff
+-gh api repos/o/r/contents/.github/workflows\?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+-gh api -H Accept:\ application/vnd.github.raw repos/o/r/contents/.github/workflows/ci.yml\?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+-gh api --paginate repos/o/r/pulls/7/files\?per_page=100
+-gh api --paginate repos/o/r/actions/runs\?head_sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\&per_page=100
+-gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/check-runs\?per_page=100
+-gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
+-herdr agent list
 ```

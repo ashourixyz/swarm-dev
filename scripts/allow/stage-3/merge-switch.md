@@ -3601,3 +3601,15 @@ Each hunk below takes a call out of the shim's step and puts it on `calls:fg`; n
 +gh pr view 7 --repo o/r --json state\,mergeCommit
 ```
 
+## merge_red_base calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName] gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+
+```diff
+-gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```
+
+## merge_red_base calls:fg
+
+```diff
+^
++gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```

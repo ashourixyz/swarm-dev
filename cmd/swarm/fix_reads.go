@@ -23,7 +23,7 @@ const (
 
 	fixReadsLive = "live" // _key-reds' second argument: only the reds no main-green has cleared
 
-	// fixReadsFailed is the exit of a read or a print that failed, so red_base never takes an events.tsv it
+	// fixReadsFailed is the exit of a read or a print that failed, so a caller never takes an events.tsv it
 	// cannot read for one with no red.
 	fixReadsFailed = 1
 )

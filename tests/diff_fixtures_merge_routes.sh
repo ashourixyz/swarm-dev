@@ -49,6 +49,16 @@ fx_merge_board_root() {
   diff_merge --board "${URL}"
 }
 
+# Story s's PR into main, whose head ${TIP} is red on lint, which counts as main requires no check:
+# `main is red at 7777777: lint (failure); ...` and no pr merge. FX_CALLS names the draft check's read of
+# the PR, the last before the step that a tag older than the step makes too; the calls stream shows the
+# step's reads of ${TIP} after it. Break: the red base step skipped, and merge goes on to merge the PR.
+fx_merge_red_base() {
+  diff_merge_project; checks "${FX}/${TIP}.checks" "$(run test completed success)" "$(run lint completed failure)"
+  FX_CALLS=('gh pr view https://github.com/o/r/pull/7 --json state\\,isDraft\\,headRefOid')
+  diff_merge "${URL}"
+}
+
 # merge = human, story s in review under no HLD: `waits on the user's merge`, its last read the one
 # before the grant step. Break: the grant step skipped, and merge goes on to merge the PR.
 fx_merge_grant_refused() {

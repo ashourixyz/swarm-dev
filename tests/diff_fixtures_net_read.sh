@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_net_read.sh — tests/diff_run.sh's fixtures for the binary's _net-read entry, which
-# bash's net_read (bin/lib/merge.sh) runs. Each fx_net_read_<case> runs
+# bash's net_read (bin/lib/merge.sh) ran. Each fx_net_read_<case> runs
 # `swarm.sh dropped-lines` on diff_fixtures_dropped.sh's project, whose read of PR 7's commits goes
-# through merge_gh and so net_read: it fails on the network once and then answers, fails so on every
+# through NetRead, as merge_gh's went through net_read: it fails on the network once and then answers, fails so on every
 # try, or takes longer than SWARM_BASE_MOVED_WAIT, so both trees print `did not list ... within 5s`.
 # Only that one gets a short bound, and not under 5 s: bash's within takes its deadline from date +%s,
 # so its bound is up to a second short, and on a loaded machine a try that ran past a short bound on one

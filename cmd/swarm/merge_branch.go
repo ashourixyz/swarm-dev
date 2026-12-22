@@ -2,11 +2,10 @@ package main
 
 // merge_branch.go is merge's two branches over their internal/merge Go: the merge queue's
 // (QueueEnqueue) and the direct merge (DirectMerge) with its base rounds (Rounds), with the lock
-// (TakeMergeLock), the looks from a wait (Waiter), the red-base step (bash's red_base, through the
-// _red-base arm) and the release check again on a moved base.
+// (TakeMergeLock), the looks from a wait (Waiter), the red-base step (RedBase) and the release check
+// again on a moved base.
 
 import (
-	"bytes"
 	"context"
 	"os"
 	"regexp"
@@ -14,13 +13,11 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/fixmain"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
 )
-
-// mergeBranchRedBase is the arm of bin/swarm.sh that runs red_base: its refusal on stdout and exit 1.
-const mergeBranchRedBase = "_red-base"
 
 // mergeBranchLook is the lock's looks every MERGE_POLL seconds: a whole number above 0, else each second.
 var mergeBranchLook = regexp.MustCompile(`^[1-9][0-9]*$`)
@@ -58,7 +55,7 @@ func (m *mergeRun) queueSteps(ctx context.Context, d merge.Deps) merge.QueueEnqu
 		},
 		Free: m.free,
 		RedBase: func(string, string) string {
-			why := m.redBase()
+			why := m.redBase(ctx)
 			if why == "" {
 				hold()
 			}
@@ -105,7 +102,7 @@ func (m *mergeRun) direct(ctx context.Context, method string) (oid, landed, refu
 			out, code := m.gate(ctx, "admin", m.a.Repo, m.pr.Base, head, method)
 			return out, code == 0
 		},
-		RedBase: m.redBase,
+		RedBase: func() string { return m.redBase(ctx) },
 		Record:  m.recordFields,
 	}, merge.DirectArgs{Route: m.a.Only, Target: m.target, URL: m.a.URL, Repo: m.a.Repo, PR: m.a.N, Base: m.pr.Base, Head: m.head,
 		Method: method, Admin: m.c.frame.setting(mergeAdminKey) == "on", ReadWait: mergeSeconds(m.readWait)})
@@ -140,22 +137,29 @@ func (m *mergeRun) look(ctx context.Context, read bool) string {
 	return m.wait.WaiterCheck(ctx, merge.WaiterPR{Repo: m.a.Repo, N: n, Pid: m.pid}, since, read)
 }
 
-// redBase is red_base on the PR's repo and base, for a story PR: the _red-base arm's refusal, or "".
-// An arm that fails saying nothing refuses too, as the base is then not known to be green.
-func (m *mergeRun) redBase() string {
-	var out bytes.Buffer
-	sub := *m.c
-	sub.stdin = nil
-	code := sub.swarm(&out, mergeBranchRedBase, m.a.Repo, m.pr.Base, m.target, m.item)
-	why := strings.TrimRight(out.String(), "\n")
-	if code == 0 {
-		return ""
-	}
-	if why == "" {
-		why = "cannot tell whether " + m.pr.Base + " is green: " + mergeBranchRedBase + " exited " + strconv.Itoa(code) +
-			" and said nothing; run swarm.sh merge again"
-	}
-	return why
+// redBase is red_base on the PR's repo and base, for a story PR (RedBase): its refusal, or "". Each read
+// runs as the _net-read entry runs it (NetRead over netReadTry) under ctx, its naps scaled; one whose
+// nap cannot be scaled exits 1 with that error on stderr, as the entry's die did.
+func (m *mergeRun) redBase(ctx context.Context) string {
+	c := m.c
+	in := merge.RedBaseIn{Repo: m.a.Repo, Base: m.pr.Base, Target: m.target, Item: m.item, Board: c.frame.board,
+		Events: c.frame.eventsLog, Key: fixmain.MainKey(m.a.Repo, m.pr.Base)}
+	return merge.RedBase(in, merge.RedBaseReads{
+		KeyReds: fixReadsLog(c).KeyReds,
+		IsFile: func(path string) bool {
+			fi, err := c.store.Stat(path)
+			return err == nil && fi.Mode().IsRegular()
+		},
+		Read: func(o merge.NetReadOpts, form string, args ...string) merge.NetTry {
+			o.Nap = clock.Nap
+			got, err := merge.NetRead(ctx, o, netReadTry(c, netReadHost, form, args))
+			if err != nil {
+				return merge.NetTry{Stderr: "_net-read: " + err.Error() + "\n", Code: 1}
+			}
+			return got
+		},
+		CIData: fixmain.CIData, RedNamesOnly: fixmain.RedNamesOnly, Stderr: c.stderr,
+	})
 }
 
 // roundSteps are the base rounds' steps (Rounds), each over its Go under ctx.
