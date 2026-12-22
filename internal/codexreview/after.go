@@ -33,7 +33,7 @@ const (
 	AfterSkipped  = "skipped"
 )
 
-// AfterTail is what KeepTail keeps: the project, the story (SWARM_STORY) or else the base the file is
+// AfterTail is what KeepTail keeps: the project, the story codex-review runs for, or else the base the file is
 // named for, codex's log and exit, the caller's pid for the temp file's name, and the time for the header.
 type AfterTail struct {
 	Project string
@@ -132,7 +132,7 @@ type AfterRun struct {
 	Retried    bool   // this run is the rate limit's one retry
 	Fallback   bool   // fallback_reviewer names a model
 	// RetrySeconds and FallbackMinSeconds are CODEX_RETRY_SECONDS and FALLBACK_MIN_SECONDS, their
-	// SWARM_ overrides applied by the caller.
+	// overrides applied by the caller.
 	RetrySeconds       int
 	FallbackMinSeconds int
 }
