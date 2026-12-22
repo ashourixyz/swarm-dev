@@ -623,6 +623,11 @@ internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/bo
 # and nopy_test.sh runs fx_reset_body. It comes before the Go module row and the fixtures row, which would take
 # these paths, and their tests are its floor.
 internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_test.sh tests/escalated_block_test.sh tests/epic_reconcile_test.sh tests/ladder_top_rung_test.sh tests/next_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# lead_block's Go (internal/leadblock), the binary's _lead-block entry and its body fixture: escalated_block_test.sh,
+# close_test.sh, close_arms_test.sh and ladder_top_rung_test.sh hold stories for the lead through close and tell, and
+# nopy_test.sh runs fx_lead_block_write_body. It comes before the Go module row and the fixtures row, which would take
+# these paths, and their tests are its floor.
+internal/leadblock/** cmd/swarm/lead_block*.go tests/diff_fixtures_lead_block_write.sh	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # plan-unasked's Go (internal/planunasked), the binary's plan-unasked entry and its body fixture: next_test.sh,
 # idle_epic_test.sh and swarm_lead_rules_test.sh mark epics through swarm.sh, and nopy_test.sh runs
 # fx_plan_unasked_body. It comes before the Go module row and the fixtures row, which would take these

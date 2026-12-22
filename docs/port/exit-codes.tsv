@@ -176,6 +176,9 @@ _ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
+_lead-block	0	the block was written and the story set kind: lead with escalated_from:; printed how many PRs it named	cmd/swarm/lead_block.go:leadBlockRun	none
+_lead-block	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	tests/escalated_block_test.sh
+_lead-block	2	fewer than three arguments or more than four; says so	cmd/swarm/lead_block.go:leadBlockRun	none
 _lead-events	0	the lines events.tsv gained hold a merge line	internal/prqueue/events.go:Events	none
 _lead-events	1	no merge line among them, or no log	internal/prqueue/events.go:Events	none
 _lead-events	2	the merges or offset file could not be written; or an argument	internal/prqueue/events.go:Events	none
