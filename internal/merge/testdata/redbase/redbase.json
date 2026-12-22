@@ -1,0 +1,1247 @@
+[
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "out": "test (success)\n"
+    },
+    "required": {},
+    "name": "a green base merges",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 2,
+      "out": "pending test (in_progress)\n"
+    },
+    "required": {},
+    "name": "a pending base merges",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 2,
+      "out": "no check runs\n"
+    },
+    "required": {},
+    "name": "a base with no check run or status yet merges",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1; test~ (failure) https://x.example/2\n"
+    },
+    "required": {},
+    "name": "a red base with no main-red is refused",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); test (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\nsecond line\n"
+    },
+    "required": {},
+    "name": "a red base names only the first line's checks",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "argo-status (scheduled) (failure) https://x.example/3\n"
+    },
+    "required": {},
+    "name": "a red scheduled run on the base's head is refused",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: argo-status (scheduled) (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n"
+    },
+    "required": {
+      "out": "test\nbuild\n"
+    },
+    "name": "a red only on checks the base does not require merges",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "test (failure) https://x.example/1; lint (failure) https://x.example/2\n"
+    },
+    "required": {
+      "out": "test\n"
+    },
+    "name": "a red on a check the base requires names only that check",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: test (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "weird (exploded) https://x.example/1; lint (failure) https://x.example/2\n"
+    },
+    "required": {
+      "out": "test\n"
+    },
+    "name": "a red check whose conclusion is no known word counts",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: weird (exploded); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "test (linux) (failure) https://x.example/1; test (failure) https://x.example/2\n"
+    },
+    "required": {
+      "out": "test (linux)\n"
+    },
+    "name": "a required check whose name has parentheses of its own",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: test (linux) (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "test-e2e (failure) https://x.example/1\n"
+    },
+    "required": {
+      "out": "test\n"
+    },
+    "name": "a required name is matched whole",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint~ (failure) https://x.example/1\n"
+    },
+    "required": {
+      "rc": 3,
+      "out": "error gh api repos/o/r/branches/main/protection: gh: Not Found~ (HTTP 404)\nmore\n"
+    },
+    "name": "a red head whose required checks cannot be read",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: lint (failure) is red there, and the checks main requires cannot be read: gh api repos/o/r/branches/main/protection: gh: Not Found (HTTP 404); run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n"
+    },
+    "required": {
+      "rc": 142
+    },
+    "name": "a red head whose required read is cut",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: lint (failure) is red there, and the checks main requires cannot be read: no answer within 60 s; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n"
+    },
+    "required": {
+      "rc": 3
+    },
+    "name": "a red head whose required read fails with no line",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: lint (failure) is red there, and the checks main requires cannot be read: ci_gate required exited 3; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n"
+    },
+    "required": {
+      "rc": 5,
+      "out": "the read failed on the network after 3 tries: read: connection reset by peer\n"
+    },
+    "name": "a red head whose required read failed on the network",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: lint (failure) is red there, and the checks main requires cannot be read: the read failed on the network after 3 tries: read: connection reset by peer; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 3,
+      "out": "error gh: HTTP 502~\nmore\n"
+    },
+    "required": {},
+    "name": "the base's CI cannot be read",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: gh: HTTP 502; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 142,
+      "out": "error partial\n"
+    },
+    "required": {},
+    "name": "the base's CI read is cut",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: no answer within 60 s; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 3
+    },
+    "required": {},
+    "name": "the base's CI read fails with no line",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: ci_gate base exited 3; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 5,
+      "out": "the read failed on the network after 3 tries: read: connection reset by peer\n"
+    },
+    "required": {},
+    "name": "the base's CI read failed on the network",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green at ddddddd: the read failed on the network after 3 tries: read: connection reset by peer; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n",
+      "err": "warning: from base\n"
+    },
+    "required": {
+      "out": "lint\n",
+      "err": "note: from required\n"
+    },
+    "name": "ci_gate's stderr is passed on",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "warning: from base\nnote: from required\n",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 1,
+      "err": "gh: HTTP 502~\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head cannot be read",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: gh: HTTP 502; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 142,
+      "out": "partial\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read is cut",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: no answer within 30 s; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "null\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read gives no sha",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: null; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "ddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read gives a short sha",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: ddddddd; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 1
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read fails with no line",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: gh exited 1 with no line; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 1,
+      "out": "{\"message\":\"Not Found\"}~\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read fails on stdout alone",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: {\"message\":\"Not Found\"}; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 1,
+      "out": "partial\n",
+      "err": "line one\nline two\n\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read fails on both streams: stderr's last line",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: line two; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "rc": 5,
+      "out": "the read failed on the network after 3 tries: read: connection reset by peer\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "the head read failed on the network",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether main is green: its head cannot be read: the read failed on the network after 3 tries: read: connection reset by peer; run swarm.sh merge again\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n",
+      "err": "A new release of gh is available\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a hint on stderr beside a good head is dropped",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "release/x",
+    "target": "s",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure) https://x.example/1\n"
+    },
+    "required": {},
+    "name": "a base named release/x is read as one ref",
+    "want": {
+      "rc": 1,
+      "stdout": "release/x is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into release/x until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/release%2Fx",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\trelease/x"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "unreadable",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "an events.tsv that cannot be read",
+    "want": {
+      "rc": 1,
+      "stdout": "cannot tell whether a fix-main story is open for main: /p/.swarm/events.tsv cannot be read; run swarm.sh merge again once it can\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "an events.tsv with no red reads the base",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 2
+    },
+    "required": {},
+    "name": "an open fix-main story holds a pending base",
+    "want": {
+      "rc": 1,
+      "stdout": "fix-main-aaaaaaa is open, as main of o/r went red: nothing but a fix-main story's PR merges into main until that fix lands and CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa",
+      "fix-main-bbbbbbb"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "two open fix-main stories are both named",
+    "want": {
+      "rc": 1,
+      "stdout": "fix-main-aaaaaaa and fix-main-bbbbbbb is open, as main of o/r went red: nothing but a fix-main story's PR merges into main until that fix lands and CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a live red with no fix-main story on the board reads the base",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a red a main-green cleared holds nothing",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "s",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaa"
+    ],
+    "live": [
+      "aaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a live red that is no whole sha holds nothing",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "the fix's own PR merges over a red base, reading nothing",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "the fix's own PR whose red a main-green cleared merges",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "story",
+    "events": "there",
+    "reds": [],
+    "live": [],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "a fix-main story of another repo is refused",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "story",
+    "events": "none",
+    "reds": [],
+    "live": [],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "with no events.tsv a fix-main PR is no fix",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "epic",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a fix-main PR whose item is no story is held by its own story",
+    "want": {
+      "rc": 1,
+      "stdout": "fix-main-aaaaaaa is open, as main of o/r went red: nothing but a fix-main story's PR merges into main until that fix lands and CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaa",
+    "item": "",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a fix-main PR with no item is held by its own story",
+    "want": {
+      "rc": 1,
+      "stdout": "fix-main-aaaaaaa is open, as main of o/r went red: nothing but a fix-main story's PR merges into main until that fix lands and CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-bbbbbbb",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "stories": [
+      "fix-main-aaaaaaa",
+      "fix-main-bbbbbbb"
+    ],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {},
+    "required": {},
+    "name": "a fix for another red of the key is held by the open one",
+    "want": {
+      "rc": 1,
+      "stdout": "fix-main-aaaaaaa is open, as main of o/r went red: nothing but a fix-main story's PR merges into main until that fix lands and CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": []
+    }
+  },
+  {
+    "base": "main",
+    "target": "fix-main-aaaaaaaa",
+    "item": "story",
+    "events": "there",
+    "reds": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "live": [],
+    "stories": [],
+    "head": {
+      "out": "dddddddddddddddddddddddddddddddddddddddd\n"
+    },
+    "ci": {
+      "rc": 1,
+      "out": "lint (failure)\n"
+    },
+    "required": {},
+    "name": "a slug past fix-main-<sha7> is no fix",
+    "want": {
+      "rc": 1,
+      "stdout": "main is red at ddddddd: lint (failure); nothing but a fix-main story's PR merges into main until CI there is green; run swarm.sh merge again then\n",
+      "stderr": "",
+      "calls": [
+        "net_read\t30\t-\tgh\tapi\t--jq\t.sha\trepos/o/r/commits/main",
+        "net_read\t60\t3\tci_gate\tbase\to/r\tdddddddddddddddddddddddddddddddddddddddd",
+        "net_read\t60\t3\tci_gate\trequired\to/r\tmain"
+      ]
+    }
+  }
+]

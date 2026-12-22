@@ -575,6 +575,16 @@ check "a fix-main story's own PR over a red base: merged" merged
 fresh; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/rxx main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
 base_red; rm "${S}"; item "fix-main-${H2:0:7}" "status: review" "prs: ${URL}" "kind: code"; merge "${URL}"
 refused "a fix-main story of another repo, over a red base" "main is red at ${TIP:0:7}: lint (failure)"
+# The step reads the base's head, not the red-main record: a main-red with no fix-main story on the board
+# holds no green base. If merge took the record for a red base, it would refuse.
+fresh; printf '2026-10-18T10:00:00Z\tmain-red\t%s\t-\to/r main test (failure)\n' "${H2}" >> "${P}/.swarm/events.tsv"
+checks "${FX}/${TIP}.checks" "$(run test completed success)"; merge "${URL}"
+is "a main-red record over a base now green: exits 0" 0 "${rc}"
+check "a main-red record over a base now green: merged" merged
+# A board PR changes only the board, so the step is the story route's alone. If --board ran it, it would refuse.
+fresh; base_red; rm "${S}"; merge --board "${URL}"
+is "a --board PR over a red base: exits 0" 0 "${rc}"
+check "a --board PR over a red base: merged" merged
 
 # § Merging runs from its heading to the next ## or the end of whichever docs/reference*.md holds it.
 merging="$(awk 'FNR == 1 { on = 0 } /^## / { on = ($0 == "## Merging") } on' "${REPO}"/docs/reference*.md)"

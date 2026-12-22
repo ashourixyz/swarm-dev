@@ -164,7 +164,7 @@ _is-builder	0	the name's newest agents.tsv line has a role in BUILDER_ROLES	cmd/
 _is-builder	1	no line for the name, a role not in BUILDER_ROLES, or no agents.tsv it can read	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _is-builder	2	not one argument; says so	cmd/swarm/is_builder.go:isBuilder	cmd/swarm/is_builder_test.go
 _key-reds	0	printed the shas of the key's main-red lines, with live only those no main-green has cleared; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsKeyReds	cmd/swarm/fix_reads_test.go
-_key-reds	1	events.tsv is there and cannot be read, or stdout could not take the shas; says why, and red_base refuses the merge	cmd/swarm/fix_reads.go:fixReadsPrint	tests/merge_test.sh
+_key-reds	1	events.tsv is there and cannot be read, or stdout could not take the shas; says why	cmd/swarm/fix_reads.go:fixReadsPrint	tests/merge_test.sh
 _key-reds	2	no key, more than two arguments, or a second other than live; says so	cmd/swarm/fix_reads.go:fixReadsKeyReds	cmd/swarm/fix_reads_test.go
 _label-record	0	the record is the label's own or its numbered overflow's	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go
 _label-record	1	it is not	cmd/swarm/close_records.go:runLabelRecord	cmd/swarm/close_records_test.go

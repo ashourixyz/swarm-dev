@@ -4,8 +4,10 @@
 WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age, which next's queued: lines share, is one under it
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
+# shellcheck disable=SC2034 # internal/fixmain's and internal/prqueue's recorders read it from here
 CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stale|error|skipped|neutral|success'
-BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps reconcile's green mains' copy
+# shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
+BASE_HEAD_WAIT=30       # how long a read of a base's head commit may take (lead_bases); cmd/swarm/fix_main.go keeps reconcile's green mains' copy, internal/merge/redbase.go merge's red base step's
 # shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
 HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by default: a restart's and the lead's; cmd/swarm/conductor_note.go keeps a note's copy
 # REPORT_SECONDS: how long a report (status, next) may spend on reads that can block (report_read):
@@ -13,7 +15,8 @@ HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by def
 # the deadline at the start, so every read would be skipped unrun.
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
-BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps clear_red_main's copy
+# shellcheck disable=SC2034 # read in bin/lib/lifecycle.sh
+BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases); cmd/swarm/fix_main.go keeps clear_red_main's copy, internal/merge/redbase.go merge's red base step's
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
 # shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
 MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into, which the review brief quotes (binary_frame_exec hands it on; cmd/swarm/merge.go reads SWARM_MERGE_CI_SECONDS in its place, for tests)
@@ -47,7 +50,7 @@ MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the 
 # commit status alone counts, as on main. With neither a check run nor a status it is pending (2). When
 # red it prints the red checks alone, not those still running.
 # ci_gate required <owner/repo> <base> — the checks <base> requires (its rulesets and branch protection), one name a
-# line, none when it requires none (red_base, and _fix-main in process). An error (3) when any part cannot be read.
+# line, none when it requires none (merge's red base step and _fix-main, in process). An error (3) when any part cannot be read.
 # ci_gate age <owner/repo> <sha> — head's rule; when green, print the whole minutes since its last check
 # run or commit status finished (queued_line). Exits as head does.
 # ci_gate main <owner/repo> <sha> <base> <pr> <changed> <seconds> <poll> <grace> [<poll cap> [<waits dir>]] — wait,
@@ -101,7 +104,7 @@ MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the 
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
 # ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
 # rebase, else an empty line. A read that fails on the network (internal/merge's NetError) is made again as
-# net_read makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints net_read's
+# internal/merge's NetRead makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints NetRead's
 # "the read failed on the network after <n> tries: <line>" and exits 5. Any other failure is 3.
 # ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
@@ -137,37 +140,6 @@ gate_bin() {
   bin="$(binary_path "${SWARM_HOME}")" || return 1
   [[ "${bin}" == */* ]] || bin="./${bin}"
   printf '%s\n' "${bin}"
-}
-
-# net_read <seconds> <code> gh <args>...|ci_gate <args>... — run gh, or ci_gate in the binary, print its
-# stdout and then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first
-# (at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try the
-# deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0 and
-# 142) on a network error (internal/merge's NetError over its last line of stderr, or of stdout when it wrote none) runs
-# again after a scaled nap of 2 s, then 5 s, 3 tries in all. When the last of them fails on the
-# network too, it prints one line on stdout in place of that try's output, "the read failed on the
-# network after <n> tries: <that line>", and exits 5. merge_gh and red_base read through it. The binary's _net-read entry (cmd/swarm/net_read.go, internal/merge's NetRead) runs it.
-net_read() { binary_run _net-read "$@"; }
-
-# merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
-# first: merge's read of the base's head (red_base), whose caller names a failure by its last line, so
-# one on the network after 3 tries says so. The dropped-lines command and _dropped-hold read a PR's commits
-# in Go (internal/merge's NetRead).
-merge_gh() { local s="$1"; shift; net_read "${s}" - gh "$@"; }
-
-# gh_answer <command>... — run <command> (a gh call, or merge_gh's) and print what it wrote on stdout alone
-# when it succeeds, so a hint line gh writes on stderr beside a good answer never reaches the caller that
-# parses it. When it fails it prints stdout and then stderr, as 2>&1 does, so the caller's last line is
-# gh's own error. Exits as <command> did. With no temp file to hold stderr it keeps stderr mixed in, the
-# way every caller read before.
-gh_answer() {
-  local err out rc=0
-  err="$(mktemp "${TMPDIR:-/tmp}/swarm-gh-err.XXXXXX")" || { "$@" 2>&1; return; }
-  out="$("$@" 2> "${err}")" || rc=$?
-  [[ -z "${out}" ]] || printf '%s\n' "${out}"
-  [[ ${rc} -eq 0 ]] || cat "${err}"
-  rm -f "${err}"
-  return "${rc}"
 }
 
 # pr_contents <owner/repo> <ref> <path> [wait] — <path> at <ref> (a branch or a SHA), its bytes on stdout,
@@ -285,7 +257,7 @@ main_key() { binary_run _main-key "$1" "$2"; }
 
 # key_reds <key> [live] — the shas of <key>'s main-red lines, each once; with live, only those no
 # main-green has cleared: the binary's _key-reds (cmd/swarm/fix_reads.go, internal/fixmain's KeyReds). It
-# fails, saying why, on an events.tsv that is there and cannot be read, which red_base refuses on.
+# fails, saying why, on an events.tsv that is there and cannot be read.
 key_reds() { binary_run _key-reds "$@"; }
 
 # red_mains — "<sha> <owner/repo> <base> <checks>" for each base events.tsv says is red, oldest first: the
@@ -314,87 +286,6 @@ clear_red_main() { SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _clear-red-main "
 # internal/fixmain's MainRed). It reads the board and events.tsv alone, never gh: next's step runs it on every status
 # and next, and reconcile's clear of its green mains and wait --lead's heads pass (lead_bases) are what clear a base gone green.
 main_red() { binary_run _main-red; }
-
-# red_required <red checks> <required names> — those of the red checks (red_names_only's line, joined by
-# "; ") that the base requires: the ones whose name is a line of ci_gate required's answer, or all of
-# them when it requires none. One whose conclusion is not in CI_CONCLUSIONS has no name to compare, so
-# it counts. Prints an empty line when none does.
-red_required() {
-  local c hard=""
-  if [[ -z "$2" ]]; then printf '%s\n' "$1"; return; fi
-  while IFS= read -r c; do
-    if [[ "${c}" =~ ^(.*)\ \((${CI_CONCLUSIONS})\)$ ]] \
-      && ! grep -qxF -- "${BASH_REMATCH[1]}" <<< "$2"; then continue; fi   # loose-match: ok CI_CONCLUSIONS is a regex on purpose
-    hard+="${hard:+; }${c}"
-  done <<< "${1//; /$'\n'}"
-  printf '%s\n' "${hard}"
-}
-
-# red_refuse <why> — red_base's refusal: <why> on stdout, exit 1.
-red_refuse() { printf '%s\n' "$1"; exit 1; }
-
-# red_base <owner/repo> <base> <target> <item file> — merge's freeze on a red base, for a story PR: <target>
-# is the PR's slug and <item file> its item in review. The binary's merge (cmd/swarm/merge.go) runs it
-# through the _red-base arm (bin/swarm.sh). A fix-main story's PR is the fix, and goes on: its
-# slug is fix-main-<short sha>, and events.tsv has a main-red under this repo and base (main_key) for a
-# sha that starts with it. Any other PR refuses, printing why and exiting 1, when:
-# - a fix-main story is on the board for a red of this repo and base that no main-green has cleared
-#   (key_reds live): the line names the story (reconcile takes a fix-main story off once its PR merges);
-# - else a check <base> requires is red at its head, the red _fix-main (internal/fixmain's Run) writes a story for:
-#   ci_gate base lists the head's red checks (every check run and commit status on it, so a scheduled
-#   workflow's run counts as a push run's does), and ci_gate required, read only when one is red, says
-#   which of them count (red_required). The line names the head and those checks, URLs taken off. A head
-#   red only on checks <base> does not require goes on, as no story would ever turn it green.
-# An events.tsv that is there but cannot be read refuses, as does a head, its CI or a red head's
-# required checks that cannot be read, each saying so: each gh read is made again on the network as
-# net_read makes one, within BASE_HEAD_WAIT and BASE_CI_WAIT. merge runs it under its lock, right
-# before its merge or enqueue, so it reads the base after every wait. A head that is pending, or has no
-# check run or status yet, goes on, as a green one does. It records nothing: merge's refusal path
-# records the line. A fix to bash not yet ported: merge-refuse-red-base (port-merge) carries it into Go.
-red_base() {
-  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks req target="$3" item="$4"
-  key="$(main_key "$1" "$2")"
-  # No events.tsv is no red; one that cannot be read is not known to hold none.
-  if [[ -e "${EVENTS_LOG}" ]]; then
-    { reds="$(key_reds "${key}")" && live="$(key_reds "${key}" live)"; } \
-      || red_refuse "cannot tell whether a fix-main story is open for $2: ${EVENTS_LOG} cannot be read; run swarm.sh merge again once it can"
-  fi
-  [[ "${item}" != "${BOARD}/stories/"* || ! "${target}" =~ ^fix-main-([0-9a-f]{7})$ ]] || fix="${BASH_REMATCH[1]}"
-  if [[ -n "${fix}" ]]; then
-    while read -r s; do [[ "${s:0:7}" != "${fix}" ]] || return 0; done <<< "${reds}"
-  fi
-  while read -r s; do
-    [[ "${s}" =~ ^[0-9a-f]{40}$ && -f "${BOARD}/stories/fix-main-${s:0:7}.md" ]] || continue
-    open+="${open:+ and }fix-main-${s:0:7}"
-  done <<< "${live}"
-  [[ -z "${open}" ]] || red_refuse "${open} is open, as $2 of $1 went red: nothing but a fix-main story's PR merges into $2 until that fix lands and CI there is green; run swarm.sh merge again then"
-  # A base's / quoted, as internal/merge's BaseUpdate's branch read has it: release/x is one ref, not a path.
-  out="$(gh_answer merge_gh "${BASE_HEAD_WAIT}" api --jq .sha "repos/$1/commits/${2//\//%2F}")" || rc=$?
-  sha="${out##*$'\n'}"
-  if [[ ${rc} -ne 0 || ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
-    out="$(ci_data <<< "${out##*$'\n'}")"
-    [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_HEAD_WAIT} s"
-    red_refuse "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
-  fi
-  bin="$(gate_bin 2>&1)" || red_refuse "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
-  rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
-  case ${rc} in
-    0|2) return 0 ;;
-    1) checks="$(red_names_only "${out%%$'\n'*}")"
-       rc=0; req="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate required "$1" "$2")" || rc=$?
-       if (( rc != 0 )); then
-         out="$(ci_data <<< "${req%%$'\n'*}")"; out="${out#error }"
-         [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_CI_WAIT} s"
-         red_refuse "cannot tell whether $2 is green at ${sha:0:7}: $(ci_data <<< "${checks}") is red there, and the checks $2 requires cannot be read: ${out:-ci_gate required exited ${rc}}; run swarm.sh merge again"
-       fi
-       checks="$(red_required "${checks}" "${req}" | ci_data)"
-       [[ -n "${checks}" ]] || return 0
-       red_refuse "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
-    142) out="no answer within ${BASE_CI_WAIT} s" ;;
-    *) out="$(ci_data <<< "${out%%$'\n'*}")"; out="${out#error }"; out="${out:-ci_gate base exited ${rc}}" ;;
-  esac
-  red_refuse "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
-}
 
 # within <seconds> <command>... — the command in its own process group, the group KILLed after
 # <seconds> (at least 1) with exit 142: gh, a Go program, ignores SIGALRM, and ci_gate's gh calls are

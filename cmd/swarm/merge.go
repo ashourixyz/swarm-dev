@@ -4,8 +4,7 @@ package main
 // its steps filled from this epic's internal/merge Go and the wiring files merge_reads.go,
 // merge_board_reads.go, merge_after_steps.go and protected_record.go, each a field assigned or one
 // closure (merge_front.go, merge_checks.go, merge_branch.go and merge_tail.go). No rule is written
-// here. red_base is still bash: the _red-base arm of bin/swarm.sh, through the bridge. TERM, HUP and INT
-// are caught by signalsMergeCatch (signals.go), which frees the lock as merge's EXIT traps did.
+// here. TERM, HUP and INT are caught by signalsMergeCatch (signals.go), which frees the lock as merge's EXIT traps did.
 
 import (
 	"context"

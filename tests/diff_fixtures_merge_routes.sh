@@ -49,6 +49,15 @@ fx_merge_board_root() {
   diff_merge --board "${URL}"
 }
 
+# Story s's PR into main, whose head ${TIP} is red on lint, a check main does not require as it requires
+# none: `main is red at 7777777: lint (failure); ...`, its last read ci_gate required's of main's classic
+# protection, and no pr merge. Break: the red base step skipped, and merge goes on to merge the PR.
+fx_merge_red_base() {
+  diff_merge_project; checks "${FX}/${TIP}.checks" "$(run test completed success)" "$(run lint completed failure)"
+  FX_CALLS=('gh api repos/o/r/branches/main/protection')
+  diff_merge "${URL}"
+}
+
 # merge = human, story s in review under no HLD: `waits on the user's merge`, its last read the one
 # before the grant step. Break: the grant step skipped, and merge goes on to merge the PR.
 fx_merge_grant_refused() {

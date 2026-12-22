@@ -1,8 +1,8 @@
 package main
 
-// net_read.go is the _net-read entry: bash's net_read (bin/lib/merge.sh) runs it in one binary_run line,
-// so internal/merge's NetRead is the one copy of its rule for merge_gh and red_base, which stay bash
-// until merge-refuse-red-base ports them.
+// net_read.go is the _net-read entry, which bash's net_read (bin/lib/merge.sh) ran in one binary_run
+// line: internal/merge's NetRead over one try of gh or ci_gate (netReadTry). Merge's red base step
+// (merge_branch.go's redBase) reads through netReadTry in process.
 
 import (
 	"bytes"

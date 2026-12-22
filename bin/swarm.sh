@@ -686,9 +686,6 @@ dispatch() {
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    # merge's freeze on a red base (red_base), which the binary's merge (cmd/swarm/merge.go) runs through the bridge
-    # for a story PR under its lock: its refusal on stdout and exit 1, recorded by merge, not here.
-    _red-base) red_base "${1:?repo}" "${2:?base}" "${3:?target}" "${4:-}" ;;
     codex-review) codex_review "${1:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
