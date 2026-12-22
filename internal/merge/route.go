@@ -267,7 +267,7 @@ func routeRead(d RouteDeps, a RouteArgs) (RoutePR, string) {
 		return RoutePR{}, "gh cannot read " + a.URL
 	}
 	f := routeReadFields(line)
-	pr := RoutePR{Head: f[1], Base: f[2], Changed: f[3], HeadRef: f[4]}
+	pr := RoutePR{Head: f[1], Base: f[2], Changed: f[3], HeadRef: f[4]} // outcome-scan: ok the gh pr view line's head branch, no file
 	if !routeSHA.MatchString(pr.Head) || !routeBaseRE.MatchString(pr.Base) || !routeCountRE.MatchString(pr.Changed) {
 		return pr, "gh gave no head SHA, base branch or file count for " + a.URL
 	}
@@ -342,7 +342,7 @@ func routeReadFields(line string) [5]string {
 		}
 		f[i], rest = rest[:j], strings.TrimLeft(rest[j:], " \t")
 	}
-	f[4] = strings.TrimRight(rest, " \t")
+	f[4] = strings.TrimRight(rest, " \t") // outcome-scan: ok read -r's last field of the gh pr view line, no file
 	return f
 }
 
