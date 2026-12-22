@@ -324,3 +324,29 @@ func stepTestReleasePlan(t *testing.T, board string) {
 		t.Errorf("error %v, printed %q; want the plan-epic e2 step and its why alone", err, res.Lines)
 	}
 }
+
+// TestStepReview checks the review arm: a story in review its review agent merges names its group's
+// conductor, an epic's as conduct <epic> and the backlog's as conduct --backlog, and with none, or no
+// ReviewStories, the arm names nothing, so the step goes on to done. If the arm drops, the step says
+// nothing is open while a PR waits on the swarm's merge, and this goes red.
+func TestStepReview(t *testing.T) {
+	cases := []struct {
+		name  string
+		lines []string
+		want  []string
+	}{
+		{"an epic's", []string{"s e"}, []string{"conduct e", "s is in review in the active epic e, and waits on its review agent, which a conductor starts"}},
+		{"the backlog's", []string{"b -"}, []string{"conduct --backlog", "b is in review in the backlog, and waits on its review agent, which a conductor starts"}},
+		{"none", nil, nil},
+	}
+	for _, c := range cases {
+		s := &stepRun{d: StepDeps{ReviewStories: func() ([]string, error) { return c.lines, nil }}}
+		named, err := s.review()
+		if err != nil || named != (c.want != nil) || !slices.Equal(s.res.Lines, c.want) {
+			t.Errorf("%s: named %v, lines %q, err %v; want %q", c.name, named, s.res.Lines, err, c.want)
+		}
+	}
+	if named, _ := (&stepRun{}).review(); named {
+		t.Error("no ReviewStories: the arm named a step")
+	}
+}

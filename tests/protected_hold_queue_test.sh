@@ -2,7 +2,8 @@
 # protected_hold_queue_test.sh — with merge = agent, a PR swarm.sh merge holds for changing a protected
 # path, or whose files it cannot read, is recorded on its item (board-state protected:, keyed to the PR's
 # URL and head), and status and wait --lead show it as the user's merge: status on a row of its own,
-# tagged (protected path), the item's other PRs on the untagged row; wait --lead as `merge: <slug> <URL>
+# tagged (protected path), the item's other PRs on the untagged row (story s has two PRs, so the lead,
+# not a review agent, merges them; story r's one PR its review agent merges has no row); wait --lead as `merge: <slug> <URL>
 # (held: changes <path>; exit: the user merges it)`, once when a story and its epic both list it, the
 # epic's line left with its other held PRs. A review item with no hold gets no merge: line, a hold stops
 # tagging a PR the item no longer lists or that a heads pass saw at another head, and a later merge that
@@ -101,7 +102,7 @@ gh_calls() {
 # --- status: the held PR on its own tagged row, the story's other PR on the untagged row; no gh call.
 held_board
 is "status lists the held PR alone on a (protected path) row, and the others untagged" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
+  "  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
 is "status makes no gh call" "" "$(cat "${ROOT}/gh.log")"
 
 # --- wait --lead: one merge: line, the held URL alone with its path and exit; r's untagged PR gets none.
@@ -150,7 +151,7 @@ is "PR 7 read at the held head: wait --lead still prints its line" "${HELD}" "$(
 echo "${H2}" > "${ROOT}/head.7"; rm -rf "${P}/.swarm/lead"; lead 3000
 is "PR 7 read at a new head: wait --lead prints no merge: line" "1|" "${rc}|$(merge_out)"
 is "PR 7 read at a new head: status lists it untagged" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge: s ${URL} ${U8}" "$(merge_rows)"
+  "  awaiting your merge: s ${URL} ${U8}" "$(merge_rows)"
 # The epic's held PR 11 is no story PR (gh lists only story/* branches as open story PRs): its new head
 # makes its hold stale too.
 held_board; mkdir -p "${P}/docs/epics"; cp "${ROOT}/merge-gh" "${ROOT}/bin/gh"
@@ -168,7 +169,7 @@ rm "${P}/.swarm/events.tsv"; changes hooks/x.sh; merge "${URL}"
 refused "PR 7 at ${H2:0:7}, changing hooks/x.sh" "held: s changes hooks/x.sh"
 reads_stub
 is "a hold newer than the last pass, at another head than it read: status still tags it" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
+  "  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
 
 # --- A PR whose files cannot be read is held too, and recorded: status tags it, and wait --lead says why.
 held_board; cp "${ROOT}/merge-gh" "${ROOT}/bin/gh"; rm "${P}/.swarm/events.tsv"; changes hooks/x.sh; echo 301 > "${FX}/nfiles"
@@ -176,7 +177,7 @@ merge "${URL}"
 refused "PR 7 of 301 files" "held: s (its files at ${H1:0:7} could not be read"
 reads_stub
 is "status lists the unreadable PR on the (protected path) row" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
+  "  awaiting your merge (protected path): s ${URL}"$'\n'"  awaiting your merge: s ${U8}" "$(merge_rows)"
 lead 20000
 is "wait --lead says its files could not be read, and why" \
   "merge: s ${URL} (held: its files could not be read: the compare of main with ${H1:0:7} lists at most 300 files, and the PR changes 301, so it cannot list them all; exit: the user merges it)" "$(merge_out)"
@@ -190,7 +191,7 @@ is "with only an unheld review story, it prints no merge: line" "" "$(merge_out)
 # --- The story's prs: swaps the held PR for a new one: the old hold tags nothing.
 held_board; sed -i.bak "s|^prs: .*|prs: ${U10} ${U8}|" "${P}/docs/stories/s.md"
 is "after the swap status lists the story's PRs untagged" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge: s ${U10} ${U8}" "$(merge_rows)"
+  "  awaiting your merge: s ${U10} ${U8}" "$(merge_rows)"
 lead 3000
 is "after the swap wait --lead prints no merge: line" "" "$(merge_out)"
 
@@ -208,7 +209,7 @@ held_board; cp "${ROOT}/merge-gh" "${ROOT}/bin/gh"; echo OPEN > "${FX}/state"; r
 refused "PR 8, changing hooks/x.sh too" "held: s changes hooks/x.sh"
 reads_stub
 is "status lists both held PRs on the (protected path) row" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (protected path): s ${URL} ${U8}" "$(merge_rows)"
+  "  awaiting your merge (protected path): s ${URL} ${U8}" "$(merge_rows)"
 lead 20000
 is "wait --lead names both held PRs and the path once" \
   "merge: s ${URL} ${U8} (held: changes hooks/x.sh; exit: the user merges it)" "$(merge_out)"
@@ -219,7 +220,7 @@ held_board; cp "${ROOT}/merge-gh" "${ROOT}/bin/gh"; changes bin/x.sh
 echo '{"squashMergeAllowed":false,"mergeCommitAllowed":false,"rebaseMergeAllowed":false}' > "${FX}/repo"
 merge "${URL}"
 check "PR 7, no longer changing hooks/x.sh, gets past the hold" said "allows no merge method"
-is "the hold no longer tags PR 7" "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge: s ${URL} ${U8}" "$(merge_rows)"
+is "the hold no longer tags PR 7" "  awaiting your merge: s ${URL} ${U8}" "$(merge_rows)"
 
 # --- A PR held for dropped base lines (dropped-lines-hold's protected: entry): status gives it a row of its
 # own, tagged (dropped base lines), apart from the item's protected-path PR, and wait --lead prints its
@@ -237,14 +238,14 @@ dropped_board() {
 }
 dropped_board "dropped base lines: 2, first docs/x.md: row"
 is "status lists the dropped-lines PR on a (dropped base lines) row, the path one on its (protected path) row" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (protected path): s ${U8}"$'\n'"  awaiting your merge (dropped base lines): s ${URL}" "$(merge_rows)"
+  "  awaiting your merge (protected path): s ${U8}"$'\n'"  awaiting your merge (dropped base lines): s ${URL}" "$(merge_rows)"
 lead 20000
 is "wait --lead prints the path PR's line, then the dropped-lines PR's with its count, first file, text and exit" \
   "merge: s ${U8} (held: changes hooks/x.sh; exit: the user merges it)"$'\n'"merge: s ${URL} (held: dropped base lines: 2, first docs/x.md: row; exit: the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand)" "$(merge_out)"
 # An unchecked one, on a costs: money story: both tags, its why and its own exit.
 dropped_board "dropped base lines unchecked: git 2.37 has no merge-tree --write-tree" "costs: money"
 is "status tags an unchecked dropped-lines PR of a costs: money story with both tags" \
-  "  awaiting your merge: r ${U9}"$'\n'"  awaiting your merge (costs money) (protected path): s ${U8}"$'\n'"  awaiting your merge (costs money) (dropped base lines): s ${URL}" "$(merge_rows)"
+  "  awaiting your merge (costs money) (protected path): s ${U8}"$'\n'"  awaiting your merge (costs money) (dropped base lines): s ${URL}" "$(merge_rows)"
 lead 20000
 is "wait --lead prints the unchecked PR's why and the exit that the user checks the merge by hand" \
   "merge: s ${U8} (held: changes hooks/x.sh; exit: the user merges it)"$'\n'"merge: s ${URL} (held: dropped base lines unchecked: git 2.37 has no merge-tree --write-tree; exit: the user checks the merge by hand and merges it, or runs swarm.sh merge again)" "$(merge_out)"

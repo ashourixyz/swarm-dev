@@ -2102,9 +2102,11 @@ report_herdr() { report_read "herdr ${*:1:2}" herdr "$@" </dev/null; }
 #                     context (WATCH_SHARE set, and ci_gate cut at the deadline).
 #   holds <slug>...   `hold <slug> <yes|no> <yes|no>` for each: no_agent_granted, then has_records.
 #   rows [--holds <holds>] <file>...  for each item file in review, `item <file>`, then `row <line>` for
-#                     each of merge_rows' lines, with protected_holds (or the <holds> the caller read) and
-#                     costs_tags read once for them all, as waiting_on_user reads them. A story's rows name
-#                     its slug, an epic's `epic <slug>`.
+#                     each of its awaiting-your-merge rows, with protected_holds (or the <holds> the caller
+#                     read) and costs_tags read once for them all, as waiting_on_user reads them: the
+#                     binary's _reader merge-rows (cmd/swarm/next_reads_rows.go). A story's rows name its
+#                     slug, an epic's `epic <slug>`. An item whose PRs the swarm merges (merge = agent, or
+#                     an HLD merge grant) has rows only for the PRs held for the user.
 #   fields <name>...  the report kind's `own` lines, then each name's `name`, `pane`, `status` and `epic`
 #                     records: what it reads from herdr's one list and the board, with no pane read and
 #                     no gh call.
@@ -2232,18 +2234,7 @@ next_bridge_reads() {
         printf 'hold\t%s\t%s\t%s\n' "${slug}" "${line}" "${k}"
       done ;;
     rows)
-      local holds="" hread="" tags=() i=0
-      if [[ "${1:-}" == --holds ]]; then holds="${2-}"; hread=1; shift 2 || shift $#; fi
-      [[ $# -gt 0 ]] || return 0
-      [[ -n "${hread}" ]] || holds="$(protected_holds)"
-      while IFS= read -r line; do tags+=("${line}"); done < <(costs_tags "$@")
-      for f in "$@"; do
-        slug="${f##*/}"; slug="${slug%.md}"
-        [[ "${f}" != "${BOARD}/epics/"* ]] || slug="epic ${slug}"
-        printf 'item\t%s\n' "${f}"
-        while IFS= read -r line; do printf 'row\t%s\n' "${line}"; done < <(merge_rows "${f}" "${slug}" "${holds}" "${tags[i]-}")
-        i=$((i + 1))
-      done ;;
+      binary_run _reader merge-rows "$@" ;;
     builder-state)
       for slug in "$@"; do printf 'builder\t%s\t%s\n' "${slug}" "$(builder_state "${slug}" </dev/null)"; done ;;
     status-agents)
