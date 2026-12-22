@@ -67,7 +67,7 @@ type StartArgs struct {
 type StartDeps struct {
 	Store iface.Store
 	// Lock takes agents.tsv's lock as state_lock does (Store, Pid, Command and Broke being the
-	// caller's), for LockWait (SWARM_LOCK_WAIT, else STATE_LOCK_WAIT). Held is told of a take that
+	// caller's), for LockWait, as long as state_lock waits. Held is told of a take that
 	// ended held, as _board-lock's held note.
 	Lock     boardlock.Deps
 	LockWait time.Duration
@@ -160,7 +160,7 @@ func startReadMarker(st iface.Store, path string) (startMarker, error) {
 	f := strings.Fields(line)
 	var reads []string
 	if len(f) > startMarkerWords {
-		reads = f[startMarkerWords:]
+		reads = f[startMarkerWords:] // outcome-scan: ok the .step-up marker's first line, past its four words; no events.tsv column
 	}
 	f = append(f, make([]string, startMarkerWords)...)
 	return startMarker{trigger: f[0], from: f[1], to: f[2], role: f[3], reads: reads}, nil
