@@ -30,10 +30,9 @@ type AfterPR struct {
 	Grp      string // the story's epic, - for none; "" for an epic's PR, which gets no note
 	QueueBad string // QUEUE_BAD: why the queue's merge is bad, "" when it is not
 	Project  string // PROJECT_DIR, whose .swarm/main-waits the story route's wait records in
-	// The wait's settings, as merge_pr passes them to ci_gate: SWARM_MERGE_CI_SECONDS else
-	// MERGE_CI_SECONDS, SWARM_MERGE_POLL else MERGE_POLL scaled, SWARM_MERGE_CI_GRACE else
-	// MERGE_CI_GRACE, and SWARM_MERGE_POLL_MAX else MERGE_POLL_MAX scaled. The caller resolves them,
-	// so this package reads no SWARM_ name.
+	// The wait's settings, as merge_pr passes them to ci_gate: MERGE_CI_SECONDS, MERGE_POLL scaled,
+	// MERGE_CI_GRACE and MERGE_POLL_MAX scaled, each unless the environment sets it. The caller
+	// resolves them, so this package reads no setting from the environment.
 	CISeconds, Poll, Grace, PollMax string
 }
 
