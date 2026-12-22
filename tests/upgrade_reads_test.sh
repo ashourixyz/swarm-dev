@@ -124,6 +124,9 @@ check "a hung pane read of a busy agent is cut off, and the run ends at its wait
 # window runs from Claude Code's read (the claude stub's "claude 1") to herdr's next agent list. Every
 # agent is on this version already, so the run moves none and only the closed check grows with them.
 [[ -n "${SWARMDEV_BIN:-}" ]] || { echo "FAIL upgrade_reads_test.sh needs SWARMDEV_BIN, which make test sets"; exit 1; }
+# COUNT_READ_MS: the reads' deadline in the two counts below. Nothing there hangs, so a read cut off at READ_MS
+# on a loaded runner (the claude stub killed before it logs "claude 1", an empty window) only changes the path.
+COUNT_READ_MS=60000
 mkdir -p "${H}/shim"
 for p in python3 awk tr sed grep cat cut sort head tail wc perl cksum basename dirname mktemp; do
   printf '#!/bin/sh\necho "proc %s" >> "%s"\nexec "%s" "$@"\n' "${p}" "${LOG}" "$(command -v "${p}")" > "${H}/shim/${p}"
@@ -142,7 +145,7 @@ many() { # <n> — the fixture's agents and n more, each alive and on this versi
   done
   echo "${j}]" > "${H}/claude.json"
   for n in conduct-e b1 b2 x1 $(seq -f 'a%g' 1 "$1"); do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}")
+  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}" SWARM_UPGRADE_READ_MS="${COUNT_READ_MS}")
   upgrade; ENVV=("${ENVV_SAVE[@]}")
   awk '/^claude 1$/ { w = 1; next } w && /^agent list/ { exit } w && /^proc / { n++ } END { print n + 0 }' "${LOG}" > "${H}/count"
 }
@@ -181,7 +184,7 @@ closed_run() { # <n> — the fixture's agents, each on this version, three close
   done
   for ((i = 1; i <= $1; i++)); do printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# z%s\n' "${i}" > "${P}/docs/stories/z${i}.md"; done
   for n in conduct-e b1 b2 x1; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}")
+  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}" SWARM_UPGRADE_READ_MS="${COUNT_READ_MS}")
   upgrade; ENVV=("${ENVV_SAVE[@]}")
   rm -f "${P}"/docs/stories/z*.md
   grep -c '^proc ' "${LOG}" > "${H}/count" || echo 0 > "${H}/count"
