@@ -63,8 +63,9 @@ type QueueEnqueueIn struct {
 	Only                string // the route: "" for a story PR, else --board, --release or --lead
 	Upgrade             bool   // merge --release --upgrade
 	// CISeconds and Poll are ci_gate queued's <seconds> and <poll>: MERGE_CI_SECONDS and the scaled
-	// MERGE_POLL, or their SWARM_ values, as bash gives them. ReadWait is pushed's <wait>
-	// (MERGE_READ_WAIT, or SWARM_MERGE_READ_WAIT).
+	// MERGE_POLL, or the test settings that stand in for them, as bash gives them. ReadWait is
+	// pushed's <wait>, MERGE_READ_WAIT as bash gives it. The caller reads them; this package reads no
+	// setting of its own.
 	CISeconds, Poll, ReadWait string
 }
 
