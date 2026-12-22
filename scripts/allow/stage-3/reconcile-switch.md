@@ -369,3 +369,16 @@ The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this
  gh api graphql -f o=o -f r=r -F n=7 -f $'query=query($o: String!, $r: String!, $n: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $n) {\n  id state headRefOid isInMergeQueue autoMergeRequest { enabledAt } mergeCommit { oid } mergeStateStatus mergeQueueEntry { state headCommit { oid } }\n  timelineItems(last: 5, itemTypes: [REMOVED_FROM_MERGE_QUEUE_EVENT]) { nodes { ... on RemovedFromMergeQueueEvent { reason createdAt } } } } } }'
 +gh pr view https://github.com/o/r/pull/7 --json state
 ```
+
+## merge_grant_case calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+-gh pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_grant_case calls:fg
+
+```diff
+ gh api --paginate repos/o/r/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/status\?per_page=100
++gh pr view https://github.com/o/r/pull/7 --json state
+```

@@ -1841,3 +1841,25 @@ allow wait-pr-switch (the PR of story/wait-pr-switch, stage, stage-3): 0 of 8 hu
  gh pr view https://github.com/ashourixyz/swarm-dev/pull/7 --json state\,isDraft\,headRefOid
 +gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=ashourixyz -f name=swarm-dev -F number=7
 ```
+
+## merge_grant_case file:<root>/gh.log
+
+```diff
+ pr view https://github.com/o/r/pull/7 --json state,isDraft,headRefOid
++api graphql --hostname github.com -f query=query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { headRefOid reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { id isResolved path line originalLine comments(first: 1) { nodes { body author { __typename login } } } } } } } } -f owner=o -f name=r -F number=7
+```
+
+## merge_grant_case file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api graphql	graphql	-	0
+```
+
+## merge_grant_case calls:fg
+
+```diff
+ gh pr view https://github.com/o/r/pull/7 --json state\,isDraft\,headRefOid
++gh api graphql --hostname github.com -f query=query\(\$owner:\ String\!\,\ \$name:\ String\!\,\ \$number:\ Int\!\,\ \$after:\ String\)\ \{\ repository\(owner:\ \$owner\,\ name:\ \$name\)\ \{\ pullRequest\(number:\ \$number\)\ \{\ headRefOid\ reviewThreads\(first:\ 100\,\ after:\ \$after\)\ \{\ pageInfo\ \{\ hasNextPage\ endCursor\ \}\ nodes\ \{\ id\ isResolved\ path\ line\ originalLine\ comments\(first:\ 1\)\ \{\ nodes\ \{\ body\ author\ \{\ __typename\ login\ \}\ \}\ \}\ \}\ \}\ \}\ \}\ \} -f owner=o -f name=r -F number=7
+```
