@@ -9,7 +9,7 @@
 # though git still has it; one that left after --until is open there; an open and a closed item that
 # entered in the same second both count. With merge = agent (board_dir under ~, with a space), only a
 # review of a story whose costs: is not none (any case, brackets or quotes, a block list, or a deleted
-# story's last version, or HEAD's; an unreadable story is money, an epic never) counts. held_story logs the held line.
+# story's last version, or HEAD's; an unreadable story is money, an epic never) counts. swarm.sh _held-story holds a story for the lead and logs the held line.
 # A kept line opens a kept item (ending a stale one for its slug; none for a child held by an open
 # parent), which the close that kept it does not end: it is open while its story is in review with
 # kept:. A later review (which opens a merge item) or held line ends it at its own time; a close --drop
@@ -431,18 +431,16 @@ check "a two-day window totals both days: 1 to 10 and 7 give p90_min 9" "$(total
 check "the totals leave out no-agent items" "$(totals "${P}" --since 2026-10-10 --until 2026-10-11)" \
   $'items\tmedian_min\tp90_min\tmax_min\n1\t30\t30\t30'
 
-# held_story, its board writes stubbed, logs the held line the section reads.
-held="$(
-  PROJECT_DIR="${ROOT}/held"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_step_up_findings=3; CFG_top_rung_rounds=2; mkdir -p "${PROJECT_DIR}"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  lead_block() { :; }; set_fm() { :; }
-  held_story s paused "[]" >/dev/null
-  cut -f2,3,5 "${EVENTS_LOG}" 2>/dev/null || true
-)"
-check "held_story logs held" "${held}" $'held\ts\tok (paused)'
+# swarm.sh _held-story, on a stand-in project with story s ready, holds s for the lead and logs the held line
+# the section reads: its held: line on stdout, the line in events.tsv, and its block, which names no PR.
+H="${ROOT}/held"; mkdir -p "${H}/docs/stories" "${H}/.claude/swarm" "${H}/.swarm"; git -C "${H}" init -q
+: > "${H}/.claude/swarm/config"; story "${H}/docs" s "status: ready" "kind: code"
+held="$(cd "${H}" && env -u HERDR_ENV -u SWARM_PROJECT PATH="${ROOT}/bin:${PATH}" bash "${REPO}/bin/swarm.sh" _held-story s paused '[]' 2>&1)" || true
+check "_held-story prints its held line" "${held}" "held: s is kind: lead now (paused), for the lead to lift the hold with reset, or drop"
+check "_held-story logs held" "$(cut -f2,3,5 "${H}/.swarm/events.tsv" 2>/dev/null | no_version)" $'held\ts\tok (paused)'
+check "_held-story's block says it paused on its goal, uncounted, and found no PR" \
+  "$(grep -c -e '^\*\*Held (paused)\.\*\* The builder stopped because it paused on its goal, and this build was not counted as an attempt\.' \
+    -e '^No PR was found on story/s\.$' "${H}/.swarm/escalated/s" 2>/dev/null)" 2
 
 # One wait --lead poll reads the process list (ps -A -ww) once for resend_pass and prompt_lines: a poll
 # with a resend candidate (an idle builder, its brief unsent in its box) and a prompt candidate (a
