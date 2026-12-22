@@ -37,7 +37,7 @@ func Session(st iface.Store, resumeDir, session string) (string, bool) {
 	a := strings.Split(strings.ReplaceAll(string(data), "\x00", ""), "\n")
 	a = a[:len(a)-1]
 	if len(a) < sessionLines || a[sessionProgram]+" "+a[sessionProgram+1] != sessionPython ||
-		a[sessionFile] != base+sessionScript || a[sessionCommand]+" "+a[sessionCommand+1] != sessionClaude ||
+		a[sessionFile] != base+sessionScript || a[sessionCommand]+" "+a[sessionCommand+1] != sessionClaude || // outcome-scan: ok it reads a resume command's <session>.argv, not events.tsv
 		!sessionWord(a[sessionID]) {
 		return "", false
 	}
