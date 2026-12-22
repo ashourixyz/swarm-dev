@@ -187,7 +187,9 @@ fx_lead_noagent_held_unreadable() {
   na_status "${P}/docs/stories/na-lock.md"
 }
 
-# --- merge = human with an HLD merge grant (no_agent_granted).
+# --- merge = human with an HLD merge grant (no_agent_granted). The swarm merges the story's PR, so it
+# is no row of status's and no merge: line of the queue, and the heads pass reads no head of it: no
+# gh pr view 7.
 
 # Before the handover close: the builder started and went with no close, so its no-agent: line.
 fx_lead_noagent_granted_before() {
@@ -196,7 +198,6 @@ fx_lead_noagent_granted_before() {
   lp_review na-gb "${LP_URL}" "epic: e"
   na_builder na-gb; na_worktree na-gb
   na_ev story na-gb ok; na_ev no-agent na-gb ok
-  FX_CALLS+=("gh pr view 7")
 }
 # After the handover close: no no-agent: line, and the review agent that started and went gets no-review:.
 fx_lead_noagent_granted_after() {
@@ -205,7 +206,6 @@ fx_lead_noagent_granted_after() {
   na_handed na-ga "${LP_URL}" "epic: e"
   na_ev review-agent na-ga ok; na_brief na-ga "${LP_URL}"
   echo "${LP_H}" > "${P}/.swarm/reviews/na-ga.head"
-  FX_CALLS+=("gh pr view 7")
 }
 
 # --- the quiet cases: something answers for the story.

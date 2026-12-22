@@ -93,6 +93,9 @@ sw review s "${U}/10"
 is "review s beside a tab record named board: exits 0, git status clean" "0|" "${rc}|$(clean)"
 is "review s: its state file holds status and prs, with their bases" "status: review|status@base: ready|prs: ${U}/10|prs@base:" \
   "$(paste -sd'|' - < "${ST}/stories/s")"
+# Under merge = human, for the rows: under merge = agent the swarm merges s's PR, and status lists no row for it.
+merge_is() { printf 'board_dir = board\nmerge = %s\n' "$1" > "${P}/.claude/swarm/config"; }
+merge_is human
 sw next
 check "next lists s as awaiting your merge" said "awaiting your merge: s ${U}/10"
 sw status
@@ -105,6 +108,7 @@ is "a committed status: blocked wins over s's review in state" "yes|no" \
   "$(said 'blocked: s (' && echo yes)|$(said "awaiting your merge: s ${U}/10" && echo yes || echo no)"
 
 # --- A costs: money story whose prs: is only in state: merge holds its PR (merge = agent).
+merge_is agent
 item stories m "status: ready" "kind: code" "costs: money"
 item stories c "status: ready" "kind: code"
 item stories same "status: ready" "kind: code"
@@ -127,9 +131,10 @@ sw review same "${U}/31"
 echo CLOSED > "${ROOT}/pr-30"; sw reconcile
 is "reconcile: exits 0, sends the epic back to ready" "0|yes" "${rc}|$(said 'back to ready: same' && echo yes)"
 is "the story's state is review, the epic's ready" "review|ready" "$(sed -n 's/^status: //p' "${ST}/stories/same")|$(sed -n 's/^status: //p' "${ST}/epics/same")"
-sw status
+merge_is human; sw status
 is "status: the story awaits your merge, the epic no longer does" "yes|no" \
   "$(said "awaiting your merge: same ${U}/31" && echo yes)|$(said 'awaiting your merge: epic same' && echo yes || echo no)"
+merge_is agent
 is "after review, merge and reconcile, git status is clean" "" "$(clean)"
 
 # --- close impossible (lead_block) hands c to the lead in state; story refuses it as kind: lead.

@@ -993,50 +993,14 @@ costs_tags() {
 # no protected: line. An entry is stale, and left out, when the last heads pass of wait --lead
 # (lead_heads, LEAD_HELD) read the PR at another head and began after the hold: the builder pushed since,
 # so the hold says nothing about the new head. With no such pass, or a PR it could not read, the entry
-# stands. With urls, each entry's PR URL alone, stale or not. No gh call.
-protected_holds() {
-  local f held="/dev/null" files=()
-  while IFS= read -r f; do
-    state_path "${f}" protected
-    [[ ! -f "${STATE_PATH}" ]] || files+=("${STATE_PATH}")
-  done < <(board stories; board epics)
-  [[ ${#files[@]} -gt 0 ]] || return 0
-  # shellcheck disable=SC2154 # LEAD_HELD is lifecycle.sh's
-  [[ "${1:-}" == urls || ! -f "${LEAD_HELD}" ]] || held="${LEAD_HELD}"
-  awk -v lp="${held}" -v urls="${1:-}" 'FILENAME == lp { seen[$1] = $2; read[$1] = $3; next }
-    index($0, "protected:") == 1 { v = substr($0, 11); sub(/^ +/, "", v); n = split(v, e, / \| /)
-      for (i = 1; i <= n; i++) {
-        if (split(e[i], w, " ") < 4 || w[1] !~ /^https:\/\//) continue
-        if (urls != "") { print w[1]; continue }
-        if ((w[1] in seen) && seen[w[1]] != w[2] && read[w[1]] + 0 > w[3] + 0) continue
-        print w[1] " " substr(e[i], length(w[1]) + length(w[2]) + length(w[3]) + 4)
-      } }' "${held}" "${files[@]}"
-}
+# stands. With urls, each entry's PR URL alone, stale or not. No gh call. The binary's
+# _reader protected-holds reads them (internal/next's ProtectedHolds, cmd/swarm/next_reads_rows.go).
+protected_holds() { binary_run _reader protected-holds "$@"; }
 
 # dropped_lines_what <what> — true when a protected: entry's <what> is the one swarm.sh merge records
 # for a PR whose own merge of the base dropped base lines: `dropped base lines: <n>, first <file>:
 # <text>`, or `dropped base lines unchecked: <why>` when the check could not run.
 dropped_lines_what() { [[ "$1" == "dropped base lines: "* || "$1" == "dropped base lines unchecked: "* ]]; }
-
-# merge_rows <item-file> <name> <holds> <tag> — waiting_on_user's awaiting-your-merge rows for an item
-# in review, <name> its slug, or `epic <slug>`: the PRs it lists that <holds> (protected_holds) names on
-# rows of their own, tagged " (protected path)" for a path or unreadable files and " (dropped base
-# lines)" for an entry dropped_lines_what names, then the others on the untagged row as before.
-# <tag>, the item's costs_tags line, goes on each.
-merge_rows() {
-  local u c="$4" prs held="" dropped="" rest="" d="dropped base lines"
-  prs="$(fm "$1" prs)"
-  if [[ -n "$3" ]]; then
-    for u in ${prs}; do
-      if [[ $'\n'"$3" == *$'\n'"${u} ${d}: "* || $'\n'"$3" == *$'\n'"${u} ${d} unchecked: "* ]]; then dropped+=" ${u}"   # loose-match: ok quoted, a whole "<url> <prefix>" line start
-      elif [[ $'\n'"$3" == *$'\n'"${u} "* ]]; then held+=" ${u}"; else rest+=" ${u}"; fi   # loose-match: ok quoted, a whole "<url> " line start
-    done
-  fi
-  [[ -n "${held}${dropped}" ]] || { echo "  awaiting your merge${c}: $2 ${prs}"; return 0; }
-  [[ -z "${held}" ]] || echo "  awaiting your merge${c} (protected path): $2${held}"
-  [[ -z "${dropped}" ]] || echo "  awaiting your merge${c} (${d}): $2${dropped}"
-  [[ -z "${rest}" ]] || echo "  awaiting your merge${c}: $2${rest}"
-}
 
 # waiting_on_user — one line per board item only the user can move: lead stories (not an escalated
 # one, which is the lead's), blocked and later items, draft epics, and PRs awaiting the user's merge. Shared by
@@ -1050,7 +1014,8 @@ merge_rows() {
 # is protected_holds' output when the caller has read it already, so its rows and its own lines agree.
 # A blocked story with no reason (its read failed) is `blocked: <slug> (why it waits could not be
 # read)`, never an empty reason. The binary's _next-form waiting-on-user (internal/next's
-# WaitingOnUser) reads the board, and asks bash's _next-reads rows for the review items' merge rows.
+# WaitingOnUser) reads the board, and asks bash's _next-reads rows for the review items' merge rows,
+# which the binary's _reader merge-rows prints.
 waiting_on_user() { SWARM_REPORT_END="${REPORT_END:-}" SWARM_REPORT_SKIP_FILE="${REPORT_SKIP_FILE:-}" binary_run _next-form waiting-on-user "$@"; }
 
 # The graph readers below run the binary's _reader forms (cmd/swarm/reader_graph.go, the rules in
