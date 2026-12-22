@@ -55,6 +55,7 @@ lead_prs_poll
 login_expired
 longest_child
 moved
+merge_direct
 mtime
 next
 next_board

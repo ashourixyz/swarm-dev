@@ -65,7 +65,8 @@ protected_granted() {
 }
 GWF=.github/workflows/x.yml
 GLIFT="protected path: ${GWF}, merged under merge_protected = on"
-GWAIT="${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
+# The grant read puts a PR changing a protected path merge_protected does not lift under no HLD, and merge names that reason.
+GWAIT="${URL} waits on the user's merge (merge = human, and the PR changes ${GWF}, which only the user merges)"
 protected_granted on merge "${GWF}"; merge "${URL}"
 is "merge = human, a merge grant and merge_protected = on: a story PR changing ${GWF} exits 0" 0 "${rc}"
 check "merge = human, a merge grant and merge_protected = on: merged" merged
@@ -76,7 +77,7 @@ protected_granted off merge "${GWF}"; merge "${URL}"
 refused "merge = human, a merge grant and merge_protected = off: a story PR changing ${GWF}" "${GWAIT}"
 check "merge = human, a merge grant and merge_protected = off: no merge_protected line" bash -c "! grep -qF 'merged under merge_protected' '${ROOT}/out'"
 protected_granted on stories "${GWF}"; merge "${URL}"
-refused "merge = human, merge_protected = on and no merge grant: a story PR changing ${GWF}" "${GWAIT}"
+refused "merge = human, merge_protected = on and no merge grant: a story PR changing ${GWF}" "${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
 check "merge = human, merge_protected = on and no merge grant: no lifted line" bash -c "! grep -qF 'merged under merge_protected' '${ROOT}/out'"
 protected_granted code merge Hooks/x.sh; merge "${URL}"
 refused "merge = human, a merge grant and merge_protected = code: a story PR changing Hooks/x.sh" \

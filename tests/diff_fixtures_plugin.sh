@@ -37,7 +37,8 @@ reader_plugin_merge() {
   printf '[{"filename":"docs/stories/s.md","status":"modified"},{"filename":"internal/merge/x.go","status":"modified"}]\n' > "${FX}/files"
   echo 2 > "${FX}/nfiles"
   # date: +%s is READER_PLUGIN_EPOCH, so the hold's record (protected: <url> <head> <epoch> <path>,
-  # which diff_run.sh does not mask) is the same on every run; any other form is the real date's.
+  # which diff_run.sh does not mask) is the same on every run; any other form is the real date's. A tree
+  # whose merge is Go reads the same pin from SWARM_DASH_NOW.
   printf '#!/bin/sh\n[ "$*" != +%%s ] || { echo %s; exit 0; }\nexec %s "$@"\n' "${READER_PLUGIN_EPOCH}" "$(command -v date)" > "${ROOT}/bin/date"
   chmod +x "${ROOT}/bin/date"
   mkdir -p "${home}/.claude-plugin"; cp -R "${TREE}/bin" "${home}/"
@@ -45,7 +46,7 @@ reader_plugin_merge() {
   [[ ! -f "${TREE}/internal/agentenv/lists.txt" ]] || { mkdir -p "${home}/internal/agentenv"; cp "${TREE}/internal/agentenv/lists.txt" "${home}/internal/agentenv/"; }
   if [[ "$2" == - ]]; then mkdir "${home}/.claude-plugin/plugin.json"
   else printf '%s\n' "$2" > "${home}/.claude-plugin/plugin.json"; fi
-  FX_ENV+=("SWARMDEV_BIN=$(reader_plugin_bin)")
+  FX_ENV+=("SWARMDEV_BIN=$(reader_plugin_bin)" "SWARM_DASH_NOW=${READER_PLUGIN_EPOCH}")
   FX_CMD=(bash "${home}/bin/swarm.sh" merge "$1")
 }
 

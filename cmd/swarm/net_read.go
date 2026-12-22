@@ -1,8 +1,8 @@
 package main
 
-// net_read.go is the _net-read and _net-error entries: bash's net_read and net_error (bin/lib/merge.sh)
-// run them in one binary_run line each, so internal/merge's NetRead and NetError are the one copy of
-// their rules for merge_gh, ci_green, head_green and red_base.
+// net_read.go is the _net-read entry: bash's net_read (bin/lib/merge.sh) runs it in one binary_run line,
+// so internal/merge's NetRead is the one copy of its rule for merge_gh and red_base, which stay bash
+// until merge-refuse-red-base ports them.
 
 import (
 	"bytes"
@@ -18,7 +18,6 @@ import (
 )
 
 func init() {
-	register("_net-error", entry{run: netErrorEntry})
 	register("_net-read", entry{run: func(c *call) int { return netReadEntry(c, netReadHost) }})
 }
 
@@ -32,22 +31,6 @@ const netReadUsage = "_net-read takes <seconds|-> <code|-> gh <args>... or <seco
 // netReadNoStart is a try's exit when gh could not start, as within's failed exec and bash's
 // command not found give it.
 const netReadNoStart = 127
-
-// netErrorUsage is _net-error's exit when it is not given one argument: neither yes (0) nor no (1),
-// which every caller reads as no.
-const netErrorUsage = 2
-
-// netErrorEntry is `_net-error <text>`: it exits 0 when <text> is a failure on the network
-// (merge.NetError) and 1 when it is not, printing nothing.
-func netErrorEntry(c *call) int {
-	if len(c.args) != 1 {
-		return c.die(netErrorUsage, "_net-error takes <text>, and was given "+strconv.Itoa(len(c.args))+" argument(s)")
-	}
-	if merge.NetError(c.args[0]) {
-		return 0
-	}
-	return 1
-}
 
 // netReadEntry is `_net-read <seconds|-> <code|-> gh <args>...|ci_gate <args>...`: bash's net_read,
 // merge.NetRead making the read. gh runs through host; ci_gate runs in-process (merge.CIGate, with

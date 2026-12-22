@@ -1040,7 +1040,7 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # review-<slug>, which reconcile or review's hand-over just retired because that command (a swarm.sh
 # merge in its pane, or its reconcile; or the swarm.sh review that hands the PR to the user) runs
 # there, or a conductor, conduct-<epic>, whose Finish PR a swarm.sh merge
-# --board just landed (merge_pr), maybe from the conductor's own pane. So it starts the waiter,
+# --board just landed (cmd/swarm/merge.go), maybe from the conductor's own pane. So it starts the waiter,
 # swarm.sh _close-when-idle (the binary's, internal/idleclose), detached as review_restart starts its run: nohup, in a
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
 # [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
@@ -3635,7 +3635,7 @@ upgrade_review_busy() {
 
 # upgrade_merging <name> <pane> — the URL of the first PR of review agent <name>'s story (its prs:) that a
 # swarm.sh merge still holds, else upgrade_pane_merging's for <pane>, or nothing. A merge claims its PR for its pid as it starts and lets go as
-# it ends (merge_claim): the claim is .swarm/merge-waiters/<owner>/<repo>/<n>, the repo in lower case,
+# it ends (the binary's _merge-waiter claim): the claim is .swarm/merge-waiters/<owner>/<repo>/<n>, the repo in lower case,
 # "<pid> <start> <command>", as the binary's _merge-waiter writes it. A claim holds while its pid runs.
 # A pid reused after its merge died can hold the agent too, but no longer than the run's time limit.
 # This is a small bash fix: the port-upgrade epic carries it into Go, where merge.Waiter's Waiting reads

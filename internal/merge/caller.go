@@ -12,7 +12,7 @@ import (
 // builder merging through swarm.sh. Outside herdr it is the lead's own session. Inside herdr the pane
 // must be one this project did not start (the lead's); with merge = agent and no --lead, a
 // conductor's; or, under either setting, review-<slug>'s for a PR on story <slug>'s prs: line, with no
-// flag. A pane it cannot identify may not merge. Nothing runs it yet: the wiring fills CallerReads.
+// flag. A pane it cannot identify may not merge. The binary's merge (cmd/swarm/merge.go) fills CallerReads.
 
 // callerMergeAgent is the merge setting under which a conductor's pane may merge.
 const callerMergeAgent = "agent"

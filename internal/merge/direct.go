@@ -8,7 +8,7 @@ import (
 )
 
 // merge_pr's direct branch (bin/lib/merge.sh), with merged_state and review_required, and pull_forward's
-// glue, rule for rule. Nothing runs them yet: merge-switch fills each step from its own Go. Every step
+// glue, rule for rule. The binary's merge (cmd/swarm/merge.go) fills each step from its own Go. Every step
 // the branch calls that is not its own comes in as a func of DirectSteps: the lock, release_moved,
 // base_moved, the rounds, ci_gate admin, the red-base step and record_event. gh's calls go through
 // Deps.Host under Deps.Context, with no bound of their own, as bash gives them none.

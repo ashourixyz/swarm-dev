@@ -1,11 +1,8 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"errors"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +12,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
+	"github.com/redscaresu/swarm-dev/internal/release"
 )
 
 // readerReleaseTimeout bounds each bash run of the wrappers.
@@ -223,100 +222,42 @@ func TestReaderReleaseRefuses(t *testing.T) {
 	}
 }
 
-// readerReleaseScript sources bin/lib as swarm.sh does and runs one wrapper on o/r's PR 7 into main,
-// under the merge setting $4: `check` runs release_check, `moved <base>` release_moved with
-// RELEASE_BASE set to <base> (RELEASE_VERSION 1.3.0, no tag). Then it prints the three globals and
-// merged. merge_fail prints `merge: <line>` on stderr and exits 1, as its die does.
-const readerReleaseScript = `PROJECT_DIR="$1"; SWARM_HOME="$2"; BOARD="$1/docs"; AGENT_NAME_MAX=32; REPORT_SECONDS=0
-source "$2/bin/lib/agents.sh"
-source "$2/bin/lib/board.sh"
-source "$2/bin/lib/merge.sh"
-source "$2/bin/lib/binary.sh"
-die() { echo "$*" >&2; exit 1; }
-merge_fail() { echo "merge: $1" >&2; exit 1; }
-board_rel() { echo docs/; }
-DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; BOARD_IN_REPO=1
-MERGE_TARGET=` + readerReleaseTarget + `; CFG_merge="$4"
-case "$3" in
-  check) release_check o/r main ` + readerReleaseHead + ` 7 ;;
-  moved) RELEASE_BASE="$5"; RELEASE_VERSION=1.3.0; RELEASE_TAG=""; release_moved o/r main ` + readerReleaseHead + ` 7 ;;
-esac
-echo "base=${RELEASE_BASE} tag=${RELEASE_TAG} version=${RELEASE_VERSION}"
-echo merged
-`
-
-// readerReleaseBash runs readerReleaseScript in fx's project with SWARMDEV_BIN set to bin, the pane's
-// SWARM_ and SWARMDEV_ settings dropped, and gives the exit code, stdout and stderr.
-func readerReleaseBash(t *testing.T, fx readerReleaseFx, bin string, args ...string) (int, string, string) {
-	t.Helper()
-	checkout, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	script := filepath.Join(t.TempDir(), "wrapper.sh")
-	if err := os.WriteFile(script, []byte(readerReleaseScript), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "SWARM_") || strings.HasPrefix(kv, "SWARMDEV_")
-	})
-	ctx, cancel := context.WithTimeout(context.Background(), readerReleaseTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "bash", append([]string{script, fx.proj, checkout}, args...)...)
-	var stdout, stderr bytes.Buffer
-	cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = fx.proj, append(env, "SWARMDEV_BIN="+bin), &stdout, &stderr
-	err = cmd.Run()
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode(), stdout.String(), stderr.String()
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return 0, stdout.String(), stderr.String()
+// readerReleaseMerge is merge's run on o/r's PR 7 into main, as far as its release check needs it, in fx's
+// project under the merge setting value, its stdout kept.
+func readerReleaseMerge(fx readerReleaseFx, value string) (*mergeRun, *strings.Builder) {
+	var out strings.Builder
+	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: io.Discard, store: store.Files{},
+		frame: frame{home: fx.home, project: fx.proj, board: filepath.Join(fx.proj, "docs"), boardRel: "docs/", boardInRepo: true,
+			env: map[string]string{frameEnvBoardPaths: readerReleaseBoardPaths}, settings: []setting{{key: mergeKey, value: value}}}}
+	return &mergeRun{c: c, a: merge.RouteArgs{Repo: "o/r", N: "7"}, pr: merge.RoutePR{Base: "main"}, target: readerReleaseTarget}, &out
 }
 
-// The wrappers' contract, through bash's binary_run and release_reader --failed-line: the binary
-// itself (this test binary run as the command), one that crashes (a Go panic's exit 2, nothing on
-// stdout) and one that is missing. On a pass release_check prints the retro line and sets the three
-// globals, the tag empty; release_moved over another base prints the moved line and the retro line
-// and sets RELEASE_BASE to the new one. On an ordinary refusal it prints the lines before it and
-// refuses with the form's line; on a binary that failed, with the line release_reader adds. Neither
-// reaches the merge. If a wrapper passed on a binary that failed, lost the --release: prefix, dropped
-// the lines before a refusal, or set the globals from the wrong lines, a row goes red.
-func TestReaderReleaseWrappers(t *testing.T) {
-	if _, err := exec.LookPath("bash"); err != nil {
-		t.Skip("no bash")
-	}
+// merge's release check is release_check's and release_moved's contract in process (release_lines): on
+// a pass it prints the pass lines and keeps the base, tag and version; release_moved over another base
+// says so and checks again; on a refusal it prints the lines before it and refuses with --release: and
+// the form's reason. If it lost the prefix, dropped the lines before a refusal, kept a refused check's
+// base, or read the merge setting wrong, a row goes red.
+func TestMergeReleaseCheckAsReleaseLinesGaveIt(t *testing.T) {
 	fx := readerReleaseProject(t)
-	self, err := filepath.Abs(os.Args[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	stubs := t.TempDir()
-	real, crash := filepath.Join(stubs, "swarm"), filepath.Join(stubs, "crash")
-	writeExecutable(t, real, "#!/bin/sh\n"+runMainEnv+"=1 exec '"+self+"' \"$@\"\n")
-	writeExecutable(t, crash, "#!/bin/sh\necho 'panic: runtime error' >&2\nexit 2\n")
-	missing := filepath.Join(stubs, "no-such-binary")
-	globals := "base=" + fx.base + " tag= version=1.3.0\nmerged\n"
 	for _, tc := range []struct {
-		name, bin  string
-		args       []string
-		code       int
-		out, merge string
+		name, setting, was, why, out, base string
 	}{
-		{"release_check passes", real, []string{"check", "agent"}, 0, readerReleaseRetro + "\n" + globals, ""},
-		{"release_moved, origin/main moved: checks again", real, []string{"moved", "agent", strings.Repeat("0", 40)}, 0,
-			"origin/main moved from 0000000 to " + fx.base[:7] + " since the release check, so it runs again\n" + readerReleaseRetro + "\n" + globals, ""},
-		{"release_moved, origin/main where it was", real, []string{"moved", "agent", fx.base}, 0, globals, ""},
-		{"release_check: the binary refuses", real, []string{"check", "human"}, 1, readerReleaseRetro + "\n", "merge: --release: " + readerReleaseNoGrant},
-		{"release_check: a binary that crashes", crash, []string{"check", "agent"}, 1, "", "merge: --release: the swarm binary exited 2"},
-		{"release_check: a missing binary", missing, []string{"check", "agent"}, 1, "", "merge: --release: the swarm binary exited 1"},
-		{"release_moved: a binary that crashes", crash, []string{"moved", "agent", fx.base}, 1, "", "merge: --release: the swarm binary exited 2"},
+		{"release_check passes", "agent", "", "", readerReleaseRetro + "\n", fx.base},
+		{"release_moved, origin/main moved: checks again", "agent", strings.Repeat("0", 40), "",
+			"origin/main moved from 0000000 to " + fx.base[:7] + " since the release check, so it runs again\n" + readerReleaseRetro + "\n", fx.base},
+		{"release_moved, origin/main where it was", "agent", fx.base, "", "", fx.base},
+		{"release_check: the grant refuses", "human", "", readerReleaseRefused + readerReleaseNoGrant, readerReleaseRetro + "\n", ""},
 	} {
-		code, out, errs := readerReleaseBash(t, fx, tc.bin, tc.args...)
-		if code != tc.code || out != tc.out || tc.merge != "" && !slices.Contains(strings.Split(errs, "\n"), tc.merge) {
-			t.Errorf("%s: code %d, stdout %q, stderr %q; want %d, %q and the line %q", tc.name, code, out, errs, tc.code, tc.out, tc.merge)
+		m, out := readerReleaseMerge(fx, tc.setting)
+		why := ""
+		if tc.was == "" {
+			why = m.releaseCheck(false, readerReleaseHead)
+		} else {
+			m.rel = release.CheckOut{Base: tc.was, Version: "1.3.0"}
+			why = m.releaseCheck(true, readerReleaseHead)
+		}
+		if why != tc.why || out.String() != tc.out || tc.why == "" && (m.rel.Base != tc.base || m.rel.Version != "1.3.0" || m.rel.Tag != "") {
+			t.Errorf("%s: refusal %q, stdout %q, kept %+v; want %q, %q, base %s, version 1.3.0, no tag", tc.name, why, out.String(), m.rel, tc.why, tc.out, tc.base)
 		}
 	}
 }

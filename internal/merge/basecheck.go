@@ -1,8 +1,8 @@
 package merge
 
 // NewHeadCheck, merge_base_update's checks on the head GitHub made by merging the base into a PR
-// (bin/lib/merge.sh:832-861), and ShortSHAs, short_shas (merge.sh:1636). Nothing runs them yet: the
-// base update's port calls NewHeadCheck, and port-merge's Go reuses ShortSHAs.
+// (bin/lib/merge.sh:832-861), and ShortSHAs, short_shas (merge.sh:1636). BaseUpdate calls
+// NewHeadCheck, and the head pin (route.go) ShortSHAs.
 
 import (
 	"bytes"

@@ -36,6 +36,12 @@ archive_no_session python3 sed perl gzip
 archive_body python3 awk sed perl curl gzip
 dropped_entry_scan python3 sed perl curl
 merge_rule_body python3 awk sed perl curl
+merge_direct python3 sed perl curl
+merge_queue python3 sed perl curl
+merge_board python3 sed perl curl
+merge_money_hold python3 sed perl curl
+merge_elsewhere python3 sed perl curl
+merge_red_main python3 perl curl
 reader_plugin_body python3 awk sed perl
 version_body python3 awk sed perl curl
 update_body python3 awk sed perl curl

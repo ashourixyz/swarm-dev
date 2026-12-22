@@ -2,7 +2,7 @@ package merge
 
 // Run is merge_pr (bin/lib/merge.sh): swarm.sh merge's steps in their order on each route, a story PR's,
 // --board's, --release's and --lead's, with its one refusal path (merge_fail). Every step is a func of
-// RunSteps, which merge-switch fills from this package's Go; nothing runs Run yet. The order is a rule: a
+// RunSteps, which the binary's merge (cmd/swarm/merge.go) fills from this package's Go. The order is a rule: a
 // check moved after the merge is a check lost.
 
 import (

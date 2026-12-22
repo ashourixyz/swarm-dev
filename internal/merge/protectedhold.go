@@ -2,8 +2,8 @@ package merge
 
 // merge's protected-path hold and its grant step under merge = human, rule for rule from
 // bin/lib/merge.sh's protected_hold, own_unknown, protected_note, grant_protected and merge_grant.
-// Every read and write comes in as a func, so it starts no process. Nothing runs it yet: merge-switch
-// wires it, and bash's protected_hold and merge_grant run until then.
+// Every read and write comes in as a func, so it starts no process. The binary's merge (cmd/swarm/merge.go)
+// wires it.
 //
 // Where the Go is not the bash word for word:
 //   - The protected check runs in process (Protected, Unlifted), so it cannot exit non-zero. Its one

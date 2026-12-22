@@ -19,15 +19,9 @@ export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"
 # --- merge hands its wait for CI on the base its poll cap (SWARM_MERGE_POLL_MAX), and keeps a record of
 # a story merge's wait under .swarm/main-waits while it waits; a --board merge waits on its own commit
 # and keeps none. Each merge runs in the background with CI on ${M} pending until the test flips it
-# green, once the wait has read it twice. A spy on the binary (SWARMDEV_BIN) logs ci_gate main's
-# arguments, for the cap, and runs the real one. internal/merge's TestMainWaitBacksOffInsideTheBudget
+# green, once the wait has read it twice. merge runs ci_gate main in its own process, so the cap it hands
+# the wait is cmd/swarm's TestMergeHandsTheWaitItsPolls. internal/merge's TestMainWaitBacksOffInsideTheBudget
 # checks the wait's back-off on a simulated clock.
-[[ -x "${SWARMDEV_BIN:-}" ]] || { echo "FAIL SWARMDEV_BIN names no binary: run this test through make test, which builds one"; exit 1; }
-mkdir -p "${ROOT}/spy"
-# shellcheck disable=SC2016 # expanded when the spy runs
-printf '#!/bin/sh\ncase "$1 $2" in "_ci-gate main") printf "[%%s]" "$@" >> "%s"; echo >> "%s" ;; esac\nexec "%s" "$@"\n' \
-  "${ROOT}/spy.log" "${ROOT}/spy.log" "${SWARMDEV_BIN}" > "${ROOT}/spy/swarm"
-chmod +x "${ROOT}/spy/swarm"
 # main_reads — the wait's reads of the check runs on ${M} so far.
 main_reads() { grep -c "commits/${M}/check-runs" "${ROOT}/gh.log" || true; }
 recorded() { compgen -G "${P}/.swarm/main-waits/*.json" > /dev/null; }
@@ -35,9 +29,9 @@ recorded() { compgen -G "${P}/.swarm/main-waits/*.json" > /dev/null; }
 # read it twice (60 s at most), sets rec to the wait records then on disk ("none" for none, else each
 # record's repo, sha and pr), flips CI green, and waits for the merge; sets rc.
 pending_merge() {
-  rm -rf "${P}/.swarm/main-waits"; : > "${ROOT}/spy.log"; rm -f "${ROOT}/rc"
+  rm -rf "${P}/.swarm/main-waits"; rm -f "${ROOT}/rc"
   checks "${FX}/${M}.checks" "$(run test in_progress)"
-  ( merge SWARMDEV_BIN="${ROOT}/spy/swarm" PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0.2 SWARM_MERGE_POLL_MAX=0.4 SWARM_MERGE_CI_SECONDS=60 \
+  ( merge PATH="${ROOT}/bin:${PATH}" SWARM_MERGE_POLL=0.2 SWARM_MERGE_POLL_MAX=0.4 SWARM_MERGE_CI_SECONDS=60 \
       "$@" "${URL}"; echo "${rc}" > "${ROOT}/rc" ) &
   local pm=$! i
   for i in $(seq 600); do [[ $(main_reads) -lt 2 ]] || break; sleep 0.1; done
@@ -53,12 +47,10 @@ print(" ".join("%s %s %s" % (r["repo"], r["sha"], r["pr"]) for r in map(json.loa
 fresh; pending_merge
 is "a story merge: exits 0" 0 "${rc}"
 is "a story merge: its pending wait keeps one record, of its repo, commit and PR" "o/r ${M} 7" "${rec}"
-check "a story merge: its wait gets the cap" grep -q '\]\[0\.4\]\[[^]]*\]$' "${ROOT}/spy.log"
 check "a wait leaves no record behind" bash -c "[ -z \"\$(ls -A '${P}/.swarm/main-waits' 2>/dev/null)\" ]"
 fresh; rm "${S}"; pending_merge --board
 is "a --board merge: exits 0" 0 "${rc}"
 is "a --board merge: its pending wait keeps no record" none "${rec}"
-check "a --board merge: its wait gets the cap" grep -q '\]\[0\.4\]\[[^]]*\]$' "${ROOT}/spy.log"
 
 # --- Two merges' waits at once: A (${M}) merged first, B newer and holding it. A leaves the wait to
 # B and exits naming it; B's red prints fix-main: once, from B's merge alone.

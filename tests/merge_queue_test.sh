@@ -171,11 +171,9 @@ merge "${URL}"
 check "three failed reads after one with auto-merge only: auto-merge off and out of the queue" \
   logged "^merge s unconfirmed (error .*): #7 did not merge; auto-merge is off and it is out of the merge queue$"
 # A TERM the moment queued starts catching signals is a stop (7) that stops the PR: internal/merge's
-# TestQueuedTakesASignalAsItStartsCatchingAsAStop.
-# queue_rc: a merge ci_gate printed stands, whatever status a signal left; nothing else is changed.
-# shellcheck source=/dev/null
-# shellcheck disable=SC2034 # merge.sh reads PROJECT_DIR as it loads
-qrc() { (PROJECT_DIR="${P}"; . "${REPO}/bin/lib/merge.sh"; queue_rc "$@"); }
+# TestQueuedTakesASignalAsItStartsCatchingAsAStop. A printed merge stands over a signal's status
+# (bash's queue_rc): TestQueueRCAsQueueRcGivesIt. A stop before queued starts, and one while it
+# stops the PR, are waited for: TestQueueEnqueueStopBeforeQueuedStarts and TestQueueEnqueueWaitsForTheStop.
 # Which fix-main story a newer red retires, read by commit ancestry: tests/retire_fixes_ancestry_test.sh.
 A40=$(printf 'a%.0s' $(seq 1 40)); B40=$(printf 'b%.0s' $(seq 1 40)); G40=$(printf 'c%.0s' $(seq 1 40))
 # swarm <args> — swarm.sh in the project, outside herdr, as merge runs it.
@@ -215,8 +213,6 @@ frc=0; swarm _fix-main . main "${B40}" > "${ROOT}/out" 2>&1 || frc=$?
 rm "${P}/.swarm"; mv "${ROOT}/swarm-aside" "${P}/.swarm"
 is "a .swarm/ a red's run cannot make stops it unwritten" "1|0" "${frc}|$(find "${P}/docs/stories" -name 'fix-main-*' | wc -l | tr -d ' ')"
 check "a .swarm/ a red's run cannot make: it says so" said "main red, and no fix-main story: cannot make ${P}/.swarm for its lock"
-is "a printed merge stands over a signal's status, and nothing else does" "0|0|143|7" \
-  "$(qrc 143 "merged ${M}")|$(qrc 3 "merged ")|$(qrc 143 "merged at head 2222222, not 1111111, the head that was checked (merge commit none)")|$(qrc 7 "stopped by SIGTERM")"
 # A TERM while it waits on the queue, or during the enqueue: auto-merge off and out of the queue
 # before it exits.
 qfresh; qread "${FX}/queue" OPEN true null "${G}" -; term_merge isInMergeQueue
@@ -228,47 +224,6 @@ check "a TERM before any read of the queue: stopped by its number, logged as unc
 qfresh; touch "${FX}/auto-sleeps"; qread "${FX}/queue" OPEN true null "${G}" -; term_merge "--auto"
 check "a TERM during the enqueue: auto-merge off and out of the queue, logged as unconfirmed" \
   logged "^merge s unconfirmed (stopped by SIGTERM): #7 did not merge; auto-merge is off and it is out of the merge queue$"
-# gate_merge — queue_merge alone, in a shell of its own, on a stand-in for ci_gate that catches TERM as the
-# real one does: it marks ${ROOT}/gate-up once it can, takes GATE_STOP seconds to stop, marks
-# ${ROOT}/gate-stopped, and gives up after 3 s with no TERM. LOOK runs in merge_look, the last step before
-# the fork.
-cat > "${ROOT}/slow-gate" <<'EOF'
-#!/usr/bin/env perl
-sub mark { open(my $h, ">", "$ENV{GATE_DIR}/$_[0]") or die }
-$SIG{TERM} = sub { $SIG{TERM} = "IGNORE"; select(undef, undef, undef, $ENV{GATE_STOP}); mark("gate-stopped");
-  print "stopped by SIGTERM\nauto-merge is off\n"; exit 7 };
-mark("gate-up");
-select(undef, undef, undef, 0.1) for 1 .. 30;
-print "never stopped\nauto-merge is on\n"; exit 3;
-EOF
-chmod +x "${ROOT}/slow-gate"
-cat > "${ROOT}/gate-merge" <<'EOF'
-set -euo pipefail
-. "${REPO}/bin/lib/merge.sh"
-gate_bin() { echo "${GATE_DIR}/slow-gate"; }; gh() { :; }; scaled() { echo "$1"; }
-ci_gate() { echo "auto-merge is off"; }; merge_fail() { echo "$1"; exit 1; }
-merge_look() { eval "${LOOK}"; echo "on 60"; }
-MERGE_TARGET=s; MERGE_LEFT=60; QUEUE_FREE=""; queue_merge 7 o/r "$1" main
-EOF
-gate_merge() { PROJECT_DIR="${P}" REPO="${REPO}" GATE_DIR="${ROOT}" GATE_STOP="${GATE_STOP:-0}" LOOK="${LOOK:-:}" "$@" bash "${ROOT}/gate-merge" "${H1}"; }
-STOPPED="unconfirmed (stopped by SIGTERM): #7 did not merge; auto-merge is off"
-# A TERM that lands between the enqueue and ci_gate's start reaches ci_gate: bash drops one sent to a
-# child it has just forked, so queue_merge repeats it. Eight times, as one TERM alone is lost in most
-# runs, not in all.
-# shellcheck disable=SC2016 # $$ is the merge shell's own
-early="$(for _ in 1 2 3 4 5 6 7 8; do LOOK='kill -TERM "$$"' gate_merge env 2>/dev/null || true
-done | grep -v '^queued:' | sort | uniq -c | sed 's/^ *//')"
-is "a TERM between the enqueue and ci_gate's start: stops the PR, every time" "8 ${STOPPED}" "${early}"
-# A TERM to the whole group, and more while ci_gate stops the PR (1.5 s here), end queue_term's sleep too:
-# merge still waits for the stop, and says what it did.
-rm -f "${ROOT}/gate-up" "${ROOT}/gate-stopped"
-( GATE_STOP=1.5 gate_merge in_new_group > "${ROOT}/group.out" 2>/dev/null ) & gpid=$!
-for _ in $(seq 100); do [ ! -e "${ROOT}/gate-up" ] || break; sleep 0.1; done
-for _ in 1 2 3 4; do kill -TERM -- "-${gpid}" 2>/dev/null || true; sleep 0.25; done
-wait "${gpid}" || true
-is "TERMs to the group while ci_gate stops the PR: merge waits for the stop, and says so" "stopped|${STOPPED}" \
-  "$([ -e "${ROOT}/gate-stopped" ] && echo stopped || echo cut)|$(grep -v '^queued:' "${ROOT}/group.out" || true)"
-stop_group "${gpid}" || true
 # A queue read that a spent GraphQL budget refused is waited out until the reset, the PR left queued
 # with auto-merge on: the read does not count as failed (internal/merge/queued_rate.go). The binary
 # reads `gh api rate_limit` with no --jq, so ${FX}/rate_limit is gh's whole answer. Its sleep is real

@@ -201,18 +201,8 @@ for c in "notes*/retros/v1.0.0.md True" "notes-x/retros/v1.0.0.md False" "notes-
   read -r path want <<< "${c}"; board_gained 'notes*' 'notes*/' "${path}" "${want}"
 done
 
-# merge.sh's on_board_paths on the same paths, called directly.
-# sh_on <board rel> <path>... — <path>=True or <path>=False for each, as on_board_paths judges it.
-sh_on() {
-  BOARD_IN_REPO=1 REL="$1" bash -c 'board_rel() { printf %s "${REL}"; }; . "$1/bin/lib/merge.sh"; shift; out=()
-    for p in "$@"; do if on_board_paths "${p}"; then out+=("${p}=True"); else out+=("${p}=False"); fi; done; echo "${out[*]}"' _ "${REPO}" "${@:2}"
-}
-WANT="retros/v1.0.0.md=True retros/x.sh=False Board.base.py=False Board.base=True stories/a.md=True"
-is "sh_on, a board at the root: a retro file is on the board's paths; a script beside it and Board.base.py are not" \
-  "${WANT}" "$(sh_on "" retros/v1.0.0.md retros/x.sh Board.base.py Board.base stories/a.md)"
-is "sh_on, a board folder named notes*: its * is literal, and only the retro glob's * matches" \
-  "notes*/retros/v1.0.0.md=True notes-x/retros/v1.0.0.md=False notes-other/Board.base=False notes*/Board.base=True notes*/retros/x.sh=False" \
-  "$(sh_on 'notes*/' 'notes*/retros/v1.0.0.md' notes-x/retros/v1.0.0.md notes-other/Board.base 'notes*/Board.base' 'notes*/retros/x.sh')"
+# The same paths against the board's paths alone, as merge --board reads them: internal/merge's TestOnBoard
+# (merge.OnBoard), as bash's on_board_paths is gone.
 
 # --- A conflict GitHub will not merge in (its update-branch answers 422 at the head), on a real origin:
 # merge_fixture.sh's union_rig, which the union fixtures (diff_fixtures_merge_union.sh) share.

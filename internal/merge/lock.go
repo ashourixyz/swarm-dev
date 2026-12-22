@@ -1,8 +1,9 @@
 package merge
 
 // merge's lock on direct merges into one base of one repo: merge_lock, merge_lock_stale and
-// merge_lock_clear (bin/lib/merge.sh), rule for rule, on the same files in the same formats, so bash
-// and Go each wait on the other. Nothing runs it yet: merge-switch wires it in place of the bash.
+// merge_lock_clear (bin/lib/merge.sh, gone now), rule for rule, on the same files in the same formats,
+// so this and an older swarm-dev's bash merge each wait on the other. The binary's merge
+// (cmd/swarm/merge.go) takes it.
 //
 // It is its own copy of the mkdir-pid protocol (docs/port/locks.tsv), not internal/dirlock's, which a
 // protected package may not import. No name here is Lock: tests/port_locks_test.sh matches a Go call
