@@ -1,0 +1,2 @@
+# a parent: of lead-agents would take the lead's agents' workspace
+epic	status: active\nparent: lead-agents

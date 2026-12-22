@@ -1,0 +1,3 @@
+# a workspace herdr cannot give is the error, herdr's stderr passed on
+ws_err	conduct: herdr gave no workspace or pane list, so the workspace for e could not be found
+ws_herdr	herdr: no server\n

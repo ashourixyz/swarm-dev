@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: s1: env: names GH_TOKEN, which is not in AGENT_ENV\n
+events ~
+calls ~
+status active\n

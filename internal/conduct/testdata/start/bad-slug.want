@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: bad epic 'Bad_Epic'\n
+events ~
+calls ~
+status active\n
