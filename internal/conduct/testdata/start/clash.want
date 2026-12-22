@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: conduct: conduct-a-long-epic-slug-past-the-cut-one would run as conduct-a-long-epic-slug-past-th, its first 32 characters (herdr's limit on an agent name), and conduct-a-long-epic-slug-past-the-cut-two already runs under that name; nothing was started: herdr cannot tell the two apart, so conduct-a-long-epic-slug-past-the-cut-one cannot start while conduct-a-long-epic-slug-past-the-cut-two runs. Close conduct-a-long-epic-slug-past-the-cut-two once it is done, or give one of them a name that differs within its first 32 characters\n
+events ~
+calls ~
+status active\n

@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: swarm.sh needs Claude Code 2.1.145 or later, and claude --version says '2.0.1 (Claude Code)'. Update it (claude update), then try again.\n
+events ~
+calls ~
+status active\n

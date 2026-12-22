@@ -1,0 +1,7 @@
+# with the stop passing, RequireClaude's refusal
+arg	a-long-epic-slug-past-the-cut-one
+claude	swarm.sh needs Claude Code 2.1.145 or later, and claude --version says '2.0.1 (Claude Code)'. Update it (claude update), then try again.
+env	s1: env: names GH_TOKEN, which is not in AGENT_ENV
+free	conduct: conduct-a-long-epic-slug-past-the-cut-one would run as conduct-a-long-epic-slug-past-th, its first 32 characters (herdr's limit on an agent name), and conduct-a-long-epic-slug-past-the-cut-two already runs under that name; nothing was started: herdr cannot tell the two apart, so conduct-a-long-epic-slug-past-the-cut-one cannot start while conduct-a-long-epic-slug-past-the-cut-two runs. Close conduct-a-long-epic-slug-past-the-cut-two once it is done, or give one of them a name that differs within its first 32 characters
+agents	[{"name":"conduct-a-long-epic-slug-past-th","pane_id":"w:5","agent_status":"working"}]
+records	a-long-epic-slug-past-the-cut-two	w:5 conductor

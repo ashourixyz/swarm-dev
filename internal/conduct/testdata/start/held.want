@@ -1,0 +1,14 @@
+rc 1
+stdout ~
+stderr swarm: conduct-e: an agent with this name is still working; wait for it, or use another name\n
+events ~
+calls ~
+file conduct-e.report.md old report\n
+dir inbox
+file inbox/conduct-e.later old .later\n
+dir inbox/conduct-e.lock
+file inbox/conduct-e.md old .md\n
+file inbox/conduct-e.reading.md old .reading.md\n
+file inbox/conduct-e.upgrade old .upgrade\n
+file inbox/conduct-e.woke old .woke\n
+status active\n

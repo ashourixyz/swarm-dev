@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: e: bad parent 'Up_P'\n
+events ~
+calls ~
+status active\n
