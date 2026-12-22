@@ -260,9 +260,6 @@ sw "${X}" finish gh
 is "finish of an HLD on an external board: deletes it in place" "0 no" "${rc} $([[ -f "${XB}/hld/gh.md" ]] && echo yes || echo no)"
 
 # --- Story edits go through board-pr.
-# shellcheck disable=SC2016 # the backticks are the brief's, escaped in its heredoc
-is "conduct_brief names board-pr for a story edit" yes \
-  "$(has '(\`swarm.sh board-pr\`), as the lead does, never in the main checkout.' "$(awk '/^conduct_brief\(\)/,/^}/' "${REPO}/bin/lib/build.sh")")"
 # The conductor's epic end, from the brief `conduct c` writes under merge = agent (the user's settings
 # allow swarm.sh merge), on tests/diff_fixtures_start.sh's herdr and claude stubs, in pane w:lead.
 C="${ROOT}/cproj"
@@ -281,8 +278,18 @@ CB="$(tr -s '[:space:]' ' ' < "${C}/.swarm/briefs/conduct-c.md" 2>/dev/null || t
 # shellcheck disable=SC2016 # literal backticks
 is "the conductor's epic end: the epic leaves with its last story's PR on an in-repo board" "yes|yes" \
   "$(has "the epic leaves the board with its last story's PR, whose brief deletes the epic file. Run" "${CB}")|$(has '`swarm.sh finish <epic>` only on a board outside the repo, or when the epic file is still there after' "${CB}")"
+# shellcheck disable=SC2016 # literal backticks
+is "the conductor's brief names board-pr for a story edit" yes \
+  "$(has '(`swarm.sh board-pr`), as the lead does, never in the main checkout.' "${CB}")"
+# The brief `conduct c` writes under merge = human, on a herdr that answers nothing: conduct writes the
+# brief, then dies at its workspace.
+mkdir -p "${ROOT}/no-herdr"; printf '#!/bin/sh\nexit 1\n' > "${ROOT}/no-herdr/herdr"; chmod +x "${ROOT}/no-herdr/herdr"
+printf 'board_dir = board\n' > "${C}/.claude/swarm/config"; rm -f "${C}/.swarm/briefs/conduct-c.md"
+(cd "${C}" && env -u SWARM_PROJECT -u HERDR_PANE_ID PATH="${ROOT}/no-herdr:${ROOT}/bin:${PATH}" CLAUDE_CONFIG_DIR="${ROOT}/cc" \
+  HERDR_ENV=1 HERDR_WORKSPACE_ID=w bash "${SWARM}" conduct c > /dev/null 2>&1) || true
+CH="$(tr -s '[:space:]' ' ' < "${C}/.swarm/briefs/conduct-c.md" 2>/dev/null || true)"
 is "the conductor's board PR: the user lands it with merge = human, and its story waits for the merge" "yes|yes" \
-  "$(has "With merge = human you cannot land that PR: list it in your report for the user." "$(cat "${REPO}/bin/lib/build.sh")")|$(has "start again, a story whose edit is still in a board PR." "$(cat "${REPO}/bin/lib/build.sh")")"
+  "$(has "With merge = human you cannot land that PR: list it in your report for the user." "${CH}")|$(has "start again, a story whose edit is still in a board PR." "${CH}")"
 # shellcheck disable=SC2016 # literal backticks
 is "commands/swarm.md's drop arm stops until the board PR merges, and hands it to the user with merge = human" "yes|yes" \
   "$(has '`swarm.sh merge --board` line it prints. With `merge = human` you never merge: hand the PR' "$(cat "${REPO}/commands/swarm.md")")|$(has "user's merge, so name the board PR, show what \`swarm.sh status\` lists under Waiting on" "$(cat "${REPO}/commands/swarm.md")")"

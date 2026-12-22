@@ -10,8 +10,8 @@
 # origin, with no codex call. merge --board, which never reads the kind, is checked once: refused on
 # a red head, merged on a green one, with no codex call. Then the command files: the plan and
 # agreement steps keep their codex-review pass, run before board-pr open, and /epic names its
-# agreement PR after the file; /swarm's board-edit paragraph and
-# board_pr_merge_rule, under both merge modes, give edits, holds and finishes none.
+# agreement PR after the file; /swarm's board-edit paragraph and the conductor's brief, which
+# `swarm.sh conduct` writes under both merge modes, give edits, holds and finishes none.
 # The gh stub is merge_fixture.sh's, behind a wrapper that answers pr create; codex is a stub that
 # logs every call to codex.log.
 # shellcheck disable=SC2153,SC2154,SC2016 # merge_fixture.sh sets URL, rc and the rest; the command text quotes `...` and $1
@@ -169,8 +169,28 @@ edits="$(awk '/^When the board is in the project.s repo, make each board edit/ {
 is "swarm.md's board-edit paragraph: no codex-review for an edit, a hold or a finish" \
   'An edit, a hold (`hold-<slug>`) or a finish PR gets no `swarm.sh codex-review`: it lands on green CI alone.|Only a plan PR (`plan-<hld>`, `scope-<epic>`) or an agreement PR (`agree-<hld or epic>`) gets one codex-review pass before it merges; `board-pr open` names the PR'"'"'s kind on stderr.' \
   "$(python3 -c 'import re, sys; print("|".join(s for s in re.split(r"(?<=\.) ", sys.argv[1]) if "codex" in s))' "${edits}")"
-# board_pr_merge_rule, the conductor brief's line, under both merge modes.
-rule() { bash -c 'source "$1"; CFG_merge="$2"; board_pr_merge_rule' _ "${REPO}/bin/lib/build.sh" "$1"; }
+# board_pr_merge_rule, the conductor brief's line, under both merge modes, from the brief `conduct c`
+# writes: tests/diff_fixtures_start.sh's claude stub, and a herdr that answers nothing, so conduct writes
+# the brief and then dies at its workspace. Under merge = agent the user's settings allow swarm.sh merge.
+# rule <merge> — the brief's text between its board-pr sentence and the sentence after it.
+# shellcheck source=tests/diff_fixtures_start.sh
+source "$(dirname "${BASH_SOURCE[0]}")/diff_fixtures_start.sh"
+start_claude_stub "${ROOT}/conduct-bin"
+printf '#!/bin/sh\nexit 1\n' > "${ROOT}/conduct-bin/herdr"; chmod +x "${ROOT}/conduct-bin/herdr"
+mkdir -p "${ROOT}/conduct-cc"; echo '{"permissions":{"allow":["Bash(swarm.sh merge *)"]}}' > "${ROOT}/conduct-cc/settings.json"
+rule() {
+  local c="${ROOT}/conduct-$1" b
+  mkdir -p "${c}/.claude/swarm" "${c}/docs/epics" "${c}/docs/stories"
+  printf 'merge = %s\n' "$1" > "${c}/.claude/swarm/config"
+  printf -- '---\nstatus: active\n---\n\n# c\n' > "${c}/docs/epics/c.md"
+  printf -- '---\nstatus: ready\nepic: c\nkind: code\n---\n\n# c1\n' > "${c}/docs/stories/c1.md"
+  git -C "${c}" init -q -b main && git -C "${c}" add -A && git -C "${c}" commit -qm init
+  (cd "${c}" && env -u SWARM_PROJECT -u HERDR_PANE_ID PATH="${ROOT}/conduct-bin:${PATH}" CLAUDE_CONFIG_DIR="${ROOT}/conduct-cc" \
+    HERDR_ENV=1 HERDR_WORKSPACE_ID=w bash "${REPO}/bin/swarm.sh" conduct c > /dev/null 2>&1) || true
+  b="$(tr -s '[:space:]' ' ' < "${c}/.swarm/briefs/conduct-c.md" 2>/dev/null)" || { echo "no brief"; return; }
+  b="${b#*as the lead does, never in the main checkout. }"
+  echo "${b%% A builder starts from origin*}"
+}
 is "board_pr_merge_rule with merge = agent: no codex-review, merge --board on green" \
   'Run no `swarm.sh codex-review` on it: land it with `swarm.sh merge --board <url>` once its checks are green.' "$(rule agent)"
 is "board_pr_merge_rule with merge = human: no codex-review, the user lands it" \

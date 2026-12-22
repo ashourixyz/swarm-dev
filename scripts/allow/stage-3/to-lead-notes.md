@@ -215,6 +215,17 @@ The `calls:fg` hunks quote the whole one-line prompt, so a later change to the c
 +
 ```
 
+## rules_conduct_ladder_findings file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ then run `swarm.sh unblock --startable e`, and start each story it prints as `startable:` (every ready story of this epic whose build has not started, whether or not this unblock readied it) that clashes with no running one, with `swarm.sh story --strict <slug>`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a `not held:` line left `ready` for the lead. Never start a line that ends `(its PR <url> was closed unmerged)`: list it in your report for the lead. For each `startable:` story you do not start, other than a closed-unmerged one, run `swarm.sh hold <slug> '<why>'`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, `not held:`). Run it at most once per wave for a story, and in a later wave only when the reason changed. If that starts a builder, do not write the report: go back to waiting.
+ 
++To reach the lead between reports, write <root>/proj/.swarm/inbox/to-lead-e-<topic>.md with
++what you need in its first line: the lead's `swarm.sh wait --lead` prints that line, and the lead
++reads the file and deletes it.
++
+```
+
 ## rules_conduct_max_load file:<root>/proj/.swarm/briefs/conduct-e.md
 
 ```diff

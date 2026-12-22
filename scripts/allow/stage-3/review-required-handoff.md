@@ -591,6 +591,19 @@ The conductor's review rule gains the sentence that acts on that note, so the co
  that review agent never reviewed: start the review agent again on the PR at once, as above (on
 ```
 
+## rules_conduct_ladder_findings file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ merge a story's PR: each is the review agent's, and doing it as well would send findings twice and
+ count a round twice. The one close that is yours is the stop rule's, of an idle review agent on a
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+ A note in your inbox that says `review-<slug> stopped on <sha>: <why>` is a review agent that
+ stopped before a pass, and the story is yours again. A why that starts `head moved:` names a head
+ that review agent never reviewed: start the review agent again on the PR at once, as above (on
+```
+
 ## rules_conduct_max_load file:<root>/proj/.swarm/briefs/conduct-e.md
 
 ```diff
