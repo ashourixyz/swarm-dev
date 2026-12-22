@@ -49,7 +49,7 @@ SWARM_GH_TRIM_EVERY	seam	bin/gh-shim/gh
 SWARM_GH_VIA	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh cmd/swarm/bridge.go internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
 SWARM_GOAL	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_HANDOVER_WAIT	setting	cmd/swarm/handover.go
-SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/build.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/brief/rules.go internal/brief/testdata/review_gates/record.sh internal/brief/testdata/rules/record.sh internal/frontmatter/testdata/protected/record.sh internal/initproject/testdata/board/record.sh internal/merge/testdata/direct/record.sh internal/next/testdata/idle/record.sh internal/nextpane/lead_agents.go internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh internal/tellcheck/check.go
+SWARM_HOME	handoff	bin/lib/agents.sh bin/lib/binary.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh internal/brief/rules.go internal/brief/testdata/review_gates/record.sh internal/brief/testdata/rules/record.sh internal/frontmatter/testdata/protected/record.sh internal/initproject/testdata/board/record.sh internal/merge/testdata/direct/record.sh internal/next/testdata/idle/record.sh internal/nextpane/lead_agents.go internal/retro/reads.go internal/retro/retro.go internal/stacked/testdata/parents/record.sh internal/tellcheck/check.go
 SWARM_INIT_WAIT	setting	cmd/swarm/init.go
 SWARM_LABEL	handoff	bin/swarm.sh
 SWARM_LADDER	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_review_loops.go

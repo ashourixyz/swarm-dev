@@ -21,7 +21,8 @@ fx_conduct_brief_body() {
   mkdir -p "${ROOT}/proj/docs/epics"
   p="$(cd "${ROOT}/proj" && pwd -P)"
   FX_CALLS=()
-  FX_EXPECT="You are the conductor for the epic ${p}/docs/epics/e.md. Read AGENTS.md (and STATUS.md if there"
+  # As nopy_test.sh reads it: the kept stdout, where diff_run.sh writes the fixture root as <root>.
+  FX_EXPECT="You are the conductor for the epic <root>/proj/docs/epics/e.md. Read AGENTS.md (and STATUS.md if there"
   if [[ -f "${TREE}/internal/brief/conduct.go" ]]; then
     for kv in "${CONDUCT_BRIEF_SETTINGS[@]}"; do env+=("SWARMDEV_CFG_${kv}"); done
     FX_ENV=("SWARMDEV_HOME=${TREE}" "SWARMDEV_PROJECT=${p}" "SWARMDEV_BOARD=${p}/docs" "SWARMDEV_CAP_ROUND=2"

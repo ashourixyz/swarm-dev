@@ -16,14 +16,16 @@ import (
 )
 
 // The ladder's numbers, as bin/lib/lifecycle.sh sets them: the distinct red heads of one build that
-// step it up (STEP_UP_RED_HEADS, which the conductor's brief, internal/brief's ConductBrief, names too),
-// and ladder_step's exits when it failed after closing the builder (STEP_UP_PARTWAY) and when another
-// step-up or a restart holds the story's lock (STEP_UP_BUSY).
+// step it up (STEP_UP_RED_HEADS), and ladder_step's exits when it failed after closing the builder
+// (STEP_UP_PARTWAY) and when another step-up or a restart holds the story's lock (STEP_UP_BUSY).
 const (
-	StepUpRedHeads = 2
-	redscanPartway = 4
-	redscanBusy    = 5
+	redscanRedHeads = 2
+	redscanPartway  = 4
+	redscanBusy     = 5
 )
+
+// RedHeads is STEP_UP_RED_HEADS, which a ci-red-<n> trigger names: the handover brief's (internal/rung) reason reads it.
+const RedHeads = redscanRedHeads
 
 // redscanTimeForm is bash's `date -u +%Y-%m-%dT%H:%M:%SZ`.
 const redscanTimeForm = "2006-01-02T15:04:05Z"
@@ -107,7 +109,7 @@ func redscanHas(lines []redscanLine, slug, sha, since, note string) bool {
 // first time any scan sees it, at its commit time (the scan's time on a failed read or a malformed
 // date), so a head committed before the build is never this build's. It then judges, through
 // CIGate, each head seen this build and not judged: green, red (a check failed or timed out) or
-// cancelled is final, and pending or a failed read is judged next scan. With StepUpRedHeads distinct
+// cancelled is final, and pending or a failed read is judged next scan. With redscanRedHeads distinct
 // red heads or more, head not green, the builder open and idle, and no step-up refused on head, it
 // steps the story up and is true unless that closed nothing, which is noted refused.
 func Scan(ctx context.Context, d Deps, repo, head, slug string) bool {
@@ -137,7 +139,7 @@ func Scan(ctx context.Context, d Deps, repo, head, slug string) bool {
 		redscanNote(d, slug, h, now, v)
 	}
 	lines := redscanRead(d)
-	if redscanReds(lines, slug, since) < StepUpRedHeads || d.BuilderPane(slug) == "" {
+	if redscanReds(lines, slug, since) < redscanRedHeads || d.BuilderPane(slug) == "" {
 		return false
 	}
 	// Not while the PR's head is green, nor on a head a step-up was refused on.
@@ -150,7 +152,7 @@ func Scan(ctx context.Context, d Deps, repo, head, slug string) bool {
 	default:
 		return false
 	}
-	switch d.LadderStep(slug, fmt.Sprintf("ci-red-%d", StepUpRedHeads)) {
+	switch d.LadderStep(slug, fmt.Sprintf("ci-red-%d", redscanRedHeads)) {
 	case 0, redscanPartway:
 		return true
 	case redscanBusy:
