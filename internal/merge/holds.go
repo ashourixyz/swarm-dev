@@ -1,0 +1,242 @@
+package merge
+
+// merge's money holds and its minor-release note, rule for rule from bin/lib/merge.sh: merge_hold,
+// costs_note, merge_pr's costs check on a --board or --lead PR, minor_note and port_unlisted. Every
+// read comes in as a func, called in bash's order and only where bash calls it, so this starts no
+// process. A refusal goes back as text with its hold kind, for merge's one refusal path, and each
+// events.tsv line goes to a recorder func. Nothing runs it yet: merge-wire-holds gives the reads, and
+// merge-switch makes it live.
+
+import "strings"
+
+// HoldMoneyKind is the hold kind of every hold here, record_event's hold=money: a story that cannot be
+// read holds on money too, as it fails closed.
+const HoldMoneyKind = "money"
+
+// holdEvent is the kind of every events.tsv line these write.
+const holdEvent = "merge"
+
+// holdFields is what bash's read splits a line on (IFS's default, less the newline a line never holds).
+const holdFields = " \t"
+
+// holdTests starts every path the patch gate ships as a patch on its own.
+const holdTests = "tests/"
+
+// holdPortStops are port_unlisted's exits for a read a HUP, an INT or a TERM stopped (128 plus its
+// number), which stop merge.
+var holdPortStops = map[int]bool{129: true, 130: true, 143: true}
+
+// HoldVerdict is what a hold makes of a PR. The zero HoldVerdict lets merge go on.
+type HoldVerdict struct {
+	Refusal string // merge's refusal, which it records and dies with; "" lets merge go on
+	Hold    string // the refusal's hold kind, its hold=<kind> field; "" for none
+	Target  string // the item the refusal is recorded under; "" for the one merge already has
+}
+
+// HoldOut is where the holds write: Say prints a line on stdout, Warn one on stderr, and Record logs
+// one events.tsv line, given record_event's fields in order.
+type HoldOut struct {
+	Say    func(line string)
+	Warn   func(line string)
+	Record func(fields ...string)
+}
+
+// HoldMoney is merge_hold's PR and its reads.
+type HoldMoney struct {
+	Board string // the board's folder, BOARD
+	URL   string // the PR's URL
+	// Held is pr_held <url> raw: why the PR waits for the user's merge, from money_why's raw walk, which
+	// costs_lifted does not empty, or "" for none. A why for a story that cannot be read, or a walk
+	// that failed, starts with the URL; any other starts with a story's slug.
+	Held func(url string) string
+	// Lifted is costs_lifted: merge = agent and merge_costs = on.
+	Lifted func() bool
+	// Value is costs_value <story file>: the story's costs: value.
+	Value func(story string) string
+}
+
+// HoldLifted is merge_hold's COSTS_LIFTED over one merge run: the lifted line Money set, which Note
+// says once. Its zero value holds no line.
+type HoldLifted struct {
+	line string
+}
+
+// Money is merge_hold: when Held holds the PR, a refusal with hold=money, recorded under the first word
+// of the why (the story's slug, or the URL). Under costs_lifted a why that names a story is no hold: it
+// sets the line Note says, naming the story and its costs: value, and merge goes on. A why that starts
+// with the URL holds under costs_lifted too, so a story that cannot be read is never lifted.
+func (l *HoldLifted) Money(m HoldMoney) HoldVerdict {
+	why := holdLine(m.Held(m.URL))
+	if why == "" {
+		return HoldVerdict{}
+	}
+	slug, _, _ := strings.Cut(why, " ")
+	if slug != m.URL && m.Lifted() {
+		l.line = "costs: " + slug + " has costs: " + holdLine(m.Value(m.Board+"/stories/"+slug+".md")) + ", merged under merge_costs = on"
+		return HoldVerdict{}
+	}
+	return HoldVerdict{Refusal: "held: " + why + "; the user merges it", Hold: HoldMoneyKind, Target: slug}
+}
+
+// Note is costs_note: the line Money set, printed and recorded under target, the item merge merges,
+// with no hold field, then cleared, so a second Note says nothing. Never under the story the line
+// names, which may be a stacked parent whose last merge line would then hide its own hold.
+func (l *HoldLifted) Note(target string, out HoldOut) {
+	if l.line == "" {
+		return
+	}
+	out.Say(l.line)
+	out.Record(holdEvent, target, l.line)
+	l.line = ""
+}
+
+// HoldDiff is the --board and --lead costs check's PR and its reads.
+type HoldDiff struct {
+	Route string // the route's flag, --board or --lead, which starts the unreadable diff's refusal
+	URL   string // the PR's URL
+	// Diff is gh pr diff <n> --repo <repo> --color never under its deadline: the diff, or an error for
+	// a read that failed or timed out.
+	Diff func() (string, error)
+	// Path is costsdiff.Path: the first file whose added or removed lines change a costs: line, or "".
+	Path func(diff string) string
+	// Lifted is costs_lifted, as HoldMoney's.
+	Lifted func() bool
+}
+
+// HoldCostsDiff is merge_pr's costs check on a --board or --lead PR, which could lift a hold before
+// it merges (costs: money to none, or a story deleted). A diff it cannot read refuses, so it never
+// reads as one with no costs: line. The diff goes to Path as bash's here-string hands it on: its
+// trailing newlines cut, then one put back. A costs: line changed is held with hold=money, unless
+// costs_lifted, when it is printed and recorded under target with no hold field, as Note's line is.
+func HoldCostsDiff(d HoldDiff, target string, out HoldOut) HoldVerdict {
+	diff, err := d.Diff()
+	if err != nil {
+		return HoldVerdict{Refusal: d.Route + ": gh cannot read the diff of " + d.URL + ", so whether it changes a costs: line is unknown"}
+	}
+	p := d.Path(holdLine(diff) + "\n")
+	if p == "" {
+		return HoldVerdict{}
+	}
+	if d.Lifted() {
+		why := "costs: " + d.URL + " changes a costs: line in " + p + ", merged under merge_costs = on"
+		out.Say(why)
+		out.Record(holdEvent, target, why)
+		return HoldVerdict{}
+	}
+	return HoldVerdict{Refusal: "held: " + d.URL + " changes a costs: line in " + p + "; the user merges it", Hold: HoldMoneyKind}
+}
+
+// HoldMinor is minor_note's story PR and its reads.
+type HoldMinor struct {
+	Story  string // the item in review's file, merge_pr's f
+	Board  string // the board's folder, BOARD
+	Repo   string // the PR's owner/repo
+	Target string // the story's slug, MERGE_TARGET
+	// Rel is board_rel: the board's folder from the project root, ending in /, or "" for a board at the
+	// root, whose own paths (BoardPaths, board_paths) stand in for a folder.
+	Rel        string
+	BoardPaths []string
+	// Text is the story file's text, or an error for a file it cannot read.
+	Text func(path string) (string, error)
+	// IsTrue is the patch gate's judge rule (internal/release): whether key's value in the story's front
+	// matter, cut at its first # and then its trailing blanks, is exactly true.
+	IsTrue func(text, key string) bool
+	// Own is plugin_own <repo>: whether repo is this plugin's own.
+	Own func(repo string) bool
+	// Files is pinned_files: the PR's files at the pinned head, a "<status> <path>" line each, or an
+	// error for a read that failed.
+	Files func() (string, error)
+}
+
+// HoldMinorNote is minor_note: before merge merges a story PR in this plugin's own repo, the note that
+// the story has neither fix: true nor port: true, so the retro gate refuses a patch after it and the
+// next release is a minor. It says nothing for an item that is not a story, a story file it cannot
+// read, a story with either key true, a PR in another repo, and a PR whose files are all under tests/
+// or on the board, one under tests/ at least, which the gate ships as a patch too. A failed read of
+// the files still says the note. It never refuses.
+func HoldMinorNote(m HoldMinor, out HoldOut) {
+	if !strings.HasPrefix(m.Story, m.Board+"/stories/") {
+		return
+	}
+	txt, err := m.Text(m.Story)
+	if err != nil {
+		return
+	}
+	for _, k := range []string{"fix", "port"} {
+		if m.IsTrue(txt, k) {
+			return
+		}
+	}
+	if !m.Own(m.Repo) {
+		return
+	}
+	if fl, err := m.Files(); err == nil && holdPatchOnly(m, fl) {
+		return
+	}
+	out.Say("note: " + m.Target + " has no fix: true or port: true, so the next release after it is a minor")
+}
+
+// holdPatchOnly reports whether every path of fl, pinned_files' lines, is under tests/ or on the board
+// (under Rel, or on BoardPaths for a board at the root), one under tests/ at least. A path anywhere
+// else ends the walk with false.
+func holdPatchOnly(m HoldMinor, fl string) bool {
+	tests := false
+	for line := range strings.SplitSeq(holdLine(fl), "\n") {
+		p := holdPath(line)
+		switch {
+		case strings.HasPrefix(p, holdTests):
+			tests = true
+		case m.Rel != "" && strings.HasPrefix(p, m.Rel):
+		case m.Rel == "" && OnBoard(p, m.BoardPaths):
+		default:
+			return false
+		}
+	}
+	return tests
+}
+
+// holdPath is the path of one "<status> <path>" line as `read -r _ p` takes it: the first field
+// dropped, and the blanks around the rest.
+func holdPath(line string) string {
+	f := strings.TrimLeft(line, holdFields)
+	i := strings.IndexAny(f, holdFields)
+	if i < 0 {
+		return ""
+	}
+	return strings.Trim(f[i:], holdFields)
+}
+
+// HoldPort is port_unlisted's story PR and its read.
+type HoldPort struct {
+	URL, Repo, N, Head, Base, HeadRef string
+	// Read is _reader port-unlisted through release_reader --failed-line, given the repo, number, head,
+	// base and head branch: its stdout and its exit.
+	Read func(repo, n, head, base, headRef string) (string, int)
+}
+
+// HoldPortUnlisted is port_unlisted: before merge merges a story PR in this plugin's own repo, the
+// refusal of a port: true story's PR that changes a tests/ file its touches on the base do not list,
+// as merge --release would refuse the next patch over it. Only an answer that starts as that refusal
+// refuses, with no hold field. A read a HUP, INT or TERM stopped refuses too. Anything else, a failed
+// read included, warns on one line, naming the answer's last line less its failed: , and lets merge
+// go on: a wrong refusal would hold a good PR, and merge --release checks it again.
+func HoldPortUnlisted(p HoldPort, out HoldOut) HoldVerdict {
+	got, rc := p.Read(p.Repo, p.N, p.Head, p.Base, p.HeadRef)
+	got = holdLine(got)
+	switch {
+	case rc == 0 && got == "":
+		return HoldVerdict{}
+	case rc == 0 && strings.HasPrefix(got, "#"+p.N+" changes "):
+		return HoldVerdict{Refusal: got}
+	case holdPortStops[rc]:
+		return HoldVerdict{Refusal: "stopped while it read whether the story's touches list each tests/ file " + p.URL + " changes"}
+	}
+	last := got[strings.LastIndexByte(got, '\n')+1:]
+	out.Warn("warning: merge: cannot tell whether the story's touches list each tests/ file " + p.URL + " changes (" + strings.TrimPrefix(last, "failed: ") + "); merge --release checks it again")
+	return HoldVerdict{}
+}
+
+// holdLine is s as a bash $( ) keeps it: its trailing newlines cut.
+func holdLine(s string) string {
+	return strings.TrimRight(s, "\n")
+}
