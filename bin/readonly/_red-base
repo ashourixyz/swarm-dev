@@ -1,1 +1,0 @@
-writes nothing: it reads events.tsv, the board and gh, and prints the refusal of a story PR merge over a red base
