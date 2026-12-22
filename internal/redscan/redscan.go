@@ -24,6 +24,9 @@ const (
 	redscanBusy     = 5
 )
 
+// RedHeads is STEP_UP_RED_HEADS, which a ci-red-<n> trigger names: the handover brief's (internal/rung) reason reads it.
+const RedHeads = redscanRedHeads
+
 // redscanTimeForm is bash's `date -u +%Y-%m-%dT%H:%M:%SZ`.
 const redscanTimeForm = "2006-01-02T15:04:05Z"
 
