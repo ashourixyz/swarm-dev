@@ -256,7 +256,7 @@ GATED = {
     "diff-run.yml": ("diff-run-shard", "diff-run-repeat"),
     "go.yml": ("go-checks",),
     "macos.yml": ("macos-tests",),
-    "speed.yml": ("speed",),
+    "speed.yml": ("speed-shard",),
 }
 GATE_RUN = 'git show "${BASE_SHA}:scripts/board-only.sh"'
 

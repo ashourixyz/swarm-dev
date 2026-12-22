@@ -1678,6 +1678,14 @@ It builds when it cannot tell: when the event has no base SHA, or the diff again
 It does not run on a push to `main`, where `go.yml`'s build-contract step already builds the four and checks their sums.
 Its only permission is `contents: read`.
 
+### The speed check
+
+The `speed` workflow (`.github/workflows/speed.yml`) times each command in `tests/speed_list.txt` against a base: a PR's base, or the `base` ref a run by hand names, such as the release check's tag.
+The timing runs in four `speed-shard` jobs, each with a 45-minute limit, and each times every fourth command through `tests/speed_run.sh`'s `SHARD=i/N`.
+So the release check, which times every command, finishes well inside the limit.
+A final job named `speed` fails when any shard did, so `swarm.sh merge` reads one result as before.
+The self-check, one extra exec counted as one more process start, runs in the first shard alone.
+
 ### The retro gate
 
 `merge --release` checks the bump against the same retro rule as `next`, under `merge = agent` and `merge = human` alike.

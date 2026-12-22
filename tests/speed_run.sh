@@ -7,6 +7,8 @@
 #   --runs <n>        timed runs per tree and command (default 5)
 #   --list <file>     the commands to time (default tests/speed_list.txt beside this script)
 #   --require-count   fail when process starts cannot be counted, instead of reporting `not measured`
+#   SHARD=i/N         (an environment variable, as tests/diff_run.sh has it) time only the commands at
+#                     positions i, i+N, i+2N, ... of the list, so N runs of i = 1..N time each once
 #
 # The list holds one fixture name a line; a # starts a comment, and blank lines are skipped. Each name
 # is a fixture fx_<name> of tests/diff_run.sh's, from a tests/diff_fixtures_<area>.sh file in this
@@ -54,7 +56,8 @@
 #
 # Exit 0 when no command is red, 1 when one is (SLOWER, MORE-STARTS, UNKNOWN, NOT-COUNTED, TIMEOUT, RUNAWAY,
 # STUCK, RUNNER-FAIL when the runner itself fails), and 2 on a bad argument, an empty list, a list that
-# names a command twice or a fixture that fails to build (BUILD-FAIL).
+# names a command twice, a bad SHARD or a shard with no command, or a fixture that fails to build
+# (BUILD-FAIL). Every name on the list is checked, whatever the shard, before the shard keeps its own.
 set -euo pipefail
 
 MARGIN_PERCENT=20
@@ -72,7 +75,7 @@ PASS_ENV="HOME LANG LC_ALL TERM USER LOGNAME SWARM_FORBID_PROJECT"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LIST="${HERE}/speed_list.txt"
 
-usage() { sed -n '5,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 bad() { echo "speed_run: $*" >&2; usage >&2; exit 2; }
 
 while [[ $# -gt 0 ]]; do
@@ -109,6 +112,16 @@ while IFS= read -r line || [[ -n "${line}" ]]; do
 done < "${LIST}"
 [[ ${unknown} -eq 0 ]] || exit 1
 [[ ${#entries[@]} -gt 0 ]] || bad "${LIST} names no command"
+if [[ -n "${SHARD:-}" ]]; then
+  if ! [[ "${SHARD}" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || ((BASH_REMATCH[1] > BASH_REMATCH[2])); then
+    bad "SHARD=${SHARD} is not i/N with 1 <= i <= N"
+  fi
+  shard_i="${BASH_REMATCH[1]}" shard_n="${BASH_REMATCH[2]}" kept=()
+  for ((k = 0; k < ${#entries[@]}; k++)); do ((k % shard_n == shard_i - 1)) && kept+=("${entries[k]}"); done
+  entries=(${kept[@]+"${kept[@]}"})
+  echo "shard ${SHARD}: ${#entries[@]} commands"
+  [[ ${#entries[@]} -gt 0 ]] || bad "shard ${SHARD} keeps no command"
+fi
 
 WORK="$(mktemp -d)"; WORK="$(cd "${WORK}" && pwd -P)"
 # While they run, the build worker's pid is in ${WORK}/builder.pid and its build's in build.pid, the
@@ -280,7 +293,7 @@ build_one() {
 run_one() {
   local fx="$1" side="$2" dir meta ms state envs FX_CMD FX_STDIN FX_CWD trace=()
   dir="${WORK}/${fx}.${side}"; meta="${dir}/meta"
-  rm -rf "${dir}/root"; cp -Rp "${dir}/pristine" "${dir}/root"
+  rm -rf "${dir:?}/root"; cp -Rp "${dir}/pristine" "${dir}/root"
   # shellcheck source=/dev/null # build_one's declare -p
   source "${meta}/run"
   [[ "${3:-}" != count ]] || trace=("${COUNTER}" -f -qq -e trace=execve -e signal=none -o "${meta}/trace" --)
