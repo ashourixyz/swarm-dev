@@ -473,8 +473,9 @@ check "commands/swarm.md's release arm runs merge --release under merge = human 
 check "commands/swarm.md's release arm no longer runs merge --release only under merge = agent" \
   bash -c '! grep -qF "If \`swarm.sh config merge\` is \`agent\`, run" <<< "$1"' _ "${arm}"
 check "commands/swarm.md's release arm names merge.sh's release-grant refusal" grep -qF "\"waits on the user's merge\"" <<< "${arm}"
-check "merge --release refuses a release the grant does not cover with 'waits on the user's merge'" \
-  grep -qF "waits on the user's merge (merge = human" "${REPO}/internal/release/check.go"
+# The refusal the arm names: merge --release under merge = human, with no HLD granting release.
+release_origin; release_pr; echo "merge = human" >> "${P}/.claude/swarm/config"; merge --release "${URL}"
+refused "merge --release under merge = human, no HLD granting release" "${URL} waits on the user's merge (merge = human"
 check "commands/swarm.md's release arm keys the outcome on merged:, and leaves a refused PR waiting on the user" \
   grep -qE 'by whether merge printed .merged:.,.* Any other refusal: under .merge = human. the release-grant refusal .* Tell the user what the refusal printed and that the PR waits on their merge' <<< "${arm}"
 check "commands/swarm.md's release arm says a stage release is a minor" \
