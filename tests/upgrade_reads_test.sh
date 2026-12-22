@@ -6,6 +6,7 @@
 # processes with more agents. Each agent is logged on a moved: line as it moves. An agent whose state
 # read never answers is left after 5 rounds on a `not moved:` line, and holds no other agent after.
 # Looking up each agent's story starts no more processes with more stories on the board.
+# The herdr stub logs each call in one write, so the closed check's window always finds its end.
 # claude and herdr are stubs on PATH (upgrade_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # upgrade_fixture.sh runs SWARM, and sets rc, P and the rest
 set -euo pipefail
@@ -151,6 +152,19 @@ echo "     the closed check started ${few} processes with 1 more agent, ${lots} 
 check "both runs end with nothing to move" "0|0|upgrade done: 0 moved, 0 left (exit 0)" "${few_rc}|${lots_rc}|$(tail -1 "${H}/out")"
 check "the closed check's processes do not grow with the agents" "yes" \
   "$(if ((few > 0 && lots - few < 8)); then echo yes; else echo "no: ${few} with 1 more agent, ${lots} with 9 more"; fi)"
+
+# --- The window above ends at herdr's next "agent list" line, so that line must reach the log whole. The
+# herdr stub once wrote it in three writes (each word, then the newline), and a shim's "proc" line that
+# landed between them split it: no line began "agent list", the window ran to the end of the log and
+# counted the per-agent work after it, 34 processes with 9 more agents where 8 is the norm. upgrade
+# itself writes beside the stub (own_panes, in upgrade_list's pipeline with a herdr read), and a slow
+# runner spreads the three writes out. Here a writer appends "proc" lines while the stub logs 300 calls.
+: > "${LOG}"; : > "${H}/writing"
+bash -c 'while [ -e "$1" ]; do echo "proc x" >> "$2"; done' upgrade-reads-flake-load "${H}/writing" "${LOG}" & writer=$!
+for ((i = 0; i < 300; i++)); do "${H}/bin/herdr" agent list > /dev/null; done
+rm -f "${H}/writing"; wait "${writer}" || true
+check "the herdr stub logs each call whole, whatever else writes to the log beside it" "0|300" \
+  "$(grep -cvE '^(agent list |proc x)$' "${LOG}" || true)|$(grep -cx 'agent list ' "${LOG}" || true)"
 
 # --- Looking up each closed agent's story reads the board once a round: with 30 more stories, the run
 # starts no more processes than with none. bash ran agent_name on every story's slug for each closed
