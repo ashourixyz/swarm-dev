@@ -31,12 +31,13 @@ func init() {
 		}})
 }
 
-// WithFrame is r with capRound and findingsLog set as CapRound and FindingsLog on the Input its Text
-// gets: _rule (cmd/swarm/rule.go) runs it for a Frame rule with the frame's CAP_ROUND and findings log.
-func (r Rule) WithFrame(capRound int, findingsLog string) Rule {
+// WithFrame is r with frame's CapRound, FindingsLog, Projects and ProjectBrief set on the Input its Text
+// gets: _rule (cmd/swarm/rule.go) runs it for a Frame rule with the frame's CAP_ROUND, findings log,
+// CLAUDE_PROJECTS and PROJECT_BRIEF.
+func (r Rule) WithFrame(frame Input) Rule {
 	text := r.Text
 	r.Text = func(in Input, args []string) (string, string) {
-		in.CapRound, in.FindingsLog = capRound, findingsLog
+		in.CapRound, in.FindingsLog, in.Projects, in.ProjectBrief = frame.CapRound, frame.FindingsLog, frame.Projects, frame.ProjectBrief
 		return text(in, args)
 	}
 	return r

@@ -532,8 +532,8 @@ rm -f "${b}/stories/e4-a.md" "${b}/stories/e4-f.md"
 
 # --- swarm-dev's rules.md (project_rules): on a project with no brief, AGENTS.md or CLAUDE.md, the
 # builder's and the conductor's briefs carry every line of it; with a brief and a lesson: marker, it
-# comes before both. If project_rules stops printing it, or story_brief or conduct_brief stops calling
-# project_rules, this goes red.
+# comes before both. If project_rules stops printing it, or story_brief stops calling project_rules or
+# the conductor's brief (internal/brief's ConductBrief) ProjectRules, this goes red.
 RULES="$(dirname "${SWARM}")/../rules.md"
 rm -f "${p}/.claude/swarm/brief.md" "${p}/AGENTS.md" "${p}/CLAUDE.md" "${p}/.claude/CLAUDE.md"
 : > "${p}/.claude/swarm/config"

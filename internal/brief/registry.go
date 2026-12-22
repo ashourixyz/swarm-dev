@@ -14,6 +14,8 @@ import (
 type Input struct {
 	CapRound      int    // the review round from which the round cap holds findings back (bash's CAP_ROUND)
 	FindingsLog   string // the findings log's path
+	Projects      string // Claude Code's projects folder, where the session transcripts are (bash's CLAUDE_PROJECTS)
+	ProjectBrief  string // the project brief's path (bash's PROJECT_BRIEF); the file may not exist
 	Store         iface.Store
 	Home, Project string
 	Board         string
@@ -22,8 +24,8 @@ type Input struct {
 
 // Rule is one name in _rule's table. Args names its arguments for a usage line, and Arity is how many
 // it takes. Text gives what it prints on stdout and what it says on stderr, empty for nothing.
-// Frame is true for a rule that reads Input's CapRound and FindingsLog, which _rule sets from the frame
-// for it alone, so a run of any other rule never needs them.
+// Frame is true for a rule that reads Input's CapRound, FindingsLog, Projects and ProjectBrief, which
+// _rule sets from the frame for it alone, so a run of any other rule never needs them.
 type Rule struct {
 	Args  string
 	Arity int

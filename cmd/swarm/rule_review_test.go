@@ -12,7 +12,7 @@ import (
 func TestRuleReviewFrame(t *testing.T) {
 	root := t.TempDir()
 	env := []string{"SWARMDEV_HOME=" + root + "/plugin", "SWARMDEV_PROJECT=" + root, "SWARMDEV_BOARD=" + root + "/docs",
-		"SWARMDEV_FINDINGS_LOG=" + root + "/.swarm/f.tsv"}
+		"SWARMDEV_FINDINGS_LOG=" + root + "/.swarm/f.tsv", "SWARMDEV_PROJECT_BRIEF=" + root + "/brief.md"}
 	got := runFixture(t, append(env, "SWARMDEV_CAP_ROUND=5"), "", "_rule", "finding-rule")
 	for _, want := range []string{"(from review round 5)", root + "/.swarm/f.tsv 2>/dev/null"} {
 		if got.code != 0 || got.stderr != "" || len(got.writes) != 0 || !strings.Contains(got.stdout, want) {

@@ -36,10 +36,11 @@ codex_form() {
 }
 # para <pattern> <text> — the paragraph of <text> that starts on the line matching <pattern>.
 para() { awk -v pat="$1" 'index($0, pat) { on = 1 } on && /^$/ { exit } on' <<< "$2"; }
-# gives_up <brief> — give_up_rule's parts, as has prints them: the give-up close of a code, docs or
-# chore story, a retry on the model swarm.sh picks (Fable after escalate_after, 2 here), Fable's consent
-# accepted through send-keys only on an escalate build and logged, a dialog never closed or counted,
-# no other dialog or prompt answered, and an escalated story the lead's.
+# gives_up <brief> — the give-up rule's parts (internal/brief's conductRulesGiveUp), as has prints them:
+# the give-up close of a code, docs or chore story, a retry on the model swarm.sh picks (Fable after
+# escalate_after, 2 here), Fable's consent accepted through send-keys only on an escalate build and
+# logged, a dialog never closed or counted, no other dialog or prompt answered, and an escalated story
+# the lead's.
 gives_up() {
   # shellcheck disable=SC2016 # the backticks are the brief's
   printf '%s|' "$(has 'Run `swarm.sh close <slug> --drop`: on a code, docs or chore story still `ready` it' "$1")" \
@@ -54,11 +55,12 @@ gives_up() {
 GIVES_UP="yes|yes|yes|yes|yes|yes|yes|yes|yes|yes"
 # shellcheck disable=SC2016 # the backticks are the brief's
 STRICT_RULE='Start every story, a retry too, with `swarm.sh story --strict <slug>`.'
-# goal_on <brief> — goal_rule's parts, as has prints them: the six causes, the impossible close, one
-# resume tell for a pause and then the paused close, cleared-on-error stopping the wave and its story
-# held for the lead, the transcript under CLAUDE_PROJECTS from the current build's agents.tsv line
-# (agent_name described in full), and the goal-on give-up: only a stall or an unconverged review,
-# an idle builder left to the goal rule, no 'after wait's nudges', a stalled close. No `failed` entry.
+# goal_on <brief> — the goal rule's parts (internal/brief's conductRulesGoal), as has prints them: the
+# six causes, the impossible close, one resume tell for a pause and then the paused close,
+# cleared-on-error stopping the wave and its story held for the lead, the transcript under
+# CLAUDE_PROJECTS from the current build's agents.tsv line (agent_name described in full), and the
+# goal-on give-up: only a stall or an unconverged review, an idle builder left to the goal rule, no
+# 'after wait's nudges', a stalled close. No `failed` entry.
 goal_on() {
   local c
   # shellcheck disable=SC2016 # the backticks are the brief's
@@ -93,7 +95,7 @@ inbox_rule() {
     "$(has "${i}.reading.md (atomic, so a note the lead adds meanwhile starts a new file), read the moved copy, act on it, and delete it." "${b}")" \
     "$(has "Do all this once more just before you write your report, so a note left after your last wait is not lost." "${b}")"
 }
-# goal_off <brief> — with goal off, give_up_rule as conductor-give-up-rule left it, and no goal rule.
+# goal_off <brief> — with goal off, the give-up rule as conductor-give-up-rule left it, and no goal rule.
 goal_off() {
   printf '%s|' "$(has "after wait's nudges" "$1")" "$(grep -qF cleared-on-error <<< "$1" && echo yes || echo no)"
   # shellcheck disable=SC2016 # the backticks are the brief's

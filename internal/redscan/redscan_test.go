@@ -238,7 +238,7 @@ func TestScanMatchesBash(t *testing.T) {
 
 // The ladder's numbers are bin/lib/lifecycle.sh's.
 func TestScanLadderNumbers(t *testing.T) {
-	if redscanRedHeads != 2 || redscanPartway != 4 || redscanBusy != 5 {
-		t.Errorf("red heads %d, partway %d, busy %d; want 2, 4, 5", redscanRedHeads, redscanPartway, redscanBusy)
+	if StepUpRedHeads != 2 || redscanPartway != 4 || redscanBusy != 5 {
+		t.Errorf("red heads %d, partway %d, busy %d; want 2, 4, 5", StepUpRedHeads, redscanPartway, redscanBusy)
 	}
 }

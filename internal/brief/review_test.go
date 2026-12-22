@@ -148,12 +148,12 @@ func TestReviewRoundLineRule(t *testing.T) {
 	}
 	set := map[string]string{"builder_codex": "off", "review_verify": "full"}
 	in := Input{Setting: func(k string) string { return set[k] }}
-	out, warn := r.WithFrame(3, "").Text(in, []string{"2"})
+	out, warn := r.WithFrame(Input{CapRound: 3}).Text(in, []string{"2"})
 	want := ReviewGates{BuilderCodex: "off", ReviewVerify: "full", CapRound: 3}.RoundLine(2)
 	if out != want || warn != "" || strings.Contains(out, "Round cap") || !strings.Contains(out, "codex is off for builders") {
 		t.Errorf("round-line 2 at cap 3: got %q, warn %q; want %q", out, warn, want)
 	}
-	if out, warn = r.WithFrame(3, "").Text(in, []string{"x"}); out != "" || !strings.Contains(warn, `the round is "x"`) {
+	if out, warn = r.WithFrame(Input{CapRound: 3}).Text(in, []string{"x"}); out != "" || !strings.Contains(warn, `the round is "x"`) {
 		t.Errorf("round-line x: got %q, warn %q; want nothing and a warning", out, warn)
 	}
 }
