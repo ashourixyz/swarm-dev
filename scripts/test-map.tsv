@@ -946,6 +946,10 @@ cmd/swarm/ready_tell*.go internal/conductornote/ready*.go tests/diff_fixtures_re
 # internal/conductornote and the _conductor-note entry, whose Note the merges' entries run in process: CI's go-checks job runs the
 # Go tests, the merge and handover note tests drive it, and nopy_test.sh runs fx_conductor_note_body.
 internal/conductornote/** cmd/swarm/conductor_note*.go	tests/merge_note_test.sh tests/merge_board_note_test.sh tests/handover_note_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# internal/conduct's env rule and the _epic-env entry, which bash's epic_env runs for start_conductor and upgrade_env:
+# CI's go-checks job runs the Go tests, the env allowlist, upgrade and escalate tests drive it through conduct and
+# upgrade, and nopy_test.sh runs fx_epic_env_body. Only env*.go: internal/conduct's other rules map their own tests.
+internal/conduct/env*.go cmd/swarm/epic_env*.go tests/diff_fixtures_epic_env.sh	tests/env_allowlist_test.sh tests/upgrade_backlog_test.sh tests/upgrade_test.sh tests/escalate_triggers_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # internal/conductor and the _conductor and _conduct-epic entries, which bash's conductor_name and conduct_epic run:
 # CI's go-checks job runs the Go tests, binary_dispatch_test.sh counts the backlog name's runs, the close, tell, stall,
 # watch and drive tests reach both, events_test.sh checks the read-only list, and nopy_test.sh runs fx_conductor_body.

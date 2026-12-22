@@ -359,6 +359,16 @@ check "and so is one whose env: line has a comment" "${REFUSED}" \
 check "and one with its items at column 0" "${REFUSED}" "$(refused "env:" "- FAKE_SECRET" "env: is not a one-line list; write it as env: [NAME, ...]")"
 check "and a list over several lines" "${REFUSED}" "$(refused "env: [" "  FAKE_SECRET," "]" "env: is not a one-line list; write it as env: [NAME, ...]")"
 check "and a bare name" "${REFUSED}" "$(refused "env: FAKE_SECRET" "env: is not a one-line list; write it as env: [NAME, ...]")"
+# A conductor of an epic is refused too: e-unset, the first of e's open stories to name a variable swarm.sh's
+# environment lacks, stops `conduct e` before any pane opens. The refusal is the die's own line, the last
+# before rc=, so one printed on stderr ahead of an empty die is not taken for it.
+item stories/e-unset.md "status: ready" "kind: code" "epic: e" "env: [NOT_SET_HERE]"
+n="$(started)"
+o="$(set +e; run conduct e; echo "rc=$?")"
+check "conduct e with an open story that names an unset variable is refused, its die naming the story, and starts nothing" \
+  "yes|yes|0" "$(has "rc=1" "${o}")|$(has "swarm: ${b}/stories/e-unset.md: env: NOT_SET_HERE is not set here" \
+    "$(tail -2 <<< "${o}" | head -1)")|$(( $(started) - n ))"
+rm -f "${b}/stories/e-unset.md"
 
 # --- agent_env: names every agent of every role gets, set once in the config. Last, since it changes the config.
 # Why agent_env exists: agents on Azure Foundry (or another provider) need its endpoint, key and
