@@ -32,6 +32,7 @@ internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with:
 internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/initproject/repo_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
+internal/merge/lock_bash_test.go	lib	rewrite-from-outside		port-merge
 internal/merge/protected_bash_test.go	text	rewrite-from-outside	retired-with: port-board-readers	port-board-readers
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/policy/policy_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
