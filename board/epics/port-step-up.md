@@ -28,6 +28,30 @@ Stage 3 of the [v0.32 Go rewrite HLD](../hld/2026-11-18-swarm-dev-v0-32-go-rewri
 
 **Planned ahead (2026-12-06):** the user asked to plan this epic before the epics it waits on land. Every story is blocked on them as well as its own dependencies.
 
+**Re-read (2026-12-22):** the stories were re-read against main at 8c4f22409 (reread-port-step-up). 4 kept, 0 dropped, 35 re-scoped. The plan was written at df1ce7f40. The step-up block's bash still runs on main, about 730 lines up (bin/lib/lifecycle.sh:93-993), its bodies mostly as the plan read them, so no story is dropped. Kept as written: handover-brief-switch, ladder-fixtures, lead-block-fixtures and rung-late-switch. What changed since the plan, each now in its story:
+- the lead's hold (hold --lead, #1776): step_up_story and restart_build refuse a held story: step-up-story-go, step-up-fixtures, restart-go, restart-fixtures.
+- restart_build's check mode and restart_fresh_ready (#1425), which upgrade_one runs: restart-go, restart-starts-go, and restart-switch, where restart_build stays a one-line check for upgrade until port-upgrade.
+- step_role fails on a policy read (#1803): step-up-go.
+- start_rung takes agents.tsv.lock as state_lock's holder lock: rung-start-go.
+- restart_resume's starts and report are Go (`_resume-start restart`): restart-starts-go.
+- policy-port put a Go copy of the ladder's models in internal/policy: ladder-go reads it and adds no frame field.
+- impossible_block is Go and clear_build has no bash caller: lead-block-go leaves escalated_file in lifecycle.sh, and step-up-retire deletes both.
+- herdr_idle and no_agent_exit have left bash, and three Go sites bridge `_restart-session`: restart-session-go, builder-model-go, restart-switch, step-up-retire.
+- the .step-up marker's readers are Go (internal/noagent): step-up-failed-go, step-up-wire, ladder-step-switch.
+- a read-only command is a file under bin/readonly/: stall-reads-arm, which adds tests/readonly/_stall-reads and no longer edits tests/events_test.sh.
+- close-arms added no `_conductor-report` arm: step-up-note-wire reads the conductor's report in process.
+- reset_at and stacked_parents are Go: escalate-hold-switch, impossible-hold-switch and handover-brief-go call them.
+- fx_start_step_up and fx_start_restart_fresh (#2275) run step-up and restart: step-up-fixtures, step-up-switch, restart-switch.
+- the rest are line moves only.
+
+The epic's own Done when and Constraints keep the lines they were written with; on main step_trigger to clear_build are bin/lib/lifecycle.sh:94-1000, and step_lock is at :706.
+
+No depends_on line changed. Every story stays port: true, and none carries a fix. Each port story's touches name every tests/ file it changes or adds, by a grep of tests/ for each name it deletes or turns into a binary_run line; the one tests/ change the re-read brings is stall-reads-arm's tests/readonly/_stall-reads.
+
+Carve-out: none. No story touches internal/guard, internal/merge, internal/release, internal/agentenv or hooks/merge-guard.sh, or has an env: key. rung-start-go and step-up-go only read a story's env: names through story_env, as at plan.
+
+Re-checks in this gate's scope. The gate's own, ladder-go and restart-go on conduct-brief-go, was read now: conduct-brief-go is still open, and its touches name no frame.go or binary.sh line, so neither story builds on what it edits. Both keep it in depends_on. Once it merges, the lead reads them again only if it added a frame field after all. No other story here waits on an open story outside this epic.
+
 **Decided by the lead (2026-12-06), as the plan proposed; the user may overrule any of these:**
 - size. The epic says about 1,000 lines in four port stories after one tests-only story (board/epics/port-step-up.md:22). This plan is 39 stories, about 8,000 estimated lines with tests and fixtures. Wave 1 has 22: 3 tests-only, 4 fixture stories, 1 bash arm and 14 Go stories. Wave 2 has 14, wave 3 the 2 command switches, and wave 4 one clean-up. The first plan had 23. The reviewers' fixes added the rest: one new command per story (the ladder, holds, restart and ladder-read splits), a bounded git read under the brief, the interrupt path, and removing the helper entries. Each story is about 300 lines or less. Accept, or raise the cap?
 - dependency gaps. Stories here wait on stories of epics outside this epic's depends_on: port-tell, port-wait-pr, port-board-writers, port-review-agent and port-agent-starts, and now port-reconcile (reconcile-arms), port-conduct (conduct-brief-go) and port-merge-base (adapter-group-kill), whose stories edit the same lines. None of those epics depends on this one, so no story waits in a loop. Each story's depends_on names them. Add those epics to this epic's depends_on? port-close's plan asks the same.
