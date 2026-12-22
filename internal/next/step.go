@@ -21,6 +21,8 @@ const (
 	stepCollect   = "collect"
 	stepWait      = "wait"
 	stepConduct   = "conduct"
+	stepBacklog   = "--backlog" // conduct's argument for the backlog's conductor
+	stepNoEpic    = "-"         // ReviewStories' epic for a story with no epic
 	stepResume    = "resume"
 	stepStory     = "story"
 	stepPlanEpic  = "plan-epic"
@@ -129,6 +131,9 @@ type StepDeps struct {
 
 	Release       func() (lines []string, held string, err error)
 	WaitingOnUser func() (string, error)
+	// ReviewStories is HoldsDeps.ReviewStories: "<slug> <epic>" for each story in review its review
+	// agent has still to act on, - for no epic. nil reads none.
+	ReviewStories func() ([]string, error)
 }
 
 // StepResult is next's step and what next_seen and next_report read after it.
@@ -181,7 +186,7 @@ type stepRun struct {
 func (s *stepRun) stepArms() []func() (bool, error) {
 	return []func() (bool, error){
 		s.fixMain, s.noAgent, s.conductor, s.readBuildable, s.resume, s.conduct, s.story, s.stage,
-		s.built, s.planEpic, s.planHLD, s.escalated, s.release, s.unblocked, s.finish, s.gate,
+		s.built, s.planEpic, s.planHLD, s.escalated, s.release, s.unblocked, s.finish, s.gate, s.review,
 	}
 }
 
@@ -497,6 +502,33 @@ func (s *stepRun) gate() (bool, error) {
 	s.say(stepGate, "only you can move the board now:")
 	s.say(strings.Split(waiting, "\n")...)
 	return true, nil
+}
+
+// review: a story in review that its review agent merges, with nothing left for the user: the swarm's
+// work, not done. Its group's conductor starts the review agent, so the step names it, as conduct names
+// an epic with a ready story (the backlog's as --backlog). Before merge_rows left out the PRs the swarm
+// merges, the gate listed them as the user's merge. A read that fails names nothing.
+func (s *stepRun) review() (bool, error) {
+	if s.d.ReviewStories == nil {
+		return false, nil
+	}
+	lines, err := s.d.ReviewStories()
+	if err != nil {
+		s.errs = append(s.errs, err)
+	}
+	for _, l := range lines {
+		slug, epic := stepRead(l)
+		if slug == "" || epic == "" {
+			continue
+		}
+		if epic == stepNoEpic {
+			s.say(stepConduct+" "+stepBacklog, slug+" is in review in the backlog, and waits on its review agent, which a conductor starts")
+			return true, nil
+		}
+		s.say(stepConduct+" "+epic, slug+" is in review in the active epic "+epic+", and waits on its review agent, which a conductor starts")
+		return true, nil
+	}
+	return false, nil
 }
 
 // fm is FM, keeping its error for StepResult.Errs.

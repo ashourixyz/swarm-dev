@@ -526,6 +526,8 @@ cmd/swarm/start_retryable*.go	tests/review_agent_test.sh tests/escalate_ladder_t
 # reads anything else: next_test.sh drives it through swarm.sh next and pins commands/swarm.md's step 1
 # sentence. It comes before the next row, which would take it. The Go row's tests are its floor.
 cmd/swarm/next_lead*.go	tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# status's awaiting-your-merge rows and protected_holds (internal/next's mergerows.go, the _reader forms in next_reads_rows.go).
+internal/next/mergerows*.go cmd/swarm/next_reads_rows*.go	tests/status_merge_rows_test.sh tests/protected_hold_queue_test.sh tests/merge_costs_setting_test.sh tests/merge_rules_who_test.sh tests/merge_rules_gates_test.sh tests/wait_lead_agents_test.sh tests/status_states_test.sh tests/board_state_test.sh tests/review_test.sh tests/next_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # next's rules (internal/next) and the binary's entries that run them: next and _step (next.go, the step
 # cache in step_cache.go), _next-front, _next-form (the forms bash's callers run) and the _next-reads bridge
 # they ask bash through (next_arms.go). The tests drive next, _step and the forms through swarm.sh: next,

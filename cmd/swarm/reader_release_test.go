@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -15,9 +14,6 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/release"
 )
-
-// readerReleaseTimeout bounds each bash run of the wrappers.
-const readerReleaseTimeout = 2 * time.Minute
 
 // readerReleaseHead is the release PR's head commit: the gh stub serves plugin.json there at
 // readerReleaseHeadVersion's version, and git never reads it.

@@ -16,6 +16,7 @@ in review and its **Done when** will hold once they merge, the conductor puts th
 too, with every PR still waiting. A `kind: lead` story whose `after:` names its own epic does not count in it
 (alone or in a list; an `after:` that does not name its own epic is ignored), so an epic with only
 such stories is still planned.
+Under `merge = agent`, or an agreed HLD that grants `merge`, a story's review agent merges the story's one PR, so `next` and `status` list that PR only when `swarm.sh merge` holds it for you: a protected path, dropped base lines, `costs: money`, or a merge since its review that handed it back to you.
 An active epic that had code stories planned (on the board, in its git history, or a board not in
 git, which has none to read), none of them open, counts as done in `next` and
 `status` while its `after:` stories wait, so an epic or story that `depends_on` it goes

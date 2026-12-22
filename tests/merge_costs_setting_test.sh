@@ -6,7 +6,7 @@
 # parent and for --board, both a costs: money story's PR and a board PR that changes a costs: line. On
 # lifts only that hold: a story it cannot read and a protected path still hold the PR, and under
 # merge = human, an HLD granting merge, the story's PR and the board PR are still held. With it on,
-# status tags no costs: money PR as the user's, and the conductor's brief says merge merges it. From a
+# status lists no row for a costs: money PR, which the swarm merges, and the conductor's brief says merge merges it. From a
 # review agent's pane, a passed review's hand-off (_pr-ready, review --head, merge --head) merges a costs:
 # money PR once with it on, and with it off merge holds it. On merge_fixture.sh, as
 # merge_protected_setting_test.sh is.
@@ -141,7 +141,7 @@ rm -rf "${P}/docs/hld" "${P}/docs/epics"
 # --- merge = agent, on: status lists no costs: money PR as the user's, and the conductor's brief has
 # the review agent merge it. Off, both are as before (merge_rules_who_test.sh).
 money "merge_costs = on"; rc=0; sw status
-check "merge_costs on: status lists s's PR with no (costs money) tag" said "awaiting your merge: s ${URL}"
+check "merge_costs on: status lists no row for s's PR, which the swarm merges" lacks 'awaiting your merge' "${ROOT}/out"
 check "merge_costs on: status says (costs money) nowhere" lacks '(costs money)' "${ROOT}/out"
 # conduct writes the brief before it opens a workspace, which a failing herdr then refuses.
 cp "${REPO}/tests/claude_stub.sh" "${ROOT}/bin/claude"; touch "${ROOT}/agents.fail"

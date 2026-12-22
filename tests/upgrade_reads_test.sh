@@ -6,6 +6,7 @@
 # processes with more agents. Each agent is logged on a moved: line as it moves. An agent whose state
 # read never answers is left after 5 rounds on a `not moved:` line, and holds no other agent after.
 # Looking up each agent's story starts no more processes with more stories on the board.
+# The herdr stub logs each call in one write, so the closed check's window always finds its end.
 # claude and herdr are stubs on PATH (upgrade_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # upgrade_fixture.sh runs SWARM, and sets rc, P and the rest
 set -euo pipefail
@@ -123,6 +124,9 @@ check "a hung pane read of a busy agent is cut off, and the run ends at its wait
 # window runs from Claude Code's read (the claude stub's "claude 1") to herdr's next agent list. Every
 # agent is on this version already, so the run moves none and only the closed check grows with them.
 [[ -n "${SWARMDEV_BIN:-}" ]] || { echo "FAIL upgrade_reads_test.sh needs SWARMDEV_BIN, which make test sets"; exit 1; }
+# COUNT_READ_MS: the reads' deadline in the two counts below. Nothing there hangs, so a read cut off at READ_MS
+# on a loaded runner (the claude stub killed before it logs "claude 1", an empty window) only changes the path.
+COUNT_READ_MS=60000
 mkdir -p "${H}/shim"
 for p in python3 awk tr sed grep cat cut sort head tail wc perl cksum basename dirname mktemp; do
   printf '#!/bin/sh\necho "proc %s" >> "%s"\nexec "%s" "$@"\n' "${p}" "${LOG}" "$(command -v "${p}")" > "${H}/shim/${p}"
@@ -141,7 +145,7 @@ many() { # <n> — the fixture's agents and n more, each alive and on this versi
   done
   echo "${j}]" > "${H}/claude.json"
   for n in conduct-e b1 b2 x1 $(seq -f 'a%g' 1 "$1"); do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}")
+  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}" SWARM_UPGRADE_READ_MS="${COUNT_READ_MS}")
   upgrade; ENVV=("${ENVV_SAVE[@]}")
   awk '/^claude 1$/ { w = 1; next } w && /^agent list/ { exit } w && /^proc / { n++ } END { print n + 0 }' "${LOG}" > "${H}/count"
 }
@@ -151,6 +155,20 @@ echo "     the closed check started ${few} processes with 1 more agent, ${lots} 
 check "both runs end with nothing to move" "0|0|upgrade done: 0 moved, 0 left (exit 0)" "${few_rc}|${lots_rc}|$(tail -1 "${H}/out")"
 check "the closed check's processes do not grow with the agents" "yes" \
   "$(if ((few > 0 && lots - few < 8)); then echo yes; else echo "no: ${few} with 1 more agent, ${lots} with 9 more"; fi)"
+
+# --- The window above ends at herdr's next "agent list" line, so that line must reach the log whole. The
+# herdr stub once wrote it in three writes (each word, then the newline), and a shim's "proc" line that
+# landed between them split it: no line began "agent list", the window ran to the end of the log and
+# counted the per-agent work after it, 34 processes with 9 more agents where 8 is the norm. upgrade
+# itself writes beside the stub (own_panes, in upgrade_list's pipeline with a herdr read), and a slow
+# runner spreads the three writes out. Here a writer appends "proc" lines while the stub logs 300 calls.
+: > "${LOG}"; : > "${H}/writing"
+bash -c 'while [ -e "$1" ]; do echo "proc x" >> "$2"; done' upgrade-reads-flake-load "${H}/writing" "${LOG}" & writer=$!
+for ((i = 0; i < 300; i++)); do "${H}/bin/herdr" agent list > /dev/null; done
+rm -f "${H}/writing"; wait "${writer}" || true
+# At least 300 whole lines, not exactly: an earlier case's wake check may read herdr's list in the meantime.
+check "the herdr stub logs each call whole, whatever else writes to the log beside it" "0|yes" \
+  "$(grep -cvE '^(agent list |proc x)$' "${LOG}" || true)|$(if (($(grep -cx 'agent list ' "${LOG}" || true) >= 300)); then echo yes; else echo no; fi)"
 
 # --- Looking up each closed agent's story reads the board once a round: with 30 more stories, the run
 # starts no more processes than with none. bash ran agent_name on every story's slug for each closed
@@ -166,7 +184,7 @@ closed_run() { # <n> — the fixture's agents, each on this version, three close
   done
   for ((i = 1; i <= $1; i++)); do printf -- '---\nkind: code\nstatus: ready\nepic: e\n---\n\n# z%s\n' "${i}" > "${P}/docs/stories/z${i}.md"; done
   for n in conduct-e b1 b2 x1; do echo "${NEW}" > "${P}/.swarm/versions/${n}"; done
-  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}")
+  ENVV_SAVE=("${ENVV[@]}"); ENVV+=(SWARMDEV_BIN="${H}/shim/swarm" PATH="${H}/shim:${H}/bin:${PATH}" SWARM_UPGRADE_READ_MS="${COUNT_READ_MS}")
   upgrade; ENVV=("${ENVV_SAVE[@]}")
   rm -f "${P}"/docs/stories/z*.md
   grep -c '^proc ' "${LOG}" > "${H}/count" || echo 0 > "${H}/count"

@@ -270,6 +270,7 @@ story and its epic both list is printed once, under the first item, and left off
 hold names the head it was read at, and each heads pass first reads the head of every PR a hold names,
 story PR or not. Once a pass made after the hold reads the PR at another head (the builder pushed), the
 hold stops counting, and the PR is no longer listed as held until a `swarm.sh merge` reads it again.
+Under `merge = agent`, or an agreed HLD over the story that grants `merge`, the review agent of a story with one PR merges that PR when no hold names it, so `status` gives it no untagged row and the queue gives it no `merge:` line, unless it costs money or a `swarm.sh merge` since the story's review handed it back to you; an epic's PRs, and a story's several, keep their rows.
 Each heads pass also reads the review threads of each item whose heads are green, into `.swarm/lead/threads`, and, once it has listed the open story PRs, those of each reviewed, green one an `unmerged:` line may name, into `.swarm/lead/pr-threads`, with one GraphQL read a PR.
 An item whose PR has a review bot's thread unresolved is held for it, whatever else holds it: `merge: <slug> <PR URL>... (held: open review-bot thread: <path>:<line>: <first line>; exit: tell its builder to fix or answer each thread swarm.sh _review-threads <PR URL> lists, then resolve it with _review-threads --resolve)`, naming each open thread.
 A bot is a GitHub bot account, a login ending `[bot]`, or a login the `bot_logins` setting names, and a thread a person opened holds nothing.
@@ -1160,6 +1161,10 @@ prints its step. A `step-up failed:` line is never the step: `wait --lead`
 hands that one to the lead. Working out the step makes no gh call, because `status` reads it on every call and the lead's Stop hook
 on most. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
 twice.
+
+**`next` names a review that waits on its review agent.**
+After the gate, `next` names `conduct <epic>` (or `conduct --backlog`) for a story in review whose review agent merges it under `merge = agent` or an HLD that grants `merge`, because only that group's conductor starts the review agent.
+So `next` never says `done` while such a story is open.
 
 **`next` names a PR of yours that no story lists.** `swarm.sh merge` refuses a PR that no story or
 epic lists on its `prs:` line, so a lead's own PR (a config change, a doc fix) used to wait unseen. After
