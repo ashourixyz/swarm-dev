@@ -1,0 +1,5 @@
+in: rc=1 kind=rate findings=- left=1000 try=2 fallback=opus
+asked: 
+keep-tail main rc=1
+fallback left=1000 rc=1
+exit 0
