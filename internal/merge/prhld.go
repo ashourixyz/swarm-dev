@@ -215,14 +215,16 @@ func (p PRHLD) prHLDFind(ctx context.Context, url, pin, base string) (string, He
 }
 
 // prHLDProtectedHeld is the reason for a PR that changes path, the first protected path merge_protected
-// does not lift, in merge's words (protected_hold). When only own, OwnUnknown, makes path protected (it
+// does not lift, in merge's words (protected_hold), marked as a protected path's (Held.ProtectedPath). When only own, OwnUnknown, makes path protected (it
 // is under an own-repo directory, which no every-repo one overlaps), own_unknown's note follows, naming
 // repo: plugin_repo could not answer, so the check failed closed.
 func prHLDProtectedHeld(repo, path string, own OwnState) Held {
+	h := heldFor(prHLDHeldProtected, path)
 	if own == OwnUnknown && OwnDir(path, false) {
-		return heldFor(prHLDHeldProtected+prHLDHeldOwnUnknown, path, repo)
+		h = heldFor(prHLDHeldProtected+prHLDHeldOwnUnknown, path, repo)
 	}
-	return heldFor(prHLDHeldProtected, path)
+	h.protected = true
+	return h
 }
 
 // prHLDOneLine is h with each control character in its text, a newline among them, written as Go
@@ -241,7 +243,7 @@ func prHLDOneLine(h Held) Held {
 		q := strconv.QuoteRune(r)
 		b.WriteString(q[1 : len(q)-1])
 	}
-	return Held{why: b.String()}
+	return Held{why: b.String(), protected: h.protected}
 }
 
 // prHLDInfo is pr_hld's read of the PR through gh pr view, bounded by prHLDReadSeconds: its changed
