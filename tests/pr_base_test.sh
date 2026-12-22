@@ -108,7 +108,7 @@ pr_ctx() {
 }
 
 # (1) and (2), in each workflow.
-for wf in diff-run.yml:diff-run-shard speed.yml:speed; do
+for wf in diff-run.yml:diff-run-shard speed.yml:speed-shard; do
   file="${wf%%:*}" job="${wf#*:}"
   if ! dryrun "${file}" "${job}" pull_request "$(pr_ctx main)"; then bad "${file}: the base is where the checkout meets main" "the step failed"
   elif [[ "$(base_at)" != "${B}" ]]; then bad "${file}: the base is where the checkout meets main" "base $(base_at), want ${B} (the event's base is ${A})"
@@ -121,7 +121,7 @@ done
 commit later.txt; C="$(git -C "${DEV}" rev-parse HEAD)"
 git -C "${DEV}" push -q origin main 2> /dev/null
 git -C "${CO}" fetch -q origin
-for wf in diff-run.yml:diff-run-shard speed.yml:speed; do
+for wf in diff-run.yml:diff-run-shard speed.yml:speed-shard; do
   file="${wf%%:*}" job="${wf#*:}"
   if ! dryrun "${file}" "${job}" pull_request "$(pr_ctx main)"; then bad "${file}: a main that moved past the merge" "the step failed"
   elif [[ "$(base_at)" != "${B}" ]]; then bad "${file}: a main that moved past the merge" "base $(base_at), want ${B} (main's tip is ${C})"
@@ -129,7 +129,7 @@ for wf in diff-run.yml:diff-run-shard speed.yml:speed; do
 done
 
 # (3) No origin/<branch>.
-for wf in diff-run.yml:diff-run-shard speed.yml:speed; do
+for wf in diff-run.yml:diff-run-shard speed.yml:speed-shard; do
   file="${wf%%:*}" job="${wf#*:}"
   if dryrun "${file}" "${job}" pull_request "$(pr_ctx nope)"; then bad "${file}: a base branch origin lacks fails" "the step passed"
   elif ! grep -qF "the checkout has no merge-base with origin/nope" "${ROOT}/out"; then bad "${file}: a base branch origin lacks fails" "no line naming origin/nope"
@@ -138,7 +138,7 @@ for wf in diff-run.yml:diff-run-shard speed.yml:speed; do
 done
 
 # (4) speed's run by hand.
-if ! dryrun speed.yml speed workflow_dispatch '{"github.event.pull_request.base.sha": "", "github.base_ref": "", "inputs.base": "v1"}'; then bad "speed.yml: a run by hand times the ref it names" "the step failed"
+if ! dryrun speed.yml speed-shard workflow_dispatch '{"github.event.pull_request.base.sha": "", "github.base_ref": "", "inputs.base": "v1"}'; then bad "speed.yml: a run by hand times the ref it names" "the step failed"
 elif [[ "$(base_at)" != "${A}" ]]; then bad "speed.yml: a run by hand times the ref it names" "base $(base_at), want v1 at ${A}"
 else ok "speed.yml: a run by hand times the ref it names"; fi
 

@@ -335,12 +335,14 @@ It times only a PR that changes code it runs: a path under `bin/`, `cmd/`, `inte
 `scripts/speed-paths.sh` decides it from the paths `scripts/board-only.sh` would read, and the job skips the timing and passes on any other PR.
 A run by hand, and a PR whose paths cannot be read, are timed in full.
 It installs strace, then runs `tests/speed_run.sh --require-count` with the PR's base as tree a and the PR's merge commit as tree b.
+It runs as four `speed-shard` jobs, each timing every fourth command of `tests/speed_list.txt` through `tests/speed_run.sh`'s `SHARD=i/N`, and a final job named `speed` that fails when any shard did.
+So a run by hand, which times every command, finishes well inside each shard's 45-minute limit.
 The merge commit is the head merged into the base, which GitHub checks out, so the run measures only the PR's own change.
 Tree a is where the merge commit meets the base branch, since the event's `base.sha` stays where the branch was when the PR opened.
-Its log has one row for each command in `tests/speed_list.txt`, with each tree's median wall time and process starts.
+Each shard's log has one row for each of its commands, with each tree's median wall time and process starts.
 It fails a command the merge commit runs slower than the base by more than 20% and at least 100 ms, and a run where strace cannot count.
 It also fails a command whose merge-commit run starts more processes than the base's by more than 15% and at least 50 (MORE-STARTS), which catches a reader that starts one process per story on `tests/diff_fixtures_large_board.sh`'s 150-story board, where the wall-time margin misses it.
-A self-check step then times a copy of the merge commit with one extra exec (`/usr/bin/true` after `bin/swarm.sh`'s shebang) on the `usage` command.
+A self-check step in the first shard then times a copy of the merge commit with one extra exec (`/usr/bin/true` after `bin/swarm.sh`'s shebang) on the `usage` command.
 It fails unless the copy counts exactly one more process start than the merge commit.
 A run by hand (`workflow_dispatch`) takes a `base` ref, such as a tag, to time the dispatched ref against.
 It is not a required check, but `swarm.sh merge` waits for it like every other pull_request workflow, and a red run holds the merge.

@@ -35,9 +35,16 @@ defaults:
     shell: bash
 
 jobs:
-  speed:
+  # The timing, its commands split round-robin over the shards (tests/speed_run.sh's SHARD=i/N), so a run
+  # by hand that times every command finishes well inside the limit. The shard list is 1 to N, each
+  # once (tests/speed_run_test.sh).
+  speed-shard:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
       checks: read     # the gate reads main's check runs for a release PR
@@ -104,11 +111,14 @@ jobs:
           git worktree add --detach "${RUNNER_TEMP}/base" "${base}"
           echo "base: $(git -C "${RUNNER_TEMP}/base" log -1 --format='%h %s')"
           echo "checkout: $(git log -1 --format='%h %s')"
-      - name: Time each listed command on the base and the checkout
+      - name: Time this shard's listed commands on the base and the checkout
         if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
+        env:
+          SHARD: ${{ matrix.shard }}/4
         run: bash tests/speed_run.sh --require-count "${RUNNER_TEMP}/base" "${GITHUB_WORKSPACE}"
       - name: Self-check, one extra exec counts as one more process start
-        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none'
+        # In the first shard alone: one check a run is enough.
+        if: steps.gate.outputs.board_only != 'true' && steps.paths.outputs.timed != 'none' && matrix.shard == 1
         # A copy of the checkout with /usr/bin/true after bin/swarm.sh's shebang, timed against the checkout on
         # the usage command alone (swarm.sh with no arguments, which starts no second swarm.sh). The
         # copy's row must show exactly one more process start. Its timing is not judged here.
@@ -127,3 +137,17 @@ jobs:
           [[ "${a}" =~ ^[0-9]+$ && "${b}" =~ ^[0-9]+$ ]] || { echo "speed: no counted usage row (speed_run.sh exit ${rc})"; exit 1; }
           [[ $((b - a)) -eq 1 ]] || { echo "speed: the copy with one extra exec counted ${b} process starts, the checkout ${a}: not one more"; exit 1; }
           echo "self-check: the checkout counted ${a} process starts, the copy with one extra exec ${b}"
+
+  # The one result: green only when every shard passed (or skipped its steps). Named speed, as the single
+  # job was, so a check of that name still reads it.
+  speed:
+    needs: speed-shard
+    # Runs whatever its needs did, but not on a cancelled PR run: it would wait there for a runner, and the
+    # new head's run starts only once the cancelled one has ended.
+    if: ${{ !cancelled() || github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.speed-shard.result }}
+        run: '[ "${RESULT}" = success ]'

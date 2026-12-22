@@ -11,7 +11,8 @@
 # counts say `not measured`, and --require-count fails the run; a counter named by a relative path is
 # found from each command's cwd, and a count run that leaves no trace reads `not measured`. (3b) Tree b's
 # command starting at least 50 and more than 15% more processes than tree a's is MORE-STARTS, and one
-# under either edge is not, through a stand-in counter. (4) An unknown list entry is red and
+# under either edge is not, through a stand-in counter. (5) SHARD=i/N: the shards of 3 time disjoint
+# sets that together cover the list, SHARD unset times it all, and speed.yml's shard list is 1 to N. (4) An unknown list entry is red and
 # nothing is timed; every entry of tests/speed_list.txt names a fixture. And a fixture with a step that
 # fails before it sets FX_CMD is BUILD-FAIL, never timed; and a TERM to the run while a command runs
 # leaves nothing behind, not even a child its command put in a group of its own.
@@ -45,6 +46,8 @@ cat > "${A}/tests/diff_fixtures_speedtest.sh" <<'FX'
 # shellcheck shell=bash
 fx_speedtest_one() { FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" one); }
 fx_speedtest_two() { FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" two); }
+fx_speedtest_three() { FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" two); }
+fx_speedtest_four() { FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" two); }
 # A supervisor, as bin/lib/merge.sh's within is: its child in a group of its own, killed on TERM.
 fx_speedtest_hang() {
   FX_CMD=(perl -e '$p = fork; if (!$p) { setpgrp; exec "/bin/sh", "-c", "sleep 30; :", $ARGV[0] }
@@ -54,6 +57,7 @@ fx_speedtest_broken() { false; FX_CMD=(/bin/sh "${TREE}/tests/speed_probe.sh" tw
 FX
 printf '%s\n' speedtest_one speedtest_two > "${ROOT}/two.txt"
 printf '%s\n' speedtest_one > "${ROOT}/one.txt"
+printf '%s\n' speedtest_one speedtest_two speedtest_three speedtest_four > "${ROOT}/four.txt"
 
 # run <rc> [speed_run args...] — run a's speed_run.sh, its output in ${ROOT}/out, and check its exit.
 run() {
@@ -160,6 +164,36 @@ for c in "100 150 fail" "100 149 pass" "1000 1150 pass" "1000 1151 fail"; do
   else bad "${sb} process starts against ${sa} ${want} the start-count margin" "exit ${rc}; row '${r}'; $(cat "${ROOT}/why")"; fi
 done
 unset SPEED_RUN_STRACE
+
+# (5) SHARD=i/N times every Nth command from the i-th: the three shards of 3 are disjoint and together
+# time each command once, and with SHARD unset every command is timed. A bad SHARD, or one that keeps
+# no command, is refused.
+# timed — the commands the last run's report has a row for, one a line, in list order.
+timed() { awk '$1 ~ /^speedtest_/ && $3 == "ms" { print $1 }' "${ROOT}/out"; }
+all=""
+for i in 1 2 3; do
+  want="$(awk -v i="${i}" '(NR - 1) % 3 == i - 1' "${ROOT}/four.txt")"
+  if SHARD="${i}/3" run 0 --runs 1 --list "${ROOT}/four.txt" "${A}" "${B}" > "${ROOT}/why" || [[ -n "$(timed)" ]]; then :; fi
+  got="$(timed)"; all="${all}${got}"$'\n'
+  if [[ "${got}" == "${want}" ]] && grep -qxF "shard ${i}/3: $(grep -c . <<< "${want}") commands" "${ROOT}/out"; then
+    ok "shard ${i}/3 times only its own commands ($(paste -sd, - <<< "${got}"))"
+  else bad "shard ${i}/3 times only its own commands" "timed '$(paste -sd, - <<< "${got}")', want '$(paste -sd, - <<< "${want}")'"; fi
+done
+if [[ "$(grep . <<< "${all}" | LC_ALL=C sort)" == "$(LC_ALL=C sort "${ROOT}/four.txt")" ]]; then ok "the shards of 3 together time every command once"
+else bad "the shards of 3 together time every command once" "timed '$(grep . <<< "${all}" | paste -sd, -)'"; fi
+run 0 --runs 1 --list "${ROOT}/four.txt" "${A}" "${B}" > "${ROOT}/why" || true
+if [[ "$(timed)" == "$(cat "${ROOT}/four.txt")" ]] && ! grep -q '^shard ' "${ROOT}/out"; then ok "with SHARD unset every command is timed"
+else bad "with SHARD unset every command is timed" "timed '$(timed | paste -sd, -)'"; fi
+if SHARD=0/3 run 2 --list "${ROOT}/four.txt" "${A}" "${B}" > "${ROOT}/why" && grep -qF 'SHARD=0/3 is not i/N with 1 <= i <= N' "${ROOT}/out" \
+  && SHARD=6/6 run 2 --list "${ROOT}/four.txt" "${A}" "${B}" > "${ROOT}/why" && grep -qF 'shard 6/6 keeps no command' "${ROOT}/out" \
+  && ! grep -q 'median' "${ROOT}/out"; then ok "a bad SHARD, or a shard with no command, is refused before anything is timed"
+else bad "a bad SHARD, or a shard with no command, is refused before anything is timed" "$(cat "${ROOT}/why")"; fi
+# speed.yml's shard list is 1 to N, each once, N being the one its SHARD names.
+wf="${REPO}/.github/workflows/speed.yml"
+list="$(sed -nE 's/^ +shard: \[(.*)\]$/\1/p' "${wf}")"
+n="$(sed -nE 's|^ +SHARD: \$\{\{ matrix.shard \}\}/([0-9]+)$|\1|p' "${wf}")"
+if [[ -n "${n}" && "${list// /}" == "$(seq 1 "${n}" | paste -sd, -)" ]]; then ok "speed.yml's shard list is 1 to N, each once"
+else echo "FAIL speed.yml's shard list is 1 to N, each once: '${list}' for N '${n}'"; fails=$((fails + 1)); fi
 
 # (4) An unknown entry is red before anything is timed, and the shipped list's entries all name one.
 { sed 's/#.*//' "${A}/tests/speed_list.txt"; echo nosuch; } > "${ROOT}/unknown.txt"
