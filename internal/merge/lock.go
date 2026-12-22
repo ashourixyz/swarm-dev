@@ -46,10 +46,10 @@ type MergeLockOpts struct {
 	Repo    string // owner/repo
 	Base    string // the branch the merge goes into
 	Pid     int    // this swarm.sh's pid, bash's $$, which the lock holds while this run does
-	Wait    int    // seconds a live lock is waited on: SWARM_MERGE_LOCK_WAIT, else MergeLockWait
-	Pidless int    // SWARM_MERGE_LOCK_PIDLESS, else MergeLockPidless
-	// Poll is the seconds between looks at the PR while the take waits: SWARM_MERGE_POLL, else
-	// MERGE_POLL, unscaled. 0 looks each second, as bash does for a value that is not a whole number
+	Wait    int    // seconds a live lock is waited on: bash's wait, MergeLockWait unless a test sets it
+	Pidless int    // bash's MERGE_LOCK_PIDLESS, MergeLockPidless unless a test sets it
+	// Poll is the seconds between looks at the PR while the take waits: bash's look, MERGE_POLL
+	// unless set, unscaled. 0 looks each second, as bash does for a value that is not a whole number
 	// above 0.
 	Poll int
 	URL  string // the PR's URL, which a look that fails names in its warning
