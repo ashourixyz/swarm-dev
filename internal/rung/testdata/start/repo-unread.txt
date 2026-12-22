@@ -1,0 +1,15 @@
+status 1
+== stdout
+== stderr
+== die
+step-up: s1: no repo at o/r
+== events
+== calls
+== agents.tsv
+2026-12-20	code-sonnet	s1	claude	sonnet	high	sess-1
+2026-12-21	conductor	conduct-e1	claude	opus	high	sess-0
+== briefs
+== s1.step-up
+rounds sonnet opus code
+pid 4242
+closed
