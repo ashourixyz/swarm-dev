@@ -42,8 +42,8 @@ type HeadGreenCall struct {
 	// Gate is what ci_gate's poll and head modes run with. Its Context bounds both reads, its Store
 	// holds the memo, its Stdout takes the note a green head prints and its Stderr the reads' lines.
 	Gate Deps
-	// PollHost is the GraphQL read's host: its REST reads conditional, as pr_poll_graphql's env
-	// SWARM_GH_ETAG makes them. The REST read goes through Gate.Host.
+	// PollHost is the GraphQL read's host: its REST reads conditional on .swarm/gh-etag, as
+	// pr_poll_graphql's env makes them. The REST read goes through Gate.Host.
 	PollHost iface.CodeHost
 	// Due is poll_graphql_due for loop merge (ghrate's Loop.GraphQLDue): false when GraphQL's budget is
 	// nearly spent, which it says on stderr itself.
