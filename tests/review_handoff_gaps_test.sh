@@ -23,8 +23,8 @@
 # The review agent's brief, its hand-off and its round line are read from swarm.sh _review-brief, and its
 # start, its refusals and --next from swarm.sh review-agent, each run from outside (sw) with gh, herdr,
 # claude and sleep stubs on PATH, s1's repo svc and its worktree real ones, and so is the held review
-# of section 4. story_conductor, conduct_brief, review_rule and finding_rule are still called through
-# the lib harness.
+# of section 4; the conductor's brief is the one `swarm.sh conduct e` writes. story_conductor, review_rule
+# and finding_rule are still called through the lib harness.
 # shellcheck disable=SC2016 # the backticks in the briefs' text are literal
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -698,8 +698,16 @@ check "12 set, round 2's brief keeps the capped fix rule and no demote line" "ye
   "$(has "${FIX_CAP}" "${b}")|$(has "${FIX_DEMOTE}" "${b}")|$(has 'Demoted kinds' "${b}")"
 check "12 finding_rule names deferred for both the round cap and demote_kinds" yes \
   "$(has 'deferred when the round cap held it back (from review round 2) or demote_kinds did (a kind it lists, before that round).' "$(flat "$(lib finding_rule)")")"
+# The brief `conduct e` writes, from outside, with the stubs on PATH but a herdr that answers nothing:
+# conduct writes the brief, then dies at its workspace.
+NH="${ROOT}/no-herdr"; mkdir -p "${NH}"; printf '#!/bin/sh\nexit 1\n' > "${NH}/herdr"; chmod +x "${NH}/herdr"
+printf 'goal = off\ncodex_minutes = 10\n' > "${P}/.claude/swarm/config"
+(cd "${P}" && env -u SWARM_PROJECT -u HERDR_TAB_ID PATH="${NH}:${SB}:${PATH}" HERDR_ENV=1 HERDR_WORKSPACE_ID=w HERDR_PANE_ID=w:lead \
+  bash "${SWARM}" conduct e > /dev/null 2>&1) || true
+rm -f "${P}/.claude/swarm/config"
 check "12 the conductor names both deferral causes" yes \
-  "$(has 'declined as `deferred` (held back by the round cap, from review round 2, or by demote_kinds before it) that a later fix proves real' "$(flat "$(lib 'conduct_brief e 2>/dev/null || true')")")"
+  "$(has 'declined as `deferred` (held back by the round cap, from review round 2, or by demote_kinds before it) that a later fix proves real' "$(flat "$(cat "${P}/.swarm/briefs/conduct-e.md" 2>/dev/null)")")"
+rm -f "${P}/.swarm/briefs/conduct-e.md"
 rm -f "${F}" "${F}.prev" "${F%.md}.head"
 
 # --- 13. Undecided input: a PR whose body, or a file it names, says an input it needs is undecided

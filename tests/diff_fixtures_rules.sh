@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # diff_fixtures_rules.sh — tests/diff_run.sh's fixtures for the review and conduct briefs under each
 # setting value that changes a line of the rules in bin/lib/build.sh (merge, merge_costs, sign_commits,
-# goal, escalate_after, escalate_ladder, max_load, stack_on_clash, codex, builder_codex, demote_kinds,
-# review_verify, and the review round). A base and a head that port a rule must give the same brief,
-# byte for byte. The review fixtures run `swarm.sh _review-brief` and the builder ones `swarm.sh _brief`,
-# each brief on stdout; the conduct fixtures run `swarm.sh conduct e` or `conduct --backlog`, whose
+# goal, escalate_after, escalate_ladder, step_up_findings, max_load, stack_on_clash, codex,
+# builder_codex, demote_kinds, review_verify, and the review round). A base and a head that port a
+# rule must give the same brief, byte for byte. The review fixtures run `swarm.sh _review-brief` and
+# the builder ones `swarm.sh _brief`, each brief on stdout; the conduct fixtures run `swarm.sh conduct e` or `conduct --backlog`, whose
 # brief is .swarm/briefs/conduct-*.md in the files stream. Each runs in diff_fixtures_start_callers.sh's callers_project, with
 # diff_fixtures_start.sh's claude stub; a conduct fixture answers no herdr call, so conduct writes its
 # brief and then dies at its workspace, with no agent start whose timing could differ between runs.
@@ -67,6 +67,7 @@ fx_rules_conduct_sign() { rules_conduct "sign_commits = true"; }
 fx_rules_conduct_goal() { rules_conduct "goal = 3"; }
 fx_rules_conduct_escalate_off() { rules_conduct "escalate_after = 0"; }
 fx_rules_conduct_ladder() { rules_conduct "escalate_ladder = sonnet,opus"; }
+fx_rules_conduct_ladder_findings() { rules_conduct "escalate_ladder = sonnet,opus" "step_up_findings = 5"; }
 fx_rules_conduct_max_load() { rules_conduct "max_load = 1.5"; }
 fx_rules_conduct_stack() { rules_conduct "stack_on_clash = on"; }
 

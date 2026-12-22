@@ -167,6 +167,19 @@ Each fixture that writes a conductor brief, or sends it in the herdr prompt, sho
  of the base is the Stacked line `<slug>: merge origin/<base> (<parents> merged)` that
 ```
 
+## rules_conduct_ladder_findings file:<root>/proj/.swarm/briefs/conduct-e.md
+
+```diff
+ When a note names a `fix-main-<short sha>` story (CI on the base went red after a merge, and `swarm.sh merge` wrote that story), start its builder at once with `swarm.sh story --strict fix-main-<short sha>`, ahead of every other story and whatever your scope: its PR is the one merge allowed while the base is red. `swarm.sh watch` prints no `opened` line for a fix-main PR, so start its review agent, as the review rule says, once its builder replies with the PR URL.
+ 
+ A note in your inbox that a story's PR just merged is the cue to start what that merge made ready. After each inbox pass, run `swarm.sh unblock --startable e`, and start each story it prints as `startable:` (every ready story of this epic whose build has not started, whether or not this unblock readied it) that clashes with no running one, with `swarm.sh story --strict <slug>`. It reads the board as reconcile last left it, and never pulls. Skip a story you closed in this wave (the give-up rule starts it again in a later one), one the give-up rule says not to start again, and one a `not held:` line left `ready` for the lead. Never start a line that ends `(its PR <url> was closed unmerged)`: list it in your report for the lead. For each `startable:` story you do not start, other than a closed-unmerged one, run `swarm.sh hold <slug> '<why>'`, naming what it clashes with (the story or PR) and the shared files, or the other reason (the give-up rule, closed this wave, `not held:`). Run it at most once per wave for a story, and in a later wave only when the reason changed. A merge or handover note that ends with a `finish:` line is the stop rule's cue (below): act on the rest of the note first.
+-A story printed `(stacked on <parents>)` starts on its parents' branches while their PRs are still open, and its PR says `Merge after` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A `not stacked: <slug>` line names a story whose old build is in the way: list it in your report for the lead.
++A story printed `(stacked on <parents>)` starts on its parents' branches while their PRs are still open, and its PR says `Merge after` theirs. A parent whose branch conflicts with one merged in is left out: its code reaches the story through the base once its PR merges, when the story's Stacked line says to merge the base in. A `not stacked: <slug>` line names a story whose old build is in the way: list it in your report for the lead. A `started elsewhere: origin/story/<slug> has no worktree here` line names a story another machine built: never start it, and list it in your report for the lead.
+ When `swarm.sh unblock` prints `ready: <slug> (held: merge origin/<base>, review again)`, the
+ story's parents have merged and its build is kept: never run `swarm.sh story` for it. Its merge
+ of the base is the Stacked line `<slug>: merge origin/<base> (<parents> merged)` that
+```
+
 ## rules_conduct_max_load file:<root>/proj/.swarm/briefs/conduct-e.md
 
 ```diff
