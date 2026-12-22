@@ -1,0 +1,16 @@
+status 1
+== stdout
+== stderr
+== die
+step-up: s1's sonnet builder is closed, but its worktree ROOT/repo-wt/s1 holds ROOT/gd/REVERT_HEAD, a git step left unfinished: finish or abort it there, then run swarm.sh step-up --resume s1
+== events
+step-up:failed	s1	ok (git step unfinished: REVERT_HEAD)
+== calls
+== agents.tsv
+2026-12-20	code-sonnet	s1	claude	sonnet	high	sess-1
+2026-12-21	conductor	conduct-e1	claude	opus	high	sess-0
+== briefs
+== s1.step-up
+rounds sonnet opus code
+pid 4242
+closed

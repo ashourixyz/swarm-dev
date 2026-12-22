@@ -1,0 +1,17 @@
+status 1
+== stdout
+== stderr
+fatal: not a git repository: ROOT/repo-wt/s1
+== die
+step-up: s1: git cannot read the worktree ROOT/repo-wt/s1; once that is fixed, run swarm.sh step-up --resume s1
+== events
+step-up:failed	s1	ok (worktree unreadable)
+== calls
+== agents.tsv
+2026-12-20	code-sonnet	s1	claude	sonnet	high	sess-1
+2026-12-21	conductor	conduct-e1	claude	opus	high	sess-0
+== briefs
+== s1.step-up
+rounds sonnet opus code
+pid 4242
+closed
