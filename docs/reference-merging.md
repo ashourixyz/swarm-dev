@@ -161,7 +161,8 @@ It ships `off`.
 Under `merge = human`, with `merge_protected = off`, an HLD's `merge` grant does not cover a protected path: `swarm.sh grants` prints `held: the PR changes <path>, which only the user merges`, and `swarm.sh merge` says it waits on your merge.
 With `on`, the grant covers it: `swarm.sh grants` names the HLD, and once the grant passes `swarm.sh merge` prints and logs the same `protected path:` line and merges the PR.
 With `code`, the grant covers only the paths `code` lifts, and a PR that also changes another protected path waits on your merge.
-The grant reads the paths as written, so after it passes, `swarm.sh merge` still holds a path that `code` does not lift when it differs only in case of letters (`Hooks/x.sh`).
+The grant reads the paths as written, so a path that differs only in case of letters (`Hooks/x.sh`) passes it, and `swarm.sh merge` then holds the path unless `merge_protected` lifts it (`off` lifts none): `held: <slug> changes <path>, which only the user merges; the user merges it`.
+So under `merge = human` a story PR that changes a protected path, in any case of letters, waits on you whatever its HLD grants, unless `merge_protected` lifts that path.
 `swarm.sh merge` records each hold on the item in review, as `protected: <PR URL> <head> <time> <path>` (or `unreadable: <why>` in place of the path) in its board-state file, and drops it when a later `swarm.sh merge` of that PR finds no protected path.
 `status` and `wait --lead` read the record with no gh call.
 They leave it out once a `wait --lead` heads pass made after the hold read the PR at another head (`.swarm/lead/held`); with no such pass, as when no `wait --lead` runs, the hold stands.

@@ -212,11 +212,12 @@ granted merge; touch "${FX}/compare.hang"; merge SWARM_BASE_MOVED_WAIT=2 "${URL}
 refused "merge = human, a story PR whose pinned file read hangs" "cannot tell whether ${URL} sets an epic active with no ticket (its files at 1111111 could not be read: the compare took over 2s), so it waits on the user's merge"
 granted merge; : > "${FX}/files.1.fail"; merge "${URL}"
 is "merge = human, a 502 on the guard's first file read: read again, it merges" "merge s ok|main-ci s ok|reconcile s ok (finished)" "$(events | paste -sd'|' -)"
-# Under merge = human the files are read for the guard only when it can act: with lead_epics = on the
-# one pinned compare read is the grant's.
+# Under merge = human the files are read for the guard only when it can act, but the grant's protected
+# hold reads them whatever merge_protected says: with lead_epics = on the two pinned compare reads are
+# the grant lookup's and its protected hold's.
 pinned_reads() { grep -cF "repos/o/r/compare/main...${H1}" "${ROOT}/gh.log" || true; }
 granted merge; echo "lead_epics = on" >> "${P}/.claude/swarm/config"; merge "${URL}"
-is "merge = human, lead_epics = on: one pinned compare read, the grant's, and it merges" "1|merge s ok" "$(pinned_reads)|$(events | head -1)"
+is "merge = human, lead_epics = on: two pinned compare reads, the grant lookup's and its protected hold's, and it merges" "2|merge s ok" "$(pinned_reads)|$(events | head -1)"
 granted merge "costs: money"; merge "${URL}"; refused "merge = human, a costs: money story under grants: [merge]" "held: s costs money"
 granted merge; merge HERDR_ENV=1 HERDR_PANE_ID=w:c "${URL}"; refused "merge = human, a conductor's pane under grants: [merge]" "pane w:c"
 granted "merge, deploy"; merge "${URL}"; refused "merge = human, an HLD with a grant swarm.sh does not know" "hld/h.md cannot be read, so ${URL} waits on the user's merge"

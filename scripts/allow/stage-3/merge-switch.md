@@ -3577,3 +3577,27 @@ Each hunk below takes a call out of the shim's step and puts it on `calls:fg`; n
  gh api -H Accept:\ application/vnd.github.raw repos/ashourixyz/swarm-dev/contents/.claude-plugin/plugin.json\?ref=79cd86b38f2194df4f9e59bedf1da7d745ca3fa4
 ```
 
+## merge_grant_case calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,headRefOid,baseRefName,changedFiles,headRefName] gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+
+```diff
+-gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```
+
+## merge_grant_case calls:[bash <tree>/bin/gh-shim/gh pr view 7 --repo o/r --json state,mergeCommit] gh pr view 7 --repo o/r --json state\,mergeCommit
+
+```diff
+-gh pr view 7 --repo o/r --json state\,mergeCommit
+```
+
+## merge_grant_case calls:fg
+
+```diff
+^
++gh pr view 7 --repo o/r --json state\,headRefOid\,baseRefName\,changedFiles\,headRefName
+```
+
+```diff
+ gh pr merge 7 --repo o/r --squash --match-head-commit 1111111111111111111111111111111111111111
++gh pr view 7 --repo o/r --json state\,mergeCommit
+```
+

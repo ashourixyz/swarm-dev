@@ -82,30 +82,38 @@ func TestGuardPinnedFilesAsBashGaveIt(t *testing.T) {
 }
 
 // guardTestStory is one story_files case: the settings and reads it runs on (each zero value bash's
-// default in the recording: merge = human, merge_protected = off, lead_epics = off, the board in the
-// repo, two files changed, the story in review naming no repo:), and what bash left.
+// default in the recording: merge = human, lead_epics = off, the board in the repo, two files changed,
+// the story in review naming no repo:), and what bash left. Under merge = human the grant's hold gets
+// the read, whatever it was (guardTestGrant).
 type guardTestStory struct {
-	name                        string
-	merge, protected, leadEpics string
-	outside, none, noItem       bool   // the board outside the repo, no file changed, no item in review
-	repo                        string // the PR's, o/r when empty
-	root                        bool   // the board at the repo's root, not in board/
-	read                        string
-	readFails                   bool
-	held                        string // protected_hold's refusal
-	storyRepo, own              string
-	ownCause                    *OriginCause
-	files                       []string
-	grant                       *GuardRead
-	refusal, hold               string
-	calls                       []string
+	name                  string
+	merge, leadEpics      string
+	outside, none, noItem bool   // the board outside the repo, no file changed, no item in review
+	repo                  string // the PR's, o/r when empty
+	root                  bool   // the board at the repo's root, not in board/
+	read                  string
+	readFails             bool
+	held                  string // protected_hold's refusal
+	storyRepo, own        string
+	ownCause              *OriginCause
+	files                 []string
+	refusal, hold         string
+	calls                 []string
+}
+
+// guardTestGrant is the read c's grant's hold should get: the read under merge = human, else none.
+func guardTestGrant(c guardTestStory) *GuardRead {
+	if cmp.Or(c.merge, "human") != "human" {
+		return nil
+	}
+	return &GuardRead{OK: !c.readFails, Out: c.read}
 }
 
 // guardTestStoryRun runs GuardStoryFiles on c, each read logging its call as the recording's stubs did.
 func guardTestStoryRun(c guardTestStory) (GuardFiles, []string) {
 	var calls []string
 	s := GuardStory{URL: guardTestURL, Head: guardTestHead, Repo: cmp.Or(c.repo, "o/r"), Changed: 2,
-		Merge: cmp.Or(c.merge, "human"), MergeProtected: cmp.Or(c.protected, "off"), LeadEpics: cmp.Or(c.leadEpics, "off"),
+		Merge: cmp.Or(c.merge, "human"), LeadEpics: cmp.Or(c.leadEpics, "off"),
 		BoardInRepo: !c.outside, BoardRel: guardTestRel(c.root), Item: guardTestItem, Project: "/p/proj", Limit: "4"}
 	if c.none {
 		s.Changed = 0
@@ -134,26 +142,23 @@ func guardTestRel(root bool) string {
 	return "board/"
 }
 
-// TestGuardStoryFilesAsBashGaveIt pins GuardStoryFiles to story_files: no read where no check needs
-// one, the protected hold's read and refusal under merge = agent, the read handed to the grant's hold
-// under merge = human, the guard's refusal of a failed read, and story_elsewhere's skip and refusals.
+// TestGuardStoryFilesAsBashGaveIt pins GuardStoryFiles to story_files: the protected hold's read and
+// refusal under merge = agent, the read handed to the grant's hold under merge = human whatever
+// merge_protected says (protected-hold-grant: under off too, so Hooks/x.sh is held), the guard's refusal
+// of a failed read, and story_elsewhere's skip and refusals.
 func TestGuardStoryFilesAsBashGaveIt(t *testing.T) {
 	epics := []string{"bin/x.sh", "board/epics/e.md"}
 	elsewhere := []string{"read", "repo: of " + guardTestItem, "origin"}
 	held := "held: s (its files at 1111111 could not be read: gh: HTTP 502, so whether it changes a path only the user merges is unknown); the user merges it"
 	for _, c := range []guardTestStory{
-		{name: "the board outside the repo", outside: true, read: guardTestEpics},
-		{name: "lead_epics on", leadEpics: "on", read: guardTestEpics},
-		{name: "no file changed", none: true, read: guardTestEpics},
+		{name: "the board outside the repo: the grant's hold takes the read", outside: true, read: guardTestEpics, calls: []string{"read"}},
+		{name: "lead_epics on: the grant's hold takes the read", leadEpics: "on", read: guardTestEpics, calls: []string{"read"}},
+		{name: "no file changed: the grant's hold takes the read", none: true, read: guardTestEpics, calls: []string{"read"}},
 		{name: "agent, the guard off: the files cleared", merge: "agent", outside: true, read: guardTestEpics,
 			calls: []string{"read", "protected ok: " + guardTestEpics}},
 		{name: "agent, a failed read: the protected hold's line", merge: "agent", read: "gh: HTTP 502", readFails: true, held: held,
 			refusal: held, hold: "protected", calls: []string{"read", "protected failed: gh: HTTP 502"}},
 		{name: "human, a failed read", read: "gh: HTTP 502", readFails: true, refusal: guardTestRead, calls: []string{"read"}},
-		{name: "human, merge_protected on, the guard off: the grant's hold takes the read", protected: "on", outside: true,
-			read: guardTestEpics, grant: &GuardRead{OK: true, Out: guardTestEpics}, calls: []string{"read"}},
-		{name: "human, merge_protected code, a failed read", protected: "code", read: "gh: HTTP 502", readFails: true,
-			grant: &GuardRead{Out: "gh: HTTP 502"}, refusal: guardTestRead, calls: []string{"read"}},
 		{name: "no epic file", read: guardTestCode, files: []string{"bin/x.sh"}, calls: []string{"read"}},
 		{name: "a story naming another repo, its PR in the board's", read: guardTestEpics, storyRepo: "other", own: "o/r",
 			files: epics, calls: elsewhere},
@@ -177,8 +182,9 @@ func TestGuardStoryFilesAsBashGaveIt(t *testing.T) {
 			if !slices.Equal(got.Files, c.files) || got.Refusal != c.refusal || got.Hold != c.hold {
 				t.Errorf("files %q, refusal %q, hold %q; want files %q, refusal %q, hold %q", got.Files, got.Refusal, got.Hold, c.files, c.refusal, c.hold)
 			}
-			if (got.Grant == nil) != (c.grant == nil) || got.Grant != nil && *got.Grant != *c.grant {
-				t.Errorf("handed the grant's hold %+v, want %+v", got.Grant, c.grant)
+			want := guardTestGrant(c)
+			if (got.Grant == nil) != (want == nil) || got.Grant != nil && *got.Grant != *want {
+				t.Errorf("handed the grant's hold %+v, want %+v", got.Grant, want)
 			}
 			if !slices.Equal(calls, c.calls) {
 				t.Errorf("read %q, want %q", calls, c.calls)

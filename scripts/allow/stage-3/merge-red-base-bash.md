@@ -936,3 +936,66 @@ The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
 ```
+
+## merge_grant_case files
+
+```diff
+ written <root>/fx/1111111111111111111111111111111111111111.status.n
++written <root>/fx/7777777777777777777777777777777777777777.checks.n
++written <root>/fx/7777777777777777777777777777777777777777.status.n
+```
+
+```diff
+ written <root>/fx/branch.n
++written <root>/fx/commit.main.n
+```
+
+## merge_grant_case file:<root>/fx/7777777777777777777777777777777777777777.checks.n
+
+```diff
+^
++1
+```
+
+## merge_grant_case file:<root>/fx/7777777777777777777777777777777777777777.status.n
+
+```diff
+^
++1
+```
+
+## merge_grant_case file:<root>/fx/commit.main.n
+
+```diff
+^
++1
+```
+
+## merge_grant_case file:<root>/gh.log
+
+```diff
+ api repos/o/r/compare/1111111111111111111111111111111111111111...main
++api --jq .sha repos/o/r/commits/main
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs?per_page=100
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status?per_page=100
+```
+
+## merge_grant_case file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	api graphql	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	api repos/o/r/compare/:id	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## merge_grant_case calls:fg
+
+```diff
+ gh api repos/o/r/compare/1111111111111111111111111111111111111111...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
