@@ -7,8 +7,8 @@ package main
 // merge's Steps from it, a method value or one closure each. Each method's signature holds only strings,
 // []string, ints and error, so internal/merge takes them with no type of this file. fixmain.MainKey and
 // fixmain.CIData have that shape already (CIData is ci_data as $( ) gives it), so merge-switch takes them
-// as they are. As bash hands SWARM_CALL_LINE to reconcile, the ready tell, the clear and fix-main, they read
-// it from this process's environment.
+// as they are. Bash hands merge's call line (stateCallLineVar) to reconcile, the ready tell, the clear and
+// fix-main; here they read it from this process's environment.
 
 import (
 	"bytes"
