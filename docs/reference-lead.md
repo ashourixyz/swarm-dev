@@ -1162,6 +1162,10 @@ hands that one to the lead. Working out the step makes no gh call, because `stat
 on most. `status` hands `next` the lines it has already read, so it does not ask herdr and `ps`
 twice.
 
+**`next` names a review that waits on its review agent.**
+After the gate, `next` names `conduct <epic>` (or `conduct --backlog`) for a story in review whose review agent merges it under `merge = agent` or an HLD that grants `merge`, because only that group's conductor starts the review agent.
+So `next` never says `done` while such a story is open.
+
 **`next` names a PR of yours that no story lists.** `swarm.sh merge` refuses a PR that no story or
 epic lists on its `prs:` line, so a lead's own PR (a config change, a doc fix) used to wait unseen. After
 the step's lines, `next` prints one line per open PR in the project's origin that you opened
