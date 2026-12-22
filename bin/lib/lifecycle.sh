@@ -508,14 +508,9 @@ restart_build() {
 
 # restart_session <session> — the session <session>'s resume command (resume_file's .argv) resumes: its
 # --resume argument, which hooks/agent-state.sh moves to the new session after a /clear. Fails when the
-# file is not the shape resume_file writes.
-restart_session() {
-  local a=() l
-  while IFS= read -r l; do a+=("${l}"); done < "${RESUME_DIR}/$1.argv"
-  [[ ${#a[@]} -ge 6 && "${a[0]} ${a[1]}" == "python3 -I" && "${a[2]}" == "${RESUME_DIR}/$1.py" \
-     && "${a[3]} ${a[4]}" == "claude --resume" && "${a[5]}" =~ ^[A-Za-z0-9-]+$ ]] || return 1
-  echo "${a[5]}"
-}
+# file is not the shape resume_file writes. The binary's _restart-session entry
+# (cmd/swarm/restart_session.go, internal/restart's Session) reads it.
+restart_session() { binary_run _restart-session "$1"; }
 
 # recorded_current <name> — the session <name> is in now by agents.tsv's record: its recorded session
 # followed through its resume command (restart_session) to where a /clear moved it, or the recorded one

@@ -1,13 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
@@ -212,7 +210,7 @@ func tellCheckReads(c *call, runner herdr.Runner, list []byte, pane string) tell
 // session's log (bgtasks' Between) shows only swarm.sh waits live, or with past, for a tell's delivery,
 // those and tasks launched stall_minutes or more ago (tellBetweenPast). A close passes no past, as it
 // would kill the task. The session is upgrade_sid's: the one herdr's list names for pane, else where a
-// /clear moved agents.tsv's (`_restart-session`), else agents.tsv's. It reads pane's session from the look's list, where upgrade_sid read a fresh one.
+// /clear moved agents.tsv's (restartSessionCurrent), else agents.tsv's. It reads pane's session from the look's list, where upgrade_sid read a fresh one.
 func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []byte, pane, name, status string, past bool) bool {
 	if status != "done" && status != "idle" {
 		return false
@@ -220,7 +218,7 @@ func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []
 	sid, _, _ := panes.SessionForPane(list, pane)
 	rec := s.SessionID(c.frame.agentsLog, name)
 	if sid == "" && rec != "" {
-		if cur := tellCheckRestartSession(c, rec); cur != rec {
+		if cur := restartSessionCurrent(c, rec); cur != rec {
 			sid = cur
 		}
 	}
@@ -236,18 +234,6 @@ func tellCheckBetween(c *call, runner herdr.Runner, s sessions.Sessions, list []
 	}
 	between, _ := bgtasks.Between(lines, status, runner) // outcome-scan: ok herdr's status argument; no file is read
 	return between
-}
-
-// tellCheckRestartSession is recorded_current's `restart_session <rec> 2>/dev/null || cur=<rec>`: the
-// session a /clear moved rec to, or rec when the arm fails.
-func tellCheckRestartSession(c *call, rec string) string {
-	var out bytes.Buffer
-	w := *c
-	w.stderr = io.Discard
-	if w.swarm(&out, "_restart-session", rec) != 0 {
-		return rec
-	}
-	return strings.TrimRight(out.String(), "\n")
 }
 
 // tellCheckTake is tell_take with a token, its text given back in place of left in a file: tellhandoff's
