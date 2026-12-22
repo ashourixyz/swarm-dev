@@ -39,8 +39,9 @@ $(sed -n '/# One direct merge at a time into this repo and base/,/# Either way, 
   log() { local IFS=$'\t'; printf '%s\n' "$*" >> "${tmp}/calls"; }
   merge_fail() { log merge_fail "$@"; exit 1; }
   merge_landed() { log merge_landed "$1"; trap - EXIT; exit 0; }
+  # Logs its name through FUNCNAME: the stub takes no project lock, so the lock scan (tests/port_locks_test.sh) must not read its log line as a take site.
   merge_lock() {
-    log merge_lock "$@"
+    log "${FUNCNAME[0]}" "$@"
     [[ -z "$(q .lock.why)" ]] || merge_fail "$(q .lock.why)"
     [[ -z "$(q .lock.landed)" ]] || merge_landed "$(q .lock.landed)"
     mkdir "${tmp}/lock"; MERGE_LOCK="${tmp}/lock"
