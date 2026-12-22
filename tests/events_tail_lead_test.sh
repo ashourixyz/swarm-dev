@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # events_tail_lead_test.sh — lifecycle.sh's events.tsv readers read the outcome without its key=value tail
 # (EVENT_OUTCOME_AWK's outcome, events_outcome.outcome, or a cut at EVENT_SEP), so a tail on every row changes
-# nothing they decide. Each reader runs with bin/lib sourced over a stand-in project (events_project) and over
-# its copy with ` ~~ k=v` on every row, and same_output compares the two:
+# nothing they decide. Each reader runs over a stand-in project (events_project) and over its copy with
+# ` ~~ k=v` on every row, and same_output compares the two:
 #   - over the v0.29.1 fixture plus six synthetic merge and review rows, for every target of a line these
 #     readers read (story, escalate, agent, reset*, review, merge; any other target reads as none): build_started
-#     and top_rung_since by what they print, stepped_up_since by exit status. Untailed, each text reader prints a
+#     and top_rung_since by what swarm.sh's _build-started and _top-rung-since print, and stepped_up_since, with
+#     bin/lib sourced, by exit status. Untailed, each text reader prints a
 #     time for some target, and the predicate succeeds for one target and fails for another. Whether a story's PR
 #     waits on the user's merge is read from outside, as swarm.sh wait --lead decides it: each target is a story
 #     in review with a stop note, and a `stopped:` line is missing exactly when the user merges it.
@@ -36,9 +37,9 @@ check() { # <name> <test...>
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
 }
 
-# with_lib — source bin/lib over the project in the cwd, as swarm.sh does. Run it in a subshell: the readers
-# below are each one, through same_output's $(...). Its agent_name is swarm.sh's with no forks, for the
-# lower-case names these rows hold: build_started calls it once a target. It gives binary_run its frame.
+# with_lib — source bin/lib over the project in the cwd, as swarm.sh does, for stepped_up_since and resend_pass,
+# which no swarm.sh form runs alone. Run it in a subshell: the readers below are each one, through
+# same_output's $(...). It gives binary_run its frame.
 with_lib() {
   PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/docs"; AGENT_NAME_MAX=32
   CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2; CFG_stall_minutes=30
@@ -52,9 +53,7 @@ with_lib() {
   source "${REPO}/bin/lib/merge.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
-  # shellcheck disable=SC2329  # bin/lib's readers call it, which shellcheck no longer traces from here
-  agent_name() { local n="${1//[^a-z0-9_-]/-}"; [[ "${n}" =~ ^[a-z] ]] || n="s${n}"; printf '%s' "${n:0:32}"; }
-  # build_started runs the binary's _build-started, so binary_run gets swarm.sh's die and settings.
+  # resend_pass runs the binary's _resend-rows, so binary_run gets swarm.sh's die and settings.
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
@@ -86,14 +85,17 @@ fixture_targets() {
 }
 
 # fixture_reads — `<reader>\t<target>\t<result>` for each reader and every target of a line it reads in the
-# project's events.tsv: a text reader's output, a predicate's exit status. Each target costs some ten forks, so
-# a target no such line names, for which every reader gives nothing or fails whatever the tail, is skipped.
+# project's events.tsv: a text reader's output, a predicate's exit status. build_started and top_rung_since are
+# read from outside, through `swarm.sh _build-started` and `swarm.sh _top-rung-since` (both read-only, so
+# neither logs a line); stepped_up_since, which no swarm.sh form runs on the bash, through with_lib. Each target
+# costs some ten forks and two swarm.sh runs, so a target no such line names, for which every reader gives
+# nothing or fails whatever the tail, is skipped.
 fixture_reads() (
   with_lib
   local t rc
   while IFS= read -r t; do
-    printf 'build_started\t%s\t%s\n' "${t}" "$(build_started "${t}")"
-    printf 'top_rung_since\t%s\t%s\n' "${t}" "$(top_rung_since "${t}")"
+    printf 'build_started\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _build-started "${t}")"
+    printf 'top_rung_since\t%s\t%s\n' "${t}" "$(env -u SWARM_PROJECT bash "${REPO}/bin/swarm.sh" _top-rung-since "${t}")"
     rc=0; stepped_up_since "${t}" 2000-01-01T00:00:00Z || rc=$?
     printf 'stepped_up_since\t%s\t%s\n' "${t}" "${rc}"
   done < <(fixture_targets)
