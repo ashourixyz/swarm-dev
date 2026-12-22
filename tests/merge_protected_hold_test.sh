@@ -130,7 +130,7 @@ granted; changes hooks/x.sh; merge "${URL}"
 refused "merge = human, granted, a story PR changing hooks/x.sh" "${URL} waits on the user's merge (merge = human, and the PR changes hooks/x.sh, which only the user merges)"
 granted; changes bin/x.sh; merge "${URL}"
 is "merge = human, granted, a story PR changing bin/x.sh merges" "${OK}" "$(events | paste -sd'|' -)"
-is "merge = human, granted: two pinned compare reads, the epic guard's and the grant's" 2 "$(compare_reads)"
+is "merge = human, granted: two pinned compare reads, the one the epic guard and the grant's hold share, and the grant lookup's" 2 "$(compare_reads)"
 # The grant's rule takes the names as written, so Hooks/x.sh passes it, but the grant's protected hold
 # reads them in any case under merge_protected = off too, and holds it.
 granted; changes Hooks/x.sh; merge "${URL}"
