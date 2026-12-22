@@ -1,0 +1,961 @@
+[
+  {
+    "name": "a merge read back at once",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a merge read back on the third read",
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}",
+      1,
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a failed merge on an open PR",
+    "merge": {
+      "rc": 1,
+      "out": "! something on stdout\n",
+      "err": "GraphQL: a line before\nX Pull request o/r#7 is not mergeable: the merge commit cannot be cleanly created.\n"
+    },
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tgh pr merge failed: X Pull request o/r#7 is not mergeable: the merge commit cannot be cleanly created."
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a failed merge on a closed PR",
+    "merge": {
+      "rc": 1,
+      "err": "X Pull request o/r#7 is closed\n"
+    },
+    "reads": [
+      "{\"state\":\"CLOSED\",\"mergeCommit\":null}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tgh pr merge failed: X Pull request o/r#7 is closed"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a merge that ran with no merged read",
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (OPEN): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "merged with no merge commit",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":null}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (MERGED, no merge commit): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "merged with a short merge commit",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"ccccccc\"}}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (MERGED, no merge commit): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "falsy merge commits read as none",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":[]}",
+      "{\"state\":\"OPEN\",\"mergeCommit\":{\"oid\":null}}",
+      "{\"state\":\"MERGED\",\"mergeCommit\":false}",
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"\"}}",
+      "{\"state\":\"MERGED\",\"mergeCommit\":{}}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (MERGED, no merge commit): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "unreadable every time",
+    "merge": {
+      "rc": 1,
+      "err": "HTTP 502: Bad Gateway\n"
+    },
+    "reads": [
+      1
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (unreadable): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a last read that fails after open ones",
+    "merge": {
+      "rc": 1,
+      "err": "X Pull request o/r#7 is not mergeable\n"
+    },
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}",
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}",
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}",
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}",
+      1
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (unreadable): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "answers the json helper raises on",
+    "reads": [
+      "not json",
+      "{\"state\":1,\"mergeCommit\":null}",
+      "{\"state\":\"MERGED\"}",
+      "{\"state\":\"MERGED\",\"mergeCommit\":\"x\"}",
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":5}}"
+    ],
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "merge_fail\tunconfirmed (unreadable): gh pr merge ran, but https://github.com/o/r/pull/7 does not read as merged; check it by hand"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "admin on with the head unmoved: no second admin check",
+    "admin": true,
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t--admin",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the admin check again after a moved head, passing",
+    "admin": true,
+    "rounds": {
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "free": true,
+      "retake": true
+    },
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head bbbbbbb, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "ci_gate\tadmin\to/r\tmain\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tsquash",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\t--admin",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the admin check again after a moved head, refusing",
+    "admin": true,
+    "rounds": {
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "free": true,
+      "retake": true
+    },
+    "admin_check": {
+      "ok": false,
+      "why": "main requires signed commits"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "ci_gate\tadmin\to/r\tmain\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tsquash",
+        "merge_fail\t--admin may not merge bbbbbbb into main: main requires signed commits; the builder pulls its branch (git pull --ff-only) before it pushes: GitHub's merge commit is not in its worktree"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a moved head under merge_admin off: no admin check",
+    "rounds": {
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "free": true,
+      "retake": true
+    },
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head bbbbbbb, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "landed while a wait had the lock freed",
+    "rounds": {
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "free": true,
+      "landed": true
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "merge_landed\talready merged: https://github.com/o/r/pull/7 merged while this run waited on bbbbbbb, by another swarm.sh merge or by hand; reconciling"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "landed with the lock held",
+    "rounds": {
+      "landed": true
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "merge_landed\talready merged: https://github.com/o/r/pull/7 merged while this run waited on aaaaaaa, by another swarm.sh merge or by hand; reconciling"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a look in the rounds ends the run as merged elsewhere",
+    "rounds": {
+      "free": true,
+      "look": "already merged: https://github.com/o/r/pull/7 merged while merge waited for its lock; reconciling"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "merge_landed\talready merged: https://github.com/o/r/pull/7 merged while merge waited for its lock; reconciling"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the rounds refuse with a hold, the lock held",
+    "rounds": {
+      "why": "held: dropped base lines",
+      "hold": "dropped-lines"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "merge_fail\theld: dropped base lines\thold=dropped-lines"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the rounds refuse once a wait freed the lock",
+    "rounds": {
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "free": true,
+      "why": "the head bbbbbbb is not green: test failed"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "merge_fail\tthe head bbbbbbb is not green: test failed"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the red base refuses after the rounds",
+    "red_base": "main is red at ddddddd: test failed; the PR merges once main is green",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "merge_fail\tmain is red at ddddddd: test failed; the PR merges once main is green"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the lock take refuses",
+    "lock": {
+      "why": "another swarm.sh merge into main of o/r has held /lock (pid 9) for 600s; nothing was merged: run this again once that merge is done"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "merge_fail\tanother swarm.sh merge into main of o/r has held /lock (pid 9) for 600s; nothing was merged: run this again once that merge is done"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a look at the lock take ends the run as merged elsewhere",
+    "lock": {
+      "landed": "already merged: https://github.com/o/r/pull/7 merged while merge waited for its lock; reconciling"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "merge_landed\talready merged: https://github.com/o/r/pull/7 merged while merge waited for its lock; reconciling"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--board merges with no route step",
+    "route": "--board",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--release runs release_moved",
+    "route": "--release",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "release_moved\to/r\tmain\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t7",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--release refused by release_moved",
+    "route": "--release",
+    "release_moved": "--release: origin/main moved since the release check, and the check on it refused",
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "release_moved\to/r\tmain\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t7",
+        "merge_fail\t--release: origin/main moved since the release check, and the check on it refused"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--lead with the base not moved",
+    "route": "--lead",
+    "reads": [
+      "{\"state\":\"MERGED\",\"mergeCommit\":{\"oid\":\"cccccccccccccccccccccccccccccccccccccccc\"}}"
+    ],
+    "want": {
+      "rc": 0,
+      "stdout": "merged: https://github.com/o/r/pull/7 (squash, head aaaaaaa, merge commit ccccccc); waiting for CI on main\n",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_moved\to/r\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tmain\t7",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "record_event\tmerge\tthe-story\tok"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--lead with the base moved",
+    "route": "--lead",
+    "base_moved": {
+      "count": "2"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_moved\to/r\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tmain\t7",
+        "merge_fail\t--lead: main has 2 commits aaaaaaa lacks, so its CI never ran with them: merge origin/main in, push, and run swarm.sh merge --lead again once the new head is green"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "--lead when base_moved refuses",
+    "route": "--lead",
+    "base_moved": {
+      "why": "cannot tell whether main moved past aaaaaaa's CI: the compare took over 60s"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_moved\to/r\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tmain\t7",
+        "merge_fail\tcannot tell whether main moved past aaaaaaa's CI: the compare took over 60s"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "a merge refused for a required review is held",
+    "merge": {
+      "rc": 1,
+      "err": "X Pull request o/r#7 is not mergeable: the base branch policy prohibits the merge.\nTo have the pull request merged after all the requirements have been met, add the `--auto` flag.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.\n"
+    },
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}"
+    ],
+    "decision": {
+      "out": "REVIEW_REQUIRED\n"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\treviewDecision\t-q\t.reviewDecision",
+        "merge_fail\theld: https://github.com/o/r/pull/7 (the repo requires an approving review); the user merges it\thold=review"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "REVIEW_REQUIRED in the refusal, its decision read failing",
+    "merge": {
+      "rc": 1,
+      "err": "GraphQL: Review required (REVIEW_REQUIRED)\n"
+    },
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}"
+    ],
+    "decision": {
+      "rc": 1
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\treviewDecision\t-q\t.reviewDecision",
+        "merge_fail\tgh pr merge failed: GraphQL: Review required (REVIEW_REQUIRED)"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "the --admin hint for another rule",
+    "merge": {
+      "rc": 1,
+      "err": "X Pull request o/r#7 is not mergeable: the head branch is not up to date with the base branch.\nTo use administrator privileges to immediately merge the pull request, add the `--admin` flag.\n"
+    },
+    "reads": [
+      "{\"state\":\"OPEN\",\"mergeCommit\":null}"
+    ],
+    "decision": {
+      "out": "APPROVED\n"
+    },
+    "want": {
+      "rc": 1,
+      "stdout": "",
+      "calls": [
+        "merge_lock\to/r\tmain",
+        "base_rounds\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t/lock",
+        "red_base\to/r\tmain",
+        "gh\tpr\tmerge\t7\t--repo\to/r\t--squash\t--match-head-commit\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "sleep\t3",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\tstate,mergeCommit",
+        "gh\tpr\tview\t7\t--repo\to/r\t--json\treviewDecision\t-q\t.reviewDecision",
+        "merge_fail\tgh pr merge failed: To use administrator privileges to immediately merge the pull request, add the `--admin` flag."
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with no story file",
+    "kind": "pull",
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with no repo dir",
+    "kind": "pull",
+    "story": true,
+    "repo_dir_fail": true,
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with nothing to do",
+    "kind": "pull",
+    "story": true,
+    "want": {
+      "rc": 0,
+      "stdout": "",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with a pull",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "out": "pulled: the-story's worktree /src/r-wt/the-story is now at bbbbbbb, fast-forwarded from aaaaaaa to GitHub's merge of main\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "pulled: the-story's worktree /src/r-wt/the-story is now at bbbbbbb, fast-forwarded from aaaaaaa to GitHub's merge of main\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with a tell",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "out": "tell: it has uncommitted changes\nthe first line for the builder.\nthe second line for the builder.\n"
+    },
+    "tell": {
+      "out": "queued: a line before\nsent nudge to the-story (pane 3)\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "nudged: the-story's builder to pull bbbbbbb into its worktree (it has uncommitted changes): sent nudge to the-story (pane 3)\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120",
+        "within\t120\ttell\tthe-story\tnudge"
+      ],
+      "lock_held": false,
+      "msg": "the first line for the builder.\nthe second line for the builder.\n"
+    }
+  },
+  {
+    "name": "pull-forward with a tell that fails",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "out": "tell: it has uncommitted changes\nthe first line.\nthe second line.\n"
+    },
+    "tell": {
+      "rc": 1,
+      "out": "swarm: no agent named the-story\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "warning: the-story's worktree lacks bbbbbbb (it has uncommitted changes), and telling its builder failed (exit 1: swarm: no agent named the-story); it pulls origin's story/the-story before its next push\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120",
+        "within\t120\ttell\tthe-story\tnudge"
+      ],
+      "lock_held": false,
+      "msg": "the first line.\nthe second line.\n"
+    }
+  },
+  {
+    "name": "pull-forward with a tell cut at its wait",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "out": "tell: it is at ddddddd, not aaaaaaa\none.\ntwo.\n"
+    },
+    "tell": {
+      "rc": 142
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "warning: the-story's worktree lacks bbbbbbb (it is at ddddddd, not aaaaaaa), and telling its builder failed (exit 142: ); it pulls origin's story/the-story before its next push\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120",
+        "within\t120\ttell\tthe-story\tnudge"
+      ],
+      "lock_held": false,
+      "msg": "one.\ntwo.\n"
+    }
+  },
+  {
+    "name": "pull-forward with no message file",
+    "kind": "pull",
+    "story": true,
+    "mktemp_fail": true,
+    "pull": {
+      "out": "tell: it has uncommitted changes\none.\ntwo.\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "warning: the-story's worktree lacks bbbbbbb (it has uncommitted changes), and its builder was not told: mktemp failed\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  },
+  {
+    "name": "pull-forward with a tell line alone",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "out": "tell: it has uncommitted changes"
+    },
+    "tell": {
+      "out": "sent\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "nudged: the-story's builder to pull bbbbbbb into its worktree (it has uncommitted changes): sent\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120",
+        "within\t120\ttell\tthe-story\tnudge"
+      ],
+      "lock_held": false,
+      "msg": "tell: it has uncommitted changes\n"
+    }
+  },
+  {
+    "name": "pull-forward that fails",
+    "kind": "pull",
+    "story": true,
+    "pull": {
+      "rc": 2,
+      "out": "part of a line\n"
+    },
+    "want": {
+      "rc": 0,
+      "stdout": "part of a line\nwarning: the-story's worktree may lack bbbbbbb, and its builder was not told: _pull-forward failed (exit 2)\n",
+      "calls": [
+        "binary_run\t_pull-forward\tthe-story\t/src/r-wt/the-story\taaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tstory/the-story\tmain\t120"
+      ],
+      "lock_held": false,
+      "msg": ""
+    }
+  }
+]

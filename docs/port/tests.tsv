@@ -3,7 +3,7 @@
 # tests/port_tests_list_test.sh applies the rule below to every tests/*_test.sh and fails on a test it finds with no row here.
 # Columns, tab-separated: file, reach, mark, go_check, epic.
 # reach: each way the test reaches inside, comma-separated. Comment lines don't count.
-#   lib: it sources a bin/lib/*.sh, itself or through a helper under tests/ (tests/merge_fixture.sh sources agents.sh in a bash -c).
+#   lib: it sources a bin/lib/*.sh, itself or through a helper under tests/.
 #   py: it names a bin/lib/*.py file, or imports a module of that name.
 #   text: it reads a file under bin/ or hooks/ as text: grep, sed, awk, cat, head, tail, wc, perl, diff, cmp, cut, open(), a < redirect or a python3 -c program on the path, a loop over such paths, or git ls-files or os.walk over bin/ or hooks/.
 #   Reading hooks/hooks.json is no reach, since it is the plugin's config and the port keeps it.
@@ -32,6 +32,7 @@ internal/epicguard/stagegate_test.go	lib,text	rewrite-from-outside	retired-with:
 internal/events/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/frontmatter/bash_compare_test.go	lib,text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/initproject/repo_test.go	lib,text	rewrite-from-outside	retired-with: port-board-pr	port-board-pr
+internal/merge/lock_bash_test.go	lib	rewrite-from-outside		port-merge
 internal/merge/protected_bash_test.go	text	rewrite-from-outside	retired-with: port-board-readers	port-board-readers
 internal/plugin/bash_compare_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
 internal/policy/policy_test.go	text	rewrite-from-outside	retired-with: bash-retired	bash-retired
@@ -70,7 +71,7 @@ tests/diff_allow_test.sh	text	rewrite-from-outside	retired-with: port-status	por
 tests/diff_run_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/doc_check_test.sh	text	rewrite-from-outside	doc_check reads the command and setting names from the Go dispatch table and settings list as well as the bash, and fails when it finds none; the settings half goes to board-store with the Go config package, the command half to port-frame with the Go dispatch table, and the bin/ported markers stand in for the table until then (agreed by the user on 2026-11-22)	board-store
 tests/doctor_test.sh	python3-stub	rewrite-from-outside		bash-retired
-tests/dropped_hold_glue_test.sh	lib	rewrite-from-outside		port-merge
+tests/dropped_hold_glue_test.sh		rewrite-from-outside		port-merge
 tests/dropped_lines_test.sh		rewrite-from-outside		helpers-dropped-lines
 tests/env_allowlist_test.sh	lib	rewrite-from-outside		port-status
 tests/epic_codex_test.sh	text	rewrite-from-outside	a Go test fails when anything but codex-review runs codex exec review, and when finding_rule's text drops a reason or reviewer it names	port-story
@@ -114,32 +115,32 @@ tests/lib_path_test.sh	py,text	rewrite-from-outside	retired-with: helpers-panes	
 tests/lint_test.sh	py,text	rewrite-from-outside	go-layers' CI check fails any package but the clock reading the time, as scripts/lint's python-clock rule does for bin/lib/*.py	go-layers
 tests/log_finding_test.sh	py	rewrite-from-outside		helpers-shared
 tests/loose_match_test.sh	text	rewrite-from-outside	a Go check fails a regexp built from a variable that is not passed through regexp.QuoteMeta	first-port
-tests/merge_admin_test.sh	lib	rewrite-from-outside		port-merge
-tests/merge_base_accept_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_admin_test.sh		rewrite-from-outside		port-merge
+tests/merge_base_accept_test.sh		rewrite-from-outside		port-merge
 tests/merge_base_moved_test.sh	lib,py	rewrite-from-outside		helpers-ci-gate
-tests/merge_base_update_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_base_update_test.sh		rewrite-from-outside		port-merge
 tests/merge_base_update_wait_test.sh		rewrite-from-outside		port-wait-pr
 tests/merge_board_note_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/merge_board_root_test.sh		rewrite-from-outside		port-next
 tests/merge_ci_budget_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-ci-gate
 tests/merge_costs_setting_test.sh	lib	rewrite-from-outside		port-reconcile
-tests/merge_graphql_reads_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_graphql_reads_test.sh		rewrite-from-outside		port-merge
 tests/merge_guard_test.sh	python3-stub	rewrite-from-outside		helpers-shared
-tests/merge_lock_test.sh	lib	rewrite-from-outside		port-merge
-tests/merge_main_ci_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_lock_test.sh		rewrite-from-outside		port-merge
+tests/merge_main_ci_test.sh		rewrite-from-outside		port-merge
 tests/merge_note_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/merge_protected_hold_test.sh	lib	rewrite-from-outside		port-reconcile
 tests/merge_protected_setting_test.sh	lib	rewrite-from-outside		port-reconcile
-tests/merge_pull_forward_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_pull_forward_test.sh		rewrite-from-outside		port-merge
 tests/merge_queue_test.sh	lib,py,text	rewrite-from-outside	a Go test of ci_gate's handling of the signals a merge sends it, in place of the test that runs a patched copy of ci_gate.py's source	helpers-ci-gate
-tests/merge_requeue_test.sh	lib	rewrite-from-outside		port-merge
-tests/merge_release_queue_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_requeue_test.sh		rewrite-from-outside		port-merge
+tests/merge_release_queue_test.sh		rewrite-from-outside		port-merge
 tests/merge_rules_gates_test.sh	lib,py	rewrite-from-outside		helpers-shared
 tests/merge_rules_own_release_test.sh	lib	rewrite-from-outside		helpers-shared
 tests/merge_rules_test.sh	lib,py,python3-stub	rewrite-from-outside		helpers-shared
 tests/merge_rules_who_test.sh	lib	rewrite-from-outside		helpers-shared
-tests/merge_test.sh	lib,text	rewrite-from-outside	a Go test checks the release-grant refusal's message, which the test now greps out of internal/release/check.go	port-merge
-tests/merge_waiter_test.sh	lib	rewrite-from-outside		port-merge
+tests/merge_test.sh		rewrite-from-outside	a Go test checks the release-grant refusal's message (readerReleaseNoGrant in cmd/swarm/reader_release_test.go); the test drives that refusal through swarm.sh merge --release, no longer grepping internal/release/check.go	port-merge
+tests/merge_waiter_test.sh		rewrite-from-outside		port-merge
 tests/model_fit_test.sh	py	rewrite-from-outside		helpers-shared
 tests/next_agents_test.sh		rewrite-from-outside		port-story
 tests/next_release_test.sh	text	rewrite-from-outside	nothing to keep: the file it reads is .claude-plugin/plugin.json, through ${SWARM%/bin/swarm.sh}, not one under bin/	port-story
@@ -174,7 +175,7 @@ tests/retro_incidents_test.sh	py	rewrite-from-outside		helpers-shared
 tests/retro_test.sh	py	rewrite-from-outside		helpers-shared
 tests/review_agent_test.sh	lib	rewrite-from-outside		port-board-readers
 tests/review_handoff_gaps_test.sh	lib	rewrite-from-outside	still reached inside, through its lib harness: story_conductor, conduct_brief, review_rule and finding_rule	port-review-agent
-tests/review_head_test.sh	lib	rewrite-from-outside		port-merge
+tests/review_head_test.sh		rewrite-from-outside		port-merge
 tests/review_test.sh	lib,python3-stub	rewrite-from-outside		port-agent-starts
 tests/review_yield_test.sh	py,text	rewrite-from-outside	a Go test shows flow's merged-without-codex block makes no gh call, in place of the cut copy of flow_reviewers.py	helpers-flow-reviews
 tests/roles_test.sh	text	rewrite-from-outside	TestRolesCheckEveryRoleStarted in cmd/swarm/roles_check_test.go fails a role in the Go role table that no command file's agent line and no Go start call passes	port-board-readers
@@ -196,7 +197,7 @@ tests/time_in_state_test.sh	py	rewrite-from-outside		helpers-flow-queues
 tests/timeouts_test.sh	lib,text	rewrite-from-outside	a Go check fails a gh, herdr or curl call that runs with no deadline	first-port
 tests/unsent_brief_test.sh	py,python3-stub	rewrite-from-outside		helpers-panes
 tests/update_test.sh	lib	rewrite-from-outside		bash-retired
-tests/upgrade_merge_hold_test.sh	lib	rewrite-from-outside		port-merge
+tests/upgrade_merge_hold_test.sh		rewrite-from-outside		port-merge
 tests/usage_estimate_test.sh	py	rewrite-from-outside		helpers-panes
 tests/wait_locks_mixed_test.sh	lib	rewrite-from-outside		port-wait-agent
 tests/wait_pr_cache_test.sh	py,python3-stub	rewrite-from-outside		helpers-ci-gate

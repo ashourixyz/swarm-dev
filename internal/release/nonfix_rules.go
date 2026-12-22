@@ -421,6 +421,13 @@ func (j *nonfixRulesJudge) merged(base, head string, isList func(string) bool) (
 	return f[0], nil
 }
 
+// FixOrPort is minor_note's question of a story's text: whether its fix: or its port: is true as the
+// judge reads each key (FMText's value, nonfixRulesValue's cut, then exactly true), so merge's note and
+// the gate read the two keys by one rule. It decides nothing the gate decides.
+func (d Deps) FixOrPort(txt string) bool {
+	return nonfixRulesValue(d.Reads.FMText(txt, "fix")) == "true" || nonfixRulesValue(d.Reads.FMText(txt, "port")) == "true"
+}
+
 // nonfixRulesValue is a fix: or port: value as the gate trims it: cut at its first #, then its
 // trailing blanks off, as stage_of takes them.
 func nonfixRulesValue(v string) string {

@@ -29,9 +29,9 @@ type Pair struct {
 	Value string
 }
 
-// Writer writes an item's board state as bin/lib/board.sh's state_set and state_write do, through
-// the Reader's Store, Board and ProjectDir. Lock takes the item's lock, waiting up to Wait. With
-// CheckKeys, Set refuses a key not in SET_FM_KEYS first, as set_fm does.
+// Writer writes an item's board state as bin/lib/board.sh's state_set, state_write and
+// protected_record do, through the Reader's Store, Board and ProjectDir. Lock takes the item's lock,
+// waiting up to Wait. With CheckKeys, Set refuses a key not in SET_FM_KEYS first, as set_fm does.
 type Writer struct {
 	Reader
 	Lock      Lock
@@ -56,9 +56,17 @@ func (w Writer) Set(item string, pairs []Pair) error {
 			}
 		}
 	}
+	return w.writerLocked(item, "set_fm", func(state string) error { return w.Write(item, state, pairs) })
+}
+
+// writerLocked is the frame of Set and Protected: it refuses an item that is not a story or epic on the
+// board (an error that starts with name), makes the state file's folder and checks it is writable,
+// then runs write with the state file's path under the item's lock, and lets go of the lock whether or
+// not write worked. Each error is bash's die text, without die's "swarm: ".
+func (w Writer) writerLocked(item, name string, write func(state string) error) error {
 	state := w.statePath(item, "")
 	if state == "" {
-		return fmt.Errorf("set_fm: %s is not a story or epic in %s", item, w.Board)
+		return fmt.Errorf("%s: %s is not a story or epic in %s", name, item, w.Board)
 	}
 	// Checked before the lock, as bash does, so a folder that cannot be written is not read as a lock
 	// that is held.
@@ -78,7 +86,7 @@ func (w Writer) Set(item string, pairs []Pair) error {
 	if err != nil {
 		return fmt.Errorf("board state: cannot take %s", lock)
 	}
-	werr := w.Write(item, state, pairs)
+	werr := write(state)
 	if err := unlock(); err != nil {
 		return fmt.Errorf("board state: cannot remove %s; remove it by hand", lock)
 	}
@@ -109,9 +117,9 @@ func (e writerError) Unwrap() error { return e.err }
 
 // Write is state_write: the pairs over the state file, which it reads (none when it is not a regular
 // file) with the item, and writes through Store.WriteAtomic (writerOutput). A state file left empty is then
-// removed. It takes no lock: its caller holds the item's, as Set and bash's protected_record do. When a
-// step fails it fails with bash's text, and a failed WriteAtomic leaves the state file's bytes as they
-// were and no temp file.
+// removed. It takes no lock: its caller holds the item's, as Set, Protected and bash's protected_record
+// do. When a step fails it fails with bash's text, and a failed WriteAtomic leaves the state file's
+// bytes as they were and no temp file.
 func (w Writer) Write(item, state string, pairs []Pair) error {
 	data, err := w.Store.ReadFile(item)
 	if err != nil {

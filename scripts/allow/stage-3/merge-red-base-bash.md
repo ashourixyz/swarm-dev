@@ -15,6 +15,7 @@ The merge_base_* fixtures that merge (tests/diff_fixtures_merge_base.sh, added a
 merge_union_resolved (tests/diff_fixtures_merge_union.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
 merge_flaky (tests/diff_fixtures_fix_main.sh, added after this story merged) makes the same three reads, so the tag run against a tag before this story covers them here.
 merge_reconcile_fail (tests/diff_fixtures_merge_after.sh, added after this story merged) makes them too.
+The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
 
 ## merge_base_board_other files
 
@@ -873,6 +874,64 @@ merge_reconcile_fail (tests/diff_fixtures_merge_after.sh, added after this story
 
 ```diff
  gh api repos/o/r/compare/1111111111111111111111111111111111111111...main
++gh api --jq .sha repos/o/r/commits/main
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
++gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
+```
+
+## merge_queue_bad files
+
+```diff
+ written <root>/fx/1111111111111111111111111111111111111111.status.n
++written <root>/fx/7777777777777777777777777777777777777777.checks.n
++written <root>/fx/7777777777777777777777777777777777777777.status.n
++written <root>/fx/commit.main.n
+```
+
+## merge_queue_bad file:<root>/fx/7777777777777777777777777777777777777777.checks.n
+
+```diff
+^
++1
+```
+
+## merge_queue_bad file:<root>/fx/7777777777777777777777777777777777777777.status.n
+
+```diff
+^
++1
+```
+
+## merge_queue_bad file:<root>/fx/commit.main.n
+
+```diff
+^
++1
+```
+
+## merge_queue_bad file:<root>/gh.log
+
+```diff
+ pr view 7 --repo o/r --json state
++api --jq .sha repos/o/r/commits/main
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs?per_page=100
++api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status?per_page=100
+```
+
+## merge_queue_bad file:<root>/proj/.swarm/gh-calls.tsv
+
+```diff
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
+ <time>	-	swarm.sh merge	pr view	graphql	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/main	rest	-	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/check-runs	rest	paginate	0
++<time>	-	swarm.sh merge	api repos/o/r/commits/:id/status	rest	paginate	0
+```
+
+## merge_queue_bad calls:fg
+
+```diff
+ gh pr view 7 --repo o/r --json state
 +gh api --jq .sha repos/o/r/commits/main
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/check-runs\?per_page=100
 +gh api --paginate repos/o/r/commits/7777777777777777777777777777777777777777/status\?per_page=100
