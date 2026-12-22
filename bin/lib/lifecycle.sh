@@ -169,29 +169,15 @@ step_up() {
 
 # step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
 # of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# the story command never starts again), not under the lead's hold (under_lead_hold), with a worktree, and, as a close asks, no PR on story/<slug>
+# the story command never starts again), not under the lead's hold, with a worktree, and, as a close asks, no PR on story/<slug>
 # merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
-# repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. Run in the caller's shell, so a
-# die is the command's own.
+# repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. The
+# binary's _step-up-story (cmd/swarm/step_up_story.go, internal/stepup's Story) decides, printing the three
+# a line each, gh's list last; this runs in the caller's shell, so a die (its refusal) is the command's own.
 step_up_story() {
-  local f="${BOARD}/stories/$1.md" url prs
-  [[ "$1" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || die "step-up: no story ${f}"
-  [[ "$(fm "${f}" status)" == ready ]] || die "step-up: $1 is not status: ready; nothing was closed"
-  agent_kind "$(fm "${f}" kind)" || die "step-up: $1 is kind: $(fm "${f}" kind), which no agent builds; nothing was closed"
-  [[ -z "$(get_fm "${f}" held_by)" ]] \
-    || die "step-up: $1 is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was closed"
-  ! under_lead_hold "$1" step-up || die "step-up: $1 is held by the lead (${LEAD_HOLD_WHY}), so no step-up runs until swarm.sh hold --release $1; nothing was closed"
-  STEP_SRC="$(repo_dir "$(fm "${f}" repo)")" || die "step-up: $1: ${STEP_SRC}"
-  [[ -d "$(worktree_for "${STEP_SRC}" "$1")" ]] \
-    || die "step-up: $1 has no worktree at $(worktree_for "${STEP_SRC}" "$1"), so there is no build to hand on; nothing was closed"
-  if ! url="$(git -C "${STEP_SRC}" remote get-url origin 2>/dev/null)" \
-     || ! prs="$(gh pr list -R "${url}" --head "story/$1" --state all --json state,url,autoMergeRequest </dev/null 2>/dev/null)" \
-     || ! STEP_PR="$(json "next((p['url'] for p in d if p['state'] == 'OPEN'), '')" <<< "${prs}" 2>/dev/null)"; then
-    die "step-up: could not list the PRs on story/$1 (git or gh), so nothing was closed"
-  fi
-  STEP_PRS="${prs}"
-  [[ "$(json "any(p['state'] == 'MERGED' or (p['state'] == 'OPEN' and p.get('autoMergeRequest')) for p in d)" <<< "${prs}")" == False ]] \
-    || die "step-up: a PR on story/$1 has merged or is set to auto-merge, so its build is done, not stuck; nothing was closed"
+  local out
+  out="$(binary_run _step-up-story "$1")" || die "${out}"
+  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"; STEP_PRS="${out#*$'\n'}"
 }
 
 # step_up_resume <slug> — `step-up --resume`: start the rung a step-up closed the old builder for but

@@ -121,6 +121,7 @@ log_finding
 deliver_body
 story_env_body
 story_stacked_one
+step_up_story_body
 agent_claude_builder
 resume_start_body
 dropped_own_story
