@@ -13,6 +13,9 @@ package merge
 //   - Under merge = human, a PR the grant read puts under no HLD for a protected path is refused naming
 //     Find's reason, as `swarm.sh grants <PR URL>` prints it after `held: ` (protectedHoldWaitsFor).
 //     Bash's _reader pr-hld dropped the reason, so merge_grant said no HLD grants merge for it.
+//   - Under merge = human the grant's hold runs whatever merge_protected says, where bash's ran only when
+//     it was not off. The grant read takes the paths as written, so under off a path in another case of
+//     letters (Hooks/x.sh) passed it and merged; now the hold reads it in any case, lifts none, and holds it.
 
 import (
 	"errors"
@@ -55,8 +58,8 @@ type ProtectedHoldPR struct {
 	// any other exit, why the files could not be read.
 	FilesExit int
 	Files     string
-	// Kept says story_files kept the files for the grant's hold (GRANT_FILES_RC set): on the story route
-	// under merge = human, when merge_protected is not off.
+	// Kept says story_files kept the files for the grant's hold (GuardFiles.Grant set): on the story
+	// route and --lead under merge = human, whatever merge_protected says.
 	Kept bool
 }
 
@@ -198,9 +201,11 @@ type ProtectedHoldGrantReads struct {
 }
 
 // ProtectedHoldGrant is merge_pr's grant step under merge = human: merge_grant, then the protected hold
-// on the files story_files kept for it (grant_protected), then the money hold. A PR no grant covers is
-// refused as such (protectedHoldGrantWhy), with no hold= field, and its protected hold never runs, so
-// it never logs a lifted line.
+// on the files story_files kept for it (grant_protected), under every merge_protected value, then the
+// money hold. So a protected path the grant read missed, written in another case of letters, waits on
+// the user unless merge_protected lifts it. A PR no grant covers is refused as such
+// (protectedHoldGrantWhy), with no hold= field, and its protected hold never runs, so it never logs a
+// lifted line.
 func ProtectedHoldGrant(pr ProtectedHoldPR, reads ProtectedHoldGrantReads, io ProtectedHoldIO) ProtectedHoldOutcome {
 	if why := protectedHoldGrantWhy(pr, reads); why != "" {
 		return ProtectedHoldOutcome{Refusal: why}

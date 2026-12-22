@@ -104,7 +104,7 @@ func (m *mergeRun) storyFiles(ctx context.Context) (target, refusal, hold string
 	f := m.c.frame
 	changed, _ := strconv.Atoi(m.pr.Changed)
 	m.guard = merge.GuardStoryFiles(merge.GuardStory{URL: m.a.URL, Head: m.head, Repo: m.a.Repo, Changed: changed,
-		Merge: f.setting(mergeKey), MergeProtected: f.setting(mergeProtKey), LeadEpics: f.setting(readerEpicguardLeadEpics),
+		Merge: f.setting(mergeKey), LeadEpics: f.setting(readerEpicguardLeadEpics),
 		BoardInRepo: f.boardInRepo, BoardRel: f.boardRel, Item: m.item, Project: f.project, Limit: m.movedWait,
 		Pinned: func() (string, bool) { return m.pinned(ctx) },
 		Protected: func(ok bool, out string) (string, string) {

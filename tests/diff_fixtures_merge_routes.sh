@@ -67,6 +67,18 @@ fx_merge_grant_refused() {
   diff_merge "${URL}"
 }
 
+# merge = human, story s in review under epic g, under agreed HLD h granting merge, and the PR changes
+# Hooks/x.sh: the grant lookup reads the names as written and passes it, then the grant's protected
+# hold, which reads them in any case of letters and under merge_protected = off lifts none, holds it
+# (hold=protected). The named call is the read of the PR's files at the pin, and the command is
+# diff_fixtures_merge_readers.sh's readers_merge, which masks the time in the hold's record. Break:
+# story_files hands the grant's hold no read under off (protected-hold-grant's fix reverted), and merge
+# goes on to merge the PR.
+fx_merge_grant_case() {
+  diff_merge_project "merge = human"; hld h merge g; item s "status: review" "prs: ${URL}" "epic: g"
+  readers_changes Hooks/x.sh; readers_compare; readers_merge "${TREE}" "${URL}"
+}
+
 # --release on a base with a merge queue that holds #12 as well as the release: release_queue_empty
 # refuses under merge's lock, naming #12 and the command to run again, and enqueues nothing. The stub
 # serves both of the base's queue reads from mq: the first (ci_gate queue) finds the queue, and the

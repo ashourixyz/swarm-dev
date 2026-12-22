@@ -323,3 +323,16 @@ The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this
 ^
 +gh pr view https://github.com/o/r/pull/7 --json state
 ```
+
+## merge_grant_case calls:[bash <tree>/bin/gh-shim/gh pr view https://github.com/o/r/pull/7 --json state] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+-gh pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_grant_case calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+^
++gh pr view https://github.com/o/r/pull/7 --json state
+```
