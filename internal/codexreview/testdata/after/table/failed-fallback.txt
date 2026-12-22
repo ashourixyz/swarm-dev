@@ -1,0 +1,6 @@
+in: rc=2 kind=- findings=- left=300 try=1 fallback=opus
+asked: 
+keep-tail main rc=2
+end codex=failed
+codex did not review: codex exited 2
+exit 2

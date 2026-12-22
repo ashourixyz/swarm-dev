@@ -1,0 +1,7 @@
+in: rc=1 kind=rate findings=- left=180 try=1 fallback=opus
+asked: 
+keep-tail main rc=1
+event incident | codex-main | codex-limit: rate limit
+retry-wait codex-main
+continue try=2
+exit 0
