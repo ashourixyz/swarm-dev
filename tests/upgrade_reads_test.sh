@@ -163,8 +163,9 @@ check "the closed check's processes do not grow with the agents" "yes" \
 bash -c 'while [ -e "$1" ]; do echo "proc x" >> "$2"; done' upgrade-reads-flake-load "${H}/writing" "${LOG}" & writer=$!
 for ((i = 0; i < 300; i++)); do "${H}/bin/herdr" agent list > /dev/null; done
 rm -f "${H}/writing"; wait "${writer}" || true
-check "the herdr stub logs each call whole, whatever else writes to the log beside it" "0|300" \
-  "$(grep -cvE '^(agent list |proc x)$' "${LOG}" || true)|$(grep -cx 'agent list ' "${LOG}" || true)"
+# At least 300 whole lines, not exactly: an earlier case's wake check may read herdr's list in the meantime.
+check "the herdr stub logs each call whole, whatever else writes to the log beside it" "0|yes" \
+  "$(grep -cvE '^(agent list |proc x)$' "${LOG}" || true)|$(if (($(grep -cx 'agent list ' "${LOG}" || true) >= 300)); then echo yes; else echo no; fi)"
 
 # --- Looking up each closed agent's story reads the board once a round: with 30 more stories, the run
 # starts no more processes than with none. bash ran agent_name on every story's slug for each closed
