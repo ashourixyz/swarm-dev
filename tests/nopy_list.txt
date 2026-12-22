@@ -249,6 +249,7 @@ merges_only_body python3 awk sed perl curl
 project_rules_body python3 awk
 dropped_body python3 awk sed perl curl
 builder_state_body python3 awk
+builder_model_body python3 awk sed perl curl tr
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
 pane_stop_body python3 awk sed perl cksum tr
