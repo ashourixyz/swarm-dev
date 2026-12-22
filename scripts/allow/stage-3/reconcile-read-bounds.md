@@ -10,6 +10,7 @@ pr_state reads one PR in a pipeline, `gh pr view <url> --json state | json ...`,
 The base tree ran gh as that pipeline's first element, so bash exec'd bin/gh-shim/gh there, and the run labels the step by the shim's argv.
 This tree runs the call under within, through the function reconcile_gh, so bash forks a subshell for that element, which runs perl and then the shim; the run labels the step by that subshell's argv, swarm.sh's.
 The call, its arguments and its place in the run are the same: only the step's label moves.
+The merge routes fixtures (tests/diff_fixtures_merge_routes.sh, added after this story merged) cross the same change, so the tag run against a tag before this story covers it here.
 
 ## dropped_merge_head_carried calls:[bash <tree>/bin/gh-shim/gh pr view https://github.com/o/r/pull/7 --json state] gh pr view https://github.com/o/r/pull/7 --json state
 
@@ -308,4 +309,17 @@ The call, its arguments and its place in the run are the same: only the step's l
 ```diff
 ^
 +gh pr view https://github.com/o/r/pull/1 --json state
+```
+
+## merge_queue_bad calls:[bash <tree>/bin/gh-shim/gh pr view https://github.com/o/r/pull/7 --json state] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+-gh pr view https://github.com/o/r/pull/7 --json state
+```
+
+## merge_queue_bad calls:[bash <tree>/bin/swarm.sh merge https://github.com/o/r/pull/7] gh pr view https://github.com/o/r/pull/7 --json state
+
+```diff
+^
++gh pr view https://github.com/o/r/pull/7 --json state
 ```

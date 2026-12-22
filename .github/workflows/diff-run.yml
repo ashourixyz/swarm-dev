@@ -142,17 +142,18 @@ jobs:
         run: |
           git show "${BASE_SHA}:scripts/board-only.sh" > "${RUNNER_TEMP}/board-only.sh" || cp scripts/board-only.sh "${RUNNER_TEMP}/board-only.sh"
           bash "${RUNNER_TEMP}/board-only.sh"
-      # The merge fixtures: tests/diff_fixtures_merge.sh's, tests/diff_fixtures_merge_base.sh's (a moved base)
-      # and tests/diff_fixtures_merge_union.sh's (merge's own merge of the base, for a list-file conflict).
+      # The merge fixtures: tests/diff_fixtures_merge.sh's, tests/diff_fixtures_merge_base.sh's (a moved base),
+      # tests/diff_fixtures_merge_union.sh's (merge's own merge of the base, for a list-file conflict)
+      # and tests/diff_fixtures_merge_routes.sh's (merge's refusals, its queue cases, the admin recheck and --lead).
       - name: Run the merge fixtures ten times, head against head
         if: steps.gate.outputs.board_only != 'true' && github.event_name != 'workflow_dispatch'
         run: |
-          for f in tests/diff_fixtures_merge.sh tests/diff_fixtures_merge_base.sh tests/diff_fixtures_merge_union.sh; do
+          for f in tests/diff_fixtures_merge.sh tests/diff_fixtures_merge_base.sh tests/diff_fixtures_merge_union.sh tests/diff_fixtures_merge_routes.sh; do
             [[ -f "${f}" ]] || { echo "no ${f}, so no merge fixture to run from it" >&2; exit 1; }
             n="$(bash -c 'source "$1" && declare -F' _ "${f}" | awk '$3 ~ /^fx_/' | wc -l)"
             [[ "${n}" -gt 0 ]] || { echo "${f} defines no fx_ fixture" >&2; exit 1; }
           done
-          mapfile -t names < <(bash -c 'source tests/diff_fixtures_merge.sh && source tests/diff_fixtures_merge_base.sh && source tests/diff_fixtures_merge_union.sh && declare -F' | awk '$3 ~ /^fx_/ { print substr($3, 4) }')
+          mapfile -t names < <(bash -c 'source tests/diff_fixtures_merge.sh && source tests/diff_fixtures_merge_base.sh && source tests/diff_fixtures_merge_union.sh && source tests/diff_fixtures_merge_routes.sh && declare -F' | awk '$3 ~ /^fx_/ { print substr($3, 4) }')
           echo "the merge fixtures: ${names[*]}"
           git worktree add --detach "${RUNNER_TEMP}/head" HEAD
           bash tests/diff_run.sh --times 10 "${GITHUB_WORKSPACE}" "${RUNNER_TEMP}/head" "${names[@]}"
