@@ -209,6 +209,11 @@ cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh te
 # close's failed_build and impossible_refused in Go (internal/closebuild): the tests that run swarm.sh close on a
 # builder, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incidents_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step-up's story check in Go (internal/stepup's Story, the _step-up-story entry): the tests that step a build up,
+# resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for its body fixture, and the Go
+# row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
+# It comes before the Go module row, which would take it.
+internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's session copy in Go (internal/sessionarchive's Archive), which the _archive entry runs too: the tests that
 # close an agent with a session or run _archive, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/sessionarchive/**	tests/close_test.sh tests/conductor_close_test.sh tests/lib_path_test.sh tests/cost_test.sh tests/outcomes_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh

@@ -140,11 +140,25 @@ func (d Deps) ImpossibleRefused(name string) (string, bool) {
 	return "", false
 }
 
-// agentKind is agent_kind (bin/lib/build.sh) over the frame's AGENT_KINDS: true for an empty kind,
-// which means code, or one of Kinds' words.
-func (d Deps) agentKind(kind string) bool {
-	return kind == "" || slices.Contains(strings.Fields(d.Kinds), kind)
+// agentKind is AgentKind over Kinds.
+func (d Deps) agentKind(kind string) bool { return AgentKind(d.Kinds, kind) }
+
+// AgentKind is agent_kind (bin/lib/build.sh) over kinds, the frame's AGENT_KINDS, space-separated: true
+// for an empty kind, which means code, or one of kinds' words. internal/stepup's Story reads it too.
+func AgentKind(kinds, kind string) bool {
+	return kind == "" || slices.Contains(strings.Fields(kinds), kind)
 }
+
+// Merging is decideStates' first read alone, over gh's list of the PRs on story/<slug>:
+// any(p['state'] == 'MERGED' or (p['state'] == 'OPEN' and p.get('autoMergeRequest')) for p in d), with
+// an error where Python raised. internal/stepup's Story reads it, as step_up_story ran the same Python.
+func Merging(prs []byte) (bool, error) {
+	merging, _, err := decideStates(prs)
+	return merging, err
+}
+
+// Items is what Python's `for p in d` walks over a decoded gh list (decideItems).
+func Items(v any) ([]any, error) { return decideItems(v) }
 
 // pane is `agent_field "$(agent_name <slug>)" pane_id`: the pane herdr lists slug's builder in, among
 // this project's panes, or "" when there is none or the list cannot be read.
