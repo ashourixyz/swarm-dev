@@ -3,7 +3,7 @@ package merge
 // guard.go is merge's read of a PR's files at the pinned head and its epic guard, rule for rule from
 // bin/lib/merge.sh: pinned_files (GuardPinnedFiles), story_files (GuardStoryFiles), story_elsewhere
 // (guardElsewhere), epic_guard (Guard), board_epics (guardBoardEpics) and unticketed_why (guardWhy).
-// Nothing runs it yet: merge-switch wires it in place of the bash.
+// The binary's merge (cmd/swarm/merge.go) runs it.
 //
 // Each input from another package comes in as a func: the story's repo: value (internal/frontmatter),
 // and epic_unticketed and stage_gate (internal/epicguard, with merge's reader behind them). A refusal

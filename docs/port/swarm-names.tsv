@@ -14,11 +14,11 @@ SWARM_AGENT_KINDS	handoff	bin/lib/build.sh internal/flow/context.go internal/flo
 SWARM_AGENT_NAME_MAX	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_AGENT_SHELL	seam	bin/lib/agents.sh cmd/swarm/clean_env.go
 SWARM_BACKLOG_CONDUCTOR	handoff	cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/testdata/context.json internal/outcomesjoin/join.go internal/sections/flow_idle_slots.go
-SWARM_BASE_MOVED_WAIT	seam	bin/lib/merge.sh cmd/swarm/dropped_cmd.go
+SWARM_BASE_MOVED_WAIT	seam	cmd/swarm/dropped_cmd.go cmd/swarm/merge.go
 SWARM_BOARD	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_holds.go internal/sections/flow_idle_slots.go internal/sections/flow_reviewers.go
 SWARM_BOARD_PR_LOCAL_WAIT	setting	cmd/swarm/board_pr.go
 SWARM_BOARD_PR_WAIT	setting	cmd/swarm/board_pr.go
-SWARM_CALL_LINE	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/merge.sh cmd/swarm/agent.go cmd/swarm/review_agent.go cmd/swarm/state.go cmd/swarm/story.go
+SWARM_CALL_LINE	handoff	bin/lib/agents.sh bin/lib/board.sh bin/lib/merge.sh cmd/swarm/agent.go cmd/swarm/merge.go cmd/swarm/review_agent.go cmd/swarm/state.go cmd/swarm/story.go
 SWARM_CLOSE_IDLE_POLL	seam	bin/lib/lifecycle.sh
 SWARM_CLOSE_IDLE_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_CODEX_GRACE	seam	bin/swarm.sh
@@ -26,9 +26,9 @@ SWARM_CODEX_RETRY_SECONDS	seam	bin/swarm.sh
 SWARM_CODEX_SECONDS	seam	bin/swarm.sh
 SWARM_CONDUCTOR_POLL	seam	bin/lib/agents.sh
 SWARM_CONDUCTOR_SLICE_MS	seam	bin/lib/agents.sh
-SWARM_DASH_NOW	seam	bin/lib/clock.py internal/clock/clock.go
+SWARM_DASH_NOW	seam	bin/lib/clock.py cmd/swarm/protected_record.go internal/clock/clock.go
 SWARM_DEPS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
-SWARM_DROPPED_FETCH_WAIT	seam	bin/lib/merge.sh cmd/swarm/dropped_cmd.go
+SWARM_DROPPED_FETCH_WAIT	seam	cmd/swarm/dropped_cmd.go cmd/swarm/merge_front.go
 SWARM_ESCALATE_MODEL	handoff	cmd/swarm/outcomesrows.go
 SWARM_FALLBACK_MIN_SECONDS	seam	bin/swarm.sh
 SWARM_FEATURES	setting	internal/flow/context.go internal/flow/flow.go
@@ -42,7 +42,7 @@ SWARM_GH_ETAG	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go
 SWARM_GH_FRESH	handoff	bin/lib/board.sh bin/lib/gh_cache.py bin/lib/reports.sh cmd/swarm/next.go cmd/swarm/outcomesjoin.go internal/flow/context.go internal/flow/flow.go internal/flow/testdata/context.json internal/ghcache/files.go
 SWARM_GH_LOG	handoff	bin/gh-shim/gh bin/lib/agents.sh bin/swarm.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/flow/testdata/context.json
 SWARM_GH_LOG_KEEP	seam	bin/gh-shim/gh
-SWARM_GH_RATE	handoff	bin/gh-shim/gh bin/lib/merge.sh cmd/swarm/gh_env.go
+SWARM_GH_RATE	handoff	bin/gh-shim/gh cmd/swarm/gh_env.go
 SWARM_GH_STATE	handoff	bin/lib/report.py internal/flow/context.go internal/flow/testdata/context.json internal/report/gh.go internal/sections/flow.go
 SWARM_GH_SHIM_DEPTH	handoff	bin/gh-shim/gh
 SWARM_GH_TRIM_EVERY	seam	bin/gh-shim/gh
@@ -62,29 +62,28 @@ SWARM_LEAD_POLL	setting	bin/lib/lifecycle.sh
 SWARM_LEAD_PRS_WAIT	setting	bin/lib/lifecycle.sh cmd/swarm/close.go
 SWARM_LEAD_PRS_WARN_AFTER	setting	bin/lib/lifecycle.sh
 SWARM_LOCK_WAIT	handoff	bin/lib/board.sh cmd/swarm/state.go
-SWARM_MERGE_CI_GRACE	seam	bin/lib/merge.sh
-SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh cmd/swarm/frame.go internal/waitpr/args.go
-SWARM_MERGE_LOCK_PIDLESS	seam	bin/lib/merge.sh
-SWARM_MERGE_LOCK_WAIT	setting	bin/lib/merge.sh
-SWARM_MERGE_POLL	setting	bin/lib/merge.sh cmd/swarm/fix_main.go cmd/swarm/fix_notes.go internal/waitpr/args.go
-SWARM_MERGE_POLL_MAX	setting	bin/lib/merge.sh
-SWARM_MERGE_READ_WAIT	seam	bin/lib/merge.sh internal/merge/testdata/direct/record.sh
+SWARM_MERGE_CI_GRACE	seam	cmd/swarm/merge.go
+SWARM_MERGE_CI_SECONDS	setting	bin/lib/merge.sh cmd/swarm/frame.go cmd/swarm/merge.go internal/waitpr/args.go
+SWARM_MERGE_LOCK_PIDLESS	seam	cmd/swarm/merge.go
+SWARM_MERGE_LOCK_WAIT	setting	cmd/swarm/merge.go
+SWARM_MERGE_POLL	setting	cmd/swarm/fix_main.go cmd/swarm/fix_notes.go cmd/swarm/merge.go internal/waitpr/args.go
+SWARM_MERGE_POLL_MAX	setting	cmd/swarm/merge.go
+SWARM_MERGE_READ_WAIT	seam	cmd/swarm/merge.go internal/merge/testdata/direct/record.sh
 SWARM_MERGE_WAIT_LIMIT	seam	cmd/swarm/merge_waiter.go
 SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
-SWARM_NAME	handoff	bin/lib/lifecycle.sh bin/lib/merge.sh
+SWARM_NAME	handoff	bin/lib/lifecycle.sh
 SWARM_NON_FIX_WAIT	seam	bin/lib/board.sh cmd/swarm/next.go
 SWARM_NOTE_HERDR_WAIT	setting	cmd/swarm/conductor_note.go
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	cmd/swarm/init.go
 SWARM_OWN	handoff	bin/lib/board.sh cmd/swarm/panes_env.go
-SWARM_PANE	handoff	bin/lib/merge.sh
 SWARM_PANES	handoff	bin/lib/lifecycle.sh
 SWARM_POLL_CACHE	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_POLL_CACHE_AGE	handoff	cmd/swarm/gh_env.go internal/merge/pollcache.go
 SWARM_POLL_CACHE_SECONDS	handoff	bin/lib/merge.sh cmd/swarm/gh_env.go internal/merge/pollcache_lock.go
 SWARM_PR	setting	bin/swarm.sh
-SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/lifecycle.sh bin/lib/merge.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go cmd/swarm/story.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/brief/review_head.go internal/brief/review_rules.go internal/brief/rules.go internal/brief/testdata/review_gates/follow-moved.txt internal/brief/testdata/review_gates/gate-builder-off.txt internal/brief/testdata/review_gates/gate-codex-off.txt internal/brief/testdata/review_gates/gate-on.txt internal/brief/testdata/review_gates/loop-high.txt internal/brief/testdata/review_gates/loop-plain.txt internal/brief/testdata/review_gates/record.sh internal/brief/testdata/review_green/builder-off.follow.txt internal/brief/testdata/review_green/builder-off.gate.txt internal/brief/testdata/review_green/builder-off.txt internal/brief/testdata/review_green/codex-off.follow.txt internal/brief/testdata/review_green/codex-off.gate.txt internal/brief/testdata/review_green/codex-off.txt internal/brief/testdata/review_green/default.follow.txt internal/brief/testdata/review_green/default.gate.txt internal/brief/testdata/review_green/default.txt internal/brief/testdata/review_green/ladder.follow.txt internal/brief/testdata/review_green/ladder.gate.txt internal/brief/testdata/review_green/ladder.txt internal/brief/testdata/review_green/record.sh internal/brief/testdata/review_green/repo.follow.txt internal/brief/testdata/review_green/repo.gate.txt internal/brief/testdata/review_green/repo.txt internal/brief/testdata/review_head/builder_codex_off.txt internal/brief/testdata/review_head/codex_off.txt internal/brief/testdata/review_head/default.txt internal/brief/testdata/review_head/ladder.txt internal/brief/testdata/review_head/record.sh internal/brief/testdata/review_head/space.txt internal/brief/testdata/review_head/stacked.txt internal/brief/testdata/review_rules/dropped-lines-cmd.txt internal/brief/testdata/review_rules/dropped-lines.txt internal/brief/testdata/review_rules/finding.txt internal/brief/testdata/review_tail/builder-codex-off.txt internal/brief/testdata/review_tail/codex-off.txt internal/brief/testdata/review_tail/demote-r1.txt internal/brief/testdata/review_tail/demote-r2.txt internal/brief/testdata/review_tail/r1.txt internal/brief/testdata/review_tail/r2.txt internal/brief/testdata/rules/codex_review_cmd.out internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out internal/conductornote/testdata/story/record.sh internal/initproject/testdata/board/record.sh internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go internal/story/worktree_guard.go
+SWARM_PROJECT	setting	bin/lib/agents.sh bin/lib/lifecycle.sh bin/swarm.sh cmd/swarm/bridge.go cmd/swarm/next_pane.go cmd/swarm/story.go hooks/lead-session.sh hooks/merge-guard.sh internal/agentenv/names.go internal/agentenv/testdata/restore.json internal/brief/review_head.go internal/brief/review_rules.go internal/brief/rules.go internal/brief/testdata/review_gates/follow-moved.txt internal/brief/testdata/review_gates/gate-builder-off.txt internal/brief/testdata/review_gates/gate-codex-off.txt internal/brief/testdata/review_gates/gate-on.txt internal/brief/testdata/review_gates/loop-high.txt internal/brief/testdata/review_gates/loop-plain.txt internal/brief/testdata/review_gates/record.sh internal/brief/testdata/review_green/builder-off.follow.txt internal/brief/testdata/review_green/builder-off.gate.txt internal/brief/testdata/review_green/builder-off.txt internal/brief/testdata/review_green/codex-off.follow.txt internal/brief/testdata/review_green/codex-off.gate.txt internal/brief/testdata/review_green/codex-off.txt internal/brief/testdata/review_green/default.follow.txt internal/brief/testdata/review_green/default.gate.txt internal/brief/testdata/review_green/default.txt internal/brief/testdata/review_green/ladder.follow.txt internal/brief/testdata/review_green/ladder.gate.txt internal/brief/testdata/review_green/ladder.txt internal/brief/testdata/review_green/record.sh internal/brief/testdata/review_green/repo.follow.txt internal/brief/testdata/review_green/repo.gate.txt internal/brief/testdata/review_green/repo.txt internal/brief/testdata/review_head/builder_codex_off.txt internal/brief/testdata/review_head/codex_off.txt internal/brief/testdata/review_head/default.txt internal/brief/testdata/review_head/ladder.txt internal/brief/testdata/review_head/record.sh internal/brief/testdata/review_head/space.txt internal/brief/testdata/review_head/stacked.txt internal/brief/testdata/review_rules/dropped-lines-cmd.txt internal/brief/testdata/review_rules/dropped-lines.txt internal/brief/testdata/review_rules/finding.txt internal/brief/testdata/review_tail/builder-codex-off.txt internal/brief/testdata/review_tail/codex-off.txt internal/brief/testdata/review_tail/demote-r1.txt internal/brief/testdata/review_tail/demote-r2.txt internal/brief/testdata/review_tail/r1.txt internal/brief/testdata/review_tail/r2.txt internal/brief/testdata/rules/codex_review_cmd.out internal/brief/testdata/rules/codex_review_cmd_slug.out internal/brief/testdata/rules/codex_rule_missing.out internal/brief/testdata/rules/codex_rule_plain.out internal/brief/testdata/rules/codex_rule_secure.out internal/conductornote/testdata/story/record.sh internal/initproject/testdata/board/record.sh internal/nextpane/lead_agents.go internal/release/agents.go internal/release/testdata/agents.json internal/release/testdata/upgrade.json internal/release/upgrade.go internal/story/worktree_guard.go
 SWARM_PROMPT_TIMEOUT_MS	setting	bin/lib/agents.sh bin/lib/lifecycle.sh
 SWARM_PRS	handoff	cmd/swarm/dataset.go internal/dataset/dataset.go
 SWARM_PULL_LOCAL_WAIT	setting	cmd/swarm/pull_board.go
@@ -93,7 +92,7 @@ SWARM_RECHECK_CI_SECONDS	setting	cmd/swarm/review_agent.go internal/reviewagent/
 SWARM_RECONCILE_READ_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_RECONCILE_WAIT	setting	cmd/swarm/reconcile.go
 SWARM_REF_READ_WAIT	seam	cmd/swarm/refs.go
-SWARM_RELEASE_WAIT	setting	bin/lib/merge.sh
+SWARM_RELEASE_WAIT	setting	cmd/swarm/merge.go
 SWARM_REMOVE_WAIT	setting	cmd/swarm/finish.go
 SWARM_REPORT_AGENTS_FILE	handoff	bin/lib/merge.sh cmd/swarm/next_arms.go cmd/swarm/pane_check.go
 SWARM_REPORT_CACHE_SECONDS	setting	bin/lib/merge.sh cmd/swarm/next.go
@@ -127,12 +126,12 @@ SWARM_UNBLOCK_WAIT	setting	cmd/swarm/reader_unblock.go cmd/swarm/unblock.go
 SWARM_UPDATE_WAIT	seam	bin/swarm.sh
 SWARM_UPGRADE_GRACE_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_READ_MS	setting	bin/lib/lifecycle.sh
-SWARM_UPGRADE_START_WAIT	seam	bin/lib/merge.sh
+SWARM_UPGRADE_START_WAIT	seam	cmd/swarm/merge.go
 SWARM_UPGRADE_STOP_MS	setting	bin/lib/lifecycle.sh
 SWARM_UPGRADE_WAIT_MS	setting	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_UPGRADE_WORKER	handoff	bin/lib/lifecycle.sh bin/swarm.sh
 SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
-SWARM_WAIT_PR_GRACE	setting	bin/lib/merge.sh cmd/swarm/base_ci.go internal/waitpr/args.go
+SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
 SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
 SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh

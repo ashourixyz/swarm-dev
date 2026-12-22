@@ -109,28 +109,8 @@ is "--release with a failed upgrade in one project: exits 0" 0 "${rc}"
 check "--release with a failed upgrade in one project: warns, naming the new version's upgrade" said "warning: swarm.sh upgrade in ${P} failed (exit 1): run SWARM_PROJECT=${P} ${NEW} upgrade"
 is "--release with a failed upgrade in one project: moves on to the next" "${P} upgrade|${ROOT}/proj2 upgrade|${ROOT}/proj3 upgrade" "$(upgraded)"
 check "--release with a failed upgrade in one project: still asks for the restart" said "Restart the lead session in ${P}, ${ROOT}/proj2, ${ROOT}/proj3 ("
-# The post-merge failure case: after the merge, the binary's _release-upgrade fails, or binary_run
-# dies before it runs. SWARMDEV_BIN names a wrapper that runs the real binary for every other entry.
-# Either way merge --release still logs its merge ok, exits 0 and warns, with no claude call and no
-# agent moved. The die needs release_upgrade's subshell: without it, it would end the merge with 1.
-# For the die, the wrapper makes itself unrunnable once release_parent's read of the merge commit's
-# parent returns, so the next binary_run (release_upgrade's) dies in binary_exe, and refuses
-# _merge-waiter claim, so the merge holds no claim and its end runs no binary to let one go.
-UPGRADE_HINT="run swarm.sh update, then ${CLAUDE_CONFIG_DIR}/plugins/cache/<marketplace>/swarm-dev/1.3.0/bin/swarm.sh upgrade in each project with agents"
-# shellcheck disable=SC2016 # expanded when the wrapper runs
-printf '#!/bin/sh\n[ "$1" != _release-upgrade ] || exit 2\nexec %q "$@"\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-exits"
-# shellcheck disable=SC2016 # expanded when the wrapper runs
-printf '#!/bin/sh\n[ "$1 $2" != "_merge-waiter claim" ] || exit 1\n%q "$@"; rc=$?\n[ "$1 $2" != "_reader release-parent" ] || chmod a-x "$0"\nexit $rc\n' "${SWARMDEV_BIN}" > "${ROOT}/upgrade-dies"
-for how in exits dies; do
-  chmod +x "${ROOT}/upgrade-${how}"
-  own_release; merge SWARMDEV_BIN="${ROOT}/upgrade-${how}" --release --upgrade "${OWN}"
-  code=2; [[ "${how}" == exits ]] || code=1
-  is "--release whose _release-upgrade ${how}: exits 0, merge and main-ci ok" "0|merge ${OWN} ok|main-ci ${OWN} ok" "${rc}|$(events | paste -sd'|' -)"
-  check "--release whose _release-upgrade ${how}: warns that the update may be part done" \
-    said "warning: the plugin update after the merge stopped (the swarm binary exited ${code}), so it may be part done: ${UPGRADE_HINT}"
-  check "--release whose _release-upgrade ${how}: no claude call, no upgrade" bash -c "[ ! -e '${ROOT}/claude.log' ] && [ ! -e '${ROOT}/upgrade.log' ]"
-done
-check "--release whose binary_run dies: says why on stderr" said "binary: SWARMDEV_BIN names '${ROOT}/upgrade-dies', which is not executable"
+# The upgrade after the merge runs in merge's process now (_release-upgrade's Go), so no wrapper of the
+# binary can make it fail or die there: cmd/swarm's TestMergeAfterStepsRelease holds its warning when it stops.
 # Without --upgrade, merge --release asks before it moves the agents: with no terminal it moves none,
 # saying what to run, and still updates the plugin and asks for the restarts.
 own_release; merge --release "${OWN}" < /dev/null
@@ -346,13 +326,8 @@ own_release; parent "${H2}"; checks "${FX}/${M}.checks" "$(run test in_progress)
 check "--release with base CI not green and another parent: reports and logs the unchecked commits, with no plugin advice" reported "${OWN}"
 own_release; rm "${FX}/commit.${M}"; merge --release --upgrade "${OWN}"
 unchecked "--release whose merge commit's parent gh cannot read" "gh cannot read the first parent of aaaaaaa, so whether it ships commits the release check never read is unknown"
-# A binary that dies at the parent read prints no failed: line: the why says it exited, and the release
-# is reported unchecked, never passed.
-# shellcheck disable=SC2016 # expanded when the stub runs
-{ echo '#!/bin/sh'; echo '[ "$1 $2" != "_reader release-parent" ] || exit 3'; printf 'exec %q "$@"\n' "${SWARMDEV_BIN:-}"; } > "${ROOT}/dying-bin"
-chmod +x "${ROOT}/dying-bin"
-own_release; merge SWARMDEV_BIN="${ROOT}/dying-bin" --release --upgrade "${OWN}"
-unchecked "--release whose binary dies at the parent read" "the swarm binary exited 3, so whether it ships commits the release check never read is unknown"
+# merge reads the merge commit's parent in process now, so no binary dies at that read: a read gh
+# fails is reported unchecked, as the case above.
 own_release; echo '{"nameWithOwner":"o/r"}' > "${FX}/origin"; parent "${H2}"; merge --release "${URL}"
 is "--release of another repo: exits 0" 0 "${rc}"
 check "--release of another repo whose merge commit has another parent: reports and logs the unchecked commits, with no plugin advice" reported "${URL}"

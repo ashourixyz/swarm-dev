@@ -61,32 +61,6 @@ func netReadTestRun(t *testing.T, root, gh string, entry func(*call) int, args .
 // netReadTestEntry is the _net-read entry over the real gh adapter, as main runs it.
 func netReadTestEntry(c *call) int { return netReadEntry(c, netReadHost) }
 
-// TestNetErrorEntryExits pins _net-error's exits to bash's net_error: 0 for gh's network lines, 1 for
-// one that names an HTTP status or has its network word only in a path, and 2 with the usage line on
-// stderr for no argument, which every caller reads as no.
-func TestNetErrorEntryExits(t *testing.T) {
-	cases := []struct {
-		line string
-		want int
-	}{
-		{netReadTestNet, 0},
-		{"error gh api repos/o/r/commits/x/check-runs: connection reset by peer", 0},
-		{"Gateway Timeout (HTTP 504)", 1},
-		{"gh: Not Found (HTTP 404) for repos/o/timeout", 1},
-		{"Validation Failed (HTTP 422)", 1},
-	}
-	for _, tc := range cases {
-		var out, errs bytes.Buffer
-		if code := netErrorEntry(&call{args: []string{tc.line}, stdout: &out, stderr: &errs}); code != tc.want || out.Len()+errs.Len() != 0 {
-			t.Errorf("_net-error %q: exit %d, stdout %q, stderr %q; want exit %d and no output", tc.line, code, out.String(), errs.String(), tc.want)
-		}
-	}
-	var errs bytes.Buffer
-	if code := netErrorEntry(&call{stdout: &bytes.Buffer{}, stderr: &errs}); code != netErrorUsage || !strings.Contains(errs.String(), "_net-error takes <text>") {
-		t.Errorf("_net-error with no argument: exit %d, stderr %q; want %d and the usage line", code, errs.String(), netErrorUsage)
-	}
-}
-
 // TestNetReadEntryGhForm pins the gh form to bash's net_read: a read that fails on the network once is
 // made again and prints the answer, gh's hint on stderr; one that fails so every try prints NetRead's
 // line alone and exits 5 after 3 reads; an HTTP error, and a network failure whose exit is not <code>,

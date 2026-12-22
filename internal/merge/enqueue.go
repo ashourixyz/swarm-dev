@@ -2,7 +2,7 @@ package merge
 
 // enqueue.go is merge_pr's queue branch (bin/lib/merge.sh:1384-1410), with queue_merge (:1813-1906),
 // queue_flake (:1921-1939), queue_rc (:1943-1945) and queue_stopped (:1949-1951), rule for rule:
-// merge's path for a base with a merge queue. Nothing runs it yet: merge-switch wires it.
+// merge's path for a base with a merge queue. The binary's merge (cmd/swarm/merge.go) runs it.
 //
 // ci_gate's queued, stop, requeue and pushed modes run in-process. Where bash runs ci_gate queued in
 // the background and TERMs it (queue_term, the limit's timer), the caller's stop and the whole wait's

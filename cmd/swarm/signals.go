@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -38,6 +39,9 @@ import (
 // in flight and the lock is freed.
 //
 // And signalsAlarmExit, which the watch entry (watch.go) runs, so a SIGALRM ends it as it ended bash.
+//
+// And signalsMergeCatch, merge's catch (merge.go), which frees its lock on TERM, HUP and INT, as
+// merge's EXIT traps freed it, and lets the merge queue's wait stop the PR first.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -297,4 +301,76 @@ func signalsAlarmExit(exit func(int)) {
 		<-caught
 		exit(signalsExitBase + int(syscall.SIGALRM))
 	}()
+}
+
+// signalsMerge is merge's catch, as signalsMergeCatch returns it: Hold marks the merge queue's enqueue
+// and wait, and Quiet says a signal came outside them.
+type signalsMerge struct {
+	mu          sync.Mutex
+	held, quiet bool
+}
+
+// Hold marks (on) or ends (off) the part of merge a signal does not end at once: the merge queue's
+// enqueue and wait, which stop the PR on the signal, as queue_merge's traps did.
+func (m *signalsMerge) Hold(on bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.held = on
+}
+
+// Quiet says a signal came outside a hold: the run then records and prints nothing more, as bash
+// died saying nothing.
+func (m *signalsMerge) Quiet() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.quiet
+}
+
+// signalsMergeCatch catches TERM, HUP and INT for merge, which calls it at its start and runs every
+// step under the context it returns. The first of the three cancels that context, with the signal's
+// name as its cause, so each read in flight is killed. Inside a hold, the merge queue stops the PR as
+// the cancel asks, and merge records the refusal, frees its lock and returns on its own path, as bash's
+// traps let queue_merge do. Outside one, merge goes quiet (Quiet), and the catch waits until the entry
+// returns or signalsReportUnwind passes, runs cleanup once (the lock freed, as merge's EXIT trap freed
+// it) and calls exit with 128+N. Signals after the first are caught and dropped. The stop it returns,
+// which the entry defers, ends the catch; with no signal, the entry frees the lock on its own way out.
+func signalsMergeCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, *signalsMerge, func()) {
+	ctx, cancel := context.WithCancelCause(parent)
+	m := &signalsMerge{}
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, stopSignals()...)
+	returned := make(chan struct{}) // closed by the stop: the entry has returned
+	ended := make(chan struct{})    // closed once the catch is over
+	go func() {
+		defer close(ended)
+		var s os.Signal
+		select {
+		case s = <-caught:
+		case <-returned:
+			signal.Stop(caught)
+			return
+		}
+		m.mu.Lock()
+		held := m.held
+		m.quiet = !held
+		m.mu.Unlock()
+		cancel(errors.New(stopName(s)))
+		if held {
+			<-returned
+			return
+		}
+		unwind, done := context.WithTimeout(context.Background(), signalsReportUnwind)
+		defer done()
+		select {
+		case <-returned:
+		case <-unwind.Done():
+		}
+		cleanup()
+		exit(signalsExitBase + int(s.(syscall.Signal)))
+	}()
+	return ctx, m, func() {
+		close(returned)
+		<-ended
+		cancel(nil)
+	}
 }

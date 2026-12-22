@@ -3,7 +3,7 @@ package merge
 // merge's read of whether its head is green: bin/lib/merge.sh's head_green and ci_green, rule for
 // rule, and merge_pr's three lines after them, which turn the read into a refusal or print its note.
 // One GraphQL poll first, as wait-pr's is (ci_gate poll, in process), else ci_gate head by REST,
-// read again on a network error. Nothing runs it until merge-switch.
+// read again on a network error. The binary's merge (cmd/swarm/merge.go) runs it.
 
 import (
 	"bytes"

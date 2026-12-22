@@ -272,13 +272,8 @@ as_direct "a push-only run pending, then red" push_red
 check "a push-only run pending, then red: polled it twice, then main-ci ok with its warning, as today" \
   bash -c "[ \"\$(grep -cF 'actions/workflows/release.yml/runs' '${QLOG}')\" = 2 ] && grep -qxF 'main-ci: ok' '${QOUT}' \
     && grep -q '^warning: release (failure) .* is red on main, which does not require it' '${QOUT}'"
-# A queue-main that fails (the binary's entry exits 2): merge says so, then waits for CI on main itself.
-# shellcheck disable=SC2016 # $1 and $2 are the stub's, expanded when it runs
-printf '#!/bin/sh\n[ "$1 $2" != "_ci-gate queue-main" ] || { echo "queue-main broke" >&2; exit 2; }\nexec "%s" "$@"\n' "${SWARMDEV_BIN:?}" > "${ROOT}/broken-swarm"
-chmod +x "${ROOT}/broken-swarm"; qcover; merge SWARMDEV_BIN="${ROOT}/broken-swarm" "${URL}"
-check "queue-main failing: a warning naming its exit and line, then CI on main as before" \
-  bash -c "[ ${rc} = 0 ] && grep -qx 'main-ci: ok' '${ROOT}/out' \
-    && grep -qxF \"warning: could not tell whether the merge queue's run on aaaaaaa stands for CI on main (exit 2: queue-main broke), so merge waits for CI there itself\" '${ROOT}/out'"
+# A queue-main that fails: merge says so, then waits for CI on main itself. merge reads it in process
+# now, so no binary entry dies there: internal/merge's TestAfterAgainstBash holds the warning.
 qcover; echo '{"data":{"repository":{"mergeQueue":null}}}' > "${FX}/mq"; merge "${URL}"
 check "a direct merge, with a queue run on its commit that would cover main: never asks, waits for CI on main" \
   bash -c "[ ${rc} = 0 ] && grep -qx 'main-ci: ok' '${ROOT}/out' && ! grep -qE 'event=merge_group|/activity\\?' '${ROOT}/gh.log'"

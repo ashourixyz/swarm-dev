@@ -17,7 +17,7 @@ import (
 // over those packages' Go: the epic guard's (merge-guard-go), the grant's (merge-protected-go), the
 // story lookup's (merge-route-go) and the rounds' (merge-rounds-go). Each method's signature holds
 // only strings, []string, bools and error, so internal/merge takes it as a func and imports none of
-// the packages behind it. Nothing runs it yet: no entry and no marker. merge-switch assigns each
+// the packages behind it. the binary's merge (cmd/swarm/merge.go) assigns each
 // method to merge's Go, or wraps it in one closure.
 
 // The board folders bash's merge_pr lists for the story lookup, `board stories; board epics`, in that

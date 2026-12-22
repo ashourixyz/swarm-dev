@@ -122,14 +122,8 @@ check "queue holds #12: frees merge's lock" bash -c "[ -z \"\$(ls -d '${P}'/.swa
 queue_release; touch "${FX}/entries.fail"; merge --release "${URL}"
 check "queue entries unreadable: refused, naming the read, nothing enqueued" \
   bash -c "[ ${rc} -eq 1 ] && grep -qF -- '--release: cannot read the merge queue on main (gh: HTTP 502), so #7 was not enqueued' '${ROOT}/out' && ! grep -q -- '^pr merge' '${ROOT}/gh.log'"
-# A binary that dies at the queue read prints no failed: line: still refused, naming the read and the
-# binary's exit, and nothing enqueued.
-# shellcheck disable=SC2016 # expanded when the stub runs
-{ echo '#!/bin/sh'; echo '[ "$1 $2" != "_reader release-queue-empty" ] || exit 3'; printf 'exec %q "$@"\n' "${SWARMDEV_BIN:-}"; } > "${ROOT}/dying-bin"
-chmod +x "${ROOT}/dying-bin"
-queue_release; merge SWARMDEV_BIN="${ROOT}/dying-bin" --release "${URL}"
-check "binary dies at the queue read: refused, naming the binary's exit, nothing enqueued" \
-  bash -c "[ ${rc} -eq 1 ] && grep -qF -- '--release: cannot read the merge queue on main (the swarm binary exited 3), so #7 was not enqueued: run swarm.sh merge --release ${URL} again' '${ROOT}/out' && ! grep -q -- '^pr merge' '${ROOT}/gh.log'"
+# merge reads the queue in process now, so no binary dies at that read: a read that fails is refused
+# naming it, as the case above.
 
 # --- A second merge while the release is queued: it waits on merge's lock, and enqueues only once
 # the release has merged. The release (fxa) is held in the queue until the story merge (fxb, #8) has

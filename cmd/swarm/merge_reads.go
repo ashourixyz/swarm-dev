@@ -39,7 +39,7 @@ const mergeReadsExited = "failed: the swarm binary exited "
 // mergeReads is the reads swarm.sh merge's pane check (merge_caller) and holds (merge_hold, the
 // --board and --lead costs check, minor_note and port_unlisted) take from other packages, each built
 // over that package's Go, one copy each. Each method's signature holds only strings, []string, []byte,
-// ints, bools and error, so merge-switch assigns it to its internal/merge field. Nothing runs them yet.
+// ints, bools and error, so the binary's merge (cmd/swarm/merge.go) assigns it to its internal/merge field.
 // diffBound bounds the diff read (prDiff).
 type mergeReads struct {
 	c         *call

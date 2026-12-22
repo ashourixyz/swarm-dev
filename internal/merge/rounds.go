@@ -3,8 +3,8 @@ package merge
 // rounds.go is base_rounds and base_wait (bin/lib/merge.sh), rule for rule: merge_pr's moved-base step
 // for a story PR on the direct path. While the base has code the head lacks, GitHub merges the base
 // in, the head becomes that merge, and merge waits for its CI with merge's lock freed, then takes the
-// lock again. Nothing runs it yet: merge-switch fills RoundSteps with each step's Go and calls Rounds
-// from merge_pr's direct branch.
+// lock again. The binary's merge (cmd/swarm/merge.go) fills RoundSteps with each step's Go and
+// calls Rounds from its direct branch.
 
 import (
 	"strconv"

@@ -728,10 +728,9 @@ board_excludes() {
 # binary's releaseDeps (cmd/swarm/release_reads.go) reads into release.Deps. GH_CACHE is exported as
 # SWARM_GH_CACHE, and SWARM_GH_FRESH (else GH_FRESH) as SWARM_GH_FRESH, for the gate's cache. stdin is
 # /dev/null, unless --snap says the caller pipes board_snap_records in. It prints what the form prints
-# and returns its exit code. release_check and release_moved call it with --failed-line. When the code is then not 0 and the
+# and returns its exit code. A caller that names a reason passes --failed-line. When the code is then not 0 and the
 # last line is not `failed: <why>` (binary_run died, as with no binary, or the binary crashed), it adds
 # `failed: the swarm binary exited <code>`, so next and merge --release name a reason.
-# release_queue_empty calls it with --failed-line too.
 # Without --failed-line it adds no line, so a caller that reads its words gets nothing from a binary
 # that fails.
 # binary_run runs in the command substitution, so its die ends that subshell alone.
@@ -791,15 +790,15 @@ costs_money() { local rc=0; (binary_run _reader costs-money "$1") || rc=$?; [[ $
 costs_value() { (binary_run _reader costs-value "$@") || graph_failed costs "$@"; }
 
 # pr_held <pr-url> [raw] — why the PR waits for the user's merge, or nothing: prs_held for that one PR.
-# With raw, money_why's walk, which costs_lifted does not empty: merge_hold's read, which says what it
-# lifts.
+# With raw, money_why's walk, which costs_lifted does not empty: the read merge's money hold takes in Go
+# (cmd/swarm/merge_reads.go's heldRaw), which says what it lifts.
 pr_held() { if [[ -n "${2:-}" ]]; then prs_held raw "$1"; else prs_held - "$1"; fi; }
 
 # prs_held <raw|-> <pr-url>... — for each PR, one line: why it waits for the user's merge, or nothing.
 # That is money_walk (money_why with raw) over the stories whose prs: lists it (pr_stories), or, when a
 # story cannot be read, that (fails closed). Every PR's stories go to one money_walk, so a loop over
 # many PRs starts the binary once. When the walk fails, or gives a PR no line, that PR is held with a why
-# that starts with its URL, as for a story that cannot be read: merge_hold lifts only a why that starts
+# that starts with its URL, as for a story that cannot be read: merge's money hold lifts only a why that starts
 # with a story's slug, under merge_costs = on, so a failed walk is never lifted.
 prs_held() {
   local raw="" reply walk=() at=() said=() u s line i=0 j=0
@@ -823,7 +822,7 @@ prs_held() {
 }
 
 # costs_lifted — true with merge = agent and merge_costs = on: swarm.sh merge merges a PR whose story,
-# or a story it stacks on, has a costs: line (merge_hold), so no such PR waits on the user's merge. It
+# or a story it stacks on, has a costs: line (merge's money hold), so no such PR waits on the user's merge. It
 # never lifts a story that cannot be read (pr_held), and with merge = human it lifts nothing.
 costs_lifted() {
   # shellcheck disable=SC2154 # assigned in another file
@@ -861,8 +860,8 @@ AGREED_MAX_AGE=7
 # Ticket): an epic's tickets are an agreed: date from today back AGREED_MAX_AGE days that its base copy
 # and no epic the PR deletes had, a parent: naming an epic active or split at the base, and an hld:
 # naming an HLD agreed and granting epics at both ends. <reader> is the PR's two ends: merge <repo> <n>
-# <base> <head> <only> <wait> <read wait> <flist> (merge_pr's locals, the contents reads' bound and the
-# nap between file-list reads in seconds, and the file that keeps the PR's file list for the merge).
+# <base> <head> <only> <wait> <read wait> <flist> (the PR as merge read it, the contents reads' bound and
+# the nap between file-list reads in seconds, and the file that keeps the PR's file list).
 # board-pr open asks the same guard in the binary (internal/boardpr).
 # [changed] is every path the PR changes, a renamed file's old path and a deleted file's path too, one
 # a line (<paths> by default). A read error, or an HLD's bad grants:, prints why and fails, so the
@@ -926,8 +925,8 @@ epics_last() { [[ "$(binary_run _reader epics-last "$1")" == yes ]]; }
 # letters, since a PR URL keeps the case it was written in: the binary's _reader own-repo
 # (cmd/swarm/reader_protected.go). It exits 0 when it is, 1 when it is not, and 2 when plugin_repo
 # cannot answer (plugin.json cannot be read or names no GitHub repository). A binary that fails
-# exits as it does, so a 1 then reads as another repo: own_unknown, the one caller, then leaves out
-# a note, and the hold it explains stands.
+# exits as it does, so a 1 then reads as another repo. merge's protected hold reads the same answer in
+# Go (internal/merge's ProtectedHold).
 own_repo() { binary_run _reader own-repo "$1"; }
 
 # protected_paths <owner/repo> [any-case] — the paths on stdin, one a line, that only the user changes
@@ -936,21 +935,20 @@ own_repo() { binary_run _reader own-repo "$1"; }
 # paths under .claude/, .github/ or hooks/, and a root Makefile, GNUmakefile or makefile, in any repo
 # (what checks a merge or what the agents may do); and in this plugin's own repo (own_repo), or in
 # every repo when own_repo cannot answer, the own-repo directories (_reader own-dir --list). The
-# grant read (internal/merge's PRHLD, which swarm.sh grants and merge_grant run in the binary) puts a
-# PR touching one under no HLD, the names as written, unless merge_protected lifts it; protected_hold
-# holds a story PR touching one, with any-case in any case of letters, since a case-insensitive
+# grant read (internal/merge's PRHLD, which swarm.sh grants and swarm.sh merge run in the binary) puts a
+# PR touching one under no HLD, the names as written, unless merge_protected lifts it; merge's protected
+# hold (internal/merge's ProtectedHold) holds a story PR touching one, with any-case in any case of letters, since a case-insensitive
 # checkout (macOS's default) reads Hooks/x.sh as hooks/x.sh, unless merge_protected lifts the hold
-# (protected_unlifted). It exits non-zero when the check could not run, and protected_hold then holds
+# (protected_unlifted). It exits non-zero when the check could not run, and merge's hold then holds
 # the PR as if it touched one (it fails closed).
 protected_paths() { binary_run _reader protected "$@"; }
 
 # protected_unlifted — the protected paths on stdin (protected_paths' output), one a line, that
 # merge_protected does not lift, in the order given: the binary's _reader unlifted, internal/merge's
 # Unlifted, the one copy of the filter. None under on, those outside the code directories (in any case
-# of letters) under code, and every one under off. protected_hold filters through it and the grant read
+# of letters) under code, and every one under off. merge's protected hold and the grant read filter
 # through Unlifted itself, so under merge = human an HLD merge grant covers a protected path exactly
-# when merge = agent's hold lifts it. It exits non-zero when the filter could not run, and
-# protected_hold then holds the PR.
+# when merge = agent's hold lifts it. It exits non-zero when the filter could not run.
 protected_unlifted() { binary_run _reader unlifted; }
 
 # money_walk <slugs>... — for each list of slugs, one line: why their PRs wait for the user's merge, or
@@ -998,39 +996,6 @@ costs_tags() {
 # stands. With urls, each entry's PR URL alone, stale or not. No gh call. The binary's
 # _reader protected-holds reads them (internal/next's ProtectedHolds, cmd/swarm/next_reads_rows.go).
 protected_holds() { binary_run _reader protected-holds "$@"; }
-
-# protected_record <item-file> <pr-url> [<head> <what>] — set <pr-url>'s entry in the item's protected:
-# state (protected_holds) to `<pr-url> <head> <now, epoch seconds> <what>`, or drop it with no <what>; no
-# write for a drop when it has none. The read and the write are under one hold of the item's lock (state_lock, as
-# state_set takes it), so two merges holding two of its PRs at once keep both entries. Dies naming the
-# state file when a step fails.
-protected_record() {
-  local s rc=0
-  state_path "$1"; s="${STATE_PATH}"
-  [[ -n "${s}" ]] || die "protected_record: $1 is not a story or epic in ${BOARD}"
-  { mkdir -p "${s%/*}" && [[ -w "${s%/*}" ]]; } || die "board state: cannot write ${s}: ${s%/*} cannot be made or written"
-  state_lock "${s}.lock"
-  # A subshell, so a read that dies still lets the lock go.
-  ( protected_update "$1" "${s}" "$2" "${4:+$3 $(date +%s) $4}" ) || rc=1
-  state_unlock "${s}.lock" || die "board state: cannot remove ${s}.lock; remove it by hand"
-  [[ ${rc} -eq 0 ]] || die "board state: cannot write ${s}"
-}
-
-# protected_update <item-file> <state-file> <pr-url> <head and what> — protected_record's read and
-# write, under its lock.
-protected_update() {
-  local v e out="" had=""
-  v="$(get_fm "$1" protected)"
-  while IFS= read -r e; do
-    [[ -n "${e}" ]] || continue
-    if [[ "${e%% *}" == "$3" ]]; then had="${e}"; continue; fi
-    out+="${out:+ | }${e}"
-  done <<< "${v// | /$'\n'}"
-  [[ -z "$4" ]] || out+="${out:+ | }$3 $4"
-  # A hold is written each time, with its new time; a pass writes only to drop one.
-  [[ -n "${had}" || -n "$4" ]] || return 0
-  state_write "$1" "$2" "protected"$'\t'"${out}"$'\n'
-}
 
 # dropped_lines_what <what> — true when a protected: entry's <what> is the one swarm.sh merge records
 # for a PR whose own merge of the base dropped base lines: `dropped base lines: <n>, first <file>:
@@ -1218,7 +1183,7 @@ set_status() { state_set "$1" status "$2" prs "${3:-}"; }
 # SET_FM_KEYS: the front-matter keys swarm.sh writes (set_fm refuses any other): status and prs
 # too, which review and unblock write, held_by, which review writes on a stacked story it holds, and
 # an epic's unasked_plan, which plan-unasked writes, and protected, which merge writes on the item in
-# review when it holds a PR for a protected path (protected_record), and stacked_on, which story writes
+# review when it holds a PR for a protected path (cmd/swarm/protected_record.go), and stacked_on, which story writes
 # on a story stack_on_clash stacks on one it clashes with (story_deps reads it).
 # They live in BOARD_STATE_DIR, never in a tracked file.
 SET_FM_KEYS="attempts kind escalated_from held_for held_by kept status prs protected unasked_plan stacked_on"
@@ -1284,7 +1249,7 @@ state_unlock() {
 }
 
 # state_write <file> <state-file> <pairs> — state_set's read and write, for a caller that holds the
-# item's lock (protected_record): <pairs> (lines of <key><tab><value>) over the state file, through the
+# item's lock: <pairs> (lines of <key><tab><value>) over the state file, through the
 # binary's _state-write (cmd/swarm/state.go), which takes no lock. A failed write leaves the state file
 # as it was and no temp file, says the step's error, and the shell exits 1, in any context.
 state_write() { binary_run _state-write "$1" "$2" "$3" || exit 1; }

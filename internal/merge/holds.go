@@ -4,8 +4,8 @@ package merge
 // costs_note, merge_pr's costs check on a --board or --lead PR, minor_note and port_unlisted. Every
 // read comes in as a func, called in bash's order and only where bash calls it, so this starts no
 // process. A refusal goes back as text with its hold kind, for merge's one refusal path, and each
-// events.tsv line goes to a recorder func. Nothing runs it yet: merge-wire-holds gives the reads, and
-// merge-switch makes it live.
+// events.tsv line goes to a recorder func. cmd/swarm/merge_reads.go gives the reads, and
+// the binary's merge (cmd/swarm/merge.go) runs it.
 
 import "strings"
 

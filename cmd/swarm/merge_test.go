@@ -1,0 +1,250 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/merge"
+)
+
+// mergeTestFixture is the child the signal tests run: the merge entry's steps (mergeRun) on a --board
+// PR, every step before the branch a stub that passes, the branch (the queue's with queue, else the
+// direct one) and the refusal path real, under merge's own catch. It prints `code <exit> <die line>`.
+const mergeTestFixture = "merge-test-fixture"
+
+// mergeTestHead is the PR's head, and mergeTestURL the PR.
+const (
+	mergeTestHead = "abcdef1234567890abcdef1234567890abcdef12"
+	mergeTestURL  = "https://github.com/o/r/pull/7"
+)
+
+// mergeTestGh is the gh the child runs: each call logged to $MERGE_TEST_LOG. A PR read answers it is
+// open at the head; the enqueue succeeds; the queue's read answers the PR waits in the queue; the
+// stop's two steps answer done; and the direct merge hangs (exec, so a kill ends it) for the test's
+// TERM.
+const mergeTestGh = `#!/bin/sh
+echo "$*" >> "$MERGE_TEST_LOG"
+case "$*" in
+*disablePullRequestAutoMerge*|*dequeuePullRequest*) echo '{}' ;;
+"api graphql"*) echo '{"data": {"repository": {"pullRequest": {"id": "PR_1", "state": "OPEN", "headRefOid": "` + mergeTestHead + `", "isInMergeQueue": true}}}}' ;;
+"pr view"*"--jq"*) echo ` + mergeTestHead + ` ;;
+"pr view"*) echo '{"state": "OPEN", "mergeCommit": null}' ;;
+"pr merge"*"--auto"*) ;;
+"pr merge"*) exec sleep 30 ;;
+esac
+`
+
+func init() {
+	register(mergeTestFixture, entry{needsFrame: true, fixture: true, run: mergeTestFixtureRun})
+}
+
+// mergeTestFixtureRun runs merge.Run on `--board <url>` with the stub steps, the branch as c.args[0] names.
+func mergeTestFixtureRun(c *call) int {
+	m := newMergeRun(c)
+	ctx, catch, stop := signalsMergeCatch(context.Background(), m.freeLock, os.Exit)
+	defer stop()
+	m.catch, c.ctx = catch, ctx
+	queue := len(c.args) > 0 && c.args[0] == "queue"
+	s := m.steps()
+	s.Merge, s.MergeAdmin = "", ""
+	s.Start = func(context.Context) (bool, string, string, string) {
+		m.pr = merge.RoutePR{Head: mergeTestHead, Base: "main", Changed: "1", HeadRef: "-"}
+		m.head = mergeTestHead
+		return false, mergeTestHead, "main", ""
+	}
+	s.Item = func(context.Context) (string, string) { return mergeTestURL, "" }
+	pass := func(context.Context) (string, string, string) { return "", "", "" }
+	s.EpicGuard = func(context.Context) string { return "" }
+	s.HeadCheck = s.EpicGuard
+	s.DroppedHold, s.BoardCosts = pass, pass
+	s.CostsNote, s.BoardReady = func(context.Context) {}, func(context.Context) {}
+	s.Methods = func(context.Context) (string, int) { m.method = "squash"; return "squash", 0 }
+	s.QueueRead = func(context.Context) (string, int) {
+		if m.queued = queue; queue {
+			return mergeQueueYes, 0
+		}
+		return "no", 0
+	}
+	s.Draft = func(context.Context) (string, bool) { return "", true }
+	code, die := merge.Run(ctx, []string{merge.RouteBoard, mergeTestURL}, s)
+	_, _ = fmt.Fprintln(c.stdout, "code", code, die)
+	return code
+}
+
+// mergeTestChild is one run of the fixture in a project of its own, its gh the stub.
+type mergeTestChild struct {
+	t              *testing.T
+	cmd            *exec.Cmd
+	project, log   string
+	stdout, stderr bytes.Buffer
+	exited         chan struct{}
+}
+
+// startMergeTestChild starts the fixture for branch (queue or direct).
+func startMergeTestChild(t *testing.T, branch string) *mergeTestChild {
+	t.Helper()
+	dir := t.TempDir()
+	m := &mergeTestChild{t: t, project: filepath.Join(dir, "p"), log: filepath.Join(dir, "gh.log"), exited: make(chan struct{})}
+	bin := filepath.Join(dir, "bin")
+	for _, d := range []string{filepath.Join(m.project, ".swarm"), filepath.Join(m.project, "docs"), bin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeExecutable(t, filepath.Join(bin, "gh"), mergeTestGh)
+	m.cmd = exec.Command(os.Args[0], mergeTestFixture, branch)
+	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SWARMDEV_") || strings.HasPrefix(kv, "PATH=") || strings.HasPrefix(kv, "SWARM_MERGE")
+	})
+	m.cmd.Env = append(base, runMainEnv+"=1", "PATH="+bin+":/usr/bin:/bin", "MERGE_TEST_LOG="+m.log,
+		"SWARMDEV_PROJECT="+m.project, "SWARMDEV_BOARD="+filepath.Join(m.project, "docs"), "SWARMDEV_HOME="+dir,
+		"SWARMDEV_EVENTS_LOG="+filepath.Join(m.project, ".swarm", "events.tsv"),
+		"SWARM_MERGE_POLL=0.05", "SWARM_MERGE_CI_SECONDS=600", "SWARM_MERGE_READ_WAIT=0")
+	m.cmd.Stdout, m.cmd.Stderr = &m.stdout, &m.stderr
+	if err := m.cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		_ = m.cmd.Wait() // its exit is read from ProcessState
+		close(m.exited)
+	}()
+	t.Cleanup(func() {
+		_ = m.cmd.Process.Kill()
+		<-m.exited
+	})
+	return m
+}
+
+// waitCall waits for the stub to log a call holding want, then sends the child TERM.
+func (m *mergeTestChild) termAt(want string) {
+	m.t.Helper()
+	for until := time.Now().Add(childWait); ; {
+		if b, _ := os.ReadFile(m.log); strings.Contains(string(b), want) {
+			break
+		}
+		select {
+		case <-m.exited:
+			m.t.Fatalf("the child ended before gh %s: %s, stdout %q, stderr %q", want, m.cmd.ProcessState, m.stdout.String(), m.stderr.String())
+		case <-time.After(readPoll):
+		}
+		if time.Now().After(until) {
+			m.t.Fatalf("the child made no gh %s in %s", want, childWait)
+		}
+	}
+	if err := m.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		m.t.Fatal(err)
+	}
+	select {
+	case <-m.exited:
+	case <-time.After(childWait):
+		m.t.Fatalf("the child did not end in %s after the TERM", childWait)
+	}
+}
+
+// lockGone says the run left no merge lock.
+func (m *mergeTestChild) lockGone() bool {
+	_, err := os.Stat(filepath.Join(m.project, ".swarm", "merge-o-r-main.lock"))
+	return os.IsNotExist(err)
+}
+
+// events is the project's events.tsv, "" when it is not there.
+func (m *mergeTestChild) events() string {
+	b, _ := os.ReadFile(filepath.Join(m.project, ".swarm", "events.tsv"))
+	return string(b)
+}
+
+// If the catch ended merge at once on a TERM in the merge queue's wait, the PR would be left to merge
+// unwatched; if merge did not refuse naming the signal, or left its lock, the next merge would wait on
+// it or misread the end: this goes red.
+func TestMergeTERMInTheQueueStopsThePR(t *testing.T) {
+	t.Parallel()
+	m := startMergeTestChild(t, "queue")
+	m.termAt("api graphql")
+	why := "unconfirmed (stopped by SIGTERM): #7 did not merge; auto-merge is off and it is out of the merge queue"
+	if code := m.cmd.ProcessState.ExitCode(); code != runRefusedTest || !strings.Contains(m.stdout.String(), "code 1 merge: "+why) {
+		t.Errorf("after a TERM in the queue: %s, stdout %q, stderr %q; want exit 1 and merge: %s", m.cmd.ProcessState, m.stdout.String(), m.stderr.String(), why)
+	}
+	log, _ := os.ReadFile(m.log)
+	if !strings.Contains(string(log), "disablePullRequestAutoMerge") || !strings.Contains(string(log), "dequeuePullRequest") {
+		t.Errorf("gh logged %q; want auto-merge turned off and the PR taken out of the queue", log)
+	}
+	if ev := m.events(); !strings.Contains(ev, "\tmerge\t"+mergeTestURL+"\t") || !strings.HasSuffix(ev, "\t"+why+"\n") {
+		t.Errorf("events.tsv holds %q; want the refusal under %s", m.events(), mergeTestURL)
+	}
+	if !m.lockGone() {
+		t.Error("the merge lock is still there after the TERM")
+	}
+}
+
+// runRefusedTest is a refusal's exit, written out here so a change to merge's goes red.
+const runRefusedTest = 1
+
+// If a TERM while merge holds the direct path's lock left the lock, every later merge into the base
+// would wait on it; if it went on to log a refusal, or exited as anything but the signal's 128+N, it
+// would not end as bash's EXIT trap ended it: this goes red.
+func TestMergeTERMUnderTheDirectLockFreesIt(t *testing.T) {
+	t.Parallel()
+	m := startMergeTestChild(t, "direct")
+	m.termAt("pr merge 7 --repo o/r --squash")
+	if code := m.cmd.ProcessState.ExitCode(); code != 143 {
+		t.Errorf("after a TERM under the lock: %s, stdout %q, stderr %q; want exit 143", m.cmd.ProcessState, m.stdout.String(), m.stderr.String())
+	}
+	if !m.lockGone() {
+		t.Error("the merge lock is still there after the TERM")
+	}
+	if strings.Contains(m.events(), "\tmerge\t") {
+		t.Errorf("events.tsv holds %q; want no merge line once the TERM came", m.events())
+	}
+}
+
+// If merge stopped handing ci_gate main the SWARM_MERGE_POLL and SWARM_MERGE_POLL_MAX it was given,
+// or scaled them, or gave none as bash's scaled 20 and 120, a test's quick wait would run at full
+// length and the wait's cap would be lost: this goes red.
+func TestMergeHandsTheWaitItsPolls(t *testing.T) {
+	for _, name := range []string{stateCallLineVar, nextGhCache, nextGhFresh, mergePollVar, mergePollMaxVar, "SWARM_SLEEP_SCALE"} {
+		t.Setenv(name, "")
+	}
+	c := &call{frame: frame{project: t.TempDir()}, store: store.Files{}}
+	t.Setenv(mergePollVar, "0.2")
+	t.Setenv(mergePollMaxVar, "0.4")
+	if pr := newMergeRun(c).afterPR("o", false); pr.Poll != "0.2" || pr.PollMax != "0.4" {
+		t.Errorf("with the polls set: poll %q, its most %q; want 0.2 and 0.4", pr.Poll, pr.PollMax)
+	}
+	t.Setenv(mergePollVar, "")
+	t.Setenv(mergePollMaxVar, "")
+	if pr := newMergeRun(c).afterPR("o", false); pr.Poll != "20.000" || pr.PollMax != "120.000" {
+		t.Errorf("with none set: poll %q, its most %q; want 20.000 and 120.000, as bash's scaled prints them", pr.Poll, pr.PollMax)
+	}
+}
+
+// If the merge queue's hold outlived the wait that stops the PR, a TERM during a requeue's reads or
+// its wait for another merge's lock would wait out the whole lock wait (900 s) with every later signal
+// dropped, where bash's queue_flake ran with queue_merge's traps gone and died on it: this goes red.
+// A take that gets the lock on --board holds again, as its enqueue comes next.
+func TestMergeQueueHoldEndsAtTheRequeue(t *testing.T) {
+	c := &call{frame: frame{project: t.TempDir()}, store: store.Files{}, stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+	m := &mergeRun{c: c, catch: &signalsMerge{}, a: merge.RouteArgs{Only: merge.RouteBoard, Repo: "o/r", N: "7"},
+		pr: merge.RoutePR{Base: "main"}, since: mergeWaiterNoStart}
+	s := m.queueSteps(context.Background(), merge.Deps{})
+	m.catch.Hold(true)
+	s.BoardPaths()
+	if m.catch.held {
+		t.Error("the requeue's read of the board's paths left the hold on")
+	}
+	m.catch.Hold(true)
+	lock, _, _, why := s.Take("o/r", "main")
+	if lock == "" || why != "" || !m.catch.held {
+		t.Errorf("a take on --board: lock %q, refusal %q, held %v; want the lock, no refusal, and the hold on", lock, why, m.catch.held)
+	}
+	s.Free(lock)
+}

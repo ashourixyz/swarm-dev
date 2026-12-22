@@ -208,9 +208,6 @@ _main-red-lines	1	its ci_data read (_lead-reads ci-data) failed, or stdin could 
 _main-red-lines	2	an argument, or a stdin with no line; says so	cmd/swarm/lead_lines.go:leadLinesMainRed	none
 _mtime	0	printed the age of the story's session log	bin/swarm.sh:main	none
 _name	0	printed the agent name, cut to the length limit	bin/swarm.sh:main	none
-_net-error	0	the text is a failure on the network: with every word holding a / taken out, it names a network word and no HTTP status	internal/merge/netread.go:NetError	cmd/swarm/net_read_test.go
-_net-error	1	the text is no failure on the network	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
-_net-error	2	not one argument; says so on stderr	cmd/swarm/net_read.go:netErrorEntry	cmd/swarm/net_read_test.go
 _net-read	0	the last try of gh or ci_gate exited 0; prints its stdout, then its stderr on stderr	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
 _net-read	1	bad arguments, or a nap the sleep scale cannot scale; says so on stderr	cmd/swarm/net_read.go:netReadEntry	cmd/swarm/net_read_test.go
 _net-read	5	every one of its 3 tries failed on the network; prints the read failed on the network after 3 tries: <line> alone	internal/merge/netread.go:NetRead	cmd/swarm/net_read_test.go
@@ -491,8 +488,9 @@ lessons	0	prints that lessons moved into outcomes' recurring block	cmd/swarm/mov
 lessons	1	an argument other than --all; prints the usage line	cmd/swarm/moved.go:movedLessons	tests/removed_test.sh
 log-finding	0	the finding was appended to findings.tsv	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
 log-finding	1	bad flag, reason, round, reviewer, kind or PR, says which; or findings.tsv unwritable	cmd/swarm/logfinding.go:logFindingRun	tests/log_finding_test.sh
-merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	bin/swarm.sh:main	tests/merge_note_test.sh
-merge	1	merged, but reconcile failed, base CI was not green, or the queue merged another head	bin/lib/merge.sh:merge_pr	tests/merge_note_test.sh
+merge	0	the PR merged and the base's CI was green, or it merged elsewhere while merge waited (no base CI wait)	cmd/swarm/merge.go:mergeCmd	tests/merge_note_test.sh
+merge	1	refused, saying why, or merged but reconcile failed, base CI was not green, or the queue merged another head	internal/merge/run.go:Run	tests/merge_note_test.sh
+merge	143	a TERM (129 a HUP, 130 an INT) outside the merge queue's wait: the lock is freed, nothing more is logged; in the queue's wait the PR is stopped and refused (1)	cmd/swarm/signals.go:signalsMergeCatch	cmd/swarm/merge_test.go
 next	0	the next step was printed	cmd/swarm/next.go:nextCmd	tests/next_test.sh
 next	1	a read that stops the step failed, or the store cannot make a temp file; says why	cmd/swarm/next.go:nextCmd	tests/next_test.sh
 next	2	given an argument; says so	cmd/swarm/next.go:nextCmd	none

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# diff_fixtures_net_read.sh — tests/diff_run.sh's fixtures for the binary's _net-read and _net-error
-# entries, which bash's net_read and net_error (bin/lib/merge.sh) run. Each fx_net_read_<case> runs
+# diff_fixtures_net_read.sh — tests/diff_run.sh's fixtures for the binary's _net-read entry, which
+# bash's net_read (bin/lib/merge.sh) runs. Each fx_net_read_<case> runs
 # `swarm.sh dropped-lines` on diff_fixtures_dropped.sh's project, whose read of PR 7's commits goes
 # through merge_gh and so net_read: it fails on the network once and then answers, fails so on every
 # try, or takes longer than SWARM_BASE_MOVED_WAIT, so both trees print `did not list ... within 5s`.
@@ -8,12 +8,11 @@
 # so its bound is up to a second short, and on a loaded machine a try that ran past a short bound on one
 # tree alone would leave bin/gh-shim's line in .swarm/gh-calls.tsv, which it writes once gh ends, on the
 # other alone.
-# fx_net_read_body runs both entries alone, for tests/nopy_list.txt: the tree's binary, straight, never
+# fx_net_read_body runs the entry alone, for tests/nopy_list.txt: the tree's binary, straight, never
 # through swarm.sh, whose frame starts awk. Its gh is a stub of the fixture's own, first on PATH, so the
 # call never reaches diff_run.sh's shim and both trees make the same calls (none). Both trees print
-# NET_READ_BODY_LINE and exit 0: a tree with bin/ported/_net-read and bin/ported/_net-error only when
-# _net-error read gh's timeout as one on the network and a 404 as none, and _net-read read again past
-# that timeout to gh's answer. The stub's mark of its first call is removed before the body ends, so
+# NET_READ_BODY_LINE and exit 0: a tree with bin/ported/_net-read only when _net-read read again past
+# gh's timeout, a failure on the network, to gh's answer. The stub's mark of its first call is removed before the body ends, so
 # the tree with no entries, which runs nothing, writes no file the other lacks.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
 # what a fixture sets.
@@ -71,15 +70,13 @@ NET_BODY_GH
   chmod +x "${ROOT}/net-body/gh"
   FX_CALLS=()
   FX_EXPECT="${NET_READ_BODY_LINE}"
-  if [[ ! -f "${TREE}/bin/ported/_net-read" || ! -f "${TREE}/bin/ported/_net-error" ]]; then
+  if [[ ! -f "${TREE}/bin/ported/_net-read" ]]; then
     FX_CMD=(echo "${NET_READ_BODY_LINE}")
     return 0
   fi
   bin="$(config_bin)"
   # shellcheck disable=SC2016 # the inner bash expands $1 to $5
-  FX_CMD=(bash -c '"$2" _net-error "$4" || exit 1
-    ! "$2" _net-error "gh: Not Found (HTTP 404)" || exit 1
-    out="$(PATH="$1:${PATH}" NET_BODY_ONCE="$3" NET_BODY_LINE="$4" "$2" _net-read 60 - gh api repos/o/r/x 2> /dev/null)" || exit 1
+  FX_CMD=(bash -c 'out="$(PATH="$1:${PATH}" NET_BODY_ONCE="$3" NET_BODY_LINE="$4" "$2" _net-read 60 - gh api repos/o/r/x 2> /dev/null)" || exit 1
     rm -f "$3"
     [[ "${out}" == answer ]] || exit 1
     echo "$5"' _ "${ROOT}/net-body" "${bin}" "${ROOT}/net-body/once" "${NET_READ_LINE}" "${NET_READ_BODY_LINE}")

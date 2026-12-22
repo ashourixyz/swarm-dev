@@ -131,7 +131,6 @@ merged() { grep -q '^pr merge' "${ROOT}/gh.log"; }
 not_merged() { ! merged; }
 said() { grep -qF -- "$1" "${ROOT}/out"; }
 MOVED="the head of ${URL} is 2222222, not 1111111, so no grant covers it: review the new head"
-WAIT="${URL} waits on the user's merge (merge = human, and no HLD grants merge for it)"
 EPIC='{"filename":"docs/epics/g.md","status":"modified"}'
 STORY='{"filename":"docs/stories/s.md","status":"modified"}'
 WORKFLOW='{"filename":".github/workflows/x.yml","status":"added"}'
@@ -167,7 +166,8 @@ check "gh gives the grant no base: no pr merge" not_merged
 fresh "${ON}"; at "${H1}" "${OFF}"
 merge --head "${H1}" "${URL}"
 is "the pinned head adds a workflow the PR's file list lacks: exits non-zero" 1 "${rc}"
-check "the pinned head adds a workflow the PR's file list lacks: no HLD grants merge" said "${WAIT}"
+check "the pinned head adds a workflow the PR's file list lacks: no HLD grants merge, naming the workflow" \
+  said "${URL} waits on the user's merge (merge = human, and the PR changes .github/workflows/x.yml, which only the user merges)"
 check "the pinned head adds a workflow the PR's file list lacks: no pr merge" not_merged
 
 # The files at the pin come back fewer than the PR changes (compare lists 300 at most): under none.

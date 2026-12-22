@@ -2,8 +2,8 @@ package merge
 
 // route.go is merge_pr's front (bin/lib/merge.sh), rule for rule: the arguments, the claim, the PR
 // read, the head pin, and then the item lookup on the story route, lead_pr's glue on --lead, or the
-// own-repo checks on --board and --release. Nothing runs it yet: merge-run-go orders these steps and
-// merge-switch fills RouteDeps. A refusal goes back as a plain string for merge-run-go's one refusal
+// own-repo checks on --board and --release. Run orders these steps, and
+// the binary's merge (cmd/swarm/merge.go) fills RouteDeps. A refusal goes back as a plain string for merge-run-go's one refusal
 // path, which records it under the target, releases the claim and dies `merge: <why>`.
 
 import (

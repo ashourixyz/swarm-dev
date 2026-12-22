@@ -3,12 +3,12 @@ package main
 // merge_after_steps.go is the steps merge starts once a PR has merged (merge_pr's tail and merge_landed in
 // bin/lib/merge.sh), each over its own package's Go: in this process where bash runs the binary, and
 // through the bridge where bash runs a swarm.sh of its own (close_when_idle's starter, which stays bash,
-// and the tell to a builder). Nothing runs it yet: it has no entry and no marker, and merge-switch fills
+// and the tell to a builder). the binary's merge (cmd/swarm/merge.go) fills
 // merge's Steps from it, a method value or one closure each. Each method's signature holds only strings,
 // []string, ints and error, so internal/merge takes them with no type of this file. fixmain.MainKey and
-// fixmain.CIData have that shape already (CIData is ci_data as $( ) gives it), so merge-switch takes them
-// as they are. Bash hands merge's call line (stateCallLineVar) to reconcile, the ready tell, the clear and
-// fix-main; here they read it from this process's environment.
+// fixmain.CIData have that shape already (CIData is ci_data as $( ) gives it), so merge takes them
+// as they are. merge sets its call line (stateCallLineVar) in this process's environment, where
+// reconcile, the ready tell, the clear and fix-main read it, as bash handed them CALL_LINE.
 
 import (
 	"bytes"

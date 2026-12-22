@@ -26,20 +26,21 @@ const (
 	waitJob1 = "https://github.com/o/r/actions/runs/555/job/1"
 )
 
-// The lines of bin/lib/merge.sh that set main's poll, its cap and its wait, which merge hands ci_gate
-// main.
+// The lines that set main's poll and its cap (the binary's merge, cmd/swarm/merge.go) and its wait
+// (bin/lib/merge.sh's MERGE_CI_SECONDS, which the frame hands the binary), as merge hands them to
+// ci_gate main.
 var (
-	mergePoll    = regexp.MustCompile(`(?m)^MERGE_POLL=([0-9]+)\b`)
-	mergePollMax = regexp.MustCompile(`(?m)^MERGE_POLL_MAX=([0-9]+)\b`)
+	mergePoll    = regexp.MustCompile(`(?m)^\tmergePoll +=\s*([0-9]+)\b`)
+	mergePollMax = regexp.MustCompile(`(?m)^\tmergePollMax +=\s*([0-9]+)\b`)
 	mergeSeconds = regexp.MustCompile(`(?m)^MERGE_CI_SECONDS=([0-9]+)\b`)
 )
 
-// mergeSetting is the whole number the line re finds in merge.sh sets.
+// mergeSetting is the whole number the line re finds in sh sets.
 func mergeSetting(t *testing.T, sh []byte, re *regexp.Regexp) int {
 	t.Helper()
 	m := re.FindSubmatch(sh)
 	if m == nil {
-		t.Fatalf("bin/lib/merge.sh has no line %s", re)
+		t.Fatalf("no line %s", re)
 	}
 	n, err := strconv.Atoi(string(m[1]))
 	if err != nil {
@@ -112,7 +113,7 @@ func runMain(t *testing.T, host iface.CodeHost, clock *testClock, secs, poll, ca
 	return printed{code, stdout.String(), stderr.String()}
 }
 
-// With merge.sh's own poll, cap and wait, and CI pending for the whole wait, main must end in a
+// With merge's own poll, cap and wait, and CI pending for the whole wait, main must end in a
 // timeout, back off while nothing changes, and come back to the poll once something does. If the
 // reads stopped backing off, it would make more than half the calls a fixed poll makes; if the gap
 // stopped growing to the cap, or overshot it; if a new run did not bring the next read back a poll
@@ -122,7 +123,11 @@ func TestMainWaitBacksOffInsideTheBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	poll, cap, span := mergeSetting(t, sh, mergePoll), mergeSetting(t, sh, mergePollMax), mergeSetting(t, sh, mergeSeconds)
+	wire, err := os.ReadFile(filepath.Join("..", "..", "cmd", "swarm", "merge.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	poll, cap, span := mergeSetting(t, wire, mergePoll), mergeSetting(t, wire, mergePollMax), mergeSetting(t, sh, mergeSeconds)
 	start := time.Unix(1_800_000_000, 0)
 	clock := &testClock{at: start}
 	host := &budgetHost{t: t, clock: clock, late: start.Add(time.Duration(span) * time.Second / 2)}

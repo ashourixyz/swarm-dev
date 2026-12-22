@@ -1,20 +1,7 @@
 # shellcheck shell=bash
 
-MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into (SWARM_MERGE_CI_SECONDS, for tests)
-MERGE_POLL=20           # seconds between its reads of that CI (SWARM_MERGE_POLL; else scaled), and between merge_lock's looks at its PR while it waits (unscaled)
-MERGE_POLL_MAX=120      # the most seconds between ci_gate main's reads, which double from MERGE_POLL while nothing changes (SWARM_MERGE_POLL_MAX; else scaled)
-MERGE_CI_GRACE=60       # with no workflow expected there, how long checks get to appear; how long such a head may have none (SWARM_MERGE_CI_GRACE)
-MERGE_READS=5           # reads of the PR after gh pr merge before its state counts as unconfirmed
-MERGE_READ_WAIT=3       # seconds between those reads (SWARM_MERGE_READ_WAIT)
-MERGE_GRAPHQL_SECONDS=120  # how long merge's GraphQL read of its head's checks may take before it reads them by REST (head_green)
-MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (base_rounds; at most 3)
 # CFG_watch_poll is set from bin/settings/ by load_settings; a caller that sources this file without it (a test) polls at the default, the watch_poll file's.
 WATCH_POLL="${CFG_watch_poll:-60}"  # seconds between watch's polls, scaled (nap); the watch_poll setting; its poll-cache max age, which next's queued: lines share, is one under it
-MAIN_CI_OK=0            # ci_gate main's exit codes, as internal/merge names them (ciOK, ciRed, ciCovered)
-MAIN_CI_RED=1
-MAIN_CI_COVERED=4
-QUEUE_MAIN_FULL=5       # the binary's _ci-gate queue-main exit when the merge queue's run does not stand for CI on the base (queue_main)
-QUEUE_STOPPED=7         # the binary's _ci-gate queued exit when a TERM, HUP or INT stopped the PR (internal/merge's queuedStopped)
 # What GitHub concludes a check run, commit status or workflow run with: what follows a check's name
 # in ci_gate's lines, " (<conclusion>)". A name may hold parentheses of its own ("test (linux)").
 CI_CONCLUSIONS='failure|cancelled|timed_out|action_required|startup_failure|stale|error|skipped|neutral|success'
@@ -27,13 +14,11 @@ HERDR_LIST_WAIT=30      # how long a read of herdr's agent list may take, by def
 REPORT_SECONDS="${SWARM_REPORT_SECONDS:-30}"
 [[ "${REPORT_SECONDS}" =~ ^[1-9][0-9]*$ ]] || REPORT_SECONDS=30
 BASE_CI_WAIT=60         # how long one read of CI there, or on a merge commit, may take (lead_bases, red_base); cmd/swarm/fix_main.go keeps clear_red_main's copy
-BASE_MOVED_WAIT=60      # how long each compare read of base_moved's, merge_base_update's and pinned_files', and each contents read of the epic guard's, may take, retries included (SWARM_BASE_MOVED_WAIT, for tests)
-PULL_FORWARD_WAIT=120   # how long pull_forward's fetch into a builder's worktree, and its tell to the builder, may each take
-DROPPED_FETCH_WAIT=120  # how long _base-update's and base_merges_only's fetch of a PR's head and base may take (SWARM_DROPPED_FETCH_WAIT, for tests); cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
-DROPPED_GIT_MIN=2.36    # the oldest git with show --remerge-diff, which base_merges_only reads; cmd/swarm/dropped_cmd.go keeps dropped-lines' copy
-MERGE_LOCK_WAIT=900     # how long a direct merge waits for another into the same repo and base to finish its merge (SWARM_MERGE_LOCK_WAIT, for tests)
-NET_FAILED=5            # net_read's exit when every one of those tries failed on the network
 CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot read (internal/merge's ciError), and with no binary
+# shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
+MERGE_CI_SECONDS=1800   # how long merge waits for CI on the merge commit, and on a head it merged the base into, which the review brief quotes (binary_frame_exec hands it on; cmd/swarm/merge.go reads SWARM_MERGE_CI_SECONDS in its place, for tests)
+# shellcheck disable=SC2034 # binary_frame_exec (bin/lib/binary.sh) reads it
+MERGE_BASE_ROUNDS=3     # rounds of merging a moved base in and waiting for the new head's CI before merge refuses (internal/merge's Rounds; at most 3), which the review brief quotes
 
 # ci_gate head <owner/repo> <sha> — succeed when <sha> is green: at least one check run, every
 # run completed as success, skipped or neutral, and every commit status success, printing each check.
@@ -80,15 +65,15 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # push run, whose test job waits on its shards) is still going. A transient gh error on a rerun is a
 # missed poll. A red whose every check is an Actions job
 # has those runs' failed jobs rerun, once a run (gh run rerun --failed), once the runs have finished
-# (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (MAIN_CI_OK), then
+# (a red whose run, or rerun, outlasts the wait is red), and the wait starts again. Prints ok (0), then
 # a "warning: <check> is red on <base>, which does not require it" line for each such check and a
 # "flaky <run id> <attempt that failed> <its checks>" line for each run whose rerun went green;
-# red <checks> (MAIN_CI_RED), with a second line "note: <why>" when a rerun failed too, was refused
+# red <checks> (1), with a second line "note: <why>" when a rerun failed too, was refused
 # or is under way; timeout (<what it waited on>) (2) or error <why> (3); YAML it does not read is an
 # error, never a skipped workflow. With <waits dir>, the wait keeps a record there, with the workflows
 # it expects, while it runs; and once another live wait's record there, on the same repo and base,
 # names a commit that holds <sha> (a compare read once per commit) and expects every workflow this
-# one does, it ends: covered <that sha> <its PR> (MAIN_CI_COVERED), as that wait covers this one.
+# one does, it ends: covered <that sha> <its PR> (4), as that wait covers this one.
 # ci_gate admin <owner/repo> <base> <sha> <method> — for merge_admin, since --admin skips every rule on
 # <base>, not just the approving review: succeed when <sha> has every status check <base>'s rulesets
 # and branch protection require, is up to date with <base> when they say strict, and <base> has no
@@ -101,11 +86,11 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # "<status> <path>", the status as GitHub gives it (added, removed, modified, renamed, copied, changed
 # or unchanged), empty when it gives none. Either with <base> <head> after them: the files of
 # <base>...<head> instead, the PR's at that head (300 at most, else it fails as above). With <wait>
-# after those, pinned_files' read: a transient gh error is read again up to READ_TRIES times, <wait>
+# after those, merge's read of the files at its pinned head: a transient gh error is read again up to READ_TRIES times, <wait>
 # seconds apart, and a list the compare cannot give fails saying why (over 300 files, no file, a cut list).
 # ci_gate behind <owner/repo> <sha> <base> <board paths> <wait> — the number of commits <base> has that
-# <sha> lacks (compare <sha>...<base>), then each path they change outside <board paths> (on_board_paths'
-# rule, but a README.md there counts as outside; a renamed file's old path too), one a line. A transient
+# <sha> lacks (compare <sha>...<base>), then each path they change outside <board paths> (internal/merge's
+# OnBoard rule, but a README.md there counts as outside; a renamed file's old path too), one a line. A transient
 # gh error is read again, three reads in all, <wait> apart. A read that fails otherwise fails (3); a
 # compare listing 300 files or more (GitHub lists no more), or no file for its commits, fails
 # 4 (internal/merge's unlistedExit), which merging the base in clears.
@@ -115,9 +100,9 @@ CI_GATE_ERROR=3         # ci_gate's exit on a gh error or an answer it cannot re
 # compare <second>...<head> (the PR's own changes) lists. Else print those paths (five, then how many
 # more) and fail (1); a read that fails, or a list of 300 files or more, fails (3).
 # ci_gate methods <owner/repo> — the method merge uses: squash when the repo allows it, else merge, else
-# rebase, else an empty line. A read that fails on the network (net_error's rule) is made again as
+# rebase, else an empty line. A read that fails on the network (internal/merge's NetError) is made again as
 # net_read makes one, 3 reads 2 s and then 5 s apart, scaled; when the last fails there too it prints net_read's
-# "the read failed on the network after <n> tries: <line>" and exits NET_FAILED (5). Any other failure is 3.
+# "the read failed on the network after <n> tries: <line>" and exits 5. Any other failure is 3.
 # ci_gate queue<owner/repo> <base> <wait> — yes when <base> has a merge queue (a ruleset's or classic
 # protection's, GraphQL's mergeQueue), else no; 3 when the read fails three times, <wait> apart.
 # ci_gate queued <owner/repo> <pr> <head> <base> <since> <seconds> <poll> — wait for the PR enqueued at
@@ -143,7 +128,7 @@ ci_gate() {
 }
 
 # gate_bin — print the swarm binary's path, for a run of its _ci-gate or _poll-cache entry that within
-# execs, or that runs in the background with a PID of its own (queue_merge): binary_path's answer,
+# execs: binary_path's answer,
 # ./<name> for a bare name, as binary_run runs it. Neither entry reads the frame binary_run hands over.
 # With no binary it prints nothing and fails, with binary_path's line on stderr, so a site that runs
 # "$(gate_bin)" starts no program: within's exec fails with 127.
@@ -154,40 +139,14 @@ gate_bin() {
   printf '%s\n' "${bin}"
 }
 
-# queue_main <owner/repo> <commit> <base> — after a merge through the merge queue, succeed when the
-# queue's run on <commit>, the commit it pushed to <base>, stands for CI on <base>: the binary's
-# `_ci-gate queue-main` (internal/merge/queue_main.go) prints `ok queue <sha7>` and exits 0. It waits
-# only for the push runs of the workflows the queue did not run, for up to MERGE_CI_SECONDS. Its full
-# answer (QUEUE_MAIN_FULL) fails with no line, so merge_pr waits for CI on <base> as with no queue.
-# Any other end fails too, with a warning naming it. A fix to bash not yet ported: merge-switch
-# (port-merge) carries it into Go.
-queue_main() {
-  local out rc=0 last
-  out="$(binary_run _ci-gate queue-main "$1" "$2" "$3" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
-    "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" < /dev/null 2>&1)" || rc=$?
-  [[ ${rc} -ne 0 || "${out}" != "ok queue ${2:0:7}" ]] || return 0
-  last="${out##*$'\n'}"
-  [[ ${rc} -eq ${QUEUE_MAIN_FULL} && "${out}" == "full "* ]] \
-    || echo "warning: could not tell whether the merge queue's run on ${2:0:7} stands for CI on $3 (exit ${rc}${last:+: $(ci_data <<< "${last}")}), so merge waits for CI there itself"
-  return 1
-}
-
-# net_error <text> — succeed when <text>, gh's error line or ci_gate's line naming one, is a failure on
-# the network: it names one of internal/merge's NetErrors, as whole words in any case, and no HTTP status.
-# A 404, a 422 or a 403 rate limit names its status, so none of them is one. Every word holding a / (a
-# URL, a repo path) is taken out first, as the epic guard does, so a repo named timeout makes no error a
-# network one. The binary's _net-error entry (cmd/swarm/net_read.go, internal/merge's NetError) reads it.
-net_error() { binary_run _net-error "$1"; }
-
 # net_read <seconds> <code> gh <args>...|ci_gate <args>... — run gh, or ci_gate in the binary, print its
 # stdout and then its stderr on stderr, and exit as it did. Every try runs within <seconds> of the first
 # (at least 1 second, as within's own floor), or with no bound when <seconds> is -, and a try the
 # deadline cuts off exits 142 with no try after it. A try that exits <code> (with -, any code but 0 and
-# 142) on a network error (net_error over its last line of stderr, or of stdout when it wrote none) runs
+# 142) on a network error (internal/merge's NetError over its last line of stderr, or of stdout when it wrote none) runs
 # again after a scaled nap of 2 s, then 5 s, 3 tries in all. When the last of them fails on the
 # network too, it prints one line on stdout in place of that try's output, "the read failed on the
-# network after <n> tries: <that line>", and exits NET_FAILED. merge_gh, ci_green and red_base read
-# through it. The binary's _net-read entry (cmd/swarm/net_read.go, internal/merge's NetRead) runs it.
+# network after <n> tries: <that line>", and exits 5. merge_gh and red_base read through it. The binary's _net-read entry (cmd/swarm/net_read.go, internal/merge's NetRead) runs it.
 net_read() { binary_run _net-read "$@"; }
 
 # merge_gh <seconds> <gh args>... — gh <args> as net_read runs it, every try within <seconds> of the
@@ -211,123 +170,6 @@ gh_answer() {
   return "${rc}"
 }
 
-# ci_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green: ci_gate
-# head with those arguments, its lines and exit as ci_gate gives them, except that an error
-# (CI_GATE_ERROR) on the network is read again, the whole read, through net_read with no time bound,
-# as the read had none before. A red or pending head is never read again: its line is no error.
-ci_green() { net_read - "${CI_GATE_ERROR}" ci_gate head "$@"; }
-
-# head_green <owner/repo> <sha> <base> <pr> <changed> — merge's read of whether its head is green, with
-# ci_green's lines and exit. It reads the head's check runs, statuses and workflow runs in one GraphQL
-# query first, as wait-pr's poll does (pr_poll_graphql, ci_gate poll), within MERGE_GRAPHQL_SECONDS, and
-# keeps the budget the reply gives in GH_RATE. The expected workflows are still read by REST, as ci_gate
-# head reads them, through a memo file of its own. A green, red or pending verdict prints and exits as
-# ci_green would print it, and so does a REST read of the workflows that fails (CI_GATE_ERROR), unless it
-# failed on the network (net_error), which ci_green reads again. A GraphQL budget under
-# RATE_STOP_PERCENT, a query that fails and one cut off at MERGE_GRAPHQL_SECONDS send the read to
-# ci_green too, the first two said on stderr, as wait-pr says them.
-head_green() {
-  local memo prc=0
-  memo="$(mktemp "${TMPDIR:-/tmp}/swarm-head-green.XXXXXX")" || { ci_green "$@"; return; }
-  pr_poll_graphql merge "${MERGE_GRAPHQL_SECONDS}" "$1" pr "$4" "$2" - "${memo}" "$3" "$5" || prc=$?
-  rm -f "${memo}"
-  if (( prc == 0 )) && [[ "${POLL_RC}" == [0-9] ]] && (( POLL_RC <= CI_GATE_ERROR )) \
-    && { (( POLL_RC != CI_GATE_ERROR )) || ! net_error "${POLL_WHY##*$'\n'}"; }; then
-    [[ -z "${POLL_WHY}" ]] || printf '%s\n' "${POLL_WHY}"
-    return "${POLL_RC}"
-  fi
-  ci_green "$@"
-}
-
-# merge_caller <pr-url> [--board|--lead|--release] — why the pane running this may not merge <pr-url>, or
-# nothing when it may. Outside herdr it is the lead's own session, which merges under merge = human
-# too, where merge_grant allows. Inside herdr the pane must be one this project did not start (the
-# lead's); with merge = agent and no --lead, a conductor's; or, under either mode, review-<slug>'s
-# (review_pane) for a PR on story <slug>'s prs: line (pr_stories), with no flag. --lead goes from the
-# lead's pane alone. merge = human's
-# merge_grant then runs for it as for the lead. When the pane cannot be identified (no HERDR_PANE_ID,
-# an unreadable tab record, herdr cannot list its agents) it may not. start_agent's guard blocks
-# only a bare `gh pr merge`, so this is what stops a builder merging through swarm.sh.
-merge_caller() {
-  local f agents panes slug s
-  [[ -n "${HERDR_ENV:-}" ]] || return 0
-  [[ -n "${HERDR_PANE_ID:-}" ]] || { echo "inside herdr with no HERDR_PANE_ID, the pane running this is unknown"; return 0; }
-  [[ ! -e "${STATE_DIR}" || ( -r "${STATE_DIR}" && -x "${STATE_DIR}" ) ]] || { echo "cannot read ${STATE_DIR}, so whose pane this is is unknown"; return 0; }
-  for f in "${STATE_DIR}"/*; do
-    [[ ! -f "${f}" || -r "${f}" ]] || { echo "cannot read ${f}, so whose pane this is is unknown"; return 0; }
-  done
-  agents="$(herdr agent list 2>/dev/null)" || { echo "herdr cannot list its agents, so whose pane this is is unknown"; return 0; }
-  # A here-string, not a pipe: grep -q may exit before own_panes has written all of it, and pipefail
-  # would then read a match as none.
-  panes="$(own_panes)"
-  grep -qxF -- "${HERDR_PANE_ID}" <<< "${panes}" || return 0
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_merge}" == agent && "${2:-}" != --lead ]] && [[ "$(SWARM_PANE="${HERDR_PANE_ID}" json "any(a.get('pane_id') == e['SWARM_PANE'] and a.get('name', '').startswith('conduct-') and not a['name'].rstrip('0123456789').endswith('-done') for a in d['result']['agents'])" <<< "${agents}" 2>/dev/null)" == True ]]; then
-    return 0
-  fi
-  slug="$(review_pane "${agents}")"
-  if [[ -n "${slug}" ]]; then
-    [[ -z "${2:-}" ]] || { echo "review-${slug} merges only story ${slug}'s PR, never with $2"; return 0; }
-    s="$(pr_stories "$1")" || { echo "a story on the board cannot be read, so whether $1 is story ${slug}'s is unknown"; return 0; }
-    grep -qxF -- "${slug}" <<< "${s}" || echo "review-${slug} merges only a PR on story ${slug}'s prs: line, and $1 is not on it"
-    return 0
-  fi
-  [[ "${2:-}" != --lead ]] || { echo "pane ${HERDR_PANE_ID} is one this project started, and --lead merges only from the lead's own pane"; return 0; }
-  echo "pane ${HERDR_PANE_ID} is one this project started, and only a conductor with merge = agent, or review-<slug> for story <slug>'s PR, merges from one"
-}
-
-# pane_review_name — review-<slug> when every tab record for the pane running this (HERDR_PANE_ID)
-# names review-<slug>, not a retired name (-done, -done<N>); else nothing. It reads the records only,
-# never herdr: review_pane's first step.
-pane_review_name() {
-  local f tabs=() name
-  for f in "${STATE_DIR}"/*; do
-    [[ ! -f "${f}" || "${f}" == *.tmp ]] || tabs+=("${f}")
-  done
-  [[ ${#tabs[@]} -gt 0 ]] || return 0
-  name="$(awk -v p="${HERDR_PANE_ID}" 'NF == 2 && $1 == p { print $2 }' "${tabs[@]}" | sort -u)"
-  [[ "${name}" =~ ^review-[a-z0-9-]+$ && ! "${name}" =~ -done[0-9]*$ ]] || return 0
-  echo "${name}"
-}
-
-# review_pane <agents> — <slug> when the pane running this (HERDR_PANE_ID) is review-<slug>'s by exact
-# record: every tab record for the pane names review-<slug>, not a retired name (-done, -done<N>),
-# the newest agents.tsv line for its agent name (agent_name) has role review, and in <agents>
-# (herdr's agent list) the agent in the pane holds that name. Else nothing: the builder of a story
-# slugged review-x has its tab record named review-x too, but its role there is a builder's; and a
-# record left stale (the agent exited, or retire_agent renamed it in herdr but could not rewrite
-# the record) has no such agent in the pane.
-review_pane() {
-  local name role
-  name="$(pane_review_name)"
-  [[ -n "${name}" ]] || return 0
-  role="$(awk -F'\t' -v n="$(agent_name "${name}")" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)"
-  [[ "${role}" == review ]] || return 0
-  [[ "$(SWARM_PANE="${HERDR_PANE_ID}" SWARM_NAME="$(agent_name "${name}")" json "any(a.get('pane_id') == e['SWARM_PANE'] and a.get('name') == e['SWARM_NAME'] for a in d['result']['agents'])" <<< "$1" 2>/dev/null)" != True ]] \
-    || echo "${name#review-}"
-}
-
-# merge_grant <pr-url> <head> <base> — under merge = human, why the lead, or review-<slug> for its
-# story's PR (merge_caller), may not merge the PR, or nothing when the one agreed HLD over it at
-# <head> into <base>, the head and base merge pinned, grants merge (hld_grants). The binary's _reader
-# pr-hld (cmd/swarm/reader_prhld.go, internal/merge's PRHLD) finds that HLD; for a PR whose head or base
-# moved off them it prints "<head> <base>", the PR's now, and exits 3. Such a PR, a PR it cannot
-# resolve (any other failure, binary_run's own die included), or an HLD whose grants: cannot be read
-# (hld_grants' own line says why), waits on the user too.
-merge_grant() {
-  local h g="" rc=0 now base moved=3   # _reader pr-hld's exit for a moved head or base (merge.PRHLDMovedExit)
-  h="$(binary_run _reader pr-hld "$1" "$2" "$3")" || rc=$?
-  if [[ ${rc} -eq ${moved} ]]; then
-    read -r now base <<< "${h}"
-    if [[ "${now}" != "$2" ]]; then echo "the head of $1 is ${now:0:7}, not ${2:0:7}, so no grant covers it: review the new head"
-    else echo "the base of $1 is ${base}, not $3, so no grant covers it: review it against ${base}"; fi
-    return 0
-  fi
-  [[ ${rc} -eq 0 ]] || { echo "cannot tell which HLD $1 is under, so it waits on the user's merge"; return 0; }
-  [[ -z "${h}" ]] || g="$(hld_grants "${h}")" || { echo "the grants: of ${h} cannot be read, so $1 waits on the user's merge"; return 0; }
-  [[ $'\n'"${g}"$'\n' == *$'\n'merge$'\n'* ]] || echo "$1 waits on the user's merge (merge = human, and no HLD grants merge for it)"
-}
-
 # pr_contents <owner/repo> <ref> <path> [wait] — <path> at <ref> (a branch or a SHA), its bytes on stdout,
 # through gh's contents API, both URL-quoted, read by the binary's _reader contents
 # (cmd/swarm/reader_contents.go, the rules in internal/merge's Contents). The form exits 3 for a file
@@ -342,72 +184,8 @@ pr_contents() {
   ( binary_run _reader contents "$@" ) || rc=$?; [[ ${rc} -eq 0 ]] || { [[ ${rc} -eq ${absent} ]] && return 1; return 2; }
 }
 
-# unticketed_why <line> — epic_unticketed's failure line as merge says it: a read error at the
-# base or head names the ref gh read there, the base branch or the head SHA (merge_pr's locals base
-# and head); any other line as it is.
-unticketed_why() {
-  local re='^cannot read (.+) at the (base|head)$' ref="${base}"
-  [[ "$1" =~ ${re} ]] || { echo "$1"; return 0; }   # loose-match: ok re is a fixed regex
-  [[ "${BASH_REMATCH[2]}" == base ]] || ref="${head:0:7}"
-  echo "gh cannot read ${BASH_REMATCH[1]} at ${ref}"
-}
-
-# epic_guard — merge's refusal of a board or story PR that sets an epic active with no ticket
-# (merge_pr's locals files, only, url and base): epic_unticketed on one changed path under the board's
-# epics/ at a time (board_epics), so a read error or a bad grants: names the epic it was checking too,
-# with every changed path for its parent: check and its deleted-epic check (a refusal for an agreed:
-# that a deleted epic had names that epic). Then stage_gate's refusal of one set active above the
-# stage the base allows, whatever lead_epics says, on every changed epic at once, so the base is fetched
-# once. Both read the PR through merge's reader, from merge_pr's locals repo, n, base, head, only and
-# flist, the file that keeps the PR's file list, so a merge lists the files at most once. A failure
-# that printed no reason refuses all the same. The line starts --board: on that route only.
-epic_guard() {
-  local p s why clause list pre="${only:+${only}: }" rd
-  list="$(board_epics <<< "${files}")"
-  [[ -n "${list}" ]] || return 0
-  rd=(merge "${repo}" "${n}" "${base}" "${head}" "${only}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${flist}")
-  while IFS= read -r p; do
-    s="$(basename "${p}" .md)"
-    # Outside the $(...), where a merge_fail would not stop this.
-    why="$(epic_unticketed "${rd[@]}" "${p}" "${files}")" \
-      || merge_fail "${pre}$(unticketed_why "${why:-cannot check ${p}}"), so whether ${url} sets ${s} active with no ticket is unknown; commit it as status: draft first, then run /swarm-dev:epic ${s}"
-    [[ -n "${why}" ]] || continue
-    # After a tab, the clause naming the deleted epic whose agreed: it carries.
-    clause=""; [[ "${why}" != *$'\t'* ]] || clause="${why#*$'\t'}"
-    merge_fail "${pre}${url} sets ${s} active with no ticket (agreed: within the last ${AGREED_MAX_AGE} days, parent:, hld: of an agreed HLD granting epics, or lead_epics = on)${clause}; commit it as status: draft first, then run /swarm-dev:epic ${s}"
-  done <<< "${list}"
-  why="$(stage_gate "${rd[@]}" "${list}" "${files}")" \
-    || merge_fail "${pre}$(unticketed_why "${why:-cannot check the stages}"), so whether ${url} sets an epic active above the stage ${base} allows is unknown"
-  [[ -z "${why}" ]] || merge_fail "${pre}${why}"
-}
-
-# board_epics — each line of stdin that is a board epic, <board>/epics/<slug>.md with no subfolder and
-# not README.md: the paths epic_unticketed reads.
-board_epics() {
-  awk -v p="$(board_rel)epics/" 'index($0, p) == 1 { s = substr($0, length(p) + 1); if (s ~ /^[^\/]+\.md$/ && s != "README.md") print }'
-}
-
-# story_elsewhere — whether the story PR is in another repo than the board's, whose epics/ are that
-# repo's own: 0 when the item in review (merge_pr's local f) names repo: another repo than the
-# project's and gh names the board's repo (the project's origin, read within BASE_MOVED_WAIT) as not
-# the PR's (merge_pr's local repo); 1 when it names none, so a project whose origin is a fork never
-# skips the guard; 2, printing why and what clears it, when the board's repo cannot be named: a gh
-# failure, which a later run may read past, or a project with no origin remote, which needs one.
-story_elsewhere() {
-  local r own
-  [[ -n "${f}" ]] || return 1
-  r="$(fm "${f}" repo)"
-  [[ -n "${r}" && "${r}" != "$(basename "${PROJECT_DIR}")" ]] || return 1
-  if ! own="$(origin_repo)"; then
-    if [[ -n "${own}" ]]; then echo "${own}; run swarm.sh merge again"
-    else echo "${PROJECT_DIR}, the board's repo, has no origin remote: add one (git remote add origin <its URL>) and run swarm.sh merge again, or merge it by hand"; fi
-    return 2
-  fi
-  [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" != "${own}" ]]
-}
-
-# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and origin_repo have read
-# (origin_repo through the binary's copy, cmd/swarm/red_scan.go's redScanKept and redScanKeep),
+# repo_name get|put <origin URL> [<owner/name>] — the GitHub names repo_slug and the binary's _origin-repo
+# have read (_origin-repo through its copy, cmd/swarm/red_scan.go's redScanKept and redScanKeep),
 # kept in .swarm/repo-names as "<origin URL> <owner/name>" lines, the name as gh gave it. get prints the
 # name of that URL's last line and fails when it has none. So a repo's name is read from gh once, and
 # again only once its origin URL changes, as internal/release's OriginNWO keeps the project's. put appends one
@@ -431,486 +209,8 @@ repo_name() {
   { printf '%s %s\n' "$2" "$3" >> "${f}"; } 2>/dev/null || true
 }
 
-# origin_repo — the project's origin as gh names it, owner/name in lower case: the board's repo, and
-# the project's for --release. Read within BASE_MOVED_WAIT, and kept (repo_name) while the origin URL
-# is unchanged. Fails with nothing printed when the project has no origin, and with gh's reason when gh
-# cannot name it. The binary's _origin-repo entry (internal/merge's OriginRepo) reads it.
-origin_repo() { binary_run _origin-repo "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"; }
-
-# merge_hold <pr-url> — stop merge when pr_held holds the PR for the user (a story's costs:). The
-# protected-path hold is protected_hold's, later in merge_pr. Every hold here is the costs: hold, a story
-# that cannot be read included (it fails closed on money), so its line carries hold=money whatever the why.
-# Under costs_lifted (merge = agent, merge_costs = on) a story's costs: is not held: it sets COSTS_LIFTED
-# to a line naming the story and its costs: value with the setting, which costs_note says and logs once
-# merge_pr knows the item it merges, and merge_pr goes on to its other holds. A story it cannot read
-# still holds the PR: that why starts with the URL, never a slug.
-COSTS_LIFTED=""
-merge_hold() {
-  local why slug
-  why="$(pr_held "$1" raw)"
-  [[ -n "${why}" ]] || return 0
-  slug="${why%% *}"
-  if [[ "${slug}" != "$1" ]] && costs_lifted; then
-    COSTS_LIFTED="costs: ${slug} has costs: $(costs_value "${BOARD}/stories/${slug}.md"), merged under merge_costs = on"
-    return 0
-  fi
-  MERGE_TARGET="${slug}"; merge_fail "held: ${why}; the user merges it" hold=money
-}
-
-# costs_note — merge_hold's COSTS_LIFTED line, when it set one: printed, and logged as a merge line with
-# no hold= field under MERGE_TARGET, the item merge_pr merges (the URL with --board or --release). Never
-# under the story the line names, which may be a stacked parent: a merge line there would be that
-# story's last, and hide a hold swarm.sh merge gave it for the user (internal/next's MergeRefused).
-costs_note() {
-  [[ -n "${COSTS_LIFTED}" ]] || return 0
-  echo "${COSTS_LIFTED}"
-  record_event merge "${MERGE_TARGET}" "${COSTS_LIFTED}"
-  COSTS_LIFTED=""
-}
-
-# protected_hold <rc> <out> — on the story route, once the story lookup has set MERGE_TARGET to the slug and
-# the head's CI check has passed (under merge = agent), or once merge_grant has passed too (under merge =
-# human, when merge_protected is not off: grant_protected): stop merge when the PR changes a protected path
-# (protected_paths, for the PR's repo: merge_pr's repo), a renamed or removed file's old path too,
-# judged on <rc> and <out>, pinned_files' exit and output; a list it could not read holds the PR too,
-# saying why, so the user can tell a passing error, which the next swarm.sh merge reads past, from a
-# hold that stands (a PR of over 300 files, the most the compare lists, or of no file). A hold on an
-# own-repo path in a repo own_repo cannot place says so (own_unknown). A check that could not run
-# (protected_paths or protected_unlifted exiting non-zero: the binary failed) holds the PR too, saying
-# so, as whether it changes such a path is then unknown (it fails closed). Each hold is recorded on the
-# item in review (protected_note), and a pass drops the record; each merge line carries
-# hold=protected. --board changes only board paths, never a protected path. --release changes
-# .claude-plugin/plugin.json, a protected path in this plugin's own repo, and goes unheld only because
-# its route never calls this. With merge = human and merge_protected = off it does not run: merge_grant
-# refuses such a PR (the grant read puts it under no HLD). Which paths merge_protected lifts is
-# protected_unlifted's. With merge_protected = on, a PR that changes a protected path is not held: it
-# prints the first one and the setting, logs that line as a merge line with no hold= field and drops
-# the record, and merge_pr goes on to its other holds. With merge_protected = code, the same goes only
-# for a PR whose protected paths are all under the code directories (_reader unlifted), in any case of
-# letters; a PR with any other protected path is held as with off, its held: line naming the first
-# path outside them. A list it could not read, or a check that could not run, still holds the PR.
-protected_hold() {
-  local why held="" rc=0
-  if [[ $1 -ne 0 ]]; then
-    protected_note "unreadable: ${2%%$'\n'*}"
-    merge_fail "held: ${MERGE_TARGET} (its files at ${head:0:7} could not be read: $2, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
-  fi
-  why="$(cut -d' ' -f2- <<< "$2" | protected_paths "${repo}" any-case)" || rc=$?
-  [[ ${rc} -ne 0 ]] || held="$(protected_unlifted <<< "${why}")" || rc=$?
-  if [[ ${rc} -ne 0 ]]; then
-    protected_note "unreadable: the protected-path check could not run"
-    merge_fail "held: ${MERGE_TARGET} (the protected-path check on its files at ${head:0:7} exited ${rc}, so whether it changes a path only the user merges is unknown); the user merges it" hold=protected
-  fi
-  why="${why%%$'\n'*}"; held="${held%%$'\n'*}"
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ -n "${why}" && -z "${held}" ]]; then
-    protected_note
-    echo "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
-    record_event merge "${MERGE_TARGET}" "protected path: ${why}, merged under merge_protected = ${CFG_merge_protected}"
-    return 0
-  fi
-  protected_note "${held}"
-  [[ -z "${held}" ]] || merge_fail "held: ${MERGE_TARGET} changes ${held}, which only the user merges$(own_unknown "${repo}" "${held}"); the user merges it" hold=protected
-}
-
-# own_unknown <owner/repo> <path> — protected_hold's note when <path> is under one of the own-repo
-# directories, in any case of letters (the binary's _reader own-dir), and own_repo cannot answer for
-# <owner/repo>, so protected_paths held it whatever the repo (it fails closed); else nothing. A binary
-# that fails leaves the note out, and the hold it explains stands.
-own_unknown() {
-  local rc=0 under
-  under="$(binary_run _reader own-dir <<< "$2")" || return 0
-  [[ -n "${under}" ]] || return 0
-  own_repo "$1" || rc=$?
-  [[ ${rc} -ne 2 ]] || echo " (plugin_repo could not answer whether $1 is this plugin's own repo, so its own paths are held in every repo)"
-}
-
-# protected_note [what] — protected_hold's record of its verdict for status and wait --lead
-# (protected_record), and dropped_hold's: on the item in review (merge_pr's f), keyed to
-# the PR (url) at the pinned head, [what] the path it changes, `unreadable: <why>` or dropped_hold's
-# `dropped base lines...`; none drops the record. With no item in review (a --lead PR) it records
-# nothing. A write that fails warns: it must not hide the hold or stop a merge.
-protected_note() {
-  [[ -n "${f}" ]] || return 0
-  ( protected_record "${f}" "${url}" "${head}" "${1:-}" ) \
-    || echo "warning: merge: cannot record on ${f} whether ${url} is held${1:+ (${1})}; status and wait --lead may not show it" >&2
-}
-
-# story_files — the story route's read of the PR's files, and --lead's, setting merge_pr's local files to the paths
-# epic_guard reads (none when it would read none), and its refusals, in merge_pr's shell so they stop
-# merge (merge_pr's locals f, url, head, changed and repo). The files are read once, at the pinned head
-# (pinned_files), as the grant's are, so a push after the pin cannot hide an epic, and only where a
-# check reads them: protected_hold under merge = agent, or under merge = human when merge_protected is
-# not off (kept for grant_protected, which runs it once merge_grant passes), and the guard when the
-# board is in the project's repo, lead_epics is off and the PR changes a file. With merge = agent a story PR that
-# changes a protected path (unless merge_protected lifts the hold), or whose files cannot be read, is the user's (protected_hold): after the
-# story lookup, so a PR no story in review lists is refused as such, and after the head's CI check, so
-# a red head costs no compare read; before the guard, so its hold is the line said. A story PR in
-# another repo changes that repo's epics/, not the board's (story_elsewhere, asked only of a PR with a
-# path under the board's epics/).
-story_files() {
-  local guard="" rc=0 why lift=""
-  # shellcheck disable=SC2154 # assigned in another file
-  [[ ${BOARD_IN_REPO} != 1 || "${CFG_lead_epics}" == on || ${changed} -eq 0 ]] || guard=1
-  [[ "${CFG_merge}" != human || "${CFG_merge_protected}" == off ]] || lift=1
-  files=""
-  [[ "${CFG_merge}" != agent && -z "${guard}" && -z "${lift}" ]] || { files="$(pinned_files)" || rc=$?; }
-  [[ "${CFG_merge}" != agent ]] || protected_hold "${rc}" "${files}"
-  [[ -z "${lift}" ]] || { GRANT_FILES_RC="${rc}"; GRANT_FILES="${files}"; }
-  [[ -n "${guard}" ]] || { files=""; return 0; }
-  [[ ${rc} -eq 0 ]] || merge_fail "cannot tell whether ${url} sets an epic active with no ticket (its files at ${head:0:7} could not be read: ${files}), so it waits on the user's merge"
-  files="$(cut -d' ' -f2- <<< "${files}")"
-  [[ -n "$(board_epics <<< "${files}")" ]] || return 0
-  rc=0; why="$(story_elsewhere)" || rc=$?
-  [[ ${rc} -ne 2 ]] || merge_fail "cannot tell whether ${url}, whose story names repo $(fm "${f}" repo), is in the board's repo: ${why}"
-  [[ ${rc} -ne 0 ]] || files=""
-}
-
-# lead_pr — merge --lead's step in place of the story lookup, in merge_pr's shell so its refusal stops
-# merge (merge_pr's locals url and headref): the binary's _lead-pr (cmd/swarm/lead_pr.go,
-# internal/merge/lead_pr.go) reads the board's prs: lines and the merge setting, and refuses a PR a
-# story or epic lists, one on a builder's story/<slug> branch, and any PR under merge = human. When it
-# takes the PR it prints the line that records the PR as the lead's own, which this prints and logs
-# under the URL. Any other failure of the binary refuses too, saying so. A board folder that is there
-# but cannot be listed refuses first: the binary's glob would read it as empty, and so as no item listing
-# the PR.
-lead_pr() {
-  local out rc=0 d
-  for d in "${BOARD}/stories" "${BOARD}/epics"; do
-    [[ ! -e "${d}" || ( -r "${d}" && -x "${d}" ) ]] || merge_fail "--lead: cannot list ${d}, so whether a story or epic lists ${url} is unknown"
-  done
-  out="$( binary_run _lead-pr "${url}" "${headref}" 2>&1 )" || rc=$?
-  if [[ ${rc} -ne 0 ]]; then
-    out="${out##*$'\n'}"; out="${out#swarm: }"
-    [[ -n "${out}" ]] || out="the binary _lead-pr failed (exit ${rc}) and said nothing"
-    [[ "${out}" == --lead:* ]] || out="--lead: ${out}"
-    merge_fail "${out}"
-  fi
-  echo "${out}"
-  record_event merge "${MERGE_TARGET}" "${out}"
-}
-
-# grant_protected — under merge = human, once merge_grant has passed on the story route, protected_hold
-# on the files story_files read at the pinned head, when merge_protected is not off (story_files set
-# GRANT_FILES_RC); else nothing. The grant read takes the paths as written, so a PR under an HLD may still
-# change a protected path: this says merge_protected lifted it, or holds the PR for a path the setting
-# does not lift, read in any case of letters (Hooks/x.sh under code). After the grant, so a PR no grant
-# covers is refused as such and never logs a lifted hold.
-GRANT_FILES_RC=""
-GRANT_FILES=""
-grant_protected() {
-  [[ -z "${GRANT_FILES_RC}" ]] || protected_hold "${GRANT_FILES_RC}" "${GRANT_FILES}"
-}
-
-# minor_note — merge_pr's note, before it merges a story PR in this plugin's own repo, that the story
-# has neither fix: true nor port: true, so the retro gate refuses a patch after it and the next release
-# is a minor. It reads both keys from the story's front matter as the patch gate's judge in
-# internal/release does (a # comment and trailing spaces cut off, then exactly true). It prints nothing
-# for a story with either, for a PR in any other repo, and for a PR whose files at the pinned head
-# (pinned_files) are all under tests/ or on the board, one under tests/ at least: the gate ships that
-# change as a patch too. A failed read of the files still prints the note. It never fails the merge.
-minor_note() {
-  local k v txt fl p t=""
-  [[ "${f}" == "${BOARD}/stories/"* ]] || return 0
-  txt="$(cat "${f}" 2>/dev/null)" || return 0
-  for k in fix port; do
-    v="$(fm_text "${k}" <<< "${txt}")"; v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"
-    [[ "${v}" != true ]] || return 0
-  done
-  plugin_own "${repo}" || return 0
-  if fl="$(pinned_files)"; then
-    while read -r _ p; do
-      if [[ "${p}" == tests/* ]]; then t=1
-      elif [[ -n "${rel}" && "${p}" == "${rel}"* ]] || { [[ -z "${rel}" ]] && on_board_paths "${p}"; }; then :   # loose-match: ok rel ends in /
-      else t=""; break; fi
-    done <<< "${fl}"
-    [[ -z "${t}" ]] || return 0
-  fi
-  echo "note: ${MERGE_TARGET} has no fix: true or port: true, so the next release after it is a minor"
-}
-
-# port_unlisted — merge_pr's refusal, before it merges a story PR in this plugin's own repo, when the
-# story is port: true and the PR changes a tests/ file that the story's touches on the base do not list:
-# merge --release would refuse the next patch over it, and by then no touches line is left to mend. The
-# binary's _reader port-unlisted (cmd/swarm/reader_nonfix.go) asks the patch gate's own rule and prints
-# the refusal. Only a line that starts as that refusal does refuses. Anything else, a read that fails or
-# a conflict with the base included, warns on one line and refuses nothing, since a wrong refusal would
-# hold a good PR and merge --release still checks it. A TERM, HUP or INT (128 plus its number) stops merge.
-port_unlisted() {
-  local out rc=0
-  out="$(release_reader --failed-line port-unlisted "${repo}" "${n}" "${head}" "${base}" "${headref}" 2>/dev/null)" || rc=$?
-  case "${rc}:${out}" in
-    0:) ;;
-    "0:#${n} changes "*) merge_fail "${out}" ;;
-    129:*|130:*|143:*) merge_fail "stopped while it read whether the story's touches list each tests/ file ${url} changes" ;;
-    *) out="${out##*$'\n'}"
-      echo "warning: merge: cannot tell whether the story's touches list each tests/ file ${url} changes (${out#failed: }); merge --release checks it again" >&2 ;;
-  esac
-}
-
-# pinned_files — a story PR's files read as <base>...<head> at the pinned head (ci_gate files-status on
-# merge_pr's locals repo, n, changed, base and head), so a push after the pin cannot hide one, each
-# "<status> <path>", a renamed or removed file's old path too. The read tries a transient gh error
-# again (READ_TRIES, MERGE_READ_WAIT apart) and stops after BASE_MOVED_WAIT, as base_moved's compare
-# does. On failure prints why and fails. merge_pr reads it once, for protected_hold and epic_guard.
-pinned_files() {
-  local out rc=0 limit="${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-  out="$(within "${limit}" "$(gate_bin)" _ci-gate files-status "${repo}" "${n}" "${changed}" "${base}" "${head}" \
-    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" </dev/null)" || rc=$?
-  [[ ${rc} -ne 142 ]] || out="error the compare took over ${limit}s"
-  out="${out#error }"
-  [[ ${rc} -eq 0 ]] || { echo "${out:-ci_gate exited ${rc} and said nothing}"; return 1; }
-  echo "${out}"
-}
-
-# merged_state <pr> <owner/repo> — "<state> <merge commit>" once the PR reads MERGED with one, read up
-# to MERGE_READS times, MERGE_READ_WAIT apart: GitHub may take a moment to say so, and a read may
-# fail. The state is unreadable when no read succeeded.
-merged_state() {
-  local try info state="" oid=""
-  for ((try = 1; try <= MERGE_READS; try++)); do
-    info="$(gh pr view "$1" --repo "$2" --json state,mergeCommit | json "d['state'] + ' ' + ((d['mergeCommit'] or {}).get('oid') or '')")" || info=unreadable
-    read -r state oid <<< "${info}"
-    [[ "${state}" != MERGED || ! "${oid}" =~ ^[0-9a-f]{40}$ ]] || break
-    [[ ${try} -eq ${MERGE_READS} ]] || sleep "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}"
-  done
-  echo "${state:-unreadable} ${oid}"
-}
-
-# review_required <pr> <owner/repo> <gh's output> — true when a failed gh pr merge was refused for a
-# required review: the output says REVIEW_REQUIRED or gives gh's --admin hint, and the PR's
-# reviewDecision reads REVIEW_REQUIRED. gh gives the hint for other rules on the base too (a branch
-# behind under strict checks, signatures), so the read decides; a read that fails is no.
-review_required() {
-  [[ "$3" == *REVIEW_REQUIRED* || "$3" == *--admin* ]] || return 1
-  [[ "$(gh pr view "$1" --repo "$2" --json reviewDecision -q .reviewDecision 2>/dev/null)" == REVIEW_REQUIRED ]]
-}
-
-# merge_fail <why> [key=value...] — merge's one line for a refusal, then stop; the epic guard's kept file
-# list (merge_pr's local flist), when the guard made one, goes with it. main logs nothing for merge. A hold for
-# the user passes hold=<kind> (money, protected, dropped-lines or review), which the line carries in its field tail
-# (append_event) for flow's merges section; no other refusal passes a field.
-merge_fail() { record_event merge "${MERGE_TARGET}" "$1" "${@:2}"; [[ -z "${flist:-}" ]] || rm -f "${flist}"; merge_release; die "merge: $1"; }
-
-# base_moved <owner/repo> <head> <base> <pr> [<merged>] — stop a story PR whose base has commits <head> lacks, since
-# CI on <head> never ran with them, unless every path they change is on the board (ci_gate behind,
-# given board_paths; a board README counts as code) and the PR is in the board's own repo. For such a
-# PR it sets BASE_BEHIND to the number of commits and fails, and base_rounds merges the base in. It
-# succeeds when there is nothing to merge in. Board-only
-# commits run no tests, as CI's board-only gate has it. Conservative on purpose: GitHub ran the PR's CI on a merge ref that may hold
-# some of them, and the price is one more CI run. A compare it cannot read refuses too, and so does a
-# board-only gain when the board's repo cannot be read, naming the read. That refusal, and a compare that
-# cannot list what the base gained (ci_gate behind's 4), say to merge the base in, and why: merge cannot go
-# ahead without it, and the head is then up to date, so nothing is left to read. With <merged> set, <head> is GitHub's merge of the
-# base, which the builder's worktree lacks, so each refusal says to pull the branch first. Each read stops after
-# BASE_MOVED_WAIT. Within one project, merge_pr holds merge_lock from this compare through the merge and
-# its read back, so two direct merges into one base cannot both pass it; merges from two projects, or by
-# hand, still can: only a merge queue closes that. The binary's _base-moved entry (internal/merge's
-# BaseMoved) makes the compare and the board repo's read, and prints the count (exit 3) or the refusal (exit 1).
-base_moved() {
-  local out rc=0
-  out="$(binary_run _base-moved "$1" "$2" "$3" "$4" "$(board_paths)" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
-    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${5:-}" </dev/null)" || rc=$?
-  case ${rc} in
-    0) return 0 ;;
-    3) BASE_BEHIND="${out}"; return 1 ;;
-    *) merge_fail "${out:-_base-moved exited ${rc} and said nothing}" ;;
-  esac
-}
-
-# merge_base_update <owner/repo> <pr> <head> <base> <n> [<merged>] — base_moved found <n> commits <head> lacks:
-# the binary's _base-update entry (cmd/swarm/base_update.go, internal/merge's BaseUpdate) asks GitHub to
-# merge <base> into the PR's branch (update-branch, pinned to <head>), reads the PR's head until it moves,
-# and accepts the new head only when GitHub made it (committer web-flow, signature verified), its parents
-# are <head> then a commit on <base>, and it changes only what that commit brings (NewHeadCheck). A 422
-# while the head is still <head> is a conflict, which goes to merge's own merge of the base first
-# (internal/merge's Union, on merge_pr's local branch, the PR's branch, with the brief's trailers from
-# brief_trailers on its stdin): when every conflicted file is an append-only list file and every hunk only
-# added lines, it pushes a signed merge keeping both sides. The entry logs `merge <slug> base-resolved
-# <new>` (the binary's _base-resolved reads it) for that merge, then `merge <slug> base-merged <new> from <head>` for either
-# head, and prints its `resolved:`, `not resolved:` and `base merged:` lines; this prints them, then sets
-# BASE_NEW to the new head, and BASE_RESOLVED when merge made it itself, for base_rounds to wait on and
-# merge. Any refusal (a conflict merge cannot resolve, which alone needs the builder's merge of the base
-# and, with <merged> set, says to pull the branch first; another failed request, a head that never moves
-# or one GitHub did not make) is the entry's last line, which merge_fail logs and dies with. Each gh call
-# stops after BASE_MOVED_WAIT, as base_moved's do, the reads of the head MERGE_READ_WAIT apart, and the
-# union's fetch and push after DROPPED_FETCH_WAIT. It returns only with BASE_NEW set, and never merges.
-merge_base_update() {
-  local out rc=0 last
-  BASE_RESOLVED=""
-  out="$(brief_trailers | binary_run _base-update "$1" "$2" "$3" "$4" "$5" "${MERGE_TARGET}" "${branch:-}" \
-    "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
-    "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}" "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" "${6:-}")" || rc=$?
-  last="${out##*$'\n'}"
-  [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
-  [[ ${rc} -eq 0 ]] || merge_fail "${last:-_base-update exited ${rc} and said nothing}"
-  read -r BASE_NEW BASE_RESOLVED <<< "${last}"
-}
-
-# base_rounds — merge_pr's moved-base step for a story PR on the direct path, on its locals repo, n,
-# head, base, url, branch and lock: while base_moved finds code on the base that head lacks, merge_base_update
-# has GitHub merge the base in, head becomes the new head, pull_forward brings the builder's worktree
-# to it (or nudges the builder), and base_wait waits for its green. A head merge made itself, keeping
-# both sides of a list-file conflict (BASE_RESOLVED, from internal/merge's Union, which _base-update runs),
-# then gets dropped_hold, as any head does. Then
-# base_pr_now reads the PR again and base_moved runs again, right before gh pr merge. A head an earlier
-# merge run made this way (base_merged) gets the same wait first, after merge_pr's own check on the head,
-# which has read its expected workflows as wait-pr does; merge_pr has run pull_forward for it already. A base that has moved again after MERGE_BASE_ROUNDS rounds refuses,
-# naming them. It returns with head the one to merge, or with BASE_LANDED set when the PR merged
-# elsewhere meanwhile.
-base_rounds() {
-  local round old merged waited="" state
-  BASE_LANDED=""; BASE_UNGREEN=""; BASE_RESOLVED=""
-  if base_merged "${MERGE_TARGET}" "${head}"; then
-    old="$(base_merged_from "${MERGE_TARGET}" "${head}")"
-    base_wait "${old:-${head}}" || return 0
-    waited=1
-  fi
-  for ((round = 0; ; round++)); do
-    if [[ -n "${waited}" ]] && ! base_pr_now; then return 0; fi
-    # After a round, or for a head an earlier merge run made (base_merged), the branch holds GitHub's
-    # merge, which the builder's worktree lacks: every refusal from here says to pull first.
-    merged=""; if [[ ${round} -gt 0 ]] || base_merged "${MERGE_TARGET}" "${head}"; then merged=1; fi
-    if base_moved "${repo}" "${head}" "${base}" "${n}" "${merged}"; then return 0; fi
-    state="is green on ${base} as it was"; [[ -z "${BASE_UNGREEN}" ]] || state="had a pull_request workflow with no run when its wait ended"
-    [[ ${round} -lt ${MERGE_BASE_ROUNDS} ]] || merge_fail "base merged, still moving: ${base} gained code ${head:0:7} lacks again after ${round} rounds of merging it into ${url} and waiting for CI (MERGE_BASE_ROUNDS); ${head:0:7} ${state}: once ${base} is quiet, wait-pr --head ${head} ${url}, then merge --head ${head} ${url}; $(pull_first)"
-    rm -rf "${lock}"; lock=""; trap - EXIT
-    old="${head}"
-    merge_base_update "${repo}" "${n}" "${head}" "${base}" "${BASE_BEHIND}" "${merged}"
-    head="${BASE_NEW}"
-    pull_forward "${old}" "${head}" "${branch}"
-    base_wait "${old}" || return 0
-    # A head merge's Union made is merge's own merge, not GitHub's: the dropped-lines check runs on it as
-    # on any head, once its CI is done, by when GitHub's refs/pull/<n>/head has it.
-    [[ -z "${BASE_RESOLVED}" ]] || dropped_hold
-    waited=1
-  done
-}
-
-# base_wait <old> — base_rounds' wait on head, GitHub's merge of the base into <old>: free merge_pr's
-# merge_lock (lock) for it, as base_ci can take MERGE_CI_SECONDS and other merges into the base go on
-# meanwhile, then take it again before the next base check (a refusal to take it names the new head).
-# A wait that fails refuses with base_ci's line, unless base_pr_now finds a push or a PR merged
-# elsewhere meanwhile, which outranks what the wait saw; fails (BASE_LANDED set) for the latter. A
-# `no workflow run` whose base has moved since (base_moved) is no refusal: the PR's merge ref follows the
-# base, so a pull_request workflow the base gained after GitHub made this head is waited on though it
-# never runs here, and base_rounds' next round merges the base in again, which starts it. Such a wait
-# sets BASE_UNGREEN, so no refusal after it calls the head green. The wait gets no more than the whole
-# wait has left (merge_waited --clock before it), and one that fails past that limit refuses with the
-# limit's line, after base_pr_now's own reasons.
-base_wait() {
-  local state="which is green"
-  [[ -z "${lock}" ]] || rm -rf "${lock}"
-  lock=""; trap - EXIT; BASE_UNGREEN=""
-  # The CI wait gets no more than the whole wait has left (MERGE_LEFT, for base_ci).
-  merge_waited --clock
-  if ! base_ci "${repo}" "${n}" "$1" "${head}" "${base}"; then
-    base_pr_now || return 1
-    # A wait cut short at the whole wait's limit refuses with the limit's line.
-    merge_waited --clock
-    if [[ "${BASE_CI_CAUSE}" != "no workflow run" ]] || base_moved "${repo}" "${head}" "${base}" "${n}" 1; then
-      merge_fail "${BASE_CI_WHY}"
-    fi
-    BASE_UNGREEN=1; state="whose wait ended on no workflow run"
-  fi
-  merge_lock "${repo}" "${base}" "GitHub's merge of ${base} made ${head:0:7}, ${state}: once that merge is done, wait-pr --head ${head} ${url}, then merge --head ${head} ${url}; $(pull_first)"
-  lock="${MERGE_LOCK}"
-  # shellcheck disable=SC2064 # the path is fixed now
-  trap "rm -rf '${lock}'" EXIT
-}
-
-# base_pr_now — after base_rounds' wait, read the PR again (merge_pr's locals repo, n, head, base and
-# url) and succeed while it is open at head. One that reads MERGED merged elsewhere meanwhile (another
-# swarm.sh merge, or by hand): set BASE_LANDED and fail. One closed, or at another head (a push during the wait), refuses.
-# A read that fails succeeds: base_moved's compare and gh pr merge's pinned head still guard the merge.
-# The read stops after BASE_MOVED_WAIT. The binary's _base-pr-now entry (internal/merge's BasePRNow)
-# reads the PR, and exits 0 to go on, 3 when it landed, or 1 with the refusal.
-base_pr_now() {
-  local out rc=0
-  out="$(binary_run _base-pr-now "${repo}" "${n}" "${head}" "${base}" "${url}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" </dev/null)" || rc=$?
-  case ${rc} in
-    0) return 0 ;;
-    3) BASE_LANDED=1; return 1 ;;
-    *) merge_fail "${out:-_base-pr-now exited ${rc} and said nothing}" ;;
-  esac
-}
-
-# pull_first — what each refusal after a base merge tells the builder: GitHub's merge commit is on the
-# PR's branch but not in the builder's worktree, so a push from there would be refused. The binary's
-# _pull-first entry prints it (internal/merge's PullFirst).
-pull_first() { binary_run _pull-first; }
-
-# pull_forward <old> <new> <branch> — after GitHub, or merge's own merge (_base-update's Union) keeping both sides of a list-file
-# conflict (the binary's _base-resolved, which its lines then name), merged the base into story MERGE_TARGET's PR (its
-# head <new>, merge_base_update's `base-merged <new> from <old>`, this run's or an earlier one's), bring
-# the builder's worktree along, so its next push is not refused and a review agent can start on <new>;
-# merge_pr's local base names the base. A target with no story file (an epic's PR, a lead's) is left as
-# it is. The git step is the binary's _pull-forward (cmd/swarm/pull_forward.go, internal/merge's
-# PullForward), its fetch within PULL_FORWARD_WAIT: a worktree that is not there or already holds <new>
-# it leaves as it is, printing nothing; one with nothing uncommitted (git status --porcelain, as
-# review-agent's AtHead reads it) at <old> it fetches origin's <branch> into and fast-forwards to <new> (git
-# merge --ff-only), printing its `pulled:` line. Any other worktree, and a fetch or fast-forward that
-# fails, it leaves as it is, printing `tell: <why>` and the message for the builder, whom this tells to
-# pull (swarm.sh tell <slug> nudge, which queues it for a busy builder) within PULL_FORWARD_WAIT, with a
-# `nudged:` line, or a warning when the tell fails. It never fails, so merge goes on, or refuses, as before.
-pull_forward() {
-  local old="$1" new="$2" branch="$3" slug="${MERGE_TARGET}" story src wt why out rc=0 msg
-  story="${BOARD}/stories/${slug}.md"
-  [[ -f "${story}" ]] || return 0
-  src="$(repo_dir "$(fm "${story}" repo)")" || return 0
-  wt="$(worktree_for "${src}" "${slug}")"
-  out="$(binary_run _pull-forward "${slug}" "${wt}" "${old}" "${new}" "${branch}" "${base}" "${PULL_FORWARD_WAIT}" </dev/null)" || rc=$?
-  if [[ ${rc} -ne 0 || "${out}" != "tell: "* ]]; then
-    [[ -z "${out}" ]] || printf '%s\n' "${out}"
-    [[ ${rc} -eq 0 ]] || echo "warning: ${slug}'s worktree may lack ${new:0:7}, and its builder was not told: _pull-forward failed (exit ${rc})"
-    return 0
-  fi
-  why="${out%%$'\n'*}"; why="${why#tell: }"
-  msg="$(mktemp "${TMPDIR:-/tmp}/swarm-pull.XXXXXX")" \
-    || { echo "warning: ${slug}'s worktree lacks ${new:0:7} (${why}), and its builder was not told: mktemp failed"; return 0; }
-  printf '%s\n' "${out#*$'\n'}" > "${msg}"
-  out="$(SWARM_PROJECT="${PROJECT_DIR}" within "${PULL_FORWARD_WAIT}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "${slug}" nudge "${msg}" </dev/null 2>&1)" || rc=$?
-  rm -f "${msg}"
-  if [[ ${rc} -eq 0 ]]; then
-    echo "nudged: ${slug}'s builder to pull ${new:0:7} into its worktree (${why}): ${out##*$'\n'}"
-  else
-    echo "warning: ${slug}'s worktree lacks ${new:0:7} (${why}), and telling its builder failed (exit ${rc}: ${out##*$'\n'}); it pulls origin's ${branch} before its next push"
-  fi
-}
-
-# base_ci <owner/repo> <pr> <old> <new> <base> — wait for green on <new>, the head merge_base_update made
-# of <old> with <base> merged in, with wait-pr's own loop (wait-pr --head <new>, its lines printed as they
-# come): ci_gate head and the workflows a pull_request runs, every MERGE_POLL seconds (longer while all is queued) for
-# up to MERGE_CI_SECONDS, a spent rate limit waited out, a conflict with the base ending it. Its grace for
-# no check runs, or an expected workflow with no run, is MERGE_CI_GRACE here (as SWARM_WAIT_PR_GRACE), not wait-pr's 5 minutes. It reads
-# GitHub every poll (WAIT_PR_FRESH): no other wait's read, from the poll cache, stands in for merge's. Each
-# poll reads by one GraphQL query first, as wait-pr's do. The wait gets no longer than the whole wait has
-# left, when that is shorter (merge_waited's MERGE_LEFT). Succeed
-# on green. Else set BASE_CI_WHY to the refusal, `base merged, <cause>:` (red, no check runs, no workflow
-# run, conflict, timed out, head moved, unread, read from how wait-pr ended) then what to run next, and
-# BASE_CI_CAUSE to `no workflow run` for that cause, the one base_wait tells apart, empty for any other,
-# and fail. The binary's _base-ci entry runs the wait in process and
-# reads how it ended (internal/merge's BaseCI): it exits 0 on green, 3 on no workflow run, else 1, with
-# the refusal in the file it is given; given none, as mktemp failed here, it waits on nothing and prints
-# the unread refusal.
-base_ci() {
-  local why rc=0
-  BASE_CI_WHY=""
-  if ! why="$(mktemp "${TMPDIR:-/tmp}/swarm-base-ci.XXXXXX")"; then
-    BASE_CI_WHY="$(binary_run _base-ci "$@" - - "")" || true
-  else
-    ( binary_run _base-ci "$@" "${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" "${MERGE_LEFT}" "${why}" ) || rc=$?
-    IFS= read -r BASE_CI_WHY < "${why}" || true
-    rm -f "${why}"
-    [[ ${rc} -ne 0 ]] || return 0
-  fi
-  BASE_CI_WHY="${BASE_CI_WHY:-base merged, unread: _base-ci exited ${rc} and wrote no refusal}"
-  BASE_CI_CAUSE=""; [[ ${rc} -ne 3 ]] || BASE_CI_CAUSE="no workflow run"
-  return 1
-}
-
 # base_merged <slug> <sha> — succeed when events.tsv records <sha> as a head merge made by merging the
-# base into <slug>'s PR, or any story's PR when <slug> is empty (as the dropped-lines command reads it in Go) (merge_base_update's
+# base into <slug>'s PR, or any story's PR when <slug> is empty (as the dropped-lines command reads it in Go) (internal/merge's BaseUpdate's
 # `merge <slug> base-merged <sha> from <head>`; `base-merged <sha>` alone before it named the head):
 # merge waits for its CI and merges it itself, and its only new content is the base's, so it is no new
 # work for a review. The binary's _base-merged (cmd/swarm/red_scan.go, internal/eventreads' BaseMerged).
@@ -927,691 +227,13 @@ base_merged_from() { binary_run _base-merged-from "$1" "$2"; }
 # internal/eventreads' BaseAcceptedFrom).
 base_accepted_from() { binary_run _base-accepted-from "$1" "$2"; }
 
-# base_merges_only <owner/repo> <n> <reviewed> <head> <base> — whether PR <n>'s <head> adds to
-# <reviewed>, the head a review passed, nothing but git's own clean merges of <base>, so merge --head
-# <reviewed> may merge <head> with no new review (merge_pr), through the binary's _base-merges-only entry
-# (cmd/swarm/merges_only.go, internal/merge's MergesOnly), with git at DROPPED_GIT_MIN or newer, the
-# fetch within DROPPED_FETCH_WAIT and its GitHub lookup within BASE_MOVED_WAIT. It fetches as the dropped-lines
-# command does and walks <head>'s first parents back to <reviewed>, which must be on that walk. Every commit on
-# the walk must have two parents, the second on the fetched <base>, and an empty git show
-# --remerge-diff. It prints those merges, oldest first, and succeeds. A merge whose remerge-diff is not
-# empty still carries the review when the PR's own diff is the same on both heads, as _review-carry
-# compares them: it then prints `carried` and succeeds. Otherwise it prints why on one line (or a die's
-# line on stderr) and fails. The entry deletes the refs it fetched on every return.
-base_merges_only() {
-  binary_run _base-merges-only "$1" "$2" "$3" "$4" "$5" "${DROPPED_GIT_MIN}" \
-    "${SWARM_DROPPED_FETCH_WAIT:-${DROPPED_FETCH_WAIT}}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}"
-}
-
-# dropped_hold — merge's hold on a PR whose own merges of the base dropped base lines (#693), on the
-# pinned head, on the story and --board routes (merge_pr's locals repo, n, head, base, url and f). The
-# binary's _dropped-hold entry (cmd/swarm/dropped_hold.go, internal/merge's DroppedHold) decides it, each
-# of its reads within BASE_MOVED_WAIT: gh's list of the PR's commits, gh pr view's head, and the
-# dropped-lines command in-process, with the story's slug on the story route, so a line of the story's
-# own file that the PR's head deletes is no drop. It prints the outcome on three lines: pass, held,
-# unchecked or refuse; - when the item in review records nothing, else = and the record, which, empty,
-# drops it; then the hold's what (`dropped base lines: <n>, first <file>: <text>`), the unchecked hold's
-# why or the refusal of a head that moved. On the story route the record goes on the item in review
-# (protected_note); --board records nothing, since no item is in review. Either hold's merge line carries
-# hold=dropped-lines; the refusal carries none. An entry that fails, or prints no outcome merge can read,
-# holds the PR unchecked.
-dropped_hold() {
-  local out rc=0 kind="" rec="" text="" story=()
-  [[ "${f}" != "${BOARD}/stories/"* ]] || story=("${MERGE_TARGET}")
-  out="$(binary_run _dropped-hold "${repo}" "${n}" "${head}" "${base}" "${url}" "${SWARM_BASE_MOVED_WAIT:-${BASE_MOVED_WAIT}}" \
-    ${story[@]+"${story[@]}"})" || rc=$?
-  { IFS= read -r kind; IFS= read -r rec; IFS= read -r text; } <<< "${out}" || true
-  [[ ${rc} -eq 0 && " pass held unchecked refuse " == *" ${kind} "* && ( "${rec}" == - || "${rec}" == =* ) ]] \
-    || { kind=unchecked; text="_dropped-hold exited ${rc} with no outcome merge can read"; rec="=dropped base lines unchecked: ${text}"; }
-  [[ -z "${f}" || "${rec}" == - ]] || protected_note "${rec#=}"
-  case "${kind}" in
-    pass) return 0 ;;
-    refuse) merge_fail "${text}" ;;
-    held) merge_fail "held: ${MERGE_TARGET} (${text}); the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand" hold=dropped-lines ;;
-  esac
-  merge_fail "held: ${MERGE_TARGET} (dropped base lines unchecked: ${text}); the user checks the merge by hand and merges it, or runs swarm.sh merge again" hold=dropped-lines
-}
-
-# MERGE_SINCE: when this merge claimed its PR (merge_claim), in epoch seconds, or - when it could not:
-# the whole wait's limit counts from it. MERGE_CLAIM_REPO and MERGE_CLAIM_N: the PR it claimed, empty
-# when it holds no claim. MERGE_LEFT: the seconds the whole wait had left at merge_look's last look, -
-# when not known.
-MERGE_SINCE=-
-MERGE_CLAIM_REPO=""
-MERGE_CLAIM_N=""
-MERGE_LEFT=-
-
-# merge_claim <owner/repo> <n> — claim the PR for this swarm.sh ($$, which outlives the dispatch
-# subshell), through the binary's _merge-waiter claim (internal/merge/waiter_ends.go): one merge of a
-# PR at a time, so a second merge of it refuses at once, naming the one that holds it. A claim its
-# holder left (a pid that no longer runs) is taken over. A claim that cannot be made is said, and the
-# merge goes on without one, as before the claims, with no limit on its wait.
-merge_claim() {
-  local out
-  out="$(binary_run _merge-waiter claim "$1" "$2" "$$" "${CALL_LINE:-merge}" 2>&1)" || out="error ${out##*$'\n'}"
-  case "${out}" in
-    "claimed "*) MERGE_SINCE="${out#claimed }"; MERGE_CLAIM_REPO="$1"; MERGE_CLAIM_N="$2" ;;
-    "held "*) merge_fail "${out#held }" ;;
-    *) echo "warning: could not claim https://github.com/$1/pull/$2 for this merge (${out}), so a second merge of it is not stopped and this one's wait has no limit" ;;
-  esac
-}
-
-# merge_release — let go of merge_claim's claim, as the merge ends (merge_fail, merge_landed, the end of
-# merge_pr). One that fails, or a merge that dies another way, leaves a claim whose pid no longer runs,
-# which the next merge of the PR takes over.
-merge_release() {
-  [[ -n "${MERGE_CLAIM_N}" ]] || return 0
-  binary_run _merge-waiter release "${MERGE_CLAIM_REPO}" "${MERGE_CLAIM_N}" "$$" > /dev/null 2>&1 || true
-  MERGE_CLAIM_REPO=""; MERGE_CLAIM_N=""
-}
-
-# merge_look — one look at merge_pr's PR (its locals repo and n) from a wait: the binary's _merge-waiter
-# check prints its verdict, the first word of its line. `on <seconds>` while the PR is open and the whole
-# wait (from MERGE_SINCE) is inside merge's limit, with the seconds it has left (- when MERGE_SINCE is not
-# known); `merged`, `closed`
-# or `limit` with the line the merge ends on. With --clock it reads no PR: only `on` or `limit`. A look
-# that fails prints `on -`, with a warning on stderr, and the wait goes on.
-merge_look() {
-  local out
-  out="$(binary_run _merge-waiter check "${repo}" "${n}" "${MERGE_SINCE}" ${1:+"$1"} 2>&1)" || out="error ${out##*$'\n'}"
-  case "${out}" in
-    "on "*|"merged "*|"closed "*|"limit "*) echo "${out}" ;;
-    *) echo "warning: could not look at https://github.com/${repo}/pull/${n} from merge's wait (${out}); waiting on" >&2; echo "on -" ;;
-  esac
-}
-
-# merge_waited [--clock] — merge_look (with --clock, the clock alone) from a wait, acted on: a PR
-# merged meanwhile ends the run (merge_landed); one closed, or a wait past merge's limit, refuses with
-# the look's line; else the wait goes on, with MERGE_LEFT set. merge_lock's wait runs it when it finds
-# the lock held and every MERGE_POLL seconds after, merge_pr before the queue's lock, and base_wait
-# (--clock) before and after a failed wait for a new head's CI.
-merge_waited() { merge_act "$(merge_look ${1:+"$1"})"; }
-
-# merge_act <line> — act on merge_look's <line>, as merge_waited says.
-merge_act() {
-  case "$1" in
-    "on "*) MERGE_LEFT="${1#on }" ;;
-    "merged "*) merge_landed "${1#merged }" ;;
-    *) merge_fail "${1#* }" ;;
-  esac
-}
-
-# merge_lock <owner/repo> <base> [<then>] — take this project's lock on direct merges into <base> of <repo>,
-# .swarm/merge-<owner>-<repo>-<base>.lock: a directory holding this swarm.sh's pid ($$, which outlives
-# the dispatch subshell), its path in MERGE_LOCK. A stale lock (merge_lock_stale) was left by a merge
-# that died holding it, and is taken over (merge_lock_clear). A live one is waited on, a second at a
-# time, for MERGE_LOCK_WAIT seconds; then merge refuses, naming its pid, and nothing was merged, then
-# <then>, what to do next (by default, to run this again once that merge is done). While it waits it
-# looks at its PR (merge_waited) at once and every MERGE_POLL seconds, and once more as it takes a lock
-# it waited for: a PR merged meanwhile ends the run, and one closed, or a whole wait past merge's limit,
-# refuses, the lock freed.
-MERGE_LOCK=""
-merge_lock() {
-  local lock="${PROJECT_DIR}/.swarm/merge-${1//\//-}-${2//\//-}.lock" pid i wait="${SWARM_MERGE_LOCK_WAIT:-${MERGE_LOCK_WAIT}}" look="${SWARM_MERGE_POLL:-${MERGE_POLL}}" seen
-  mkdir -p "${PROJECT_DIR}/.swarm" || merge_fail "cannot create ${PROJECT_DIR}/.swarm for the merge lock; nothing was merged"
-  for ((i = 0; ; i++)); do
-    if mkdir "${lock}" 2>/dev/null; then
-      echo "$$" > "${lock}/pid"; MERGE_LOCK="${lock}"
-      # A wait that ended between two looks gets one more, the lock freed first if that ends the run.
-      if (( i > 0 )); then
-        seen="$(merge_look)"; [[ "${seen}" == "on "* ]] || rm -rf "${lock}"
-        merge_act "${seen}"
-      fi
-      return 0
-    fi
-    pid="$(cat "${lock}/pid" 2>/dev/null)" || pid=""
-    if merge_lock_stale "${lock}" "${pid}" && merge_lock_clear "${lock}" "${pid}"; then continue; fi
-    (( i < wait )) || merge_fail "another swarm.sh merge into $2 of $1 has held ${lock} (pid ${pid:-not yet written}) for ${wait}s; nothing was merged: ${3:-run this again once that merge is done}"
-    # The PR this merge waits on may merge or close meanwhile, or the whole wait pass its limit.
-    if ! [[ "${look}" =~ ^[1-9][0-9]*$ ]] || (( i % look == 0 )); then merge_waited; fi
-    sleep 1
-  done
-}
-
-MERGE_LOCK_PIDLESS=10   # seconds after which a merge lock with no pid file, or its .clear, counts as left by a merge that died (SWARM_MERGE_LOCK_PIDLESS, for tests)
-
-# merge_lock_stale <lock> <pid> — true when <lock> is there and was left by a merge that died: <pid>,
-# read from it, is not running, or it has no pid (<pid> empty) MERGE_LOCK_PIDLESS seconds after it was
-# made (a merge killed between its mkdir and its pid write; a live one writes it at once).
-merge_lock_stale() {
-  local age
-  if [[ "$2" =~ ^[0-9]+$ ]]; then ! kill -0 "$2" 2>/dev/null && [[ -d "$1" ]]; return; fi
-  age="$(perl -e '@s = stat shift or exit 1; print time - $s[9]' "$1" 2>/dev/null)" || return 1
-  (( age >= ${SWARM_MERGE_LOCK_PIDLESS:-${MERGE_LOCK_PIDLESS}} ))
-}
-
-# merge_lock_clear <lock> <pid> — remove a stale <lock>, whose pid read as <pid> (empty for none), and
-# say so; true once it is gone. Two merges can find one stale lock at once, and the first may have taken
-# it afresh before the second removes it. So the removal runs under <lock>.clear, taken with mkdir, and
-# only after reading the pid again: the lock goes only while it still holds <pid> and is still stale.
-# Otherwise it fails, and merge_lock waits its second as for a live lock: another merge is clearing (a
-# <lock>.clear older than MERGE_LOCK_PIDLESS was left by one that died inside this, and is removed for
-# the next look), or the lock was taken afresh.
-merge_lock_clear() {
-  local now age rc=1
-  if ! mkdir "$1.clear" 2>/dev/null; then
-    age="$(perl -e '@s = stat shift or exit 1; print time - $s[9]' "$1.clear" 2>/dev/null)" || return 1
-    (( age < ${SWARM_MERGE_LOCK_PIDLESS:-${MERGE_LOCK_PIDLESS}} )) || rmdir "$1.clear" 2>/dev/null || true
-    return 1
-  fi
-  now="$(cat "$1/pid" 2>/dev/null)" || now=""
-  if [[ "${now}" == "$2" ]] && merge_lock_stale "$1" "$2"; then
-    rm -rf "$1" && rc=0
-    echo "merge: took over $1, left by a merge that died (pid ${2:-never written})"
-  fi
-  rmdir "$1.clear" 2>/dev/null || true
-  return "${rc}"
-}
-
-# short_shas <sha>... — each SHA cut to 7 characters, space-separated; none when there are none.
-short_shas() {
-  local s out=""
-  for s in $1; do out+="${out:+ }${s:0:7}"; done
-  echo "${out:-none}"
-}
-
-# merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url> — merge a green, open PR with its head pinned:
-# refuse unless merge_caller allows it, the head is <sha> (with --head; or a head that adds to <sha> only
-# git's own clean merges of the base, as base_merges_only reads it: merge then prints an accepted: line
-# and merges that head, the head for every check below; one whose merges of the base leave the PR's own
-# diff as it was prints `review carried: <sha> -> <head> (base merged only)` instead), a story or epic in review
-# lists the URL (with merge = agent, by any route, pr_held finds nothing: whoever calls it, a PR whose
-# story or stacked parent costs money is the user's; and on this route, once the head's CI check has
-# passed, its files at the pinned head change no protected path, unless merge_protected lifts the hold (protected_hold: .claude/, .github/,
-# hooks/ or a root Makefile, and in this plugin's own repo internal/guard/, internal/merge/,
-# internal/release/, internal/agentenv/, internal/layers/ or .claude-plugin/, a renamed file's old path
-# too), which only
-# the user merges, by hand; with merge = human and no --release, merge_grant
-# finds an HLD granting merge, then on the story route with merge_protected not off protected_hold passes
-# (grant_protected), and then pr_held finds nothing; and, under either merge mode, it sets
-# no epic active with no ticket, or above the stage the base allows (epic_guard, read at the pinned
-# head, unless the board is not in the project's repo or the PR is in another repo than the board's,
-# story_elsewhere), and, at the pinned head, no merge of the PR's own dropped a line of the base that
-# the head has not put back, nor
-# could that go unchecked (dropped_hold: a hold for the user, recorded on the item in review; a head
-# that moved refuses for a new review)) (with --board instead: the PR is in the
-# board's own repo and every path it changes, old or new, is on the board, and it sets no epic active
-# with no ticket or above the stage the base allows and drops no base line, as for a story PR,
-# recording nothing; with --release: the PR is in the
-# project's own repo and every path it changes is .claude-plugin/plugin.json, release_check's, and
-# with merge = human release_check also finds at least one story merged since the last tag, each
-# under an agreed HLD granting release), and ci_gate head passes on the head with the PR's base, number
-# and changed file count, as wait-pr reads it: a workflow a pull_request runs there with no run on the
-# head, or one not finished, is pending, so the merge refuses it as not green. That read is one GraphQL
-# query first (head_green), else ci_green, so one that fails on the network is read again, 3
-# tries in all, and after the last the refusal says the head's CI could not be read, not that it is red. A story PR on the direct path
-# (it joins no merge queue: the base has none, or merge_admin = on, which never reads one) is refused
-# too when its base has commits the head lacks that change a path off the board (base_moved): the
-# head's CI never ran with them. Then merge_base_update has GitHub merge the base into the PR's branch,
-# checks the new head (GitHub made it, its parents are the old head and a commit on the base, and every
-# file it changes is that commit's version of a file the PR left alone), logs base-merged <new head> and prints a base merged:
-# line. pull_forward then fast-forwards the story's worktree to the new head, or nudges its builder to
-# pull it, before the wait, so neither a refusal nor a merge leaves the worktree behind unsaid; a head
-# an earlier merge run made this way gets it before merge's check of the head's CI. It refuses on a conflict (a 422 while the head has not moved), any other failed request, a
-# request GitHub does not answer in time, a head that never moves, and a new head that fails a check or
-# cannot be read. base_ci then waits up to MERGE_CI_SECONDS for green on the new head, and base_moved
-# checks the base again: a base that gained more code is merged in and waited on again, up to
-# MERGE_BASE_ROUNDS rounds (base_rounds), and the head merged is the last new head, which ci_gate admin
-# checks again with merge_admin = on. A red new head, one
-# with no check runs within MERGE_CI_GRACE, a timeout and a base still moving after those rounds
-# refuse, each as `base merged, <cause>:`, saying the builder pulls its branch before it pushes, and so
-# do a push and a conflict during the wait (base_ci, base_pr_now). A PR merged elsewhere meanwhile
-# ends this one as `already merged:`, merging nothing and logging `merged elsewhere`, then reconciles. A
-# head an earlier merge run made this way gets the same wait before its base check.
-# On the direct path, the base check through the merge read back runs under merge_lock, one merge
-# into a repo's base at a time; base_rounds frees it while it merges the base in and waits on the new
-# head, and takes it again before the next base check.
-# With --lead, for a PR the lead opened outside every story, lead_pr stands in for the story lookup: it
-# refuses a PR an item lists, one on a story/<slug> branch and any PR under merge = human, and logs the
-# PR as the lead's own. Then the PR goes through the story route's protected-path hold, epic guard and
-# dropped-lines hold (story_files, epic_guard, dropped_hold, recording nothing, as no item is in review)
-# and --board's costs: line check. On the direct path a base with code the head lacks refuses it
-# (base_moved), as the lead merges the base in itself. It waits for its own CI on the base, with no reconcile.
-# Right before its merge or enqueue, under merge_lock, a story PR is refused while its base's head reads
-# red or a fix-main story of its repo and base is open, unless it is that fix-main story's own PR
-# (red_base): read then, after every wait, so a base that went red meanwhile stops it. --board, --lead
-# and --release are not refused: a board PR runs no code, a lead PR may be the fix, and a release
-# changes only plugin.json under release_check.
-# Before either path, a story PR in this plugin's own repo whose story has neither fix: true nor
-# port: true prints minor_note's note that the next release after it is a minor; it refuses nothing.
-# There too, a port: true story's PR that changes a tests/ file its touches on the base do not list is
-# refused (port_unlisted), as merge --release would refuse the next patch over it.
-# Then a PR that is still a draft (story PRs open as drafts) is marked ready for review (_pr-ready
-# --merge), as gh pr merge refuses a draft, and the merge refuses for a run once CI on the head is green
-# again, as a workflow that runs when a PR is marked ready may start on it; one that cannot be marked refuses too.
-# Merge with the repo's method (squash, else merge, else rebase), --match-head-commit and, only with
-# merge_admin = on, --admin; never --auto, unless (merge_admin off) GitHub says the base has a merge
-# queue (a ruleset's or classic protection's): then queue_merge enqueues the head instead. A direct merge
-# GitHub refuses for a required review (review_required) is held for the user, hold=review. Every enqueue
-# waits on merge_lock first. A --release enqueue holds it until the release has merged, and joins only
-# while release_queue_empty finds no other PR in the queue; any other merge frees it once it has
-# enqueued. Then wait for CI on the merge commit and, without --board or --release, run
-# reconcile, even after a red main, since the PR has merged, then for a story _story-note notes its
-# conductor, saying so when reconcile failed, CI on the base is not green or the queue merged another
-# head; with --board, on a green main with an
-# upstream, _ready-tell reconciles and notes conductors of the stories the PR made ready. Each step is one events.tsv line, under
-# the slug (or the URL with --board or --release): merge <why> for a refusal, merge unconfirmed (...) when gh pr
-# merge ran but the PR never read as merged, else merge ok, main-ci ok|red|timeout|error|covered by <sha> (PR #<n>) (a red one
-# then _fix-main-story's main-red, an ok one main-green when it clears a red main), then reconcile's own.
-# A story's merge leaves its wait for CI on the base to a newer story merge's that covers it (covered by:
-# ci_gate main's <waits dir>). Fails on anything but a green main or one left to that newer merge.
-# Through the merge queue, main-ci ok (queue run on <sha7>) when the queue's run on the pushed commit
-# stands for CI on the base (queue_main), with no ci_gate main wait; a green main all the same.
-# With merge = agent and merge_costs = on, a story's costs: and a --board PR's costs: line hold nothing:
-# merge_hold and the --board check say so (costs_note), and merge goes on to its other checks.
-# Every form first claims the PR (merge_claim), once merge_caller allows the call: a second merge of a PR
-# another live merge holds refuses at once, naming it. While merge waits for its lock it looks at the
-# PR (merge_waited), and so it does before it enqueues: a PR merged meanwhile ends the run as `already
-# merged:` (merge_landed), and one closed, or a whole wait past merge's limit (internal/merge's
-# WaitLimit, from the claim), refuses. The merge queue's wait gets what is left of that limit.
-merge_pr() {
-  local only="" clash="" whose want="" upgrade="" url repo n info state head base changed headref f="" any="" p rel own method oid why note="" rc=0 rrc ran=1 admin queue ready="" files="" moid="" prev k grp="" branch="" from="" rwhy="" caveat="" flist="" lock="" before="" waits=""
-  while [[ $# -gt 1 ]]; do
-    case "$1" in
-      --board|--lead|--release) [[ -z "${only}" || "${only}" == "$1" ]] || clash="${only} and $1"; only="$1"; shift ;;
-      --head) want="$2"; shift 2 ;;
-      --upgrade) upgrade=yes; shift ;;
-      *) break ;;
-    esac
-  done
-  url="${1:-}"; MERGE_TARGET="${url:--}"
-  [[ -z "${clash}" ]] || merge_fail "${clash} do not go together"
-  [[ $# -eq 1 && ( -z "${upgrade}" || "${only}" == --release ) ]] \
-    || merge_fail "usage: swarm.sh merge [--board|--lead|--release [--upgrade]] [--head <sha>] <pr-url>"
-  [[ "${url}" =~ ^https://github\.com/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/pull/([0-9]+)$ ]] || merge_fail "not a PR URL: ${url}"
-  repo="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
-  [[ -z "${want}" || "${want}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "--head takes a full 40-character SHA, not '${want}'"
-  why="$(merge_caller "${url}" "${only}")" || why="cannot tell whose pane this is"
-  [[ -z "${why}" ]] || merge_fail "${why}"
-  # One merge of a PR at a time: a second refuses here, naming the first, which says how the merge ends.
-  merge_claim "${repo}" "${n}"
-  info="$(gh pr view "${n}" --repo "${repo}" --json state,headRefOid,baseRefName,changedFiles,headRefName \
-    | json "'%s %s %s %d %s' % (d['state'], d['headRefOid'], d['baseRefName'], d['changedFiles'], d.get('headRefName') or '-')")" \
-    || merge_fail "gh cannot read ${url}"
-  read -r state head base changed headref <<< "${info}"
-  [[ "${head}" =~ ^[0-9a-f]{40}$ && "${base}" =~ ^[A-Za-z0-9._/-]+$ && "${changed}" =~ ^[0-9]+$ ]] \
-    || merge_fail "gh gave no head SHA, base branch or file count for ${url}"
-  [[ "${state}" == OPEN ]] || merge_fail "${url} is ${state}, not open"
-  # A head that adds to the reviewed one only git's own clean merges of the base brings no code the review
-  # did not read: merge it, saying so. So does one that adds only merges of the base that leave the PR's
-  # own diff as it was (base_merges_only's carried), whose merges dropped_hold still scans. Any other head
-  # is new code for a new review, a merge that drops a base line too, refused here before dropped_hold
-  # runs: its remerge-diff is not empty, and a base line it drops changes the PR's own diff.
-  if [[ -n "${want}" && "${want}" != "${head}" ]]; then
-    why="$(base_merges_only "${repo}" "${n}" "${want}" "${head}" "${base}" 2>&1)" || {
-      why="$(tr -d '\000-\037\177' <<< "${why##*$'\n'}")"; why="${why#swarm: }"
-      [[ "${why}" != base-merges:* ]] || why="its merges cannot be read: ${why#base-merges: }"
-      merge_fail "the head of ${url} is ${head:0:7}, not ${want:0:7}, and ${why:-the read of its merges said nothing}: review the new head"
-    }
-    if [[ "${why##*$'\n'}" == carried ]]; then
-      echo "review carried: ${want:0:7} -> ${head:0:7} (base merged only)"
-    else
-      echo "accepted: ${url}'s head ${head:0:7} adds only clean merges of ${base} ($(short_shas "${why##*$'\n'}")) to ${want:0:7}, the reviewed head; merging ${head:0:7}"
-    fi
-  fi
-  # With merge = agent a PR whose story costs money is the user's, by any route (--board and --release
-  # too), unless merge_costs = on (merge_hold).
-  [[ "${CFG_merge}" != agent ]] || merge_hold "${url}"
-  # A board at the project root has no folder to be under: its own paths (board_paths) stand in.
-  rel="$(board_rel)"
-  if [[ -z "${only}" ]]; then
-    # Any item listing the URL may be the one in review.
-    while IFS= read -r p; do
-      [[ " $(fm "${p}" prs) " == *" ${url} "* ]] || continue
-      [[ -n "${any}" ]] || any="${p}"
-      [[ "$(fm "${p}" status)" != review ]] || { f="${p}"; break; }
-    done < <(board stories; board epics)
-    [[ -n "${any}" ]] || merge_fail "no story or epic lists ${url} on its prs: line: run swarm.sh review <slug> ${url} first, or pass --board for a board-only PR"
-    if [[ -z "${f}" ]]; then MERGE_TARGET="$(basename "${any}" .md)"; merge_fail "${MERGE_TARGET} is $(fm "${any}" status), not review"; fi
-    MERGE_TARGET="$(basename "${f}" .md)"
-    # A story's epic (- for none), for _story-note: its file may be gone once the PR merges.
-    [[ "${f}" != "${BOARD}/stories/"* ]] || { grp="$(fm "${f}" epic)"; grp="${grp:--}"; }
-  elif [[ "${only}" == --lead ]]; then
-    lead_pr
-  else
-    whose="the project's"
-    if [[ "${only}" == --board ]]; then
-      [[ ${BOARD_IN_REPO} == 1 ]] || merge_fail "--board: the board is not in the project's repo"
-      whose="the board's"
-    fi
-    own="$(origin_repo)" || merge_fail "${only}: ${own:-${PROJECT_DIR}, ${whose} repo, has no origin}"
-    [[ "$(tr '[:upper:]' '[:lower:]' <<< "${repo}")" == "${own}" ]] || merge_fail "${only}: ${url} is not in ${own}, ${whose} repo"
-    # A renamed file's old path counts too: renaming bin/x to the board is not a board-only change.
-    info="$(ci_gate files "${repo}" "${n}" "${changed}")" || merge_fail "${only}: cannot list every file ${url} changes: ${info}"
-    files="${info}"
-    while IFS= read -r p; do
-      if [[ "${only}" == --board && -z "${rel}" ]]; then
-        on_board_paths "${p}" || merge_fail "--board: ${url} changes ${p}, outside the board's paths ($(board_paths | paste -sd' ' - | sed 's/ /, /g'))"
-      elif [[ "${only}" == --board ]]; then
-        [[ "${p}" == "${rel}"* ]] || merge_fail "--board: ${url} changes ${p}, outside ${rel}"   # loose-match: ok rel ends in /
-      else
-        [[ "${p}" == .claude-plugin/plugin.json ]] || merge_fail "--release: ${url} changes ${p}, not only .claude-plugin/plugin.json"
-      fi
-    done <<< "${info}"
-    [[ "${only}" == --board ]] || release_check "${repo}" "${base}" "${head}" "${n}"
-  fi
-  # merge_hold's lifted costs: line, under the item now that it is known.
-  costs_note
-  # A head an earlier merge run made by merging the base in (base_merged): the story's worktree is brought
-  # to it before any refusal below, a red or pending head's included.
-  if [[ -z "${only}" ]]; then
-    branch="story/${MERGE_TARGET}"; [[ "${headref}" == - ]] || branch="${headref}"
-    if base_merged "${MERGE_TARGET}" "${head}"; then
-      from="$(base_merged_from "${MERGE_TARGET}" "${head}")"
-      [[ -z "${from}" ]] || pull_forward "${from}" "${head}" "${branch}"
-    fi
-  fi
-  # With the base, number and file count, as wait-pr passes them: a workflow the PR's pull_request should
-  # start, with no run on the head yet, is pending, not green. ci_gate's "not waited on:" line joins the
-  # first in a refusal, and is printed on its own on a green head, as wait-pr prints it. A read that
-  # failed on the network every try (ci_green) says the head's CI is unknown, never that it is red. It
-  # reads by GraphQL first (head_green).
-  why="$(head_green "${repo}" "${head}" "${base}" "${n}" "${changed}")" || {
-    rc=$?
-    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "cannot tell whether the head ${head:0:7} is green: ${why}; run swarm.sh merge again"
-    merge_fail "the head ${head:0:7} is not green: ${why//$'\n'/; }"
-  }
-  [[ "${why}" != *$'\n'* ]] || echo "${why#*$'\n'}"
-  # An epic set active with no ticket is the user's under either merge mode: after the head's CI check,
-  # so a red PR costs no reads; before the grant, so the grant's refusal cannot hide this one.
-  [[ -n "${only}" && "${only}" != --lead ]] || story_files
-  if [[ "${only}" != --release ]]; then
-    flist="$(mktemp "${TMPDIR:-/tmp}/swarm-files.XXXXXX")" || merge_fail "cannot make a temp file for the files ${url} changes"
-    epic_guard
-    rm -f "${flist}"; flist=""
-  fi
-  # A merge of the base that dropped the base's lines, not put back since, is the user's under either
-  # merge mode, the PR at the pinned head: after the epic guard, before the grant. A release changes
-  # only plugin.json.
-  [[ "${only}" == --release ]] || dropped_hold
-  # With merge = human the lead merges a story or board PR only under an HLD that grants merge, and
-  # then under the protected-path hold when merge_protected is not off (grant_protected; with it off,
-  # merge_grant has refused such a PR, the names as written) and the costs: hold (merge_hold). --release is release_check's. Like epic_guard, it runs after the
-  # head's CI check, which costs fewer gh calls: the grant reads the PR, its files and each board file
-  # it touches.
-  if [[ "${CFG_merge}" == human && "${only}" != --release ]]; then
-    why="$(merge_grant "${url}" "${head}" "${base}")"
-    [[ -z "${why}" ]] || merge_fail "${why}"
-    grant_protected
-    merge_hold "${url}"
-  fi
-  if [[ "${only}" == --board || "${only}" == --lead ]]; then
-    # A board or lead PR could lift a hold (costs: money to none, or a story deleted) before it merges.
-    info="$(gh pr diff "${n}" --repo "${repo}" --color never)" || merge_fail "${only}: gh cannot read the diff of ${url}, so whether it changes a costs: line is unknown"
-    # The binary's _costs-diff (cmd/swarm/costs_diff.go) prints the first file whose added or removed lines
-    # change a costs: line; one that fails stops merge under set -e, so a diff it could not read never
-    # reads as one with no costs: line.
-    p="$(binary_run _costs-diff <<< "${info}")"
-    # Under costs_lifted it is no hold: said and logged as merge_hold's lifted line is, with no hold= field.
-    if [[ -n "${p}" ]] && costs_lifted; then
-      why="costs: ${url} changes a costs: line in ${p}, merged under merge_costs = on"
-      echo "${why}"; record_event merge "${MERGE_TARGET}" "${why}"
-    else
-      [[ -z "${p}" ]] || merge_fail "held: ${url} changes a costs: line in ${p}; the user merges it" hold=money
-    fi
-  fi
-  # The repo's merge method (internal/merge/methods.go): its read is tried again on the network as
-  # net_read tries one, and NET_FAILED says every try failed there.
-  method="$(ci_gate methods "${repo}")" || {
-    rc=$?
-    [[ ${rc} -ne ${NET_FAILED} ]] || merge_fail "gh cannot read ${repo}'s merge methods: ${method}; run swarm.sh merge again"
-    merge_fail "gh cannot read ${repo}'s merge methods: ${method#error }"
-  }
-  [[ -n "${method}" ]] || merge_fail "${repo} allows no merge method"
-  # merge_admin = on: --admin skips every rule on the base, not only the review, so ci_gate admin
-  # checks them first.
-  # Without it, a merge queue on the base sends the head through the queue (queue_merge). A queue that
-  # cannot be read refuses: on a queued base a direct merge would enqueue with nothing watching it.
-  admin=(); queue=no; QUEUE_BAD=""; QUEUE_OID=""; QUEUE_FREE=""; RELEASE_EXACT=""
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_merge_admin}" == on ]]; then
-    why="$(ci_gate admin "${repo}" "${base}" "${head}" "${method}")" || merge_fail "--admin may not merge ${head:0:7} into ${base}: ${why}"
-    admin=(--admin)
-  else
-    queue="$(ci_gate queue "${repo}" "${base}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")" \
-      || merge_fail "could not read whether ${base} has a merge queue: ${queue}"
-  fi
-  # What is ready before the merge, for _ready-tell: a reconcile during the CI wait may pull the board.
-  [[ "${only}" != --board ]] || ready="$(board_ready --review)"
-  # In this plugin's own repo, a story with neither fix: true nor port: true makes the next release a minor.
-  [[ -n "${only}" ]] || minor_note
-  # There too, a port: true story whose touches miss a tests/ file the PR changes is refused, not merged.
-  [[ -n "${only}" ]] || port_unlisted
-  # Story PRs open as drafts, and gh pr merge refuses one: the binary's _pr-ready marks a draft ready
-  # now that every check above has passed, then fails, so this run merges nothing: a workflow that runs
-  # when a PR is marked ready starts again on the head (cmd/swarm/pr_ready.go; a failed read only warns).
-  why="$(binary_run _pr-ready --merge "${head}" "${url}")" || merge_fail "${why:-_pr-ready failed on ${url}, so whether it is a draft is unknown}"
-  if [[ "${queue}" == yes ]]; then
-    # The conductor's brief keys on this line: every PR goes through the queue at once.
-    echo "merge queue: ${base} has one, so #${n} goes through it"
-    # A PR queued with a release could land in its push, and release.yml would tag that push's commit.
-    # So every enqueue here takes merge's lock first. A release holds it until it has merged, and joins
-    # only an empty queue; any other merge frees it once it has enqueued (queue_merge, QUEUE_FREE).
-    # Not enqueued once the PR has merged or closed, or the whole wait is past its limit; else the
-    # queue's wait gets what is left of it (MERGE_LEFT, which the lock's wait keeps up to date).
-    merge_waited
-    merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
-    # shellcheck disable=SC2064 # the path is fixed now
-    trap "rm -rf '${lock}'" EXIT
-    # A story PR is not enqueued over a red base, read now, after the lock's wait (red_base).
-    [[ -n "${only}" ]] || red_base "${repo}" "${base}"
-    QUEUE_FREE="${lock}"
-    if [[ "${only}" == --release ]]; then
-      QUEUE_FREE=""
-      release_moved "${repo}" "${base}" "${head}" "${n}"
-      release_queue_empty "${repo}" "${base}" "${n}" "swarm.sh merge --release${upgrade:+ --upgrade} ${url}"
-    fi
-    queue_merge "${n}" "${repo}" "${head}" "${base}"
-    [[ -n "${QUEUE_FREE}" ]] || { rm -rf "${lock}"; trap - EXIT; }
-    oid="${QUEUE_OID}"; moid="${oid}"   # the PR's own merge commit, for _ready-tell: oid becomes the batch's
-    # The release's tag must name its own merge commit, not a later one in the same push (release_upgrade).
-    [[ "${only}" != --release ]] || RELEASE_EXACT="${moid}"
-    # A batch is pushed at its last commit, and the push-only workflows run there alone.
-    [[ -z "${oid}" ]] || oid="$(ci_gate pushed "${repo}" "${base}" "${oid}" "${SWARM_MERGE_READ_WAIT:-${MERGE_READ_WAIT}}")"
-  else
-    # One direct merge at a time into this repo and base, from its base check to the merge read back:
-    # two review agents can merge the moment each passes, and the base check alone cannot see a merge
-    # that lands between it and gh pr merge. The EXIT trap frees the lock on a refusal.
-    merge_lock "${repo}" "${base}"; lock="${MERGE_LOCK}"
-    # shellcheck disable=SC2064 # the path is fixed now
-    trap "rm -rf '${lock}'" EXIT
-    [[ "${only}" != --release ]] || release_moved "${repo}" "${base}" "${head}" "${n}"
-    # A lead PR has no builder to merge the base in for: one behind on code is refused for the lead to do it.
-    if [[ "${only}" == --lead ]] && ! base_moved "${repo}" "${head}" "${base}" "${n}"; then
-      merge_fail "--lead: ${base} has ${BASE_BEHIND} commits ${head:0:7} lacks, so its CI never ran with them: merge origin/${base} in, push, and run swarm.sh merge --lead again once the new head is green"
-    fi
-    # A story PR whose head's CI ran before code landed on the base: no queue tests the two together.
-    # base_rounds merges the base in and waits for the new head's CI, and head becomes that head.
-    if [[ -z "${only}" ]]; then
-      before="${head}"; base_rounds
-      if [[ -n "${BASE_LANDED}" ]]; then
-        [[ -z "${lock}" ]] || rm -rf "${lock}"
-        merge_landed "already merged: ${url} merged while this run waited on ${head:0:7}, by another swarm.sh merge or by hand; reconciling"
-      fi
-      # --admin skips every rule on the base, and ci_gate admin read the head before the base merged in.
-      if [[ "${head}" != "${before}" && "${CFG_merge_admin}" == on ]]; then
-        why="$(ci_gate admin "${repo}" "${base}" "${head}" "${method}")" \
-          || merge_fail "--admin may not merge ${head:0:7} into ${base}: ${why}; $(pull_first)"
-      fi
-      # Nor merged over a red base, read now, under the lock and after base_rounds' waits (red_base).
-      red_base "${repo}" "${base}"
-    fi
-    why="$(gh pr merge "${n}" --repo "${repo}" "--${method}" --match-head-commit "${head}" ${admin[@]+"${admin[@]}"} 2>&1)" || ran=""
-    # Read the PR back either way: a 5xx or a dropped connection can follow a merge GitHub made.
-    read -r state oid <<< "$(merged_state "${n}" "${repo}")"
-    if [[ "${state}" != MERGED || ! "${oid}" =~ ^[0-9a-f]{40}$ ]]; then
-      # A failed gh pr merge on a PR that still reads open or closed never reached a merge. One GitHub
-      # refused only for a required review is the user's to merge: never with --admin from here.
-      if [[ -z "${ran}" && "${state}" != unreadable ]]; then
-        ! review_required "${n}" "${repo}" "${why}" \
-          || merge_fail "held: ${url} (the repo requires an approving review); the user merges it" hold=review
-        merge_fail "gh pr merge failed: ${why##*$'\n'}"
-      fi
-      [[ "${state}" != MERGED ]] || state="MERGED, no merge commit"
-      merge_fail "unconfirmed (${state}): gh pr merge ran, but ${url} does not read as merged; check it by hand"
-    fi
-    rm -rf "${lock}"; trap - EXIT
-    record_event merge "${MERGE_TARGET}" ok
-    echo "merged: ${url} (${method}, head ${head:0:7}, merge commit ${oid:0:7}); waiting for CI on ${base}"
-  fi
-  # Either way, CI on the merge commit on the base: the push-only workflows (a release, a deploy) run
-  # there and nowhere else. A merge at another head (QUEUE_BAD) is not waited on: it fails below.
-  if [[ -n "${oid}" ]]; then
-    # A story's merge leaves its wait to a newer story merge's that covers it (ci_gate main's <waits dir>),
-    # so several merges at once read CI on the base once, at its newest merge. A --board or --release
-    # merge waits itself: what it does next needs its own commit green.
-    waits=""; [[ -n "${only}" ]] || waits="${PROJECT_DIR}/.swarm/main-waits"
-    # Through the queue, its run on this very commit may stand for CI on the base (queue_main): then
-    # main is green, with no ci_gate main and so no record in <waits dir>, and an older merge waits itself.
-    if [[ "${queue}" == yes ]] && queue_main "${repo}" "${oid}" "${base}"; then
-      rc=${MAIN_CI_OK}; why="ok (queue run on ${oid:0:7})"
-    elif why="$(ci_gate main "${repo}" "${oid}" "${base}" "${n}" "${changed}" "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" \
-        "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" "${SWARM_MERGE_CI_GRACE:-${MERGE_CI_GRACE}}" \
-        "${SWARM_MERGE_POLL_MAX:-$(scaled "${MERGE_POLL_MAX}")}" "${waits}")"; then
-      # The binary's _main-notes (cmd/swarm/fix_notes.go) prints each warning line after the ok, and a
-      # flaky: line and a flake event under MERGE_TARGET for each run green on its rerun.
-      binary_run _main-notes "${repo}" "${MERGE_TARGET}" "${why}"; why=ok
-    else
-      rc=$?; why="${why:-error (exit ${rc})}"
-    fi
-    if [[ ${rc} -eq ${MAIN_CI_COVERED} && "${why}" =~ ^covered\ ([0-9a-f]{40})\ ([0-9]+)$ ]]; then
-      why="covered by ${BASH_REMATCH[1]:0:7} (PR #${BASH_REMATCH[2]})"
-    elif [[ ${rc} -eq ${MAIN_CI_COVERED} ]]; then
-      rc=3; why="error ci_gate main said ${why//$'\n'/; }"
-    fi
-    # A red's second line is a note on its rerun, for _fix-main-story.
-    [[ "${why}" != *$'\n'"note: "* ]] || { note="${why#*$'\n'note: }"; why="${why%%$'\n'*}"; }
-    record_event main-ci "${MERGE_TARGET}" "${why}"
-    # why names checks the code under test may name: shown through ci_data, as the story shows them.
-    echo "main-ci: $(ci_data <<< "${why}")"
-    [[ ${rc} -ne ${MAIN_CI_COVERED} ]] || echo "CI on ${base} at ${oid:0:7} is left to the merge of ${why#covered by }, whose commit holds it: that merge prints its result, and its fix-main: line if it goes red"
-    # A green main clears a red one of this repo and base only, and only when it ran the checks that
-    # went red (clear_red_main). Each runs in a subshell, its every gh call bounded, so neither a failed
-    # step nor a die in it (a state lock that times out) can stop merge before reconcile below. The
-    # clear runs in the background, as reconcile does, so set -e holds inside it and a failure is said.
-    if [[ ${rc} -eq ${MAIN_CI_OK} ]]; then
-      ( set -e; clear_red_main "$(main_key "${repo}" "${base}")" "${oid}" "CI on ${base} is green at ${oid:0:7}" ) &
-      wait $! || echo "main green, and clearing its red main failed (exit $?)"
-    elif [[ ${rc} -eq ${MAIN_CI_RED} ]]; then
-      # The binary's _fix-main-story (cmd/swarm/fix_main.go) writes the fix-main story under the lock of
-      # this repo and base, logs main-red, and prints fix-main:, the CI output and story:.
-      ( SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _fix-main-story --target "${MERGE_TARGET}" "${repo}" "${oid}" "${base}" "${why#red }" "${note}" ) \
-        || echo "main red, and fix_main failed (exit $?)"
-    fi
-  fi
-  # A board PR can make stories ready: their conductor hears now, not on its next pass. The binary's
-  # _ready-tell (cmd/swarm/ready_tell.go) reconciles, with a die file of its own, then notes each
-  # conductor of the stories the PR made ready. In the background, so set -e holds inside it; it never
-  # fails the merge.
-  if [[ "${only}" == --board && -n "${oid}" && ${rc} -eq ${MAIN_CI_OK} ]]; then
-    # The board before the PR: its merge commit's first parent, or, for a rebase, as many commits
-    # back as the PR has. ponytail: a queue that rebases is read at ^1; ask gh its method if one does.
-    prev="${moid:-${oid}}^1"
-    if [[ "${method}" == rebase && -z "${moid}" ]]; then
-      k="$(gh pr view "${n}" --repo "${repo}" --json commits | json "len(d['commits'])")" && [[ "${k}" =~ ^[1-9][0-9]*$ ]] && prev="${oid}~${k}"
-    fi
-    ( set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _ready-tell --pid "$$" "${url}" "${moid:-${oid}}" "${files}" "${ready}" "${prev}" ) &
-    wait $! || echo "warning: telling conductors what ${url} made ready failed (exit $?)"
-  fi
-  # An epic's Finish PR (swarm.sh finish <epic>, on board/finish-<epic>) has merged: its conductor, which
-  # may run this merge in its own pane, closes once this command has exited, it is idle and the lead has
-  # collected it (close_when_idle). A conductor this project's herdr does not list has nothing to close;
-  # outside herdr the waiter cannot run (require_herdr), so that is said and the conductor stays open.
-  if [[ "${only}" == --board && -n "${oid}" && "${headref}" == board/finish-* && "${headref}" != board/finish-backlog ]]; then
-    p="$(conductor_name "${headref#board/finish-}")"; k="$(agent_field "${p}" pane_id)"
-    if [[ -n "${k}" && "${HERDR_ENV:-}" == 1 ]]; then close_when_idle "${p}" "${k}"
-    elif [[ -n "${k}" ]]; then echo "${p} stays open: this merge ran outside herdr, so nothing waits to close it; close it with swarm.sh close ${p} once it is idle"; fi
-  fi
-  # A release of this plugin moves the installed plugin onto it, and the running agents with --upgrade
-  # or a yes on a terminal, unless it shipped commits no release check read, which any release reports;
-  # neither ever fails the merge.
-  # Through a queue, the release's own merge commit (moid), not the batch's.
-  if [[ "${only}" == --release && -n "${oid}" ]]; then
-    p=checked; release_parent "${repo}" "${moid:-${oid}}" "${base}" || p=""
-    release_upgrade "${repo}" "${moid:-${oid}}" "${RELEASE_VERSION}" "${rc}" "${base}" "${p}" "${upgrade}"
-  fi
-  if [[ -z "${only}" ]]; then
-    # The binary's reconcile (cmd/swarm/reconcile.go) finishes each item in review whose PRs merged and
-    # pulls the main checkout; --pid names this swarm.sh, which a retired review agent's pane waits for.
-    # In the background, so set -e holds inside it; its die line is reconcile's, as main would log it.
-    # shellcheck disable=SC2034 # read in another file
-    ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run reconcile --pid "$$" ) &
-    wait $! || {
-      rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
-      record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
-    }
-    # The story's conductor hears it merged now, a failed reconcile too, through the binary's _story-note
-    # (cmd/swarm/story_note.go), which names the stories it made ready. In the background, so set -e
-    # holds inside it; it never fails the merge.
-    if [[ -n "${grp}" ]]; then
-      [[ -z "${QUEUE_BAD}" ]] || caveat="the merge queue merged a head nobody checked (${QUEUE_BAD}), so start none of the stories waiting on it until what merged is reviewed"
-      # A wait left to a newer merge's (covered) notes as a green one: a hold here would have no later
-      # note to lift it, since the newer merge notes only its own conductor. That merge prints fix-main:
-      # if CI on the base goes red.
-      [[ ${rc} -eq ${MAIN_CI_OK} || ${rc} -eq ${MAIN_CI_COVERED} || -z "${oid}" ]] \
-        || caveat+="${caveat:+, and }CI on ${base} at ${oid:0:7} is not green (${why%% *}), so start none of the stories waiting on it until it is"
-      [[ -z "${rwhy}" ]] || caveat+="${caveat:+, and }reconcile failed after it (${rwhy}), so which stories it made ready is not known until swarm.sh reconcile succeeds"
-      # After either of the first two, reconcile has still finished the story, so unblock readies its
-      # dependents, and the startable pass the note's wake prompt asks for would start them.
-      [[ ( ${rc} -eq ${MAIN_CI_OK} || ${rc} -eq ${MAIN_CI_COVERED} ) && -z "${QUEUE_BAD}" ]] \
-        || caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
-      ( set -e; binary_run _story-note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
-      wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
-    fi
-    [[ -z "${rwhy}" ]] || { merge_release; die "merge: reconcile failed after the merge; run swarm.sh reconcile"; }
-  fi
-  merge_release
-  [[ ${rc} -eq ${MAIN_CI_OK} || ${rc} -eq ${MAIN_CI_COVERED} ]] || die "merge: CI on ${base} at ${oid:0:7} is not green: $(ci_data <<< "${why}")"
-  [[ -z "${QUEUE_BAD}" ]] || die "merge: ${QUEUE_BAD}"
-}
-
-# merge_landed <line> — merge_pr's PR merged while this run waited (base_rounds' BASE_LANDED, or a look
-# from a wait, merge_waited), by another swarm.sh merge or by hand: log `merged elsewhere`, print <line>
-# and exit 0, with no merge ok and no wait for CI on the base, which are the merge's own. A story's merge
-# (merge_pr's locals only, url, base and grp) still reconciles and notes the story's conductor (the
-# binary's reconcile and _story-note, as at merge_pr's end), as nothing else may after a merge by hand: reconcile takes its turn and finds nothing left after another
-# run's, and the note goes even after a failed reconcile, naming it, as at merge_pr's end. Its caller
-# frees merge's lock first, when this run holds it.
-merge_landed() {
-  local rrc rwhy="" caveat
-  trap - EXIT
-  record_event merge "${MERGE_TARGET}" "merged elsewhere"
-  merge_release
-  echo "$1"
-  [[ -z "${only}" ]] || exit 0
-  # shellcheck disable=SC2034 # read in another file
-  ( DIE_LEVEL="${BASH_SUBSHELL}"; set -e; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run reconcile --pid "$$" ) &
-  wait $! || {
-    rrc=$?; rwhy="$(head -1 "${DIE_FILE:-/dev/null}" 2>/dev/null || true)"
-    record_event reconcile - "${rwhy:-failed (exit ${rrc})}"; rwhy="${rwhy:-exit ${rrc}}"
-  }
-  if [[ -n "${grp}" ]]; then
-    # This run made no merge, so it waited for no CI on the base, and after a merge by hand nothing
-    # does: as after a red base, the note says to start nothing that waits on the story.
-    caveat="this run did not make the merge, so it did not wait for CI on ${base}; start none of the stories waiting on it until CI on ${base} is green"
-    [[ -z "${rwhy}" ]] || caveat+=", and reconcile failed after it (${rwhy}), so which stories it made ready is not known until swarm.sh reconcile succeeds"
-    caveat+=". This overrides the startable pass after this note: do not start any story whose depends_on names ${MERGE_TARGET}"
-    ( set -e; binary_run _story-note "${url}" "${MERGE_TARGET}" "${grp}" "${caveat}" ) &
-    wait $! || echo "warning: telling the conductor of ${MERGE_TARGET} that ${url} merged failed (exit $?)"
-  fi
-  [[ -z "${rwhy}" ]] || die "merge: reconcile failed after the merge; run swarm.sh reconcile"
-  exit 0
-}
-
-# board_ready [--review|--started] — each story next would build now (buildable_story) whose build has
-# not started (one_off_started: its worktree exists), as "<slug> <epic>" lines, - for no epic. With
-# --started, started ones too. With --review, each story in review too, worktree or not (reconcile may
-# send one back to ready, which no board PR did). The binary's _next-form board-ready (internal/next's
-# BoardReady) lists them.
-board_ready() { binary_run _next-form board-ready "$@"; }
-
-# group_conductor <epic> — the conductor of board_ready's epic column: - is the backlog's.
+# group_conductor <epic> — the conductor of _next-form board-ready's epic column: - is the backlog's.
 group_conductor() { binary_run _next-form group-conductor "$1"; }
-# group_of <epic> — how a note names board_ready's epic column: "of epic <epic>", or for - "with no epic".
+# group_of <epic> — how a note names _next-form board-ready's epic column: "of epic <epic>", or for - "with no epic".
 group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1"; fi; }
 
 # conduct_ready [--say <groups>] — start a conductor, by running swarm.sh conduct, for each group of
-# buildable stories (board_ready --started: an active epic's, or with no epic the backlog's), and for
+# buildable stories (_next-form board-ready --started: an active epic's, or with no epic the backlog's), and for
 # each active epic or the backlog with a story in review a review agent has still to act on
 # (internal/next's ReviewStories), whose
 # conductor (group_conductor) is not in herdr, and print a line for each start and each group it skips;
@@ -1620,7 +242,7 @@ group_of() { if [[ "$1" == - ]]; then echo "with no epic"; else echo "of epic $1
 # (_ready-tell's, which runs the form in its own process), it also says why it starts none where it would otherwise be silent: when no
 # story is ready to build (or only fix-main ones, which next names) and none in review waits on a
 # review agent, and for each of <groups>
-# (board_ready's epic column, one a line) whose conductor runs already.
+# (_next-form board-ready's epic column, one a line) whose conductor runs already.
 conduct_ready() { binary_run _next-form conduct-ready "$@"; }
 
 # report_collected <conductor> <report> [tried] — the lead collected <report>: events.tsv has, at or
@@ -1674,27 +296,12 @@ red_mains() { binary_run _red-mains; }
 # board_paths — the board's own files in the project's repo, one entry a line, as the board-only CI
 # gate that swarm.sh init writes has them: a folder (ending in /), a file, or retros/*.md, a glob, so a
 # retro file is the board's and a script beside it is not; nothing for a board outside the repo. Each
-# reader matches the glob as a glob: on_board_paths, ci_gate's on board rule (internal/merge) and git's pathspecs.
+# reader matches the glob as a glob: internal/merge's OnBoard, ci_gate's on board rule, and git's pathspecs.
 board_paths() {
   local rel
   [[ ${BOARD_IN_REPO} == 1 ]] || return 0
   rel="$(board_rel)"
   printf '%s\n' "${rel}stories/" "${rel}epics/" "${rel}hld/" "${rel}Board.base" "${rel}.obsidian/" "${rel}retros/*.md"
-}
-
-# on_board_paths <file> — <file> is one of board_paths' entries, under one that ends in a slash, or
-# matched by one whose last part holds a *, as the board-only CI gate's case has it: that last * is
-# any run of characters, slashes too, and the text either side is taken as it is, so a board folder
-# named with a * stays literal. Board.base is that file alone, not Board.base.py, and retros/*.md
-# takes retros/v1.0.0.md, not retros/x.sh.
-on_board_paths() {
-  local q
-  while IFS= read -r q; do
-    if [[ "${q}" == */ ]]; then [[ "$1" != "${q}"* ]] || return 0   # loose-match: ok a directory prefix, ended by its slash
-    elif [[ "${q##*/}" == *\** ]]; then [[ "$1" != "${q%\**}"*"${q##*\*}" ]] || return 0   # loose-match: ok the entry's glob, its text either side of the last * quoted
-    else [[ "$1" != "${q}" ]] || return 0; fi
-  done < <(board_paths)
-  return 1
 }
 
 # clear_red_main <key> <sha> <why> — CI is green at <sha> for <key>: the binary's _clear-red-main
@@ -1723,10 +330,14 @@ red_required() {
   printf '%s\n' "${hard}"
 }
 
-# red_base <owner/repo> <base> — merge's freeze on a red base, for a story PR (merge_pr's locals f and
-# MERGE_TARGET: the item in review and its slug). A fix-main story's PR is the fix, and goes on: its
+# red_refuse <why> — red_base's refusal: <why> on stdout, exit 1.
+red_refuse() { printf '%s\n' "$1"; exit 1; }
+
+# red_base <owner/repo> <base> <target> <item file> — merge's freeze on a red base, for a story PR: <target>
+# is the PR's slug and <item file> its item in review. The binary's merge (cmd/swarm/merge.go) runs it
+# through the _red-base arm (bin/swarm.sh). A fix-main story's PR is the fix, and goes on: its
 # slug is fix-main-<short sha>, and events.tsv has a main-red under this repo and base (main_key) for a
-# sha that starts with it. Any other PR refuses, exit 1, with no merge or enqueue, when:
+# sha that starts with it. Any other PR refuses, printing why and exiting 1, when:
 # - a fix-main story is on the board for a red of this repo and base that no main-green has cleared
 #   (key_reds live): the line names the story (reconcile takes a fix-main story off once its PR merges);
 # - else a check <base> requires is red at its head, the red _fix-main (internal/fixmain's Run) writes a story for:
@@ -1736,19 +347,19 @@ red_required() {
 #   red only on checks <base> does not require goes on, as no story would ever turn it green.
 # An events.tsv that is there but cannot be read refuses, as does a head, its CI or a red head's
 # required checks that cannot be read, each saying so: each gh read is made again on the network as
-# net_read makes one, within BASE_HEAD_WAIT and BASE_CI_WAIT. merge_pr runs it under merge_lock, right
+# net_read makes one, within BASE_HEAD_WAIT and BASE_CI_WAIT. merge runs it under its lock, right
 # before its merge or enqueue, so it reads the base after every wait. A head that is pending, or has no
-# check run or status yet, goes on, as a green one does. A fix to bash not yet ported: merge-refuse-red-base
-# (port-merge) carries it into Go.
+# check run or status yet, goes on, as a green one does. It records nothing: merge's refusal path
+# records the line. A fix to bash not yet ported: merge-refuse-red-base (port-merge) carries it into Go.
 red_base() {
-  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks req
+  local key fix="" s open="" reds="" live="" sha out rc=0 bin checks req target="$3" item="$4"
   key="$(main_key "$1" "$2")"
   # No events.tsv is no red; one that cannot be read is not known to hold none.
   if [[ -e "${EVENTS_LOG}" ]]; then
     { reds="$(key_reds "${key}")" && live="$(key_reds "${key}" live)"; } \
-      || merge_fail "cannot tell whether a fix-main story is open for $2: ${EVENTS_LOG} cannot be read; run swarm.sh merge again once it can"
+      || red_refuse "cannot tell whether a fix-main story is open for $2: ${EVENTS_LOG} cannot be read; run swarm.sh merge again once it can"
   fi
-  [[ "${f}" != "${BOARD}/stories/"* || ! "${MERGE_TARGET}" =~ ^fix-main-([0-9a-f]{7})$ ]] || fix="${BASH_REMATCH[1]}"
+  [[ "${item}" != "${BOARD}/stories/"* || ! "${target}" =~ ^fix-main-([0-9a-f]{7})$ ]] || fix="${BASH_REMATCH[1]}"
   if [[ -n "${fix}" ]]; then
     while read -r s; do [[ "${s:0:7}" != "${fix}" ]] || return 0; done <<< "${reds}"
   fi
@@ -1756,16 +367,16 @@ red_base() {
     [[ "${s}" =~ ^[0-9a-f]{40}$ && -f "${BOARD}/stories/fix-main-${s:0:7}.md" ]] || continue
     open+="${open:+ and }fix-main-${s:0:7}"
   done <<< "${live}"
-  [[ -z "${open}" ]] || merge_fail "${open} is open, as $2 of $1 went red: nothing but a fix-main story's PR merges into $2 until that fix lands and CI there is green; run swarm.sh merge again then"
-  # A base's / quoted, as merge_base_update's branch read has it: release/x is one ref, not a path.
+  [[ -z "${open}" ]] || red_refuse "${open} is open, as $2 of $1 went red: nothing but a fix-main story's PR merges into $2 until that fix lands and CI there is green; run swarm.sh merge again then"
+  # A base's / quoted, as internal/merge's BaseUpdate's branch read has it: release/x is one ref, not a path.
   out="$(gh_answer merge_gh "${BASE_HEAD_WAIT}" api --jq .sha "repos/$1/commits/${2//\//%2F}")" || rc=$?
   sha="${out##*$'\n'}"
   if [[ ${rc} -ne 0 || ! "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
     out="$(ci_data <<< "${out##*$'\n'}")"
     [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_HEAD_WAIT} s"
-    merge_fail "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
+    red_refuse "cannot tell whether $2 is green: its head cannot be read: ${out:-gh exited ${rc} with no line}; run swarm.sh merge again"
   fi
-  bin="$(gate_bin 2>&1)" || merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
+  bin="$(gate_bin 2>&1)" || red_refuse "cannot tell whether $2 is green at ${sha:0:7}: ${bin%%$'\n'*}; run swarm.sh merge again"
   rc=0; out="$(net_read "${BASE_CI_WAIT}" "${CI_GATE_ERROR}" ci_gate base "$1" "${sha}")" || rc=$?
   case ${rc} in
     0|2) return 0 ;;
@@ -1774,180 +385,15 @@ red_base() {
        if (( rc != 0 )); then
          out="$(ci_data <<< "${req%%$'\n'*}")"; out="${out#error }"
          [[ ${rc} -ne 142 ]] || out="no answer within ${BASE_CI_WAIT} s"
-         merge_fail "cannot tell whether $2 is green at ${sha:0:7}: $(ci_data <<< "${checks}") is red there, and the checks $2 requires cannot be read: ${out:-ci_gate required exited ${rc}}; run swarm.sh merge again"
+         red_refuse "cannot tell whether $2 is green at ${sha:0:7}: $(ci_data <<< "${checks}") is red there, and the checks $2 requires cannot be read: ${out:-ci_gate required exited ${rc}}; run swarm.sh merge again"
        fi
        checks="$(red_required "${checks}" "${req}" | ci_data)"
        [[ -n "${checks}" ]] || return 0
-       merge_fail "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
+       red_refuse "$2 is red at ${sha:0:7}: ${checks}; nothing but a fix-main story's PR merges into $2 until CI there is green; run swarm.sh merge again then" ;;
     142) out="no answer within ${BASE_CI_WAIT} s" ;;
     *) out="$(ci_data <<< "${out%%$'\n'*}")"; out="${out#error }"; out="${out:-ci_gate base exited ${rc}}" ;;
   esac
-  merge_fail "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
-}
-
-# queue_term <pid> — TERM ci_gate queued until it is gone. One TERM can be lost: a forked bash holds its
-# parent's trap until it has put the signals back, and a TERM that lands before then is dropped. The
-# binary ignores each TERM after the first it catches, so a repeat never cuts its stop short. A signal
-# to the whole group, or kill_tree's, ends the sleep too: || true keeps set -e from ending merge there.
-queue_term() { while kill -TERM "$1" 2>/dev/null; do sleep 0.2 || true; done; }
-
-# queue_merge <n> <owner/repo> <head> <base> [requeued] — merge's path for a base with a merge queue: enqueue the
-# head with --auto pinned by --match-head-commit (the queue picks the method), wait for it to merge, with
-# no MERGE_CI_SECONDS on its merge group's checks (ci_gate queued, which reads the head on every poll), and log merge
-# ok, setting QUEUE_OID for merge_pr's wait for CI on the base. The PR is read back
-# however gh exits, since an error can follow an enqueue GitHub made, and a PR already queued is
-# waited on again. A dequeue fails naming the checks red on the merge group's commit, unless it was a
-# flake (queue_flake): then the same head is enqueued once more, with requeued, and a second dequeue
-# fails as the first would have. A PR that
-# conflicts with no queue entry fails at once with the conflict refusal, auto-merge off (unconfirmed
-# when auto-merge would not turn off). A head that
-# moved, a timeout or an error fails once ci_gate queued has turned auto-merge off and taken the PR
-# out of the queue, so no head merges unwatched (it says what it could not do); so does a TERM, HUP or
-# INT: ci_gate runs in the background, the binary itself as its PID, so the trap reaches it at once.
-# With no binary (gate_bin) it fails before the enqueue, as nothing could watch the queue. Right after the enqueue it frees
-# QUEUE_FREE, the merge lock merge_pr took, when set (a release keeps it). A merge at another
-# head is logged as one, and sets QUEUE_BAD: merge_pr reconciles, since main changed, then fails. A
-# merge with no merge commit, or a PR never read as queued, is unconfirmed. With the whole wait's time
-# left known (MERGE_LEFT, merge_waited's), a timer TERMs ci_gate queued once it is spent: ci_gate stops
-# the PR as for a signal, and merge refuses with merge_look's `limit` line and what the stop did.
-queue_merge() {
-  local why err rc=0 ran=1 oid since out pid bin timer="" over="" seen
-  bin="$(gate_bin 2>&1)" || merge_fail "cannot wait on #$1 in the merge queue, so it was not enqueued: ${bin%%$'\n'*}"
-  out="$(mktemp "${TMPDIR:-/tmp}/swarm-queue.XXXXXX")" || merge_fail "cannot make a temp file to wait on #$1"
-  # From before the enqueue to the end of the wait, a signal stops the PR: one that lands before
-  # ci_gate queued can stop it (QUEUE_SIG, then queue_stopped) is handled here.
-  QUEUE_SIG=""; trap 'QUEUE_SIG=TERM' TERM; trap 'QUEUE_SIG=HUP' HUP; trap 'QUEUE_SIG=INT' INT
-  since="$(date +%s)"
-  if err="$(gh pr merge "$1" --repo "$2" --auto --match-head-commit "$3" 2>&1)"; then
-    echo "queued: ${MERGE_TARGET} #$1 (head ${3:0:7}); waiting for the merge queue"
-  else
-    ran=""; echo "gh pr merge --auto failed (${err##*$'\n'}); reading #$1 back, as GitHub may have queued it"
-  fi
-  # Enqueued, or tried: a merge that is no release frees merge's lock now, so queued merges wait side by side.
-  [[ -z "${QUEUE_FREE}" ]] || { rm -rf "${QUEUE_FREE}"; trap - EXIT; }
-  [[ -z "${QUEUE_SIG}" ]] || queue_stopped "$1" "$2"
-  # The time left after the enqueue, which can itself take a while; none once the limit has passed.
-  if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
-    seen="$(merge_look --clock)"
-    if [[ "${seen}" == "on "* ]]; then MERGE_LEFT="${seen#on }"; else MERGE_LEFT=0; fi
-  fi
-  # Past the whole wait's limit, a TERM ends the queue's wait as a signal does: ci_gate stops the PR. The
-  # timer sleeps a second at a time, forking nothing, and ends with no TERM once this shell is gone, so a
-  # merge killed meanwhile leaves no timer to signal a pid another process may have taken. It starts
-  # before ci_gate, whose pid it reads from <out>.pid, so ci_gate is this shell's youngest child while
-  # it is waited on. It sleeps a second at least once it has the pid: its one TERM must not land while
-  # ci_gate is still a forked bash (queue_term says why).
-  if [[ "${MERGE_LEFT}" =~ ^[0-9]+$ ]]; then
-    perl -e 'my ($t, $f) = @ARGV; my $up = getppid;
-      until (-s $f) { exit 0 if getppid != $up; select(undef, undef, undef, 0.1) }
-      for (1 .. ($t || 1)) { sleep 1; exit 0 if getppid != $up }
-      open(my $h, "<", $f) or exit 0; my $p = <$h>; kill "TERM", $1 if defined $p && $p =~ /^(\d+)/' "${MERGE_LEFT}" "${out}.pid" &
-    timer=$!
-  fi
-  "${bin}" _ci-gate queued "$2" "$1" "$3" "$4" "${since}" \
-    "${SWARM_MERGE_CI_SECONDS:-${MERGE_CI_SECONDS}}" "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" > "${out}" &
-  pid=$!
-  [[ -z "${timer}" ]] || echo "${pid}" > "${out}.pid"
-  # A signal ends the wait at once; ci_gate then stops the PR (exit 7), and is waited for.
-  # shellcheck disable=SC2064 # the pid is fixed now
-  trap "QUEUE_SIG=TERM; queue_term ${pid}" TERM HUP INT
-  [[ -z "${QUEUE_SIG}" ]] || queue_term "${pid}"
-  # A trap cuts a wait short (128+N): wait until ci_gate is gone, then once more for its own status,
-  # which the shell keeps.
-  while kill -0 "${pid}" 2>/dev/null; do wait "${pid}" || true; done
-  if wait "${pid}"; then rc=0; else rc=$?; fi
-  # A timer that is gone has fired; one still sleeping is stopped.
-  if [[ -n "${timer}" ]]; then
-    if kill -0 "${timer}" 2>/dev/null; then kill "${timer}" 2>/dev/null || true; else over=1; fi
-    wait "${timer}" 2>/dev/null || true
-  fi
-  trap - TERM HUP INT
-  why="$(cat "${out}")"; rm -f "${out}" "${out}.pid"
-  rc="$(queue_rc "${rc}" "${why}")"
-  # Killed before its own handler was in place (128+N): nothing stopped the PR yet.
-  [[ -z "${QUEUE_SIG}" || ${rc} -lt 128 ]] || queue_stopped "$1" "$2"
-  # The timer's TERM, not one to merge: the line says the wait passed its limit, then what the stop did.
-  # One that landed before ci_gate's own handler (128+N) stopped nothing yet, so the PR is stopped here.
-  # A queue that merged the PR as the TERM landed has merged it: no stop undoes that, so it goes on as merged.
-  if [[ -n "${over}" && -z "${QUEUE_SIG}" ]] && (( rc == QUEUE_STOPPED || rc >= 128 )); then
-    if (( rc == QUEUE_STOPPED )); then why="${why#*$'\n'}"; else why="$(ci_gate stop "$2" "$1")"; fi
-    read -r seen oid <<< "$(merged_state "$1" "$2")"
-    if [[ "${seen}" == MERGED && "${oid}" =~ ^[0-9a-f]{40}$ ]]; then
-      # At the head that was checked it is this merge's; at another, the queue's merge of another head.
-      seen="$(gh pr view "$1" --repo "$2" --json headRefOid --jq .headRefOid 2>/dev/null)" || seen=""
-      seen="${seen:-unknown}"
-      if [[ "${seen}" == "$3" ]]; then why="merged ${oid}"; rc=0
-      else why="merged at head ${seen:0:7}, not ${3:0:7}, the head that was checked (merge commit ${oid:0:7})"; rc=6; fi
-    else
-      seen="$(merge_look --clock)"
-      [[ "${seen}" == "limit "* ]] || seen="limit unconfirmed (stopped at the whole wait's limit): #$1 did not merge"
-      merge_fail "${seen#limit }; ${why}"
-    fi
-  fi
-  case ${rc} in
-    0) oid="${why#merged }"
-       [[ "${oid}" =~ ^[0-9a-f]{40}$ ]] || merge_fail "unconfirmed (MERGED, no merge commit): the merge queue merged #$1; check it by hand" ;;
-    1) if [[ -z "${5:-}" ]] && queue_flake "$1" "$2" "$3" "$4" "${bin}" "${why}"; then
-         queue_merge "$1" "$2" "$3" "$4" requeued; return
-       fi
-       merge_fail "${why}" ;;
-    4) [[ -n "${ran}" ]] || merge_fail "gh pr merge --auto failed: ${err##*$'\n'}; ${why#*$'\n'}"
-       merge_fail "unconfirmed (${why%%$'\n'*}): gh pr merge --auto ran, but #$1 never read as queued; ${why#*$'\n'}; check it by hand" ;;
-    5) merge_fail "${why%%$'\n'*}; ${why#*$'\n'}: review the new head" ;;
-    6) record_event merge "${MERGE_TARGET}" "${why}"
-       echo "merge: #$1 ${why}"
-       QUEUE_BAD="#$1 ${why}: review what merged"; return 0 ;;
-    *) [[ "${why}" == *$'\n'* ]] || why="${why:-error (exit ${rc})}"$'\n'"auto-merge and the queue may still hold it: check it by hand"
-       merge_fail "unconfirmed (${why%%$'\n'*}): #$1 did not merge; ${why#*$'\n'}" ;;
-  esac
-  record_event merge "${MERGE_TARGET}" ok
-  echo "merged: #$1 through the merge queue (head ${3:0:7}, merge commit ${oid:0:7}); waiting for CI on $4"
-  QUEUE_OID="${oid}"
-}
-
-# A dequeue queue_flake may requeue: GitHub's reason for a check that failed on the merge group.
-QUEUE_FLAKY="dequeued (failed_checks):"
-REQUEUE_SECONDS=300   # how long queue_flake's reads of the merge group's checks, logs and the PR's files may take
-
-# queue_flake <n> <owner/repo> <head> <base> <bin> <dequeue line> — succeed when the merge
-# queue dropped #<n> on checks that failed only on tests the PR leaves alone and that passed on its
-# head, or on tests alone when every file the PR changes is on the board's paths (board_paths) and
-# none is a README.md, since CI runs no test for such a PR (the binary's `_ci-gate requeue`): log
-# `merge requeued (flake: <tests>)`, say so, and take
-# merge's lock again for the caller's enqueue, refusing a story PR whose base reads red by then
-# (red_base). A release never requeues: it keeps the lock
-# (QUEUE_FREE empty) and joins only an empty queue. Any other dequeue, a requeue that says no and
-# one that fails return 1, after a `not requeued: <why>` line when requeue gave one.
-queue_flake() {
-  local out rc=0 lock tests how
-  [[ -n "${QUEUE_FREE}" && "$6" == "${QUEUE_FLAKY}"* ]] || return 1   # loose-match: ok a prefix of dequeued's own fixed line, QUEUE_FLAKY quoted
-  out="$(within "${REQUEUE_SECONDS}" "$5" _ci-gate requeue "$2" "$1" "$3" "$4" "$6" "$(board_paths)" < /dev/null)" || rc=$?
-  case "${rc} ${out}" in
-    "0 flake "*) tests="${out#flake }"; how="which #$1 does not change and which passed on its head" ;;
-    "0 board-flake "*) tests="${out#board-flake }"; how="which #$1 cannot have broken: it changes only the board's files, and CI runs no test on its head" ;;
-    *) out="${out#no }"; echo "not requeued: ${out:-requeue exited ${rc}}"; return 1 ;;
-  esac
-  record_event merge "${MERGE_TARGET}" "requeued (flake: ${tests})"
-  echo "requeued: #$1 at ${3:0:7}, once: the merge queue's run failed only on ${tests}, ${how}"
-  merge_lock "$2" "$4"; lock="${MERGE_LOCK}"
-  # shellcheck disable=SC2064 # the path is fixed now
-  trap "rm -rf '${lock}'" EXIT
-  # A story PR is not enqueued again over a base that went red while it was queued (red_base, on
-  # merge_pr's locals only and f).
-  [[ -n "${only}" ]] || red_base "$2" "$4"
-  QUEUE_FREE="${lock}"
-}
-
-# queue_rc <status> <ci_gate's output> — ci_gate queued's status, or 0 when it printed a merge (merged
-# <commit>, or merged with none): that stands, whatever a signal did to the process after it.
-queue_rc() {
-  if [[ "$2" =~ ^merged\ ([0-9a-f]{40})?$ ]]; then echo 0; else echo "$1"; fi
-}
-
-# queue_stopped <n> <owner/repo> — a signal landed while queue_merge enqueued #<n> or before ci_gate
-# queued could stop it: stop it (ci_gate stop) and fail as unconfirmed.
-queue_stopped() {
-  merge_fail "unconfirmed (stopped by SIG${QUEUE_SIG}): #$1 did not merge; $(ci_gate stop "$2" "$1")"
+  red_refuse "cannot tell whether $2 is green at ${sha:0:7}: ${out}; run swarm.sh merge again"
 }
 
 # within <seconds> <command>... — the command in its own process group, the group KILLed after
@@ -2256,50 +702,10 @@ next_bridge_reads() {
   esac
 }
 
-# GH_RATE: GitHub's budgets as the loops' reads last left them. Its first line is REST's, as the gh shim last
-# read it from a reply's headers (bin/gh-shim/gh's SWARM_GH_RATE, which the watch and wait-pr entries set to this
-# file for their reads): `<remaining> <limit> <reset epoch>`. A line `graphql <remaining> <limit> <reset
-# epoch>` follows it, or stands alone, with GraphQL's points as a GraphQL poll's reply gave them
-# (pr_poll_graphql, rate_keep_graphql). Each writer keeps the other's line. The poll loops read it before
-# each pause (rate_backoff), and before each GraphQL poll (poll_graphql_due).
-GH_RATE="${PROJECT_DIR}/.swarm/gh-rate"
-RATE_STOP_PERCENT=2      # under this share of the limit, GraphQL's budget is nearly spent and polls read by REST
-RATE_SAID=""             # the reset rate_backoff last said a wait for, so a loop says each wait once
-POLL_UNJUDGED=4          # ci_gate poll's exits: it judged no checks; its GraphQL read failed (internal/merge's pollUnjudged, pollREST)
-POLL_REST=5
-POLL_SAID=" "            # what pr_poll_graphql has said it reads by REST for: `budget`, and each repo whose read failed
-POLL_RC=""               # set by each pr_poll_graphql call (its header); empty before the first
-# rate_lines — set RATE_REST and RATE_GQL to GH_RATE's REST and GraphQL lines (graphql's word cut off), each
-# empty when the file has none or cannot be read. Builtins only.
-rate_lines() {
-  local l1="" l2=""
-  RATE_REST="" RATE_GQL=""
-  { IFS= read -r l1; IFS= read -r l2; } 2>/dev/null < "${GH_RATE}" || true
-  if [[ "${l1}" == "graphql "* ]]; then RATE_GQL="${l1#graphql }"; return 0; fi
-  RATE_REST="${l1}"; [[ "${l2}" != "graphql "* ]] || RATE_GQL="${l2#graphql }"
-}
+# RATE_SAID: the reset rate_backoff last said a wait for, so a loop says each wait once.
+RATE_SAID=""
 
-# rate_parse <line> — set RATE_LEFT, RATE_LIMIT and RATE_RESET from `<remaining> <limit> <reset epoch>`,
-# base 10 (in (( )) a leading 0 is octal); fail when it does not parse.
-rate_parse() {
-  local left="" limit="" reset=""
-  read -r left limit reset <<< "$1"
-  [[ "${left}" =~ ^[0-9]{1,12}$ && "${limit}" =~ ^[0-9]{1,12}$ && "${reset}" =~ ^[0-9]{1,12}$ ]] || return 1
-  RATE_LEFT=$((10#${left})) RATE_LIMIT=$((10#${limit})) RATE_RESET=$((10#${reset}))
-}
-
-# rate_spent <line> — true when the budget <line> gives (rate_parse) is under RATE_STOP_PERCENT of its
-# limit and its reset is still ahead, setting RATE_RESET; reads the clock only for one under that share.
-rate_spent() {
-  rate_parse "$1" && (( RATE_LEFT * 100 < RATE_STOP_PERCENT * RATE_LIMIT )) && (( $(date +%s) < RATE_RESET ))
-}
-
-# rate_utc <epoch> — that time in UTC, as the loops say it: BSD date reads an epoch with -r, GNU date with -d @.
-rate_utc() {
-  date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo "epoch $1"
-}
-
-# rate_backoff <loop> [graphql|rest|both] — a poll loop's read of GH_RATE before its pause (wait --lead's,
+# rate_backoff <loop> [graphql|rest|both] — a poll loop's read of .swarm/gh-rate before its pause (wait --lead's,
 # named by <loop>; the watch and wait-pr entries run internal/ghrate's Backoff in process): sets
 # RATE_TIMES to how many of its intervals the pause lasts, and RATE_WAIT to 0,
 # or to the seconds until a few seconds past a reset. The binary's _rate-backoff entry
@@ -2307,7 +713,7 @@ rate_utc() {
 # It judges the budget the loop's next poll spends: REST's for wait --lead, which passes no second word,
 # and for a loop whose last poll fell back to REST (rest); GraphQL's for one whose last poll read by
 # GraphQL (graphql), unless that is nearly spent; the longer pause of the two for one that read by both.
-# Under RATE_STOP_PERCENT of the limit left it waits for the reset, said on stderr once a reset: RATE_SAID
+# Under 2% of the limit left it waits for the reset, said on stderr once a reset: RATE_SAID
 # hands the entry the reset last said, and takes back the one it says, so each loop says a wait once.
 # A reading that is missing, cannot be read or does not parse, or whose reset has passed, is one
 # interval, and so is a run of the entry that fails. Merges and one-off reads never call it: only the
@@ -2323,109 +729,16 @@ rate_backoff() {
   RATE_TIMES=${times} RATE_WAIT=${wait} RATE_SAID=${said}
 }
 
-# rate_keep_graphql <remaining> <limit> <reset epoch> — write GraphQL's budget to GH_RATE as its graphql
-# line, after the REST line the file holds, to a temp file renamed over the old one, so a reader never
-# sees half a file. A reading that is not three whole numbers, or one the file already holds, writes
-# nothing, so an unchanged poll costs no process. Best effort: a line not written, or one a write of the
-# other line at the same moment drops, only leaves the loops at their last reading.
-rate_keep_graphql() {
-  local line="graphql $1 $2 $3" tmp="${GH_RATE}.$$.tmp"
-  rate_parse "$1 $2 $3" || return 0
-  rate_lines
-  [[ "${RATE_GQL}" != "${line#graphql }" ]] || return 0
-  { printf '%s\n' ${RATE_REST:+"${RATE_REST}"} "${line}" > "${tmp}" && mv -f "${tmp}" "${GH_RATE}"; } 2>/dev/null || rm -f "${tmp}"
-}
-
-# poll_graphql_due <loop> — true when a poll may read by GraphQL: GH_RATE's GraphQL budget is not nearly
-# spent (rate_spent). Else it says once, until a later poll finds it no longer spent, `swarm: <loop>:
-# GitHub's GraphQL budget is nearly spent (<remaining> of <limit> points left), so polls read by REST
-# until it resets at <reset, UTC>`, and fails.
-poll_graphql_due() {
-  rate_lines
-  if ! rate_spent "${RATE_GQL}"; then POLL_SAID="${POLL_SAID// budget / }"; return 0; fi
-  if [[ "${POLL_SAID}" == *" budget "* ]]; then return 1; fi
-  POLL_SAID+="budget "
-  echo "swarm: $1: GitHub's GraphQL budget is nearly spent (${RATE_LEFT} of ${RATE_LIMIT} points left), so polls read by REST until it resets at $(rate_utc "${RATE_RESET}")" >&2
-  return 1
-}
-
-POLL_WHY_CHARS=200   # the most of a failed GraphQL read's reason pr_poll_graphql says
-
-# poll_rate <output> — set POLL_RATE to the first line of <output> that is a budget, `<remaining> <limit>
-# <reset epoch>` (rate_parse), else empty. A head line has more fields, and a notice none such.
-# Builtins only.
-poll_rate() {
-  local line
-  POLL_RATE=""
-  while IFS= read -r line; do
-    if rate_parse "${line}"; then POLL_RATE="${line}"; return 0; fi
-  done <<< "$1"
-}
-
-# pr_poll_graphql <loop> <seconds> <owner/repo> pr <n> <head|-> <want|-> <memo|-> [<base> <changed>]
-# One poll's reads of a PR as one GraphQL query, run within <seconds>, in place of the loop's REST reads,
-# while GitHub's GraphQL budget allows (poll_graphql_due). It records the budget its reply gives in GH_RATE
-# (rate_keep_graphql), for the pause after it (rate_backoff) and the next poll's check.
-# It is merge's read of its head (head_green), through ci_gate poll, as the wait-pr entry's GraphQL pass
-# reads (internal/waitpr's checks.go): sets POLL_HEAD to the head fields as wait-pr's REST head read gives
-# them, and, when it judged the commit (<head>, else the PR's last), POLL_RC and POLL_WHY to
-# ci_gate head's exit and lines for it, the expected workflows as head mode reads them (<memo>, <base>,
-# <changed>); POLL_RC is empty when it judged nothing. watch's list reads in Go (internal/watch's reads.go).
-# Returns 0 on an answer, 142 when the read is cut at <seconds>, and 1 when the caller reads by REST: the
-# budget is nearly spent, or the read failed (a reply that came back too, whose budget is still kept),
-# said once per repo on stderr, `swarm: <loop>: the GraphQL
-# read of <owner/repo> failed (<why>), so polls read it by REST until one succeeds`, until one does.
-pr_poll_graphql() {
-  local loop="$1" secs="$2" repo="$3" out rc=0 left limit reset
-  shift 4
-  POLL_HEAD="" POLL_RC="" POLL_WHY=""
-  poll_graphql_due "${loop}" || return 1
-  # Its REST reads (the expected workflows, read once a wait) are conditional, as ci_gate head's are.
-  out="$(within "${secs}" env SWARM_GH_ETAG="${PROJECT_DIR}/.swarm/gh-etag" "$(gate_bin)" _ci-gate poll "${repo}" "$@")" || rc=$?
-  (( rc != 142 )) || return 142
-  # Any exit but head mode's, POLL_UNJUDGED's and POLL_REST's is no answer: no binary (127), or one that died.
-  (( rc <= POLL_REST )) || { out="ci_gate poll exited ${rc}"; rc=${POLL_REST}; }
-  poll_rate "${out}"
-  read -r left limit reset <<< "${POLL_RATE}" || true
-  if (( rc == POLL_REST )); then
-    # A reply that came back but cannot stand in for the REST reads spent points all the same: its
-    # budget is kept.
-    rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
-    # The reason: the last line, ci_gate poll's `error <why>`, cut to POLL_WHY_CHARS.
-    out="${out##*$'\n'}"; out="${out#error }"; out="${out:0:${POLL_WHY_CHARS}}"
-    if [[ "${POLL_SAID}" == *" ${repo} "* ]]; then return 1; fi
-    POLL_SAID+="${repo} "
-    echo "swarm: ${loop}: the GraphQL read of ${repo} failed (${out}), so polls read it by REST until one succeeds" >&2
-    return 1
-  fi
-  POLL_SAID="${POLL_SAID// ${repo} / }"
-  rate_keep_graphql "${left:-}" "${limit:-}" "${reset:-}"
-  # ci_gate poll's lines: the budget, the head fields, then its verdict.
-  out="${out#*$'\n'}"
-  POLL_HEAD="${out%%$'\n'*}"; POLL_WHY="${out#"${POLL_HEAD}"}"; POLL_WHY="${POLL_WHY#$'\n'}"
-  (( rc == POLL_UNJUDGED )) || POLL_RC=${rc}
-  return 0
-}
-
-# release_upgrade <owner/repo> <merge commit> <version> <main-ci exit> <base> <checked> <upgrade> — after
-# merge --release: the binary's _release-upgrade (cmd/swarm/release_upgrade.go, the rules in
-# internal/release's Upgrade), which, for this plugin's own repo with CI on the base green and <checked>
-# set, updates the plugin once the release is confirmed and moves the running agents onto it (with
-# <upgrade>, or a y on a terminal), each step it skips saying why. It gets RELEASE_EXACT, the release
-# and upgrade start waits' raw values, the poll, PLUGIN, MARKETPLACE, PLUGIN_CACHED, RESUME_DIR,
-# upgrade_path's answer, and whether stdin and stderr are a terminal (no Go file may make the ioctl
-# that asks) as arguments, and merge's stdin, stdout and stderr. It runs in a subshell, so a binary
-# that is missing, crashes, is stopped or makes binary_run die only warns: nothing here changes merge's
-# result or exit code.
-release_upgrade() {
-  local market="${MARKETPLACE}" in="" err=""
-  [[ -n "${PLUGIN_CACHED}" ]] || market="<marketplace>"   # a checkout updates the install Claude Code records, which the binary reads
-  [[ ! -t 0 ]] || in=1
-  [[ ! -t 2 ]] || err=1
-  ( binary_run _release-upgrade "$@" "${RELEASE_EXACT:-}" "${SWARM_RELEASE_WAIT:-}" "${SWARM_UPGRADE_START_WAIT:-}" \
-    "${SWARM_MERGE_POLL:-$(scaled "${MERGE_POLL}")}" "${PLUGIN}" "${MARKETPLACE}" "${PLUGIN_CACHED}" "${RESUME_DIR}" "$(upgrade_path)" "${in}" "${err}" ) \
-    || echo "warning: the plugin update after the merge stopped (the swarm binary exited $?), so it may be part done: run swarm.sh update, then ${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/plugins/cache/${market}/${PLUGIN%@*}/$3/bin/swarm.sh upgrade in each project with agents"
-  return 0
+# merge_frame — export what merge's release upgrade (cmd/swarm/merge.go, the binary's _release-upgrade
+# in process) takes from bash, for the binary that dispatch execs: the install plugin_id read (PLUGIN,
+# MARKETPLACE and PLUGIN_CACHED), upgrade_path's PATH, and 1 or empty for [[ -t 0 ]] and [[ -t 2 ]],
+# which no Go file may ask.
+merge_frame() {
+  export SWARMDEV_PLUGIN="${PLUGIN}" SWARMDEV_MARKETPLACE="${MARKETPLACE}" SWARMDEV_PLUGIN_CACHED="${PLUGIN_CACHED}" \
+    SWARMDEV_STDIN_TTY="" SWARMDEV_STDERR_TTY="" SWARMDEV_UPGRADE_PATH
+  SWARMDEV_UPGRADE_PATH="$(upgrade_path)"
+  [[ ! -t 0 ]] || SWARMDEV_STDIN_TTY=1
+  [[ ! -t 2 ]] || SWARMDEV_STDERR_TTY=1
 }
 
 # plugin_repo — this plugin's GitHub repo, owner/name in lower case, from plugin.json's repository: a
@@ -2440,84 +753,6 @@ plugin_repo() { binary_run _reader plugin-repo; }
 # answer, and a binary that is missing or fails prints no own line, so a rule for the own repo alone
 # fails closed to the rule every repo has.
 plugin_own() { [[ "$(release_reader plugin-own "$1")" == own ]]; }
-
-# release_moved <owner/repo> <base> <head> <pr> — right before the merge: when origin/<base> moved
-# since release_check read RELEASE_BASE, a story may have landed that no grant covers, so the check
-# runs again on the new base, says so first, and refuses if it fails. The binary's _reader
-# release-moved (cmd/swarm/reader_release.go, internal/release's Moved), handed what release_check
-# set, through release_reader --failed-line; release_lines reads its answer.
-release_moved() {
-  local out rc=0
-  out="$(release_reader --failed-line release-moved "$@" "${MERGE_TARGET}" "${CFG_merge}" "${RELEASE_BASE}" "${RELEASE_VERSION}" "${RELEASE_TAG}")" || rc=$?
-  release_lines "${rc}" "${out}"
-}
-
-# release_queue_empty <owner/repo> <base> <pr> <command> — merge --release's read of <base>'s merge queue,
-# under merge's lock and just before it enqueues <pr>. It refuses, enqueuing nothing, while the queue
-# holds any PR but <pr> (naming each, and how many more past the first 100), saying to run <command>
-# again once they have landed. It refuses too when the read fails, or finds no queue on <base>. The
-# binary's _reader release-queue-empty (internal/release's QueueEmpty) reads it, through release_reader;
-# its failed: line is the refusal. A binary that dies gives no such line, and the read is refused too.
-release_queue_empty() {
-  local why
-  why="$(release_reader --failed-line release-queue-empty "$@")" && return 0
-  why="${why##*$'\n'}"; why="${why#failed: }"
-  [[ "${why}" == "--release: "* ]] || why="--release: cannot read the merge queue on $2 (${why}), so #$3 was not enqueued: run ${4} again"
-  merge_fail "${why}"
-}
-
-# release_parent <owner/repo> <merge commit> <base> — 0 when the merge commit's first parent is
-# RELEASE_BASE, the base release_check last read; else log and print a warning naming the commits
-# between the two, which the release ships unchecked, and fail. The binary's _reader release-parent
-# (internal/release's Parent) reads it, through release_reader, and gives the why as its failed: line.
-# A binary that dies gives none, so the why says it exited and that what the release ships is unknown.
-# It runs once the PR has merged, so it never merge_fails.
-# ponytail: a rebase of a release PR with several commits reads its own commit as the parent and
-# refuses; read <merge commit>~<its commits> (as merge --board's prev) if a release ever has more.
-release_parent() {
-  local why rc=0
-  why="$(release_reader release-parent "$@" "${RELEASE_BASE}")" || rc=$?
-  [[ ${rc} -ne 0 ]] || return 0
-  why="${why##*$'\n'}"
-  if [[ "${why}" == "failed: "* ]]; then why="${why#failed: }"
-  else why="the swarm binary exited ${rc}, so whether it ships commits the release check never read is unknown"; fi
-  record_event merge "${MERGE_TARGET}" "unchecked: ${why}"
-  echo "warning: ${why}"
-  return 1
-}
-
-# release_check <owner/repo> <base> <head> <pr> — merge --release's checks past the file list: the
-# binary's _reader release-check (cmd/swarm/reader_release.go, internal/release's Check), through
-# release_reader --failed-line, with MERGE_TARGET and CFG_merge; release_lines reads its answer. The PR
-# goes into the project's base, its plugin.json differs from the base's only in a greater
-# MAJOR.MINOR.PATCH version, the retro gate passes under either merge setting, with merge = human
-# agreed HLDs grant release over every story merged since origin's tag, and the release ships its
-# docs. It fetches origin/<base> once, first, and every check reads that commit (RELEASE_BASE), so a
-# base that moves after the fetch reads as moved (release_moved).
-release_check() {
-  local out rc=0
-  out="$(release_reader --failed-line release-check "$@" "${MERGE_TARGET}" "${CFG_merge}")" || rc=$?
-  release_lines "${rc}" "${out}"
-}
-
-# release_lines <exit> <output> — the answer of _reader release-check or release-moved, as
-# cmd/swarm/reader_release.go's header gives it. On exit 0 it prints the pass lines and sets
-# RELEASE_BASE, RELEASE_TAG (empty for a minor) and RELEASE_VERSION from the three last lines. Else it
-# prints the lines before the last, which is `failed: <refusal>`, and merge_fails `--release:
-# <refusal>`: a binary that cannot run or crashes gives `failed: the swarm binary exited <n>` there,
-# so the merge does not happen.
-release_lines() {
-  local out="$2" why
-  if [[ "$1" != 0 ]]; then
-    [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
-    why="${out##*$'\n'}"
-    merge_fail "--release: ${why#failed: }"
-  fi
-  RELEASE_VERSION="${out##*$'\n'}"; out="${out%$'\n'*}"
-  RELEASE_TAG="${out##*$'\n'}"; out="${out%$'\n'*}"
-  RELEASE_BASE="${out##*$'\n'}"
-  [[ "${out}" != *$'\n'* ]] || printf '%s\n' "${out%$'\n'*}"
-}
 
 # watch_scope [--epic <slug>|--backlog] [repo...] — set WATCH_HEADS and WATCH_NAMES for next's queued: lines
 # (queued_lines), as the watch entry (cmd/swarm/watch.go) scopes a watch. With

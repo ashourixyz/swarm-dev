@@ -61,7 +61,9 @@ rc=0; wait "${w}" || rc=$?
 check "set_fm on a lock bash's state_lock holds: waits, writes nothing, then writes once it is let go" \
   "running||0|ready|" "${held}|${rc}|$(key a status)|$(left a)"
 
-# --- The reverse: set_fm's _state-set holds b's lock, stopped, while bash's protected_record waits on it.
+# --- The reverse: set_fm's _state-set holds b's lock, stopped. merge's protected: writer, which waits on
+# the same lock, is Go now: cmd/swarm's TestProtectedRecordHoldsTheItemsLockWhileItWrites and
+# TestProtectedRecordWaitsOnAHeldLockThenFailsNamingIt hold it beside a writer that holds the lock.
 # CALL: the swarm.sh command the write runs for (CALL_LINE, which main sets), which the holder file names.
 CALL="review b ${U}"
 # held_write — set_fm on b for CALL, as a swarm.sh running it would.
@@ -97,15 +99,9 @@ check "set_fm's _state-set is caught holding b's lock within ${CATCH_ROUNDS} rou
 if [[ "${caught}" == yes ]]; then
   read -r _ taken by <<< "${holder}"
   check "the holder file names the binary's own pid (not this shell's), when it took the lock and the swarm.sh command"     "yes|yes|${CALL}" "$([[ "${G}" != "$$" && "${G}" != "${w}" ]] && echo yes)|$([[ "${taken}" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] && echo yes)|${by}"
-  bs protected_record "${S}/b.md" "${U}" abc "held for a test" > "${ROOT}/pr.out" 2>&1 & p=$!
-  sleep "${HOLD_SECONDS}"
-  held="$(running "${p}")|$(key b protected)"
   kill -CONT "${G}"; G=""
   wrc=0; wait "${w}" || wrc=$?
-  rc=0; wait "${p}" || rc=$?
-  v="$(key b protected)"
-  check "protected_record on a lock _state-set holds: waits, writes nothing, then both writes land" \
-    "running||0|0|ready|yes|" "${held}|${wrc}|${rc}|$(key b status)|$([[ "${v}" == "${U} abc "*" held for a test" ]] && echo yes)|$(left b)"
+  check "set_fm's _state-set, let go on: its write lands" "0|ready|" "${wrc}|$(key b status)|$(left b)"
 fi
 
 # --- Two _state-set writers wait on c's lock, held by bash, let go of at once: each keeps the other's key.

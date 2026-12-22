@@ -4,7 +4,7 @@ package merge
 // every route shares (bin/lib/merge.sh:1457-1501, with queue_main, :164-173), the story route's tail
 // (:1533-1566) and merge_landed (:1575-1599). Every step another package owns is a func in AfterSteps,
 // called in bash's order and only where bash calls it; ci_gate's queue-main and main modes run in this
-// process through AfterGate. Nothing runs it yet: merge-switch wires it into merge's Go. A line for
+// process through AfterGate. The binary's merge (cmd/swarm/merge.go) runs it. A line for
 // events.tsv goes through AfterSteps.Record, with record_event's fields in order.
 
 import (

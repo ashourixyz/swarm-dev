@@ -623,8 +623,9 @@ under_lead_hold() {
 # EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
 # swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
 # binary, and its exit code is final: wait-pr's and dropped-lines' EXIT trap does not run after the exec. main runs them
-# with nothing after dispatch, so the exec skips nothing.
-EXEC_PORTED="wait-pr watch dropped-lines"
+# with nothing after dispatch, so the exec skips nothing. merge runs so too, in main's logged subshell:
+# main_signal waits for it while it frees its lock and stops a queued PR.
+EXEC_PORTED="wait-pr watch dropped-lines merge"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
@@ -645,8 +646,10 @@ dispatch() {
   # next and status keep their rows in .swarm/run-times.tsv (timed), as their bash arms did. status gets
   # its one argument, as its arm gave it, and NO_AGENT_ASKS and STARTS_PER_REVIEW (cmd/swarm/status_cmd.go).
   # tell's _findings-goal (cmd/swarm/tell.go) goes through findings_goal, which adds reply_sentence, bare under set -e;
-  # with its marker, the _findings-goal arm below is never reached.
+  # with its marker, the _findings-goal arm below is never reached. merge gets what its release upgrade
+  # takes from bash (merge_frame).
   if is_ported "${cmd}"; then
+    [[ "${cmd}" != merge ]] || merge_frame
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
@@ -683,7 +686,9 @@ dispatch() {
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    merge)  merge_pr "$@" ;;
+    # merge's freeze on a red base (red_base), which the binary's merge (cmd/swarm/merge.go) runs through the bridge
+    # for a story PR under its lock: its refusal on stdout and exit 1, recorded by merge, not here.
+    _red-base) red_base "${1:?repo}" "${2:?base}" "${3:?target}" "${4:-}" ;;
     codex-review) codex_review "${1:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
@@ -1293,7 +1298,7 @@ main_signal() {
     kill -TERM "${EV_CHILD}" 2>/dev/null || true; wait "${EV_CHILD}" || true
   elif [[ -n "${EV_CHILD:-}" ]]; then
     kill_tree "${EV_CHILD}"
-    # A merge waiting on a merge queue stops the PR first (queue_merge), and an upgrade tells each
+    # A merge waiting on a merge queue stops the PR first (cmd/swarm/merge.go), and an upgrade tells each
     # conductor it paused to carry on (upgrade_stopped), so both are waited for.
     [[ "${EV_CMD}" != merge && "${EV_CMD}" != upgrade ]] || wait "${EV_CHILD}" || true
   fi
