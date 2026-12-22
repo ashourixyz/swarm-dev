@@ -346,7 +346,9 @@ restarts it with `swarm.sh agent`. A conductor gets the names of its epic's open
 or `review`) code, docs and chore stories (for `conduct --backlog`, those with no epic), so the
 builders it starts can receive them; a `lead` story's names stay with you. A conductor has only the
 names its stories had when it started: for a story added later with a new name, restart it with
-`swarm.sh conduct <epic>`, which its refusal names. Each value comes from the session that runs
+`swarm.sh conduct <epic>`, which its refusal names.
+`conduct` also refuses when it cannot read a story's `epic:`, or the `status:` or `kind:` of a story in its epic, and names the file it could not read, such as a board-state file.
+Each value comes from the session that runs
 `swarm.sh`. `story`, `agent` and `conduct` refuse, before anything starts, an `env:` that is not a
 one-line `[A, B]` list, a name that is not `[A-Z_][A-Z0-9_]*`, a name that session does not have,
 and a reserved name: one from the list above or starting `LC_`, `SWARM_`, `XDG_` or `HERDR_`; the lead's

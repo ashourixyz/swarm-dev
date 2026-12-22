@@ -737,19 +737,10 @@ conduct_epic() { binary_run _conduct-epic "$1"; }
 # epic_env <epic> — the env: names of the stories in <epic> (empty: the stories with no epic) that a
 # builder may still get: open (ready, blocked, or review, whose PR may close unmerged and send it back
 # to ready) and of a kind an agent builds. A lead story's names stay with the lead, and a done one's
-# never stop a conductor. Each is checked as story_env does; a refused one prints the reason and
-# returns 1.
-epic_env() {
-  local s n out=""
-  while IFS= read -r s; do
-    [[ "$(fm "${s}" epic)" == "$1" ]] || continue
-    case "$(fm "${s}" status)" in ready|blocked|review) ;; *) continue ;; esac
-    agent_kind "$(fm "${s}" kind)" || continue
-    n="$(story_env "${s}")" || { echo "${n}"; return 1; }
-    out+=" ${n}"
-  done < <(board stories)
-  printf '%s' "${out# }"
-}
+# never stop a conductor. Each is checked as story_env does; a refused one, or a story whose epic,
+# status or kind cannot be read, prints the reason and returns 1. The binary's _epic-env entry
+# (cmd/swarm/epic_env.go, internal/conduct's EpicEnv) decides.
+epic_env() { binary_run _epic-env "$1"; }
 
 # start_conductor <epic>|--backlog — a conductor for one epic, or with --backlog for the ready
 # stories with no epic: conduct-backlog-<project dir> (conductor_name), in its project's backlog workspace
