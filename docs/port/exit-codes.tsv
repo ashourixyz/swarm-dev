@@ -367,6 +367,7 @@ _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:l
 _stacked-parents	0	printed the child's parents in the mode asked on one line, an empty line for none: a log that is not there has none	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	1	events.tsv is there but cannot be read; says so and prints nothing	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	2	not one or two arguments, or a mode other than on or left; says so	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
+_stall-reads	0	printed stall_reads' line: bg=, test= and sign=, each 0 or 1	bin/lib/agents.sh:stall_reads	tests/tell_arms_test.sh
 _start-agent	0	the agent started and took its brief; printed <name> <pane> <kind>:<model>:<effort>	cmd/swarm/agent.go:agentStart	none
 _start-agent	1	the start was refused or failed; says why on stderr	cmd/swarm/agent.go:agentStart	none
 _start-agent	2	not 9 to 12 arguments, or the frame's paths or limits cannot be read; says so	cmd/swarm/agent.go:agentStartCmd	cmd/swarm/agent_test.go

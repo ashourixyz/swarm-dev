@@ -675,6 +675,8 @@ dispatch() {
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
+    # step-up's (internal/stepup's StallReads): it ran stall_reads in $( ). port-wait-agent's Go stall_reads replaces it under this name.
+    _stall-reads) stall_reads "${1:?name}" "${2:?pane}" || exit $? ;;
     # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
