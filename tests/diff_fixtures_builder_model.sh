@@ -69,6 +69,7 @@ fx_builder_model_body() {
     fn="$(sed -n -e '/^builder_model() {/,/^}/p' "${TREE}/bin/lib/lifecycle.sh"; sed -n '/^agent_name() {/,/^}/p' "${TREE}/bin/swarm.sh")"
     [[ -n "${fn}" ]] || { echo "builder model body: no builder_model() in ${TREE}/bin/lib/lifecycle.sh" >&2; return 1; }
     FX_ENV=()
+    # shellcheck disable=SC2016 # the program expands its own bm_model argument
     FX_CMD=(bash -c "AGENT_NAME_MAX=32 AGENTS_LOG=${p}/.swarm/agents.tsv
 ${fn}"'
 bm_model() { builder_model "$1"; }
