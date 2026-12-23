@@ -3,8 +3,8 @@ package brief
 import "strings"
 
 // The conductor's stop and review rules in _rule's table. bash's stop_rule, fix_running, base_stop and
-// review_rule (bin/lib/build.sh) each run `_rule <name> [args]` for conduct_brief, conduct_merge_rule,
-// conduct_story_mode and conduct_backlog_mode.
+// review_rule (bin/lib/build.sh) each run `_rule <name> [args]`; ConductBrief (conduct.go) reads them in
+// process.
 const (
 	conductStopRuleName   = "stop-rule"
 	conductStopFixName    = "fix-running"

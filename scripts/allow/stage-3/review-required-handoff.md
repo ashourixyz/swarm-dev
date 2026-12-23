@@ -937,3 +937,11 @@ The conductor's review rule gains the sentence that acts on that note, so the co
 +conductor, so it closes the builder: write <root>/proj/.swarm/reviews/fix-main-abc1234.held.md with the Write tool holding one line,
 +`review-fix-main-abc1234 passed on 7bfdead12abbb4550e4faa9fa6972bcb43167d44: <that held: line>`, and run `SWARM_PROJECT=<root>/proj <tree>/bin/swarm.sh tell conduct-backlog-fixed note <root>/proj/.swarm/reviews/fix-main-abc1234.held.md`.
 ```
+
+## conduct_brief_body stdout
+
+```diff
+ `finish:` line.
++A note that says `review-<slug> passed on <sha>: held: ...` is a pass `swarm.sh merge` held
++for the user: act on that `held:` line as on a stop note's (below).
+```

@@ -1271,7 +1271,7 @@ settle() {
 # (wait keeps the pane's checksum from each resume, resumed_sum: until the pane moves past it, the old
 # error is no new stop, and an idle session still on it a slice later never took the resume up)
 # and WAIT_STUCK. With goal on a builder (is_builder) is never resumed: the conductor reads the stop
-# from the transcript, which must still end on the error (goal_rule's cleared-on-error), so it returns
+# from the transcript, which must still end on the error (the conductor brief's goal rule, cleared-on-error), so it returns
 # stuck at once. A conductor or review agent is resumed as with goal off. An expired login
 # (login_expired) on a busy session's API-error stop is auth, as on an idle one, and never resumed.
 # A model error (pane_stop's model-error: a 400 or 404 naming the model) is never resumed, as the same

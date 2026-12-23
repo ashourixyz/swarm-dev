@@ -11,8 +11,8 @@ import (
 // give_up_rule, goal_rule_if_on, stacked_rule and clash_rule, each as it prints on stdout, byte for
 // byte (a heredoc's text ends in a newline; goal_rule_if_on's printf does not). Each line of the bash
 // is one string here, since a Go raw string cannot hold the backquotes the text is full of.
-// testdata/conduct_rules/record.sh recorded the bash's text that conduct_rules_test.go compares it with.
-// Nothing runs it yet: conduct-brief-go's ConductBrief does, in process, and deletes the bash.
+// testdata/conduct_rules/record.sh recorded the bash's text that conduct_rules_test.go compares it with,
+// on a checkout from before the bash went. ConductBrief (conduct.go) runs them in process.
 
 // conductRulesOff is goal's value when it is off.
 const conductRulesOff = "off"

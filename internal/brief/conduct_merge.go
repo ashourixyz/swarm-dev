@@ -4,8 +4,7 @@ import "github.com/redscaresu/swarm-dev/internal/graph"
 
 // The names in _rule's table this file registers. bash's conduct_merge_rule, merge_note_rule,
 // fix_main_rule, startable_rule, costs_wait_rule, held_ready_rule and stacked_start_rule
-// (bin/lib/build.sh) each run one, for conduct_brief, conduct_story_mode, conduct_backlog_mode and
-// stacked_rule.
+// (bin/lib/build.sh) each run one; ConductBrief (conduct.go) and conductRulesStacked read them in process.
 const (
 	conductMergeName        = "conduct-merge"
 	conductMergeNoteName    = "merge-note"

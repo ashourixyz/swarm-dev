@@ -8,8 +8,8 @@ import (
 )
 
 // projectRulesName is ProjectRules' name in _rule's table. bash's project_rules (bin/lib/build.sh)
-// runs `_rule project-rules <brief path>` for story_brief, conduct_brief and the codex
-// fallback's brief; ReviewBrief calls ProjectRules in process.
+// runs `_rule project-rules <brief path>` for story_brief and the codex fallback's brief;
+// ReviewBrief and ConductBrief call ProjectRules in process.
 const projectRulesName = "project-rules"
 
 // projectLesson matches a line the project tags for every builder's brief, as project_rules' grep -E read
