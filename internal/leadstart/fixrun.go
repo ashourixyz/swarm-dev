@@ -135,7 +135,7 @@ func (f FixRun) Run() {
 		if w[3] != fixrunRed || !fixrunSHA.MatchString(w[2]) || f.fixrunLive(w[0]+" "+w[1], w[2]) {
 			continue
 		}
-		out.WriteString(p.fixrunHead(w[0], w[1], w[2], w[4]).String() + "\n")
+		out.WriteString(p.fixrunHead(w[0], w[1], w[2], w[4]).String() + "\n") // outcome-scan: ok LEAD_BASES, whose fifth word is the read's at
 	}
 	_ = f.Store.WriteFile(next, []byte(out.String()))
 	_ = f.Store.Rename(next, fixes)
@@ -183,7 +183,7 @@ func (p *fixrunPoll) fixrunPrior(nwo, base, sha, at string) fixrunRow {
 		if strings.Join(w[:4], " ") != key {
 			continue
 		}
-		r.runs, _ = strconv.Atoi(w[4])
+		r.runs, _ = strconv.Atoi(w[4]) // outcome-scan: ok LEAD_FIXES, whose fifth word is the runs
 		r.pid = w[5]
 		r.started, _ = strconv.ParseInt(w[6], 10, 64)
 		r.state = w[7]
