@@ -16,9 +16,10 @@ const (
 )
 
 // deadlinePrograms are the programs that can wait forever, by their last path element, as
-// tests/timeouts_test.sh bounds them in the bash. Go is stricter: every start of one needs a deadline,
-// not only the calls of it that block.
-var deadlinePrograms = []string{"gh", "herdr", "curl"}
+// tests/timeouts_test.sh bounds them in the bash, and claude, whose agents --json and plugin update
+// can hang as herdr's reads do. Go is stricter: every start of one needs a deadline, not only the
+// calls of it that block.
+var deadlinePrograms = []string{"gh", "herdr", "curl", "claude"}
 
 // deadlineWrappers run the next argument as a program, so the bash check sees a call behind them
 // (tests/timeouts_test.sh:4-5). A start of one needs a deadline whatever it runs.
@@ -316,8 +317,9 @@ func deadlineLines(found []deadlineFinding) []string {
 }
 
 // TestDeadlineFixtures asserts the exact findings on the fixture trees under testdata/deadline/,
-// written out here. bad/ starts gh, curl, herdr, env and bash -c with exec.Command, a program from a
-// variable, and gh with exec.CommandContext under each context the rule fails; it imports os/exec
+// written out here. bad/ starts claude, gh, curl, herdr, env and bash -c with exec.Command, claude with
+// exec.CommandContext under its caller's context, a program from a variable, and gh with
+// exec.CommandContext under each context the rule fails; it imports os/exec
 // under an alias, dot-imports os/exec and context in an adapter, and has a no-timeout comment with
 // no reason. clean/ starts gh and herdr under a WithTimeout and a WithDeadline context, bash with a
 // script path, and gh on a line whose no-timeout comment gives its reason: it has no finding.
@@ -334,6 +336,8 @@ func TestDeadlineFixtures(t *testing.T) {
 		"internal/adapter/gh/gh.go:4: " + gh + " dot-imports context: " + deadlineWhyDot,
 		"internal/adapter/gh/gh.go:5: " + gh + " dot-imports os/exec: " + deadlineWhyDot,
 		at("alias.go", 6, "starts gh with exec.Command", deadlineWhyCommand),
+		at("claude.go", 10, "starts claude with exec.Command", deadlineWhyCommand),
+		at("claude.go", 15, "starts claude with exec.CommandContext", deadlineCtxParam+"; "+deadlineFixContext),
 		at("command.go", 13, "starts gh with exec.Command", deadlineWhyCommand),
 		at("command.go", 14, "starts curl with exec.Command", deadlineWhyCommand),
 		at("command.go", 15, "starts herdr with exec.Command", deadlineWhyCommand),

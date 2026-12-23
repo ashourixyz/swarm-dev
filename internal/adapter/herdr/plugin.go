@@ -51,7 +51,7 @@ var _ iface.Plugin = Runner{}
 // Claude runs claude from PATH with call.Args, stdin /dev/null, and stdout and stderr this process's
 // own, in a process group of its own, stopped as call.Grace says once ctx ends.
 func (r Runner) Claude(ctx context.Context, call iface.StartCall) iface.StartResult {
-	return pluginRun(ctx, exec.Command("claude", call.Args...), call.Grace, iface.OutputPass)
+	return pluginRun(ctx, exec.Command("claude", call.Args...), call.Grace, iface.OutputPass) // no-timeout: pluginRun stops its group by call.Grace once ctx ends; merge --release --upgrade bounds ctx at upgradeUpdateWait, and swarm.sh update's ends on TERM, HUP or INT, as bash's unbounded claude plugin update did
 }
 
 // Script runs bash -- call.Path call.Args with call.Env added, less each name that starts with
