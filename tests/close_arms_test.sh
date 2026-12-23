@@ -60,7 +60,7 @@ got="$(arm _impossible-story s1 0 "")"
 check "_impossible-story with listed 0 says gh did not list the PRs" "0|1|1" \
   "${got##*|}|$(grep -c '^swarm.sh did not list the PRs on story/s1' <<< "$(block)")|$(lines)"
 
-# _held-story: the lead's block with held_for:, and held_story's own held line.
+# _held-story: the lead's block with held_for:, and its own held line.
 for cause in paused cleared-on-error; do
   fresh
   check "_held-story ${cause} holds s1, its block naming the PR, and logs only its held line" \

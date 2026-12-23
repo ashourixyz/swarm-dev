@@ -259,7 +259,7 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		ImpossibleStory: func(slug, prs string, listed bool) error {
 			return impossibleStoryClose(c, writer, leadblock.ImpossibleInput{Slug: slug, PRs: prs, Listed: listed})
 		},
-		HeldStory: func(slug, cause, prs string) error { return closeArm(c, c.stdout, "_held-story", slug, cause, prs) },
+		HeldStory: func(slug, cause, prs string) error { return heldStoryHold(c, writer, slug, cause, prs) },
 		EscalateStory: func(slug string, attempt int, prs string) error {
 			return escalateStory(c, writer, slug, strconv.Itoa(attempt), prs)
 		},
