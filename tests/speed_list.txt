@@ -44,6 +44,7 @@ goal_entry
 grants_paths
 flow_gh_calls
 handover
+handover_brief_body
 herdr_events_idle
 hold
 hook_idle

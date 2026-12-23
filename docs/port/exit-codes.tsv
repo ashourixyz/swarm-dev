@@ -153,6 +153,9 @@ _fix-main-story	0	the red has its fix-main story, or was logged already; main-re
 _fix-main-story	1	the story could not be written, its lock could not be taken, a fix it covers could not be taken off the board, or SWARM_FIX_MAIN_LOG_SECONDS is no whole number; says why	cmd/swarm/fix_main.go:fixMainDo	none
 _fix-main-story	2	not four or five arguments after --target <t>, or a sha that is not whole; says so	cmd/swarm/fix_main.go:fixMainStory	cmd/swarm/fix_main_test.go
 _fix-main-story	143	a TERM (129 a HUP, 130 an INT) stopped its reads, as _fix-main's	cmd/swarm/refs.go:refsStopped	none
+_handover-brief	0	printed the handover brief	cmd/swarm/handover_brief.go:handoverBriefCmd	tests/restart_test.sh tests/escalate_ladder_test.sh
+_handover-brief	1	events.tsv is there and cannot be read, or git cannot read the worktree's HEAD; says so	cmd/swarm/handover_brief.go:handoverBriefCmd	cmd/swarm/handover_brief_test.go
+_handover-brief	2	not seven or eight arguments, a frame AGENT_NAME_MAX that is no whole number, a bad SWARM_UNBLOCK_WAIT, or a builder's brief _brief cannot write; says so	cmd/swarm/handover_brief.go:handoverBriefCmd	cmd/swarm/handover_brief_test.go
 _has-records	0	.swarm/state holds a tab record of the label or of its numbered overflow	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	1	it holds none	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_records_test.go
 _has-records	2	not one argument; says so	cmd/swarm/close_records.go:runHasRecords	cmd/swarm/close_entries_test.go

@@ -1,9 +1,9 @@
 # shellcheck shell=bash disable=SC2016,SC2028,SC2034 # the pipeline is written out quoted, for diff_of to run
 # record.sh — rewrites the <case>.txt and <case>.git files here from the diff pipeline in
-# bin/lib/lifecycle.sh's handover_brief, the bash diff.go ports. Run it from anywhere, with no argument:
-# `/bin/bash internal/rung/testdata/diff/record.sh`.
+# bin/lib/lifecycle.sh's handover_brief at v0.48.7 (the last tag with it), the bash diff.go ports. Run
+# it from anywhere, with no argument: `/bin/bash internal/rung/testdata/diff/record.sh`.
 #
-# It cuts the pipeline (from its `diff="$( {` line to the fence loop) out of lifecycle.sh, and runs it
+# It cuts the pipeline (from its `diff="$( {` line to the fence loop) out of that lifecycle.sh, and runs it
 # in a fresh worktree for each case, with a git on PATH that logs each call and then runs the real git.
 # Each <case>.txt is the from and tree the pipeline got, then the fence and the diff it gave. Each
 # <case>.git is one line per git call, `<exit>\t<args after -C <dir>>\t<stdout, base64>`, each with its
@@ -21,6 +21,9 @@ repo="$(cd "${here}/../../../.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 real_git="$(command -v git)"
+# The tag whose lifecycle.sh still has handover_brief's bash, and that file.
+from_tag=v0.48.7
+"${real_git}" -C "${repo}" show "${from_tag}:bin/lib/lifecycle.sh" > "${tmp}/lifecycle.sh"
 
 # The logging git: the whole output to a file, a line in GIT_LOG, then the output to the pipeline,
 # dying as git would when head has stopped reading.
@@ -41,12 +44,12 @@ chmod +x "${tmp}/bin/git"
 {
   echo 'diff_of() {'
   echo '  local wt="$1" from="$2" tree="$3" p diff fence='"'\`\`\`'"
-  awk '/^  diff="\$\( \{ / { on = 1 } on { print } on && /^  while \[\[ "\$\{diff\}" == / { exit }' "${repo}/bin/lib/lifecycle.sh"
+  awk '/^  diff="\$\( \{ / { on = 1 } on { print } on && /^  while \[\[ "\$\{diff\}" == / { exit }' "${tmp}/lifecycle.sh"
   echo '  printf "fence %s\n== diff\n%s\n" "${fence}" "${diff}"'
   echo '}'
 } > "${tmp}/diff_of.sh"
-grep -q 'fence+=' "${tmp}/diff_of.sh" || { echo "record.sh: the pipeline is not in lifecycle.sh as it was" >&2; exit 1; }
-HANDOVER_DIFF_LINES="$(sed -n 's/^HANDOVER_DIFF_LINES=//p' "${repo}/bin/lib/lifecycle.sh")"
+grep -q 'fence+=' "${tmp}/diff_of.sh" || { echo "record.sh: the pipeline is not in ${from_tag}'s lifecycle.sh as it was" >&2; exit 1; }
+HANDOVER_DIFF_LINES="$(sed -n 's/^HANDOVER_DIFF_LINES=//p' "${tmp}/lifecycle.sh")"
 # shellcheck source=/dev/null
 source "${tmp}/diff_of.sh"
 
