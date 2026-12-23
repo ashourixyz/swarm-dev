@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # close_arms_test.sh — the dispatch arms the Go close bridges for bash rules other epics own: each is one
 # call of its function, printing and exiting as it does, and none is logged: events.tsv gets only the
-# function's own lines. _impossible-story (listed 1 and 0), _held-story (paused, cleared-on-error),
-# _escalate-story (the binary's entry now, which close runs in process: an escalate build, and another role), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
+# function's own lines. _impossible-story (listed 1 and 0) and _escalate-story (an escalate build, and another role), the
+# binary's entries now, which close runs in process, _held-story (paused, cleared-on-error), _review-pass (a pass and none) and _record-incident's [slug] for a name of AGENT_NAME_MAX characters or more.
 # herdr and gh are stubs on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
