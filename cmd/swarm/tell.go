@@ -649,9 +649,10 @@ func (r tellRules) TopRung(slug string) bool {
 	return top
 }
 
+// TopRungSince is eventreads.TopRungSince under the agent name rounds' BuildStarted reads.
 func (r tellRules) TopRungSince(slug string) string {
-	out, _ := r.w.read(r.w.c, 0, "_top-rung-since", slug)
-	return out
+	c := r.w.c
+	return eventreads.TopRungSince(c.store, c.frame.eventsLog, slug, report.AgentName(slug))
 }
 
 // TopRungHold is topRungHoldRun, the hold leadblock.Hold runs in this process: held, or nothing held
