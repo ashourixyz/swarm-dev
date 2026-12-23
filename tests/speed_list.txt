@@ -44,6 +44,7 @@ goal_entry
 grants_paths
 flow_gh_calls
 handover
+handover_brief_body
 herdr_events_idle
 hold
 hook_idle
@@ -53,6 +54,7 @@ hook_stop_kept
 ladder_next_body
 ladder_reads
 lead_block_write_body
+lead_block_cleared
 lead_block_escalated
 lead_block_impossible
 lead_noagent_poll

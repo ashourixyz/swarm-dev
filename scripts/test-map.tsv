@@ -21,6 +21,11 @@
 # events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
 # The port list tests (port_sites, port_copies, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
+# handover_brief's Go (the _handover-brief entry, internal/rung's Brief and Diff, and its body fixture): step-up's
+# start_rung and restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and
+# restart_test.sh drive through swarm.sh, and nopy_test.sh runs fx_handover_brief_body with the programs the bash ran
+# stubbed. It comes before the handover row, whose cmd/swarm/handover*.go would take the entry.
+cmd/swarm/handover_brief*.go internal/rung/brief*.go internal/rung/diff*.go tests/diff_fixtures_handover_brief.sh	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # handover (internal/handover, which the binary's handover entry runs): handover_test.sh drives it through
 # swarm.sh, nopy_test.sh runs fx_handover with python3 stubbed and fx_handover_body with every program the
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
@@ -669,6 +674,11 @@ internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_t
 # nopy_test.sh runs fx_lead_block_write_body. It comes before the Go module row and the fixtures row, which would take
 # these paths, and their tests are its floor.
 internal/leadblock/** cmd/swarm/lead_block*.go tests/diff_fixtures_lead_block_write.sh	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# held_story's Go, the binary's _held-story entry, which close runs in process: close_test.sh, close_arms_test.sh,
+# escalated_block_test.sh and lead_queue_wait_test.sh hold stories for the lead through close and the entry, and
+# nopy_test.sh runs fx_held_story_body. It comes before the Go module row, which would take this path, and its
+# tests are its floor.
+cmd/swarm/held_story*.go	tests/close_test.sh tests/close_arms_test.sh tests/escalated_block_test.sh tests/lead_queue_wait_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # _escalate-story's entry (cmd/swarm/escalate_story.go), which close runs in process: close_arms_test.sh runs it
 # through swarm.sh, close_test.sh, escalated_block_test.sh and next_test.sh close escalate builds, and nopy_test.sh
 # runs fx_escalate_story_body. It comes before the Go module row, which would take it, and its tests are its floor.

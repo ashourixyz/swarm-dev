@@ -72,7 +72,7 @@ close_agent() {
 }
 
 # STEP_UP_TRIGGERS: why a build is handed up the ladder: round STEP_UP_FINDINGS of review findings, CI red
-# twice, a stalled builder, or a builder that stopped with no PR. step_trigger says each in prose.
+# twice, a stalled builder, or a builder that stopped with no PR. internal/rung's Why says each in prose.
 # STEP_UP_FINDINGS: the findings tell since a build started that steps it up (the binary's tell,
 # internal/tellrounds' Gates; the step_up_findings setting); STEP_UP_RED_HEADS: the red heads on its PR that do (ci_red_step). The
 # trigger names carry them.
@@ -91,16 +91,6 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
 STEP_UP_TRIGGERS="findings-${STEP_UP_FINDINGS} ci-red-${STEP_UP_RED_HEADS} stalled no-pr"
-step_trigger() {
-  case "$1" in
-    "findings-${STEP_UP_FINDINGS}") echo "its builder was sent review findings ${STEP_UP_FINDINGS} times" ;;
-    "ci-red-${STEP_UP_RED_HEADS}") echo "its PR's CI went red on ${STEP_UP_RED_HEADS} heads" ;;
-    stalled) echo "its builder stalled" ;;
-    no-pr) echo "its builder stopped with no PR" ;;
-  esac
-}
-# HANDOVER_DIFF_LINES: how much of the diff a handover brief pastes; the builder reads the rest itself.
-HANDOVER_DIFF_LINES=400
 
 # step_up <slug> <trigger> [findings] — hand a story's build to escalate_ladder's next model: close its builder
 # (its session archived, no attempt counted, its worktree, branch and PR kept) and start the next rung
@@ -689,146 +679,56 @@ stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
 # handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
 # trigger restart a fresh builder's on the same model (restart_fresh), and with restart-manual one's
-# whose last session dropped to manual mode: the builder's
-# brief (story_brief), then why the build was handed on (for restart-manual, a note naming the open PR
-# or none and the branch head), the PR body's Models: line, for a story
-# stacked on parents with open PRs the story command's Merge after note, the story as the board holds it
-# (the last builder may have deleted it from the worktree already), the diff from handover_from
-# (committed, uncommitted and untracked; its first HANDOVER_DIFF_LINES lines, in a fence longer than
-# any run of backticks in it), the review agent's review file when it is of this HEAD (a pass or a
-# stop: its findings to fix go to the builder by tell, in a .round.md file), [findings], the file of
-# the tell the step-up took the place of, and the story PR's failing checks.
-handover_brief() {
-  local wt models from parents open="" merged="" p prs="" stack="" tree="" out rc diff fence='```' pr checks head findings="${PROJECT_DIR}/.swarm/reviews/$1.md" reviewed found why note=""
-  wt="$(worktree_for "$2" "$1")"
-  parents="$(stacked_parents "$1")"
-  for p in ${parents//,/ }; do
-    if pr="$(open_pr "$2" "${p}")"; then prs+="${prs:+ }${pr}"; open+="${open:+ }${p}"
-    elif merged_pr "$2" "${p}"; then merged+="${merged:+ }${p}"; fi
-  done
-  from="$(handover_from "${wt}" "$2" "$3" "${open}")" || from="origin/$3"
-  if [[ -n "${prs}" ]]; then
-    stack=$'\n\n'"This story is stacked on ${open}: open your PR against \`$3\` all the same, with \`Merge after ${prs}\` in its body. The diff below starts at their branches, so their commits are not in it."
-  elif [[ -n "${merged}" ]]; then
-    # A parent's PR merged, squashed most often, so its commits are on the base under other ids: the
-    # diff is of origin/<base> to this branch as if the base were merged in (merge-tree's tree), then
-    # what is not committed. A merge that conflicts (merge-tree exits 1, its tree full of markers)
-    # keeps the merge-base diff, and says so.
-    out="$(git -C "${wt}" merge-tree --write-tree "origin/$3" HEAD 2>/dev/null)" && rc=0 || rc=$?
-    if [[ ${rc} -eq 0 && "${out%%$'\n'*}" =~ ^[0-9a-f]{40,64}$ ]]; then
-      tree="${out%%$'\n'*}"; from="origin/$3"
-      stack=$'\n\n'"This story was stacked on ${merged}, whose PRs have merged: merge \`origin/$3\` into your branch before you push, so its PR shows only this story's work. The diff below is against \`origin/$3\` as if you had."
-    else
-      stack=$'\n\n'"This story was stacked on ${merged}, whose PRs have merged, and merging \`origin/$3\` into your branch conflicts: merge it in and resolve that before you push. The diff below is from the merge-base with \`origin/$3\`, so it holds their commits too."
-    fi
-  fi
-  # Every model agents.tsv has building this story, in order, then this one.
-  models="$({ awk -F'\t' -v n="$(agent_name "$1")" '$3 == n { print $5 }' "${AGENTS_LOG}" 2>/dev/null; echo "$6"; } | awk '!seen[$0]++' | paste -sd, - | sed 's/,/, /g')"
-  # head stops reading at the cap, so git stops too: a writer it cut off dies of SIGPIPE (128 + 13),
-  # which ends the untracked loop; git diff --no-index exits 1 for every file that differs. With
-  # pipefail that SIGPIPE fails the pipeline, so || true. git's warnings stay out of the diff.
-  diff="$( { if [[ -n "${tree}" ]]; then git -C "${wt}" diff "${from}" "${tree}"; git -C "${wt}" diff HEAD; else git -C "${wt}" diff "${from}"; fi
-             git -C "${wt}" ls-files -z --others --exclude-standard | while IFS= read -r -d '' p; do
-               git -C "${wt}" diff --no-index -- /dev/null "${p}" || (( $? < 128 )) || break
-             done
-           } 2>/dev/null | head -n "${HANDOVER_DIFF_LINES}" || true)"
-  while [[ "${diff}" == *"${fence}"* ]]; do fence+='`'; done   # loose-match: ok any run of backticks in the diff
-  head="$(git -C "${wt}" rev-parse HEAD)"
-  reviewed="$(sed -n 's/^head: *//p' "${findings}" 2>/dev/null | head -n 1 || true)"   # no findings file: none
-  if [[ ! -f "${findings}" ]]; then found="No review findings on file."
-  elif [[ "${reviewed}" == "${head}" ]]; then found="$(cat "${findings}")"
-  else found="The last review (${findings}) was of ${reviewed:-an unnamed head}, not this branch's HEAD ${head}, so its findings are not pasted here: they may be fixed already. Read it, and check each one before you act on it."; fi
-  pr="${STEP_PR}"   # step_up_story's list: gh read it, so empty is no open PR
-  if [[ -z "${pr}" ]]; then
-    checks="No open PR on story/$1."
-  else
-    # gh pr checks exits 1 when a check failed and 8 while one is pending, printing them all the same;
-    # with no failing line printed, its exit and error tell none failing, no checks and a gh error apart.
-    out="$(gh pr checks "${pr}" --json name,bucket,link --jq '.[] | select(.bucket == "fail") | "- \(.name): \(.link)"' </dev/null 2>&1)" && rc=0 || rc=$?
-    checks="$(grep '^- ' <<< "${out}" || true)"
-    if [[ -z "${checks}" ]]; then
-      case "${rc}:${out}" in
-        0:*|8:*) checks="None failing on ${pr}." ;;
-        *"no checks reported"*) checks="No checks reported on ${pr}." ;;
-        *) checks="gh could not list ${pr}'s checks: run \`gh pr checks ${pr}\`." ;;
-      esac
-    fi
-  fi
-  case "$4" in
-    restart) why="started again on $6 by swarm.sh restart because its pane was gone and it left no session to resume" ;;
-    restart-manual)
-      why="started again on $6 by swarm.sh restart in a fresh session, out of manual mode"
-      note=$'\n\n'"### Why a fresh session"$'\n\n'"That builder's Claude session dropped from auto mode to manual mode, where each command with a pipe, a subshell or a \`cd\` stops on a permission prompt. A resumed session comes back in manual mode, so swarm.sh restart started this new one, which has none of that session's context but this brief. $(if [[ -n "${pr}" ]]; then echo "Its PR is ${pr}: carry on with it, and open no second one."; else echo "No PR is open on story/$1 yet."; fi) The branch story/$1 is at ${head}." ;;
-    *) why="stepped up to you on $6 because $(step_trigger "$4")" ;;
-  esac
-  story_brief "$1" "$2" "$3"
-  cat <<EOF
-
-## Handover
-
-You take this story over from a builder on $5, ${why}.
-This worktree and its branch story/$1 are as that builder left them: carry on from them, and never
-start again from origin/$3. The PR body lists every model that worked on this story on one line, the
-models line: \`Models: ${models}\`. If a PR is open, edit its body to add it (\`gh pr edit --body-file\`).${stack}${note}
-
-### The story, as the board holds it
-
-$(story_text "$1")
-
-### The diff since ${from}, committed or not, untracked files too (its first ${HANDOVER_DIFF_LINES} lines; \`git diff ${from}\` has the tracked files' all)
-
-${fence}diff
-${diff:-(no change yet)}
-${fence}
-
-### Open findings
-
-${found}
-$(if [[ -n "${7:-}" ]]; then printf '\nThese findings were being sent to the last builder when it was stepped up:\n\n'; cat "$7"; fi)
-
-### Failing checks
-
-${checks}
-EOF
-}
-
-# merged_pr <repo-dir> <slug> — true when a PR on story/<slug> in the repo's origin has merged.
-merged_pr() {
-  local url
-  url="$(git -C "$1" remote get-url origin 2>/dev/null)" || return 1
-  [[ "$(gh pr list -R "${url}" --head "story/$2" --state merged --json number --jq length </dev/null 2>/dev/null)" =~ ^[1-9] ]]
-}
-
-# handover_from <wt> <src> <base> <parents> — where a handover diff starts: the merge-base of HEAD
-# and origin/<base>, or for a story stacked on <parents> (those with open PRs; fetched first) of HEAD
-# and their branches, so neither the base's newer commits nor the parents' are in it.
-# ponytail: with several parents git picks one merge-base, so the others' commits show; diff against
-# a merge of their branches if that matters.
-handover_from() {
-  local refs="" p
-  for p in $4; do
-    git -C "$2" fetch -q origin "+refs/heads/story/${p}:refs/remotes/origin/story/${p}" 2>/dev/null || true
-    if git -C "$1" rev-parse -q --verify "origin/story/${p}" >/dev/null; then refs+=" origin/story/${p}"; fi
-  done
-  # shellcheck disable=SC2086 # one ref per word
-  git -C "$1" merge-base HEAD ${refs:-"origin/$3"}
-}
+# whose last session dropped to manual mode: the binary's _handover-brief (cmd/swarm/handover_brief.go,
+# internal/rung's Brief), which reads STEP_PR as the story's open PR.
+handover_brief() { binary_run _handover-brief "$1" "$2" "$3" "$4" "$5" "$6" "${STEP_PR}" "${7:-}"; }
 
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
 
-# held_story <slug> <cause> <prs> — after `close <slug> paused` or `close <slug> cleared-on-error`
-# ends a build, the story is held for the lead: a lead_block with no **You:** step and held_for: <cause>, so
-# no conductor or /swarm-dev:swarm run builds it again, logged as held. attempts: stays as it was. Lifting the hold with reset
-# is not the story's one reset (main logs it as reset:held, which reset_at does not read).
-held_story() {
-  local why="it paused on its goal"
-  [[ "$2" != cleared-on-error ]] || why="its goal was cleared on an error"
-  lead_block "$1" "**Held ($2).** The builder stopped because ${why}, and this build was not counted as an attempt. No agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'"- Lift the hold: run \`swarm.sh reset $1 <reason>\`, which puts its kind back and leaves \`attempts:\` as it is, so it is built again. Lifting a hold is not the story's one reset, and a later pause or error holds it again."$'\n'"- Or drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR." "$3" >/dev/null
-  set_fm "${BOARD}/stories/$1.md" held_for "$2"
-  record_event held "$1" "ok ($2)"
-  echo "held: $1 is kind: lead now (${2}), for the lead to lift the hold with reset, or drop"
+# top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
+# _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
+# rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
+# step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
+# whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
+# (step_up_story: ready, an agent's kind, no held_by:, a worktree, no PR merged or set to auto-merge, gh
+# able to list them). The caller runs it with set +e and outside any condition, so the set -e in its
+# subshell holds (bash ignores set -e under ! or ||). 0 when held; non-zero when nothing was held (said on
+# stderr), and the findings go as usual. A failure after lead_block ran dies: the story is the lead's
+# already, so its findings are never sent.
+top_rung_hold() {
+  local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1" rc
+  step_lock "${lock}" || die "tell: $1 was not told: a step-up, restart or hold of it is running; wait on it, then tell it"
+  if [[ -n "$(get_fm "${BOARD}/stories/$1.md" escalated_from)" ]]; then
+    rm -rf "${lock}"; die "tell: $1 was not told: it is held for the lead already (escalated_from:); the lead decides it"
+  fi
+  (set -e; step_up_story "$1"; top_rung_story "$1" "$2" "$3")
+  rc=$?
+  rm -rf "${lock}"
+  [[ ${rc} != 0 ]] || return 0
+  [[ ! -e "$(escalated_file "$1")" && -z "$(get_fm "${BOARD}/stories/$1.md" escalated_from)" ]] \
+    || die "tell: $1 was not told: its top-rung hold failed partway (see above), after its lead block was written, so it is kind: lead without all of its hold (held_for: top-rung, a held line); list it for the lead"
+  echo "swarm: tell: $1 was not held for the lead (see above), so its findings go as usual" >&2
+  return "${rc}"
+}
+
+# top_rung_story <slug> <findings> <round> — after step_up_story (STEP_PRS, STEP_PR, STEP_SRC), hold the
+# story for the lead as internal/leadblock's Held does (held_for: top-rung, logged held; reset lifts it,
+# leaves attempts: as it is, and is not the story's one reset), with <findings> in its block and kept in
+# .swarm/briefs/<slug>.held-findings.md (unless they are that file), which reset leaves, for the lead to
+# send after it. The builder, its worktree and PR are kept, so the block says to close them before a drop.
+# The review ends there: it writes review-finished <slug> ok with verdict=held and round=, review_round's,
+# the round whose findings were held.
+top_rung_story() {
+  local kept="${PROJECT_DIR}/.swarm/briefs/$1.held-findings.md" wt m
+  m="$(builder_model "$1")"; wt="$(worktree_for "${STEP_SRC}" "$1")"
+  [[ "$2" -ef "${kept}" ]] || { mkdir -p "${kept%/*}" && cp "$2" "${kept}"; } \
+    || die "$1: could not keep its findings in ${kept}, so the story is left as it was"
+  lead_block "$1" "**Held (top-rung).** Its builder on ${m}, on or above the ladder's top rung, drew review findings round $3 there, so they were not sent and no step-up is left. The builder and its PR are kept, and no attempt was counted. No agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'"- Narrow the scope to something that fails closed, split the story, or accept the PR with the findings filed as follow-up stories. Then lift the hold: run \`swarm.sh reset $1 <reason>\`, which puts its kind back and leaves \`attempts:\` as it is (lifting a hold is not the story's one reset), and send the kept builder the findings it still needs: \`swarm.sh tell $1 findings ${kept}\` (reset leaves that file)."$'\n'"- Or drop it. A drop leaves what this hold kept, so close that first: the builder with \`swarm.sh close $1\` (a held story counts nothing; with goal on, give a cause such as \`stalled\`), ${STEP_PR:+its open PR with \`gh pr close ${STEP_PR} --delete-branch\`, }and its worktree and branch with \`git -C ${STEP_SRC} worktree remove ${wt} && git -C ${STEP_SRC} branch -D story/$1\`. Then run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."$'\n\n'"The findings that were not sent (kept in ${kept}):"$'\n\n'"$(cat "$2")" "${STEP_PRS}" >/dev/null
+  set_fm "${BOARD}/stories/$1.md" held_for top-rung
+  record_event held "$1" "ok (top-rung: findings round $3 on ${m})"
+  record_event review-finished "$1" ok "round=$(review_round "$1")" verdict=held
 }
 
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
