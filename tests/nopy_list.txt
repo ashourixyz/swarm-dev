@@ -74,6 +74,7 @@ agent_where_body python3
 where_body python3 awk sed perl
 swarms_body python3 awk sed perl
 restart_took_body python3
+restart_session_body python3 awk sed perl curl
 where python3
 flow_tell_refusals_body python3
 outcomes_join_body python3
@@ -105,6 +106,7 @@ hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
+step_up_story_body python3 awk sed perl curl head dirname basename
 status_body python3 awk sed perl
 pr_lines_body python3 awk sed perl curl
 pr_words_body python3 awk sed perl

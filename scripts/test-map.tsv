@@ -168,6 +168,9 @@ internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
 # and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# codex-review's rules in Go (internal/codexreview): nothing runs them yet, so the Go row's tests are its
+# floor, and go test covers the package. It comes before the Go module row, which would take it.
+internal/codexreview/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # reconcile's pull of the main checkout (internal/boardpull, with its key rules, and the _pull-board-repo entry over it):
 # reconcile_pull_test.sh, pull_bounds_test.sh, incidents_test.sh and epic_reconcile_test.sh drive it through swarm.sh reconcile, reconcile_arms_test.sh
 # runs the entry, and nopy_test.sh runs fx_pull_board_body. The Go row's tests are its floor, since a path takes this row and not that one.
@@ -206,6 +209,11 @@ cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh te
 # close's failed_build and impossible_refused in Go (internal/closebuild): the tests that run swarm.sh close on a
 # builder, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incidents_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step-up's story check in Go (internal/stepup's Story, the _step-up-story entry): the tests that step a build up,
+# resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for its body fixture, and the Go
+# row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
+# It comes before the Go module row, which would take it.
+internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # close's session copy in Go (internal/sessionarchive's Archive), which the _archive entry runs too: the tests that
 # close an agent with a session or run _archive, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/sessionarchive/**	tests/close_test.sh tests/conductor_close_test.sh tests/lib_path_test.sh tests/cost_test.sh tests/outcomes_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -889,6 +897,10 @@ cmd/swarm/goal_preflight*.go tests/diff_fixtures_goal_preflight.sh	tests/epic_go
 # nopy_test.sh runs fx_restart_took_body with python3 stubbed. The Go row's tests are its floor, since a
 # path takes this row and not that one.
 internal/sessions/restart*.go cmd/swarm/restart_took*.go	tests/restart_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# restart's and tell's _restart-session entry and internal/restart's Session, which it and tell's Go read in
+# process: tell_arms_test.sh runs the entry, restart_test.sh drives swarm.sh restart through it, and nopy_test.sh
+# runs fx_restart_session_body with python3, awk, sed, perl and curl stubbed.
+internal/restart/session*.go cmd/swarm/restart_session*.go tests/diff_fixtures_restart_session.sh	tests/tell_arms_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # dataset's writer and its _dataset entry: dataset_test.sh drives swarm.sh dataset through it, and
 # nopy_test.sh runs fx_dataset_body with python3 stubbed. The Go row's tests are its floor, since a path
 # takes this row and not that one.
@@ -1101,6 +1113,10 @@ internal/panes/write*.go internal/panes/testdata/write.json internal/iface/tabs.
 # the tests that read an incident's or a pane-closed line's fields, run _archive, or reach next's and the lead's
 # record reads, and the Go row's tests as its floor.
 cmd/swarm/close_records*.go	tests/close_test.sh tests/incidents_test.sh tests/agent_state_test.sh tests/lib_path_test.sh tests/cost_test.sh tests/next_test.sh tests/plan_lines_test.sh tests/lead_reads_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The failed step-up's note to its conductor (cmd/swarm/step_up_note.go's newStepUpNote): its own Go test, over a
+# herdr stub and a stub swarm.sh; escalate_ladder_test.sh drives the note once the step-up entries pass it in.
+# The Go row's tests are its floor.
+cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.

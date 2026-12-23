@@ -1,0 +1,17 @@
+status 1
+== stdout
+== stderr
+swarm: origin's default branch: unreachable
+== die
+step-up: s1's sonnet builder is closed, but origin's default branch could not be read (see above); once it can, run swarm.sh step-up --resume s1
+== events
+step-up:failed	s1	ok (default branch unread)
+== calls
+== agents.tsv
+2026-12-20	code-sonnet	s1	claude	sonnet	high	sess-1
+2026-12-21	conductor	conduct-e1	claude	opus	high	sess-0
+== briefs
+== s1.step-up
+rounds sonnet opus code
+pid 4242
+closed

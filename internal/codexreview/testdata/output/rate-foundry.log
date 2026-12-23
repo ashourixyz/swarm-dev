@@ -1,0 +1,3 @@
+codex
+Reviewing the diff against main.
+ERROR: rate limit exceeded: Your requests to gpt-5 for gpt-5 in eastus2 have exceeded token rate limit.

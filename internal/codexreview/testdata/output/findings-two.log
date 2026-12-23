@@ -1,0 +1,7 @@
+codex
+Full review comments:
+
+- [P1] Limit reads the whole log — internal/codexreview/output.go:40
+  The tail is 5 lines.
+- [P1] Asked is not cut — internal/codexreview/output.go:60
+  - [P3] Name the constant — internal/codexreview/output.go:12

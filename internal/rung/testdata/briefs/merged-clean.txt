@@ -1,0 +1,60 @@
+BRIEF s1 /tmp/hb/src main
+
+## Handover
+
+You take this story over from a builder on sonnet, stepped up to you on opus because its builder stalled.
+This worktree and its branch story/s1 are as that builder left them: carry on from them, and never
+start again from origin/main. The PR body lists every model that worked on this story on one line, the
+models line: `Models: sonnet, opus`. If a PR is open, edit its body to add it (`gh pr edit --body-file`).
+
+This story was stacked on pa, whose PRs have merged: merge `origin/main` into your branch before you push, so its PR shows only this story's work. The diff below is against `origin/main` as if you had.
+
+### The story, as the board holds it
+
+---
+status: ready
+---
+
+# s1
+
+**Done when:**
+- it holds
+
+### The diff since origin/main, committed or not, untracked files too (its first 400 lines; `git diff origin/main` has the tracked files' all)
+
+```diff
+diff --git a/a.txt b/a.txt
+index 4cb29ea..ddc897f 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1,3 +1,3 @@
+ one
+-two
++TWO
+ three
+diff --git a/a.txt b/a.txt
+index ddc897f..6addb9b 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1,3 +1,4 @@
+ one
+ TWO
+ three
++four
+diff --git a/new.txt b/new.txt
+new file mode 100644
+index 0000000..3e75765
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++new
+```
+
+### Open findings
+
+No review findings on file.
+
+
+### Failing checks
+
+None failing on https://github.com/o/r/pull/7.

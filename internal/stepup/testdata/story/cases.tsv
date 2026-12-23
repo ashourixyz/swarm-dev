@@ -1,0 +1,30 @@
+# case	slug	hold	origin	wt	gh_exit	gh_out	story
+bad-slug	Bad_Slug	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+no-file	su-none	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	-
+status-done	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: done\n---\n
+no-status	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\n---\n
+kind-lead	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: lead\nstatus: ready\n---\n
+kind-typo	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: Code\nstatus: ready\n---\n
+kind-empty	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nstatus: ready\n---\n
+kind-docs	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: docs\nstatus: ready\n---\n
+held-by	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\nheld_by: su-p\n---\n
+held-by-body	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\nheld_by: su-p\n
+lead-hold	su-a	lead:waiting on the user	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+holds-unread	su-a	fail	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+bad-repo	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\nrepo: other\n---\n
+no-worktree	su-a	none	ok	0	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+no-origin	su-a	none	fail	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+gh-fail	su-a	none	ok	1	1	-	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+gh-bad-json	su-a	none	ok	1	0	[{"state":	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+gh-not-list	su-a	none	ok	1	0	{"state":"OPEN"}	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+gh-no-state	su-a	none	ok	1	0	[{"url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+gh-open-no-url	su-a	none	ok	1	0	[{"state":"OPEN"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+open	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+open-newline	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"}]\n	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+none	su-a	none	ok	1	0	[]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+closed	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"CLOSED","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+closed-then-open	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"CLOSED","url":"https://github.com/o/r/pull/1"},{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/2"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+merged	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"MERGED","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+auto-merge	su-a	none	ok	1	0	[{"autoMergeRequest":{"mergeMethod":"SQUASH"},"state":"OPEN","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+auto-closed	su-a	none	ok	1	0	[{"autoMergeRequest":{"mergeMethod":"SQUASH"},"state":"CLOSED","url":"https://github.com/o/r/pull/1"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n
+open-then-bad	su-a	none	ok	1	0	[{"autoMergeRequest":null,"state":"OPEN","url":"https://github.com/o/r/pull/1"},{"url":"x"}]	---\nkind: code\nstatus: ready\n---\n\n# A story\n

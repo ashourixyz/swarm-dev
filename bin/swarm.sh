@@ -673,7 +673,6 @@ dispatch() {
     _top-rung-hold) set +e; top_rung_hold "${1:?slug}" "${2:?findings}" "${3:?round}"; exit $? ;;
     _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
     _record-incident) record_incident "${1:?name}" "${2:?outcome}" "${3:-}" ;;
-    _restart-session) restart_session "${1:?session}" || exit $? ;;
     _api-stopped) api_stopped "${1:?name}" "${2:?pane}" || exit $? ;;
     # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;

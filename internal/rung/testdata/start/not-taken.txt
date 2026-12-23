@@ -1,0 +1,28 @@
+status 1
+== stdout
+start_agent e1 s1 ROOT/repo-wt/s1 code ROOT/p/.swarm/briefs/s1.md s1 FOO_TOKEN opus
+== stderr
+start: opening s1
+swarm: start failed: herdr refused
+rung_late s1 opus [start: opening s1
+swarm: start failed: herdr refused]
+step-up: s1's opus builder is closed
+== die
+step-up: s1's sonnet builder is closed, but the opus builder did not start (see above); its worktree, branch and brief are kept: once that is fixed, run swarm.sh step-up --resume s1
+== events
+step-up:failed	s1	ok (start failed)
+== calls
+shut_agent s1
+lock ROOT/p/.swarm/agents.tsv.lock
+unlock ROOT/p/.swarm/agents.tsv.lock
+== agents.tsv
+2026-12-20	code-sonnet	s1	claude	sonnet	high	sess-1
+2026-12-21	conductor	conduct-e1	claude	opus	high	sess-0
+2026-12-22	conductor	conduct-e2	claude	opus	high	sess-3
+== briefs
+== s1.md
+brief s1 ROOT/repo main rounds sonnet opus 
+== s1.step-up
+rounds sonnet opus code
+pid 4242
+closed

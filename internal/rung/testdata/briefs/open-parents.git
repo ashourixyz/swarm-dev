@@ -1,0 +1,7 @@
+0	-C /tmp/hb/src remote get-url origin	L3RtcC9oYi9vcmlnaW4uZ2l0Cg==
+0	-C /tmp/hb/src fetch -q origin +refs/heads/story/pa:refs/remotes/origin/story/pa	-
+0	-C /tmp/hb/src-wt/s1 rev-parse -q --verify origin/story/pa	OTgzOGZmNzdiOWEyZGY3MTQwOWVkYjUyNjZiMjBiNzIwZGZjODFmMwo=
+0	-C /tmp/hb/src fetch -q origin +refs/heads/story/pb:refs/remotes/origin/story/pb	-
+0	-C /tmp/hb/src-wt/s1 rev-parse -q --verify origin/story/pb	MTI5NzgwM2IxMmJmNjY0ZjFmYTg4OGI3M2Y2YzZjNzA2ZmY5MTcwZgo=
+0	-C /tmp/hb/src-wt/s1 merge-base HEAD origin/story/pa origin/story/pb	OTgzOGZmNzdiOWEyZGY3MTQwOWVkYjUyNjZiMjBiNzIwZGZjODFmMwo=
+0	-C /tmp/hb/src-wt/s1 rev-parse HEAD	ODYzNjg2OGU4NzdiZmEzMDA1NDM4NGMzZTFhMDY3ODY4MDJiN2U3OAo=

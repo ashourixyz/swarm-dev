@@ -42,11 +42,26 @@ lacks() { if grep -qF -- "$1" <<< "$2"; then echo "no, it has $1"; else echo yes
 # prompt replies with no status (sent), and agent get reads the agent idle with no completion_seq: a
 # prompt never taken up; with ${ROOT}/getnone too, agent get gives nothing, so whether it was taken up
 # is unknown. While ${ROOT}/vanish exists, agent list empties the agents after each read: the agent is
-# gone by the next call.
+# gone by the next call. While ${ROOT}/replies exists, each agent prompt takes its first line off it,
+# prints that line on stderr (an empty one prints nothing: a reply that cannot be read) and fails; with
+# ${ROOT}/wakeup too, agent get reads the agent working once those lines are spent. While ${ROOT}/startsay
+# exists, agent start lists the agent and writes its line in proj's agents.tsv once (as if it started and
+# swarm.sh recorded it), then fails, printing that file on stderr. While ${ROOT}/race
+# names agents.tsv, a tab close takes that log's lock as another conductor's start does (hold_log).
 printf '#!/bin/sh\nH="%s"\n' "${ROOT}" | tee "${STUB_BIN}/gh" > "${STUB_BIN}/herdr"
 cat >> "${STUB_BIN}/herdr" <<'EOF'
 echo "$*" >> "$H/herdr.log"
 next() { n=$(($(cat "$H/n" 2>/dev/null || echo 10) + 1)); echo "$n" > "$H/n"; }
+# hold_log: take the lock of the log $H/race names (its folder, and a holder file naming a live pid), then,
+# 2 s on, write to $H/raced whether the log is still as it was when the lock was taken (held) or was
+# replaced meanwhile, record that conductor's line in it, and let the lock go.
+hold_log() {
+  log="$(cat "$H/race")"; rm "$H/race"; cp "$log" "$H/race.before"
+  sh -c 'sleep 2; if cmp -s "$1" "$2/race.before"; then echo held; else echo replaced; fi > "$2/raced.tmp"
+    printf "2026-10-01\tcode\tother-epic\tclaude\topus\thigh\tsess-other\n" >> "$1"
+    rm -f "$1.lock/holder"; rmdir "$1.lock"; mv "$2/raced.tmp" "$2/raced"' _ "$log" "$H" </dev/null >/dev/null 2>&1 &
+  mkdir "$log.lock" && echo "$! $(date -u +%Y-%m-%dT%H:%M:%SZ) other-conductor" > "$log.lock/holder"
+}
 case "$1 $2" in
   "--version ") echo "herdr 0.9.5" ;;   # start_agent's require_herdr_version
   "tab create")   [ ! -e "$H/tabfail" ] || { echo '{"error":{"code":"tab_failed"}}' >&2; exit 1; }
@@ -55,17 +70,29 @@ case "$1 $2" in
   "pane run"|"pane wait-output") [ -n "$3" ] || exit 1 ;;   # herdr fails with no pane
   "tab list")     echo '{"result":{"tabs":[{"tab_id":"w:t1","label":"s1"},{"tab_id":"w:t2","label":"d1"},{"tab_id":"w:t3","label":"c1"},{"tab_id":"w:t4","label":"m1"},{"tab_id":"w:t5","label":"m2"},{"tab_id":"w:t6","label":"k1"},{"tab_id":"w:t7","label":"k2"},{"tab_id":"w:t8","label":"k3"},{"tab_id":"w:t9","label":"w1"},{"tab_id":"w:t10","label":"f1"},{"tab_id":"w:t11","label":"f2"},{"tab_id":"w:t12","label":"f3"},{"tab_id":"w:t13","label":"f4"},{"tab_id":"w:t14","label":"f5"},{"tab_id":"w:t15","label":"f6"},{"tab_id":"w:t16","label":"f7"},{"tab_id":"w:t17","label":"f8"},{"tab_id":"w:t18","label":"f9"},{"tab_id":"w:t19","label":"f10"},{"tab_id":"w:t20","label":"f11"},{"tab_id":"w:t21","label":"f12"},{"tab_id":"w:t22","label":"f13"},{"tab_id":"w:t23","label":"f14"}]}}' ;;
   "tab close")    [ ! -e "$H/closefail" ] || exit 1
-                  cp "$H/keep" "$H/agents" 2>/dev/null || : > "$H/agents"; [ ! -e "$H/late" ] || echo LATE-WORK > "$(cat "$H/late")/late.txt" ;;
+                  cp "$H/keep" "$H/agents" 2>/dev/null || : > "$H/agents"; [ ! -e "$H/late" ] || echo LATE-WORK > "$(cat "$H/late")/late.txt"
+                  [ ! -e "$H/race" ] || hold_log ;;
   "pane close")   [ ! -e "$H/closefail" ] || exit 1
                   [ ! -e "$H/late" ] || echo LATE-WORK > "$(cat "$H/late")/late.txt" ;;
   "agent start")  [ ! -e "$H/startfail" ] || { echo '{"error":{"code":"start_failed"}}' >&2; exit 1; }
+                  if [ -e "$H/startsay" ]; then
+                    [ -e "$H/startsaid" ] || { echo "$3 $(echo "$*" | sed 's/.*--pane \([^ ]*\).*/\1/')" >> "$H/agents"; touch "$H/startsaid"
+                      printf '2026-10-02\tcode\t%s\tclaude\topus\thigh\tsess-said\n' "$3" >> "$H/proj/.swarm/agents.tsv"; }
+                    cat "$H/startsay" >&2; exit 1
+                  fi
                   [ -e "$H/startghost" ] || echo "$3 $(echo "$*" | sed 's/.*--pane \([^ ]*\).*/\1/')" >> "$H/agents" ;;
   "agent rename") awk -v p="$3" -v n="$4" '$2 == p { $1 = n } { print }' "$H/agents" > "$H/agents.tmp" && mv "$H/agents.tmp" "$H/agents" ;;
-  "agent prompt") [ ! -e "$H/promptfail" ] || exit 1
+  "agent prompt") if [ -e "$H/replies" ]; then
+                    r="$(head -1 "$H/replies")"; tail -n +2 "$H/replies" > "$H/replies.tmp"
+                    if [ -s "$H/replies.tmp" ]; then mv "$H/replies.tmp" "$H/replies"; else rm -f "$H/replies" "$H/replies.tmp"; fi
+                    [ -z "$r" ] || echo "$r" >&2; exit 1
+                  fi
+                  [ ! -e "$H/promptfail" ] || exit 1
                   [ ! -e "$H/promptsent" ] || { echo '{"result":{}}'; exit 0; }   # sent, with no status
                   echo '{"result":{"agent":{"agent_status":"working"}}}' ;;
   "agent get")    awk -v p="$3" '$2 == p { f = 1 } END { exit !f }' "$H/agents" || exit 1
-                  [ -e "$H/getnone" ] || echo '{"result":{"agent":{"agent_status":"idle"}}}' ;;
+                  if [ -e "$H/wakeup" ] && [ ! -e "$H/replies" ]; then echo '{"result":{"agent":{"agent_status":"working"}}}'
+                  elif [ ! -e "$H/getnone" ]; then echo '{"result":{"agent":{"agent_status":"idle"}}}'; fi ;;
   "agent list")   awk 'BEGIN { printf "{\"result\":{\"agents\":[" }
                     { printf "%s{\"name\":\"%s\",\"agent_status\":\"idle\",\"pane_id\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2 }
                     END { print "]}}" }' "$H/agents"
@@ -87,21 +114,7 @@ case "$1 $2 $*" in
   "pr checks "*) echo "- test: https://ci/run/9"; exit 1 ;;
 esac
 EOF
-# awk: the real one. While ${ROOT}/race names agents.tsv, once start_rung's drop of an unstarted
-# rung has read it, another conductor's start records a line there: at once when the log's
-# lock is free (the drop would then replace the file without it), else once the lock is let go.
-printf '#!/bin/sh\nH="%s"\nA="%s"\n' "${ROOT}" "$(command -v awk)" > "${STUB_BIN}/awk"
-cat >> "${STUB_BIN}/awk" <<'EOF'
-"$A" "$@" || exit $?
-case "$*" in *"NR <= n"*) [ -e "$H/race" ] || exit 0 ;; *) exit 0 ;; esac
-log="$(cat "$H/race")"; rm "$H/race"
-add() { printf '2026-10-01\tcode\tother-epic\tclaude\topus\thigh\tsess-other\n' >> "$log"; rmdir "$log.lock"; touch "$H/raced"; }
-if mkdir "$log.lock" 2>/dev/null; then add; exit 0; fi
-( i=0; until mkdir "$log.lock" 2>/dev/null; do i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.1; done; add ) </dev/null >/dev/null 2>&1 &
-EOF
-# mktemp: the real one, except that a bare mktemp (start_rung's) fails while ${ROOT}/mktempfail exists.
-printf '#!/bin/sh\n[ $# -gt 0 ] || [ ! -e "%s/mktempfail" ] || exit 1\nexec %s "$@"\n' "${ROOT}" "$(command -v mktemp)" > "${STUB_BIN}/mktemp"
-chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh" "${STUB_BIN}/awk" "${STUB_BIN}/mktemp"
+chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh"
 
 # A project whose board is in its repo, with story s1 stacked on p1 (whose PR is open) and started
 # on sonnet: its worktree holds a commit (with a Markdown file holding a ``` fence), an untracked
@@ -214,16 +227,18 @@ check "a resume refused by another step-up's lock leaves the marker's pid and lo
   "${rc}|$(has "another step-up of s1 is running" "${out}")|$(sed -n 's/^pid //p' "${P}/.swarm/briefs/s1.step-up")|$(failed_lines s1)"
 rm -rf "${P}/.swarm/locks/step-up-s1"
 # The marker goes as the lock is taken: a resume that ran between the existence check and the lock
-# started the rung and freed the lock. step_lock's mkdir of the lock dir is the one step between the
-# two, so a stub mkdir on PATH removes the marker there and then runs the real one; the marker is put
-# back after, for the resumes below.
+# started the rung and freed the lock. Here a step-up that is gone left the lock, and its pid file is a
+# FIFO: the resume's take, reading the pid to see whether its holder runs, waits there until a writer
+# opens it, and that writer removes the marker before it gives the gone pid. So the marker goes while
+# the lock is being taken, and the lock is broken and taken. The marker is put back after, for the
+# resumes below.
 cp "${P}/.swarm/briefs/s1.step-up" "${ROOT}/marker.bak"; nf="$(failed_lines s1)"; st="$(starts)"
-# shellcheck disable=SC2016 # the stub's own "$@", expanded when it runs
-printf '#!/bin/sh\nfor a in "$@"; do [ "$a" != "%s" ] || rm -f "%s"; done\nexec /bin/mkdir "$@"\n' \
-  "${P}/.swarm/locks/step-up-s1" "${P}/.swarm/briefs/s1.step-up" > "${STUB_BIN}/mkdir"; chmod +x "${STUB_BIN}/mkdir"
+sh -c 'exit 0' & gone=$!; wait "${gone}"
+mkdir -p "${P}/.swarm/locks/step-up-s1"; mkfifo "${P}/.swarm/locks/step-up-s1/pid"
+{ rm -f "${P}/.swarm/briefs/s1.step-up"; echo "${gone}"; } > "${P}/.swarm/locks/step-up-s1/pid" & writer=$!
 out="$(run step-up --resume s1)" && rc=0 || rc=$?
-rm -f "${STUB_BIN}/mkdir"
-check "a resume whose marker is gone once it holds the lock starts nothing, writes no marker, frees the lock and logs no step-up:failed line" "1|yes|${st}|none|gone|${nf}" \
+kill "${writer}" 2>/dev/null || true; wait "${writer}" 2>/dev/null || true
+check "a resume whose marker goes while it takes the lock starts nothing, writes no marker, frees the lock and logs no step-up:failed line" "1|yes|${st}|none|gone|${nf}" \
   "${rc}|$(has "nothing was started" "${out}")|$(starts)|$([[ -e "${P}/.swarm/briefs/s1.step-up" ]] && echo kept || echo none)|$([[ -d "${P}/.swarm/locks/step-up-s1" ]] && echo held || echo gone)|$(failed_lines s1)"
 cp "${ROOT}/marker.bak" "${P}/.swarm/briefs/s1.step-up"
 mv "${P}/docs/stories/s1.md.bak" "${P}/docs/stories/s1.md"
@@ -241,8 +256,8 @@ out="$(SWARM_PROMPT_TIMEOUT_MS=100 run step-up --resume s1)" && rc=0 || rc=$?
 for _ in $(seq 50); do [[ ! -e "${ROOT}/raced" ]] || break; sleep 0.1; done
 check "a resume whose agent runs but never took up its brief has not started: it is closed, off agents.tsv, and the rung waits to resume" "1|yes|$((c + 1))|code opus high|1|kept" \
   "${rc}|$(has "run swarm.sh step-up --resume s1" "${out}")|$(grep -c '^tab close' "${ROOT}/herdr.log")|$(newest s1)|$(escalates)|$([[ -e "${P}/.swarm/briefs/s1.step-up" ]] && echo kept)"
-check "a line another conductor records while that drop runs is kept" "1|none" \
-  "$(grep -c $'\tother-epic\t' "${P}/.swarm/agents.tsv")|$(ls -d "${P}/.swarm/agents.tsv.lock" 2>/dev/null || echo none)"
+check "the drop waits for agents.tsv's lock another conductor holds, so the line it records under it is kept" "held|1|none" \
+  "$(cat "${ROOT}/raced" 2>/dev/null)|$(grep -c $'\tother-epic\t' "${P}/.swarm/agents.tsv")|$(ls -d "${P}/.swarm/agents.tsv.lock" 2>/dev/null || echo none)"
 rm "${ROOT}/promptfail"
 out="$(run step-up --resume s1)" && rc=0 || rc=$?
 check "a resume whose brief is taken up has started: the step-up stands, on record once" "0|escalate fable xhigh|1|2|ok (ci-red-2: opus -> fable)|gone" \
@@ -317,18 +332,18 @@ out="$(run step-up --resume w1)" && rc=0 || rc=$?
 check "an origin whose default branch cannot be read stops it too, with the rung kept to resume" "1|yes|${n}|kept" \
   "${rc}|$(has "origin's default branch could not be read (see above); once it can, run swarm.sh step-up --resume w1" "${out}")|$(starts)|$([[ -e "${P}/.swarm/briefs/w1.step-up" ]] && echo kept)"
 mv "${ROOT}/origin.gone" "${ROOT}/origin.git"
-# A worktree git cannot read, and no temp file for the start's output, stop it too, once the builder
-# is closed.
+# A worktree git cannot read, and a brief that cannot be written (a folder where it goes), stop it too,
+# once the builder is closed.
 mv "${ROOT}/proj-wt/w1/.git" "${ROOT}/w1.git"; out="$(run step-up --resume w1)" && rc=0 || rc=$?
 check "a worktree git cannot read stops the resume, with the rung kept" "1|yes|kept" \
   "${rc}|$(has "step-up: w1: git cannot read the worktree ${ROOT}/proj-wt/w1; once that is fixed, run swarm.sh step-up --resume w1" "${out}")|$([[ -e "${P}/.swarm/briefs/w1.step-up" ]] && echo kept)"
-mv "${ROOT}/w1.git" "${ROOT}/proj-wt/w1/.git"; touch "${ROOT}/mktempfail"
+mv "${ROOT}/w1.git" "${ROOT}/proj-wt/w1/.git"; mkdir "${P}/.swarm/briefs/w1.md"
 out="$(run step-up --resume w1)" && rc=0 || rc=$?
-check "a temp file that cannot be made stops it, with the rung kept" "1|yes|${n}|kept" \
-  "${rc}|$(has "w1's sonnet builder is closed, but mktemp failed, so no opus builder was started; run swarm.sh step-up --resume w1" "${out}")|$(starts)|$([[ -e "${P}/.swarm/briefs/w1.step-up" ]] && echo kept)"
-rm "${ROOT}/mktempfail"
+check "a brief that cannot be written stops it before a start, with the rung kept" "1|${n}|kept" \
+  "${rc}|$(starts)|$([[ -e "${P}/.swarm/briefs/w1.step-up" ]] && echo kept)"
+rmdir "${P}/.swarm/briefs/w1.md"
 check "each of those stops logged its own ok step-up:failed line, saying why" \
-  "ok (git step unfinished: index.lock),ok (git step unfinished: MERGE_HEAD),ok (default branch unread),ok (worktree unreadable),ok (mktemp failed)" "$(failed_lines w1)"
+  "ok (git step unfinished: index.lock),ok (git step unfinished: MERGE_HEAD),ok (default branch unread),ok (worktree unreadable),ok (exit 1)" "$(failed_lines w1)"
 out="$(run step-up --resume w1)" && rc=0 || rc=$?
 # w1 is untracked here, so its brief names it by its full path (story_path); either form names w1.
 check "once cleared, --resume writes the brief and starts the rung" "0|yes|code opus high" "${rc}|$(has "stories/w1.md (this worktree is proj)" "$(cat "${P}/.swarm/briefs/w1.md" 2>/dev/null)")|$(newest w1)"
@@ -440,23 +455,60 @@ check "a findings tell herdr sent but not seen taken up counts toward round 3; o
 
 # Which start errors say the brief may have gone out. Only herdr's reply to the brief, in sent_note's words,
 # does: another thing that could not be read (its pane, origin's default branch) says nothing about it.
-# unclear_reads <err> — "<start_unclear>|<rung_late>", yes when each takes start_agent's stderr <err> as a
-# brief that may have gone out. rung_late's pane read is stubbed to find the agent working, so it succeeds
-# only once its match lets it past. binary.sh, die and the settings are binary_run's frame, as swarm.sh
-# sets it, for start_unclear's _start-unclear entry; BOARD is the harness's own.
+# unclear_reads <err> — yes when start_unclear takes start_agent's stderr <err> as a brief that may have gone
+# out. binary.sh, die and the settings are binary_run's frame, as swarm.sh sets it, for start_unclear's
+# _start-unclear entry; BOARD is the harness's own.
 unclear_reads() {
-  PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"; source "$1/bin/lib/lifecycle.sh"
+  PROJECT_DIR="${ROOT}/p-unclear" BOARD="${ROOT}/p-unclear/docs" SWARM_HOME="${SWARM%/bin/swarm.sh}" bash -c 'source "$1/bin/lib/build.sh"
     source "$1/bin/lib/binary.sh"; die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
-    agent_name() { echo "$1"; }; agent_field() { echo w:9; }; prompt_settle() { echo taken; }; SLOW_PROMPT_TIMEOUT_MS=5000
-    if start_unclear "$2"; then printf yes; else printf no; fi
-    if rung_late u1 opus "$2" 2>/dev/null; then echo "|yes"; else echo "|no"; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
+    if start_unclear "$2"; then echo yes; else echo no; fi' _ "${SWARM%/bin/swarm.sh}" "$1"
 }
-check "start_unclear and rung_late take herdr's unread reply to the brief as maybe sent" "yes|yes" \
+check "start_unclear takes herdr's unread reply to the brief as maybe sent" "yes" \
   "$(unclear_reads "u1: herdr's reply to the brief could not be read once, then could not send it again (agent_not_found); see herdr agent read u1")"
-check "start_unclear and rung_late take no pane that could not be read as a brief that may have gone" "no|no" \
+check "start_unclear takes no pane that could not be read as a brief that may have gone" "no" \
   "$(unclear_reads "u1: its pane could not be read")"
-check "start_unclear and rung_late take no default branch that could not be read as a brief that may have gone" "no|no" \
+check "start_unclear takes no default branch that could not be read as a brief that may have gone" "no" \
   "$(unclear_reads "step-up: origin's default branch could not be read (see above)")"
+# What rung_late makes of a start's error, from outside: u1 to u5 each step up to opus, whose agent herdr
+# lists and agents.tsv records, but whose start fails, each with its own error. u1: herdr's reply to the
+# first prompt cannot be read and the second finds no agent, so the brief may have gone out; its pane is
+# read again, reads working, and the step-up stands. u2: herdr refuses the one prompt as unavailable, so
+# nothing went out. u3: a reply that cannot be read, then a refusal as blocked on a question, which goes
+# before any maybe. u4 and u5: herdr fails the start itself, saying something else could not be read
+# (its pane, origin's default branch), which says nothing about the brief. u2 to u5 are closed, off
+# agents.tsv, and kept to resume. Each pane reads working once herdr's errors are spent, so a rung_late
+# that read one of u2's to u5's again would keep it.
+# unclear_step <slug> <stub file> <line>... — f_story's <slug>, stepped up with <line>... in ${ROOT}/<stub
+# file>: replies (herdr's replies to its prompts, in turn) or startsay (the error herdr fails its start with).
+unclear_step() {
+  f_story "$1"; printf '%s\n' "${@:3}" > "${ROOT}/$2"; touch "${ROOT}/wakeup"
+  SWARM_PROMPT_TIMEOUT_MS=100 SWARM_SLEEP_SCALE=0.02 run step-up "$1" findings-3 > "${ROOT}/step-$1.out" || true
+  rm -f "${ROOT}/replies" "${ROOT}/startsay" "${ROOT}/startsaid" "${ROOT}/wakeup"
+}
+# unclear_end <slug> — how <slug>'s step-up ended: its escalate lines, its step-up:failed lines, its newest
+# agents.tsv line and whether its marker is kept.
+unclear_end() {
+  echo "$(grep -c $'\tescalate\t'"$1"$'\t' "${P}/.swarm/events.tsv")|$(failed_lines "$1")|$(newest "$1")|$([[ -e "${P}/.swarm/briefs/$1.step-up" ]] && echo kept || echo none)"
+}
+unclear_step u1 replies "" '{"error":{"code":"agent_not_found"}}'
+unclear_step u2 replies '{"error":{"code":"server_unavailable"}}'
+unclear_step u3 replies "" '{"error":{"code":"agent_blocked"}}'
+unclear_step u4 startsay "its pane could not be read"
+unclear_step u5 startsay "step-up: origin's default branch could not be read (see above)"
+check "rung_late takes herdr's unread reply to the brief as maybe sent: u1's pane is read again, and its step-up stands" \
+  "yes|yes|1||code opus high|none" \
+  "$(has "u1: herdr's reply to the brief could not be read once, then could not send it again (agent_not_found)" "$(cat "${ROOT}/step-u1.out")")|$(has "step-up: u1's opus builder took up its brief after all" "$(cat "${ROOT}/step-u1.out")")|$(unclear_end u1)"
+check "rung_late takes a brief herdr did not send as not gone: u2's rung is closed and kept to resume" \
+  "yes|yes|0|ok (start failed)|code-sonnet sonnet high|kept" \
+  "$(has "u2: herdr did not send it the brief (server_unavailable)" "$(cat "${ROOT}/step-u2.out")")|$(has "step-up: u2's opus builder is closed" "$(cat "${ROOT}/step-u2.out")")|$(unclear_end u2)"
+check "rung_late takes a refusal as blocked on a question as not gone, though a reply before it could not be read: u3's rung is closed and kept" \
+  "yes|yes|0|ok (start failed)|code-sonnet sonnet high|kept" \
+  "$(has "u3: it may or may not have the brief: herdr's reply to the brief could not be read once, then herdr refused the next: it is blocked on a question (agent_blocked)" "$(cat "${ROOT}/step-u3.out")")|$(has "step-up: u3's opus builder is closed" "$(cat "${ROOT}/step-u3.out")")|$(unclear_end u3)"
+for u in "u4:its pane could not be read" "u5:step-up: origin's default branch could not be read (see above)"; do
+  check "rung_late takes ${u%%:*}'s start, failed with \"${u#*:}\", as no brief gone: its rung is closed and kept" \
+    "yes|yes|0|ok (start failed)|code-sonnet sonnet high|kept" \
+    "$(has "${u%%:*}: herdr could not start the agent: ${u#*:}" "$(cat "${ROOT}/step-${u%%:*}.out")")|$(has "step-up: ${u%%:*}'s opus builder is closed" "$(cat "${ROOT}/step-${u%%:*}.out")")|$(unclear_end "${u%%:*}")"
+done
 # f6, for real: herdr sends the findings twice and reads f6 idle with no turn finished each time. The
 # tell fails saying they count as a round, to be sent again as a nudge only if f6's pane shows they
 # never arrived, and the next one steps f6 up. f7: herdr sends them once and then gives no status, so f7
