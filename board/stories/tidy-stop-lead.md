@@ -30,7 +30,7 @@ cmd/swarm/tidy_stop.go wires the herdr adapter's Procs and AgentRunner (internal
 - It never sends STOP, TSTP, KILL or USR1, and never calls SignalGroup. It never signals the root, a shared root's tree, a merge or anything under one, or the current lead's tree.
 - Once every TERM is sent, it sleeps a short named bound (about 2 s) and reads ps once more. Each signalled pid then gets `sent TERM` when that read no longer shows it, `sent TERM, still running` when it does, or `sent TERM, could not re-read` when the read failed.
 
-A `swarm.sh wait --lead` is a bash process that runs the binary as its child through binary_run (bin/swarm.sh:636-637), and bash's TERM trap runs only after its foreground command ends (bin/lib/lifecycle.sh:1630, lead_traps). That is why a pid can still be running after its TERM, and why the line says so in place of "stopped".
+Any target may handle TERM late: on main today, bash's TERM trap runs only after its foreground command ends (bin/lib/lifecycle.sh:1630, lead_traps), and a Go process may finish its current step first. That is why a pid can still be running after its TERM, and why the line says so in place of "stopped".
 Each line prints only the pid and its kind (oldlead's fixed labels), never a command line.
 It exits 1 for a refusal, a lead file it cannot read, or a first ps read that fails or is cut short. Otherwise it exits 0, whatever it left: the lines say what it left.
 
@@ -66,7 +66,7 @@ The usage text is in the diff run's fixtures, so add scripts/allow/stage-<n>/tid
   - a call with SWARM_AGENT set, and one with SWARM_GH_CALLER set, exit non-zero before any ps read or signal
   - so do `tidy --stop-old-lead x` and `tidy --yes --stop-old-lead`
   - with HERDR_ENV unset, `tidy --stop-old-lead` runs, makes no herdr call, closes no pane, and leaves a removable worktree in place
-- tests/tidy_lead_test.sh's real tree: `swarm.sh tidy --stop-old-lead` ends the bash `wait --lead` and its binary child within the bound, and the stand-in root and the `swarm.sh merge` decoy still run.
+- tests/tidy_lead_test.sh's real tree: `swarm.sh tidy --stop-old-lead` ends the `wait --lead` in the shape main has at build time (after lw-switch, one exec'd process) within the bound, and the stand-in root and the `swarm.sh merge` decoy still run.
 - internal/drive/tidy_test.go:TestKindTidyArgs fails when KindTidy.Args() is anything but `[tidy --yes]`.
 - tests/port_swarm_names_test.sh, tests/doc_check_test.sh and `go test ./internal/layers/` pass.
 - Each new test goes red with its rule broken, proved in a worktree copy without .git, and the PR quotes the FAIL lines. Signalling from the first read alone turns the changed-lstart and changed-chain cases red. Letting the flag fall into the default path turns the HERDR_ENV case red.

@@ -38,7 +38,7 @@ HLD goal 11, the tidy part of after-ports: the drive's tidy removes the worktree
 **Areas:** internal/tidy/tidy.go:Worktrees, cmd/swarm/tidy.go, cmd/swarm/tidy_entry.go:flags, cmd/swarm/signals.go:tidy stop, internal/leadfile, the merged-or-closed writer's file (such as merge's events lines, or internal/boardpr), docs/reference-lead.md:tidy, AGENTS.md:Commands tidy line, commands/swarm.md:tidy, tests
 
 **Planned (2026-12-23):** five stories: tidy-pr-ends, tidy-ended-trees, tidy-lead-list, tidy-stop-lead and tidy-origin-delete.
-They build one at a time, in this order: tidy-pr-ends; tidy-ended-trees; tidy-lead-list; tidy-stop-lead; tidy-origin-delete.
+They should build in this order: tidy-pr-ends; tidy-ended-trees; tidy-lead-list; tidy-stop-lead; tidy-origin-delete. Only depends_on (ended-trees on pr-ends, stop-lead on lead-list) and the touches clash on cmd/swarm/tidy.go:runTidy (lead-list, stop-lead and origin-delete) enforce it, so origin-delete may build before lead-list, or beside ended-trees. Each story copes with either order.
 lead-list, stop-lead and origin-delete share cmd/swarm/tidy.go:runTidy. ended-trees and lead-list share adjacent lines in bin/swarm.sh's usage and in docs/reference-lead.md's tidy block. So their touches clash, and the conductor never builds two of them at once.
 Every story also waits on stage3-exit, so none is ready before the last port patch is cut (HLD:484).
 All five carry `risk: high`:

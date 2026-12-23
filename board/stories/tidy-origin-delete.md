@@ -23,6 +23,7 @@ Needs stage3-exit (HLD:484).
 The run:
 - One bounded `git ls-remote --heads origin` lists origin's `board/*` and `release/v*` heads. story/* branches are never read.
 - A failed ls-remote says so, deletes nothing, makes no gh call and exits non-zero.
+- A rate-limit answer on any read stops the run at once: it deletes nothing more, names how many branches it left unread, and exits non-zero. A second run at the same time is harmless, since each delete is a lease push.
 - For each branch, one `gh pr list -R <repo> --head <b> --state all --json state,headRefOid` read, as board-pr done reads it (internal/boardpr/done.go:125).
 - Then one `gh pr list -R <repo> --base <b> --state open --json number` read. An open PR on that base keeps the branch as stacked.
 - It deletes with `git push -q --force-with-lease=refs/heads/<b>:<tip> origin --delete <b>`, as doneRemove does (done.go:253), with the tip ls-remote gave. It does so only when a PR on the tip is MERGED or CLOSED, none is open on the branch, and none is stacked on it. A tip that moved since is then refused by git, and the branch is kept and named with git's first line.
@@ -57,6 +58,7 @@ Docs, in this PR:
 The usage text is in the diff run's fixtures, so add scripts/allow/stage-<n>/tidy-origin-delete.md naming those lines, with n read from scripts/stage-from.txt at build time.
 
 **Done when:**
+- A gh stub that answers the third branch's read with a rate-limit error: the run deletes only what it settled before, names the count it left, and exits non-zero.
 - tests/tidy_origin_test.sh has a bare origin and a gh stub that logs each call. board/a (MERGED at its tip) and board/b (CLOSED at its tip) are deleted on origin. These are kept, each named with its reason:
   - board/c, which has an open PR
   - release/v1.0.0, whose merged PR's head is not origin's tip
