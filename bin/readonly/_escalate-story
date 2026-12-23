@@ -1,1 +1,1 @@
-for an escalate build, writes the story's block in .swarm/escalated/ and its kind: and escalated_from:, and logs its own escalated line (escalate_story)
+for an escalate build, writes the story's block in .swarm/escalated/ and its kind: and escalated_from:, and logs its own escalated line (internal/leadblock's Escalate)
