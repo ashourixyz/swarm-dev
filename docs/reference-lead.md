@@ -246,7 +246,9 @@ lines are no queue item: none goes into
 `timeout: nothing new in <N> min, exit: swarm.sh wait --lead` comes at the timeout (an hour by default, N its minutes rounded up) and exits 1.
 `replaced: a newer wait --lead watches now` exits 143: a newer run stopped this one with a USR1, a
 signal only that newer run sends. A run answers it at once while it sleeps between polls; one still in a
-slow read 5 s later gets a KILL and prints nothing. `wait-failed: exit <rc>, exit: swarm.sh wait --lead`
+slow read 5 s later gets a KILL and prints nothing.
+Each `ps` read of whether `.swarm/lead/pid` names a live `wait --lead` is cut off after 10 seconds, and one cut off names no live run, so the newer run takes the pid file over and sends no signal.
+`wait-failed: exit <rc>, exit: swarm.sh wait --lead`
 comes on any other non-zero exit that printed nothing, and keeps that exit code: an invalid argument, a
 lock it could not take, a failed read of the queue (such as a story's board-state file it cannot
 read), or a signal from anything else: a TERM, such as a tool's timeout (exit 143), an INT from
@@ -517,6 +519,7 @@ its own there. After 2 failed runs no more start. A repo `wait --lead` cannot na
 failed) gets no run, and its line stays as it was, so a gh failure wakes no one; a later pass that names it
 starts one.
 What each head's runs did is in `.swarm/lead/fixes`.
+The poll's one `ps` read for these runs is cut off after 10 seconds, and one cut off or failed leaves each head's row as it was and starts or stops no run.
 
 When a base with a logged red main reads green, or red only on checks the base does not require, the pass
 clears it as reconcile does (§ Merging): once that head shows the red fixed (`ci_gate fixed`, which judges
@@ -608,6 +611,7 @@ be a newer delivery. While an upgrade runs, which restarts agents, no pane is re
 resends through `tell`, which would log a second `tell:findings` line and count a review round
 twice. The resend prints nothing and wakes no one. The stall rule skips `resend` lines. A brief
 still in the box on the read after the Enter wakes the lead through an `.unsent` marker (below).
+Each read of the process list is cut off after 10 seconds, and one cut off reads no pane that poll, as a failed read does.
 
 **An agent stuck where no agent can help wakes the lead too.** `wait --lead` prints
 `prompt: <agent> (<kind>), exit: <exit>` for an agent this project opened that its one herdr list

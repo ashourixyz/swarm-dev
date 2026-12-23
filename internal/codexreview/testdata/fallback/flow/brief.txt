@@ -1,0 +1,21 @@
+in: kind=usage
+in: left=60
+in: min=1
+in: herdr=1
+in: story=s1
+in: dir=s1
+in: prompt=
+in: holder=
+in: free=
+in: start=ok
+in: start_err=
+in: wait=findings
+in: stop=
+in: warn=
+in: briefs=file
+in: exit=1
+call: pane_name_of fallback-s1
+call: free_agent_name fallback-s1
+end: codex=skipped
+err: codex skipped: usage limit (fallback did not start: could not write its brief <root>/proj/.swarm/briefs/fallback/s1.md: mkdir: <root>/proj/.swarm/briefs/fallback: File exists)
+exit: 1
