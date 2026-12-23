@@ -126,7 +126,7 @@ for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[2])):
         print(" ".join("%s=%s" % kv for kv in sorted(fields(r).items())) if sys.argv[3] else r[2] + "|" + outcome(r))' \
     "${SWARM%/*}/lib" "${p}/.swarm/events.tsv" "${1:-}" | no_version
 }
-# ended [key] — the last codex-review line's codex= field (codex_end's), how the run ended, or its <key>= field.
+# ended [key] — the last codex-review line's codex= field (codexreview's Review's), how the run ended, or its <key>= field.
 ended() {
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
 from events_outcome import fields
@@ -172,7 +172,7 @@ review "fallback_reviewer = sonnet"
 check "the next usage limit for the story starts its fallback again" "0|yes" "${rc}|$(logged '^agent start fallback-s1 ')"
 
 # --- With SWARM_PR set, the fallback's brief holds the PR's earlier declines, as codex's prompt does:
-# codex_fallback hands it that prompt.
+# codexreview's Fallback hands it that prompt.
 U=https://github.com/o/r/pull/12
 mkdir -p "${p}/.swarm"
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
@@ -257,7 +257,7 @@ review "fallback_reviewer = sonnet"
 check "a fallback whose brief cannot be written says why, exiting as codex did, and no pane opens" "1|yes|no" \
   "${rc}|$(has "codex skipped: usage limit (fallback did not start: could not write its brief ${p}/.swarm/briefs/fallback/s1.md" "${out}")|$(logged '^tab create')"
 rm "${p}/.swarm/briefs/fallback"
-# Under FALLBACK_MIN_SECONDS (2 minutes) of codex's time left, no fallback is started.
+# Under codexreview's FallbackMinSeconds (2 minutes) of codex's time left, no fallback is started.
 MIN=default review "fallback_reviewer = sonnet"
 check "with under 2 minutes of codex's time left, no fallback starts, and codex was skipped" "1|yes|no" \
   "${rc}|$(has "codex skipped: usage limit (no time left for a fallback)" "${out}")|$(logged '^tab create')"

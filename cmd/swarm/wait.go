@@ -1,7 +1,7 @@
 package main
 
 // The wait entry, swarm.sh wait in every form but --lead (whose argv dispatch keeps on its bash), and
-// _wait-conductor <name> <ms> [<report>], which bash's wait_conductor runs for codex_fallback. Both run
+// _wait-conductor <name> <ms> [<report>], which bash's wait_conductor runs (codex-review's fallback waits in process, codex_review.go). Both run
 // internal/waitagent: Command and Conductor, and under them Agent, Settle and HerdrWait, each Deps
 // filled here from the frame, the stall and pane reads' wiring (stall_reads.go, pane_check.go) and the
 // adapters. Every herdr, gh and git call keeps the bound bash's wait gave it: paneCheckBound for herdr
@@ -115,8 +115,8 @@ func waitRun(c *call) int {
 	})
 }
 
-// waitConductorRun is `_wait-conductor <name> <ms> [<report>]`, bash's wait_conductor for
-// codex_fallback: waitagent's Conductor on <name> for <ms>, with <report> as the file that settles it
+// waitConductorRun is `_wait-conductor <name> <ms> [<report>]`, bash's wait_conductor, which
+// codex_fallback ran: waitagent's Conductor on <name> for <ms>, with <report> as the file that settles it
 // (else the conductor's own report). It prints the state it ended on and exits with its code. Other
 // arguments exit exitUsage with one line.
 func waitConductorRun(c *call) int {

@@ -44,6 +44,13 @@ type StopRun struct {
 	Wait   func()
 }
 
+// StopClock is the time Stop's grace runs on: Now reads the clock and Sleep sleeps on it. The review
+// gives its own (clock.Real and its sleep); a test gives a fake.
+type StopClock struct {
+	Now   func() time.Time
+	Sleep func(time.Duration)
+}
+
 // stopRow is one line of the table: a pid and its parent's.
 type stopRow struct{ pid, ppid int }
 
@@ -99,15 +106,15 @@ func Frozen(p StopProcs, pids []int) []int {
 
 // Stop TERMs codex and everything under it, gives them grace, then KILLs what Frozen finds of them,
 // and waits for codex, as stop_codex did. The tree is read before the TERM, since a child whose parent
-// dies leaves it. The grace is polled as poll_while polled it, ceil(grace/step) polls of a scaled
-// one-second step (one unscaled second on a bad scale), and lasts while codex has not exited or any
-// other pid of the tree is alive. Only codex's pid and the processes under it are signalled, and
+// dies leaves it. The grace is grace of elapsed time on c, polled every scaled second (one unscaled
+// second on a bad scale), and lasts while codex has not exited or any other pid of the tree is alive:
+// a slow liveness read uses up the grace, where poll_while's count of polls let it stretch it. Only codex's pid and the processes under it are signalled, and
 // codex's pid gets nothing once codex has exited (run.Exited), as it is no longer codex's.
 // A codex that has exited by the end of the read signals nothing: its children left its tree as it
 // exited, and the read may have found another process on its pid. Exited is asked after the read, as
 // it turns true only once codex is reaped, before which its pid is no other process's.
 // ponytail: another tree pid that dies in the grace and is reused by then is signalled as bash's was.
-func Stop(p StopProcs, run StopRun, grace time.Duration, sleep func(time.Duration)) {
+func Stop(p StopProcs, run StopRun, grace time.Duration, c StopClock) {
 	g := stopGuard{StopProcs: p, run: run}
 	ps, _ := p.Processes(stopColumns, stopPsBound) // a failed read is codex alone
 	if run.Exited() {
@@ -118,23 +125,26 @@ func Stop(p StopProcs, run StopRun, grace time.Duration, sleep func(time.Duratio
 	for _, pid := range pids {
 		_ = g.Signal(pid, iface.ProcTerm)
 	}
-	stopGrace(p, run, pids, grace, sleep)
+	stopGrace(p, run, pids, grace, c)
 	for _, pid := range Frozen(g, pids) {
 		_ = g.Signal(pid, iface.ProcKill)
 	}
 	run.Wait()
 }
 
-// stopGrace sleeps step at a time, for at most ceil(grace/step) steps, while stopLives says codex's
-// tree has a process left. It checks before each step, so a tree already gone sleeps none.
-func stopGrace(p iface.Procs, run StopRun, pids []int, grace time.Duration, sleep func(time.Duration)) {
+// stopGrace sleeps a step at a time while less than grace has passed on c and stopLives says codex's
+// tree has a process left. It checks before each step, so a tree already gone sleeps none, and each
+// step is cut to what is left of the grace once stopLives has read.
+func stopGrace(p iface.Procs, run StopRun, pids []int, grace time.Duration, c StopClock) {
 	step, err := clock.Scaled(stopPollSeconds)
 	if err != nil {
 		step = stopPollSeconds * time.Second
 	}
-	n := int((grace + step - 1) / step)
-	for i := 0; i < n && stopLives(p, run, pids); i++ {
-		sleep(step)
+	end := c.Now().Add(grace)
+	for end.After(c.Now()) && stopLives(p, run, pids) {
+		if left := end.Sub(c.Now()); left > 0 { // the read may have used the rest
+			c.Sleep(min(step, left))
+		}
 	}
 }
 

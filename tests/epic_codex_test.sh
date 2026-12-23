@@ -11,7 +11,6 @@ trap 'rm -rf "${iso}"' EXIT
 export CLAUDE_CONFIG_DIR="${iso}/claude-config"   # under its own root, so parallel runs share no ~/.claude
 
 SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
-SH=("${SWARM}" "$(dirname "${SWARM}")"/lib/*.sh)   # swarm.sh and the bin/lib/*.sh it sources
 fails=0
 
 # A project with story s1, whose review agent's brief carries finding_rule's text, one line of spaces.
@@ -26,10 +25,12 @@ check() { # <name> <want> <got>
 }
 has() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo "no, got: $2"; fi; }
 
-# --- Every codex run goes through codex-review: the arm is the one place that runs codex's review.
+# --- Every codex run goes through codex-review, which the binary runs (cmd/swarm/codex_review.go, where
+# internal/layers' codex-exec check holds the Go): no file in bin/ runs codex exec review, and no command
+# tells anyone to.
 REPO="$(dirname "${SWARM}")/.."
-check "only codex-review runs codex exec review, and no command tells anyone to" "1|" \
-  "$(cat "${SH[@]}" | grep -c 'codex exec review')|$(grep -l 'codex exec review' "${REPO}"/commands/*.md || true)"
+check "nothing in bin/ runs codex exec review, and no command tells anyone to" "0|" \
+  "$(grep -rl 'codex exec review' "${REPO}/bin" | wc -l | tr -d ' ')|$(grep -l 'codex exec review' "${REPO}"/commands/*.md || true)"
 # notreviewed <file>... — how many of the files' log-finding lines lack --reviewer, or none when they have none.
 notreviewed() { if ! grep -q 'log-finding' "$@"; then echo none; else grep -h 'log-finding' "$@" | grep -vc -- '--reviewer' || true; fi; }
 check "every log-finding line of method.md names --reviewer" "none" "$(notreviewed "${REPO}/docs/method.md")"

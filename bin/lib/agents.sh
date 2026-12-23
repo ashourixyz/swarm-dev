@@ -555,19 +555,9 @@ stall_reads() { ( binary_run _stall-reads "$1" "$2" ); }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 # scaled <seconds> — <seconds> times SWARM_SLEEP_SCALE (default 1; make test sets 0.01, and swarm.sh
 # checks it at startup), to the millisecond, but at least a tenth of a second, so no scaled poll (nap,
-# poll_while, merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.
+# merge's CI reads) comes near a busy one. nap <seconds> — sleep that long.
 scaled() { awk -v s="$1" -v k="${SWARM_SLEEP_SCALE:-1}" 'BEGIN { t = s * k; printf "%.3f\n", (t < 0.1 ? 0.1 : t) }'; }
 nap() { sleep "$(scaled "$1")"; }
-# poll_while <seconds> <command...> — run <command> while it succeeds, every second scaled, for
-# <seconds> unscaled: the scale quickens the polling, never the wait, and each step is slept in full,
-# so it is never shorter than at scale 1.
-poll_while() {
-  local step n
-  step="$(scaled 1)"
-  n="$(awk -v s="$1" -v t="${step}" 'BEGIN { n = int(s / t); if (n < s / t) n++; print n }')"
-  shift
-  while ((n-- > 0)) && "$@"; do sleep "${step}"; done
-}
 
 # wait_conductor <agent> <timeout-ms> [report] — codex_fallback's wait on its fallback review agent: the
 # binary's _wait-conductor (cmd/swarm/wait.go, internal/waitagent's Conductor), which waits on until

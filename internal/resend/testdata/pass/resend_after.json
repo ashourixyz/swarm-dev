@@ -1,0 +1,39 @@
+{
+ "fixture": "fx_resend_after",
+ "agents": [
+  {
+   "name": "rsb",
+   "pane": "w:p1",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  }
+ ],
+ "own": "w:p1",
+ "events": [
+  [
+   "story",
+   "rsb",
+   "ok"
+  ]
+ ],
+ "resent": [
+  "rsb\t<time>\tstory\t1\tpending",
+  "rsb\t<time>\tstory\t1\tresent",
+  "rsb\t<time>\tstory\t1"
+ ],
+ "want": {
+  "calls": [
+   "herdr agent read w:p1 --source recent-unwrapped"
+  ],
+  "resent": [
+   "rsb\t<time>\tstory\t1\tpending",
+   "rsb\t<time>\tstory\t1\tresent",
+   "rsb\t<time>\tstory\t1",
+   "rsb\t<time>\tstory\t1\trechecked"
+  ],
+  "events": [],
+  "markers": {
+   "rsb": "rsb w:p1 builder\npid <pid>\n"
+  }
+ }
+}

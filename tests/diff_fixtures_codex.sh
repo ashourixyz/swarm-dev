@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # diff_fixtures_codex.sh — tests/diff_run.sh's fixtures for swarm.sh codex-review's story prompt with
-# SWARM_PR set: the findings declined on that PR before, which codex_story_prompt lists from
+# SWARM_PR set: the findings declined on that PR before, which codexreview's Prompt lists from
 # findings.tsv. Each runs codex-review main on diff_fixtures_cmds.sh's empty project with SWARM_STORY
 # naming a story there, and a codex stub on PATH that writes its arguments, the prompt among them, to
 # ${ROOT}/prompt, which the files stream compares. No fixture makes a gh or herdr call, so FX_CALLS

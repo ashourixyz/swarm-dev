@@ -62,7 +62,7 @@ check "with fallback_reviewer empty, a stream-disconnected line prints codex ski
   "$(within 30 "${ran}")|${rc}|$(has "codex skipped: unreachable" "${out}")|$(count incident)|$(events incident | tail -1)"
 
 # --- The same lines from a codex that exits on them at once, as the real codex does on a broken stream:
-# it is gone long before CODEX_UNREACHABLE_GRACE, so the live poll never sees it, and codex_limit reads
+# it is gone long before codexreview's unreachable grace, so the live poll never sees it, and Limit reads
 # its output after it exits.
 codex "$(say "ERROR: stream disconnected before completion: error sending request for url (https://x.openai.azure.com/openai/responses)")" "exit 1"
 n="$(count incident)"

@@ -1,0 +1,34 @@
+{
+ "fixture": "fx_resend_markers",
+ "agents": [
+  {
+   "name": "rsi",
+   "pane": "w:p1",
+   "status": "idle",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  },
+  {
+   "name": "rsw",
+   "pane": "w:p2",
+   "status": "working",
+   "box": "╭───╮\n│ Claude Code │\n╰───╯\n\n────\n❯ [Pasted text #1 +40 lines]\n────\n"
+  }
+ ],
+ "own": "w:p1 w:p2 w:p3",
+ "events": [],
+ "markers": {
+  "rsi": "rsi w:p1 builder\npid 1\n",
+  "rsw": "rsw w:p2 builder\npid 1\n",
+  "rsg": "rsg w:p3 builder\npid 1\n"
+ },
+ "want": {
+  "calls": [
+   "herdr agent read w:p1 --source recent-unwrapped"
+  ],
+  "resent": null,
+  "events": [],
+  "markers": {
+   "rsi": "rsi w:p1 builder\npid 1\n"
+  }
+ }
+}

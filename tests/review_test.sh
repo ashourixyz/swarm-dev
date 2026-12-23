@@ -361,7 +361,7 @@ CHECKLIST=(
 )
 # The fallback reviewer reads the diff, so its brief carries the lead's checklist. The review agent never
 # reads the diff (it runs gates only), so its brief carries none: a checklist there would have it read the
-# diff against it. If ReviewBrief carries the checklist again, or fallback_brief stops, this goes red.
+# diff against it. If ReviewBrief carries the checklist again, or codexreview's Brief stops, this goes red.
 for l in "${CHECKLIST[@]}"; do
   check "the fallback's brief carries, and the review agent's does not: ${l:2:40}..." "0|yes|yes" \
     "$(grep -cF -- "${l}" <<< "${brief}" || true)|$(has "${l}" "${fbrief}")|$( (( ${#l} < 200 )) && echo yes || echo "no, ${#l} bytes")"
@@ -373,7 +373,7 @@ check "the fallback's checklist is CHECKLIST, line for line, and the review agen
   "|${WANT}" "$(checklist_of "${brief}")|$(checklist_of "${fbrief}")"
 # swarm-dev's rules.md: the review agent's brief and the fallback's (with a story and without) carry
 # every line of it, on this project with no brief of its own. If project_rules stops printing it, or
-# ReviewBrief stops carrying it or fallback_brief stops calling project_rules, this goes red.
+# ReviewBrief stops carrying it or codexreview's Brief stops reading the project rules, this goes red.
 RULES="$(dirname "${SWARM}")/../rules.md"
 missing_rules() { local l n=0; while IFS= read -r l; do [[ -z "${l}" ]] || grep -qxF -- "${l}" <<< "$1" || n=$((n + 1)); done < "${RULES}"; echo "${n}"; }
 check "with no brief of the project's, the review agent's and the fallback's briefs carry every line of rules.md" "no brief|0|0|0" \
