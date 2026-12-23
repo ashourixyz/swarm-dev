@@ -1,0 +1,32 @@
+in: kind=usage
+in: left=60
+in: min=1
+in: herdr=1
+in: story=s1
+in: dir=s1
+in: prompt=
+in: holder=
+in: free=
+in: start=ok
+in: start_err=
+in: wait=findings
+in: stop=
+in: warn=<root>/home/rules.md is missing, so this brief carries none of swarm-dev's rules
+in: briefs=
+in: exit=1
+call: pane_name_of fallback-s1
+call: free_agent_name fallback-s1
+call: start_agent fallback-s1 fallback-s1 <root>/wt/s1 review-fallback <root>/proj/.swarm/briefs/fallback/s1.md fallback-s1
+call: wait_conductor fallback-s1 59000 <root>/proj/.swarm/reviews/fallback/s1.md
+call: archive_session fallback-s1
+call: herdr tab list --workspace w
+call: herdr tab close t:1
+end: codex=fallback findings=2
+err: swarm: <root>/home/rules.md is missing, so this brief carries none of swarm-dev's rules
+err: codex usage limit: fallback sonnet reviews in its place, within 60 s
+out: reviewed by fallback sonnet: codex usage limit
+out: - [P1] first — x.sh:3
+out:   why one
+out: - [P2] second — y.sh:9
+out:   why two
+exit: 0
