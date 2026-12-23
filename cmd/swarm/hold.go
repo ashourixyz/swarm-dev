@@ -14,8 +14,8 @@ import (
 )
 
 // The forms of _hold. The hold entry runs the first two for swarm.sh hold --lead and --release (from
-// holdPublicCmd). bash's under_lead_hold runs --why; --slugs and --list are the forms
-// of the reads Go's next now makes in process.
+// holdPublicCmd). --why is the form bash's under_lead_hold ran, which the Go's starts and closes now
+// read in process (hold.Why); --slugs and --list are the forms of the reads Go's next now makes in process.
 const (
 	holdLead    = "--lead"    // --lead <slug> <why>: log a lead hold
 	holdRelease = "--release" // --release <slug>: log its release

@@ -1,8 +1,8 @@
 package main
 
 // handover_brief.go is the _handover-brief entry: bash's handover_brief (bin/lib/lifecycle.sh) runs it
-// in one binary_run line, for start_rung and restart_fresh, so internal/rung's Brief is the one copy of
-// the handover brief's rules.
+// in one binary_run line, for start_rung, and restart's fresh start (restart.go) runs it in process, so
+// internal/rung's Brief is the one copy of the handover brief's rules.
 
 import (
 	"bytes"

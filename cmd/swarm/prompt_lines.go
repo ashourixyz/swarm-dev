@@ -351,8 +351,8 @@ func (x *promptLinesWire) manualSlug(name string) leadReadsManual {
 
 // session is manual_mark's read of agents.tsv: the session field ($7) of the newest line whose name
 // field ($3) is name, "" when no line names it, the line has no seventh field, or the file cannot be read.
-// It is not sessions.SessionID, which also drops a line of another kind or length: restart_build reads
-// the session with the same awk as manual_mark, and its manual_marked compares the two.
+// It is not sessions.SessionID, which also drops a line of another kind or length: restart reads the
+// session as manual_mark's awk does (internal/restart's agentLine), and its ManualMarked compares the two.
 func (x *promptLinesWire) session(name string) string {
 	b, err := x.c.store.ReadFile(x.c.frame.agentsLog)
 	if err != nil {

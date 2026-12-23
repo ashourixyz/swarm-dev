@@ -13,8 +13,8 @@ const (
 )
 
 func init() {
-	// bash's start_agent, step_role, step_up and restart_fresh_ready run it too, as
-	// `binary_run policy <role>`; outcomes reads policy escalate in-process.
+	// bash's start_agent, step_role and step_up run it too, as `binary_run policy <role>`; outcomes
+	// reads policy escalate in-process, and restart (restart.go) its role's line.
 	register("policy", entry{needsFrame: true, run: policyCmd})
 }
 

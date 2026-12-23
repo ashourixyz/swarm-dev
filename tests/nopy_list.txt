@@ -75,6 +75,7 @@ agent_where_body python3
 where_body python3 awk sed perl
 swarms_body python3 awk sed perl
 restart_took_body python3
+restart_body python3 awk sed perl curl mktemp tee rm mkdir
 restart_session_body python3 awk sed perl curl
 rung_late_body python3 awk sed perl curl
 ladder_next_body python3 awk sed perl curl
