@@ -5,7 +5,7 @@ epic: port-step-up
 port: true
 depends_on: [restart-session-go, session-sites-binary, nopy-expect, readers-exit, port-story, port-close]
 needs: restart-session-go: Session; session-sites-binary: the Go recorded_session; nopy-expect: FX_EXPECT; the epics this one waits on (readers-exit, port-story, port-close): this epic is planned ahead of them, so every story waits until they land
-touches: [internal/restart/recorded.go, internal/restart/recorded_test.go, cmd/swarm/recorded_current.go, bin/ported/_recorded-current, bin/lib/lifecycle.sh:recorded_current, tests/diff_fixtures_recorded_current.sh, tests/nopy_list.txt:recorded_current_body line, tests/speed_list.txt:recorded_current_body line, docs/port/exit-codes.tsv:_recorded-current rows, scripts/test-map.tsv:cmd/swarm/recorded_current row]
+touches: [internal/restart/recorded.go, internal/restart/recorded_test.go, cmd/swarm/recorded_current.go, bin/ported/_recorded-current, bin/lib/lifecycle.sh:recorded_current, tests/diff_fixtures_recorded_current.sh, tests/diff_fixtures_restart_session.sh:header comment, tests/nopy_list.txt:recorded_current_body line, tests/speed_list.txt:recorded_current_body line, docs/port/exit-codes.tsv:_recorded-current rows, scripts/test-map.tsv:cmd/swarm/recorded_current row]
 estimate_lines: 120
 easy: true
 ---
