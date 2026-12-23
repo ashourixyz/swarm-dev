@@ -62,8 +62,9 @@ func handoverBriefCmd(c *call) int {
 	if err != nil {
 		return c.die(exitHandoverBrief, handoverBriefEntry+": reading "+c.frame.eventsLog+": "+err.Error())
 	}
-	a := rung.BriefArgs{Slug: c.args[0], Src: c.args[1], Base: c.args[2], Trigger: c.args[3], From: c.args[4], To: c.args[5],
+	a := rung.BriefArgs{Slug: c.args[0], Src: c.args[1], Base: c.args[2], Trigger: c.args[3], To: c.args[5],
 		PR: c.args[6], Agent: agentnames.Cut(c.args[0], limit)}
+	a.From = c.args[4] // outcome-scan: ok the entry's <from> argument, not a row of events.tsv (stackedParentsRows reads it)
 	if n == handoverBriefMost {
 		a.Findings = c.args[7]
 	}
