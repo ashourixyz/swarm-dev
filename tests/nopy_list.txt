@@ -172,6 +172,7 @@ state_drop_body python3 awk sed perl rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
 open_story_prs_body python3 awk sed perl curl
+lead_block_write_body python3 awk sed perl curl grep dirname mkdir mktemp mv rm
 lead_bases_body python3 awk sed perl curl
 lead_nwo_body python3 awk sed perl curl
 lead_events_body python3 awk sed perl curl
