@@ -34,7 +34,8 @@ func init() {
 // as agent_name names it, among the frame's STATE_DIR's own panes) and the frame's
 // SLOW_PROMPT_TIMEOUT_MS, its messages on stderr, and exits with Late's code: 0 taken, 1 not taken, 2
 // unsure. Other arguments, or a frame AGENT_NAME_MAX, STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot
-// use, exit rungLateUsage with one line.
+// use, exit rungLateUsage with one line. Its herdr runs under the call's context, nil but for step-up's
+// stop, which runs it in process.
 func rungLateCmd(c *call) int {
 	n := len(c.args)
 	if n < rungLateLeast || n > rungLateMost {
@@ -58,11 +59,11 @@ func rungLateCmd(c *call) int {
 	}
 	signalsKeepBackground()
 	pane := func(slug string) string {
-		list, _ := herdr.Runner{}.Agents(rungLateBound)
+		list, _ := herdr.Runner{Ctx: c.ctx}.Agents(rungLateBound)
 		p, _ := agentnames.Field(list, agentnames.OwnPanes(c.store, state), agentnames.Query{Name: agentnames.Cut(slug, limit), Field: agentnames.FieldPane})
 		return p
 	}
-	d := rung.LateDeps{Settle: prompt.SettleDeps{Agents: herdr.Runner{}, Nap: clock.Nap}, Pane: pane, SlowMs: slow, Err: c.stderr}
+	d := rung.LateDeps{Settle: prompt.SettleDeps{Agents: herdr.Runner{Ctx: c.ctx}, Nap: clock.Nap}, Pane: pane, SlowMs: slow, Err: c.stderr}
 	a := rung.LateArgs{Slug: c.args[0], Model: c.args[1], Stderr: c.args[2]}
 	if n == rungLateMost {
 		a.Who = c.args[3]

@@ -190,7 +190,8 @@ func closePanesEnd(c *call, o closepanes.Outcome) int {
 
 // closePanesDeps fills closepanes' deps from the frame and the adapters, over one Lists, which it
 // gives too. Each herdr, claude, gh and git call is bounded: the lists by closePanesListWait, a pane
-// close by paneGoneBound, and the rest by their adapters' and closepanes' own bounds.
+// close by paneGoneBound, and the rest by their adapters' and closepanes' own bounds. Each is cut
+// too when the call's context ends (step-up's stop).
 func closePanesDeps(c *call) (closepanes.PanesDeps, *closepanes.Lists, error) {
 	state, err := c.frame.stateDir()
 	if err != nil {
@@ -227,7 +228,7 @@ func closePanesDeps(c *call) (closepanes.PanesDeps, *closepanes.Lists, error) {
 	}
 	labelRecord := func(record, label string) bool { return panes.LabelRecord(state, record, label) }
 	l := closepanes.NewLists(closepanes.TabsDeps{
-		Store: c.store, Repo: git.Repo{Stop: c.ctx}, Host: gh.Host{},
+		Store: c.store, Repo: git.Repo{Stop: c.ctx}, Host: watchHost{host: gh.Host{}, ctx: c.readCtx()},
 		State: state, Board: c.frame.board, Project: c.frame.project,
 		ReposDir: c.frame.setting(reposDirKey), AgentsLog: c.frame.agentsLog,
 		Pane: c.frame.env[closePanesPaneVar], Conductors: conductors, Out: c.stdout, Err: c.stderr,

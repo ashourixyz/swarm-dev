@@ -73,7 +73,7 @@ func freeNameDeps(c *call) (agentnames.Deps, error) {
 			return out
 		},
 		Sessions: func() (string, bool) {
-			ctx, cancel := context.WithTimeout(context.Background(), freeNameWait)
+			ctx, cancel := context.WithTimeout(c.readCtx(), freeNameWait)
 			defer cancel()
 			out, err := h.ClaudeAgents(ctx)
 			return string(out), err == nil

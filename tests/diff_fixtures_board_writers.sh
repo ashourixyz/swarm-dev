@@ -94,7 +94,7 @@ fx_reset_escalated() {
   printf 'the escalated block\n' > "${ROOT}/proj/.swarm/escalated/s1"
   bw_cmd reset s1 split in two
 }
-# Escalated from a story with no kind: line (NO_KIND_LINE): kind: goes, so it reads as code.
+# Escalated from a story with no kind: line (internal/reset's NoKindLine): kind: goes, so it reads as code.
 fx_reset_escalated_no_kind() {
   bw_project
   bw_item "${ROOT}/proj/docs/stories" s1 "status: ready"
