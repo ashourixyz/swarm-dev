@@ -248,15 +248,15 @@ func TestWatchSaysAWaitingAgentFromTheGo(t *testing.T) {
 	}
 }
 
-// watchTestStepUp is a stand-in plugin root's swarm.sh whose _ladder-step writes its pid, then sleeps past
+// watchTestStepUp is a stand-in plugin root's swarm.sh whose _step-up writes its pid, then sleeps past
 // any test, as a step-up that waits on a new builder's start does.
-const watchTestStepUp = `[ "$1" = _ladder-step ] || exit 1
+const watchTestStepUp = `[ "$1" = _step-up ] || exit 1
 echo "$$" > "$WATCH_TEST_ROOT/step.pid"
 exec /bin/sleep 300
 `
 
-// A stand-in for a signal during a bridged step-up: the ladder's step-up runs through the bridge from
-// the watch's call (redScanDeps' LadderStep), and the watch sets that call's context to its catch's. If
+// A stand-in for a signal during a bridged step-up: redScanDeps' LadderStep runs the ladder's _step-up
+// through the bridge from the watch's call, and the watch sets that call's context to its catch's. If
 // it did not, the bridge would run bash with no context, and the end of the catch's context would
 // leave the step-up running; here that end must stop the bridged call and the bash it started.
 func TestWatchStopsABridgedStepUp(t *testing.T) {
@@ -277,6 +277,12 @@ func TestWatchStopsABridgedStepUp(t *testing.T) {
 	// The watch dies on its missing epic, after it took the catch's context.
 	if code := watchRun(c, catch, func(int) {}); code != 1 {
 		t.Fatalf("watch exit = %d, want 1; stderr:\n%s", code, stderr.String())
+	}
+	// y's builder on sonnet under sonnet,opus, so its step-up is due.
+	c.frame.agentsLog, c.frame.env = fx.root+"/agents.tsv", map[string]string{frameEnvStepUpBusy: "5"}
+	c.frame.settings = []setting{{key: ladderStepLadderKey, value: "sonnet,opus"}}
+	if err := os.WriteFile(c.frame.agentsLog, []byte("2026-12-17\tcode\ty\tclaude\tsonnet\thigh\tsid-y\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	d, ok := redScanDeps(c, nil, nil, nil)
 	if !ok {

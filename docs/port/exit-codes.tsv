@@ -184,6 +184,15 @@ _ladder-step	0	the build stepped up to the next model: the _step-up it ran exite
 _ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
 _ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
 _ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
+_ladder-next	0	printed the next rung: the first escalate_ladder model ranked above the model and not below min_model	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/escalate_ladder_test.sh
+_ladder-next	1	no rung is left or the model is not one of the ladder's, printing nothing; or stdout cannot take the line	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/ladder_top_rung_test.sh
+_ladder-next	2	other than one argument; says so	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go
+_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	internal/stepup/ladder.go:LadderStep	tests/tell_arms_test.sh internal/stepup/ladder_test.go
+_ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	internal/stepup/ladder.go:LadderStep	tests/watch_opened_test.sh internal/stepup/ladder_test.go
+_ladder-step	1	the frame's STEP_UP_BUSY or AGENT_NAME_MAX is no whole number; says so	cmd/swarm/ladder_step.go:ladderStepCmd	cmd/swarm/ladder_step_test.go
+_ladder-step	2	other than two or three arguments, or an empty <slug> or <trigger>; says so	cmd/swarm/ladder_step.go:ladderStepCmd	cmd/swarm/ladder_step_test.go
+_ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	internal/stepup/ladder.go:LadderStep	internal/stepup/ladder_test.go
+_ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	internal/stepup/ladder.go:LadderStep	tests/watch_opened_test.sh internal/stepup/ladder_test.go
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
@@ -424,8 +433,10 @@ _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStray
 _top-rung	0	the builder is on or above the ladder's top rung	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
 _top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
 _top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
-_top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
-_top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
+_top-rung-hold	0	the story is held for the lead (held_for: top-rung)	cmd/swarm/top_rung_hold.go:topRungHoldCmd	cmd/swarm/top_rung_hold_test.go tests/tell_arms_test.sh
+_top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway, or the frame's AGENT_NAME_MAX is no whole number; says why	internal/leadblock/toprung.go:Hold	cmd/swarm/top_rung_hold_test.go tests/tell_arms_test.sh
+_top-rung-hold	2	other than three arguments, or one empty; says so	cmd/swarm/top_rung_hold.go:topRungHoldCmd	cmd/swarm/top_rung_hold_test.go
+_top-rung-hold	143	a TERM (129 a HUP, 130 an INT) came during the block's write or the held_for: Set: that write finishes, then it exits with nothing more written or said	cmd/swarm/top_rung_hold.go:topRungHoldGuard	none
 _top-rung-since	0	printed when top-rung findings rounds count from, an empty line for neither a build nor a reset	cmd/swarm/top_rung_since.go:topRungSinceRun	tests/tell_arms_test.sh
 _top-rung-since	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/top_rung_since.go:topRungSinceRun	none
 _top-rung-since	2	other than one argument	cmd/swarm/top_rung_since.go:topRungSinceRun	none
