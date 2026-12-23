@@ -83,6 +83,11 @@ type Deps struct {
 	ReportEnd time.Time
 	// ReportSeconds is REPORT_SECONDS as bash holds it, for the line that names the deadline.
 	ReportSeconds string
+	// NonFixEnd, when set, is the one wait the gates' gh calls share outside a report (nonfixWaitLeft):
+	// the zero time until the first call sets it NonFixWait seconds on, so each later call gets only
+	// what is left. nil gives each call a wait of its own. Under a report ReportEnd rules, and it is
+	// not read. The calls run one after another: nothing guards it against two at once.
+	NonFixEnd *time.Time
 	// Tags is the run's one read of origin's tags, shared with next's stage step. nil gives each
 	// ReleaseDue and OriginTag a read of its own over the fields above.
 	Tags *OriginTagRead

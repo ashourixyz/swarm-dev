@@ -14,9 +14,11 @@ import (
 	"unicode/utf8"
 )
 
-// nonfixWaitDefault is how long, in seconds, the gate's one gh call may take outside a report when
-// NonFixWait is unset or is not a whole number of seconds from 1 up.
-const nonfixWaitDefault = 60
+// nonfixWaitDefault is SWARM_NON_FIX_WAIT's default: how long, in seconds, the gates' gh calls may
+// take outside a report when NonFixWait is unset or is not a whole number of seconds from 1 up. It is
+// the report's own default, and with NonFixEnd set the origin read and the gate's gh pr list share
+// it, so swarm.sh _step's two calls end inside the lead's Stop hook's 45 s.
+const nonfixWaitDefault = 30
 
 // nonfixLimit is the most merged PRs the one gh pr list reads: a change whose PR is past that prints
 // as having none.
@@ -74,9 +76,9 @@ type nonfixPR struct {
 // the board (Excludes); JudgeChange judges each one, in the own repo with the range's Patch-touches
 // trailers (nonfixAccepts). Its PR comes from one gh pr list of the PRs
 // merged from the day before from's commit date (UTC), through Host under a context made here that
-// ends at the report's deadline (ReportEnd), else after NonFixWait seconds (60 when it is not a
-// whole number from 1 up). A deadline under a millisecond away cuts the call at once, and gh never
-// starts.
+// ends at the report's deadline (ReportEnd), else after NonFixWait seconds (30 when it is not a
+// whole number from 1 up), or what is left of them when NonFixEnd shares them with an earlier gh
+// call. A deadline under a millisecond away cuts the call at once, and gh never starts.
 //
 // The error, its text the line bash prints on stderr, is for a board outside the repo, a repo that is
 // no <owner>/<repo>, a from or ref git cannot read as a commit (or that starts with -), a commit list
@@ -277,7 +279,7 @@ func (d Deps) nonfixDay(from string) (string, error) {
 
 // nonfixList is the one gh pr list of the PRs merged from day on, by merge commit, read as
 // nonfixParse reads it. The call is bounded by a context made here: the report's deadline under a
-// report, else the gate's wait.
+// report, else the gate's wait (nonfixWaitLeft).
 func (d Deps) nonfixList(repo, day string) (map[string]nonfixPR, error) {
 	what := "gh pr list --repo " + repo + " --state merged"
 	bound, cut := d.nonfixBound()
@@ -302,16 +304,36 @@ func (d Deps) nonfixList(repo, day string) (map[string]nonfixPR, error) {
 }
 
 // nonfixBound is how long the gh call may run: the time left to the report's deadline under a
-// report, else the gate's wait. cut is true when that deadline is under nonfixFloor away, or no clock
-// tells how far it is, so gh must not start.
+// report, else what nonfixWaitLeft gives. cut is true when that deadline is under nonfixFloor away, or
+// no clock tells how far it is, so gh must not start.
 func (d Deps) nonfixBound() (bound time.Duration, cut bool) {
 	if d.ReportEnd.IsZero() {
-		return time.Duration(d.nonfixWaitSeconds()) * time.Second, false
+		return d.nonfixWaitLeft()
 	}
 	if d.Clock == nil {
 		return 0, true
 	}
 	left := d.ReportEnd.Sub(d.Clock())
+	return left, left < nonfixFloor
+}
+
+// nonfixWaitLeft is how long a gate's gh call may run outside a report: with NonFixEnd set, the time
+// left to it, the first call setting it NonFixWait seconds on; else NonFixWait seconds of the call's
+// own. cut is true when under nonfixFloor of the shared wait is left, or no clock tells how much, so gh
+// must not start.
+func (d Deps) nonfixWaitLeft() (left time.Duration, cut bool) {
+	wait := time.Duration(d.nonfixWaitSeconds()) * time.Second
+	if d.NonFixEnd == nil {
+		return wait, false
+	}
+	if d.Clock == nil {
+		return 0, true
+	}
+	now := d.Clock()
+	if d.NonFixEnd.IsZero() {
+		*d.NonFixEnd = now.Add(wait)
+	}
+	left = d.NonFixEnd.Sub(now)
 	return left, left < nonfixFloor
 }
 

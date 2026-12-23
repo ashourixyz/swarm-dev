@@ -4,9 +4,10 @@
 # gone, herdr's answer, and the round's list from UPGRADE_HERDR with no herdr list call), _conduct-epic (a
 # cut conductor name, the backlog's), _review-round, _top-rung, _top-rung-since, _top-rung-hold (taken,
 # and refused on escalated_from:), _findings-goal (the /goal sent to TELL_PANE), _record-incident (slug=
-# and role=), _restart-session (resume_file's shape and not), _api-stopped, and _ladder-step with a
-# findings file, which reaches _step-up's brief, and STEP_UP_BUSY under a held lock.
-# herdr, gh and claude (tests/claude_stub.sh) are stubs on PATH.
+# and role=), _restart-session (resume_file's shape and not), _api-stopped, _stall-reads (a pane that runs
+# a test suite and one that does not), and _ladder-step with a findings file, which reaches _step-up's
+# brief, and STEP_UP_BUSY under a held lock.
+# herdr, gh, ps and claude (tests/claude_stub.sh) are stubs on PATH.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -41,6 +42,7 @@ case "$1 $2" in
   "agent start")  echo "$*" | sed -n 's/.*--session-id \([^ ]*\).*/\1/p' > "$H/sid"
                   echo "$3 $(echo "$*" | sed 's/.*--pane \([^ ]*\).*/\1/')" >> "$H/agents" ;;
   "agent read")   cat "$H/screen-$3" 2>/dev/null ;;
+  "pane process-info") cat "$H/pi-$4" 2>/dev/null ;;
   "agent prompt") if [ -s "$H/sid" ]; then
                     sid=$(cat "$H/sid")
                     python3 -c 'import datetime, json, sys
@@ -67,7 +69,12 @@ case "$*" in
   "repo view"*) echo o/proj ;;
 esac
 EOF
-chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh"
+# ps: with ps-tree there, its process tree for test_running's read; any other call runs the real ps.
+printf '#!/bin/sh\nH="%s"; PS="%s"\n' "${ROOT}" "$(command -v ps)" > "${STUB_BIN}/ps"
+cat >> "${STUB_BIN}/ps" <<'EOF'
+if [ "$*" = "-A -o pid=,ppid=,etime=,command=" ] && [ -f "$H/ps-tree" ]; then cat "$H/ps-tree"; else exec "$PS" "$@"; fi
+EOF
+chmod +x "${STUB_BIN}/herdr" "${STUB_BIN}/gh" "${STUB_BIN}/ps"
 
 P="${ROOT}/proj"; WT="${ROOT}/proj-wt/s1"
 # fresh <model> — a project whose story s1 is built on <model> since 09:00 by builder sess-1, idle in
@@ -162,6 +169,17 @@ check "_api-stopped of a turn ended on an API Error exits 0" "|0" "$(arm _api-st
 printf '%s\n' '> fix it' '⏺ Done.' > "${ROOT}/screen-w:1"
 check "_api-stopped of a turn that ended on a reply exits 1" "|1" "$(arm _api-stopped s1 w:1)"
 rm -f "${ROOT}/screen-w:1"
+
+# _stall-reads: stall_reads' line. Pane w:1's shell 4242 has a make test under it; pane w:2's shell 5555
+# has none. s1's session has no log (bg=0) and its worktree's signer is off (sign=0).
+printf '%s\n' "    1     0 10-00:00:00 /sbin/launchd" " 4242     1    02:00:00 -zsh" " 5555     1    02:00:00 -zsh" \
+  " 6000  4242    01:59:00 claude" " 6100  6000    00:30:00 make test JOBS=4" > "${ROOT}/ps-tree"
+echo '{"result":{"process_info":{"shell_pid":4242,"foreground_job":null}}}' > "${ROOT}/pi-w:1"
+echo '{"result":{"process_info":{"shell_pid":5555,"foreground_job":null}}}' > "${ROOT}/pi-w:2"
+check "_stall-reads of a pane that runs a test suite prints test=1" "bg=0 test=1 sign=0|0" "$(arm _stall-reads s1 w:1)"
+check "_stall-reads of a pane that runs none prints test=0" "bg=0 test=0 sign=0|0" "$(arm _stall-reads s1 w:2)"
+rm -f "${ROOT}/ps-tree" "${ROOT}/pi-w:1" "${ROOT}/pi-w:2"
+check "_stall-reads logs no line of its own" "0" "$(awk -F'\t' '$2 == "_stall-reads"' "${P}/.swarm/events.tsv" | wc -l | tr -d ' ')"
 check "no arm above logged a line of its own" "$((before + 1))" "$(lines)"
 
 # _findings-goal: with goal on, the /goal naming the review agent's findings goes to TELL_PANE, and the

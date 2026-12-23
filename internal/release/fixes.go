@@ -28,12 +28,6 @@ type FixesGate func(repo, from, ref string) (lines []string, err error)
 const (
 	// fixesRetry is NON_FIX_RETRY: how long a memo is read after it was written.
 	fixesRetry = 300 * time.Second
-	// fixesWaitDefault is the gh wait, in seconds, when the gate's gh wait setting (NonFixWait) is
-	// unset or not a whole number above 0.
-	fixesWaitDefault = 60
-	// fixesWaitMax is the longest gh wait a time.Duration holds, in seconds. A larger setting is read
-	// as this, where the bash's perl alarm takes it as it is.
-	fixesWaitMax = int64(1<<63-1) / int64(time.Second)
 	// fixesMinLeft is within's floor: a deadline less than this ahead cuts the call at once, and no gh
 	// starts.
 	fixesMinLeft = time.Millisecond
@@ -69,8 +63,6 @@ const (
 var (
 	// fixesNWO is an owner/name origin_nwo gives and caches: lower-case ASCII, one slash.
 	fixesNWO = regexp.MustCompile(`^[a-z0-9._-]+/[a-z0-9._-]+$`)
-	// fixesWait is a NonFixWait the bash takes: a whole number above 0.
-	fixesWait = regexp.MustCompile(`^[1-9][0-9]*$`)
 	// fixesKey is a memo key release_memo uses: the rule, a repo with no blank, both SHAs, then the
 	// board's path after a blank. A key with an empty part (no repo, a ref that does not resolve)
 	// fails it, so no memo is read or written for it.
@@ -189,8 +181,9 @@ func (d Deps) fixesOriginCached(cache, origin string) (string, bool) {
 // nameWithOwner lowered as Python's str.lower() lowers it, its trailing newlines off, and checked as an
 // owner/name. The bound is the report's deadline (ReportEnd) under a report (next, status), and a
 // deadline less than fixesMinLeft ahead cuts at once, starting no gh; with no report, as under
-// `swarm.sh _step`, which the lead's Stop hook runs, it is fixesWaitFor. Any failure, cut or answer
-// Python's json could not read or print gives false.
+// `swarm.sh _step`, which the lead's Stop hook runs, it is the gate's wait (nonfixWaitLeft), which
+// the gate's own gh pr list then shares when NonFixEnd is set. Any failure, cut or answer Python's
+// json could not read or print gives false.
 func (d Deps) fixesOriginAsk(origin string) (string, bool) {
 	var ctx context.Context
 	var cancel context.CancelFunc
@@ -200,7 +193,11 @@ func (d Deps) fixesOriginAsk(origin string) (string, bool) {
 		}
 		ctx, cancel = context.WithDeadline(context.Background(), d.ReportEnd)
 	} else {
-		ctx, cancel = context.WithTimeout(context.Background(), d.fixesWaitFor())
+		left, cut := d.nonfixWaitLeft()
+		if cut {
+			return "", false
+		}
+		ctx, cancel = context.WithTimeout(context.Background(), left)
 	}
 	defer cancel()
 	run := d.Host.Run(ctx, "repo", "view", origin, "--json", fixesNameField)
@@ -226,19 +223,6 @@ func (d Deps) fixesOriginAsk(origin string) (string, bool) {
 	}
 	name = strings.TrimRight(name, "\n")
 	return name, fixesNWO.MatchString(name)
-}
-
-// fixesWaitFor is the gh wait with no report: the gate's gh wait setting (NonFixWait) in seconds, 60
-// when it is unset or not a whole number above 0.
-func (d Deps) fixesWaitFor() time.Duration {
-	if !fixesWait.MatchString(d.NonFixWait) {
-		return fixesWaitDefault * time.Second
-	}
-	n, err := strconv.ParseInt(d.NonFixWait, 10, 64)
-	if err != nil || n > fixesWaitMax {
-		n = fixesWaitMax
-	}
-	return time.Duration(n) * time.Second
 }
 
 // fixesMemoKey is release_memo's key for from..ref in repo: the rule's version (so a memo written

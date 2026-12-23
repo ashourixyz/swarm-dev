@@ -144,7 +144,7 @@ func TestPatchHoldGroup(t *testing.T) {
 // no patch, and its line must name the failure. If someone reads the failure as no hold, the arm names
 // the patch and this goes red; if the line drops the error, it goes red too.
 func TestPatchHoldUnread(t *testing.T) {
-	const why = "patch kinds: non_fix_change: gh pr list --repo " + releaseTestNWO + " --state merged gave no answer within 60 s"
+	const why = "patch kinds: non_fix_change: gh pr list --repo " + releaseTestNWO + " --state merged gave no answer within 30 s"
 	want := patchHoldUnread + releaseTagPrefix + releaseTestVersion + patchHoldUnreadTail + why
 	for _, tc := range []struct {
 		name  string
