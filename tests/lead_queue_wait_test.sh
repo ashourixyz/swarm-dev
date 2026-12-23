@@ -481,20 +481,28 @@ check "one poll reads ps -A -ww twice, both resend_pass's" "$(grep -c '^ps -A -w
 check "no ps -A -ww after the resend's Enter: prompt_lines reads none of its own" \
   "$(awk '/^herdr pane send-keys / { on = 1 } on && /^ps -A -ww / { n++ } END { print n + 0 }' "${WL}")" 0
 # A wait --lead runs poll after poll in one process: resend_pass, each poll's first reader, drops the last
-# poll's list even when it reads none, so prompt_lines (poll_ps) reads ps afresh.
-stale="$(
-  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_top_rung_rounds=2; mkdir -p "${PROJECT_DIR}"
-  # shellcheck source=bin/lib/agents.sh
-  source "${REPO}/bin/lib/agents.sh"
-  # shellcheck source=bin/lib/lifecycle.sh
-  source "${REPO}/bin/lib/lifecycle.sh"
-  POLL_PS="last poll"; POLL_PS_OK=1; LEAD_AGENTS_OK=""
-  resend_pass
-  # shellcheck disable=SC2329  # poll_ps calls it, in place of the real ps
-  ps() { echo "this poll"; }
-  poll_ps && echo "${NO_AGENT_PS}"
-)"
-check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
+# poll's list even when it reads none, so each poll reads ps -A -ww afresh. The next run's poll finds the
+# brief still unsent after the Enter and prints its unsent brief: line. A run after it has nothing new to
+# print, so it polls on; each poll starts with its one herdr agent list. Once the third poll has started,
+# the first two are done, and the run is stopped by its pid: each of the two read ps -A -ww for the marked
+# builder's pane.
+# wrun <timeout-ms> — the run in the W project, which takes the caller's process: call it in a subshell.
+wrun() {
+  cd "${W}" && exec env -u SWARM_PROJECT HOME="${ROOT}/home" CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects" PATH="${WB}:${ROOT}/bin:${PATH}" \
+    HERDR_ENV=1 HERDR_PANE_ID=w:lead SWARM_LEAD_POLL=1 bash "${REPO}/bin/swarm.sh" wait --lead "$1" 2>&1
+}
+check "the next poll prints the builder's unsent brief: line" "$( (wrun 0) | grep -c "^unsent brief: ${WR}, ")" 1
+: > "${WL}"
+(wrun 60000 > "${ROOT}/ps-run.out") & wpid=$!
+lists() { grep -c '^herdr agent list' "${WL}" || true; }
+for ((i = 0; i < 600; i++)); do
+  if (( $(lists) >= 3 )) || ! kill -0 "${wpid}" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+kill "${wpid}" 2>/dev/null || true; wait "${wpid}" 2>/dev/null || true
+check "a run with nothing new to print polls on until it is stopped" "$(grep -v '^wait-failed: exit 143,' "${ROOT}/ps-run.out")|$(( $(lists) >= 3 ))" "|1"
+check "each of its first two polls reads ps -A -ww" \
+  "$(awk '/^herdr agent list/ { if (p) printf "%s%d", (p > 1 ? " " : ""), (n > 0); p++; n = 0 } /^ps -A -ww / { n++ }' "${WL}" | cut -d' ' -f1,2)" "1 1"
 # resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
 # that failed among them (a usage error, a binary that could not start), reads as busy, so resend_pass skips
 # the agent and sends no Enter on a check it could not make.
@@ -560,20 +568,24 @@ qwork 2026-12-01T11:00:00Z
 check "status lists no question for an agent that worked since the record" \
   "$(qrun status | sed -n '/^Waiting on you$/,/^$/p' | grep -c '^  question: ')" 0
 # resend_pass picks its rows with the binary's _resend-rows entry. With SWARMDEV_BIN naming a missing
-# file, binary_run's die ends only the $(...) around it: the pass returns 0 and reads no pane. The same
-# pass with the run's own binary reads the idle builder's pane, its brief unsent, so the project has a row.
-N="${ROOT}/nobin"; NL="${ROOT}/nobin.log"; NR="lqnr$$"
-mkdir -p "${N}/.swarm/state" "${N}/.swarm/lead"
+# file, binary_run's die ends only the $(...) around it: the pass returns 0 and reads no pane. A wait --lead 0
+# with the run's own binary reads the idle builder's pane, its brief unsent and its session with no turn
+# since, once, and sends it Enter: resend_pass read it, since prompt_lines sends no key.
+N="${ROOT}/nobin"; NL="${ROOT}/nobin.log"; NR="lqnr$$"; NS=33333333-4444-5555-6666-777777777777
+mkdir -p "${N}/.claude/swarm" "${N}/docs/stories" "${N}/.swarm/state" "${N}/.swarm/lead" "${CLAUDE_CONFIG_DIR}/projects/nobin"
+git -C "${N}" init -q; : > "${N}/.claude/swarm/config"
+printf '2026-10-26\tcode\t%s\tclaude\topus\thigh\t%s\n' "${NR}" "${NS}" > "${N}/.swarm/agents.tsv"
+: > "${CLAUDE_CONFIG_DIR}/projects/nobin/${NS}.jsonl"
 printf 'w:p1 %s\n' "${NR}" > "${N}/.swarm/state/tab"
 printf '2026-10-26T00:00:00Z\tstory\t%s\t-\tok\n' "${NR}" > "${N}/.swarm/events.tsv"
-# Its herdr logs each call and reads the paste from every pane.
+# Its herdr logs each call, lists the builder idle in w:p1 and reads the paste from every pane.
 mkdir -p "${ROOT}/nobin-bin"
 # shellcheck disable=SC2016 # the stub expands $* and $1 $2
-printf '#!/bin/sh\necho "herdr $*" >> "%s"\n[ "$1 $2" != "agent read" ] || exec cat "%s"\necho %s\n' \
-  "${NL}" "${ROOT}/ps-p1.txt" "'{\"result\":{}}'" > "${ROOT}/nobin-bin/herdr"
+printf '#!/bin/sh\necho "herdr $*" >> "%s"\n[ "$1 $2" != "agent read" ] || exec cat "%s"\n[ "$1 $2" != "agent list" ] || exec echo %s\necho %s\n' \
+  "${NL}" "${ROOT}/ps-p1.txt" "'{\"result\":{\"agents\":[{\"name\":\"${NR}\",\"pane_id\":\"w:p1\",\"agent_status\":\"idle\"}]}}'" \
+  "'{\"result\":{}}'" > "${ROOT}/nobin-bin/herdr"
 chmod +x "${ROOT}/nobin-bin/herdr"
-# nobin_pass [binary] — resend_pass's exit and how many panes it read, with SWARMDEV_BIN naming [binary],
-# or unset (a checkout builds its own) when it is empty.
+# nobin_pass <binary> — resend_pass's exit and how many panes it read, with SWARMDEV_BIN naming <binary>.
 nobin_pass() (
   PROJECT_DIR="${N}"; STATE_DIR="${N}/.swarm/state"; SWARM_HOME="${REPO}"; BOARD="${N}/docs"; AGENT_NAME_MAX=32; CFG_top_rung_rounds=2
   # shellcheck source=bin/lib/agents.sh
@@ -587,7 +599,8 @@ nobin_pass() (
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
   conductor_name() { echo conduct-backlog; }
-  if [[ -n "$1" ]]; then export SWARMDEV_BIN="$1"; else unset SWARMDEV_BIN; fi
+  export SWARMDEV_BIN="$1"
+  # shellcheck disable=SC2030 # its own PATH, for this subshell alone
   PATH="${ROOT}/nobin-bin:${PATH}"; : > "${NL}"
   LEAD_AGENTS_OK=1; LEAD_AGENTS="{\"result\":{\"agents\":[{\"name\":\"${NR}\",\"pane_id\":\"w:p1\",\"agent_status\":\"idle\"}]}}"
   local rc=0; resend_pass > /dev/null 2>&1 || rc=$?
@@ -595,8 +608,12 @@ nobin_pass() (
 )
 check "resend_pass with SWARMDEV_BIN naming a missing file returns 0 and reads no pane" \
   "$(nobin_pass "${ROOT}/no-such-binary")" "0 0"
-# shellcheck disable=SC2031 # the run's own SWARMDEV_BIN; nobin_pass sets it only in its subshell
-check "resend_pass with the run's binary reads the idle builder's pane" "$(nobin_pass "${SWARMDEV_BIN:-}")" "0 1"
+: > "${NL}"
+# shellcheck disable=SC2031 # nobin_pass sets PATH only in its subshell
+(cd "${N}" && env -u SWARM_PROJECT HOME="${ROOT}/home" CLAUDE_PROJECTS_DIR="${CLAUDE_CONFIG_DIR}/projects" PATH="${ROOT}/nobin-bin:${ROOT}/bin:${PATH}" HERDR_ENV=1 HERDR_PANE_ID=w:lead \
+  bash "${REPO}/bin/swarm.sh" wait --lead 0 > /dev/null 2>&1) || true
+check "a wait --lead 0 with the run's binary reads the idle builder's pane once and sends it Enter" \
+  "$(grep -c '^herdr agent read w:p1 ' "${NL}" || true)|$(grep -c '^herdr pane send-keys w:p1 Enter$' "${NL}" || true)" "1|1"
 
 [[ ${fails} -eq 0 ]] || { echo "${section}"; echo "${fails} failed"; exit 1; }
 echo "all passed"

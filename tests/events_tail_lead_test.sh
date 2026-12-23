@@ -15,7 +15,7 @@
 #     cut-short starts `(try N of M) started`, `started (try N of M)`), and `swarm.sh wait --lead 0` the
 #     sign-blocked: line (sign-blocked: and sign-clear: incidents) and the stuck: line (a findings tell).
 #     Four awk readers cut the tail through EVENT_OUTCOME_AWK, and the stuck: lines in the binary's Go.
-#   - a tell ok row: resend_pass counts it as a delivery.
+#   - a tell ok row: resend_pass counts it as a delivery, read from outside through `swarm.sh wait --lead 0`.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_helpers.sh"
@@ -37,8 +37,8 @@ check() { # <name> <test...>
   if "$@"; then echo "ok   ${name}"; else echo "FAIL ${name}"; fails=$((fails + 1)); fi
 }
 
-# with_lib — source bin/lib over the project in the cwd, as swarm.sh does, for stepped_up_since and resend_pass,
-# which no swarm.sh form runs alone. Run it in a subshell: the readers below are each one, through
+# with_lib — source bin/lib over the project in the cwd, as swarm.sh does, for stepped_up_since, which no
+# swarm.sh form runs alone. Run it in a subshell: the readers below are each one, through
 # same_output's $(...). It gives binary_run its frame.
 with_lib() {
   PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/docs"; AGENT_NAME_MAX=32
@@ -53,8 +53,7 @@ with_lib() {
   source "${REPO}/bin/lib/merge.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
-  # resend_pass runs the binary's _resend-rows and stepped_up_since its _stepped-up-since, so binary_run gets
-  # swarm.sh's die and settings.
+  # stepped_up_since runs the binary's _stepped-up-since, so binary_run gets swarm.sh's die and settings.
   # shellcheck source=bin/lib/binary.sh
   source "${REPO}/bin/lib/binary.sh"
   die() { echo "$*" >&2; exit 1; }; DIE_FILE=""; DIE_LEVEL=-1; CONFIG_KEYS=""; board_rel() { :; }; BOARD_IN_REPO=0
@@ -329,29 +328,17 @@ check "sign-blocked: names zzsg alone untailed, zzsh's being cleared" \
 check "stuck: names zzst's findings untailed, so a tailed tell ok row counts as told" \
   grep -qxF "stuck: zzst ${PR}/9 (findings pending 60 min), exit: swarm.sh tell zzst resume <file>" "${LEAD_PLAIN}/reads.out"
 
-# --- a tell ok row: a delivery for resend_pass.
+# --- a tell ok row: a delivery for resend_pass, read from outside. herdr lists zzst idle in w:p1, a pane
+# its project opened, and reads its box clear, so one `swarm.sh wait --lead 0` records the tell's delivery
+# in .swarm/lead/resend.
 TELL="${ROOT}/tell.tsv"
 printf '2026-02-02T00:00:00Z\ttell\tzzst\twa:pa\tok\n' > "${TELL}"
-mkdir -p "${ROOT}/bin"
-printf '#!/bin/sh\necho "an idle box"\n' > "${ROOT}/bin/herdr"
-chmod +x "${ROOT}/bin/herdr"
-
-# tell_resend — resend_pass for zzst, idle in w:p1 with a clear box; prints what it recorded in LEAD_RESENT.
-tell_resend() (
-  # resend_pass picks its rows through binary_run _resend-rows, with with_lib's frame.
-  with_lib
-  PATH="${ROOT}/bin:${PATH}"
-  LEAD_AGENTS_OK=1; LEAD_AGENTS='{"result":{"agents":[{"name":"zzst","pane_id":"w:p1","agent_status":"idle"}]}}'
-  own_panes() { echo w:p1; }; conductor_name() { echo conduct-backlog; }; resend_busy() { return 1; }
-  resend_pass
-  cat "${LEAD_RESENT}"
-)
-
 pair tell "${TELL}"
+for d in "${PLAIN}" "${TAILED}"; do listed "${d}" zzst; (cd "${d}" && in_herdr wait --lead 0 > /dev/null) || true; done
 check "resend_pass counts a tailed tell ok row as delivered, as the untailed one" \
-  same_output "${PLAIN}" "${TAILED}" tell_resend
+  same_output "${PLAIN}" "${TAILED}" cat .swarm/lead/resend
 check "resend_pass untailed records the tell's delivery" \
-  test "$(cd "${PLAIN}" && tell_resend)" = $'zzst\t2026-02-02T00:00:00Z\ttell\t1'
+  test "$(cat "${PLAIN}/.swarm/lead/resend" 2>/dev/null)" = $'zzst\t2026-02-02T00:00:00Z\ttell\t1'
 
 [[ ${fails} -eq 0 ]] || { echo "${fails} failed"; exit 1; }
 echo "all passed"

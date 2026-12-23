@@ -8,7 +8,6 @@
 # running conductor, or the agents in ${FX}/agents, read once per poll for its agent list (no-agent:
 # lines, no_agent_test.sh), and once more before a poll prints a line that says an agent is missing.
 # Both log each call.
-# ln is a stub that fails while ${FX}/ln.fail exists and waits as many seconds as ${FX}/ln.slow holds.
 # ps is the real one. A read of every process (-A) drops the real swarm.sh merge lines, which other tests on the
 # machine make, and adds the lines of ${FX}/ps: a fixture process list.
 # shellcheck disable=SC2034,SC2153 # the files that source it set ROOT and SWARM, and use these variables
@@ -84,12 +83,14 @@ esac
 STUB
 # herdr: conduct-e is running, busy, or the agents ${FX}/agents lists; its list fails while that file
 # holds FAIL, and ${FX}/agents.then, once there, replaces it after the next list (a list that changes
-# between two reads). An agent start (the review agent wait --lead starts again) gets a pane, and its
-# brief reads as taken. A pane's process info is ${FX}/pi, and a read of pane <pane> prints ${FX}/pane.<pane>.
+# between two reads). While ${FX}/herdr.slow is there, a list first waits as many seconds as it holds and
+# removes it, so only the first list is slow. An agent start (the review agent wait --lead starts again)
+# gets a pane, and its brief reads as taken. A pane's process info is ${FX}/pi, and a read of pane <pane> prints ${FX}/pane.<pane>.
 printf '#!/bin/sh\necho "$*" >> "%s"\nFX="%s"\n' "${ROOT}/herdr.log" "${FX}" > "${ROOT}/bin/herdr"
 cat >> "${ROOT}/bin/herdr" <<'STUB'
 case "$1 $2" in
-  "agent list") [ "$(cat "${FX}/agents" 2>/dev/null)" != FAIL ] || exit 1
+  "agent list") [ ! -e "${FX}/herdr.slow" ] || { sleep "$(cat "${FX}/herdr.slow")"; rm -f "${FX}/herdr.slow"; }
+                [ "$(cat "${FX}/agents" 2>/dev/null)" != FAIL ] || exit 1
                 cat "${FX}/agents" 2>/dev/null || echo '{"result":{"agents":[{"name":"conduct-e","agent_status":"working","pane_id":"w:c"}]}}'
                 [ ! -e "${FX}/agents.then" ] || mv "${FX}/agents.then" "${FX}/agents" ;;
   "pane process-info") cat "${FX}/pi" 2>/dev/null || echo '{"result":{}}' ;;
@@ -103,12 +104,6 @@ case "$1 $2" in
   *) echo '{"result":{}}' ;;
 esac
 STUB
-printf '#!/bin/sh\nFX="%s"\n' "${FX}" > "${ROOT}/bin/ln"
-cat >> "${ROOT}/bin/ln" <<'STUB'
-[ ! -e "${FX}/ln.fail" ] || exit 1
-sleep "$(cat "${FX}/ln.slow" 2>/dev/null || echo 0)"
-STUB
-printf 'exec %s "$@"\n' "$(command -v ln)" >> "${ROOT}/bin/ln"
 printf '#!/bin/sh\nFX="%s"; PS="%s"\n' "${FX}" "$(command -v ps)" > "${ROOT}/bin/ps"
 cat >> "${ROOT}/bin/ps" <<'STUB'
 case " $* " in
@@ -120,7 +115,7 @@ case " $* " in
 esac
 STUB
 cp "$(dirname "${BASH_SOURCE[0]}")/claude_stub.sh" "${ROOT}/bin/claude"
-chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr" "${ROOT}/bin/ln" "${ROOT}/bin/ps" "${ROOT}/bin/claude"
+chmod +x "${ROOT}/bin/gh" "${ROOT}/bin/herdr" "${ROOT}/bin/ps" "${ROOT}/bin/claude"
 printf 'w:c conduct-e\n' > "${P}/.swarm/state/e"
 
 # checks <conclusion> [sha] — the head's (or <sha>'s) one check run, completed with <conclusion>, or
@@ -146,7 +141,7 @@ fix_stop() {
 # fresh [config line]... — a board with one held story, h, and nothing else; no events, no earlier run.
 fresh() {
   stop; fix_stop; rm -f "${FX:?}/ps"
-  rm -f "${B}"/*.md "${P}/.swarm/events.tsv" "${FX}/view.fail" "${FX}/view.slow" "${FX}/ln.slow" "${FX}/ln.fail" "${FX}"/head.* "${FX}"/*.checks "${FX}/runs" "${FX}/wf.hang"; rm -rf "${P}/.swarm/lead" "${ROOT}"/*.log "${FX}/wf"
+  rm -f "${B}"/*.md "${P}/.swarm/events.tsv" "${FX}/view.fail" "${FX}/view.slow" "${FX}/herdr.slow" "${FX}"/head.* "${FX}"/*.checks "${FX}/runs" "${FX}/wf.hang"; rm -rf "${P}/.swarm/lead" "${ROOT}"/*.log "${FX}/wf"
   again
   printf '%s\n' "$@" > "${P}/.claude/swarm/config"
   echo "${H}" > "${FX}/head"; checks success

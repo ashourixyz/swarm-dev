@@ -6,7 +6,7 @@
 # alone, within its three tries, through a real swarm.sh review-agent. A failed queue read, INT or HUP
 # from outside, and a running conductor beside a new held story each get their line, and close still
 # finds a pane the poll saw.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
