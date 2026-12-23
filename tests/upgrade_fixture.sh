@@ -59,7 +59,7 @@ BEFORE="$(tree_state)"
 
 # A project whose path holds a space. A conductor and two builders of epic e (b1 recorded under s0,
 # its session before a /clear; herdr has s1 in its pane now), and x1's builder of another epic.
-printf 'w:c conductor\nw:b1 b1\nw:b2 b2\nw:x1 x1\nw:r review-b1\n' > "${P}/.swarm/state/e"   # a conductor's record reads conductor, as start_conductor writes it
+printf 'w:c conductor\nw:b1 b1\nw:b2 b2\nw:x1 x1\nw:r review-b1\n' > "${P}/.swarm/state/e"   # a conductor's record reads conductor, as the conduct entry's start writes it
 printf '%s\n' $'2026-10-20\tconduct\tconduct-e\tclaude\topus\thigh\tsc' $'2026-10-20\tcode\tb1\tclaude\tsonnet\thigh\ts0' \
   $'2026-10-20\tcode\tb2\tclaude\tsonnet\thigh\ts2' $'2026-10-20\tcode\tx1\tclaude\tsonnet\thigh\tsx' \
   $'2026-10-20\treview\treview-b1\tclaude\tsonnet\thigh\tsr' $'2026-10-21\treview\treview-b1\tcodex\tdefault\thigh\t-' > "${P}/.swarm/agents.tsv"   # review-b1 is codex now

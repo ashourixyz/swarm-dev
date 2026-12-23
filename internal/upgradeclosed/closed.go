@@ -34,7 +34,7 @@ const (
 // claudeKind is agents.tsv's kind for a Claude agent.
 const claudeKind = "claude"
 
-// conductorRecord is the name a conductor's tab record holds (start_conductor's pane name).
+// conductorRecord is the name a conductor's tab record holds (internal/conduct's Start's pane name).
 const conductorRecord = "conductor"
 
 // backlogEpic is the word conductor_name takes for the backlog's conductor.

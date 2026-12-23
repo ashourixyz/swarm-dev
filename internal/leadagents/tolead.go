@@ -1,7 +1,7 @@
 package leadagents
 
 // tolead.go is wait --lead's note: line: a conductor that needs the lead between its reports writes
-// .swarm/inbox/to-lead-<epic>-<topic>.md, as its brief (conduct_brief in bin/lib/build.sh) says, and
+// .swarm/inbox/to-lead-<epic>-<topic>.md, as its brief (internal/brief's ConductBrief) says, and
 // the lead reads and deletes it. It has no bash form: before it, nothing read those files. The
 // _lead-queue entry (cmd/swarm/lead_queue.go) runs it as the queue's last producer.
 

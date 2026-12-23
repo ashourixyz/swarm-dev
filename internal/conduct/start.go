@@ -1,8 +1,8 @@
 package conduct
 
 // This file is start_conductor (bin/lib/build.sh:745-812 at a0060f02): a conductor's checks, in bash's
-// order, its start in its epic's workspace, and what it leaves. Nothing runs it yet: the conduct entry
-// (conduct-go) will, filling StartDeps.
+// order, its start in its epic's workspace, and what it leaves. The conduct entry (cmd/swarm/conduct.go)
+// runs it, filling StartDeps.
 
 import (
 	"errors"

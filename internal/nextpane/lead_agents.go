@@ -14,8 +14,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/workspaces"
 )
 
-// Label is the label after `<project><sep>` of the workspace the lead's own agents open in, bash's
-// LEAD_AGENTS_LABEL. conduct refuses an epic of that name (bin/lib/build.sh).
+// Label is the label after `<project><sep>` of the workspace the lead's own agents open in. conduct
+// refuses an epic of that name, or of that parent: (internal/conduct's Start).
 const Label = "lead-agents"
 
 const (
