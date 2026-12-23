@@ -131,8 +131,9 @@ _deliver-prompt	2	not eight arguments, or a prompt timeout, reads, retries or ba
 _dropped-hold	0	printed the hold's outcome on three lines: pass, held, unchecked or refuse; the record line; then the hold's what, its why or the refusal	internal/merge/droppedhold.go:DroppedHold	cmd/swarm/dropped_hold_test.go tests/merge_rules_gates_test.sh
 _dropped-hold	1	not six or seven arguments, an <owner/repo> or <base> no PR URL or branch name holds, a <n> that is not digits, a <head> that is no full SHA or a <wait> that is no whole number; says so on stderr	cmd/swarm/dropped_hold.go:droppedHoldEntry	cmd/swarm/dropped_hold_test.go
 _dropped-hold	143	a TERM (129 a HUP, 130 an INT) stopped a read: its group is killed, the refs deleted and nothing printed	cmd/swarm/refs.go:refsStopped	none
-_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	bin/lib/lifecycle.sh:escalate_story	tests/close_arms_test.sh
-_escalate-story	1	its block could not be written; the story is as it was	bin/lib/lifecycle.sh:lead_block	none
+_escalate-story	0	an escalate build: the story is held for the lead, logged escalated and said so; any other role's: nothing	internal/leadblock/escalate.go:Escalate	tests/close_arms_test.sh
+_escalate-story	1	the story's kind could not be read, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	cmd/swarm/escalate_story.go:escalateStoryRun	none
+_escalate-story	2	other than two or three arguments, or an empty slug or attempt; says so	cmd/swarm/escalate_story.go:escalateStoryRun	none
 _fetch-branch	0	fetched origin's branch into origin/<branch>	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	the fetch failed and ls-remote did not say origin lacks the branch: a failed read, one cut at its bound or the report's deadline, or one never started for want of time	internal/base/refs.go:FetchBranch	cmd/swarm/refs_test.go
 _fetch-branch	1	not two arguments, or an empty dir; says so (never 2, which its callers read as a branch origin lacks)	cmd/swarm/refs.go:refsFetchBranch	cmd/swarm/refs_test.go

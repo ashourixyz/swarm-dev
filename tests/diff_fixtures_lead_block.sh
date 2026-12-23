@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_block.sh — tests/diff_run.sh's fixtures for the lead's blocks a close writes
-# (bin/lib/lifecycle.sh's escalate_story, impossible_story and held_story, which the binary's close runs
-# as the `_escalate-story`, `_impossible-story` and `_held-story` arms) and for a close the ladder
+# (internal/leadblock's Escalate, which the binary's close runs in process, and bin/lib/lifecycle.sh's
+# impossible_story and held_story, which it runs as the `_impossible-story` and `_held-story` arms; each
+# body fixture runs one alone by its entry or arm name) and for a close the ladder
 # steps up in place. A base and a head that port them must print the same lines, exit the same way,
 # write the same files (events.tsv, the story's state file, its .swarm/escalated/<slug> block) and make
 # the same herdr and gh calls. Each runs in cl_project's project (tests/diff_fixtures_close.sh), its
@@ -43,7 +44,7 @@ fx_lead_block_escalated() {
   FX_CALLS+=("gh pr list" "herdr tab close w:t1" "herdr tab close w:t2")
 }
 
-# fx_lead_block_escalated's first close, of a story with no kind: line: escalated_from: is NO_KIND_LINE,
+# fx_lead_block_escalated's first close, of a story with no kind: line: escalated_from: is internal/reset's NoKindLine,
 # and its block says a reset takes the kind: line out again.
 fx_lead_block_no_kind() {
   cl_project; lbk_builder nk w:1 w:t1 escalate; lbk_closes "nk met"
@@ -125,7 +126,7 @@ lbk_frame() {
   rm -f "${ROOT}/lbk-env"
 }
 
-# escalate_story eb 1, alone: eb's newest agents.tsv line is an escalate build, so the story is the
+# _escalate-story eb 1, alone: eb's newest agents.tsv line is an escalate build, so the story is the
 # lead's, with its block and escalated line.
 fx_escalate_story_body() {
   cl_project; lbk_builder eb w:1 w:t1 escalate "kind: code"; lbk_body _escalate-story eb 1 "${LBK_PRS}"

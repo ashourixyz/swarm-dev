@@ -278,3 +278,4 @@ brief_trailers_body python3 awk sed perl curl grep tr
 close_idle_body python3 awk sed perl
 init_body python3 awk sed perl curl tr grep tail head find sort cp mv mktemp mkdir rmdir chmod dirname cmp date cat
 epic_env_body python3 awk sed perl
+escalate_story_body python3 awk sed perl curl tr date mkdir grep dirname mktemp mv rm

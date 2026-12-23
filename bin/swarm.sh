@@ -679,7 +679,6 @@ dispatch() {
     # close's (cmd/swarm/close.go): each runs bare or in a condition, as its bash callers run it. A PR list is gh's JSON.
     _impossible-story) impossible_story "${1:?slug}" "${3:-}" "${2:?listed}" ;;
     _held-story) held_story "${1:?slug}" "${2:?cause}" "${3:-}" ;;
-    _escalate-story) escalate_story "${1:?slug}" "${2:?attempt}" "${3:-}" ;;
     # reconcile's and review's (cmd/swarm/reconcile_arms.go): each runs bare or in a condition, as its bash
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
