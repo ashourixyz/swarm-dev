@@ -1106,6 +1106,10 @@ internal/panes/write*.go internal/panes/testdata/write.json internal/iface/tabs.
 # the tests that read an incident's or a pane-closed line's fields, run _archive, or reach next's and the lead's
 # record reads, and the Go row's tests as its floor.
 cmd/swarm/close_records*.go	tests/close_test.sh tests/incidents_test.sh tests/agent_state_test.sh tests/lib_path_test.sh tests/cost_test.sh tests/next_test.sh tests/plan_lines_test.sh tests/lead_reads_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The failed step-up's note to its conductor (cmd/swarm/step_up_note.go's newStepUpNote): its own Go test, over a
+# herdr stub and a stub swarm.sh; escalate_ladder_test.sh drives the note once the step-up entries pass it in.
+# The Go row's tests are its floor.
+cmd/swarm/step_up_note*.go	tests/escalate_ladder_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 go.mod go.sum cmd/** internal/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The workflows: the tests that name the file, and workflow_triggers_test.sh, which reads every
 # workflow through a glob and names none.
