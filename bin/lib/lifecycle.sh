@@ -317,30 +317,13 @@ start_rung() {
 # rung_late <slug> <model> <err> [who] — when start_agent's stderr <err> says the brief may have gone out
 # (the tries review-agent's StartFailed reads as unclear, start_unclear's words) and the agent was not blocked on a question before
 # it, warn that <slug>'s new <model> builder has not shown it took up its brief, and read it by its
-# pane once more over SLOW_PROMPT_TIMEOUT_MS (prompt_settle, against a fresh agent: idle, no turn).
+# pane once more over SLOW_PROMPT_TIMEOUT_MS (prompt.Settle, against a fresh agent: idle, no turn).
 # Succeeds when that read finds it working, blocked or past a turn; fails on any other <err>, with no
 # pane (gone), or when it is still idle with no turn, and start_rung closes it. Returns 2 when the read
 # is unsure (herdr gave no status twice in a row), and start_rung keeps the pane. [who] names the caller
 # in its messages: step-up (start_rung's), or restart (restart_settle's), whose pane is never closed here.
-rung_late() {
-  # shellcheck disable=SC2034 # prompt_settle reads SETTLE_READS
-  local SETTLE_READS=$((SLOW_PROMPT_TIMEOUT_MS / 5000)) pane v who="${4:-step-up}"
-  case "$3" in
-    *agent_blocked*) return 1 ;;
-    *"may or may not have the brief"*|*"herdr sent it the brief"*|*"reply to the brief could not be read"*) ;;
-    *) return 1 ;;
-  esac
-  pane="$(agent_field "$(agent_name "$1")" pane_id)"
-  [[ -n "${pane}" ]] || return 1
-  echo "${who}: warning: $1's $2 builder has not shown it took up its brief; its pane is kept and read again for $((SLOW_PROMPT_TIMEOUT_MS / 1000))s$([[ "${who}" != step-up ]] || echo " before it is closed")" >&2
-  v="$(prompt_settle "${pane}" idle -)"
-  case "${v}" in
-    taken) return 0 ;;
-    "again idle") return 1 ;;
-  esac
-  echo "${who}: $1's $2 builder: ${v#unsure }" >&2
-  return 2
-}
+# The binary's _rung-late entry (cmd/swarm/rung_late.go, internal/rung's Late) does it.
+rung_late() { binary_run _rung-late "$@"; }
 
 # step_up_failed <slug> — the exit trap of step_up once the old builder is closed, and of step_up_resume
 # once it rewrote the marker: on a failure (the .step-up marker kept for step-up --resume, which also
