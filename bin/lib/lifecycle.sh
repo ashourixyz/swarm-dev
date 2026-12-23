@@ -100,54 +100,13 @@ step_up_story() {
   STEP_PRS="${out#*$'\n'}"
 }
 
-# step_up_resume <slug> — `step-up --resume`: start the rung a step-up closed the old builder for but
-# could not start, from the brief and .step-up marker it wrote, once the story still passes
-# step_up_story (a story made kind: lead since gets no agent).
-step_up_resume() {
-  local slug="$1" rung
-  local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1"
-  [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]] \
-    || die "step-up --resume: no step-up of '${slug}' waits to start (no .swarm/briefs/${slug}.step-up)"
-  # One step-up of a story at a time (ladder_step's lock): a refused resume leaves the marker as it is.
-  step_lock "${lock}" || die "step-up --resume: another step-up of ${slug} is running; nothing was started"
-  # The rung read under the lock: a resume that ran between the check above and the lock started it
-  # (start_rung removes the marker) and freed the lock, so this one must start no second builder, and
-  # nothing failed, so it logs nothing. A marker with an empty first line is no rung to start either.
-  rung="$(head -1 "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" 2>/dev/null)" || rung=""
-  [[ -n "${rung}" ]] || { rm -rf "${lock}"; die "step-up --resume: ${slug}'s .swarm/briefs/${slug}.step-up is gone or empty since the check above (a resume that ran meanwhile started the rung); nothing was started"; }
-  # Its own pid next, and closed, since a resume only follows a close, so the lead's poll reads the
-  # resume as under way from here. From here a refusal is a failed resume too: it logs its
-  # step-up:failed line, and the lock goes on any exit.
-  step_up_marker "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" "${rung}" closed
-  # shellcheck disable=SC2064 # expand now: the slug and lock are local
-  trap "step_up_failed '${slug}'; rm -rf '${lock}'" EXIT
-  exit_on_signals
-  STEP_UP_CLOSED=1   # the step-up that wrote the marker closed the builder
-  STEP_UP_RESUMING=1
-  step_up_story "${slug}"
-  require_trusted "$(worktree_for "${STEP_SRC}" "${slug}")"; goal_preflight "${slug}" "${STEP_SRC}"
-  # start_rung clears the trap once the rung runs.
-  start_rung "${slug}"
-  rm -rf "${lock}"
-}
-
-# step_up_marker <file> <first line> [closed] — write a .step-up marker: <first line> (<trigger> <from>
-# <to> <role>, then a stalled one's bg= test= sign=, which start_rung reads), then `pid <n>`, this
-# swarm.sh's pid, then `closed` once the old builder is closed. While that process runs, the step-up
-# is under way; once it is gone and the marker is still there, the step-up failed (no_agent_lines
-# prints `step-up failed:`), and with `closed` a pane herdr lists under the builder's name is the new
-# rung's, not the old builder (_no-agent-lines reads it).
-step_up_marker() {
-  { printf '%s\npid %s\n' "$2" "$$"; [[ -z "${3:-}" ]] || echo closed; } > "$1.tmp" && mv "$1.tmp" "$1"
-}
-
-# exit_on_signals — set once a command's EXIT trap is set (step_up's, step_up_resume's):
+# exit_on_signals — set once a command's EXIT trap is set:
 # a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
 # and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
 # process group, and main_signal's kill_tree then TERMs the same subshell a second time. INT is left as
 # it was: main runs a logged command in a background job, which ignores it and is ended by that TERM,
-# and a trap there would give every program the job starts a default INT. start_rung traps all three
-# while start_agent runs, to remove its temp file, and puts these back after.
+# and a trap there would give every program the job starts a default INT. No bash command sets it now:
+# the step-up and restart run in the binary, whose stopContext (cmd/swarm/signals.go) does the same.
 exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
 
 # rung_late <slug> <model> <err> [who] — when start_agent's stderr <err> says the brief may have gone out
@@ -155,76 +114,12 @@ exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP
 # it, warn that <slug>'s new <model> builder has not shown it took up its brief, and read it by its
 # pane once more over SLOW_PROMPT_TIMEOUT_MS (prompt.Settle, against a fresh agent: idle, no turn).
 # Succeeds when that read finds it working, blocked or past a turn; fails on any other <err>, with no
-# pane (gone), or when it is still idle with no turn, and start_rung closes it. Returns 2 when the read
-# is unsure (herdr gave no status twice in a row), and start_rung keeps the pane. [who] names the caller
-# in its messages: step-up (start_rung's), or restart (the Go restart's Settle, cmd/swarm/restart.go, which
-# runs the entry in process), whose pane is never closed here.
+# pane (gone), or when it is still idle with no turn, and a step-up's rung closes it. Returns 2 when the
+# read is unsure (herdr gave no status twice in a row), and the rung keeps the pane. [who] names the caller
+# in its messages: step-up (the rung's, internal/rung's Start, cmd/swarm/step_up.go), or restart (the Go
+# restart's Settle, cmd/swarm/restart.go), whose pane is never closed here. Both run the entry in process.
 # The binary's _rung-late entry (cmd/swarm/rung_late.go, internal/rung's Late) does it.
 rung_late() { binary_run _rung-late "$@"; }
-
-# step_up_failed <slug> — the exit trap of step_up once the old builder is closed, and of step_up_resume
-# once it rewrote the marker: on a failure (the .step-up marker kept for step-up --resume, which also
-# keeps internal/stepup's Due from trying this build again), log its step-up:failed line unless step_up_die did, the
-# why being the die's message (DIE_FILE, set for a logged command) or the exit status, and note the
-# story's conductor (step_up_note) unless it is a resume. A _step-up (STEP_UP_AUTO) then says so and
-# exits STEP_UP_PARTWAY; any other keeps its status. One that stopped inside the close with the pane
-# still open (STEP_UP_CLOSED unset, CLOSE_PANE_KEPT set) is a refusal: its marker goes, and nothing is
-# logged or noted.
-step_up_failed() {
-  local rc=$? why=""
-  [[ ${rc} != 0 ]] || return 0
-  # A second signal (exit_on_signals) must not cut the line, the note or the caller's lock removal short.
-  trap '' HUP INT TERM
-  if [[ -z "${STEP_UP_CLOSED}" && -n "${CLOSE_PANE_KEPT:-}" ]]; then
-    # Stopped inside the close with the pane still open (shut_agent exited on it): a refusal, as when
-    # step_up sees CLOSE_PANE_KEPT itself. The marker goes, and so does the PARTWAY status.
-    rm -f "${PROJECT_DIR}/.swarm/briefs/$1.step-up" "${PROJECT_DIR}/.swarm/briefs/$1.findings.md"
-    return 0
-  fi
-  [[ -z "${DIE_FILE}" ]] || read -r why 2>/dev/null < "${DIE_FILE}" || true
-  [[ -n "${STEP_UP_LOGGED}" ]] || record_event step-up:failed "$1" "ok (${why:-exit ${rc}})"
-  # Outside any set -e: a note that fails must not change how the step-up ends. A resume is the
-  # lead's own, so it notes no one.
-  [[ -n "${STEP_UP_RESUMING}" ]] || step_up_note "$1" "${STEP_UP_WHY:-${why:-exit ${rc}}}" || true
-  [[ -n "${STEP_UP_AUTO:-}" ]] || return 0
-  echo "step-up failed: $1 stopped after its builder was closed. wait --lead tells the lead, whose exit is swarm.sh step-up --resume $1 once the cause is fixed; leave $1 alone: do not close, retry, tell or list it"
-  exit "${STEP_UP_PARTWAY}"
-}
-
-# STEP_UP_NOTE_WAIT: how long step_up_note's read of herdr's list and its tell may take together
-# (within): it runs under the story's step-up lock, so a hung herdr must not hold that, or the
-# caller's tell, for longer.
-STEP_UP_NOTE_WAIT=120
-
-# step_up_note <slug> <why> — step_up_failed's note to <slug>'s conductor (conduct-<epic>, or the
-# backlog's with no epic), so one whose builder a review agent's tell stepped up hears of it: the
-# story, <why> and the resume. Sent as `swarm.sh tell <conductor> note`, so it is logged as tell:note
-# and its wake (internal/notes' Wake) prompts one whose turn has ended, all within STEP_UP_NOTE_WAIT seconds. Nothing is sent
-# with no conductor of this project listed, or one that wrote its report (nobody reads its inbox). A
-# note that fails or runs out of time, or a list that cannot be read, is warned of.
-step_up_note() {
-  local e name note listed left rc=0 end=$((SECONDS + STEP_UP_NOTE_WAIT))
-  e="$(fm "${BOARD}/stories/$1.md" epic 2>/dev/null)" || e=""
-  if [[ -n "${e}" ]]; then name="$(conductor_name "${e}")"; else name="$(conductor_name backlog)"; fi
-  [[ ! -f "$(conductor_report "${name}")" ]] || return 0
-  # agent_field's test, on a list read within the deadline: a pane this project opened holds the name.
-  listed="$(within "${STEP_UP_NOTE_WAIT}" herdr agent list </dev/null 2>/dev/null | SWARM_NAME="${name}" SWARM_PANES="$(own_panes)" \
-    json "any(a.get('name') == e['SWARM_NAME'] and a.get('pane_id') in e['SWARM_PANES'].split() for a in d['result']['agents'])" 2>/dev/null)" || listed=""
-  if [[ "${listed}" != True ]]; then
-    # False is a list with no such conductor; anything else is a read that failed or ran out of time.
-    [[ "${listed}" == False ]] || echo "warning: ${name} was not noted that $1's step-up failed (herdr's agent list could not be read); wait --lead still tells the lead" >&2
-    return 0
-  fi
-  left=$((end - SECONDS))
-  note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || { echo "warning: ${name} was not noted that $1's step-up failed (mktemp failed)" >&2; return 0; }
-  printf '%s\n\n%s\n' "swarm.sh sent this note itself, on a failed step-up; the lead may not know of it yet." \
-    "$1's step-up failed after its builder was closed ($2). wait --lead tells the lead, whose exit is swarm.sh step-up --resume $1 once the cause is fixed. Leave $1 alone: do not close, retry, tell or list it." > "${note}"
-  # Its stdout to stderr: a caller reads this step-up's stdout (wait_agent's ladder_step).
-  SWARM_PROJECT="${PROJECT_DIR}" within "${left}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "${name}" note "${note}" >&2 || rc=$?
-  rm -f "${note}"
-  (( rc != 142 )) || { echo "warning: ${name} was not noted that $1's step-up failed (it took over ${STEP_UP_NOTE_WAIT}s); wait --lead still tells the lead" >&2; return 0; }
-  [[ ${rc} -eq 0 ]] || echo "warning: ${name} was not noted that $1's step-up failed (exit ${rc}); wait --lead still tells the lead" >&2
-}
 
 # restart_build <slug> check — upgrade_one's check, before it stops a builder with no session to resume:
 # restart's refusals (but herdr's list, as that builder is still in its pane) and its fresh start's,

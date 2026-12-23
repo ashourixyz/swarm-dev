@@ -477,6 +477,7 @@ PANES_PER_TAB=4
 repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
+# shellcheck disable=SC2329 # hld_pr_open and past_target call it, and tests/diff_fixtures_step_up_story.sh reads it
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 
 # base_for <repo-dir> — the branch a story starts from and merges into, fetched: the first
