@@ -1,0 +1,6 @@
+now 1800000000
+repo . o/r
+repo s o/s
+ps   456 bash /h/bin/swarm.sh merge --board https://github.com/O/R/pull/3
+ps   457 bash /h/bin/swarm.sh merge https://github.com/o/s2/pull/4
+ps   458 echo https://github.com/o/s/pull/5
