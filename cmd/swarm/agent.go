@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -160,7 +159,9 @@ func agentCommand(line string) string {
 // and environ, swarm.sh's environment. It exits 0 once the agent has its brief; 1 on a failure, after its
 // die line (none for start.ErrSaid, already said); exitUsage for a frame it cannot read. Started from a
 // background job (codex_fallback's), it ignores SIGQUIT too (signalsJobQuit, start.Deps' Quiet) once
-// the Claude Code check has run, so each herdr it starts holds the signals bash's did.
+// the Claude Code check has run, so each herdr it starts holds the signals bash's did. Its herdr and
+// claude calls run under the call's context, when it has one (step-up's stop), so its end kills the
+// call in flight and starts no other.
 func agentStart(c *call, r start.Request, environ []string) int {
 	cfg, err := agentConfig(c, r, environ)
 	if err != nil {
@@ -170,10 +171,10 @@ func agentStart(c *call, r start.Request, environ []string) int {
 	if err != nil {
 		return c.die(exitUsage, "agent: "+err.Error())
 	}
-	h := herdr.Runner{}
+	h := herdr.Runner{Ctx: c.ctx}
 	log := events.New(c.store, c.frame.project, c.frame.home, c.stderr)
 	promptDeps := deliverPromptDeps{agents: h, nap: clock.Nap, claude: func() ([]byte, error) {
-		return h.ClaudeAgents(context.Background())
+		return h.ClaudeAgents(c.readCtx())
 	}}
 	d := start.Deps{Store: c.store, Repo: git.Repo{}, Runner: h, Names: names,
 		Policy:  func(role string) (string, error) { return agentPolicy(c, role) },
