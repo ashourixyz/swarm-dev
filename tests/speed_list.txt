@@ -105,6 +105,7 @@ swarms
 test_running_pane
 tidy
 tidy_worktrees
+top_rung_since_body
 trusted_git
 turn_over_ended
 unblock_scan
@@ -133,6 +134,7 @@ deliver_body
 story_env_body
 story_stacked_one
 step_up_story_body
+stepped_up_since_body
 agent_claude_builder
 resume_start_body
 dropped_own_story
