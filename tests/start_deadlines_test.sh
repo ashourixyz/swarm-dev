@@ -88,7 +88,9 @@ hung() {
     kill "${pid}" 2>/dev/null || true
     rc=running
   fi
-  wait "${pid}" 2>/dev/null || { [[ "${rc}" == running ]] || rc=$?; }
+  local waited=0
+  wait "${pid}" 2>/dev/null || waited=$?
+  [[ "${rc}" == running ]] || rc="${waited}"
   took=$((SECONDS - start))
   check "${call} hung: swarm.sh agent exits non-zero" nonzero "$([[ "${rc}" != 0 && "${rc}" != running ]] && echo nonzero || echo "${rc}")"
   check "${call} hung: it ends within ${bound} s plus 5 s, and not before ${bound} s" yes \
