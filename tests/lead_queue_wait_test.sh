@@ -495,8 +495,7 @@ stale="$(
   resend_pass
   # A ps on PATH, in place of the real one: within execs it, so a function would not do.
   mkdir -p "${ROOT}/stale-bin"; printf '#!/bin/sh\necho "this poll"\n' > "${ROOT}/stale-bin/ps"; chmod +x "${ROOT}/stale-bin/ps"
-  PATH="${ROOT}/stale-bin:${PATH}"
-  poll_ps && echo "${NO_AGENT_PS}"
+  PATH="${ROOT}/stale-bin:${PATH}" poll_ps && echo "${NO_AGENT_PS}"
 )"
 check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
 # resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
