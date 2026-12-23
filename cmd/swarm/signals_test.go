@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
 // signalsFixture is the entry the signals tests run in a child process: this test binary, run as the
@@ -38,6 +40,7 @@ func init() {
 //	         then "alive"
 //	span     ignoreStops: "inside" the span, "after" it returns, "alive", then a last wait
 //	report-* signalsReportCatch (signalsReportFixture)
+//	lead*    leadSignals and leadQuiet (signalsLeadFixture)
 func signalsFixtureRun(c *call) int {
 	in := bufio.NewScanner(c.stdin)
 	say := func(line string) { _, _ = fmt.Fprintln(c.stdout, line) }
@@ -75,8 +78,34 @@ func signalsFixtureRun(c *call) int {
 		return 0
 	case "report-read", "report-hung", "report-stopped":
 		return signalsReportFixture(in, say, c.args[0])
+	case "lead", "lead-quiet":
+		return signalsLeadFixture(in, say, c.args[0])
 	}
 	return exitUsage
+}
+
+// signalsLeadFixture is the child for leadSignals: it prints "caught <n>" for each signal the channel
+// sends, n as internal/leadwait numbers it. In lead mode it prints "armed" once leadSignals has run; in
+// lead-quiet mode it runs leadQuiet after it, then prints "quiet". A line on stdin then makes it print
+// "alive" and exit 0.
+func signalsLeadFixture(in *bufio.Scanner, say func(string), mode string) int {
+	sigs := leadSignals()
+	go func() {
+		for s := range sigs {
+			say(fmt.Sprintf("caught %d", s))
+		}
+	}()
+	if mode == "lead-quiet" {
+		leadQuiet()
+		say("quiet")
+	} else {
+		say("armed")
+	}
+	if !in.Scan() {
+		return 1
+	}
+	say("alive")
+	return 0
 }
 
 // signalsReadSeconds is how long the report fixture's read runs unless the cancel kills it: longer
@@ -137,8 +166,16 @@ type child struct {
 // startChild runs signalsFixture with args in a child process, which the test's cleanup kills.
 func startChild(t *testing.T, args ...string) *child {
 	t.Helper()
+	return startChildVia(t, nil, args...)
+}
+
+// startChildVia is startChild with the fixture run through via, a program that execs the rest of its
+// arguments, so the child is this test binary still.
+func startChildVia(t *testing.T, via []string, args ...string) *child {
+	t.Helper()
 	c := &child{t: t, lines: make(chan string, 16), exited: make(chan struct{})}
-	c.cmd = exec.Command(os.Args[0], append([]string{signalsFixture}, args...)...)
+	argv := append(append(slices.Clone(via), os.Args[0], signalsFixture), args...)
+	c.cmd = exec.Command(argv[0], argv[1:]...)
 	base := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "SWARMDEV_") })
 	c.cmd.Env = append(base, runMainEnv+"=1")
 	c.cmd.Stderr = &c.stderr
@@ -393,5 +430,78 @@ func TestSignalsReportStopEndsTheCatch(t *testing.T) {
 			case <-time.After(signalsReportUnwind + settle):
 			}
 		})
+	}
+}
+
+// signalsLeadVia is a perl that puts the four signals wait --lead catches back at their default, then
+// ignores those its first argument names (a comma-separated list), and execs the rest. A child would
+// otherwise inherit the INT and HUP this test process may ignore after an earlier test's ignoreStops.
+var signalsLeadVia = []string{"perl", "-e",
+	`$SIG{$_} = "DEFAULT" for qw(USR1 TERM INT HUP); $SIG{$_} = "IGNORE" for split /,/, shift; exec @ARGV or die "exec: $!"`}
+
+// signalsLeadCases are the four signals wait --lead catches, each as internal/leadwait names it. They
+// are written out here, not taken from signals.go, so a change there goes red.
+var signalsLeadCases = []struct {
+	sig  syscall.Signal
+	lead leadwait.Signal
+}{{syscall.SIGUSR1, leadwait.SigUSR1}, {syscall.SIGTERM, leadwait.SigTERM}, {syscall.SIGINT, leadwait.SigINT},
+	{syscall.SIGHUP, leadwait.SigHUP}}
+
+// startLeadChild runs the lead fixture in mode with the four signals at their default but those
+// ignored names, which it starts with ignored.
+func startLeadChild(t *testing.T, mode, ignored string) *child {
+	t.Helper()
+	return startChildVia(t, append(slices.Clone(signalsLeadVia), ignored), mode)
+}
+
+// If leadSignals misses one of USR1, TERM, INT and HUP, the signal ends the child at its default; if it
+// sends one as another, the child prints the wrong line. Each goes red.
+func TestLeadSignalsSendsEach(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "lead", "")
+	c.expect("armed")
+	for _, tc := range signalsLeadCases {
+		if err := c.cmd.Process.Signal(tc.sig); err != nil {
+			t.Fatal(err)
+		}
+		c.expect(fmt.Sprintf("caught %d", tc.lead))
+	}
+	c.next()
+	c.expect("alive")
+	if st := c.ends(); st.ExitCode() != 0 {
+		t.Errorf("the child ended %s, want exit 0", c.state())
+	}
+}
+
+// If leadSignals catches a signal the process started with ignored, a run under nohup would end on a
+// HUP that bash's trap leaves ignored, and this goes red. A TERM after them shows the catch is armed.
+func TestLeadSignalsLeavesAnIgnoredOneIgnored(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "lead", "HUP,INT")
+	c.expect("armed")
+	c.survive(syscall.SIGHUP, syscall.SIGINT)
+	c.silent()
+	if err := c.cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(fmt.Sprintf("caught %d", leadwait.SigTERM))
+	c.next()
+	c.expect("alive")
+}
+
+// If leadQuiet leaves one of the four caught, the channel still sends it and the child prints it; if
+// it gives one back its default, the child ends on it. Each goes red.
+func TestLeadQuietIgnoresAllFour(t *testing.T) {
+	t.Parallel()
+	c := startLeadChild(t, "lead-quiet", "")
+	c.expect("quiet")
+	for _, tc := range signalsLeadCases {
+		c.survive(tc.sig)
+	}
+	c.silent()
+	c.next()
+	c.expect("alive")
+	if st := c.ends(); st.ExitCode() != 0 {
+		t.Errorf("the child ended %s, want exit 0", c.state())
 	}
 }

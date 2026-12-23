@@ -289,7 +289,7 @@ sleep 5
 echo done > "$d/after"
 `)
 	start := time.Now()
-	pid, err := bridgeCall(home, io.Discard).bridgeStart("tell-queue-check", "review-x")
+	pid, err := bridgeCall(home, io.Discard).bridgeStart(bridgeDetach{}, "_tell-queue-check", "review-x")
 	if took := time.Since(start); err != nil || pid <= 0 || took > 2*time.Second {
 		t.Fatalf("bridgeStart gave pid %d, %v after %v; want a pid at once", pid, err, took)
 	}
@@ -305,6 +305,69 @@ echo done > "$d/after"
 	}
 	if got, err := os.ReadFile(filepath.Join(home, "bin", "record")); err != nil || string(got) != "_tell-queue-check|review-x|/proj\n" {
 		t.Errorf("the detached run was given %q, %v", got, err)
+	}
+}
+
+// bridgeSid is process pid's session id, as getsid(2) gives it: Linux's syscall has no Getsid.
+func bridgeSid(pid int) (int, error) {
+	sid, _, errno := syscall.Syscall(syscall.SYS_GETSID, uintptr(pid), 0, 0)
+	if errno != 0 {
+		return 0, errno
+	}
+	return int(sid), nil
+}
+
+// bridgeSessionStub writes its arguments, SWARM_START_TRY and stdin on stdout, waits for a go file
+// beside it, then writes a line to stderr and one to stdout.
+const bridgeSessionStub = `#!/usr/bin/env bash
+d="$(dirname "$0")"
+printf 'args [%s] [%s] [%s] try [%s] stdin [%s]\n' "$1" "$2" "$3" "${SWARM_START_TRY-unset}" "$(cat)"
+until [[ -e "$d/go" ]]; do sleep 0.05; done
+echo "the stub's stderr" >&2
+echo done
+`
+
+// If the session start leaves the run in this process's session, waits for it, drops the run's own
+// variables, gives it a stdin other than /dev/null, splits its two streams, or empties a file it
+// should append to (or appends to one it should empty), this goes red.
+func TestBridgeStartSession(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		replace bool
+		kept    string // what is left of the file's old text
+	}{{"appended", false, "old\n"}, {"replaced", true, ""}} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := bridgeStub(t, bridgeSessionStub)
+			out := filepath.Join(t.TempDir(), "review-s.restart")
+			if err := os.WriteFile(out, []byte("old\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			c := bridgeCall(home, io.Discard)
+			c.store = store.Files{}
+			start := time.Now()
+			pid, err := c.bridgeWith(bridgeVars{set: []string{"SWARM_START_TRY=2"}}).
+				bridgeStart(bridgeDetach{out: out, replace: tc.replace, session: true}, "review-agent", "s", "u")
+			if took := time.Since(start); err != nil || pid <= 0 || took > 2*time.Second {
+				t.Fatalf("bridgeStart gave pid %d, %v after %v; want a pid at once", pid, err, took)
+			}
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			if sid, err := bridgeSid(pid); err != nil || sid != pid {
+				t.Errorf("the run's session is %d, %v; want its own, %d", sid, err, pid)
+			}
+			if err := os.WriteFile(filepath.Join(home, "bin", "go"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			want := tc.kept + "args [review-agent] [s] [u] try [2] stdin []\nthe stub's stderr\ndone\n"
+			var got []byte
+			for until := time.Now().Add(10 * time.Second); time.Now().Before(until); time.Sleep(50 * time.Millisecond) {
+				if got, err = os.ReadFile(out); err == nil && strings.HasSuffix(string(got), "done\n") {
+					break
+				}
+			}
+			if string(got) != want {
+				t.Errorf("the run's file holds %q, %v; want %q", got, err, want)
+			}
+		})
 	}
 }
 
