@@ -12,7 +12,8 @@ import (
 const restartSessionNone = 1
 
 func init() {
-	// bash's restart_session (bin/lib/lifecycle.sh) runs it, for restart_build.
+	// bash's restart_session (bin/lib/lifecycle.sh) runs it. restart (restart.go) and tell read
+	// internal/restart's Session in process.
 	register("_restart-session", entry{needsFrame: true, run: restartSessionCmd})
 }
 

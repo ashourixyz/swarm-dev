@@ -1,6 +1,7 @@
 // This file is restart_build (bin/lib/lifecycle.sh:424-491 at c9ad92228) and manual_marked (:1693-1698):
 // swarm.sh restart's refusals in the bash's order, word for word, its choice of a resumed session or a
-// fresh builder, and its check mode (upgrade_one's). Nothing runs it yet.
+// fresh builder, and its check mode (upgrade_one's). The restart and _restart-check entries
+// (cmd/swarm/restart.go) run it.
 
 package restart
 

@@ -25,7 +25,8 @@ const (
 )
 
 func init() {
-	// bash's rung_late (bin/lib/lifecycle.sh) runs it, for start_rung and restart_settle.
+	// bash's rung_late (bin/lib/lifecycle.sh) runs it, for start_rung; restart's Settle (restart.go)
+	// runs it in process.
 	register("_rung-late", entry{needsFrame: true, run: rungLateCmd})
 }
 

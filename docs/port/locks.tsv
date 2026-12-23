@@ -42,7 +42,7 @@
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	lead_bridge_starts	review_restart "$1" "$2" "$3"	1
 <caller's path>	link-pid	the holder function finds no live holder: removed under its .reclaim, then linked again	bin/lib/lifecycle.sh	pid_lock	"$1"	1
 <caller's path>.reclaim	perl-mkdir	never: the take dies after 5 s, naming it	bin/lib/lifecycle.sh	pid_lock	"$1.reclaim"	1
-.swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	bin/lib/lifecycle.sh	restart_build	step_lock "${lock}"	1
+.swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	cmd/swarm/restart.go	deps	dirlock.TakePid(c.store, lock, os.Getppid())	1
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	review_restart	"${lock}"	1
 .swarm/lead/resume/<agent>.lock	perl-mkdir	never: tried once; until it goes, the agent's sleep or outage stop gets the line that names the tell to run, with no resume	bin/lib/lifecycle.sh	lead_sleep_exit	wait_lead_resume "${name}" "${stop}" "${sum}" "${kind}"	1
 .swarm/lead/resume/<agent>.lock	perl-mkdir	never: tried once; until it goes, the agent's sleep or outage stop gets the line that names the tell to run, with no resume	bin/lib/lifecycle.sh	wait_lead_resume	"${lock}"	1
