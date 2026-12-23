@@ -63,6 +63,9 @@ const (
 	// as the pane kept, a refusal. ponytail: a fixed grace; a stop that lands later reads as a refusal, as
 	// one that comes after bash's close_end did.
 	stepUpStopGrace = time.Second
+	// stepUpLateUsage is stepUpLate's exit for a frame it cannot use: 2 is rung.Late's unsure, which
+	// the rung reads as a pane to keep.
+	stepUpLateUsage = 3
 )
 
 func init() {
@@ -172,7 +175,7 @@ func (w *stepUpWire) input() stepup.StepUpInput {
 	copy(a, w.c.args)
 	f := w.c.frame
 	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: w.stepUpPid(),
-		Ladder: f.setting(ladderNextLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
+		Ladder: f.setting(stepUpLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
 		BuilderRoles: strings.Fields(f.builderRoles), Policy: w.policy(), AgentsLog: f.agentsLog, Briefs: f.project + stepUpBriefs}
 }
 

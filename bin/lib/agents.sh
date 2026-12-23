@@ -398,7 +398,7 @@ story_text() { binary_run _story-text "$1"; }
 # PROMPT_TIMEOUT_MS: how long a prompt has to be taken up (deliver_prompt), and a /goal to show in
 # the session log (send_goal). SLOW_PROMPT_TIMEOUT_MS: how long start_agent gives a fable brief in all,
 # since fable at xhigh can take over 60 s to show it is working (SWARM_PROMPT_TIMEOUT_MS overrides
-# it), and how long a step-up's rung (internal/rung's Start) reads a new rung again before closing it (rung_late).
+# it), and how long a step-up's rung (internal/rung's Start) reads a new rung again before closing it (internal/rung's Late).
 PROMPT_TIMEOUT_MS="${SWARM_PROMPT_TIMEOUT_MS:-60000}"
 # PROMPT_TIMEOUT_SET: 1 when SWARM_PROMPT_TIMEOUT_MS is set and not empty, which keeps a fable brief on
 # SETTLE_READS (start_agent), else 0. binary_run hands it to the binary.

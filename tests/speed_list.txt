@@ -134,7 +134,6 @@ log_finding
 deliver_body
 story_env_body
 story_stacked_one
-step_up_story_body
 step_up_findings
 stepped_up_since_body
 agent_claude_builder

@@ -84,43 +84,6 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
 
-# step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
-# of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
-# the story command never starts again), not under the lead's hold, with a worktree, and, as a close asks, no PR on story/<slug>
-# merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
-# repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. The
-# binary's _step-up-story (cmd/swarm/step_up_story.go, internal/stepup's Story) decides, printing the three
-# a line each, gh's list last; this runs in the caller's shell, so a die (its refusal) is the command's own.
-step_up_story() {
-  local out
-  out="$(binary_run _step-up-story "$1")" || die "${out}"
-  # shellcheck disable=SC2034 # no bin/ caller reads it since the step-up moved to Go; tests/diff_fixtures_step_up_story.sh prints it
-  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"
-  # shellcheck disable=SC2034 # no bin/ caller reads it since the top-rung hold moved to Go; tests/diff_fixtures_step_up_story.sh prints it
-  STEP_PRS="${out#*$'\n'}"
-}
-
-# exit_on_signals — set once a command's EXIT trap is set:
-# a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
-# and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
-# process group, and main_signal's kill_tree then TERMs the same subshell a second time. INT is left as
-# it was: main runs a logged command in a background job, which ignores it and is ended by that TERM,
-# and a trap there would give every program the job starts a default INT. No bash command sets it now:
-# the step-up and restart run in the binary, whose stopContext (cmd/swarm/signals.go) does the same.
-exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
-
-# rung_late <slug> <model> <err> [who] — when start_agent's stderr <err> says the brief may have gone out
-# (the tries review-agent's StartFailed reads as unclear, start_unclear's words) and the agent was not blocked on a question before
-# it, warn that <slug>'s new <model> builder has not shown it took up its brief, and read it by its
-# pane once more over SLOW_PROMPT_TIMEOUT_MS (prompt.Settle, against a fresh agent: idle, no turn).
-# Succeeds when that read finds it working, blocked or past a turn; fails on any other <err>, with no
-# pane (gone), or when it is still idle with no turn, and a step-up's rung closes it. Returns 2 when the
-# read is unsure (herdr gave no status twice in a row), and the rung keeps the pane. [who] names the caller
-# in its messages: step-up (the rung's, internal/rung's Start, cmd/swarm/step_up.go), or restart (the Go
-# restart's Settle, cmd/swarm/restart.go), whose pane is never closed here. Both run the entry in process.
-# The binary's _rung-late entry (cmd/swarm/rung_late.go, internal/rung's Late) does it.
-rung_late() { binary_run _rung-late "$@"; }
-
 # restart_build <slug> check — upgrade_one's check, before it stops a builder with no session to resume:
 # restart's refusals (but herdr's list, as that builder is still in its pane) and its fresh start's,
 # starting nothing, through the binary's _restart-check (cmd/swarm/restart.go, internal/restart's Check),
