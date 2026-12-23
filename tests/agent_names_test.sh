@@ -25,7 +25,7 @@ bad() { echo "FAIL $1: $2"; fails=$((fails + 1)); }
 # project <dir> <epic> <conductor name> <report: yes|no> [epic file: yes|no] — a git project whose
 # active <epic> has a ready story, with no conductor brief, and a herdr stub that lists <conductor
 # name> working in a pane the project recorded. With report yes, the conductor has written its report
-# under the whole epic slug, as start_conductor names it.
+# under the whole epic slug, as the conduct entry's Start (internal/conduct) names it.
 project() {
   local d="$1" epic="$2" name="$3"
   mkdir -p "${d}/docs/stories" "${d}/docs/epics" "${d}/bin" "${d}/.swarm/state"

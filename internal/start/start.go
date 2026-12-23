@@ -65,7 +65,7 @@ type Request struct {
 	// OuterRetry is set by a caller that starts the agent again itself when a start runs nothing
 	// (build_story and reviewagent's Start), so Start's own fresh-pane retry stays off and the two never nest.
 	OuterRetry bool
-	// PaneWorkspace is the workspace the pane opens in when the caller names one (start_conductor's).
+	// PaneWorkspace is the workspace the pane opens in when the caller names one (internal/conduct's Start).
 	PaneWorkspace string
 	// ClaudeChecked and HerdrChecked say the caller's run already passed require_claude and
 	// require_herdr_version, so Start checks neither again.

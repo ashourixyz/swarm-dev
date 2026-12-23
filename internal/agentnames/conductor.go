@@ -10,7 +10,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// ConductorRecord is the name start_conductor records for its pane in a tab record, in place of its own.
+// ConductorRecord is the name internal/conduct's Start records for its pane in a tab record, in place of its own.
 const ConductorRecord = "conductor"
 
 // conductorPrefix starts an epic's conductor's full name: conduct-<epic>.
@@ -23,7 +23,7 @@ type Conductors struct {
 	Board, Backlog string
 }
 
-// Full is the full name of the conductor whose tab is label, as start_conductor named it before
+// Full is the full name of the conductor whose tab is label, as internal/conduct's Start named it before
 // agent_name cut it: Backlog for the backlog's tab or its numbered overflow, else conduct-<epic>, where
 // epic is label or, for a numbered overflow no epic file is named for, label without its number.
 func (c Conductors) Full(st iface.Store, label string) string {

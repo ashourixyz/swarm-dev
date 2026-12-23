@@ -10,8 +10,8 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
-// The roles of agents.tsv that Name answers for: a review agent's, and a conductor's as start_conductor
-// records it.
+// The roles of agents.tsv that Name answers for: a review agent's, and a conductor's as internal/conduct's
+// Start records it.
 const (
 	Review  = "review"
 	Conduct = "conduct"

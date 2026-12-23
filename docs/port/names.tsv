@@ -26,7 +26,7 @@ command	update	early case, bin/swarm.sh:161
 command	policy	dispatch, bin/swarm.sh:628
 command	agent	dispatch, bin/swarm.sh:629
 command	story	dispatch, bin/swarm.sh:630
-command	conduct	dispatch, bin/swarm.sh:634
+command	conduct	dispatch, bin/swarm.sh:634; ported, cmd/swarm/conduct.go
 command	close	dispatch, bin/swarm.sh:635
 command	step-up	dispatch, bin/swarm.sh:643
 command	_step-up	dispatch, bin/swarm.sh:643

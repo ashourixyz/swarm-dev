@@ -13,6 +13,8 @@ func init() {
 	// (bin/lib/build.sh) runs project-rules, conduct_brief the conductor's whole brief (conduct-brief,
 	// internal/brief/conduct.go), and the conductor's merge, start and hold rules
 	// (conduct_merge_rule and the six it reads) the names internal/brief/conduct_merge.go registers.
+	// conduct-brief (internal/brief/conduct.go) is the conductor's whole brief, which the conduct entry
+	// (conduct.go) writes in process; tests/diff_fixtures_conduct_brief.sh runs it here.
 	register("_rule", entry{needsFrame: true, run: ruleEntry})
 }
 

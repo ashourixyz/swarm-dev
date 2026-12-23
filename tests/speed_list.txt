@@ -90,6 +90,7 @@ sign_clean
 stage_next_held
 stall_skipped
 stall_reads
+start_conduct
 status
 status_board
 status_large_board
