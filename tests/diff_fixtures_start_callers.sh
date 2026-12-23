@@ -5,7 +5,7 @@
 # `swarm.sh review-agent` (OUTER_START_RETRY, its tee of start_agent's stderr), `swarm.sh conduct`
 # (PANE_WORKSPACE, the conductor's workspace), `swarm.sh step-up` (a rung's model, start_agent's 8th
 # argument), `swarm.sh restart` with no session to resume (restart_fresh) and codex-review's fallback
-# reviewer (codex_fallback). A base and a head that port the start must print the same lines, exit the
+# reviewer (codexreview's Fallback). A base and a head that port the start must print the same lines, exit the
 # same way, write the same files and make the same herdr and gh calls. Each fixture runs in
 # callers_project's project with diff_fixtures_start.sh's herdr and claude stubs, whose session ids and
 # readiness markers diff_run.sh masks. diff_run.sh sources this file, and every other
@@ -131,7 +131,7 @@ fx_start_restart_fresh() {
 }
 
 # codex-review for story s, from the project, with codex at its usage limit and fallback_reviewer =
-# sonnet: codex_fallback starts fallback-s (role review-fallback, with no file tools, commit or push) in
+# sonnet: codexreview's Fallback starts fallback-s (role review-fallback, with no file tools, commit or push) in
 # a tab of its own, from the background; herdr writes its findings file once the brief is sent, and the
 # command prints it under the fallback's line, then closes the agent. Its stderr goes through a sed
 # that masks the seconds the fallback has (`within <n> s`), which is codex_minutes less the whole

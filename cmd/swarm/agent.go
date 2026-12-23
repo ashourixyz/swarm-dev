@@ -54,7 +54,7 @@ var agentUUIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 func init() {
 	// `swarm.sh agent`, in place of bash's agent_cmd.
 	register(agentEntry, entry{needsFrame: true, run: func(c *call) int { return agentCmd(c, os.Environ()) }})
-	// bash's start_agent (bin/lib/agents.sh) runs it for its two callers: start_rung and codex_fallback.
+	// bash's start_agent (bin/lib/agents.sh) runs it; its two callers, start_rung and codex_fallback, are Go now.
 	// The story, review-agent, conduct and restart entries run agentStart in process.
 	register(agentStartEntry, entry{needsFrame: true, run: func(c *call) int { return agentStartCmd(c, os.Environ()) }})
 }
@@ -157,8 +157,8 @@ func agentCommand(line string) string {
 
 // agentStart runs start.Start for r over herdr, git and the store, with the frame's paths and limits
 // and environ, swarm.sh's environment. It exits 0 once the agent has its brief; 1 on a failure, after its
-// die line (none for start.ErrSaid, already said); exitUsage for a frame it cannot read. Started from a
-// background job (codex_fallback's), it ignores SIGQUIT too (signalsJobQuit, start.Deps' Quiet) once
+// die line (none for start.ErrSaid, already said); exitUsage for a frame it cannot read. Started with SIGINT
+// ignored (codex-review's fallback, as codex_fallback's background job was), it ignores SIGQUIT too (signalsJobQuit, start.Deps' Quiet) once
 // the Claude Code check has run, so each herdr it starts holds the signals bash's did. Its herdr and
 // claude calls run under the call's context, when it has one (step-up's stop), so its end kills the
 // call in flight and starts no other.

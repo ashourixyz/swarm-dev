@@ -4,7 +4,7 @@
 # line of its AGENTS.md, CLAUDE.md and .claude/CLAUDE.md once. A base that printed them in bash, with
 # grep and awk, and a head that runs the binary's `_rule project-rules` must print the same brief, say
 # the same on stderr and write the same files. The review fixtures run `swarm.sh _review-brief`, the
-# fallback ones codex-review's fallback reviewer, whose brief (fallback_brief) lands in the files
+# fallback ones codex-review's fallback reviewer, whose brief (codexreview's Brief) lands in the files
 # stream; each on a project whose brief lacks its final newline and whose AGENTS.md and CLAUDE.md hold
 # the same lesson line (project_rules_files), and each once from a plugin copy with no rules.md.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says

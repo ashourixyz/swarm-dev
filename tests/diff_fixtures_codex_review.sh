@@ -7,8 +7,9 @@
 # call, and compares stdout, stderr, exit, the files written (.swarm/codex/<story or base>.tail, its time
 # masked, events.tsv's lines, the codex-review line's codex= and findings= among them, and the stub's
 # call log ROOT/codex/calls) and the gh and herdr calls. The stub uses only bash builtins, so a nopy line
-# can bar tail, cut and the rest. diff_run.sh sources this file, and every other
-# tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# can bar tail, cut and the rest. fx_codex_review_body runs the binary's entry alone, for
+# tests/nopy_list.txt. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # CR_PR: the PR the declines fixture's SWARM_PR names.
@@ -16,7 +17,7 @@ CR_PR=https://github.com/o/r/pull/31
 
 # cr_stub <bin> <dir> — write <bin>/codex, a bash stub that counts its calls in <dir>/n and, on call N,
 # appends "call N:" and each argument as [<arg>] to <dir>/calls, blocks on the fifo <dir>/.git/hang.N
-# (read -t 30) when there is one, prints <dir>/out.N's lines when there is one, and exits <dir>/rc.N (0
+# (read -t 30, or -t the whole seconds in <dir>/t.N when there is one) when there is one, prints <dir>/out.N's lines when there is one, and exits <dir>/rc.N (0
 # when absent). Bash builtins only. The fifo is under a .git directory, which diff_run.sh's scans of the
 # fixture root (its UUID grep, the files stream) leave out, as either would block opening it.
 cr_stub() {
@@ -26,7 +27,8 @@ cr_stub() {
 n=0; [[ ! -f "$D/n" ]] || read -r n < "$D/n"
 n=$((n + 1)); echo "$n" > "$D/n"
 { echo "call $n:"; printf '[%s]\n' "$@"; } >> "$D/calls"
-[[ ! -p "$D/.git/hang.$n" ]] || read -r -t 30 _ <> "$D/.git/hang.$n"
+t=30; [[ ! -f "$D/t.$n" ]] || read -r t < "$D/t.$n"
+[[ ! -p "$D/.git/hang.$n" ]] || read -r -t "$t" _ <> "$D/.git/hang.$n"
 if [[ -f "$D/out.$n" ]]; then
   while IFS= read -r l || [[ -n "$l" ]]; do printf '%s\n' "$l"; done < "$D/out.$n"
 fi
@@ -74,8 +76,8 @@ fx_codex_review_clean() { cr_project; cr_run 1 0 "Review comment:" "No findings.
 fx_codex_review_exit3() { cr_project; cr_run 1 3 "something broke" "and codex gave up"; }
 # codex = off: no codex starts, codex=off.
 fx_codex_review_off() { cr_project "codex = off"; }
-# Codex asks for approval (CODEX_ASK_RE) and exits 0: codex=prompted, and its tail kept. The line is
-# put together from two parts, so this file holds no line CODEX_ASK_RE matches: codex-review matches it
+# Codex asks for approval (codexreview's ask line) and exits 0: codex=prompted, and its tail kept. The line is
+# put together from two parts, so this file holds no line that pattern matches: codex-review matches it
 # anywhere in codex's output, and a codex that reads this file to review it would quote it.
 fx_codex_review_prompted() {
   local mode="exec mode"
@@ -99,6 +101,19 @@ fx_codex_review_rate_retry_again() {
   cr_run 1 1 "ERROR: exceeded retry limit, last status: 429 Too Many Requests"
   cr_run 2 1 "■ exceeded retry limit, last status: 429 Too Many Requests"
   FX_ENV+=(SWARM_CODEX_RETRY_SECONDS=1 SWARM_FALLBACK_MIN_SECONDS=1)
+}
+# A rate limit, then a retry that would review 6 s into its run: SWARM_CODEX_SECONDS is one deadline for
+# both runs, so the retry, started after the 5 s wait, is stopped at the deadline (7 s, at most 9 under
+# bash's whole-second count and poll) and the run times out, codex=skipped. A retry given a fresh budget
+# would run to 12 s and review.
+fx_codex_review_rate_retry_budget() {
+  cr_project
+  cr_run 1 1 "ERROR: rate limit exceeded: Your requests have exceeded token rate limit."
+  cr_run 2 0 "- [P2] reviewed past the budget — bin/a.sh:9"
+  mkdir -p "${ROOT}/codex/.git"
+  mkfifo "${ROOT}/codex/.git/hang.2"
+  echo 6 > "${ROOT}/codex/t.2"
+  FX_ENV+=(SWARM_CODEX_SECONDS=7 SWARM_CODEX_RETRY_SECONDS=5 SWARM_FALLBACK_MIN_SECONDS=1 SWARM_CODEX_GRACE=1)
 }
 # Output ending in three reconnect lines: unreachable, a codex-unreachable incident, codex skipped.
 fx_codex_review_reconnects() {
@@ -149,7 +164,7 @@ fx_codex_review_fallback_no_herdr() {
   cr_project "fallback_reviewer = sonnet"
   cr_run 1 1 "ERROR: You've hit your usage limit."
 }
-# In herdr, with under FALLBACK_MIN_SECONDS of codex_minutes left.
+# In herdr, with under SWARM_FALLBACK_MIN_SECONDS of codex_minutes left.
 fx_codex_review_fallback_no_time() {
   cr_project "fallback_reviewer = sonnet"
   cr_run 1 1 "ERROR: You've hit your usage limit."
@@ -180,4 +195,37 @@ fx_codex_review_fallback_findings() {
       "${P}/.swarm/reviews/fallback" "${P}/.swarm/reviews/fallback/s.md"
     printf 'exec %q "$@"\n' "${ROOT}/herdr-stub"
   } > "${ROOT}/herdr-fallback"
+}
+
+# CR_BODY_LINE: what fx_codex_review_body prints on both trees, and nopy_test.sh's FX_EXPECT: the reviewed
+# run's line, with codex= and findings= as the entry kept them. CR_BODY_FINDING: the one finding the
+# body's codex prints.
+CR_BODY_LINE="codex_review_body: codex=reviewed findings=1"
+CR_BODY_FINDING="- [P2] the body's one finding — bin/a.sh:1"
+
+# fx_codex_review_body — the binary's codex-review entry, run straight with the SWARMDEV_ frame set here and
+# never through swarm.sh, whose frame starts awk, on base main with no story: its codex, a stub of the
+# body's own that prints a review with CR_BODY_FINDING and exits 0, reviews, so the entry prints codex's
+# output and keeps codex=reviewed and findings=1 in its fields file. The command checks both, removes the
+# file (so a tree without the entry, which prints the line alone, writes the same files) and prints
+# CR_BODY_LINE. It starts no program but the stub: no tee, mktemp, sleep, ps or pgrep, as bash's did.
+# shellcheck disable=SC2016 # the inner bash expands $1 to $6
+fx_codex_review_body() {
+  local p bin
+  mkdir -p "${ROOT}/body/docs" "${ROOT}/body-bin"
+  p="$(cd "${ROOT}/body" && pwd -P)"
+  { echo '#!/bin/bash'; printf 'printf "%%s\\n" "Review comment:" %q\n' "${CR_BODY_FINDING}"; } > "${ROOT}/body-bin/codex"
+  chmod +x "${ROOT}/body-bin/codex"
+  FX_CWD="${p}"; FX_CALLS=(); FX_EXPECT="${CR_BODY_LINE}"
+  if [[ ! -f "${TREE}/bin/ported/codex-review" ]]; then
+    FX_CMD=(echo "${CR_BODY_LINE}")
+    return 0
+  fi
+  bin="$(moved_bin)"
+  FX_CMD=(bash -c 'export PATH="$1:${PATH}" SWARMDEV_HOME="$3" SWARMDEV_PROJECT="$4" SWARMDEV_BOARD="$4/docs" \
+      SWARMDEV_FIELDS_FILE="$4/fields" SWARMDEV_AGENT_NAME_MAX=32 SWARMDEV_CFG_codex_minutes=10
+    out="$("$2" codex-review main)" || exit 1
+    f=""; while IFS= read -r l; do f+="${l} "; done < "$4/fields"; rm -f "$4/fields"
+    [[ "${out}" == *"$6"* && "${f}" == "codex=reviewed findings=1 " ]] || exit 1
+    echo "$5"' _ "${ROOT}/body-bin" "${bin}" "${TREE}" "${p}" "${CR_BODY_LINE}" "${CR_BODY_FINDING}")
 }

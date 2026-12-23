@@ -183,7 +183,7 @@ load_hold() {
 # so agent_name cuts each name there, and two names that share their first 32 characters share one
 # herdr name: every check on that name would then read the other agent's state as this one's.
 # [pane-name] (default <name>) is the full name the start records for its pane (its tab record), which
-# pane_name_of reads back for the holder (a conductor's from its tab's label). When neither name runs past the limit nothing was cut, so
+# agentnames.Holder reads back for the holder (a conductor's from its tab's label). When neither name runs past the limit nothing was cut, so
 # the start goes on as before, and free_agent_name decides. The binary's _name-clash entry
 # (cmd/swarm/agentnames.go, internal/agentnames' NameClash) decides over herdr's list, which bash reads
 # as agent_field does, and prints the die line.
@@ -269,23 +269,6 @@ review_pass() { binary_run _review-pass "$@"; }
 # opened. One that crashed, was closed or tidied, or that herdr cannot list, is no review. The binary's
 # _review-on-head (cmd/swarm/review_pass.go, internal/review's OnHead).
 review_on_head() { binary_run _review-on-head "$1" "$2"; }
-
-# SECURITY_CHECKLIST: the security pass in codex's story prompt (so the fallback reviewer's too), for
-# a story security_story picks.
-# shellcheck disable=SC2034 # read by codex_story_prompt, in bin/swarm.sh
-SECURITY_CHECKLIST="This story is risk: high, or names credentials, tokens, secrets, auth, identity or permissions, so review it against this security checklist too. Start the title of each finding it raises with its kind and a colon, as in \`security-secrets: the token is logged\`.
-- security-secrets: a secret that is printed, logged, written to a file, a commit or a PR, or passed on a command line, or one inspected with a denylist in place of an allowlist of its fields.
-- security-auth: an auth or permission check that is missing, skipped on one path, or checks the wrong subject.
-- security-injection: input from outside (a file, a flag, an API reply, a PR) that reaches a shell, a query, a path or a pattern unvalidated.
-- security-privilege: a token, role, scope, permission or file mode wider than the change needs.
-- security-fails-open: an error, a timeout, a missing value or an empty result that lets the action go ahead where it should stop."
-# security_story <story file> — whether the story gets the security pass: it is risk: high, or its
-# touches, its title or its scope (the text above its first bold line) name credentials, tokens,
-# secrets, auth, identity or permissions (internal/brief's SecurityWordsRE, matched case-blind; auth
-# not followed by o, so author and authored stay out). The binary's _security-story entry
-# (cmd/swarm/story_readers.go, internal/brief's SecurityStory) answers. The skeptic of
-# commands/plan-epic.md asks the same questions of a risk: high story's plan.
-security_story() { binary_run _security-story "$1"; }
 
 # review_checklist [story file] — the checks the lead learned by hand, one line each, for the fallback
 # reviewer's brief alone (a review agent reads no diff, so ReviewBrief carries none); with a story file,
