@@ -1,7 +1,7 @@
 package main
 
 // This file holds newCloseBuilds, closeagent.Builds over the adapters and the frame, and the
-// _clear-build form (runClearBuild), which reconcile runs in process and bash's clear_build wraps.
+// _clear-build form (runClearBuild), which reconcile runs in process.
 // close_entries.go registers it, and passes newCloseBuilds to the close entries.
 
 import (

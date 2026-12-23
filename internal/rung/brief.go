@@ -1,8 +1,8 @@
 package rung
 
 // brief.go is the handover brief: bash's handover_brief, merged_pr, handover_from and step_trigger
-// (bin/lib/lifecycle.sh, v0.48.7), rule for rule. The _handover-brief entry (cmd/swarm/handover_brief.go)
-// runs it, for bash's handover_brief.
+// (bin/lib/lifecycle.sh, v0.48.7), rule for rule. The step-up's rung (cmd/swarm/step_up.go's brief)
+// and restart's fresh start (cmd/swarm/restart.go's brief) run it in process.
 
 import (
 	"context"

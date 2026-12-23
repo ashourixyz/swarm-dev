@@ -28,8 +28,8 @@ type promptReadsDeps struct {
 }
 
 func init() {
-	// bash's prompt_settle (bin/lib/agents.sh), which rung_late calls, runs _prompt-settle in place of
-	// its own herdr calls and Python. _agent-info has no bash caller left: deliver_prompt's binary
+	// bash's prompt_settle (bin/lib/agents.sh) ran _prompt-settle in place of its own herdr calls and
+	// Python. _agent-info has no bash caller left: deliver_prompt's binary
 	// (deliver_prompt.go) reads herdr itself.
 	real := func(run func(*call, promptReadsDeps) int) func(*call) int {
 		return func(c *call) int {

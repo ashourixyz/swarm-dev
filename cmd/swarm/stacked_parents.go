@@ -2,7 +2,7 @@ package main
 
 // stacked_parents.go is the _stacked-parents entry: bash's stacked_parents (bin/lib/merge.sh) runs it in
 // one binary_run line, so internal/stacked's Parents is the one copy of its rule. The handover brief
-// (cmd/swarm/handover_brief.go) and the review brief's stack note (cmd/swarm/review_brief.go) call
+// (cmd/swarm/step_up.go's brief) and the review brief's stack note (cmd/swarm/review_brief.go) call
 // Parents in process.
 
 import (

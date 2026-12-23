@@ -25,6 +25,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/dirlock"
 	"github.com/redscaresu/swarm-dev/internal/events"
@@ -36,6 +37,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/restart"
 	"github.com/redscaresu/swarm-dev/internal/resumestart"
+	"github.com/redscaresu/swarm-dev/internal/rung"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/startcheck"
@@ -333,9 +335,9 @@ func (w *restartWire) prompt(c *call, name, text, pane string) error {
 		Text: text, Timeout: time.Duration(n[0]) * time.Millisecond, Reads: n[1], Retries: tellBriefRetries, Backoff: tellStartBackoff})
 }
 
-// late is `rung_late <slug> <model> <err> restart`, the _rung-late entry's run.
+// late is `rung_late <slug> <model> <err> restart`, in process (step_up.go's stepUpLate).
 func (w *restartWire) late(slug, model, stderr string) int {
-	return rungLateCmd(w.story.sub(w.c.stdout, w.c.stderr, slug, model, stderr, restartEntry))
+	return stepUpLate(w.story.sub(w.c.stdout, w.c.stderr), rung.LateArgs{Slug: slug, Model: model, Stderr: stderr, Who: restartEntry})
 }
 
 // model is builder_model: the newest agents.tsv line's model for slug's builder, "" for none.
@@ -345,19 +347,40 @@ func (w *restartWire) model(slug string) string {
 }
 
 // brief is `handover_brief <slug> <src> <base> <trigger> <from> <to> > <prompt>`, STEP_PR its PR, at the
-// command's own level: _handover-brief's run, whose die is the command's, then the file, its folder
-// made first.
+// command's own level, as the _handover-brief entry ran it: the builder's brief first (_brief's run, whose
+// die is the command's), then internal/rung's Brief into the file, its folder made first. An events.tsv
+// it cannot read, or a HEAD git cannot read, dies with exit 1 and one line.
 func (w *restartWire) brief(b restart.StartBrief) error {
-	var out bytes.Buffer
-	s := *w.c
-	s.args, s.stdin, s.stdout = []string{b.Slug, b.Src, b.Base, b.Trigger, b.From, b.To, w.pr}, nil, &out
-	if code := handoverBriefCmd(&s); code != 0 {
+	c := w.c
+	board, err := c.unblockBoard()
+	if err != nil {
+		return restartSaid{code: c.die(exitUsage, restartEntry+": "+err.Error())}
+	}
+	rows, err := stackedParentsRows(c)
+	if err != nil {
+		return errors.New(restartEntry + ": reading " + c.frame.eventsLog + ": " + err.Error())
+	}
+	var story bytes.Buffer
+	s := *c
+	s.args, s.stdin, s.stdout = []string{b.Slug, b.Src, b.Base}, nil, &story
+	if code := briefEntry(&s); code != 0 {
 		return restartSaid{code: code}
 	}
-	if err := w.c.store.MkdirAll(filepath.Dir(b.Prompt)); err != nil {
+	repo := git.Repo{Stop: c.ctx}
+	step, _ := strconv.Atoi(c.frame.setting(stepUpFindingsKey)) // the setting's check holds it to a number
+	d := rung.BriefDeps{Store: c.store, Repo: repo, Host: gh.Host{}, OpenPR: board.OpenPR,
+		Story:   func(string, string, string) string { return story.String() },
+		Diff:    func(wt, from, tree string) (string, string) { return rung.Diff(repo, wt, from, tree) },
+		Project: c.frame.project, Board: c.frame.board, AgentsLog: c.frame.agentsLog, Events: rows, StepUpFindings: step}
+	text, err := d.Brief(rung.BriefArgs{Slug: b.Slug, Src: b.Src, Base: b.Base, Trigger: b.Trigger, From: b.From, To: b.To,
+		PR: w.pr, Agent: agentnames.Cut(b.Slug, w.story.nameMax)})
+	if err != nil {
+		return errors.New(restartEntry + ": " + err.Error())
+	}
+	if err := c.store.MkdirAll(filepath.Dir(b.Prompt)); err != nil {
 		return err
 	}
-	return w.c.store.WriteFile(b.Prompt, out.Bytes())
+	return c.store.WriteFile(b.Prompt, []byte(text))
 }
 
 // start is `restart_run start_agent <tab> <slug> <wt> <role> <prompt> <slug> <names> <model>`: the

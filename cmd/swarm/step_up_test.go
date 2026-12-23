@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/rung"
 	"github.com/redscaresu/swarm-dev/internal/stepup"
 )
 
@@ -527,5 +528,49 @@ func TestStepUpStopDuringAGhRead(t *testing.T) {
 	}
 	if got := r.read("proj/.swarm/briefs/s.step-up"); !strings.HasSuffix(got, "\nclosed\n") {
 		t.Errorf("the marker %q; want it kept, closed", got)
+	}
+}
+
+// If the rung's late read ran on a frame with no usable SLOW_PROMPT_TIMEOUT_MS, STATE_DIR or
+// AGENT_NAME_MAX, or answered one with rung.Late's unsure (2, a pane the rung keeps), a row goes red;
+// so does a line that names another caller than the one that ran it (the step-up, or restart), and an
+// <err> that says the brief did not go out, or was refused, exiting other than 1 with nothing said.
+func TestStepUpLateFrameAndClearErr(t *testing.T) {
+	env := handoff("", "")
+	without := func(drop string) []string {
+		return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, drop+"=") })
+	}
+	lateBy := func(environ []string, e, who string) (int, string, string) {
+		var out, errs bytes.Buffer
+		c := &call{stdout: &out, stderr: &errs, frame: readFrame(environ), store: store.Files{}}
+		return stepUpLate(c, rung.LateArgs{Slug: "s1", Model: "opus", Stderr: e, Who: who}), out.String(), errs.String()
+	}
+	late := func(environ []string, e string) (int, string, string) { return lateBy(environ, e, "") }
+	for _, c := range []struct {
+		name string
+		env  []string
+	}{
+		{"no SLOW_PROMPT_TIMEOUT_MS", without(frameEnvSlowPromptTimeoutMs)},
+		{"SLOW_PROMPT_TIMEOUT_MS no number", append(without(frameEnvSlowPromptTimeoutMs), frameEnvSlowPromptTimeoutMs+"=x")},
+		{"no STATE_DIR", without(frameEnvStateDir)},
+		{"AGENT_NAME_MAX no number", append(without(frameEnvAgentNameMax), frameEnvAgentNameMax+"=x")},
+	} {
+		code, out, errs := late(c.env, "e")
+		if code != stepUpLateUsage || errs == "" || out != "" {
+			t.Errorf("late read, %s: code %d, stdout %q, stderr %q; want %d, a line on stderr", c.name, code, out, errs, stepUpLateUsage)
+		}
+	}
+	// The line names its caller: the step-up with no Who, and restart's Settle as restart.
+	for who, want := range map[string]string{"": "swarm: step-up: ", restartEntry: "swarm: restart: "} {
+		if _, _, errs := lateBy(without(frameEnvStateDir), "e", who); !strings.HasPrefix(errs, want) {
+			t.Errorf("late read by %q with no STATE_DIR said %q; want it to start %q", who, errs, want)
+		}
+	}
+	// An err that says the brief did not go out, or that herdr refused it as agent_blocked: 1, no warning.
+	for _, e := range []string{"s1: its pane could not be read", "s1: herdr did not send it the brief (agent_blocked); may or may not have the brief"} {
+		code, out, errs := late(env, e)
+		if code != 1 || out != "" || errs != "" {
+			t.Errorf("late read over %q: code %d, stdout %q, stderr %q; want 1 and nothing said", e, code, out, errs)
+		}
 	}
 }

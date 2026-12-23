@@ -1,7 +1,7 @@
 package dirlock
 
-// The mkdir-pid lock (docs/port/locks.tsv): step_lock (bin/lib/lifecycle.sh), rule for rule, on the
-// same files, so a bash taker and a Go taker keep each other out. The lock is a folder holding its
+// The mkdir-pid lock (docs/port/locks.tsv): bash's step_lock, once in bin/lib/lifecycle.sh, rule for rule,
+// on the same files, so every taker keeps the others out. The lock is a folder holding its
 // holder's pid in a file named pid. It is tried once and never waited on.
 //
 // One rule differs from the bash, where bash's is a slip: a pid of 0 or less counts as gone, since the

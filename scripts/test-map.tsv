@@ -21,11 +21,10 @@
 # events_tail_* and events_fixture suites, which run the events.tsv readers whatever function changed.
 # The port list tests (port_sites, port_copies, port_swarm_names, port_locks, port_names, port_fields) read bin/ and
 # hooks/ by a glob or a fixed path, so they name no file; each bin row and the shim and hooks rows has them.
-# handover_brief's Go (the _handover-brief entry, internal/rung's Brief and Diff, and its body fixture): the step-up's
-# rung (cmd/swarm/step_up.go, in process) and restart's restart_fresh run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and
-# restart_test.sh drive through swarm.sh, and nopy_test.sh runs fx_handover_brief_body with the programs the bash ran
-# stubbed. It comes before the handover row, whose cmd/swarm/handover*.go would take the entry.
-cmd/swarm/handover_brief*.go internal/rung/brief*.go internal/rung/diff*.go tests/diff_fixtures_handover_brief.sh	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# handover_brief's Go (internal/rung's Brief and Diff): the step-up's rung (cmd/swarm/step_up.go, in process) and
+# restart's fresh start (cmd/swarm/restart.go, in process) run it, which escalate_ladder_test.sh, step_up_slow_start_test.sh and restart_test.sh drive
+# through swarm.sh, and nopy_test.sh runs fx_step_up_body with the programs the bash ran stubbed.
+internal/rung/brief*.go internal/rung/diff*.go	tests/escalate_ladder_test.sh tests/step_up_slow_start_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # handover (internal/handover, which the binary's handover entry runs): handover_test.sh drives it through
 # swarm.sh, nopy_test.sh runs fx_handover with python3 stubbed and fx_handover_body with every program the
 # bash started stubbed, and writer_bounds_test.sh runs it with its git, gh and herdr calls hung, to check
@@ -183,10 +182,10 @@ internal/boardpull/** cmd/swarm/pull_board*.go tests/diff_fixtures_pull_board.sh
 # deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt, _agent-info and _prompt-settle
 # entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/agent_liveness_test.sh tests/sleep_scale_test.sh tests/step_up_slow_start_test.sh tests/tell_blocked_test.sh tests/agent_state_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# rung_late's Go (internal/rung's Late, the _rung-late entry, and its body fixture): the step-up's rung (in process) and
-# restart's restart_settle run it, which step_up_slow_start_test.sh, escalate_ladder_test.sh and restart_test.sh drive through
-# swarm.sh, and nopy_test.sh runs fx_rung_late_body with python3, awk, sed, perl and curl stubbed.
-internal/rung/late*.go cmd/swarm/rung_late*.go tests/diff_fixtures_rung_late.sh	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# rung_late's Go (internal/rung's Late, and cmd/swarm/step_up.go's stepUpLate): the step-up's rung (in process) and
+# restart's Settle (cmd/swarm/restart.go, in process) run it, which step_up_slow_start_test.sh, escalate_ladder_test.sh and restart_test.sh drive through
+# swarm.sh, and nopy_test.sh runs fx_step_up_body with python3, awk, sed, perl and curl stubbed.
+internal/rung/late*.go	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # is_builder's Go (internal/waitagent's IsBuilder, the _is-builder entry): wait_agent's goal and nudge runs reach it,
 # which nudge_idle_test.sh and epic_wait_session_test.sh drive. It comes before the internal/waitagent row.
 internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh tests/epic_wait_session_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -220,15 +219,15 @@ cmd/swarm/review_agent*.go internal/reviewagent/**	tests/review_agent_test.sh te
 # close's failed_build and impossible_refused in Go (internal/closebuild): the tests that run swarm.sh close on a
 # builder, and the Go row's tests as its floor. It comes before the Go module row, which would take it.
 internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incidents_test.sh tests/escalate_triggers_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# step-up's story check in Go (internal/stepup's Story, which step-up runs in process): the tests that step a build up,
+# resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for fx_step_up_body, and the Go
+# row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
+# It comes before the Go module row, which would take it.
+internal/stepup/**	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # ladder_step's Go (internal/stepup's LadderStep and Due, the _ladder-step entry and newLadderStep, which close, tell and the
 # red scan run in process): the tests that step a build up through them or hold its step lock, then nopy_test.sh and diff_run_test.sh
 # for fx_ladder_step_body, and the Go row's tests as its floor. It comes before the internal/stepup row and the Go module row, which would take it.
 internal/stepup/ladder*.go cmd/swarm/ladder_step*.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/watch_opened_test.sh tests/close_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# step-up's story check in Go (internal/stepup's Story, the _step-up-story entry): the tests that step a build up,
-# resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for its body fixture, and the Go
-# row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
-# It comes before the Go module row, which would take it.
-internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # top_rung_hold's Go (internal/leadblock's Hold, the _top-rung-hold entry, which tell's findings rounds call in-process):
 # ladder_top_rung_test.sh and tell_arms_test.sh drive it through tell and swarm.sh, step_lock_mixed_test.sh takes its lock
 # beside the other takers, escalated_block_test.sh reads lead blocks, and nopy_test.sh runs fx_top_rung_hold_body. It comes
@@ -242,10 +241,10 @@ cmd/swarm/top_rung_since*.go internal/eventreads/toprung* internal/eventreads/te
 # ladder_top_rung_test.sh and tell_arms_test.sh drive it through swarm.sh and tell, escalate_ladder_test.sh tells
 # findings on a ladder, and nopy_test.sh runs fx_top_rung_body. It comes before the internal/ladder rows, which would take it.
 internal/ladder/toprung*.go cmd/swarm/top_rung*.go	tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# ladder_next's Go (internal/ladder's Rank and Next, the _ladder-next entry, and its body fixture): the step-up (in
-# process), internal/stepup's Due and top_rung run it, which escalate_ladder_test.sh, escalate_triggers_test.sh and ladder_top_rung_test.sh drive through
-# swarm.sh; nopy_test.sh runs fx_ladder_next_body. It comes before the internal/ladder row, which would take it.
-internal/ladder/ladder*.go cmd/swarm/ladder_next*.go tests/diff_fixtures_ladder_next.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# ladder_next's Go (internal/ladder's Rank and Next): the step-up (in process), internal/stepup's Due and top_rung run it, which
+# escalate_ladder_test.sh, escalate_triggers_test.sh and ladder_top_rung_test.sh drive through swarm.sh; nopy_test.sh
+# runs fx_step_up_body. It comes before the internal/ladder row, which would take it.
+internal/ladder/ladder*.go	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # builder_model's Go (internal/ladder's BuilderModel, the _builder-model entry): restart, the step-up readers and the no-agent
 # exit reach it, which restart_test.sh, escalate_ladder_test.sh, ladder_top_rung_test.sh and no_agent_test.sh drive;
 # nopy_test.sh runs fx_builder_model_body, and the Go row's tests are its floor. It comes before the Go module row.
@@ -675,11 +674,10 @@ internal/boardlock/** cmd/swarm/board_lock*.go	tests/board_lock_test.sh tests/bo
 # and nopy_test.sh runs fx_reset_body. It comes before the Go module row and the fixtures row, which would take
 # these paths, and their tests are its floor.
 internal/reset/** cmd/swarm/reset*.go tests/diff_fixtures_reset.sh	tests/close_test.sh tests/escalated_block_test.sh tests/epic_reconcile_test.sh tests/ladder_top_rung_test.sh tests/next_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# lead_block's Go (internal/leadblock), the binary's _lead-block entry and its body fixture: escalated_block_test.sh,
-# close_test.sh, close_arms_test.sh and ladder_top_rung_test.sh hold stories for the lead through close and tell, and
-# nopy_test.sh runs fx_lead_block_write_body. It comes before the Go module row and the fixtures row, which would take
-# these paths, and their tests are its floor.
-internal/leadblock/** cmd/swarm/lead_block*.go tests/diff_fixtures_lead_block_write.sh	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# lead_block's Go (internal/leadblock): escalated_block_test.sh, close_test.sh, close_arms_test.sh and
+# ladder_top_rung_test.sh hold stories for the lead through close and tell, and nopy_test.sh runs the hold fixtures.
+# It comes before the Go module row, which would take these paths, and its tests are its floor.
+internal/leadblock/**	tests/escalated_block_test.sh tests/close_test.sh tests/close_arms_test.sh tests/ladder_top_rung_test.sh tests/board_state_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/port_tests_list_test.sh tests/port_copies_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # held_story's Go, the binary's _held-story entry, which close runs in process: close_test.sh, close_arms_test.sh,
 # escalated_block_test.sh and lead_queue_wait_test.sh hold stories for the lead through close and the entry, and
 # nopy_test.sh runs fx_held_story_body. It comes before the Go module row, which would take this path, and its

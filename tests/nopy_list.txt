@@ -77,8 +77,6 @@ swarms_body python3 awk sed perl
 restart_took_body python3
 restart_body python3 awk sed perl curl mktemp tee rm mkdir
 restart_session_body python3 awk sed perl curl
-rung_late_body python3 awk sed perl curl
-ladder_next_body python3 awk sed perl curl
 ladder_step_body python3 awk sed perl curl mkdir cat rm
 recorded_current_body python3 awk sed perl curl
 where python3
@@ -112,7 +110,6 @@ hook_stop_active python3 perl mktemp date
 hook_stop_agent python3 perl mktemp date
 next_body python3 awk sed perl curl
 step_body python3 awk sed perl curl
-step_up_story_body python3 awk sed perl curl head dirname basename
 step_up_body python3 awk sed perl curl cat cp head mkdir mktemp mv rm tee wc
 stepped_up_since_body python3 awk sed perl curl
 status_body python3 awk sed perl
@@ -145,7 +142,6 @@ stall_reads_body python3 awk sed perl
 goal_entry_body python3
 handover python3
 handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
-handover_brief_body python3 awk sed perl curl head paste grep cat
 finished_body python3
 finish_body python3 awk sed perl basename rm mktemp
 drop_body python3 awk sed perl basename rm mktemp
@@ -183,7 +179,6 @@ state_drop_body python3 awk sed perl rm
 oosf_body python3 awk sed perl
 unblock_body python3 awk sed perl basename mkdir rmdir mktemp mv
 open_story_prs_body python3 awk sed perl curl
-lead_block_write_body python3 awk sed perl curl grep dirname mkdir mktemp mv rm
 lead_bases_body python3 awk sed perl curl
 lead_nwo_body python3 awk sed perl curl
 lead_events_body python3 awk sed perl curl

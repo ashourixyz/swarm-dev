@@ -1,5 +1,6 @@
-// Package leadblock is bin/lib/lifecycle.sh's lead_block, which the binary's _lead-block entry runs: no
-// agent builds a story now, as it is the lead's to decide, from the block written for it.
+// Package leadblock is bash's lead_block, once in bin/lib/lifecycle.sh, which escalate, impossible and
+// held run in process: no agent builds a story now, as it is the lead's to decide, from the block
+// written for it.
 package leadblock
 
 import (

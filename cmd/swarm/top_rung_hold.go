@@ -55,7 +55,7 @@ func topRungHoldCmd(c *call) int {
 
 // topRungHoldRun is leadblock.Hold over the frame: its board and project, set_fm's Sets (SET_FM_KEYS
 // checked, under the item's lock, whose holder file names `_top-rung-hold <slug> <findings> <round>`, as
-// the bash arm's CALL_LINE did), this process's pid on the step lock, stepup.Story as _step-up-story runs
+// the bash arm's CALL_LINE did), this process's pid on the step lock, stepup.Story as _step-up-story ran
 // it, the builder's model from the frame's agents.tsv (an agents.tsv that cannot be read holds none),
 // review.Round over its events.tsv, and events.tsv's held and review-finished lines. Each write runs
 // under topRungHoldGuard. A frame AGENT_NAME_MAX that is no whole number, or a store that cannot say

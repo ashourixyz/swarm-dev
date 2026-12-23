@@ -33,6 +33,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/ladder"
 	"github.com/redscaresu/swarm-dev/internal/policy"
+	"github.com/redscaresu/swarm-dev/internal/prompt"
 	"github.com/redscaresu/swarm-dev/internal/rung"
 	"github.com/redscaresu/swarm-dev/internal/start"
 	"github.com/redscaresu/swarm-dev/internal/stepup"
@@ -49,6 +50,7 @@ const (
 	// stepUpStallReads is the bridge's arm that runs stall_reads <name> <pane> (bin/swarm.sh).
 	stepUpStallReads  = "_stall-reads"
 	stepUpFindingsKey = "step_up_findings"
+	stepUpLadderKey   = "escalate_ladder"
 	stepUpBriefs      = "/.swarm/briefs"
 	stepUpFailedEvent = "step-up:failed"
 	stepUpRanEvent    = "escalate"
@@ -61,6 +63,9 @@ const (
 	// as the pane kept, a refusal. ponytail: a fixed grace; a stop that lands later reads as a refusal, as
 	// one that comes after bash's close_end did.
 	stepUpStopGrace = time.Second
+	// stepUpLateUsage is stepUpLate's exit for a frame it cannot use: 2 is rung.Late's unsure, which
+	// the rung reads as a pane to keep.
+	stepUpLateUsage = 3
 )
 
 func init() {
@@ -170,7 +175,7 @@ func (w *stepUpWire) input() stepup.StepUpInput {
 	copy(a, w.c.args)
 	f := w.c.frame
 	return stepup.StepUpInput{Slug: a[0], Trigger: a[1], Findings: a[2], Auto: w.auto, Reads: f.env[stepUpReadsVar], Pid: w.stepUpPid(),
-		Ladder: f.setting(ladderNextLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
+		Ladder: f.setting(stepUpLadderKey), Rounds: f.setting(stepUpFindingsKey), Models: strings.Join(policy.Ladder(), " "),
 		BuilderRoles: strings.Fields(f.builderRoles), Policy: w.policy(), AgentsLog: f.agentsLog, Briefs: f.project + stepUpBriefs}
 }
 
@@ -196,7 +201,7 @@ func (w *stepUpWire) deps() stepup.StepUpDeps {
 	return stepup.StepUpDeps{Store: c.store, Story: func(string) (string, error) { return w.storyCheck() },
 		Worktree: boardstate.WorktreeFor, Rank: ladder.Rank,
 		Next: func(m string) (string, bool) {
-			return ladder.Next(m, c.frame.setting(ladderNextLadderKey), c.frame.setting(ladderNextMinKey))
+			return ladder.Next(m, c.frame.setting(stepUpLadderKey), c.frame.setting(policyMinModelKey))
 		},
 		StoryEnv:   func(string) error { _, err := w.story.storyEnv(); return err },
 		Trusted:    w.story.trusted,
@@ -462,9 +467,46 @@ func (w *stepUpWire) start(_ context.Context, a rung.StartArgs) error {
 	return nil
 }
 
-// late is rung_late <slug> <model> <err>, the _rung-late entry's run.
+// late is rung_late <slug> <model> <err>, as the _rung-late entry ran it.
 func (w *stepUpWire) late(slug, model, stderr string) int {
-	return rungLateCmd(w.story.sub(w.c.stdout, w.c.stderr, slug, model, stderr))
+	return stepUpLate(w.story.sub(w.c.stdout, w.c.stderr), rung.LateArgs{Slug: slug, Model: model, Stderr: stderr})
+}
+
+// stepUpLate is rung_late in process, as the _rung-late entry ran it, for the step-up's rung and for
+// restart's Settle (restart.go): rung.Late over the pane herdr's agent list gives a's agent (named as
+// agent_name names it, among the frame's STATE_DIR's own panes) and the frame's SLOW_PROMPT_TIMEOUT_MS,
+// its messages on c's stderr, and Late's code: 0 taken, 1 not taken, 2 unsure. A frame AGENT_NAME_MAX,
+// STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot use exits stepUpLateUsage with one line, which names
+// a.Who, the step-up when it is empty. Its herdr runs under c's context.
+func stepUpLate(c *call, a rung.LateArgs) int {
+	who := a.Who
+	if who == "" {
+		who = stepUpEntry
+	}
+	limit, err := strconv.Atoi(c.frame.agentNameMax)
+	if err != nil || limit < 0 {
+		return c.die(stepUpLateUsage, who+": the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number")
+	}
+	state, err := c.frame.stateDir()
+	if err != nil {
+		return c.die(stepUpLateUsage, who+": "+err.Error())
+	}
+	v, err := c.frame.slowPromptTimeoutMs()
+	if err != nil {
+		return c.die(stepUpLateUsage, who+": "+err.Error())
+	}
+	slow, err := strconv.Atoi(v)
+	if err != nil || slow < 0 {
+		return c.die(stepUpLateUsage, who+": the frame's SLOW_PROMPT_TIMEOUT_MS is "+strconv.Quote(v)+", not a whole number")
+	}
+	signalsKeepBackground()
+	pane := func(slug string) string {
+		list, _ := herdr.Runner{Ctx: c.ctx}.Agents(stepUpHerdrBound)
+		p, _ := agentnames.Field(list, agentnames.OwnPanes(c.store, state), agentnames.Query{Name: agentnames.Cut(slug, limit), Field: agentnames.FieldPane})
+		return p
+	}
+	d := rung.LateDeps{Settle: prompt.SettleDeps{Agents: herdr.Runner{Ctx: c.ctx}, Nap: clock.Nap}, Pane: pane, SlowMs: slow, Err: c.stderr}
+	return rung.Late(d, a)
 }
 
 // shutQuiet is `shut_agent <slug> >/dev/null 2>&1 || true`, then CLOSE_PANE_KEPT: the pane is kept
