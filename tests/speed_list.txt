@@ -102,6 +102,7 @@ swarms
 test_running_pane
 tidy
 tidy_worktrees
+top_rung_since_body
 trusted_git
 turn_over_ended
 unblock_scan
