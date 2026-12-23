@@ -461,27 +461,32 @@ func (w *stepUpWire) late(slug, model, stderr string) int {
 	return stepUpLate(w.story.sub(w.c.stdout, w.c.stderr), rung.LateArgs{Slug: slug, Model: model, Stderr: stderr})
 }
 
-// stepUpLate is rung_late in process, as the _rung-late entry ran it: rung.Late over the pane herdr's
-// agent list gives a's agent (named as agent_name names it, among the frame's STATE_DIR's own panes)
-// and the frame's SLOW_PROMPT_TIMEOUT_MS, its messages on c's stderr, and Late's code: 0 taken, 1 not
-// taken, 2 unsure. A frame AGENT_NAME_MAX, STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot use exits
-// stepUpLateUsage with one line. Its herdr runs under c's context.
+// stepUpLate is rung_late in process, as the _rung-late entry ran it, for the step-up's rung and for
+// restart's Settle (restart.go): rung.Late over the pane herdr's agent list gives a's agent (named as
+// agent_name names it, among the frame's STATE_DIR's own panes) and the frame's SLOW_PROMPT_TIMEOUT_MS,
+// its messages on c's stderr, and Late's code: 0 taken, 1 not taken, 2 unsure. A frame AGENT_NAME_MAX,
+// STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot use exits stepUpLateUsage with one line, which names
+// a.Who, the step-up when it is empty. Its herdr runs under c's context.
 func stepUpLate(c *call, a rung.LateArgs) int {
+	who := a.Who
+	if who == "" {
+		who = stepUpEntry
+	}
 	limit, err := strconv.Atoi(c.frame.agentNameMax)
 	if err != nil || limit < 0 {
-		return c.die(stepUpLateUsage, "step-up: the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number")
+		return c.die(stepUpLateUsage, who+": the frame's AGENT_NAME_MAX is "+strconv.Quote(c.frame.agentNameMax)+", not a whole number")
 	}
 	state, err := c.frame.stateDir()
 	if err != nil {
-		return c.die(stepUpLateUsage, "step-up: "+err.Error())
+		return c.die(stepUpLateUsage, who+": "+err.Error())
 	}
 	v, err := c.frame.slowPromptTimeoutMs()
 	if err != nil {
-		return c.die(stepUpLateUsage, "step-up: "+err.Error())
+		return c.die(stepUpLateUsage, who+": "+err.Error())
 	}
 	slow, err := strconv.Atoi(v)
 	if err != nil || slow < 0 {
-		return c.die(stepUpLateUsage, "step-up: the frame's SLOW_PROMPT_TIMEOUT_MS is "+strconv.Quote(v)+", not a whole number")
+		return c.die(stepUpLateUsage, who+": the frame's SLOW_PROMPT_TIMEOUT_MS is "+strconv.Quote(v)+", not a whole number")
 	}
 	signalsKeepBackground()
 	pane := func(slug string) string {

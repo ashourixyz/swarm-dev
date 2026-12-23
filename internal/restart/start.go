@@ -1,5 +1,6 @@
 // Package restart is swarm.sh restart: a builder whose pane is gone started again, by its Claude
-// session reopened or as a fresh builder (bin/lib/lifecycle.sh's restart_build). Nothing runs it yet.
+// session reopened or as a fresh builder, as bin/lib/lifecycle.sh's restart_build did. The restart entry
+// (cmd/swarm/restart.go) runs it.
 package restart
 
 import (

@@ -1,5 +1,6 @@
-// This file holds rung_late (bin/lib/lifecycle.sh): the late read of a new rung whose start failed,
-// or did not show the turn start, in a way that says the brief may have gone out.
+// This file holds bash's rung_late (bin/lib/lifecycle.sh, v0.48.7): the late read of a new rung whose
+// start failed, or did not show the turn start, in a way that says the brief may have gone out. The
+// step-up's rung and restart's Settle run it in process (cmd/swarm/step_up.go's stepUpLate).
 
 package rung
 
@@ -51,7 +52,7 @@ type LateDeps struct {
 }
 
 // LateArgs are rung_late's: the story, the new builder's model, the start's stderr, and who calls
-// (step-up, start_rung's, when empty; restart, restart_settle's, whose pane is never closed here).
+// (step-up, start_rung's, when empty; restart, internal/restart's Settle, whose pane is never closed here).
 type LateArgs struct {
 	Slug, Model, Stderr, Who string
 }

@@ -84,104 +84,11 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
 
-# exit_on_signals — set once a command's EXIT trap is set (restart_build's):
-# a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
-# and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
-# process group, and main_signal's kill_tree then TERMs the same subshell a second time. INT is left as
-# it was: main runs a logged command in a background job, which ignores it and is ended by that TERM,
-# and a trap there would give every program the job starts a default INT. restart_run traps all three
-# while start_agent runs, to remove its temp file, and puts these back after.
-exit_on_signals() { trap "trap '' HUP INT TERM; exit 129" HUP; trap "trap '' HUP INT TERM; exit 143" TERM; }
-
-# restart_build <slug> — `restart`: start a started story's builder again once herdr no longer lists it
-# (the no-agent exit for a ready story, internal/noagent's Exit), in its worktree and on its branch, in the tab the story command puts
-# it in. Its newest agents.tsv line gives its role, kind, model and session. When the resume command
-# resume_file wrote for that Claude session (RESUME_DIR/<session>.argv) names a session that took a
-# prompt (restart_session, restart_took), it reopens that session (restart_resume); else it starts a
-# fresh builder in that role on that model, the one builder_model reads, with handover_brief
-# (restart_fresh). A builder wait --lead last saw in manual mode, in the session agents.tsv records
-# (manual_marked), starts fresh too, with a note that says why: a resumed session comes back in manual
-# mode. Either way the restart drops its manual mark. It holds the story's step-up lock (step_lock)
-# throughout, so no second restart and no step-up starts a builder beside it. Refused, with nothing started, for a story that is not ready,
-# not of a kind an agent builds (kind: lead, as every escalated story is), held (held_for:, held_by:
-# until its parents merge, or the lead's hold, under_lead_hold), or has a .step-up marker (step-up --resume starts that rung); with no
-# worktree, one holding a git step left unfinished, one not on story/<slug>, or no builder in
-# agents.tsv; while herdr lists its builder, or cannot list its agents; when a PR on story/<slug> has
-# merged or is set to auto-merge; while its lock is held; and when its read of herdr's list or of the PRs
-# fails or takes over SWARM_RESTART_READ_WAIT seconds (default HERDR_LIST_WAIT). It logs its own `restart <slug> ok
-# (<how>)` line (main logs only a failure), which build_started and review_round never read.
-# With check (upgrade_one's, before it stops a builder with no session to resume), it reads no herdr
-# list, as that builder is still in its pane, and returns after the refusals and restart_fresh's
-# (restart_fresh_ready), starting nothing.
-restart_build() {
-  local slug="$1" check="${2:-}" f="${BOARD}/stories/$1.md" src wt gd p name listed role kind model session resume names tab url prs manual=""
-  local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1" wait="${SWARM_RESTART_READ_WAIT:-${HERDR_LIST_WAIT}}"
-  [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${f}" ]] || die "restart: no story ${f} (swarm.sh restart <slug>)"
-  step_lock "${lock}" || die "restart: a step-up, restart or top-rung hold of ${slug} is running (it holds ${lock}); nothing was started"
-  # shellcheck disable=SC2064 # expand now: the lock is local
-  trap "rm -rf '${lock}'" EXIT
-  exit_on_signals
-  [[ "$(fm "${f}" status)" == ready ]] || die "restart: ${slug} is not status: ready; nothing was started"
-  agent_kind "$(fm "${f}" kind)" \
-    || die "restart: ${slug} is kind: $(fm "${f}" kind), which the lead runs, not an agent (an escalated story is too); nothing was started"
-  [[ -z "$(get_fm "${f}" held_for)" ]] \
-    || die "restart: ${slug} is held for the lead (held_for: $(get_fm "${f}" held_for)): reset or drop it; nothing was started"
-  [[ -z "$(get_fm "${f}" held_by)" ]] \
-    || die "restart: ${slug} is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was started"
-  ! under_lead_hold "${slug}" restart \
-    || die "restart: ${slug} is held by the lead (${LEAD_HOLD_WHY}): restart it only after swarm.sh hold --release ${slug}; nothing was started"
-  [[ ! -e "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]] \
-    || die "restart: ${slug} has a step-up waiting to start (.swarm/briefs/${slug}.step-up): run swarm.sh step-up --resume ${slug} instead; nothing was started"
-  src="$(repo_dir "$(fm "${f}" repo)")" || die "restart: ${slug}: ${src}"
-  wt="$(worktree_for "${src}" "${slug}")"
-  [[ -d "${wt}" ]] || die "restart: ${slug} has no worktree at ${wt}, so there is no build to start again; nothing was started"
-  gd="$(git -C "${wt}" rev-parse --absolute-git-dir 2>/dev/null)" || die "restart: git cannot read ${slug}'s worktree ${wt}; nothing was started"
-  for p in index.lock MERGE_HEAD rebase-merge rebase-apply CHERRY_PICK_HEAD REVERT_HEAD; do
-    [[ ! -e "${gd}/${p}" ]] \
-      || die "restart: ${slug}'s worktree ${wt} holds ${gd}/${p}, a git step left unfinished: finish or abort it there first; nothing was started"
-  done
-  [[ "$(git -C "${wt}" symbolic-ref -q --short HEAD 2>/dev/null)" == "story/${slug}" ]] \
-    || die "restart: ${slug}'s worktree ${wt} is not on story/${slug} (switched or detached): put it back there first; nothing was started"
-  name="$(agent_name "${slug}")"
-  # Both reads below are bounded (within): a hung herdr or gh would keep the lock from every step-up.
-  listed=False
-  [[ -n "${check}" ]] || listed="$(within "${wait}" herdr agent list </dev/null 2>/dev/null | SWARM_NAME="${name}" json "any(a.get('name') == e['SWARM_NAME'] for a in d['result']['agents'])" 2>/dev/null)" || listed=""
-  [[ "${listed}" != True ]] || die "restart: ${slug}'s builder ${name} is still listed (herdr agent list): wait on it or tell it; nothing was started"
-  [[ "${listed}" == False ]] \
-    || die "restart: herdr could not list its agents (it failed or took over ${wait}s), so whether ${slug}'s builder is there is not known; nothing was started"
-  read -r role kind model session <<< "$(awk -F'\t' -v n="${name}" '$3 == n { l = $2 " " $4 " " $5 " " $7 } END { print l }' "${AGENTS_LOG}" 2>/dev/null || true)"
-  [[ -n "${session}" ]] || die "restart: ${slug} has no builder in ${AGENTS_LOG}, so there is no build to start again; nothing was started"
-  # As step_up_story reads them: a merged or auto-merging PR is a build that is done. STEP_PR, the open PR
-  # or empty, is what handover_brief names.
-  # shellcheck disable=SC2034 # no bash reads STEP_PR since handover_brief and top_rung_story left; restart-switch moves restart to Go
-  if ! url="$(git -C "${src}" remote get-url origin 2>/dev/null)" \
-     || ! prs="$(within "${wait}" gh pr list -R "${url}" --head "story/${slug}" --state all --json state,url,autoMergeRequest </dev/null 2>/dev/null)" \
-     || ! STEP_PR="$(json "next((p['url'] for p in d if p['state'] == 'OPEN'), '')" <<< "${prs}" 2>/dev/null)"; then
-    die "restart: could not list the PRs on story/${slug} (git or gh failed, or gh took over ${wait}s); nothing was started"
-  fi
-  [[ "$(json "any(p['state'] == 'MERGED' or (p['state'] == 'OPEN' and p.get('autoMergeRequest')) for p in d)" <<< "${prs}")" == False ]] \
-    || die "restart: a PR on story/${slug} has merged or is set to auto-merge, so its build is done; nothing was started"
-  names="$(story_env "${f}")" || die "${names}"
-  # A builder with no session starts fresh (upgrade's case): restart_fresh's own refusals too.
-  [[ -z "${check}" ]] || { restart_fresh_ready "${slug}" "${src}" "${role}"; return 0; }
-  tab="$(fm "${f}" epic)"; tab="${tab:-${slug}}"   # as the story command: the epic's tab, or a one-off's own
-  resume=""
-  ! manual_marked "${name}" "${session}" || manual=manual
-  if [[ -z "${manual}" && "${kind}" == claude && "${session}" != - && -f "${RESUME_DIR}/${session}.argv" ]]; then
-    resume="$(restart_session "${session}")" \
-      || die "restart: ${RESUME_DIR}/${session}.argv is not a resume command swarm.sh wrote (python3 -I <wrapper> claude --resume <session> ...); nothing was started"
-    # A builder whose brief never landed has nothing to resume: it starts fresh, with the brief.
-    restart_took "${resume}" || resume=""
-  fi
-  if [[ -n "${resume}" ]]; then
-    restart_resume "${slug}" "${tab}" "${wt}" "${session} ${resume}" "${names}"
-    record_event restart "${slug}" "ok (resumed session ${resume})"
-    echo "restarted: ${slug}, its session ${resume} reopened in ${wt}"
-  else
-    restart_fresh "${slug}" "${tab}" "${src}" "${role} ${model} ${manual}" "${names}"
-  fi
-  rm -f "${LEAD_MANUAL}/${name}"
-}
+# restart_build <slug> check — upgrade_one's check, before it stops a builder with no session to resume:
+# restart's refusals (but herdr's list, as that builder is still in its pane) and its fresh start's,
+# starting nothing, through the binary's _restart-check (cmd/swarm/restart.go, internal/restart's Check),
+# which dies with the refusal. `swarm.sh restart` itself runs in the binary (bin/ported/restart).
+restart_build() { binary_run _restart-check "$1"; }
 
 # restart_session <session> — the session <session>'s resume command (resume_file's .argv) resumes: its
 # --resume argument, which hooks/agent-state.sh moves to the new session after a /clear. Fails when the
@@ -196,121 +103,6 @@ restart_session() { binary_run _restart-session "$1"; }
 # binary_run's die when there is no binary, so the || true leaves a caller under set -e nothing, as
 # recorded_session gave.
 recorded_current() { ( binary_run _recorded-current "$1" ) 2>/dev/null || true; }
-
-# restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
-# holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
-# landed. Fails with no log. The binary's _restart-took entry (cmd/swarm/restart_took.go) reads it. It
-# runs in a subshell of its own: with no binary, binary_run's die ends only that subshell, so the
-# restart goes on and starts a fresh builder, as a failed python3 did.
-restart_took() {
-  ( binary_run _restart-took "${CLAUDE_PROJECTS}" "$1" ) 2>/dev/null
-}
-
-# restart_resume <slug> <tab> <wt> "<session> <resume>" <names> — reopen <slug>'s builder's Claude session
-# <resume> (restart_session of its agents.tsv <session>) in a new pane in <tab>, at <wt>, with the flags
-# of its resume command (resume_file's .argv), as upgrade_one starts one again (one retry of herdr's
-# agent start, as start_agent, but none in a fresh pane: a shell that does not take the environment
-# dies), report that command to herdr as start_agent does, and tell the builder why.
-restart_resume() {
-  local name argv a pane msg session id
-  read -r session id <<< "$4"
-  name="$(agent_name "$1")"; argv="${RESUME_DIR}/${session}.argv"
-  require_trusted "$3"   # a fresh start's start_agent checks it, for a Claude builder only
-  # shellcheck disable=SC2119 # takes no argument here
-  require_claude
-  require_herdr_version
-  rm -f "${PANE_DIR:?}/${name}"   # the last holder's pane record (pane_check), as start_agent
-  pane="$(next_pane "$2" "$3" "$1")"
-  local -x SWARM_RESUME="${argv}"
-  a="$(agent_env_names)"
-  clean_env "${pane}" "${name}" "${a}${a:+ }$5"
-  # Two starts and the report, as start_agent; a refused report closes the pane (internal/resumestart's Restart).
-  binary_run _resume-start restart "${name}" "${pane}" "${id}" 60000 "${argv}" || exit 1
-  msg="$(mktemp "${TMPDIR:-/tmp}/swarm-restart.XXXXXX")" || die "restart: ${name}'s session ${id} is open in pane ${pane}, but it could not be told to carry on: tell it (swarm.sh tell $1 resume <file>)"
-  printf '%s\n' "swarm.sh restart reopened this session in a new pane: your last one was gone, and with it any background command, subagent or monitor you had running (a wait-pr, a codex-review). You are in the same worktree, ${3}, on story/$1. Check git status and your PR, start again any wait you still need, and carry on where you stopped." > "${msg}"
-  restart_run deliver_prompt "${name}" "${msg}" "${pane}"
-  rm -f "${msg}"
-  [[ ${RESTART_RC} -eq 0 ]] || die "restart: ${name}'s session ${id} is open in pane ${pane}, but it was not told to carry on: tell it (swarm.sh tell $1 resume <file>)"
-  restart_settle "$1" "$(builder_model "$1")" \
-    "it may not have taken up the prompt to carry on: read it (herdr agent read ${name}) and, if it sits idle, tell it to carry on (swarm.sh tell $1 resume <file>)"
-}
-
-# RESTART_ERR, RESTART_RC: restart_run's copy of its command's stderr, and its exit status.
-RESTART_ERR=""; RESTART_RC=0
-
-# restart_run <cmd>... — run <cmd>... in a subshell with errexit on (never in an || or if, where bash
-# drops it), its stderr shown as it comes and kept in RESTART_ERR, its status in RESTART_RC, as a
-# step-up's rung keeps its start's stderr (internal/rung's Start). Its temp file goes on a signal too.
-restart_run() {
-  local f
-  f="$(mktemp "${TMPDIR:-/tmp}/swarm-restart-err.XXXXXX")" || die "restart: mktemp failed, so nothing was started"
-  # shellcheck disable=SC2064 # expand now: f is local
-  { trap "trap '' HUP INT TERM; rm -f '${f}'; exit 129" HUP; trap "trap '' HUP INT TERM; rm -f '${f}'; exit 130" INT; trap "trap '' HUP INT TERM; rm -f '${f}'; exit 143" TERM; }
-  set +e
-  { (set -e; "$@") 2>&1 1>&3 | { tee "${f}" >&2 || cat >/dev/null; }; RESTART_RC=${PIPESTATUS[0]}; } 3>&1
-  set -e
-  RESTART_ERR="$(cat "${f}")"; rm -f "${f}"; trap - INT; exit_on_signals
-}
-
-# restart_settle <slug> <model> <what to do> — after a start or prompt that exited 0, when RESTART_ERR
-# is deliver_prompt's warning that herdr sent the prompt but did not show the turn start, read the
-# builder once more (rung_late, as a step-up's rung does). Unless it took the prompt up after all, die with
-# <what to do>, its pane kept: herdr lists it, so no no-agent line would ever name it.
-restart_settle() {
-  local late=0
-  [[ "${RESTART_ERR}" == *"herdr did not show the turn start"* ]] || return 0
-  rung_late "$1" "$2" "${RESTART_ERR}" restart || late=$?
-  if [[ ${late} -eq 0 ]]; then echo "restart: $1's builder took up its prompt after all"; return 0; fi
-  die "restart: $1's builder runs in its pane, but herdr does not show that it took up its prompt$([[ ${late} -ne 2 ]] || echo " (herdr could not say)"); $3"
-}
-
-# restart_fresh <slug> <tab> <src> "<role> <model> [manual]" <names> — start a fresh builder for <slug> in
-# <role> on <model> in its worktree, in <tab>, with handover_brief (trigger restart, or restart-manual
-# with manual, from and to both <model>), as a step-up starts its rung, then log the restart line and
-# send the /goal goal_preflight made.
-restart_fresh() {
-  local slug="$1" role model manual wt base prompt="${PROJECT_DIR}/.swarm/briefs/$1.md" since goal rc=0 how="no session to resume"
-  read -r role model manual <<< "$4"
-  [[ -z "${manual}" ]] || how="out of manual mode"
-  restart_fresh_ready "${slug}" "$3" "${role}"; goal="${PREFLIGHT_GOAL}"; base="${RESTART_BASE}"
-  wt="$(worktree_for "$3" "${slug}")"
-  mkdir -p "${prompt%/*}"
-  handover_brief "${slug}" "$3" "${base}" "restart${manual:+-manual}" "${model}" "${model}" > "${prompt}"
-  since="$(date +%s)"   # before the brief, for send_goal
-  # start_agent said why it failed. Once it has recorded the builder, its pane is kept: it may lack its
-  # brief. restart_run keeps its errexit and its stderr for restart_settle.
-  restart_run start_agent "$2" "${slug}" "${wt}" "${role}" "${prompt}" "${slug}" "$5" "${model}"
-  [[ ${RESTART_RC} -eq 0 ]] \
-    || die "restart: ${slug}'s fresh builder did not start cleanly (see above); if herdr lists it, read it (herdr agent read $(agent_name "${slug}")) and, with no brief taken up, send ${prompt} (swarm.sh tell ${slug} nudge ${prompt})"
-  restart_settle "${slug}" "${model}" \
-    "read it (herdr agent read $(agent_name "${slug}")) and, if it sits idle with no brief, send it (swarm.sh tell ${slug} nudge ${prompt})"
-  record_event restart "${slug}" "ok (fresh on ${model}: ${how})"
-  echo "restarted: ${slug}, a fresh ${role} builder on ${model} in ${wt}${manual:+, out of manual mode}"
-  [[ -n "${goal}" ]] || return 0
-  printf '%s\n' "${goal}" > "${prompt%.md}.goal.md"
-  set +e
-  (set -e; send_goal "${slug}" "${prompt%.md}.goal.md" brief "${since}")
-  rc=$?
-  set -e
-  [[ ${rc} -eq 0 ]] || echo "swarm: ${slug}: restarted, and its builder runs, but its /goal did not set (see above): send ${prompt%.md}.goal.md as its /goal by hand" >&2
-}
-
-# RESTART_BASE: the base branch restart_fresh_ready read.
-RESTART_BASE=""
-
-# restart_fresh_ready <slug> <src> <role> — restart_fresh's refusals, before it starts anything: a
-# <role> nothing starts now, a /goal Claude Code cannot run (goal_preflight, which sets PREFLIGHT_GOAL),
-# start_agent's own fixed refusals for a Claude builder (a worktree Claude Code does not trust, a herdr
-# too old), and an origin whose default branch cannot be read (base_for, into RESTART_BASE).
-# restart_build's check runs it too, so upgrade hears of them before it stops a builder.
-restart_fresh_ready() {
-  local line
-  line="$(binary_run policy "$3" 2>/dev/null)" \
-    || die "restart: $1's last build ran as $3, a role nothing starts now; nothing was started"
-  goal_preflight "$1" "$2"
-  if [[ "${line%% *}" == claude ]]; then require_trusted "$(worktree_for "$2" "$1")"; require_herdr_version; fi
-  RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
-}
 
 # builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder, empty with none.
 # The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
@@ -377,7 +169,7 @@ CLOSING_DIR="${PROJECT_DIR}/.swarm/closing"
 # session of its own (setsid), so closing the pane does not end it, pinned to this project, and given
 # [pid], the process of the command running now, or $$, this swarm.sh's, without one: the Go gives its
 # own swarm.sh's pid through the _close-idle-start arm, whose $$ exits at once. It runs from PROJECT_DIR, not this command's cwd: a merge run
-# in the story's worktree removes that worktree (clear_build) right after, and from a deleted
+# in the story's worktree removes that worktree (internal/clearbuild) right after, and from a deleted
 # directory `claude agents` fails, so every poll would read unknown and the pane would never close.
 # Its output goes to CLOSING_DIR/<name>.log, never to this
 # command's, so the agent's Bash call does not wait on it; its pid goes to CLOSING_DIR/<name>.pid.
@@ -1066,18 +858,10 @@ manual_slug() {
 # for the agent and holding the session agents.tsv's newest line for it records. .swarm/lead/stuck
 # cannot carry it: each poll rebuilds that from the agents herdr lists, so it loses the builder once
 # its pane is closed, before the restart its manual exit names. prompt_lines writes it with the manual
-# line and drops it once a read finds the agent's pane out of manual mode; restart_build
-# starts a marked builder in a fresh session (manual_marked), since a resumed one comes back in manual
-# mode, and drops the mark.
+# line and drops it once a read finds the agent's pane out of manual mode; swarm.sh restart
+# starts a marked builder in a fresh session (internal/restart's ManualMarked), since a resumed one
+# comes back in manual mode, and drops the mark. binary_run hands it to the binary.
 LEAD_MANUAL="${LEAD_DIR}/manual"
-# manual_marked <agent> <session> — succeed when <agent>'s manual mark names <session>: a mark of an
-# earlier session (a step-up or restart since started another) is no longer its state.
-manual_marked() {
-  local s
-  [[ -f "${LEAD_MANUAL}/$1" ]] || return 1
-  s="$(cat "${LEAD_MANUAL}/$1" 2>/dev/null)" || return 1
-  [[ -n "${s}" && "${s}" == "$2" ]]
-}
 # prompt_lines — the prompt: lines the comment before CO_WRITER_ROLES gives: the binary's _prompt-lines, with
 # poll_ps' list on fd 3 when it holds this poll's read (POLL_PS_OK).
 # shellcheck disable=SC2154 # CFG_question_minutes is assigned in swarm.sh

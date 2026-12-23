@@ -331,7 +331,8 @@ func (c *closeRun) keptUnpushed() (bool, error) {
 		return true, err
 	}
 	why := ""
-	// restart_build starts only a ready story's builder with no hold (held_by:), so only that one is told to.
+	// restart (internal/restart's Restart) starts only a ready story's builder with no hold (held_by:), so
+	// only that one is told to.
 	if st == closeReady && heldBy == "" {
 		why = fmt.Sprintf(", and swarm.sh restart %s starts its builder there again", c.name)
 	}

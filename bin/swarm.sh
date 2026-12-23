@@ -477,6 +477,7 @@ PANES_PER_TAB=4
 repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
+# shellcheck disable=SC2329 # past_target calls it, in wait_body, which wait_stoppable runs by name
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 
 # base_for <repo-dir> — the branch a story starts from and merges into, fetched: the first
@@ -592,17 +593,6 @@ if [[ -n "${CFG_agent_env}" ]]; then
   _key="$(binary_run _reserved-env ${CFG_agent_env})" \
     || die "${SRC_agent_env}: agent_env: ${_key} is reserved: every agent gets it already, herdr or the lead's own session sets it, or it loads code"
 fi
-# under_lead_hold <slug> <command> — true when <slug> is under the lead's hold (hold --lead), its why in
-# LEAD_HOLD_WHY. _hold --why exits LEAD_HOLD_NONE for no hold. Run in the caller's shell: when the holds
-# cannot be read (events.tsv, or no binary), it dies as <command>, so no start or close goes on without knowing.
-LEAD_HOLD_WHY=""; LEAD_HOLD_NONE=4
-under_lead_hold() {
-  local rc=0
-  LEAD_HOLD_WHY="$(binary_run _hold --why "$1" 2>/dev/null)" || rc=$?
-  [[ ${rc} == 0 || ${rc} == "${LEAD_HOLD_NONE}" ]] \
-    || die "$2: the lead's holds in ${EVENTS_LOG} could not be read (exit ${rc}), so whether $1 is held is not known; nothing was done"
-  [[ ${rc} == 0 ]]
-}
 
 # EXEC_PORTED: the long-running read-only commands that, once marked, run in the binary in place of
 # swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
@@ -656,7 +646,6 @@ dispatch() {
     # callers run it, and with no stdin where they give it none. With no pid, _close-idle-start waits on this swarm.sh.
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
-    restart) require_herdr; [[ $# -eq 1 ]] || die "restart: takes one slug (swarm.sh restart <slug>)"; restart_build "$1" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
     codex-review) codex_review "${1:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
@@ -689,7 +678,7 @@ dispatch() {
 # _session-mtime is the binary's helper entry that session_mtime runs: it reads a session's logs and writes nothing.
 # _stuck-rows is the binary's helper entry that _prompt-lines runs in-process: it reads herdr's list, agents.tsv, .swarm/lead/stuck and session logs, and writes nothing.
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
-# _restart-took is the one restart_took runs: it reads a session's log and writes nothing.
+# _restart-took reads a session's log and writes nothing: restart reads it in process (cmd/swarm/restart.go).
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
 # _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
 # _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
@@ -1369,7 +1358,7 @@ main() {
   elif [[ "${EV_CMD}" == close* ]] && stepped_up_since "${EV_TARGET}" "${EV_START}"; then
     :   # a step-up took the close's place (internal/closeagent's Close): its escalate line ends that build
   elif [[ "${EV_CMD}" == restart ]]; then
-    :   # restart_build logged its own ok line, naming how it started the builder
+    :   # restart (cmd/swarm/restart.go) logged its own ok line, naming how it started the builder
   elif [[ "${EV_CMD}" == tell:* ]] && why="$(head -1 "${EV_ERR}" 2>/dev/null)" && [[ "${why}" == queued:* || "${why}" == replaced:* ]]; then
     record_event "${EV_CMD}" "${EV_TARGET}" "${why}" ${fields[@]+"${fields[@]}"}   # the tell's outcome: nothing sent, so not ok
   elif [[ "${EV_TARGET}" != + ]]; then

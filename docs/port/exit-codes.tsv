@@ -321,6 +321,10 @@ _restack-children	0	each story stacked on the merged parent was restacked, or he
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
+_restart-check	0	none of restart's refusals, nor its fresh start's, holds: it starts nothing	cmd/swarm/restart.go:restartRun	tests/upgrade_test.sh
+_restart-check	1	restart, or its fresh start, refuses the story; says why	cmd/swarm/restart.go:restartRun	tests/upgrade_test.sh
+_restart-check	2	not one argument, or the frame cannot be read; says so	cmd/swarm/restart.go:restartRun	none
+_restart-check	143	a TERM (129 a HUP, 130 an INT it did not start ignoring) stopped it: the read in flight is killed and the step-up lock freed, saying nothing	cmd/swarm/restart.go:restartRun	none
 _restart-session	0	printed the --resume session of the session's resume command	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
 _restart-session	1	the resume command is missing or not the shape resume_file writes	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
 _restart-session	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/restart_session.go:restartSessionCmd	cmd/swarm/restart_session_test.go
@@ -541,10 +545,12 @@ reconcile	2	--pid with no process id; says so	cmd/swarm/reconcile.go:reconcileCm
 reconcile	143	a TERM stopped it, its lock freed (129 on HUP, 130 on INT); says so	cmd/swarm/reconcile.go:end	tests/reconcile_lock_test.sh
 reset	0	the escalated story went back to ready as code	bin/swarm.sh:main	tests/close_test.sh
 reset	1	missing or bad slug or reason, no story, nothing to reset, or already reset	internal/reset/reset.go:Reset	tests/close_test.sh
-restart	0	the builder was started again	bin/swarm.sh:main	tests/restart_test.sh
-restart	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:require_herdr	none
-restart	1	story is not restartable or its start failed; says why	bin/lib/lifecycle.sh:restart_build	tests/restart_test.sh
-restart	1	not exactly one slug given; prints usage	bin/swarm.sh:dispatch	none
+restart	0	the builder was started again	cmd/swarm/restart.go:restartRun	tests/restart_test.sh
+restart	1	not run inside a herdr pane; says so on stderr	cmd/swarm/restart.go:restartRun	none
+restart	1	story is not restartable or its start failed; says why	cmd/swarm/restart.go:restartRun	tests/restart_test.sh
+restart	1	not exactly one slug given; prints usage	cmd/swarm/restart.go:restartRun	none
+restart	2	the frame cannot be read; says so	cmd/swarm/restart.go:restartRun	none
+restart	143	a TERM (129 a HUP, 130 an INT it did not start ignoring) stopped it: the read or start in flight is killed and the step-up lock freed, saying nothing	cmd/swarm/restart.go:restartRun	tests/step_up_signal_test.sh
 retro	0	the retro report printed	cmd/swarm/retro.go:retroCmd	tests/retro_test.sh
 retro	1	bad flag, no tag to start from, no such tag, no temp file, or a section failed; says why on stderr	cmd/swarm/retro.go:retroCmd	tests/retro_test.sh
 review	0	the story was set to review with its PRs	cmd/swarm/review.go:reviewCmd	tests/handover_note_test.sh

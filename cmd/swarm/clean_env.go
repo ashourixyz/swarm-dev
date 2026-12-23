@@ -25,7 +25,8 @@ const (
 var cleanEnvPid = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 func init() {
-	// bash's clean_env (bin/lib/agents.sh) runs it for start_agent, restart_resume and upgrade_one.
+	// bash's clean_env (bin/lib/agents.sh) runs it for start_agent and upgrade_one; restart (restart.go)
+	// runs it in process.
 	register("_clean-env", entry{needsFrame: true, run: func(c *call) int {
 		return cleanEnvCmd(c, startenv.Deps{Store: c.store, Shells: herdr.Runner{}, Panes: herdr.Runner{}, Nap: cleanEnvNap}, os.Environ())
 	}})

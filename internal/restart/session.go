@@ -1,5 +1,5 @@
-// Package restart holds the rules bash's restart_build (bin/lib/lifecycle.sh) runs to start a story's
-// builder again.
+// Package restart holds the rules swarm.sh restart (cmd/swarm/restart.go) runs to start a story's
+// builder again, which bash's restart_build ran.
 package restart
 
 import (

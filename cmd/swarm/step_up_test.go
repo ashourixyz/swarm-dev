@@ -491,18 +491,19 @@ func TestStepUpStopDuringAGhRead(t *testing.T) {
 
 // If the rung's late read ran on a frame with no usable SLOW_PROMPT_TIMEOUT_MS, STATE_DIR or
 // AGENT_NAME_MAX, or answered one with rung.Late's unsure (2, a pane the rung keeps), a row goes red;
-// so does an <err> that says the brief did not go out, or was refused, exiting other than 1 with
-// nothing said.
+// so does a line that names another caller than the one that ran it (the step-up, or restart), and an
+// <err> that says the brief did not go out, or was refused, exiting other than 1 with nothing said.
 func TestStepUpLateFrameAndClearErr(t *testing.T) {
 	env := handoff("", "")
 	without := func(drop string) []string {
 		return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, drop+"=") })
 	}
-	late := func(environ []string, e string) (int, string, string) {
+	lateBy := func(environ []string, e, who string) (int, string, string) {
 		var out, errs bytes.Buffer
 		c := &call{stdout: &out, stderr: &errs, frame: readFrame(environ), store: store.Files{}}
-		return stepUpLate(c, rung.LateArgs{Slug: "s1", Model: "opus", Stderr: e}), out.String(), errs.String()
+		return stepUpLate(c, rung.LateArgs{Slug: "s1", Model: "opus", Stderr: e, Who: who}), out.String(), errs.String()
 	}
+	late := func(environ []string, e string) (int, string, string) { return lateBy(environ, e, "") }
 	for _, c := range []struct {
 		name string
 		env  []string
@@ -515,6 +516,12 @@ func TestStepUpLateFrameAndClearErr(t *testing.T) {
 		code, out, errs := late(c.env, "e")
 		if code != stepUpLateUsage || errs == "" || out != "" {
 			t.Errorf("late read, %s: code %d, stdout %q, stderr %q; want %d, a line on stderr", c.name, code, out, errs, stepUpLateUsage)
+		}
+	}
+	// The line names its caller: the step-up with no Who, and restart's Settle as restart.
+	for who, want := range map[string]string{"": "swarm: step-up: ", restartEntry: "swarm: restart: "} {
+		if _, _, errs := lateBy(without(frameEnvStateDir), "e", who); !strings.HasPrefix(errs, want) {
+			t.Errorf("late read by %q with no STATE_DIR said %q; want it to start %q", who, errs, want)
 		}
 	}
 	// An err that says the brief did not go out, or that herdr refused it as agent_blocked: 1, no warning.
