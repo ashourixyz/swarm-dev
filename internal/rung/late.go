@@ -51,7 +51,7 @@ type LateDeps struct {
 }
 
 // LateArgs are rung_late's: the story, the new builder's model, the start's stderr, and who calls
-// (step-up, start_rung's, when empty; restart, restart_settle's, whose pane is never closed here).
+// (step-up, start_rung's, when empty; restart, internal/restart's Settle, whose pane is never closed here).
 type LateArgs struct {
 	Slug, Model, Stderr, Who string
 }

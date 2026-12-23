@@ -971,10 +971,13 @@ internal/restart/session*.go cmd/swarm/restart_session*.go tests/diff_fixtures_r
 # upgrade's _recorded-current entry and internal/restart's RecordedCurrent: upgrade_test.sh drives swarm.sh upgrade
 # through it, and nopy_test.sh runs fx_recorded_current_body with python3, awk, sed, perl and curl stubbed.
 internal/restart/recorded*.go cmd/swarm/recorded_current*.go tests/diff_fixtures_recorded_current.sh	tests/upgrade_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# restart's checks and its choice of resume or fresh (internal/restart's Restart and Check, restart.go): nothing runs
-# them yet, so the Go row's tests are its floor, and go test covers the package, replaying the bash's recorded runs
-# (its testdata/restart/record.sh). It comes before the Go module row, which would take it.
-internal/restart/restart*.go internal/restart/testdata/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# restart's Go: its checks and its choice of resume or fresh (internal/restart's Restart and Check, restart.go), its
+# resumed and fresh starts (start.go) and the restart and _restart-check entries (cmd/swarm/restart.go), which
+# swarm.sh restart and upgrade_one's check run: restart_test.sh, upgrade_test.sh, step_up_signal_test.sh,
+# step_lock_mixed_test.sh and events_test.sh drive them through swarm.sh, and nopy_test.sh runs fx_restart_body with
+# the programs the bash ran stubbed. go test replays the bash's recorded runs (testdata/restart/record.sh). It comes
+# before the Go module row, which would take it.
+internal/restart/restart*.go internal/restart/start*.go internal/restart/testdata/** cmd/swarm/restart.go cmd/swarm/restart_test.go tests/diff_fixtures_restart.sh	tests/restart_test.sh tests/upgrade_test.sh tests/step_up_signal_test.sh tests/step_lock_mixed_test.sh tests/events_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # dataset's writer and its _dataset entry: dataset_test.sh drives swarm.sh dataset through it, and
 # nopy_test.sh runs fx_dataset_body with python3 stubbed. The Go row's tests are its floor, since a path
 # takes this row and not that one.

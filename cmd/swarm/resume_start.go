@@ -15,7 +15,8 @@ import (
 const resumeStartUsage = "_resume-start takes restart|upgrade <name> <pane> <session> <timeout-ms> <argv-file>"
 
 func init() {
-	// bash's restart_resume and upgrade_one (bin/lib/lifecycle.sh) run it with no frame but the plugin root.
+	// bash's upgrade_one (bin/lib/lifecycle.sh) runs it with no frame but the plugin root; restart
+	// (restart.go) runs internal/resumestart's Restart in process.
 	register("_resume-start", entry{run: func(c *call) int {
 		h := herdr.Runner{}
 		return resumeStartRun(c, resumestart.Deps{Starts: h, Panes: h, Nap: clock.Nap, Now: clock.Real,
