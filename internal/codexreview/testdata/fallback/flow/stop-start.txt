@@ -1,0 +1,24 @@
+in: kind=usage
+in: left=60
+in: min=1
+in: herdr=1
+in: story=s1
+in: dir=s1
+in: prompt=
+in: holder=
+in: free=
+in: start=slow
+in: start_err=
+in: wait=findings
+in: stop=start_agent
+in: warn=
+in: briefs=
+in: exit=1
+call: pane_name_of fallback-s1
+call: free_agent_name fallback-s1
+call: start_agent fallback-s1 fallback-s1 <root>/wt/s1 review-fallback <root>/proj/.swarm/briefs/fallback/s1.md fallback-s1
+call: archive_session fallback-s1
+call: herdr tab list --workspace w
+call: herdr tab close t:1
+err: codex usage limit: fallback sonnet reviews in its place, within 60 s
+exit: 143

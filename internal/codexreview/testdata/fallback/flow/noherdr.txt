@@ -1,0 +1,19 @@
+in: kind=usage
+in: left=60
+in: min=1
+in: herdr=
+in: story=s1
+in: dir=s1
+in: prompt=
+in: holder=
+in: free=
+in: start=ok
+in: start_err=
+in: wait=findings
+in: stop=
+in: warn=
+in: briefs=
+in: exit=1
+end: codex=skipped
+err: codex skipped: usage limit (fallback did not start: not in a herdr pane (HERDR_ENV != 1))
+exit: 1
