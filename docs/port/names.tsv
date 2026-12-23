@@ -69,7 +69,7 @@ command	findings	dispatch, bin/swarm.sh:690
 command	config	dispatch, bin/swarm.sh:691
 command	init	dispatch, bin/swarm.sh:692
 command	base	dispatch, bin/swarm.sh:697
-command	codex-review	dispatch, bin/swarm.sh:698
+command	codex-review	dispatch, bin/swarm.sh:698; ported, cmd/swarm/codex_review.go
 command	review-agent	dispatch, bin/swarm.sh:699
 command	_base	dispatch, bin/swarm.sh:705
 command	_role	dispatch, bin/swarm.sh:706

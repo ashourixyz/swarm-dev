@@ -99,7 +99,9 @@ CALL_LINE=""
 # outcome (append_event's tail). Like die's line, they are kept only at the command's own level, and
 # only while DIE_FILE is main's own (EV_ERR): a nested $(...), or a subshell with a die file of its
 # own (upgrade_restart), keeps none. Each value's whitespace becomes _ and an empty value is -,
-# so append_event never leaves a pair out for its value.
+# so append_event never leaves a pair out for its value. No bash command keeps fields now: the binary writes
+# the fields file itself (cmd/swarm/frame.go's eventFields), and port-frame removes this one.
+# shellcheck disable=SC2329 # no caller left; kept beside main's fields file until port-frame
 event_fields() {
   local x v
   [[ -n "${EV_FIELDS_FILE}" && "${DIE_FILE}" == "${EV_ERR}" && "${BASH_SUBSHELL}" == "${DIE_LEVEL}" ]] || return 0
@@ -631,6 +633,8 @@ dispatch() {
     case "${cmd}" in
       next) timed next binary_run next "$@" ;;
       _step-up) binary_exec "${cmd}" "$@" ;;
+      # codex-review execs too, so main_signal's TERM to its child reaches the binary, which stops codex.
+      codex-review) binary_exec "${cmd}" "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
       *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* && ( "${cmd}" != wait || " $* " != *" --lead "* ) ]]; then binary_exec "${cmd}" "$@"
@@ -650,7 +654,6 @@ dispatch() {
     _restack-children) restack_children "${1:?slug}" "${@:2}" </dev/null ;;
     _close-idle-start) close_when_idle "${1:?name}" "${2:?pane}" "${3:-}" ;;
     upgrade) require_herdr; upgrade_agents "$@" ;;
-    codex-review) codex_review "${1:-}" ;;
     _name)  agent_name "${1:?slug}"; echo ;;                      # test hook: the agent name for a slug
     _next-reads) next_bridge_reads "$@" ;;                       # the binary's batched reads of the rules next has not ported (next_bridge_reads)
     # The binary's _unblock-scan (cmd/swarm/unblock_scan.go): epic_planned's answer for one epic, which reads the board's history.
@@ -669,7 +672,7 @@ dispatch() {
 # READ_ONLY_COMMANDS change nothing, so they are not logged: the readers, the waits conductors run
 # all the time (wait, wait-pr, watch), and the test hooks (_name ...; _pane opens a pane for a layout test only).
 # _require-trusted is the binary's helper entry that require_trusted runs: it reads .claude.json and writes nothing.
-# _declines is the one codex_story_prompt runs: it reads findings.tsv and writes nothing.
+# _declines reads findings.tsv and writes nothing.
 # _session-id and _session-state are the binary's helper entries that recorded_session and session_state run: each reads agents.tsv (and the session list on stdin) and writes nothing.
 # _session-log is the binary's helper entry that finds a session's log, as close's archive of it does: it writes nothing.
 # _finished is the one stories_finished runs: it reads the board's history through git and writes nothing.
@@ -762,490 +765,11 @@ kill_tree() {
   kill -TERM "$1" 2>/dev/null || true
 }
 
-CODEX_GRACE=3   # seconds a TERMed codex has to exit before what is left of it is KILLed
-# SWARM_CODEX_GRACE overrides it, for tests, when it is a whole number of seconds; anything else is ignored.
-[[ ! "${SWARM_CODEX_GRACE:-}" =~ ^[1-9][0-9]*$ ]] || CODEX_GRACE="${SWARM_CODEX_GRACE}"
-CODEX_RETRY_SECONDS=60   # how long codex-review waits after codex's rate limit before it runs codex once more
-# SWARM_CODEX_RETRY_SECONDS overrides it, for tests, when it is a whole number of seconds; anything else is ignored.
-[[ ! "${SWARM_CODEX_RETRY_SECONDS:-}" =~ ^[1-9][0-9]*$ ]] || CODEX_RETRY_SECONDS="${SWARM_CODEX_RETRY_SECONDS}"
-# How long codex's output must look unreachable (codex_unreachable) before codex-review stops codex. Not at
-# once: on Azure Foundry codex prints five reconnect lines before its rate-limit line, and a codex stopped at
-# its third would never reach the rate limit's retry.
-CODEX_UNREACHABLE_GRACE=15
-
-# tree_pids <pid> — a process and everything under it, children first.
-tree_pids() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do tree_pids "${c}"; done; echo "$1"; }
-# frozen <pid>... — STOP each process and everything under it, and print them all, children first. Each
-# pass STOPs the pids it found, then reads the process table once for their children: a parent is
-# stopped before the read, so one that loops (a stub's while, codex's own) cannot start a child behind
-# it, as it could behind a KILL to its children. Passes go on until a read finds no new child, one per
-# level of the tree, but at most FREEZE_PASSES (a process that forks on would hold codex-review for
-# good); what the last pass found is KILLed unstopped. kill(2) returns once the STOP is pending, so a
-# process on another CPU may fork before it stops. A pid the STOP fails on, one that died in the grace,
-# is dropped. Children first, so no stopped child is orphaned (a group of its own gets HUP and CONT then) before its own KILL.
-FREEZE_PASSES=20   # ponytail: a tree deeper than this loses what is under its last level; raise it if codex ever nests deeper
-frozen() {
-  local out="" new="$*" got p i
-  for ((i = 0; i < FREEZE_PASSES && ${#new} > 0; i++)); do
-    got=""
-    for p in ${new}; do kill -STOP "${p}" 2>/dev/null && got="${got} ${p}"; done
-    out="${got} ${out}"
-    new="$(ps -Ao pid=,ppid= | awk -v have=" ${out} " 'index(have, " " $2 " ") && !index(have, " " $1 " ") { print $1 }')"
-  done
-  echo "${new} ${out}"
-}
-
-# stop_codex <pid> — TERM codex and everything under it, give it CODEX_GRACE seconds, then freeze
-# each process left and whatever is under it by then (a TERM trap can start more) and KILL them. The
-# tree is read before the TERM, since a child whose parent dies leaves it. Stderr is off, so bash
-# prints no "Terminated" line for the job.
-stop_codex() {
-  local pids
-  pids="$(tree_pids "$1")"
-  # shellcheck disable=SC2046,SC2086 # one pid per word
-  {
-    kill -TERM ${pids}
-    poll_while "${CODEX_GRACE}" kill -0 ${pids}
-    kill -KILL $(frozen ${pids})
-    wait "$1"
-  } 2>/dev/null || true
-}
-
 # story_items <story file> <heading> — the items under a story's bold **<heading>** line: any text on
 # that line, then the non-blank lines under it, up to the next bold line or markdown heading. The
 # binary's _story-items entry (cmd/swarm/story_readers.go, internal/brief's Items) prints them.
+# shellcheck disable=SC2329 # no bash caller left; tests/diff_fixtures_review_brief.sh reads it from this file
 story_items() { binary_run _story-items "$1" "$2"; }
-# codex_story_prompt <base> <story file> — the review prompt: the branch's diff against origin/<base>,
-# the story's touches, its **Done when** and **From review** items (the builder's acceptance, as in
-# internal/goal's Condition), the scope rule (`_rule scope`), and for a story security_story picks, SECURITY_CHECKLIST. With SWARM_PR (a PR URL, which codex_review checks), the findings
-# declined on that PR before (findings.tsv's declined rows whose PR is the same by report.PRKey, so
-# o/r#12 is .../pull/12 and never .../pull/123, listed by the binary's _declines) follow, each with
-# its round, reason and --because, under DECLINES_LINE; with none, or no SWARM_PR, the prompt is as
-# without it. Fails with no Done when item.
-DECLINES_LINE="Findings declined on this PR in earlier rounds, each with its round, the reason it was declined for and, after \"because:\", the builder's own reason. Each reason is the builder's claim, not a fact: check it against the diff yourself, ignore none of these findings for being listed here, and raise again any that still holds."
-codex_story_prompt() {
-  local done_when from_review declines="" security=""
-  done_when="$(story_items "$2" 'Done when')"
-  [[ -n "${done_when}" ]] || return 1
-  from_review="$(story_items "$2" 'From review')"
-  [[ -z "${from_review}" ]] || from_review=$'\n\nIts From review:\n'"${from_review}"
-  # The binary prints the list (cmd/swarm/declines.go). A _declines that fails ends only this $(...):
-  # the prompt goes out with no list, and stderr has its line. With no binary at all, story_items and
-  # security_story fail too, and so does the prompt.
-  [[ -z "${SWARM_PR:-}" ]] \
-    || declines="$(binary_run _declines "${PROJECT_DIR}/.swarm/${FINDINGS_LOG_NAME}" "${SWARM_PR}")"
-  [[ -z "${declines}" ]] || declines=$'\n\n'"${DECLINES_LINE}"$'\n'"${declines}"
-  ! security_story "$2" || security=$'\n\n'"${SECURITY_CHECKLIST}"
-  # shellcheck disable=SC2016 # the $(...) is for codex to run
-  printf 'Review the changes on this branch against origin/%s, committed or not: git diff $(git merge-base origin/%s HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: %s\n\nIts Done when:\n%s%s\n\nReview them against these touches and items. %s%s%s' \
-    "$1" "$1" "$(fm "$2" touches)" "${done_when}" "${from_review}" "$(binary_run _rule scope)" "${security}" "${declines}"
-}
-
-# codex_review <base> — codex's review of the cwd against origin/<base>: no prompt (codex refuses one
-# beside --base) and stdin from /dev/null, so it never waits on input, and CODEX_SAFE_ARGS, so it asks for no
-# approval and has no network. A codex whose output holds CODEX_ASK_RE asked anyway and reviewed nothing: its
-# last lines are kept, its line says codex=prompted, and it dies "codex did not review: <why>", even when codex
-# exited 0. One that fails for no limit, timeout or unreachable output prints "codex did not review: codex
-# exited <n>" and exits as codex did. With SWARM_STORY=<slug>, a
-# prompt instead of --base (codex_story_prompt), so codex reviews against that story, and with
-# SWARM_PR=<its PR URL> (refused when it is no PR URL) sees the findings declined on that PR before. codex stays in
-# the caller's process group, so a harness that kills that group kills codex too (on macOS a KILL to the
-# group can miss a child forked while it is sent: STOP the group first). stop_codex stops it
-# after codex_minutes (SWARM_CODEX_SECONDS, a whole number of seconds, overrides it, for tests), or when this command is sent
-# TERM or HUP, which main_signal sends it on an interrupt and then waits out. The timeout writes a reap
-# line (and, with fallback_reviewer empty, dies, so events.tsv's line says so), target codex-<story or base>, its tail agent_fields' slug= (SWARM_STORY, none without it) and role= (SWARM_AGENT's); otherwise it exits as codex did. codex's output, stderr merged into
-# stdout, streams through tee into a temp file; tee gets CODEX_GRACE seconds after codex exits, since a
-# child of codex left holding the pipe would keep it open, and codex_cleanup stops it on any exit. A failed codex
-# keeps its last CODEX_TAIL_LINES lines in .swarm/codex/<story or base>.tail (codex_keep_tail), so a limit message
-# no pattern matches can still be read. One whose last lines hold its own limit message (codex_limit: CODEX_LIMIT_RE
-# or CODEX_RATE_LIMIT_RE, not the transcript, which may quote a diff about limits) logs a codex-limit incident,
-# `codex-limit: usage limit` or `codex-limit: rate limit`, with the reap line's slug= and role= fields (the
-# incident line holds none of codex's lines). A first rate limit, with at least CODEX_RETRY_SECONDS plus
-# FALLBACK_MIN_SECONDS of codex_minutes left, is retried once (codex_retry_wait): codex runs again with the
-# same args, a fifo, log, tee and traps made new, in what is left after the first run and the wait, so the one
-# timeout still bounds both. A rate limit on the retry logs no second incident: one limit counts once. A usage
-# limit is never retried (it resets in hours). Then, with fallback_reviewer set, codex_fallback reviews in
-# codex's place, in what is left of codex_minutes. A codex whose output has looked unreachable
-# (codex_unreachable) for CODEX_UNREACHABLE_GRACE seconds while it runs is stopped; that one, or one that
-# exits with its output ending so, logs a `codex-unreachable` incident, and goes on as a limit does, with no retry; with fallback_reviewer
-# empty it dies "codex skipped: unreachable". On the timeout, with fallback_reviewer set, codex_fallback
-# reviews after the reap line with a whole codex_minutes of its own, since codex used all of the first.
-# codex-review's own events.tsv line carries slug=, role= and codex=<how the run ended> (codex_end), and findings=<n> for a run that reviewed.
-# With codex = off it starts no codex, for any caller: it prints "codex skipped: off" and exits 0, its
-# line saying codex=off, so a call a brief no longer asks for does nothing. builder_codex = off changes
-# nothing here: it only drops the call from the builder's brief (codex_rule), so a plan's call still runs codex.
-codex_review() {
-  local pid tpid left budget deadline step rc i args story prompt="" dir log files fields=() kv=() f try=1 stuck asked
-  [[ -n "$1" ]] || die "usage: swarm.sh codex-review <base>"
-  args=(--base "origin/$1")
-  [[ -z "${SWARM_PR:-}" || "${SWARM_PR}" =~ ^https://github\.com/[^/[:space:]]+/[^/[:space:]]+/pull/[0-9]+$ ]] \
-    || die "SWARM_PR: not a PR URL '${SWARM_PR}'"
-  [[ -z "${SWARM_STORY:-}" || "${SWARM_STORY}" =~ ^[a-z0-9-]+$ ]] || die "SWARM_STORY: bad slug '${SWARM_STORY}'"
-  # The incident and reap lines' slug= and role=: the story, and the role of the agent running it; with
-  # no SWARM_STORY, role= alone, never a slug read from the agent's name.
-  read -r -a kv <<< "$(agent_fields "${SWARM_AGENT:-}" "${SWARM_STORY:-}")"
-  for f in "${kv[@]+"${kv[@]}"}"; do [[ -z "${SWARM_STORY:-}" && "${f}" == slug=* ]] || fields+=("${f}"); done
-  # codex = off: the PR's review agent triages the review bot in codex's place (internal/brief's ReviewBrief), and no
-  # call runs codex, the planning passes' included.
-  # shellcheck disable=SC2154 # assigned in another file
-  if [[ "${CFG_codex}" == off ]]; then codex_end off; echo "codex skipped: off"; return 0; fi
-  if [[ -n "${SWARM_STORY:-}" ]]; then
-    story="${BOARD}/stories/${SWARM_STORY}.md"
-    [[ -f "${story}" ]] || die "SWARM_STORY=${SWARM_STORY}: no story file ${story}"
-    prompt="$(codex_story_prompt "$1" "${story}")" \
-      || die "SWARM_STORY=${SWARM_STORY}: ${story} has no **Done when** with an item under it"
-    args=("${prompt}")
-  fi
-  # shellcheck disable=SC2154 # assigned in another file
-  left=$((CFG_codex_minutes * 60))
-  [[ ! "${SWARM_CODEX_SECONDS:-}" =~ ^[1-9][0-9]*$ ]] || left="${SWARM_CODEX_SECONDS}"
-  budget="${left}"
-  # Each run's log and fifo in a directory of this run's own (mktemp -d: mode 700), so no other user
-  # can make or read them first.
-  dir="$(mktemp -d "${TMPDIR:-/tmp}/swarm-codex.XXXXXX")"
-  # Each trap is this run's files and tee, fixed when set.
-  files="$(printf %q "${dir}")"
-  # shellcheck disable=SC2064
-  trap "codex_cleanup - ${files}" EXIT
-  # Every way out below goes through the EXIT trap; the timeout bounds both runs together.
-  deadline=$((SECONDS + left)); step="$(scaled 1)"
-  while :; do
-    # Each run a fifo and log made new, so no child of the first run left holding its pipe writes into the second's.
-    log="${dir}/log"
-    rm -f "${dir}/fifo" "${log}"; mkfifo "${dir}/fifo"
-    tee "${log}" < "${dir}/fifo" &
-    tpid=$!
-    # shellcheck disable=SC2064
-    trap "codex_cleanup ${tpid} ${files}" EXIT
-    codex exec review "${CODEX_SAFE_ARGS[@]}" "${args[@]}" < /dev/null > "${dir}/fifo" 2>&1 &
-    pid=$!
-    # shellcheck disable=SC2064 # this codex's pid, fixed now
-    trap "stop_codex ${pid}; exit 143" TERM HUP
-    # Against the deadline, not a count of polls (poll_while's), whose forks on a busy machine would
-    # stretch the wait past it. SECONDS counts whole seconds, so the poll runs through the deadline's
-    # second: codex is never stopped before its time, and left (below) never exceeds codex_minutes.
-    # Each poll also reads codex's output: one that has looked unreachable for CODEX_UNREACHABLE_GRACE
-    # seconds (stuck holds the second it started to) ends the wait with CODEX_LIMIT_KIND=unreachable.
-    CODEX_LIMIT_KIND=""; stuck=""
-    while ((SECONDS <= deadline)) && kill -0 "${pid}" 2>/dev/null; do
-      if codex_unreachable "${log}"; then
-        stuck="${stuck:-${SECONDS}}"
-        ((SECONDS - stuck < CODEX_UNREACHABLE_GRACE)) || { CODEX_LIMIT_KIND=unreachable; break; }
-      else
-        stuck=""
-      fi
-      sleep "${step}"
-    done
-    # What codex used is gone: a retry or a fallback gets only the rest.
-    left=$((deadline - SECONDS)); ((left > 0)) || left=0
-    if kill -0 "${pid}" 2>/dev/null; then
-      [[ "${CODEX_LIMIT_KIND}" == unreachable ]] || break
-      stop_codex "${pid}"; rc=1
-    else
-      rc=0; wait "${pid}" || rc=$?
-    fi
-    for ((i = CODEX_GRACE * 5; i > 0; i--)); do kill -0 "${tpid}" 2>/dev/null || break; sleep 0.2; done
-    { kill "${tpid}"; wait "${tpid}"; } 2>/dev/null || true
-    # Both reaped: no trap may signal their pids again, which another process could have taken.
-    # shellcheck disable=SC2064
-    trap "codex_cleanup - ${files}" EXIT
-    trap "exit 143" TERM HUP
-    [[ ${rc} -eq 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
-    [[ ${rc} -eq 0 || -n "${CODEX_LIMIT_KIND}" ]] || CODEX_LIMIT_KIND="$(codex_limit "${log}")"
-    if [[ -z "${CODEX_LIMIT_KIND}" ]]; then
-      # A codex that asked for approval or input got none, so it reviewed nothing, whatever its exit.
-      asked="$(grep -m 1 -E "${CODEX_ASK_RE}" "${log}" | cut -c 1-200 || true)"   # loose-match: ok CODEX_ASK_RE is a regex
-      if [[ -n "${asked}" ]]; then
-        [[ ${rc} -ne 0 ]] || codex_keep_tail "$1" "${log}" "${rc}"
-        codex_end prompted
-        die "codex did not review: it asked for approval or input, which codex-review never gives (${asked})"
-      fi
-      if [[ ${rc} -eq 0 ]]; then codex_end reviewed "$(codex_findings "${log}")"; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
-      return "${rc}"
-    fi
-    # Not the slug alone, which is also its builder's agent name: the wait's login-incident rule
-    # (internal/waitagent's LoginIncident) would take this line for the end of that builder's login
-    # episode. A rate limit on the retry is the first one still.
-    if [[ "${CODEX_LIMIT_KIND}" == unreachable ]]; then
-      record_event incident "codex-${SWARM_STORY:-$1}" "codex-unreachable" "${fields[@]+"${fields[@]}"}"
-      [[ -n "${CFG_fallback_reviewer}" ]] || { codex_end skipped; die "codex skipped: unreachable"; }
-    elif [[ ${try} -eq 1 || "${CODEX_LIMIT_KIND}" != rate ]]; then
-      record_event incident "codex-${SWARM_STORY:-$1}" "codex-limit: ${CODEX_LIMIT_KIND} limit" "${fields[@]+"${fields[@]}"}"
-    fi
-    if [[ ${try} -eq 1 && "${CODEX_LIMIT_KIND}" == rate ]] && ((left >= CODEX_RETRY_SECONDS + FALLBACK_MIN_SECONDS)); then
-      codex_retry_wait "codex-${SWARM_STORY:-$1}" "${fields[@]+"${fields[@]}"}"
-      left=$((deadline - SECONDS)); ((left > 0)) || left=0
-      try=2
-      continue
-    fi
-    # Last in its list, never a condition, so errexit stays on in codex_fallback; a fallback that
-    # does not review exits there, as codex did.
-    [[ -z "${CFG_fallback_reviewer}" ]] || { codex_fallback "$1" "${prompt}" "${left}" "${log}" "${rc}"; return 0; }
-    codex_end skipped
-    return "${rc}"
-  done
-  stop_codex "${pid}"
-  record_event reap "codex-${SWARM_STORY:-$1}" "timed out after ${CFG_codex_minutes} min" "${fields[@]+"${fields[@]}"}"
-  [[ -n "${CFG_fallback_reviewer}" ]] || { codex_end skipped; die "codex skipped: timed out after ${CFG_codex_minutes} min"; }
-  { kill "${tpid}"; wait "${tpid}"; } 2>/dev/null || true
-  # shellcheck disable=SC2064
-  trap "codex_cleanup - ${files}" EXIT
-  trap "exit 143" TERM HUP
-  # codex used all of its time, so the fallback gets a whole codex_minutes of its own.
-  CODEX_LIMIT_KIND=timeout
-  codex_fallback "$1" "${prompt}" "${budget}" "${log}" 1
-}
-
-# codex_end <how> — keep the fields of codex-review's own events.tsv line (main writes it as the command
-# ends): the incident lines' slug= and role= (codex_review's local fields, which codex_fallback and
-# fallback_skip see as they run inside it) and codex=<how>, how the run ended: reviewed (codex reviewed),
-# fallback (the fallback reviewer reviewed in codex's place), skipped (neither did, after a limit, an
-# unreachable codex or the timeout), failed (codex exited non-zero for none of those), off (codex = off,
-# so no codex started) or prompted (codex asked for approval or input, CODEX_ASK_RE). Called once,
-# where the run ends. flow's reviewers section reads it to list the PRs that merged with no codex review.
-# With <findings>, for a run that reviewed (reviewed or fallback), it adds findings=<findings>, how many
-# findings that review printed (codex_findings); wait --lead's unpushed: line reads it as a clean round at 0.
-codex_end() { event_fields "${fields[@]+"${fields[@]}"}" "codex=$1" ${2+"findings=$2"}; }
-
-# codex_findings <file> — how many finding lines <file> holds (CODEX_FINDING_RE), 0 with none, nothing when
-# <file> cannot be read (event_fields then writes findings=-: not counted, never clean).
-codex_findings() { grep -cE "${CODEX_FINDING_RE}" "$1" 2>/dev/null || true; }   # loose-match: ok CODEX_FINDING_RE is a regex
-
-# codex_retry_wait <target> [key=value...] — codex hit its rate limit: say so, log a codex-retry line
-# (target codex-<story or base>, the incidents' slug/role tail; an event, not an incident), and sleep
-# CODEX_RETRY_SECONDS in the background, so a TERM or HUP stops the wait at once.
-codex_retry_wait() {
-  local spid
-  echo "codex rate limit: retrying in ${CODEX_RETRY_SECONDS} s" >&2
-  record_event codex-retry "$1" "rate limit: retrying in ${CODEX_RETRY_SECONDS} s" "${@:2}"
-  sleep "${CODEX_RETRY_SECONDS}" & spid=$!
-  # shellcheck disable=SC2064 # this sleep, fixed now
-  trap "kill ${spid} 2>/dev/null; exit 143" TERM HUP
-  wait "${spid}" || true
-  trap "exit 143" TERM HUP
-}
-
-# codex_cleanup <tee pid, or -> <file>... — codex-review's EXIT trap, so every way out (codex done, the
-# timeout, an interrupt, a failed step) runs it: stop tee, which a child of codex left holding its
-# pipe would keep running, and the caller's stdout open with it; then remove the run's files and
-# its directory.
-# shellcheck disable=SC2317,SC2329 # invoked by the EXIT trap
-codex_cleanup() {
-  [[ "$1" == - ]] || { kill "$1"; wait "$1"; } 2>/dev/null || true
-  shift; rm -rf "$@"
-}
-
-# CODEX_SAFE_ARGS: the settings every codex run gets, so it never stops to ask for approval and cannot reach
-# the internet. codex's exec review command takes no -s or -a, only -c; codex 0.164.0's --strict-config rejects an
-# unknown -c key by name, and accepts each of these. Approvals never (0.164.0's exec mode forces that too, and
-# its header says `approval: never`), the read-only sandbox, whose commands have no network (a curl there
-# cannot resolve a host), and web search off. The workspace-write sandbox's network setting would do nothing here.
-CODEX_SAFE_ARGS=(-c 'approval_policy="never"' -c 'sandbox_mode="read-only"' -c 'web_search="disabled"')
-# CODEX_ASK_RE: codex's own line when its exec mode refuses a request for approval or for the user's input, so
-# the run reviewed nothing. From codex 0.164.0's strings: `<request> is not supported in exec mode for thread <id>`,
-# <request> being command execution, file change, permissions, apply_patch or exec command approval, or
-# request_user_input. Matched anywhere in the output, as its prefix is not known; a false match fails safe.
-CODEX_ASK_RE="(approval|request_user_input) is not supported in exec mode"
-# CODEX_FINDING_RE: a finding line as codex 0.164.0 prints one under "Review comment:" or "Full review
-# comments:", `- [P<0-3>] <title> — <file>:<line>`, and as fallback_brief has the fallback write one. The
-# output also holds codex's transcript, so a file codex read that holds such a line counts too; a false
-# count reads as a round with findings, which fails safe (no unpushed: line).
-CODEX_FINDING_RE='^[[:space:]]*- \[P[0-3]\] '
-# CODEX_LIMIT_RE: codex's own usage-limit line, as `codex exec` prints it (ERROR: or ■ before it,
-# and a curly apostrophe: "ERROR: You’ve hit your usage limit. Upgrade to Pro ...").
-CODEX_LIMIT_RE="^(ERROR: |■ )?You(’ve|'ve| have) hit your usage limit"
-# CODEX_RATE_LIMIT_RE: codex's own rate-limit lines (codex-rs/protocol/src/error.rs, codex 0.164.0): a
-# provider's rate limit inside the response stream ("rate limit exceeded: {0}", which on Azure Foundry reads
-# "ERROR: rate limit exceeded: Your requests to <model> for <model> in <region> have exceeded token rate
-# limit."), and its retries spent on a 429 ("exceeded retry limit, last status: 429 Too Many Requests").
-CODEX_RATE_LIMIT_RE="^(ERROR: |■ )?(rate limit exceeded: |exceeded retry limit, last status: 429 Too Many Requests)"
-# CODEX_RECONNECT_RE: codex's line as it retries a request ("ERROR: Reconnecting... 2/5") or waits for a
-# provider it cannot connect to at all ("ERROR: Reconnecting... waiting for network", codex 0.164.0), and
-# CODEX_STREAM_RE its line when a response stream broke off ("stream disconnected before completion: ...",
-# codex-rs/protocol/src/error.rs). Both from the start of the line, so a diff that quotes them is no match.
-CODEX_RECONNECT_RE="^(ERROR: |■ )?Reconnecting[.][.][.]"
-CODEX_STREAM_RE="^(ERROR: |■ )?stream disconnected before completion"
-# CODEX_RECONNECTS: how many reconnect lines in a row, with no other output after them, make codex unreachable.
-CODEX_RECONNECTS=3
-# CODEX_LIMIT_KIND: what codex_review found stopped codex, for the lines codex_fallback, fallback_skip and
-# fallback_brief print: usage or rate (codex_limit's limits), unreachable, or timeout; empty until it finds one.
-CODEX_LIMIT_KIND=""
-# CODEX_TAIL_LINES: how many of a failed codex's last lines codex_keep_tail keeps.
-CODEX_TAIL_LINES=20
-
-# codex_limit <log> — usage or rate when the last 5 lines of codex's output <log> hold codex's own
-# usage-limit or rate-limit line; unreachable when its output ends unreachable (codex_unreachable);
-# nothing otherwise.
-codex_limit() {
-  local last
-  last="$(tail -n 5 "$1")"
-  if grep -Eq "${CODEX_LIMIT_RE}" <<< "${last}"; then echo usage   # loose-match: ok CODEX_LIMIT_RE is a regex
-  elif grep -Eq "${CODEX_RATE_LIMIT_RE}" <<< "${last}"; then echo rate   # loose-match: ok CODEX_RATE_LIMIT_RE is a regex
-  elif codex_unreachable "$1"; then echo unreachable
-  fi
-}
-
-# codex_unreachable <log> — true when codex's output <log> ends, blank lines aside, in CODEX_RECONNECTS or
-# more CODEX_RECONNECT_RE lines in a row, or in a CODEX_STREAM_RE line: codex could not reach its
-# provider, and has printed nothing of a review since. A missing log is not unreachable.
-codex_unreachable() {
-  [[ -f "$1" ]] || return 1
-  tail -n 50 "$1" | awk -v r="${CODEX_RECONNECT_RE}" -v s="${CODEX_STREAM_RE}" -v k="${CODEX_RECONNECTS}" '
-    NF { n = ($0 ~ r) ? n + 1 : 0; last = $0 }   # loose-match: ok r is CODEX_RECONNECT_RE, a regex
-    END { exit !(n >= k || last ~ s) }'   # loose-match: ok s is CODEX_STREAM_RE, a regex
-}
-
-# codex_why — what stopped codex (CODEX_LIMIT_KIND) as the fallback's line names it: usage limit, rate
-# limit, unreachable or timeout.
-codex_why() { case "${CODEX_LIMIT_KIND}" in usage | rate) echo "${CODEX_LIMIT_KIND} limit" ;; *) echo "${CODEX_LIMIT_KIND}" ;; esac; }
-
-# codex_keep_tail <base> <log> <codex's exit> — keep a failed codex's last CODEX_TAIL_LINES lines in
-# .swarm/codex/<SWARM_STORY, or base>.tail, under a line with the time and the exit, replacing the
-# story's last one. Each run writes a temp file of its own (<file>.<pid>.tmp) and moves it into place,
-# so two runs that fail together on one story each replace the file whole, and the last to finish
-# wins. Under umask 077, as the run's own log in its mode-700 directory: codex's output can hold command
-# output or source, so the directory, temp file and file are the owner's alone. A file it cannot write
-# gets a warning, never a failed review.
-codex_keep_tail() {
-  local unsafe='[^A-Za-z0-9.-]' f t
-  f="${PROJECT_DIR}/.swarm/codex/${SWARM_STORY:-${1//${unsafe}/-}}.tail"; t="${f}.$$.tmp"
-  ( umask 077 && mkdir -p "${f%/*}" \
-    && { printf '# %s codex exited %s; its last %s lines:\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$3" "${CODEX_TAIL_LINES}"
-         tail -n "${CODEX_TAIL_LINES}" "$2"; } > "${t}" \
-    && mv "${t}" "${f}" ) 2>/dev/null || { rm -f "${t}"; echo "swarm: could not keep codex's last lines in ${f}" >&2; }
-}
-
-# FALLBACK_MIN_SECONDS: the least of codex_minutes that must be left for a fallback reviewer to be
-# worth starting (SWARM_FALLBACK_MIN_SECONDS overrides it, for tests).
-FALLBACK_MIN_SECONDS="${SWARM_FALLBACK_MIN_SECONDS:-120}"
-
-# fallback_skip <codex's exit> <why> — codex was skipped after all: say what stopped it (codex_why; on the
-# timeout, "timed out after <N> min" as with no fallback) and why, and exit as codex did.
-fallback_skip() {
-  local what
-  what="$(codex_why)"; [[ "${CODEX_LIMIT_KIND}" != timeout ]] || what="timed out after ${CFG_codex_minutes} min"
-  codex_end skipped
-  echo "codex skipped: ${what} ($2)" >&2; exit "$1"
-}
-
-# codex_fallback <base> <prompt> <seconds left> <scratch file> <codex's exit> — codex hit its usage
-# or rate limit, was unreachable or timed out (CODEX_LIMIT_KIND), and fallback_reviewer names a model: say
-# so on stderr with the time it has, start fallback-<story> (role review-fallback, on that
-# model) in the cwd with codex's prompt, wait <seconds left> (what is left of codex's time, or a whole
-# codex_minutes after a timeout; its start bounded by it and counted against it) for its
-# findings file (.swarm/reviews/fallback/<story>.md) as `wait review-<slug>` does, print it in codex's
-# place under the line the PR body takes (naming what stopped codex, codex_why), and close the agent, findings or not; an interrupt closes
-# it too. Every other way out is fallback_skip: outside herdr, under FALLBACK_MIN_SECONDS left, its
-# 32-character name held by another story's fallback or by a fallback still reviewing, a brief it
-# could not write, a start that failed,
-# or no file in time. Called with errexit on (never in a condition), and start_agent runs in a
-# background subshell, which keeps errexit on, so a step that fails inside it stops the start.
-codex_fallback() {
-  local id full name out brief holder wpid deadline=$((SECONDS + $3)) left="$3" err="$4"
-  [[ "${HERDR_ENV:-}" == 1 ]] || fallback_skip "$5" "fallback did not start: not in a herdr pane (HERDR_ENV != 1)"
-  (( left >= FALLBACK_MIN_SECONDS )) || fallback_skip "$5" "no time left for a fallback"
-  id="${SWARM_STORY:-$(agent_name "$(basename "${PWD}")")}"; full="fallback-${id}"; name="$(agent_name "${full}")"
-  out="${PROJECT_DIR}/.swarm/reviews/fallback/${id}.md"; brief="${PROJECT_DIR}/.swarm/briefs/fallback/${id}.md"
-  holder="$(pane_name_of "${name}")"
-  [[ -z "${holder}" || "${holder}" == "${full}" ]] || fallback_skip "$5" "fallback did not start: ${name} is held by ${holder}"
-  # Before any file is touched: a fallback still reviewing (another run's) is refused and kept, a
-  # finished one retired. The name is then free, so any pane holding it after a failed start is ours.
-  (free_agent_name "${name}") 2> "${err}" || { holder="$(tail -1 "${err}")"; fallback_skip "$5" "fallback did not start: ${holder#swarm: }"; }
-  { mkdir -p "${out%/*}" "${brief%/*}" && rm -f "${out}" && fallback_brief "$1" "$2" "${out}" > "${brief}"; } 2> "${err}" \
-    || fallback_skip "$5" "fallback did not start: could not write its brief ${brief}: $(tail -1 "${err}")"
-  [[ ! -s "${err}" ]] || cat "${err}" >&2   # a brief written with a warning (project_rules: no rules.md)
-  echo "codex $(codex_why): fallback ${CFG_fallback_reviewer} reviews in its place, within ${left} s" >&2
-  # A tab of its own, fallback-<story>: a usage or rate limit hits every builder at once, and fallbacks
-  # sharing one tab record would race on it.
-  (start_agent "${full}" "${name}" "${PWD}" review-fallback "${brief}" "${full}" > /dev/null) 2> "${err}" & wpid=$!
-  # shellcheck disable=SC2064 # this start and agent, fixed now
-  trap "kill_tree ${wpid}; fallback_close ${full}; exit 143" TERM HUP
-  # start_agent can retry for minutes: past codex's time it is stopped, and what it opened closed.
-  while kill -0 "${wpid}" 2>/dev/null && ((SECONDS < deadline)); do sleep 1; done
-  if kill -0 "${wpid}" 2>/dev/null; then
-    kill_tree "${wpid}"; { wait "${wpid}" || true; } 2>/dev/null; fallback_close "${full}"
-    fallback_skip "$5" "fallback did not start: its start ran out of codex's time"
-  fi
-  if ! wait "${wpid}"; then
-    # A start that fails after its pane opened (the brief not taken up) leaves that pane: closed.
-    fallback_close "${full}"
-    holder="$(tail -1 "${err}")"; fallback_skip "$5" "fallback did not start: ${holder#swarm: }"
-  fi
-  # The start is reaped: the trap names no pid again until the wait has one.
-  # shellcheck disable=SC2064 # this agent, fixed now
-  trap "fallback_close ${full}; exit 143" TERM HUP
-  left=$((deadline - SECONDS))
-  # Until its findings file exists, within the time left: an agent idle while a subagent or a
-  # background Bash call of its own still runs has not finished. In the background, so an interrupt
-  # is handled at once, not after a poll.
-  wait_conductor "${name}" $(( (left > 0 ? left : 1) * 1000 )) "${out}" > "${err}" 2>&1 & wpid=$!
-  # shellcheck disable=SC2064 # this wait and agent, fixed now
-  trap "kill_tree ${wpid}; fallback_close ${full}; exit 143" TERM HUP
-  wait "${wpid}" || true
-  # shellcheck disable=SC2064 # this agent, fixed now
-  trap "fallback_close ${full}; exit 143" TERM HUP
-  fallback_close "${full}"
-  [[ -f "${out}" ]] || fallback_skip "$5" "${name} wrote no findings in time: $(tail -1 "${err}")"
-  codex_end fallback "$(codex_findings "${out}")"
-  echo "reviewed by fallback ${CFG_fallback_reviewer}: codex $(codex_why)"
-  cat "${out}"
-}
-
-# pane_name_of <agent name> — the full name the tab records give the pane this project's agent
-# <name> holds (start_agent's pane name), or nothing.
-pane_name_of() {
-  local pane
-  pane="$(agent_field "$1" pane_id)"; [[ -n "${pane}" ]] || return 0
-  record_name "${pane}"
-}
-
-# record_name <pane> [records] — the name the tab records give <pane>, or nothing; <records> is their
-# lines read once, for a caller that asks about many panes.
-record_name() { awk -v p="$1" 'NF == 2 && $1 == p { print $2; exit }' <<< "${2-$(cat "${STATE_DIR}"/* 2>/dev/null || true)}"; }
-
-# fallback_close <name> — close a fallback agent as `swarm.sh close` does a review agent: its session
-# log archived, and its tab (fallback-<story>, its own) closed by that exact label, so no other
-# fallback's tab goes with it.
-fallback_close() {
-  local state="${STATE_DIR}/$1" pane t
-  archive_session "$1" || true
-  [[ -f "${state}" ]] || return 0
-  pane="$(awk 'NF == 2 { print $1; exit }' "${state}")"
-  for t in $(herdr tab list --workspace "${pane%%:*}" 2>/dev/null \
-    | SWARM_LABEL="$1" json "' '.join(t['tab_id'] for t in d['result']['tabs'] if t.get('label') == e['SWARM_LABEL'])" 2>/dev/null); do
-    herdr tab close "${t}" > /dev/null 2>&1 || true
-  done
-  rm -f "${state}"
-}
-
-# fallback_brief <base> <prompt> <findings file> — the fallback reviewer's brief: codex's prompt (the
-# branch's diff against origin/<base> when codex had none), read-only, and its findings written to
-# <findings file> in the form codex prints them, and guard_rule's cd sentence, which the guard holds it to;
-# review_checklist, with SWARM_STORY's story when set, then project_rules, as the review agent's brief carries them.
-fallback_brief() {
-  # shellcheck disable=SC2016 # the $(...) is for the agent to run
-  local diff='Review the changes on this branch against origin/'"$1"', committed or not: git diff $(git merge-base origin/'"$1"' HEAD) for tracked files, and each untracked file git status --porcelain lists.' cause
-  case "${CODEX_LIMIT_KIND}" in
-    unreachable) cause="codex could not reach its model provider" ;;
-    timeout) cause="codex timed out after ${CFG_codex_minutes} min" ;;
-    *) cause="codex hit its ${CODEX_LIMIT_KIND} limit" ;;
-  esac
-  cat <<EOF
-${cause}, so you review in its place. You are read-only: never edit, commit or push
-here, and never merge, by any route. The one file you write is $3.
-Write \`cd <dir> || exit 1 && <command>\`, never \`cd <dir>; <command>\`.
-
-${2:-${diff}}
-
-$(review_checklist "${SWARM_STORY:+${BOARD}/stories/${SWARM_STORY}.md}")
-
-$(project_rules)
-
-You have no Edit, Write or NotebookEdit tool. When done, write your findings with Bash to $3.tmp,
-then mv it to $3 (codex-review waits until that exists): each finding as codex prints one, most severe first, \`- [P<0-3>] <title> — <file>:<line>\` with a line
-or two on why under it, or the one line \`No findings.\` when there are none.
-EOF
-}
 
 # main_signal <INT|TERM|HUP> — stop the logged command at once (it runs in the background, so this
 # trap runs as soon as the signal lands; codex-review is waited for while it stops codex, and merge
@@ -1254,8 +778,8 @@ EOF
 # shellcheck disable=SC2317,SC2329 # invoked by the signal traps
 main_signal() {
   if [[ -n "${EV_CHILD:-}" && "${EV_CMD}" == codex-review ]]; then
-    # It stops codex itself (stop_codex, from its tree as it stands), so it alone gets the TERM, and
-    # swarm.sh exits only once codex is gone.
+    # It stops codex itself (cmd/swarm/codex_review.go, from its tree as it stands), so it alone gets the
+    # TERM, and swarm.sh exits only once codex is gone. dispatch execs it, so the child is the binary.
     kill -TERM "${EV_CHILD}" 2>/dev/null || true; wait "${EV_CHILD}" || true
   elif [[ -n "${EV_CHILD:-}" ]]; then
     kill_tree "${EV_CHILD}"

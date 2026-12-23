@@ -17,7 +17,7 @@ logged() { if grep -q -- "$1" "${ROOT}/herdr.log" 2>/dev/null; then echo yes; el
 names() { if grep -qF -- "$1" <<< "$2"; then echo yes; else echo no; fi; }   # has, without the text: a brief is long
 
 # codex <line>... — a codex stub: each argument is a shell line it runs, its output on stderr as codex's is.
-# It writes the second it started to codex-start first. A hang is `sleep 120`, which stop_codex ends.
+# It writes the second it started to codex-start first. A hang is `sleep 120`, which codexreview's Stop ends.
 codex() {
   { printf '#!/bin/sh\ndate +%%s > "%s/codex-start"\nexec 1>&2\n' "${ROOT}"; printf '%s\n' "$@"; } > "${BIN}/codex"
   chmod +x "${BIN}/codex"
@@ -96,7 +96,7 @@ for r in (l.rstrip("\n").split("\t") for l in open(sys.argv[2])):
         print(r[2] + "|" + outcome(r))' "${SWARM%/*}/lib" "${p}/.swarm/events.tsv" "$1"
 }
 count() { events "$1" | wc -l | tr -d ' '; }
-# ended — how the last codex-review line says the run ended: its codex= field (codex_end's), with its slug=.
+# ended — how the last codex-review line says the run ended: its codex= field (codexreview's Review's), with its slug=.
 ended() {
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
 from events_outcome import fields

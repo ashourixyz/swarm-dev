@@ -112,7 +112,7 @@ for r in (r for r in rows if r[1] == "reap"):
     "${SWARM%/*}/lib" "${P}/.swarm/events.tsv" "${1:-}" | no_version
 }
 # last_event — the last codex-review line's "target|outcome", without its tail; ended — that line's tail
-# (codex_end's slug=, role= and codex=) as sorted k=v words, version= left out.
+# (the slug=, role= and codex= that codexreview's Review ends with) as sorted k=v words, version= left out.
 last_event() { awk -F'\t' '$2 == "codex-review" { o = $5; sub(/ ~~ .*/, "", o); o = $3 "|" o } END { print o }' "${P}/.swarm/events.tsv"; }
 ended() {
   python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
@@ -135,7 +135,7 @@ left "the timeout case"
 # never before the limit and the default grace (3 s, GRACE here), and with 3 s to spare after, since
 # each nap of the limit and the grace adds a little to its length. The 3 s are counted from the stub's
 # start, which it writes in ms to born, as swarm.sh's own start before it is no part of the limit and
-# a loaded runner slows it. A codex that stop_codex never KILLs runs on until finish KILLs it at
+# a loaded runner slows it. A codex that Stop (internal/codexreview) never KILLs runs on until finish KILLs it at
 # REVIEW_CAP, which fails the check however late the stub started.
 now_ms() { perl -MTime::HiRes=time -e 'print int(time * 1000)'; }
 stub "perl -MTime::HiRes=time -e 'print int(time * 1000)' > \"\${d}/born\"; trap 'echo TERM ignored' TERM; while :; do \"\${d}/stubsleep\" 60; done"
@@ -162,7 +162,7 @@ left "the forking case"
 
 # The next two cases' checks read what the stub's TERM trap does, so the trap must run as TERM lands.
 # bash runs a trap only once the foreground command it waits on ends, and a child forked after
-# stop_codex read the tree gets no TERM and sleeps on, holding the trap past the KILL (on a loaded
+# Stop read the tree gets no TERM and sleeps on, holding the trap past the KILL (on a loaded
 # machine, a trap set in time had not run when the KILL came). So each stub sleeps in the background
 # and waits on it: wait returns at once on a trapped signal. Each case also gets room past what it
 # needs: a longer grace, for a trap a loaded runner starts late and for its slow forks, and a longer
@@ -430,7 +430,7 @@ check "a codex whose child keeps its output open returns within the grace, its f
 # Its orphansleep is the case's own orphan, left on purpose: every other stub process must be gone.
 left "a child holding the output case" "${BIN}/(codex|stubsleep)"
 
-# --- On the timeout too, tee is stopped: a grandchild of codex that left its tree (so stop_codex
+# --- On the timeout too, the copy of codex's output is stopped: a grandchild of codex that left its tree (so Stop
 # misses it) and holds codex's output cannot keep codex-review's stdout open. Read through a pipe,
 # as a caller's $(...) would.
 # shellcheck disable=SC2016 # the stub's variable
@@ -442,7 +442,7 @@ spid=$!; finish "${spid}"
 check "a timed-out codex whose grandchild holds its output still ends codex-review's stdout within the grace" "yes|yes" \
   "$([[ $((SECONDS - t0)) -le $((LIMIT + GRACE + 3)) ]] && echo yes || echo "no, $((SECONDS - t0))s")|$(has "codex skipped: timed out" "$(cat "${ROOT}/out")")"
 # Its grandchild orphansleep left the tree on purpose: the stub and its stubsleep, still in the tree
-# stop_codex stops, must be gone.
+# Stop stops, must be gone.
 left "a grandchild holding the output case" "${BIN}/(codex|stubsleep)"
 
 # --- codex's log and fifo are in a directory of the run's own, mode 700, gone once it ends.

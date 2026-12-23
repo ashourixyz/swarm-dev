@@ -172,9 +172,10 @@ internal/reviewwait/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh te
 # The lead file's rules (internal/leadfile): nothing runs them yet, so the Go row's tests are its floor,
 # and go test covers the package. It comes before the Go module row, which would take it.
 internal/leadfile/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
-# codex-review's rules in Go (internal/codexreview): nothing runs them yet, so the Go row's tests are its
-# floor, and go test covers the package. It comes before the Go module row, which would take it.
-internal/codexreview/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# codex-review in Go (internal/codexreview's Review and its rules, and the entry over them): the codex
+# tests run it through swarm.sh codex-review, roles_test.sh reads its fallback's start, and nopy_test.sh
+# runs fx_codex_review_body. The Go row's tests are its floor. It comes before the Go module row, which would take it.
+internal/codexreview/** cmd/swarm/codex_review*.go	tests/codex_test.sh tests/codex_retry_test.sh tests/codex_rate_limit_test.sh tests/codex_unavailable_test.sh tests/codex_unavailable_timeout_test.sh tests/codex_off_test.sh tests/fallback_reviewer_test.sh tests/review_test.sh tests/epic_codex_test.sh tests/roles_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # reconcile's pull of the main checkout (internal/boardpull, with its key rules, and the _pull-board-repo entry over it):
 # reconcile_pull_test.sh, pull_bounds_test.sh, incidents_test.sh and epic_reconcile_test.sh drive it through swarm.sh reconcile, reconcile_arms_test.sh
 # runs the entry, and nopy_test.sh runs fx_pull_board_body. The Go row's tests are its floor, since a path takes this row and not that one.

@@ -40,7 +40,7 @@ import (
 // traps killed it, drops the wait --stall's claim and exits 128+N.
 //
 // And signalsKeptStopContext, under which reconcile (reconcile.go) holds its lock, so a signal kills its read
-// in flight and the lock is freed.
+// in flight and the lock is freed, and codex-review (codex_review.go) stops codex or its fallback.
 //
 // And signalsAlarmExit, which the watch entry (watch.go) runs, so a SIGALRM ends it as it ended bash.
 //
@@ -87,7 +87,8 @@ func stopContext(parent context.Context) (context.Context, context.CancelFunc) {
 
 // signalsKeptStopContext is stopContext, but a signal the process started with ignored, as bash starts
 // each `&` job with INT, is left ignored and never caught, so a program the entry starts inherits the
-// ignore, as under bash. reconcile (reconcile.go) holds its lock under it.
+// ignore, as under bash. reconcile (reconcile.go) holds its lock under it, and codex-review (codex_review.go)
+// runs under it, so a stop stops codex's tree or the fallback before it exits.
 func signalsKeptStopContext(parent context.Context) (context.Context, context.CancelFunc) {
 	return signalsStopOn(parent, signalsNotIgnored())
 }
@@ -199,8 +200,8 @@ func signalsIgnorePipe() {
 // callers ignores SIGINT alone either.
 // _read-state, _free-agent-name and _retire-agent run it too (free_name.go), for the same reason.
 // _require-herdr-version runs it too (startcheck.go), for the same reason.
-// agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex_fallback
-// starts its agent from a background job. They run it once the start's Claude Code check has run, as
+// agent and _start-agent run it too (agent.go, as start.Deps' Quiet), for the same reason: codex-review's fallback
+// starts its agent with SIGINT ignored, as codex_fallback's background job did. They run it once the start's Claude Code check has run, as
 // _require-claude ran none.
 // review-agent runs it at its start (review_agent.go), for the same reason: wait --lead restarts a
 // review agent's start from a background job, and every program bash's review-agent ran held both.

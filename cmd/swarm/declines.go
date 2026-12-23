@@ -15,11 +15,11 @@ const declinesArgs = 2
 const declinesFailed = 1
 
 func init() {
-	// bash's codex_story_prompt runs it in place of the inline Python it replaced.
+	// bash's codex_story_prompt ran it; codex-review now reads the log in process (codex_review.go).
 	register("_declines", entry{needsFrame: true, run: declines})
 }
 
-// declines is the _declines entry, which bash's codex_story_prompt (bin/swarm.sh) runs as
+// declines is the _declines entry, which bash's codex_story_prompt (bin/swarm.sh) ran as
 // `binary_run _declines <findings.tsv> <pr>`. It reads <findings.tsv> through the store and prints
 // review.Declines of it for <pr>: the findings declined on that PR, one line each. A missing file
 // prints nothing. A file it cannot read, and any other number of arguments, fail with one line.
