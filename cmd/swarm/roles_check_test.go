@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ var (
 	rolesCheckRoleNamed  = regexp.MustCompile("role `([a-z-]+)`")
 	rolesCheckMDComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
 	rolesCheckStartLit   = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* ([a-z-]+)(?: |$)`)
-	rolesCheckStartRole  = regexp.MustCompile(`start_agent [^ ]* [^ ]* [^ ]* "\$\{role\}"`)
+	rolesCheckStoryStart = regexp.MustCompile(`start\.Request\{[^}]*\bRole: b\.role\b`)
 	rolesCheckAgentKinds = regexp.MustCompile(`(?m)^AGENT_KINDS="([a-z ]*)"$`)
 	rolesCheckBashNote   = regexp.MustCompile(`(?:^|\s)#.*$`)
 	rolesCheckGoStart    = regexp.MustCompile(`start\.Request\{[^}]*\bRole: "([a-z-]+)"`)
@@ -31,11 +32,11 @@ var (
 
 // TestRolesCheckEveryRoleStarted fails a role in internal/policy's table that nothing starts: no
 // command file's agent line passes it, and no start call does. The start calls read here are bash's
-// start_agent calls in bin/swarm.sh and bin/lib/*.sh, and the Go's start.Request literals in
-// cmd/swarm that name a role (rolesCheckGo).
+// start_agent calls in bin/swarm.sh and bin/lib/*.sh, the Go's start.Request literals that name a role
+// (rolesCheckGo), and the story build's, which passes the role a story gets (rolesCheckStory).
 func TestRolesCheckEveryRoleStarted(t *testing.T) {
 	started := map[string]bool{}
-	for _, r := range append(append(rolesCheckCommands(t), rolesCheckBash(t)...), rolesCheckGo(t)...) {
+	for _, r := range slices.Concat(rolesCheckCommands(t), rolesCheckBash(t), rolesCheckGo(t), rolesCheckStory(t)) {
 		started[r] = true
 	}
 	for _, r := range policy.Roles() {
@@ -65,33 +66,34 @@ func rolesCheckCommands(t *testing.T) []string {
 	return roles
 }
 
-// rolesCheckBash is every role bash's start_agent calls pass, their comments left out: a literal
-// role, and for a call that passes "${role}", every role story_role gives a story (story.Roles, and
-// the kinds in AGENT_KINDS).
+// rolesCheckBash is every role bash's start_agent calls pass as a literal, their comments left out.
 func rolesCheckBash(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(rolesCheckRoot, "bin", "lib", "*.sh"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no bash files under %s/bin/lib: %v", rolesCheckRoot, err)
 	}
-	var src strings.Builder
+	var roles []string
 	for _, f := range append(files, filepath.Join(rolesCheckRoot, "bin", "swarm.sh")) {
 		for _, line := range strings.Split(rolesCheckRead(t, f), "\n") {
-			src.WriteString(rolesCheckBashNote.ReplaceAllString(line, "") + "\n")
+			roles = append(roles, rolesCheckGroups(rolesCheckStartLit, rolesCheckBashNote.ReplaceAllString(line, ""))...)
 		}
 	}
-	bash := src.String()
-	var roles []string
-	for _, line := range strings.Split(bash, "\n") {
-		roles = append(roles, rolesCheckGroups(rolesCheckStartLit, line)...)
+	return roles
+}
+
+// rolesCheckStory is every role the story build starts, when its start.Request passes the role Role
+// gave the story (Role: b.role, internal/story/startloop.go): Role's fixed roles (story.Roles), and a
+// story's own kind, of which an agent builds the kinds in bash's AGENT_KINDS (bin/lib/build.sh). The
+// step-up's rung and restart start a build's role again, so they add none. Bash's start_rung and
+// restart_fresh stood for these roles until both moved to Go.
+func rolesCheckStory(t *testing.T) []string {
+	t.Helper()
+	if !rolesCheckStoryStart.MatchString(rolesCheckRead(t, filepath.Join(rolesCheckRoot, "internal", "story", "startloop.go"))) {
+		return nil
 	}
-	if !rolesCheckStartRole.MatchString(bash) {
-		return roles
-	}
-	// story_role runs the binary's _role: its fixed roles are internal/story's, and its kind arm gives
-	// a story's own kind, of which an agent builds the kinds in AGENT_KINDS.
-	roles = append(roles, story.Roles()...)
-	for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, bash) {
+	roles := story.Roles()
+	for _, kinds := range rolesCheckGroups(rolesCheckAgentKinds, rolesCheckRead(t, filepath.Join(rolesCheckRoot, "bin", "lib", "build.sh"))) {
 		roles = append(roles, strings.Fields(kinds)...)
 	}
 	return roles
@@ -126,11 +128,15 @@ func rolesCheckGo(t *testing.T) []string {
 }
 
 // TestRolesCheckGoStart: rolesCheckGo reads a role from a start.Request literal that names one, and
-// none from one that passes its role through.
+// none from one that passes its role through; rolesCheckStory's pattern takes only the story build's
+// request, which passes b.role.
 func TestRolesCheckGoStart(t *testing.T) {
 	src := "r := start.Request{Tab: tab, Role: \"review-fallback\", Name: n}\nq := start.Request{Role: a[7]}\n"
 	if got := rolesCheckGroups(rolesCheckGoStart, src); len(got) != 1 || got[0] != "review-fallback" {
 		t.Errorf("roles %q, want [review-fallback]", got)
+	}
+	if rolesCheckStoryStart.MatchString(src) || !rolesCheckStoryStart.MatchString("req := start.Request{Tab: tab, Role: b.role, Names: b.names}") {
+		t.Errorf("the story build's pattern takes %q, or not a request that passes b.role", src)
 	}
 }
 
