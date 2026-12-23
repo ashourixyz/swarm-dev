@@ -674,7 +674,6 @@ main_red_fix() {
 #                             with no builder on record.
 #   build-exists <repo dir> <slug>...  `build-exists <slug> <exit>` for each slug: build_exists' exit, 0
 #                             while the story's worktree, branch or origin's branch is there.
-#   upgrade                   `upgrade <line>`: upgrade_holder's line, and no record when no upgrade runs.
 #   manual-slug <agent>...    `manual-slug <agent> <slug> <exit>` for each agent: manual_slug's slug, or -
 #                             for none, and is_builder's exit, 0 for a builder.
 #   pr-held <PR URL>...       `pr-held <PR URL> <why>` for each URL: pr_held's why, or - for none; a PR
@@ -730,9 +729,6 @@ lead_bridge_reads() {
       [[ $# -gt 0 ]] || die "_lead-reads build-exists: takes <repo dir> <slug>..."
       line="$1"; shift
       for s in "$@"; do rc=0; build_exists "${line}" "${s}" || rc=$?; printf 'build-exists\t%s\t%s\n' "${s}" "${rc}"; done ;;
-    upgrade)
-      [[ $# -eq 0 ]] || die "_lead-reads upgrade: takes no arguments"
-      if line="$(upgrade_holder)"; then printf 'upgrade\t%s\n' "${line}"; fi ;;
     manual-slug)
       for s in "$@"; do
         m="$(manual_slug "${s}")"; rc=0; is_builder "${s}" || rc=$?
@@ -815,9 +811,9 @@ lead_bridge_text() {
 # with the poll's herdr list on stdin and LEAD_AGENTS_OK, own_panes, CO_WRITER_ROLES, the backlog conductor's
 # name, NO_AGENT_ASKS, question_minutes, RESEND_HERDR_WAIT, the seconds left before LEAD_READ_DEADLINE and the
 # reads directory as arguments, and poll_ps' list on fd 3 when resend_pass read one this poll; with none, it
-# reads ps itself once it has a candidate. It reads the candidates and each read's kind in-process, and asks
-# bash only for upgrade_holder and manual_slug with is_builder (_lead-reads) and lead_sleep_exit (_lead-starts),
-# each only when a line needs it. A bridge read that fails hands the stop to a person and says so on stderr.
+# reads ps itself once it has a candidate. It reads the candidates, each read's kind and upgrade_holder
+# (internal/pidlock's UpgradeHolder) in-process, and asks bash only for manual_slug with is_builder
+# (_lead-reads) and lead_sleep_exit (_lead-starts), each only when a line needs it. A bridge read that fails hands the stop to a person and says so on stderr.
 # CO_WRITER_ROLES: the roles of agents that talk with the user in their own pane (/hld, /epic): their
 # questions are the user's to answer there, never the lead's to pass on.
 CO_WRITER_ROLES="hld epic"
@@ -1186,8 +1182,8 @@ granted_merge() {
 # The binary's _no-agent-lines entry prints them (cmd/swarm/no_agent.go; the rules are internal/noagent's
 # lines.go), with the poll's herdr list (lead_agents, read here when the poll has none) on stdin and
 # LEAD_AGENTS_OK, own_panes, NO_AGENT_ASKS and STARTS_PER_REVIEW as arguments. It reads the board, events.tsv
-# and one ps itself, and asks bash only for builder_model, review_pass and upgrade_holder (_lead-reads) and
-# review_restart (_lead-starts), each only when a line needs it. No gh. A caller that holds herdr's list
+# and one ps itself, and upgrade_holder in-process (internal/pidlock's UpgradeHolder), and asks bash only for
+# builder_model and review_pass (_lead-reads) and review_restart (_lead-starts), each only when a line needs it. No gh. A caller that holds herdr's list
 # (no_agent_from) hands it in instead, in LEAD_AGENTS and LEAD_AGENTS_OK with LEAD_AGENTS_READ set, so it
 # runs from outside a herdr pane too. Prints nothing and returns 2 when it could not check: no herdr list
 # (outside a pane, unless a caller handed it one), or herdr's list, its JSON, ps or one of those bash reads
@@ -1540,35 +1536,33 @@ lead_wake() {
   done <<< "${new%$'\n'}"
 }
 
-# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing.
-lead_holder() {
-  local pid
-  pid="$(cat "${LEAD_PID}" 2>/dev/null)" || return 0
-  if [[ "${pid}" =~ ^[0-9]+$ ]] && ps -p "${pid}" -o command= 2>/dev/null | grep -q -- 'swarm.sh wait --lead'; then echo "${pid}"; fi
-}
+# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: the binary's
+# `_pid-lock holder lead` (cmd/swarm/pid_lock.go, internal/pidlock's LeadHolder), whose ps read
+# (ps -A -ww -o pid=,command=, within 10 s) names none when it fails or is cut off. It returns 0 whatever
+# the binary does, as before, so lead_lock's `pid="$(lead_holder)"` reads a binary that failed as no holder.
+lead_holder() { binary_run _pid-lock holder lead "${LEAD_PID}" || true; }
 
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
-# <pid-file>, so it is never seen half written. Fails while <holder>, a function, prints a live
-# holder, whose file stays. A dead holder's file is removed under <pid-file>.reclaim, made with perl's
-# mkdir (uutils' mkdir lets two racers both through), and only while it still
-# holds what was read before its holder was found dead: another run may have reclaimed it and
-# linked its own in between, and that one is never removed.
+# <pid-file>, so it is never seen half written: the binary's `_pid-lock take` (cmd/swarm/pid_lock.go,
+# internal/pidlock's Take), with <holder>, lead_holder or upgrade_holder, naming its kind. Fails while
+# that holder names a live one, whose file stays (the entry's 3). A dead holder's file is removed under
+# <pid-file>.reclaim, and only while it still holds what was read before its holder was found dead.
+# Any other code is the entry's die (cannot write, or a .reclaim that stays), which it has already
+# said: the run exits with it, so an error never reads as a held lock, which upgrade's callers take as
+# exit 0.
 pid_lock() {
-  local tmp="$1.$$" n=0 stale
-  { mkdir -p "${1%/*}" && printf '%s\n' "$2" > "${tmp}"; } || die "cannot write ${tmp}"
-  until ln "${tmp}" "$1" 2>/dev/null; do
-    [[ -e "$1" ]] || { rm -f "${tmp}"; die "cannot write $1"; }
-    stale="$(cat "$1" 2>/dev/null)" || stale=""
-    [[ -z "$("$3")" ]] || { rm -f "${tmp}"; return 1; }
-    if perl -e 'mkdir shift or exit 1' "$1.reclaim"; then
-      [[ -z "${stale}" || "$(cat "$1" 2>/dev/null)" != "${stale}" ]] || rm -f "$1"
-      rmdir "$1.reclaim"
-    else
-      ((++n < 50)) || { rm -f "${tmp}"; die "$1.reclaim stays; remove it if nothing holds $1"; }
-      sleep 0.1
-    fi
-  done
-  rm -f "${tmp}"
+  local kind rc=0
+  case "$3" in
+    lead_holder) kind=lead ;;
+    upgrade_holder) kind=upgrade ;;
+    *) die "pid_lock: no holder kind for $3" ;;
+  esac
+  binary_run _pid-lock take "$1" "$2" "${kind}" || rc=$?
+  case "${rc}" in
+    0) return 0 ;;
+    3) return 1 ;;
+    *) exit "${rc}" ;;
+  esac
 }
 
 # LEAD_ENDED: set once this wait --lead run has said why it ends (a queue line, the timeout: line or
@@ -1624,7 +1618,8 @@ lead_traps() {
   trap 'lead_signal 130' INT; trap 'lead_signal 129' HUP
 }
 
-# lead_gone — true once LEAD_PID names no live wait --lead, within 5 s.
+# lead_gone — true once LEAD_PID names no live wait --lead, within 50 holder reads 0.1 s apart (5 s of
+# sleeps, and each read's own binary start and ps), then a last one.
 lead_gone() {
   local i
   for ((i = 0; i < 50; i++)); do [[ -n "$(lead_holder)" ]] || return 0; sleep 0.1; done
@@ -2182,14 +2177,10 @@ upgrade_detach_whats_new() {
 }
 
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
-# (UPGRADE_PID): `<scope> pid <pid>, log <log>`. Fails when none runs: the file is gone, or its pid
-# is not a swarm.sh upgrade now (it exited, and the pid may have gone to another process).
-upgrade_holder() {
-  local pid scope log
-  read -r pid scope log 2>/dev/null < "${UPGRADE_PID}" || return 1
-  [[ "${pid}" =~ ^[0-9]+$ && "$(ps -p "${pid}" -o command= 2>/dev/null)" == *"swarm.sh upgrade"* ]] || return 1
-  echo "${scope} pid ${pid}, log ${log}"
-}
+# (UPGRADE_PID): `<scope> pid <pid>, log <log>`, through the binary's `_pid-lock holder upgrade`
+# (cmd/swarm/pid_lock.go, internal/pidlock's UpgradeHolder). Fails when none runs: the file is gone, or
+# its pid is not a swarm.sh upgrade now (it exited, and the pid may have gone to another process).
+upgrade_holder() { local h; h="$(binary_run _pid-lock holder upgrade "${UPGRADE_PID}")" && [[ -n "${h}" ]] && echo "${h}"; }
 
 # upgrade_busy [epic] — say which upgrade runs in this project (upgrade_holder): exits 0 when it moves
 # [epic]'s agents too, 2 when it does not, so [epic] was not moved; fails with 1 when none runs.

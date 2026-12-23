@@ -1148,9 +1148,13 @@ internal/adapter/herdr/pid_command*.go	tests/next_test.sh tests/doc_check_test.s
 # temp dir and check the lines against bash's recorded ones. The Go row's tests are its floor.
 internal/tellhandoff/** internal/iface/move.go internal/adapter/store/move*.go	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The pid-file lock in Go (internal/pidlock: pid_lock, lead_holder, upgrade_holder, lead_lock and lead_exit's
-# removal), which nothing runs yet: its Go tests, which go-checks runs, drive it over a fake store, clock and
-# process read, and port_locks_test.sh holds its take sites' rows. The Go row's tests are its floor.
-internal/pidlock/**	tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# removal) and the binary's _pid-lock entry (cmd/swarm/pid_lock.go), which bash's pid_lock, lead_holder and
+# upgrade_holder run, and the no-agent and prompt: lines read in-process: pid_lock_mixed_test.sh takes both pid
+# files from two trees, wait_lead_test.sh and upgrade_test.sh run their takers, no_agent_test.sh reads a running
+# upgrade's holder, and report_deadline_test.sh cuts status's upgrade holder read.
+# Lead and Release, which nothing runs yet, have their Go tests, which go-checks runs, over a fake store, clock
+# and process read, and port_locks_test.sh holds the take sites' rows. The Go row's tests are its floor.
+internal/pidlock/** cmd/swarm/pid_lock*.go	tests/pid_lock_mixed_test.sh tests/wait_lead_test.sh tests/upgrade_test.sh tests/no_agent_test.sh tests/report_deadline_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # The trailers of the commits swarm.sh makes (internal/brief's BriefTrailers) and the binary's _brief-trailers
 # entry, which bash's brief_trailers runs: board-pr open's commit reads them in-process (board_pr_test.sh), merge's
 # own merge of the base runs the entry (merge_base_moved_test.sh), and nopy_test.sh, which runs fx_brief_trailers_body with python3, awk, sed
