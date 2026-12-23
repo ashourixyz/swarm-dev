@@ -3,8 +3,8 @@
 // counts as one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and
 // the step-up, in tell_agent's order, and its goal step. The binary's tell entry (cmd/swarm/tell.go)
 // fills Deps, its Rules through tell-arms' swarm.sh arms (_review-round, which the binary's
-// internal/review gives, _top-rung, _top-rung-hold, _ladder-step and _findings-goal), its TopRungSince
-// and BuildStarted through internal/eventreads.
+// internal/review gives, _top-rung, _ladder-step and _findings-goal), its TopRungHold through
+// internal/leadblock's Hold, in-process, and its TopRungSince and BuildStarted through internal/eventreads.
 package tellrounds
 
 import (
