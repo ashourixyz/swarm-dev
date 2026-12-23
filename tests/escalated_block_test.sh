@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # escalated_block_test.sh — lead_block writes the lead's block to .swarm/escalated/<slug>,
-# never to the tracked story file: a close that holds a story (held_story) or hands it on as impossible
+# never to the tracked story file: a close that holds a story (leadblock's Held) or hands it on as impossible
 # leaves the committed body as it was, next still names it escalated and reads the block from .swarm/escalated, and
 # reset deletes the block. herdr and gh are stubs on PATH: herdr lists the agents in ${ROOT}/agents
 # ("<name> <pane>" lines); gh answers pr list with no PRs.
@@ -60,7 +60,7 @@ val() {
   awk -v k="$2: " 'index($0, k) == 1 { print substr($0, length(k) + 1); f = 1; exit } END { if (!f) print "(none)" }' "${f}"
 }
 
-# A paused build holds h for the lead (held_story): kind: lead goes into its board state, the block
+# A paused build holds h for the lead (leadblock's Held): kind: lead goes into its board state, the block
 # into .swarm/escalated, and the committed file is untouched, its front matter too.
 started h w:p1; sw close h paused >/dev/null
 is "close h paused: kind: lead in its board state, the story file as committed, and the block in .swarm/escalated/h" "lead|same|identical|yes" \
