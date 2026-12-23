@@ -276,6 +276,7 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 			return closeArm(c, c.stdout, "_record-incident", name, outcome, slug)
 		},
 		LadderStep: func(slug, trigger string) int { return c.swarm(c.stdout, "_ladder-step", slug, trigger) },
+		Role:       closePanesRole(c),
 		Out:        c.stdout, Err: c.stderr,
 	}, nil
 }

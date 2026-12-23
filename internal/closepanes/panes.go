@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
+	"github.com/redscaresu/swarm-dev/internal/closeagent"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
@@ -95,7 +96,9 @@ func (o Outcome) Exit() int {
 // PanesDeps is what the closers read and run. State is the tab records' folder (.swarm/state), Briefs
 // .swarm/briefs, Stories the board's stories folder and Zdotdir .swarm/zdotdir. Max is AGENT_NAME_MAX
 // and Backlog the backlog conductor's agent name (conductor_name backlog, empty when it has none).
-// Out and Err take what bash printed on stdout and stderr. The funcs are the rules of the files beside
+// Out and Err take what bash printed on stdout and stderr. Role is the role agents.tsv last records for
+// an agent name, as start records it cut to Max, "" for none, so a builder whose story's slug starts with conduct- is no conductor
+// (closeagent.IsConductor). The other funcs are the rules of the files beside
 // this one and of internal/panes, which the wiring fills.
 type PanesDeps struct {
 	Store                  iface.Store
@@ -115,6 +118,7 @@ type PanesDeps struct {
 	PaneClose              func(pane string) Reply
 	PaneClosed             func(pane, name, recorded string)
 	Archive                func(name string)
+	Role                   func(name string) string
 }
 
 // cut is name's agent name, as herdr holds it.
@@ -140,7 +144,7 @@ func (d PanesDeps) Shut(name string, all bool) Outcome {
 // epic found (CloseEpic). A name at least Max long that no record holds, nor its epic's, whose cut
 // herdr lists on a pane of this project (CutLive), may be another's: nothing closes, and the outcome
 // is Refused and Kept. Otherwise the epic's tabs and name's are closed, all passed on, with the own
-// pane (OwnPane) aside, which then closes alone. A conductor whose own pane could not be closed, or
+// pane (OwnPane) aside, which then closes alone. A conductor (closeagent.IsConductor) whose own pane could not be closed, or
 // could not be found with no agent list from herdr, dies with the pane kept.
 func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 	for _, rec := range d.records() {
@@ -149,7 +153,7 @@ func (d PanesDeps) ClosePanes(name string, all bool) Outcome {
 		}
 	}
 	l := d.List()
-	conductor := strings.HasPrefix(d.cut(name), conductPrefix)
+	conductor := closeagent.IsConductor(d.cut(name), d.Role(d.cut(name)))
 	epic := ""
 	if conductor {
 		epic = d.CloseEpic(name)
