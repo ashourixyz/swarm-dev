@@ -77,6 +77,7 @@ restart_took_body python3
 restart_session_body python3 awk sed perl curl
 rung_late_body python3 awk sed perl curl
 ladder_next_body python3 awk sed perl curl
+ladder_step_body python3 awk sed perl curl mkdir cat rm
 recorded_current_body python3 awk sed perl curl
 where python3
 flow_tell_refusals_body python3

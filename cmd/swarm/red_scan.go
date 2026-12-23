@@ -138,11 +138,16 @@ func redScanAgentName(c *call, slug string) (string, bool) {
 // and _ci-red-scan run, and that wait-pr's and watch's ports reuse. ci_gate's head mode runs in
 // process; build_started and base_merged are eventreads'; the builder's pane, its state and the
 // review pane read herdr's list, claude's sessions and the tab records as bash's agent_field,
-// read_state and review_pane did; repo_slug is redScanRepoSlug; ladder_step runs through the bridge,
-// and story_env does only for a story with an env: key. ok is false, after a die line, when the
-// frame's AGENT_NAME_MAX is no number.
+// read_state and review_pane did; repo_slug is redScanRepoSlug; ladder_step is newLadderStep's, its
+// step-up under c's context, and story_env runs through the bridge only for a story with an env: key.
+// ok is false, after a die line, when the frame's AGENT_NAME_MAX or STEP_UP_BUSY is no number.
 func redScanDeps(c *call, host iface.CodeHost, runner iface.AgentRunner, repo iface.Repo) (redscan.Deps, bool) {
 	if _, ok := redScanAgentName(c, ""); !ok {
+		return redscan.Deps{}, false
+	}
+	step, err := newLadderStep(c)
+	if err != nil {
+		c.die(1, "_ladder-step: "+err.Error())
 		return redscan.Deps{}, false
 	}
 	name := func(s string) string { n, _ := redScanAgentName(c, s); return n }
@@ -160,7 +165,7 @@ func redScanDeps(c *call, host iface.CodeHost, runner iface.AgentRunner, repo if
 		StoryEnv: func(f string) bool {
 			return redScanStoryEnv(fm, f, func() int { return c.swarm(io.Discard, "_story-env", f) })
 		},
-		LadderStep: func(slug, trigger string) int { return c.bridge("ladder-step", slug, trigger) },
+		LadderStep: func(slug, trigger string) int { return step(slug, trigger, "") },
 		RepoSlug:   func(r string) (string, bool) { return redScanRepoSlug(c, host, repo, r) },
 		Field: func(f, key string) string {
 			out, _, _ := fm.FM(f, key)

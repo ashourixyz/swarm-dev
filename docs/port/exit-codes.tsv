@@ -175,10 +175,12 @@ _label-record	2	not two arguments; says so	cmd/swarm/close_records.go:runLabelRe
 _ladder-next	0	printed the next rung: the first escalate_ladder model ranked above the model and not below min_model	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/escalate_ladder_test.sh
 _ladder-next	1	no rung is left or the model is not one of the ladder's, printing nothing; or stdout cannot take the line	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go tests/ladder_top_rung_test.sh
 _ladder-next	2	other than one argument; says so	cmd/swarm/ladder_next.go:ladderNextCmd	cmd/swarm/ladder_next_test.go
-_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	bin/lib/lifecycle.sh:ladder_step	tests/tell_arms_test.sh
-_ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
-_ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:ladder_step	none
-_ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	bin/lib/lifecycle.sh:ladder_step	tests/watch_opened_test.sh
+_ladder-step	0	the build stepped up to the next model: the _step-up it ran exited 0	internal/stepup/ladder.go:LadderStep	tests/tell_arms_test.sh internal/stepup/ladder_test.go
+_ladder-step	1	nothing due (the ladder off, no rung above, a newer build, or a step-up waiting on --resume), or the _step-up it ran refused or failed before the close; that says why	internal/stepup/ladder.go:LadderStep	tests/watch_opened_test.sh internal/stepup/ladder_test.go
+_ladder-step	1	the frame's STEP_UP_BUSY or AGENT_NAME_MAX is no whole number; says so	cmd/swarm/ladder_step.go:ladderStepCmd	cmd/swarm/ladder_step_test.go
+_ladder-step	2	other than two or three arguments, or an empty <slug> or <trigger>; says so	cmd/swarm/ladder_step.go:ladderStepCmd	cmd/swarm/ladder_step_test.go
+_ladder-step	4	the _step-up it ran failed after it closed the old builder (STEP_UP_PARTWAY)	internal/stepup/ladder.go:LadderStep	internal/stepup/ladder_test.go
+_ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP_BUSY)	internal/stepup/ladder.go:LadderStep	tests/watch_opened_test.sh internal/stepup/ladder_test.go
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go

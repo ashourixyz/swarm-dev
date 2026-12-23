@@ -247,6 +247,10 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 	if err != nil {
 		return closeagent.CloseDeps{}, err
 	}
+	step, err := newLadderStep(c)
+	if err != nil {
+		return closeagent.CloseDeps{}, err
+	}
 	p, err := panes(all)
 	if err != nil {
 		return closeagent.CloseDeps{}, err
@@ -275,7 +279,7 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		RecordIncident: func(name, outcome, slug string) error {
 			return closeArm(c, c.stdout, "_record-incident", name, outcome, slug)
 		},
-		LadderStep: func(slug, trigger string) int { return c.swarm(c.stdout, "_ladder-step", slug, trigger) },
+		LadderStep: func(slug, trigger string) int { return step(slug, trigger, "") },
 		Role:       closePanesRole(c),
 		Out:        c.stdout, Err: c.stderr,
 	}, nil

@@ -663,8 +663,13 @@ func (r tellRules) TopRungHold(slug, findings string, round int) (tellrounds.Hol
 	return tellrounds.HoldDied, last
 }
 
+// LadderStep is newLadderStep's step on the tell's call: a frame it cannot read is its die, already printed.
 func (r tellRules) LadderStep(slug, trigger, findings string) int {
-	return r.w.c.swarm(r.w.c.stdout, "_ladder-step", slug, trigger, findings)
+	step, err := newLadderStep(r.w.c)
+	if err != nil {
+		return r.w.c.die(1, "_ladder-step: "+err.Error())
+	}
+	return step(slug, trigger, findings)
 }
 
 // FindingsGoal is `_findings-goal` to the delivery's pane (TELL_PANE): its die, already printed, on a failure.
