@@ -1,0 +1,3 @@
+# a board state that cannot be written is reported, never fatal
+epic	status: later
+set_err	board state: cannot take /proj/.swarm/board-state/epics/e.lock

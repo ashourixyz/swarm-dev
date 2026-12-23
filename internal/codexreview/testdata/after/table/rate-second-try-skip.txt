@@ -1,0 +1,5 @@
+in: rc=1 kind=rate findings=- left=1000 try=2 fallback=-
+asked: 
+keep-tail main rc=1
+end codex=skipped
+exit 1

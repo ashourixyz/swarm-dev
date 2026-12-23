@@ -1,0 +1,11 @@
+codex
+diff --git a/bin/swarm.sh b/bin/swarm.sh
+@@ -1,3 +1,4 @@
+ERROR: You’ve hit your usage limit. Upgrade to Pro.
+rate limit exceeded: quoted too
+ context line
++added line
+-removed line
+ context line
+codex
+The change looks correct.

@@ -1,0 +1,22 @@
+runs
+stalled	tail=bg=3 test=1 sign=0	trigger=stalled
+findings	findings=1
+index-lock	step=index.lock
+merge-head	step=MERGE_HEAD
+rebase-merge	step=rebase-merge
+rebase-apply	step=rebase-apply
+cherry-pick	step=CHERRY_PICK_HEAD
+revert	step=REVERT_HEAD
+worktree-unread	gd=fail
+repo-unread	repo=fail
+base-unread	base=fail
+fails-unrecorded	start=fail	rec=0
+fails-late-taken	start=fail	late=0
+unseen-late-taken	warn=1	late=0
+unseen-unrecorded	warn=1	rec=0
+unsure	start=fail	late=2
+not-taken	start=fail	late=1	other=1
+not-taken-kept	warn=1	late=1	kept=1
+goal-sets	goal=set
+goal-fails	goal=fail
+stop	stop=1	other=1

@@ -60,7 +60,7 @@ type Deps struct {
 	AgentsLog func() ([]byte, error)
 	// Argv is the bytes of <resume dir>/<session>.argv, an error when it is no file.
 	Argv func(session string) ([]byte, error)
-	// RestartSession is the `_restart-session` arm: the session id session's resume command resumes.
+	// RestartSession is restart_session (internal/restart's Session): the session id session's resume command resumes.
 	RestartSession func(session string) (string, error)
 	// Report is ReportAgentWithin: herdr pane report-agent pane with r, cut at bound.
 	Report func(bound time.Duration, pane string, r iface.AgentReport) iface.HerdrCall

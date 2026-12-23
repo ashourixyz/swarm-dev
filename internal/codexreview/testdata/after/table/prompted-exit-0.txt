@@ -1,0 +1,6 @@
+in: rc=0 kind=- findings=2 left=300 try=1 fallback=-
+asked: command execution approval is not supported in exec mode for thread t-1
+keep-tail main rc=0
+end codex=prompted
+die swarm: codex did not review: it asked for approval or input, which codex-review never gives (command execution approval is not supported in exec mode for thread t-1)
+exit 1

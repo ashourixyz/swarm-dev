@@ -1,0 +1,6 @@
+Review the changes on this branch against origin/main, committed or not: git diff $(git merge-base origin/main HEAD) for tracked files, and each untracked file git status --porcelain lists. They implement a story that touches: [bin/a.sh:fn_one]
+
+Its Done when:
+- the item holds
+
+Review them against these touches and items. A point that only a change to a file outside the touches can fix is out of scope, not a finding. A gap in the PR's own code is a finding, even where the touches and Done when do not name it.

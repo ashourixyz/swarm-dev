@@ -1,0 +1,3 @@
+# a start that fails closes the new workspace's placeholder, and leaves the inbox; the brief is written
+start	conduct-e: herdr could not start the agent
+inbox	1

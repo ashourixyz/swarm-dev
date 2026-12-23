@@ -1,0 +1,6 @@
+# this epic's own conductor still working holds the name
+free	conduct-e: an agent with this name is still working; wait for it, or use another name
+agents	[{"name":"conduct-e","pane_id":"w:5","agent_status":"working"}]
+records	e	w:5 conductor
+inbox	1
+report	202601020304.05

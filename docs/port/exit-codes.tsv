@@ -306,8 +306,9 @@ _restack-children	0	each story stacked on the merged parent was restacked, or he
 _restack-lines	0	printed the restack: lines, after appending a pushed line for each child the last heads pass read on a new head	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
 _restack-lines	1	its store cannot make a temp file; prints no line and says why	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	none
 _restack-lines	2	no argument, more than one, or a LEAD_PRS_AT that is not a whole number; says so	cmd/swarm/lead_agent_lines.go:leadAgentLinesRestackRun	cmd/swarm/lead_agent_lines_test.go
-_restart-session	0	printed the --resume session of the session's resume command	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
-_restart-session	1	the resume command is not the shape resume_file writes	bin/lib/lifecycle.sh:restart_session	tests/tell_arms_test.sh
+_restart-session	0	printed the --resume session of the session's resume command	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
+_restart-session	1	the resume command is missing or not the shape resume_file writes	cmd/swarm/restart_session.go:restartSessionCmd	tests/tell_arms_test.sh
+_restart-session	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/restart_session.go:restartSessionCmd	cmd/swarm/restart_session_test.go
 _review-brief	0	printed the review agent's brief, and on stderr what its reads went on without	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-brief	2	an argument short, too many or empty, a round or codex_minutes (with codex off for builders) that is no whole number, or a frame field missing; says so	cmd/swarm/review_brief.go:reviewBriefCmd	cmd/swarm/review_brief_test.go
 _review-lines	0	printed the review items' lines	cmd/swarm/lead_heads.go:leadHeadsLines	none
@@ -365,6 +366,9 @@ _step-up	1	not run inside a herdr pane; says so on stderr	bin/lib/agents.sh:requ
 _step-up	1	step-up refused or failed before closing the builder; says why	bin/lib/lifecycle.sh:step_up	none
 _step-up	1	nothing to resume, lock held, or marker gone; says why	bin/lib/lifecycle.sh:step_up_resume	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	bin/lib/lifecycle.sh:step_up_failed	none
+_step-up-story	0	the story can be stepped up: its repo dir, its open PR's URL (an empty line for none) and gh's list of its PRs, a line each	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
+_step-up-story	1	the story cannot be stepped up (not on the board, not ready, no agent's kind, held_by:, the lead's hold or holds that cannot be read, no repo, no worktree, the PRs not listed, or one merged or auto-merging): says why on stdout for bash's die; or the build could not be printed, said on stderr	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
+_step-up-story	2	not one argument; says so on stdout	cmd/swarm/step_up_story.go:stepUpStory	none
 _stop-id	0	printed the stop's id	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
 _stop-id	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStopID	none
 _stop-id	2	not three arguments, or line numbers that name no stop in the text; says so	cmd/swarm/pane_check.go:paneCheckStopID	cmd/swarm/pane_check_test.go
