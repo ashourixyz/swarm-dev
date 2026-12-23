@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,15 +17,17 @@ import (
 )
 
 // ladderStepTestSwarm is a plugin root's swarm.sh whose _step-up writes to calls beside it its arguments,
-// the SWARM_STALL_READS it got and the pid in its story's step lock, prints a line, then exits with the
+// the SWARM_STALL_READS it got, the pid in its story's step lock and its bash's argv[0] as ps shows it,
+// prints a line, then exits with the
 // code in code (0 with none); with hang there it writes its pid to pid and sleeps instead. Any other
 // command exits 9.
 const ladderStepTestSwarm = `#!/usr/bin/env bash
 d="$(dirname "$0")"
 [ "$1" = _step-up ] || exit 9
 lock="$(cat "${SWARM_PROJECT}/.swarm/locks/step-up-$2/pid" 2>/dev/null)"
+argv0="$(ps -o command= -p "$$")"
 shift
-{ printf 'args'; printf ' [%s]' "$@"; printf '\nreads [%s]\nlock [%s]\n' "${SWARM_STALL_READS-unset}" "${lock}"; } > "$d/calls"
+{ printf 'args'; printf ' [%s]' "$@"; printf '\nreads [%s]\nlock [%s]\nargv0 [%s]\n' "${SWARM_STALL_READS-unset}" "${lock}" "${argv0%% *}"; } > "$d/calls"
 echo "stepped up"
 if [ -f "$d/hang" ]; then echo "$$" > "$d/pid"; exec sleep 300; fi
 exit "$(cat "$d/code" 2>/dev/null || echo 0)"
@@ -72,10 +75,15 @@ func (f *ladderStepTestFx) calls() string {
 	return string(data)
 }
 
-// If the step-up is not a swarm.sh _step-up of its own, gets an empty findings argument or loses the
-// caller's SWARM_STALL_READS, stdout or exit, runs without the lock or leaves it behind, this goes red.
+// If the step-up is not a swarm.sh _step-up of its own whose bash runs by its path on PATH, as
+// "${BASH}" ran it, gets an empty findings argument or loses the caller's SWARM_STALL_READS, stdout or
+// exit, runs without the lock or leaves it behind, this goes red.
 func TestLadderStepRunsTheStepUpAsASwarmShOfItsOwn(t *testing.T) {
 	t.Setenv("SWARM_STALL_READS", "bg=1 test=0 sign=0")
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ args, want string }{
 		{"s1 findings-3 /f.md", "args [s1] [findings-3] [/f.md]\n"},
 		{"s1 stalled", "args [s1] [stalled]\n"},
@@ -86,7 +94,7 @@ func TestLadderStepRunsTheStepUpAsASwarmShOfItsOwn(t *testing.T) {
 		if code := ladderStepCmd(f.c); code != 4 || f.out.String() != "stepped up\n" {
 			t.Errorf("_ladder-step %s exited %d, printed %q; want the step-up's 4 and its line; stderr %q", tc.args, code, f.out.String(), f.err.String())
 		}
-		want := tc.want + "reads [bg=1 test=0 sign=0]\nlock [" + strconv.Itoa(os.Getpid()) + "]\n"
+		want := tc.want + "reads [bg=1 test=0 sign=0]\nlock [" + strconv.Itoa(os.Getpid()) + "]\nargv0 [" + bash + "]\n"
 		if got := f.calls(); got != want {
 			t.Errorf("_ladder-step %s: the step-up wrote %q; want %q", tc.args, got, want)
 		}

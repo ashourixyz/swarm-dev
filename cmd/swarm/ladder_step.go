@@ -51,8 +51,9 @@ func ladderStepCmd(c *call) int {
 
 // newLadderStep is stepup.LadderStep over c's frame, the one wiring of it: the _ladder-step entry's, and
 // close's, tell's and the red scan's in place of the bridge. The lock names this process, and build
-// starts and builder models are read from the frame's events.tsv and agents.tsv. The step-up is `bash
-// <home>/bin/swarm.sh _step-up <slug> <trigger> [findings]` through c.swarm, with c's environment
+// starts and builder models are read from the frame's events.tsv and agents.tsv. The step-up is `<bash>
+// <home>/bin/swarm.sh _step-up <slug> <trigger> [findings]` through c.swarm, <bash> bash's path on PATH
+// as bash's "${BASH}" gave it (bridgeBashPath), with c's environment
 // (SWARM_STALL_READS among it), stdin, stdout and stderr, and under c's context when it has one, so a
 // red scan's step-up dies at wait-pr's deadline. It catches no signal. It fails on a frame whose
 // STEP_UP_BUSY or AGENT_NAME_MAX is no whole number.
@@ -81,7 +82,10 @@ func newLadderStep(c *call) (ladderStep, error) {
 			if findings != "" {
 				args = append(args, findings)
 			}
-			return c.swarm(c.stdout, ladderStepChild, args...)
+			// As bash's "${BASH}" ran it, so its ps line, which the differential run labels its calls by, is as it was.
+			b := *c
+			b.bridgeBashPath = true
+			return b.swarm(c.stdout, ladderStepChild, args...)
 		},
 	}
 	return func(slug, trigger, findings string) int { return stepup.LadderStep(d, slug, trigger, findings) }, nil
