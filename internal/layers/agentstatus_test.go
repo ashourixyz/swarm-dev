@@ -32,6 +32,7 @@ type statusPlace struct {
 // inside a function literal counts as the declaration around it.
 var statusAllowed = []statusPlace{
 	{"internal/panes", "herdrState", "agent_state's herdr fallback: herdr's word only when the session gave none"},
+	{"internal/panes", "Status", "prompt_wanted's port (internal/leadlines' Wanted), through herdrState: herdr's blocked, idle or done on this project's panes says whether to read the prompt lines; the pane decides"},
 	{"internal/herdrwait", "agentStatus", "wait's herdr fallback: codex, or no session recorded"},
 	{"internal/herdrwait", "paneEvent", "wait's herdr event stream: codex, or no session recorded"},
 	{"internal/leadqueue", "const herdrKeyStatus", "status's and next's lead-bottleneck: line: herdr's idle or done counts the agents that sit idle; events.tsv and the lead's session log decide whether the lead is busy"},

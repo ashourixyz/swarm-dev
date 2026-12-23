@@ -1,4 +1,4 @@
-// Package panes holds herdrState, which may read agent_status, and AgentState.
+// Package panes holds herdrState, which may read agent_status, Status, and AgentState.
 package panes
 
 type Session struct{}
@@ -7,6 +7,9 @@ type Session struct{}
 func herdrState(a map[string]any) any {
 	return a["agent_status"]
 }
+
+// Status hands herdrState's read on, as its entry allows.
+func Status(a map[string]any) any { return herdrState(a) }
 
 // AgentState gives herdr's word only when s is nil.
 func AgentState(a, n string, s *Session) string {
