@@ -218,6 +218,10 @@ internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incide
 # row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
 # It comes before the Go module row, which would take it.
 internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# top_rung_since (internal/eventreads/toprung.go) and its _top-rung-since entry (cmd/swarm/top_rung_since.go): the
+# tests that read it from outside, through tell and the ladder, and its nopy body. It comes before the top_rung row,
+# whose cmd/swarm/top_rung*.go would take top_rung_since.go, and the red scan row, whose internal/eventreads/** would take toprung.go.
+cmd/swarm/top_rung_since*.go internal/eventreads/toprung* internal/eventreads/testdata/toprung*	tests/events_tail_lead_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # top_rung's Go (internal/ladder's TopRung, the _top-rung entry, which tell's findings rounds read straight):
 # ladder_top_rung_test.sh and tell_arms_test.sh drive it through swarm.sh and tell, escalate_ladder_test.sh tells
 # findings on a ladder, and nopy_test.sh runs fx_top_rung_body. It comes before the internal/ladder rows, which would take it.

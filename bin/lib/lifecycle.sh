@@ -829,14 +829,6 @@ held_story() {
   echo "held: $1 is kind: lead now (${2}), for the lead to lift the hold with reset, or drop"
 }
 
-# top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
-# ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
-top_rung_since() {
-  awk -F'\t' -v s="$1" -v t="$(build_started "$1")" "${EVENT_OUTCOME_AWK}"'
-    $2 ~ /^reset/ && $3 == s && index(outcome($5), "ok") == 1 && $1 > t { t = $1 }
-    END { print t }' "${EVENTS_LOG}" 2>/dev/null || true
-}
-
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
 # rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's

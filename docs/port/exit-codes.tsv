@@ -436,7 +436,9 @@ _top-rung	1	the ladder is off, or the builder has a rung above it or is on no la
 _top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
 _top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
-_top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh
+_top-rung-since	0	printed when top-rung findings rounds count from, an empty line for neither a build nor a reset	cmd/swarm/top_rung_since.go:topRungSinceRun	tests/tell_arms_test.sh
+_top-rung-since	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/top_rung_since.go:topRungSinceRun	none
+_top-rung-since	2	other than one argument	cmd/swarm/top_rung_since.go:topRungSinceRun	none
 _trusted	0	Claude Code trusts the folder	bin/swarm.sh:main	none
 _trusted	1	Claude Code does not trust the folder yet; says what to run	bin/lib/agents.sh:require_trusted	none
 _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
