@@ -1,0 +1,19 @@
+in: kind=timeout
+in: left=60
+in: min=120
+in: herdr=1
+in: story=s1
+in: dir=s1
+in: prompt=
+in: holder=
+in: free=
+in: start=ok
+in: start_err=
+in: wait=findings
+in: stop=
+in: warn=
+in: briefs=
+in: exit=0
+end: codex=skipped
+err: codex skipped: timed out after 10 min (no time left for a fallback)
+exit: 0

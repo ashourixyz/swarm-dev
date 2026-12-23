@@ -1,0 +1,20 @@
+in: kind=usage
+in: left=60
+in: min=1
+in: herdr=1
+in: story=abcdefghijklmnopqrstuvw-two
+in: dir=abcdefghijklmnopqrstuvw-two
+in: prompt=
+in: holder=fallback-abcdefghijklmnopqrstuvw-one
+in: free=
+in: start=ok
+in: start_err=
+in: wait=findings
+in: stop=
+in: warn=
+in: briefs=
+in: exit=1
+call: pane_name_of fallback-abcdefghijklmnopqrstuvw
+end: codex=skipped
+err: codex skipped: usage limit (fallback did not start: fallback-abcdefghijklmnopqrstuvw is held by fallback-abcdefghijklmnopqrstuvw-one)
+exit: 1
