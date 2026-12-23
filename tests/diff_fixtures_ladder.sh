@@ -48,11 +48,13 @@ lf_story() {
 # lf_event <command> <slug> <outcome> [time] — one more events.tsv line, at [time] (LF_LATER by default).
 lf_event() { printf '%s\t%s\t%s\tw:lead\t%s\n' "${4:-${LF_LATER}}" "$1" "$2" "$3" >> "${P}/.swarm/events.tsv"; }
 
-# LF_ONE: the start of each fixture's command: one <case> <args...> runs `swarm.sh <args>` (swarm.sh is
-# $1) and prints `<case>: exit=<status>` after what it printed, its stderr in its stdout, so each line
+# LF_ONE: the start of each fixture's command, whose $1 is swarm.sh and $2 the arm the fixture runs, so
+# that a tag run from a tag whose swarm.sh lacks the arm skips the compare (diff_run.sh's missing-command
+# skip reads a word after <tree>/bin/swarm.sh, never one inside a bash -c string); the rest of its words
+# then start at $1. one <case> <args...> runs `swarm.sh <args>` and prints `<case>: exit=<status>` after what it printed, its stderr in its stdout, so each line
 # shows under the case that printed it; lock <slug> holds <slug>'s step lock with
 # the command's own pid, which is live, and unlock frees it.
-LF_ONE='S="$1"
+LF_ONE='S="$1"; shift 2
 one() { local c="$1" rc=0; shift; bash "${S}" "$@" 2>&1 || rc=$?; echo "${c}: exit=${rc}"; }
 lock() { mkdir -p ".swarm/locks/step-up-$1"; echo "$$" > ".swarm/locks/step-up-$1/pid"; }
 unlock() { rm -rf ".swarm/locks/step-up-$1"; }
@@ -76,9 +78,9 @@ fx_top_rung_hold_refused() {
   chmod +x "${ROOT}/gh-stub"
   FX_GH="${ROOT}/gh-stub"
   FX_CALLS=("gh pr list -R https://github.com/o/r --head story/b3")
-  FX_CMD=(bash -c "${LF_ONE}"'one held-already _top-rung-hold b1 "$2" 2
-lock b2; one locked _top-rung-hold b2 "$2" 2; unlock b2
-one merged _top-rung-hold b3 "$2" 2' _ "${TREE}/bin/swarm.sh" "${ROOT}/msg")
+  FX_CMD=(bash -c "${LF_ONE}"'one held-already _top-rung-hold b1 "$1" 2
+lock b2; one locked _top-rung-hold b2 "$1" 2; unlock b2
+one merged _top-rung-hold b3 "$1" 2' _ "${TREE}/bin/swarm.sh" _top-rung-hold "${ROOT}/msg")
 }
 
 # --- _ladder-step with nothing due: each a refusal, none of which takes the lock or runs a step-up.
@@ -102,12 +104,12 @@ mkdir -p .swarm/briefs; printf "no-pr sonnet opus code\npid 1\nclosed\n" > .swar
 one marker _ladder-step b2 no-pr; rm -f .swarm/briefs/b2.step-up
 lock b2; one locked _ladder-step b2 no-pr; unlock b2
 one top-rung _ladder-step b1 no-pr
-cp "${ev}" "${ev}.b"; printf "%s\tstory\tb2\tw:lead\tok\n" "$2" >> "${ev}.b"; mv "${ev}" "${ev}.a"; mkfifo "${ev}"
+cp "${ev}" "${ev}.b"; printf "%s\tstory\tb2\tw:lead\tok\n" "$1" >> "${ev}.b"; mv "${ev}" "${ev}.a"; mkfifo "${ev}"
 ( exec 3> "${ev}"; mv "${ev}.b" "${ev}"; cat "${ev}.a" >&3; rm -f "${ev}.a" ) & w=$!
 one started-since _ladder-step b2 no-pr
 kill "${w}" 2> /dev/null; wait "${w}" 2> /dev/null
 if [ -p "${ev}" ]; then rm -f "${ev}" "${ev}.b"; mv "${ev}.a" "${ev}"; echo "started-since: events.tsv was never read"; fi' \
-    _ "${TREE}/bin/swarm.sh" "${LF_LATER}")
+    _ "${TREE}/bin/swarm.sh" _ladder-step "${LF_LATER}")
 }
 
 # --- _top-rung and _top-rung-since.
@@ -129,10 +131,10 @@ since() { local t rc=0; t="$(bash "${S}" _top-rung-since "$1")" || rc=$?
   case "${t}" in "$2") t="the build start" ;; "$3") t="the reset" ;; "$4") t="the held reset" ;; esac
   echo "top-rung-since $1: ${t} exit=${rc}"; }
 for s in lo at hi un; do one "top-rung ${s}" _top-rung "${s}"; done
-for s in lo at hi un; do since "${s}" "${@:2}"; done
+for s in lo at hi un; do since "${s}" "$@"; done
 cp "${cfg}" "${cfg}.on"; : > "${cfg}"; one "top-rung at, ladder empty" _top-rung at
 echo "min_model = fable" >> "${cfg}.on"; cp "${cfg}.on" "${cfg}"; rm -f "${cfg}.on"
-one "top-rung lo, min_model fable" _top-rung lo' _ "${TREE}/bin/swarm.sh" "${LF_START}" "${LF_LATER}" "${LF_HELD}")
+one "top-rung lo, min_model fable" _top-rung lo' _ "${TREE}/bin/swarm.sh" _top-rung "${LF_START}" "${LF_LATER}" "${LF_HELD}")
 }
 
 # --- Body fixtures, for tests/nopy_test.sh to bar the programs the port removes from.
