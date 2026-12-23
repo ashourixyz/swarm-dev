@@ -1,0 +1,8 @@
+rc 1
+stdout ~
+stderr herdr: no server\nswarm: conduct: herdr gave no workspace or pane list, so the workspace for e could not be found\n
+events ~
+calls epic_workspace e\n
+dir briefs
+file briefs/conduct-e.md brief for e\n
+status active\n

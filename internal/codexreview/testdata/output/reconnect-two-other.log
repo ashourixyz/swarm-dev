@@ -1,0 +1,5 @@
+codex
+ERROR: Reconnecting... 1/5
+ERROR: Reconnecting... 2/5
+exec
+bash -lc 'git diff main' in /tmp/wt

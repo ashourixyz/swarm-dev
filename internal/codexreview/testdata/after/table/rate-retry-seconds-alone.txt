@@ -1,0 +1,6 @@
+in: rc=1 kind=rate findings=- left=60 try=1 fallback=-
+asked: 
+keep-tail main rc=1
+event incident | codex-main | codex-limit: rate limit
+end codex=skipped
+exit 1

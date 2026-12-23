@@ -1,0 +1,10 @@
+rc 0
+stdout conduct-e w:9 claude:opus:high\nworkspace proj · e (w1)\n
+stderr ~
+events ~
+calls epic_workspace e\nstart_agent e conduct-e /proj conduct /proj/.swarm/briefs/conduct-e.md conductor  ws=w1\nherdr tab close t0\n
+dir briefs
+file briefs/conduct-e.md brief for e\n
+dir inbox
+dir inbox/conduct-e.lock
+status active\n

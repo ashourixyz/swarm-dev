@@ -1,0 +1,56 @@
+BRIEF s1 /tmp/hb/src main
+
+## Handover
+
+You take this story over from a builder on opus, stepped up to you on fable because its builder was sent review findings 3 times.
+This worktree and its branch story/s1 are as that builder left them: carry on from them, and never
+start again from origin/main. The PR body lists every model that worked on this story on one line, the
+models line: `Models: sonnet, opus, fable`. If a PR is open, edit its body to add it (`gh pr edit --body-file`).
+
+### The story, as the board holds it
+
+---
+status: ready
+---
+
+# s1
+
+**Done when:**
+- it holds
+
+### The diff since f6c8cb0a8a8bb4843888388850eb37bbed78dacf, committed or not, untracked files too (its first 400 lines; `git diff f6c8cb0a8a8bb4843888388850eb37bbed78dacf` has the tracked files' all)
+
+```diff
+diff --git a/a.txt b/a.txt
+index 4cb29ea..6addb9b 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1,3 +1,4 @@
+ one
+-two
++TWO
+ three
++four
+diff --git a/new.txt b/new.txt
+new file mode 100644
+index 0000000..3e75765
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++new
+```
+
+### Open findings
+
+head: 291072e429e38d4673b86de27d767949c582f9f7
+
+PASS: nothing to fix.
+
+These findings were being sent to the last builder when it was stepped up:
+
+- the round-3 finding
+
+### Failing checks
+
+- unit: https://ci/1
+- lint: https://ci/2

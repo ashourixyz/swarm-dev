@@ -71,6 +71,7 @@ release_check_more
 resend_box
 resend_delivery
 reset
+restart_session_body
 restart_took
 retro_default_tag
 retro_lists
@@ -122,6 +123,7 @@ log_finding
 deliver_body
 story_env_body
 story_stacked_one
+step_up_story_body
 agent_claude_builder
 resume_start_body
 dropped_own_story

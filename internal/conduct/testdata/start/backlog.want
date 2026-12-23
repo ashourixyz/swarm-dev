@@ -1,0 +1,10 @@
+rc 0
+stdout BACKLOG w:9 claude:opus:high\nworkspace proj · backlog (w1)\n
+stderr ~
+events ~
+calls epic_workspace backlog\nstart_agent BACKLOG BACKLOG /proj conduct /proj/.swarm/briefs/conduct-backlog.md conductor GH_X ws=w1\nherdr tab close t0\n
+dir briefs
+file briefs/conduct-backlog.md brief for backlog\n
+dir inbox
+dir inbox/BACKLOG.lock
+status ~

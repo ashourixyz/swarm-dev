@@ -1,0 +1,29 @@
+bad-slug	1	step-up: no story ROOT/project/board/stories/Bad_Slug.md\n	
+no-file	1	step-up: no story ROOT/project/board/stories/su-none.md\n	
+status-done	1	step-up: su-a is not status: ready; nothing was closed\n	
+no-status	1	step-up: su-a is not status: ready; nothing was closed\n	
+kind-lead	1	step-up: su-a is kind: lead, which no agent builds; nothing was closed\n	
+kind-typo	1	step-up: su-a is kind: Code, which no agent builds; nothing was closed\n	
+kind-empty	0	ROOT/project\nhttps://github.com/o/r/pull/1\n[{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+kind-docs	0	ROOT/project\nhttps://github.com/o/r/pull/1\n[{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+held-by	1	step-up: su-a is held until its parents merge (held_by:), and is reviewed again, never built again; nothing was closed\n	
+held-by-body	0	ROOT/project\nhttps://github.com/o/r/pull/1\n[{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+lead-hold	1	step-up: su-a is held by the lead (waiting on the user), so no step-up runs until swarm.sh hold --release su-a; nothing was closed\n	
+holds-unread	1	step-up: the lead's holds in ROOT/project/.swarm/events.tsv could not be read (exit 3), so whether su-a is held is not known; nothing was done\n	
+bad-repo	1	step-up: su-a: no repo at ROOT/repos/other\n	
+no-worktree	1	step-up: su-a has no worktree at ROOT/project-wt/su-a, so there is no build to hand on; nothing was closed\n	
+no-origin	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+gh-fail	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+gh-bad-json	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+gh-not-list	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+gh-no-state	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+gh-open-no-url	1	step-up: could not list the PRs on story/su-a (git or gh), so nothing was closed\n	
+open	0	ROOT/project\nhttps://github.com/o/r/pull/1\n[{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+open-newline	0	ROOT/project\nhttps://github.com/o/r/pull/1\n[{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+none	0	ROOT/project\n\n[]\n	
+closed	0	ROOT/project\n\n[{\"autoMergeRequest\":null,\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+closed-then-open	0	ROOT/project\nhttps://github.com/o/r/pull/2\n[{\"autoMergeRequest\":null,\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/1\"},{\"autoMergeRequest\":null,\"state\":\"OPEN\",\"url\":\"https://github.com/o/r/pull/2\"}]\n	
+merged	1	step-up: a PR on story/su-a has merged or is set to auto-merge, so its build is done, not stuck; nothing was closed\n	
+auto-merge	1	step-up: a PR on story/su-a has merged or is set to auto-merge, so its build is done, not stuck; nothing was closed\n	
+auto-closed	0	ROOT/project\n\n[{\"autoMergeRequest\":{\"mergeMethod\":\"SQUASH\"},\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/1\"}]\n	
+open-then-bad	1	step-up: a PR on story/su-a has merged or is set to auto-merge, so its build is done, not stuck; nothing was closed\n	

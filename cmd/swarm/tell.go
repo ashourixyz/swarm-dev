@@ -29,6 +29,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/panes"
 	"github.com/redscaresu/swarm-dev/internal/prompt"
 	"github.com/redscaresu/swarm-dev/internal/report"
+	"github.com/redscaresu/swarm-dev/internal/restart"
 	"github.com/redscaresu/swarm-dev/internal/screen"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/sessiontail"
@@ -260,7 +261,7 @@ func (w *tellWire) reads(list []byte, pane string) tells.Reads {
 // between is between_turns <name> <status>: herdr reads the agent done or idle, and its session's log
 // (bgtasks' Between) shows only swarm.sh waits live, or with past, for a tell's delivery, those and tasks
 // launched stall_minutes or more ago (tellBetweenPast). The session is upgrade_sid's: the one list names
-// for pane, else where a /clear moved agents.tsv's (`_restart-session`), else agents.tsv's. With no list
+// for pane, else where a /clear moved agents.tsv's (restartSessionCurrent), else agents.tsv's. With no list
 // it reads one, and with no status it takes the agent's from it, as agent_status does.
 func (w *tellWire) between(list []byte, pane, name, status string, past bool) bool {
 	c := w.c
@@ -281,10 +282,7 @@ func (w *tellWire) between(list []byte, pane, name, status string, past bool) bo
 	sid, _, _ := panes.SessionForPane(list, pane)
 	rec := s.SessionID(c.frame.agentsLog, name)
 	if sid == "" && rec != "" {
-		// recorded_current's `restart_session <rec> 2>/dev/null || cur=<rec>`.
-		quiet := *c
-		quiet.stderr = io.Discard
-		if cur, ok := w.read(&quiet, 0, "_restart-session", rec); ok && cur != rec {
+		if cur := restartSessionCurrent(c, rec); cur != rec {
 			sid = cur
 		}
 	}
@@ -566,11 +564,15 @@ func (w *tellWire) send(d tell.Delivery) error {
 			return c.store.ReadFile(filepath.Join(dir, session+".argv"))
 		},
 		RestartSession: func(session string) (string, error) {
-			out, ok := w.read(c, 0, "_restart-session", session)
-			if !ok {
-				return "", errors.New("_restart-session " + session + " failed")
+			dir, err := c.frame.resumeDir()
+			if err != nil {
+				return "", err
 			}
-			return out, nil
+			id, ok := restart.Session(c.store, dir, session)
+			if !ok {
+				return "", errors.New(session + "'s resume command is not the shape resume_file writes")
+			}
+			return id, nil
 		},
 		Report: w.runner.ReportAgentWithin,
 		Incident: func(name, outcome string) {

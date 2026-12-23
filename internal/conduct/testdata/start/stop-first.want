@@ -1,0 +1,6 @@
+rc 1
+stdout ~
+stderr swarm: no conductor started: merge = agent and no allow rule for swarm.sh merge in /cc/settings.json; add \"Bash(swarm.sh merge *)\" to permissions.allow in one of them (swarm.sh init checks it)\n
+events ~
+calls ~
+status active\n

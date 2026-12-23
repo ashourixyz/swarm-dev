@@ -1,0 +1,6 @@
+in: rc=1 kind=rate findings=- left=179 try=1 fallback=opus
+asked: 
+keep-tail main rc=1
+event incident | codex-main | codex-limit: rate limit
+fallback left=179 rc=1
+exit 0

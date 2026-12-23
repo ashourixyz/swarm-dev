@@ -132,8 +132,9 @@ func tellSetup(t *testing.T, root string, tc tellCase) tellFx {
 		sid = "-"
 	}
 	tellWrite(t, filepath.Join(f.proj, ".swarm", "agents.tsv"), "2026-10-27\tcode\tb1\tclaude\topus\thigh\t"+sid+"\n")
-	resume := filepath.Join(root, "claude-config", "swarm-dev", "resume", "sb.argv")
-	tellWrite(t, resume, "claude\n--resume\nsb\n")
+	// resume_file's shape, which restart.Session reads in process.
+	resume := filepath.Join(root, "claude-config", "swarm-dev", "resume")
+	tellWrite(t, filepath.Join(resume, "sb.argv"), "python3\n-I\n"+resume+"/sb.py\nclaude\n--resume\nsb\n")
 	tellWrite(t, filepath.Join(root, "msg"), "carry on with the brief\n")
 	tellMust(t, os.MkdirAll(filepath.Join(root, "home"), 0o755))
 	if tc.setup != nil {
@@ -187,7 +188,7 @@ func tellPlugin(t *testing.T) string {
 }
 
 // tellTestSwarm is a bin/swarm.sh whose arms log their calls to arms beside the test's herdr, and
-// answer as an idle conductor of epic e, a review in round 2 with no ladder rung, and a session sb.
+// answer as an idle conductor of epic e and a review in round 2 with no ladder rung.
 // Its _upgrade-state reads the pane first while hang-read is there, and logs the UPGRADE_HERDR it got.
 // With slow-later, the two arms a tell starts detached log their call a second late.
 const tellTestSwarm = `#!/usr/bin/env bash
@@ -200,7 +201,6 @@ case "$1" in
     cat "$F/upgrade" 2>/dev/null || echo idle ;;
   _conduct-epic) echo e ;;
   _review-round) echo 2 ;;
-  _restart-session) echo "$2" ;;
   _api-stopped|_top-rung|_ladder-step) exit 1 ;;
   _top-rung-since) echo ;;
   _record-incident|_findings-goal|_tell-queue-check|_note-wake) ;;

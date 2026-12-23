@@ -1,0 +1,14 @@
+# case	limit	unreachable	findings	asked
+approval-300	-	no	0	ERROR: exec command approval is not supported in exec mode for thread 0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b; xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+findings-near	-	no	0	-
+findings-two	-	no	3	-
+limit-quoted	-	no	0	-
+rate-429	rate	no	0	-
+rate-foundry	rate	no	0	-
+reconnect-broken-run	-	no	0	-
+reconnect-three-blank	unreachable	yes	0	-
+reconnect-two-other	-	no	0	-
+stream	unreachable	yes	0	-
+usage-curly	usage	no	0	-
+usage-straight	usage	no	0	-
+missing	-	no	-	-
