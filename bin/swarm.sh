@@ -508,8 +508,8 @@ model_rank() {
   echo "${#w[@]}"
 }
 _rank=-1
+# shellcheck disable=SC2154 # load_config assigns CFG_escalate_ladder and SRC_escalate_ladder with printf -v
 for _m in ${CFG_escalate_ladder//,/ }; do
-  # shellcheck disable=SC2154 # load_config assigns it with printf -v
   _r="$(model_rank "${_m}")" \
     || die "${SRC_escalate_ladder}: escalate_ladder: '${_m}' is not one of the models building roles run on (${LADDER_MODELS})"
   (( _r > _rank )) \
