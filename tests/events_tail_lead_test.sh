@@ -42,7 +42,7 @@ check() { # <name> <test...>
 # same_output's $(...). It gives binary_run its frame.
 with_lib() {
   PROJECT_DIR="$(pwd -P)"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/docs"; AGENT_NAME_MAX=32
-  CFG_goal=off; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  CFG_goal=off; CFG_top_rung_rounds=2
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/board.sh
