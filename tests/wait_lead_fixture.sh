@@ -9,8 +9,8 @@
 # lines, no_agent_test.sh), and once more before a poll prints a line that says an agent is missing.
 # Both log each call.
 # ln is a stub that fails while ${FX}/ln.fail exists and waits as many seconds as ${FX}/ln.slow holds.
-# ps is the real one. A read of every process (-A) drops the real swarm.sh merge lines, which other tests on the
-# machine make, and adds the lines of ${FX}/ps: a fixture process list.
+# ps is the real one, but for the ps.hang levers below. A read of every process (-A) drops the real swarm.sh
+# merge lines, which other tests on the machine make, and adds the lines of ${FX}/ps: a fixture process list.
 # shellcheck disable=SC2034,SC2153 # the files that source it set ROOT and SWARM, and use these variables
 P="${ROOT}/proj"; FX="${ROOT}/fx"; B="${P}/docs/stories"
 H=1111111111111111111111111111111111111111; H2=2222222222222222222222222222222222222222; URL=https://github.com/o/r/pull/7
@@ -109,8 +109,16 @@ cat >> "${ROOT}/bin/ln" <<'STUB'
 sleep "$(cat "${FX}/ln.slow" 2>/dev/null || echo 0)"
 STUB
 printf 'exec %s "$@"\n' "$(command -v ln)" >> "${ROOT}/bin/ln"
-printf '#!/bin/sh\nFX="%s"; PS="%s"\n' "${FX}" "$(command -v ps)" > "${ROOT}/bin/ps"
+# Three levers hang one read form each for 60 s, logging the read to ${ROOT}/ps.cut first: ${FX}/ps.hang.cmd
+# (-A -ww -o command=), ${FX}/ps.hang.pidcmd (-A -ww -o pid=,command=) and ${FX}/ps.hang.p (-p). fresh leaves
+# them alone: lead_ps_bounds_test.sh sets each for one case and removes it when the case ends.
+printf '#!/bin/sh\nFX="%s"; PS="%s"; CUT="%s"\n' "${FX}" "$(command -v ps)" "${ROOT}/ps.cut" > "${ROOT}/bin/ps"
 cat >> "${ROOT}/bin/ps" <<'STUB'
+case " $* " in
+  *" -A -ww -o command= "*) [ ! -e "${FX}/ps.hang.cmd" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
+  *" -A -ww -o pid=,command= "*) [ ! -e "${FX}/ps.hang.pidcmd" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
+  *" -p "*) [ ! -e "${FX}/ps.hang.p" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
+esac
 case " $* " in
   # Less the real swarm.sh merges: other tests on the machine run them on o/r.
   *" -A "*) out="$("${PS}" "$@")" || exit $?

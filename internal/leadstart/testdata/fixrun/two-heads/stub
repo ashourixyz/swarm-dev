@@ -1,0 +1,4 @@
+now 1800000000
+repo . o/r
+repo app o/s
+ps     1 /sbin/launchd
