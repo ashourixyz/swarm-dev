@@ -331,16 +331,13 @@ for bad in o/r#12 https://github.com/o/r/pull/12x "https://github.com/o/r/pull/1
 done
 SWARM_PR=bad review
 check "review drops a caller's SWARM_PR" "0|[exec][review]${SAFE}[--base][origin/main]" "${rc}|$(cat "${BIN}/args")"
-# The binary lists the declines. A _declines that fails ends only the list's $(...): codex still
-# reviews, with the plain prompt, and the output has the entry's line. The stand-in fails _declines
-# alone and hands every other entry to make test's binary.
-# shellcheck disable=SC2016 # the $1 and $@ are the stand-in script's own
-printf '#!/bin/sh\n[ "$1" = _declines ] && { echo "declines-failed" >&2; exit 1; }\nexec "%s" "$@"\n' \
-  "${SWARMDEV_BIN}" > "${ROOT}/declines-fails"
-chmod +x "${ROOT}/declines-fails"
-SWARMDEV_BIN="${ROOT}/declines-fails" STORY=s1 PR="${U}" review
-check "with a failing _declines, codex gets the prompt with no declined list, and the output has its line" "0|same|yes" \
-  "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(has "declines-failed" "${out}")"
+# The binary lists the declines. A findings log it cannot read (a folder in its place here) loses only
+# the list: codex still reviews, with the plain prompt, and the output has the read's line.
+mv "${P}/.swarm/findings.tsv" "${ROOT}/findings.kept"; mkdir "${P}/.swarm/findings.tsv"
+STORY=s1 PR="${U}" review
+rmdir "${P}/.swarm/findings.tsv"; mv "${ROOT}/findings.kept" "${P}/.swarm/findings.tsv"
+check "with a findings log it cannot read, codex gets the prompt with no declined list, and the output says why" "0|same|yes" \
+  "${rc}|$([[ "$(cat "${BIN}/args")" == "${plain}" ]] && echo same || echo differs)|$(has "swarm: cannot read ${P}/.swarm/findings.tsv" "${out}")"
 # The story's items and the security pass are read by the binary too, so with no binary at all the
 # prompt cannot be built: codex-review fails, codex never runs, and the output names the missing
 # binary. load_only_bin's stand-in answers load_settings, which every call runs first, then is gone.
@@ -445,13 +442,14 @@ check "a timed-out codex whose grandchild holds its output still ends codex-revi
 # Stop stops, must be gone.
 left "a grandchild holding the output case" "${BIN}/(codex|stubsleep)"
 
-# --- codex's log and fifo are in a directory of the run's own, mode 700, gone once it ends.
+# --- codex's log is in a directory of the run's own, mode 700, gone once it ends: the log alone, as the
+# binary copies codex's output through a pipe of its own, where bash's tee read a fifo there.
 mkdir -p "${ROOT}/tmp"
 # shellcheck disable=SC2016 # the stub's variable
 stub 'ls -ld "${TMPDIR}"/swarm-codex.* | cut -c1-10; ls "${TMPDIR}"/swarm-codex.*/ | tr "\n" " "; exit 0'
 TMPDIR="${ROOT}/tmp" review
-check "codex's log and fifo are in a private directory (drwx------), removed when the run ends" "yes|yes|" \
-  "$(has "drwx------" "${out}")|$(has "fifo log" "${out}")|$(compgen -G "${ROOT}/tmp/swarm-codex.*" || true)"
+check "codex's log is alone in a private directory (drwx------), removed when the run ends" "yes|yes|" \
+  "$(has "drwx------" "${out}")|$(grep -qx "log " <<< "${out}" && echo yes || echo "no, got: ${out}")|$(compgen -G "${ROOT}/tmp/swarm-codex.*" || true)"
 left "the private directory case"
 
 # --- A run that fails before codex starts (here mktemp, with no TMPDIR to write in) fails.

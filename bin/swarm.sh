@@ -778,8 +778,8 @@ story_items() { binary_run _story-items "$1" "$2"; }
 # shellcheck disable=SC2317,SC2329 # invoked by the signal traps
 main_signal() {
   if [[ -n "${EV_CHILD:-}" && "${EV_CMD}" == codex-review ]]; then
-    # It stops codex itself (cmd/swarm/codex_review.go, from its tree as it stands), so it alone gets the
-    # TERM, and swarm.sh exits only once codex is gone. dispatch execs it, so the child is the binary.
+    # It stops codex itself (the binary's codex-review entry, from its tree as it stands), so it alone gets
+    # the TERM, and swarm.sh exits only once codex is gone. dispatch execs it, so the child is the binary.
     kill -TERM "${EV_CHILD}" 2>/dev/null || true; wait "${EV_CHILD}" || true
   elif [[ -n "${EV_CHILD:-}" ]]; then
     kill_tree "${EV_CHILD}"
