@@ -483,14 +483,11 @@ restart_session() { binary_run _restart-session "$1"; }
 
 # recorded_current <name> — the session <name> is in now by agents.tsv's record: its recorded session
 # followed through its resume command (restart_session) to where a /clear moved it, or the recorded one
-# itself when that file is missing or not resume_file's shape; nothing when none is recorded.
-recorded_current() {
-  local rec cur
-  rec="$(recorded_session "$1")"
-  [[ -n "${rec}" ]] || return 0
-  cur="$(restart_session "${rec}" 2>/dev/null)" || cur="${rec}"
-  echo "${cur}"
-}
+# itself when that file is missing or not resume_file's shape; nothing when none is recorded. The
+# binary's _recorded-current entry (cmd/swarm/recorded_current.go) reads it. The subshell holds
+# binary_run's die when there is no binary, so the || true leaves a caller under set -e nothing, as
+# recorded_session gave.
+recorded_current() { ( binary_run _recorded-current "$1" ) 2>/dev/null || true; }
 
 # restart_took <session> — succeed when Claude session <session>'s main log (report.Logs.SessionLog)
 # holds a user prompt (sessions.IsPrompt, not a Task subagent's entry): its brief, or a later one,
@@ -607,10 +604,9 @@ restart_fresh_ready() {
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
-# builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder.
-builder_model() {
-  awk -F'\t' -v n="$(agent_name "$1")" '$3 == n { m = $5 } END { print m }' "${AGENTS_LOG}" 2>/dev/null || true
-}
+# builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder, empty with none.
+# The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
+builder_model() { binary_run _builder-model "$1"; }
 
 # build_started <slug> — when <slug>'s current build started: its newest ok story or escalate line,
 # or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The
@@ -816,7 +812,7 @@ handover_from() {
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
 # NO_KIND_LINE: escalated_from:'s value for a story that had no kind: line (built as code), so reset
 # takes the line out again and the file is its committed text. internal/reset's NoKindLine is its Go copy,
-# which reset reads: keep the two in step.
+# which reset reads and internal/leadblock writes: keep the two in step.
 NO_KIND_LINE="code (default)"
 
 # escalate_story <slug> <attempt> <prs> — after a counted close of an escalate build (the role on
@@ -935,26 +931,11 @@ top_rung_story() {
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
 # kind (NO_KIND_LINE when it has no kind: line), still ready, and a block in its escalated_file with <text>
 # and every PR in <prs> (gh's list), or [none] when <prs> has none (by default, that no
-# PR was found). Prints how many PRs it named.
-lead_block() {
-  local f="${BOARD}/stories/$1.md" e d tmp from urls k=0
-  e="$(escalated_file "$1")"; d="$(dirname "${e}")"
-  from="$(get_fm "${f}" kind)"
-  urls="$(json "'\n'.join('- ' + p['url'] for p in d)" <<< "${3:-[]}")"
-  [[ -z "${urls}" ]] || k="$(grep -c . <<< "${urls}")"
-  # The block first: a story escalated with no block would leave the lead nothing to decide from.
-  # Written whole to a temp file beside it, then moved into place, so a failure leaves no partial block.
-  mkdir -p "${d}" 2>/dev/null || die "$1: could not create ${d} for its block, so the story is left as it was"
-  tmp="$(mktemp "${d}/.$1.XXXXXX" 2>/dev/null)" || die "$1: could not write its block in ${d}, so the story is left as it was"
-  if ! { printf '%s\n\n' "$2" \
-           && if [[ -n "${urls}" ]]; then printf "The attempts' PRs:\n\n%s\n" "${urls}"; else echo "${4:-No PR was found on story/$1.}"; fi
-       } 2>/dev/null > "${tmp}" || ! mv -f "${tmp}" "${e}"; then
-    rm -f "${tmp}"; die "$1: could not write its block to ${e}, so the story is left as it was"
-  fi
-  set_fm "${f}" kind lead
-  set_fm "${f}" escalated_from "${from:-${NO_KIND_LINE}}"
-  echo "${k}"
-}
+# PR was found). The block is written first, whole, so a failure leaves the story as it was. Prints how
+# many PRs it named. The binary's _lead-block (cmd/swarm/lead_block.go, internal/leadblock) does it, and
+# the shell exits 1 when it fails, in any context, as after die. During a report it first ends the
+# board's snapshot (board_snap_written), as set_fm does.
+lead_block() { board_snap_written; SWARM_CALL_LINE="${CALL_LINE:-}" binary_run _lead-block "$@" || exit 1; }
 
 # clear_build <slug> <why> <prs> — clear a build away (one reconcile found merged or closed), so the next
 # one starts fresh: its worktree, story/<slug> here and on origin, each of <prs> (gh's list) still open,

@@ -14,8 +14,8 @@ import (
 )
 
 // NoKindLine is bin/lib/lifecycle.sh's NO_KIND_LINE: escalated_from:'s value for a story that had no
-// kind: line (built as code), so Reset takes the line out again. escalate_story still writes it in
-// bash; keep the two in step.
+// kind: line (built as code), so Reset takes the line out again. internal/leadblock's Block writes it,
+// and escalate_story still reads it in bash; keep the two in step.
 const NoKindLine = "code (default)"
 
 // The story's keys Reset reads and writes, and the kind it puts back from.

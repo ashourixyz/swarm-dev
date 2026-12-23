@@ -77,6 +77,9 @@ _brief-trailers	2	an argument, or no project brief field in the frame; says so	c
 _build-started	0	printed when the story's current build started, an empty line for none	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	2	other than one argument	cmd/swarm/red_scan.go:redScanBuildStarted	none
+_builder-model	0	printed the model of the newest agents.tsv line for the slug's builder, an empty line for none or for an agents.tsv it cannot read	cmd/swarm/builder_model.go:builderModelCmd	cmd/swarm/builder_model_test.go
+_builder-model	1	stdout cannot take the line	cmd/swarm/builder_model.go:builderModelCmd	none
+_builder-model	2	other than one argument, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/builder_model.go:builderModelCmd	cmd/swarm/builder_model_test.go
 _ci-data	0	printed the CI output on stdin fit to quote: no control characters, each line cut to 300 characters; nothing for an empty stdin	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
 _ci-data	1	stdin could not be read, or stdout could not take the text; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
 _ci-data	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
@@ -176,6 +179,9 @@ _ladder-step	5	another step-up or a restart of the story holds its lock (STEP_UP
 _load-hold	0	the start may go ahead: max_load off, the load per core with the recent starts counted in at or under it, or a load it could not read, which it warns of	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	1	the load per core, with each build started in the last 60 seconds counted in, is over max_load; its die line names the load and those starts	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go tests/backlog_test.sh
 _load-hold	2	not two arguments; says so	cmd/swarm/load_hold.go:loadHold	cmd/swarm/load_hold_test.go
+_lead-block	0	the block was written and the story set kind: lead with escalated_from:; printed how many PRs it named	cmd/swarm/lead_block.go:leadBlockRun	none
+_lead-block	1	the story could not be read, its PR list is not gh's, or its block or board state could not be written; says why, and a failure before the block is in place leaves the story as it was	internal/leadblock/block.go:Block	tests/escalated_block_test.sh
+_lead-block	2	fewer than three arguments or more than four; says so	cmd/swarm/lead_block.go:leadBlockRun	none
 _lead-events	0	the lines events.tsv gained hold a merge line	internal/prqueue/events.go:Events	none
 _lead-events	1	no merge line among them, or no log	internal/prqueue/events.go:Events	none
 _lead-events	2	the merges or offset file could not be written; or an argument	internal/prqueue/events.go:Events	none
@@ -275,6 +281,8 @@ _ready-tell	1	a note could not be written to the temp folder; says so, and that 
 _ready-tell	2	not [--pid <pid>] <url> <oid> <files> <before> <prev>, one of <url>, <oid> or <prev> empty, or a frame it cannot read; says so and runs no reconcile	cmd/swarm/ready_tell.go:readyTellCmd	cmd/swarm/ready_tell_test.go
 _ready-tell	143	a TERM (129 a HUP, 130 an INT) stopped its reconcile, which freed its lock; nothing more is told	cmd/swarm/ready_tell.go:readyTellCmd	none
 _record-incident	0	wrote the incident line	bin/lib/agents.sh:record_incident	tests/tell_arms_test.sh
+_recorded-current	0	printed the session the agent is in now (its recorded session, followed to where a /clear moved it), or nothing when none is recorded	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
+_recorded-current	2	not one argument, or no RESUME_DIR in the frame; says so	cmd/swarm/recorded_current.go:recordedCurrentCmd	cmd/swarm/recorded_current_test.go
 _red-mains	0	printed each base events.tsv says is red, oldest first; nothing for none or no events.tsv	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
 _red-mains	1	events.tsv is there and cannot be read, or stdout could not take the lines; says why	cmd/swarm/fix_reads.go:fixReadsPrint	cmd/swarm/fix_reads_test.go
 _red-mains	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsRedMains	cmd/swarm/fix_reads_test.go
