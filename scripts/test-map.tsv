@@ -213,7 +213,7 @@ internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incide
 # resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for its body fixture, and the Go
 # row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
 # It comes before the Go module row, which would take it.
-internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # builder_model's Go (internal/ladder's BuilderModel, the _builder-model entry): restart, the step-up readers and the no-agent
 # exit reach it, which restart_test.sh, escalate_ladder_test.sh, ladder_top_rung_test.sh and no_agent_test.sh drive;
 # nopy_test.sh runs fx_builder_model_body, and the Go row's tests are its floor. It comes before the Go module row.
