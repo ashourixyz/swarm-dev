@@ -125,6 +125,8 @@ stdin, stdout, stderr and the exit code pass through unchanged.
 `_board-lock` (`board_lock.go`) takes and lets go of a board lock under its `ignoreStops`.
 `_state-set` (`state.go`) takes an item's lock, writes its state and lets go under it too, and `_state-write` writes under it.
 The bridge's bounded form (`bridgeWithin`) starts bash in a process group of its own through `signals.go`, and kills that group when its deadline passes.
+The bridge's detached start (`bridgeStart`) can start bash in a session of its own through `signals.go`, with its output in a file the store opens.
+wait --lead's loop gets USR1, TERM, INT and HUP from `signals.go`'s `leadSignals`, which leaves INT or HUP ignored when the run started with it ignored, and `leadQuiet` ignores all four once the run has said why it ends.
 `internal/sections` is the one package that may import `runtime/debug`, which its section runner needs to print a recovered panic's stack, and `internal/layers` names it too.
 The reverse needs no bridge.
 Bash calls a `_` entry of the binary with `binary_run _<name> <args>`, from inside the same `swarm.sh`.

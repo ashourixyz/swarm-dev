@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/iface"
 )
 
 // The bridge hands a form of a ported command that is still bash back to bin/swarm.sh: a form a port
@@ -25,7 +26,7 @@ import (
 // public command still in bash, as optimise --file drives board-pr, runs it the same way through swarm.
 // A tell runs it three more ways: with one run's own variables and its last swarm: line kept
 // (bridgeWith, bridgeLast), detached and not waited on (bridgeStart), and as a child the caller polls
-// and waits on (bridgeChild).
+// and waits on (bridgeChild). wait --lead's detached starts are to go through bridgeStart too.
 //
 // This is the one file of cmd/ that may import os/exec (internal/layers' bridgeFile). It goes when
 // the last bash form does.
@@ -220,21 +221,52 @@ func (t *bridgeTail) last() string {
 	return ""
 }
 
-// bridgeStart starts `bash <home>/bin/swarm.sh _<name> <args>` detached, as tell_queue_later's & does
-// (bin/lib/agents.sh): wired as bridgeWire wires a run, but with stdin, stdout and stderr on /dev/null,
-// and not waited on. It gives the run's pid, or an error when the frame names no home or bash cannot
-// start. A goroutine of its own waits for it, so it leaves no zombie.
-func (c *call) bridgeStart(name string, args ...string) (int, error) {
+// bridgeDetach is how bridgeStart starts a run: where its stdout and stderr go, and whether it gets a
+// session of its own. The zero value is tell_queue_later's &: both streams on /dev/null, no session.
+type bridgeDetach struct {
+	out     string // the file both streams go to, as `> out 2>&1`; empty is /dev/null
+	replace bool   // out is emptied first, as > does; else it is appended to, as >> does
+	session bool   // a session of its own (signals.go's signalsSessionAttr), as setsid starts one
+}
+
+// bridgeStart starts `bash <home>/bin/swarm.sh <command> <args>` detached, as tell_queue_later's & does
+// (bin/lib/agents.sh), and with d's file and session as main_red_fix's and review_restart's `nohup
+// python3 ... os.setsid()` starts do (bin/lib/lifecycle.sh). It is wired as bridgeWire wires a run, with
+// stdin on /dev/null, and not waited on. command is any swarm.sh command word, such as
+// _tell-queue-check or review-agent; a run's own variables come through bridgeWith. The store opens
+// d.out (iface.OutputStore) before the start, and the run holds that file itself, so its output still
+// lands once this process has exited. It gives the run's pid, which with d.session is its session's
+// and group's id too, or an error when the frame names no home, the file cannot be opened or bash
+// cannot start, and then nothing runs. A goroutine of its own waits for it, so it leaves no zombie.
+// It leaves the run's signals as this process has them, where bash's `nohup ... &` started it with HUP,
+// INT and QUIT ignored: the session keeps a terminal's HUP from it, and a caller that needs the rest
+// sets them around the start.
+func (c *call) bridgeStart(d bridgeDetach, command string, args ...string) (int, error) {
 	if c.frame.home == "" {
-		return 0, errors.New("_" + name + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
+		return 0, errors.New(command + ": the frame names no plugin root (SWARMDEV_HOME), so there is no swarm.sh to run")
 	}
 	script := filepath.Join(c.frame.home, "bin", "swarm.sh")
-	cmd := exec.Command("bash", append([]string{script, "_" + name}, args...)...)
+	cmd := exec.Command("bash", append([]string{script, command}, args...)...)
 	c.bridgeWire(cmd, nil)
 	// nil is /dev/null to exec.
 	cmd.Stdin, cmd.Stderr = nil, nil
+	if d.session {
+		cmd.SysProcAttr = signalsSessionAttr()
+	}
+	if d.out != "" {
+		st, ok := c.store.(iface.OutputStore)
+		if !ok {
+			return 0, errors.New(command + ": the store cannot open " + d.out + " for the run's output (iface.OutputStore)")
+		}
+		f, err := st.OpenOutput(d.out, d.replace)
+		if err != nil {
+			return 0, errors.New(command + ": " + err.Error())
+		}
+		defer func() { _ = f.Close() }() // the run holds its own copy once it has started
+		cmd.Stdout, cmd.Stderr = f, f
+	}
 	if err := cmd.Start(); err != nil {
-		return 0, errors.New("_" + name + ": bash " + script + ": " + err.Error())
+		return 0, errors.New(command + ": bash " + script + ": " + err.Error())
 	}
 	go func() { _ = cmd.Wait() }()
 	return cmd.Process.Pid, nil

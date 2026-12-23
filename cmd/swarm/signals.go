@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"os/signal"
 	"slices"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/leadwait"
 )
 
 // This file catches TERM, HUP and INT while ci_gate's queued waits, and ignores them while its stop
@@ -46,6 +49,10 @@ import (
 //
 // And signalsMergeCatch, merge's catch (merge.go), which frees its lock on TERM, HUP and INT, as
 // merge's EXIT traps freed it, and lets the merge queue's wait stop the PR first.
+//
+// And leadSignals, wait --lead's catch of USR1, TERM, INT and HUP for its loop (internal/leadwait), and
+// leadQuiet, which ignores all four once the run has said why it ends. And signalsSessionAttr, the
+// attribute bridge.go's detached start (bridgeStart) assigns to start a run in a session of its own.
 
 // stopSignal is one of the Python ci_gate's SIGNALS, with the name its Stopped carries: Python's
 // signal.Signals(sig).name. Go's own String for a signal says what it does ("terminated").
@@ -181,6 +188,51 @@ func signalsKillGroup(pgid int) error {
 		return os.ErrProcessDone
 	}
 	return err
+}
+
+// signalsSessionAttr is the start attribute that puts a program in a new session, and so a new process
+// group, both with the program's pid as their id, as main_red_fix's and review_restart's os.setsid()
+// start did (bin/lib/lifecycle.sh): a run started so outlives the pane and the group of the wait --lead
+// that started it.
+func signalsSessionAttr() *syscall.SysProcAttr {
+	return &syscall.SysProcAttr{Setsid: true}
+}
+
+// leadCaught is the four signals wait --lead traps (lead_signal, bin/lib/lifecycle.sh), each as
+// internal/leadwait names it.
+var leadCaught = map[os.Signal]leadwait.Signal{
+	syscall.SIGUSR1: leadwait.SigUSR1, syscall.SIGTERM: leadwait.SigTERM,
+	syscall.SIGINT: leadwait.SigINT, syscall.SIGHUP: leadwait.SigHUP,
+}
+
+// leadSignals catches USR1, TERM, INT and HUP for wait --lead, which calls it before any argument
+// check, as wait_lead sets its traps, and sends each, as internal/leadwait names it, on the channel it
+// returns, which the loop reads. It prints nothing and picks no exit: the loop maps each signal to its
+// line and code. An INT or HUP the process started with ignored is left ignored and never sent, as
+// bash cannot trap a signal ignored at its start, so a run under nohup lives through a HUP. Go reads
+// that only for INT and HUP: a USR1 or TERM ignored at the start is caught still. Each signal the loop
+// has not read yet waits on the channel, two of one kind too; the loop keeps the first.
+func leadSignals() <-chan leadwait.Signal {
+	sigs := slices.DeleteFunc(slices.Collect(maps.Keys(leadCaught)), signal.Ignored)
+	out := make(chan leadwait.Signal, len(leadCaught))
+	if len(sigs) == 0 { // Notify with no signals would catch every one
+		return out
+	}
+	caught := make(chan os.Signal, len(leadCaught))
+	signal.Notify(caught, sigs...)
+	go func() {
+		for s := range caught {
+			out <- leadCaught[s]
+		}
+	}()
+	return out
+}
+
+// leadQuiet ignores USR1, TERM, INT and HUP until the process exits, as lead_exit's empty trap does,
+// for a run that has said why it ends and for its exit path: a signal then would add a second line. A
+// program the run starts after it inherits the ignore. One already on leadSignals' channel stays there.
+func leadQuiet() {
+	signal.Ignore(slices.Collect(maps.Keys(leadCaught))...)
 }
 
 // signalsIgnorePipe ignores SIGPIPE for the rest of the run, so a write to a stdout whose reader has
