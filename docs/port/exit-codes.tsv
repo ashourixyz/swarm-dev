@@ -335,6 +335,10 @@ _review-rounds	2	not one argument; says so	cmd/swarm/review_rounds.go:reviewRoun
 _role	0	printed the role the story is built as	cmd/swarm/role.go:roleEntry	tests/roles_test.sh
 _role	1	no story file, attempts: is not a whole number, or the story or a setting cannot be read; dies with the reason, or with --reason prints it on stdout	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
 _role	2	not [--reason] <slug>; says so	cmd/swarm/role.go:roleEntry	cmd/swarm/role_test.go
+_rung-late	0	the late read found the new rung took up its brief (working, blocked or past a turn)	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/restart_test.sh
+_rung-late	1	the start's stderr says the brief did not go out or herdr refused it (agent_blocked), the agent has no pane, or the read found it idle with no turn	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh cmd/swarm/rung_late_test.go
+_rung-late	2	the late read is unsure (herdr gave no status twice in a row); says why	cmd/swarm/rung_late.go:rungLateCmd	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh
+_rung-late	3	not three or four arguments, or a frame AGENT_NAME_MAX, STATE_DIR or SLOW_PROMPT_TIMEOUT_MS it cannot use; says so	cmd/swarm/rung_late.go:rungLateCmd	cmd/swarm/rung_late_test.go
 _security-story	0	the story is risk: high, or SecurityWordsRE matches its touches or scope	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _security-story	1	the story gets no security pass	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
 _security-story	2	not one argument, or a story it cannot read; says so	cmd/swarm/story_readers.go:storyReadersSecurity	cmd/swarm/story_readers_test.go
