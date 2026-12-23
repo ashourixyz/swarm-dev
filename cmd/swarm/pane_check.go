@@ -20,12 +20,9 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/screen"
 )
 
-// paneCheckBound is bin/lib/agents.sh's WAIT_HERDR_SECONDS: how long each herdr call may run outside a
-// report. Change both or neither.
+// paneCheckBound is how long each herdr call of the wait's may run outside a report, as bash's wait had
+// it (WAIT_HERDR_SECONDS).
 const paneCheckBound = 10 * time.Second
-
-// paneCheckStarted names when the wait began (epoch seconds), which dates a pane with no record yet.
-const paneCheckStarted = "SWARM_WAIT_STARTED"
 
 // paneCheckReadName is what a report's skipped line calls a pane read its deadline cut, as report_herdr
 // names it.
@@ -66,7 +63,7 @@ func paneCheckCaught(run func(c *call) int) func(c *call) int {
 // <seen> and <seen sum> are when the wait's poll loop last saw the pane change and its checksum then;
 // each is empty for none. It prints `<kind>\t<at>\t<line>`, pane_check's pane_kind, pane_at and
 // pane_line, each empty for none, and exits 0. It writes the pane's record and logs a new stop's
-// incident. Bad arguments, a SWARM_WAIT_STARTED that is no time or a frame it cannot read exits
+// incident. Bad arguments, a waitEnvStarted that is no time or a frame it cannot read exits
 // exitUsage with one line, before any read.
 func paneCheckRun(c *call) int {
 	n := len(c.args)
@@ -81,7 +78,7 @@ func paneCheckRun(c *call) int {
 		r.Seen, err = paneCheckEpoch("<seen>", a[3])
 	}
 	if err == nil {
-		r.Started, err = paneCheckEpoch(paneCheckStarted, os.Getenv(paneCheckStarted))
+		r.Started, err = paneCheckEpoch(waitEnvStarted, os.Getenv(waitEnvStarted))
 	}
 	if err != nil {
 		return c.die(exitUsage, "_pane-check: "+err.Error())

@@ -576,10 +576,9 @@ next_bridge_reads() {
       for slug in "$@"; do printf 'builder\t%s\t%s\n' "${slug}" "$(builder_state "${slug}" </dev/null)"; done ;;
     status-agents)
       (( $# % 2 == 0 )) || die "_next-reads: status-agents takes <name> <pane> pairs, and was given $# argument(s)"
-      # pane_check sets pane_kind, pane_at and pane_line for its caller, kept local here; upgrade_status
-      # reads agents and sessions as its caller's locals.
-      # shellcheck disable=SC2034 # pane_check and upgrade_status read and set them
-      local pane_kind pane_at pane_line agents="${LEAD_AGENTS}" sessions=""
+      # upgrade_status reads agents and sessions as its caller's locals.
+      # shellcheck disable=SC2034 # upgrade_status reads them
+      local agents="${LEAD_AGENTS}" sessions=""
       rc=0; sessions="$(claude_agents)" || rc=$?
       (( rc == 0 )) || sessions=""
       [[ -z "${sessions}" ]] || while IFS= read -r line; do printf 'claude\t%s\n' "${line}"; done <<< "${sessions}"

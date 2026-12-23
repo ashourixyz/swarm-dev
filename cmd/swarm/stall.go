@@ -29,11 +29,12 @@ const (
 const exitStall = 1
 
 func init() {
-	// bash's stall_py (bin/lib/agents.sh) runs it in place of bin/lib/stall_py.py.
+	// bash's stall_py ran it; the wait (wait.go) now reads stall.StoryFor in process, and the fixtures run
+	// the entry.
 	register("_stall", entry{needsFrame: true, run: stallCmd})
 }
 
-// stallCmd is the _stall entry, which bash's stall_py runs as
+// stallCmd is the _stall entry, which bash's stall_py ran as
 // `binary_run _stall <events.tsv> story <name>`, with the story rows (story_rows) on stdin, or
 // `binary_run _stall <events.tsv> age <slug> <name> [<sign>...]`. story prints the slug of the story
 // <name> builds (stall.StoryFor over stall.StoryRows of stdin), or an empty line with none; it reads

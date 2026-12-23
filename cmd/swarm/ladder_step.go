@@ -20,7 +20,8 @@ const (
 )
 
 func init() {
-	// bash's ladder_step (bin/lib/lifecycle.sh), which wait_agent runs, is `binary_run _ladder-step`.
+	// No bash calls it now: the wait (wait.go), close, tell and the red scan run newLadderStep in process,
+	// and tests/diff_fixtures_ladder.sh runs the entry.
 	register("_ladder-step", entry{needsFrame: true, run: ladderStepCmd})
 }
 
@@ -50,7 +51,7 @@ func ladderStepCmd(c *call) int {
 }
 
 // newLadderStep is stepup.LadderStep over c's frame, the one wiring of it: the _ladder-step entry's, and
-// close's, tell's and the red scan's in place of the bridge. The lock names this process, and build
+// the wait's, close's, tell's and the red scan's in place of the bridge. The lock names this process, and build
 // starts and builder models are read from the frame's events.tsv and agents.tsv. The step-up is `<bash>
 // <home>/bin/swarm.sh _step-up <slug> <trigger> [findings]` through c.swarm, <bash> bash's path on PATH
 // as bash's "${BASH}" gave it (bridgeBashPath), with c's environment (a stalled one's reads

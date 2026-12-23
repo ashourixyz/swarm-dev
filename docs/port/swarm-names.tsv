@@ -24,8 +24,8 @@ SWARM_CLOSE_IDLE_SECONDS	seam	bin/lib/lifecycle.sh
 SWARM_CODEX_GRACE	seam	bin/swarm.sh
 SWARM_CODEX_RETRY_SECONDS	seam	bin/swarm.sh
 SWARM_CODEX_SECONDS	seam	bin/swarm.sh
-SWARM_CONDUCTOR_POLL	seam	bin/lib/agents.sh
-SWARM_CONDUCTOR_SLICE_MS	seam	bin/lib/agents.sh
+SWARM_CONDUCTOR_POLL	seam	cmd/swarm/wait_env.go
+SWARM_CONDUCTOR_SLICE_MS	seam	cmd/swarm/wait_env.go
 SWARM_DASH_NOW	seam	bin/lib/clock.py cmd/swarm/protected_record.go internal/clock/clock.go
 SWARM_DEPS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
 SWARM_DROPPED_FETCH_WAIT	seam	cmd/swarm/dropped_cmd.go cmd/swarm/merge_front.go
@@ -112,8 +112,8 @@ SWARM_SESSION_PIN	seam	cmd/swarm/agent.go
 SWARM_SHARED_CACHE	setting	cmd/swarm/gh_env.go
 SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/lead-stop.sh internal/clock/clock.go internal/leadstop/verdict.go
 SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
-SWARM_STALL_POLL_MS	seam	bin/lib/agents.sh
-SWARM_STALL_READS	handoff	bin/lib/agents.sh bin/lib/lifecycle.sh cmd/swarm/step_up.go
+SWARM_STALL_POLL_MS	seam	cmd/swarm/wait_env.go
+SWARM_STALL_READS	handoff	bin/lib/lifecycle.sh cmd/swarm/step_up.go cmd/swarm/wait_env.go
 SWARM_START_TRY	handoff	bin/lib/lifecycle.sh cmd/swarm/review_agent.go internal/reviewagent/start.go internal/reviewagent/testdata/review_start/record.sh internal/reviewagent/testdata/review_start/start-try-0.want internal/reviewagent/testdata/review_start/start-try-2.case internal/reviewagent/testdata/review_start/start-try-4.want
 SWARM_STOP_GRACE	setting	cmd/swarm/lead_plans.go cmd/swarm/lead_queue.go
 SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go
@@ -134,7 +134,6 @@ SWARM_USAGE_EVERY	setting	bin/lib/lifecycle.sh
 SWARM_WAIT_PR_GRACE	setting	cmd/swarm/base_ci.go internal/waitpr/args.go
 SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
 SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
-SWARM_WAIT_SLICE	handoff	bin/lib/agents.sh
-SWARM_WAIT_STARTED	seam	bin/lib/agents.sh cmd/swarm/pane_check.go internal/panecheck/testdata/record.sh
+SWARM_WAIT_STARTED	seam	cmd/swarm/wait_env.go internal/panecheck/testdata/record.sh
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go
 SWARM_WORKFLOW_CACHE	setting	bin/swarm.sh internal/merge/wfcache.go

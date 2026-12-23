@@ -86,7 +86,7 @@ STEP_UP_RED_HEADS=2
 # shellcheck disable=SC2034,SC2154 # read in another file; CFG_top_rung_rounds is assigned in another file
 TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 # STEP_UP_PARTWAY: step-up's exit status when it failed after closing the builder, and only then.
-# STEP_UP_BUSY: ladder_step's when another step-up of the story, or a restart, holds its lock: it may be
+# STEP_UP_BUSY: the ladder step's (internal/stepup's LadderStep) when another step-up of the story, or a restart, holds its lock: it may be
 # starting the next builder, so the caller touches nothing.
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
@@ -100,7 +100,7 @@ STEP_UP_TRIGGERS="findings-${STEP_UP_FINDINGS} ci-red-${STEP_UP_RED_HEADS} stall
 # top rung, and for a story that is not ready, not an agent's kind, or has no worktree; refused too,
 # with no rung started, when the old builder's pane could not be closed. [findings] is a file the brief pastes
 # too (a findings tell's, which the binary's tell runs it through _ladder-step). A stalled step-up keeps bg= test= sign= on its marker for its escalate line: as
-# wait_agent's agent_stalled read them, passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
+# the wait's stall check read them (cmd/swarm/wait.go), passed in SWARM_STALL_READS, when it runs as _step-up (STEP_UP_AUTO);
 # else read fresh with stall_reads before the builder is closed, so a 1 can show.
 step_up() {
   local slug="$1" trigger="$2" f="${BOARD}/stories/$1.md" last fromrole from to role names src wt b reads="" n
@@ -134,7 +134,7 @@ step_up() {
   # The marker (step_up_marker): while this swarm.sh runs, the lead's poll reads it as a step-up under way.
   step_up_marker "${b}.step-up" "${trigger} ${from} ${to} ${role}${reads:+ ${reads}}"
   # From here a failure is not a refusal: the old builder is closed. step_up_failed logs it, and
-  # ladder_step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
+  # the ladder step's _step-up (STEP_UP_AUTO) says so and exits STEP_UP_PARTWAY.
   # shellcheck disable=SC2064 # expand now: the slug is local
   trap "step_up_failed '${slug}'" EXIT
   exit_on_signals
@@ -181,7 +181,7 @@ step_up_resume() {
   local lock="${PROJECT_DIR}/.swarm/locks/step-up-$1"
   [[ "${slug}" =~ ^[a-z0-9-]+$ && -f "${PROJECT_DIR}/.swarm/briefs/${slug}.step-up" ]] \
     || die "step-up --resume: no step-up of '${slug}' waits to start (no .swarm/briefs/${slug}.step-up)"
-  # One step-up of a story at a time (ladder_step's lock): a refused resume leaves the marker as it is.
+  # One step-up of a story at a time (the ladder step's lock): a refused resume leaves the marker as it is.
   step_lock "${lock}" || die "step-up --resume: another step-up of ${slug} is running; nothing was started"
   # The rung read under the lock: a resume that ran between the check above and the lock started it
   # (start_rung removes the marker) and freed the lock, so this one must start no second builder, and
@@ -387,7 +387,7 @@ step_up_note() {
   note="$(mktemp "${TMPDIR:-/tmp}/swarm-note.XXXXXX")" || { echo "warning: ${name} was not noted that $1's step-up failed (mktemp failed)" >&2; return 0; }
   printf '%s\n\n%s\n' "swarm.sh sent this note itself, on a failed step-up; the lead may not know of it yet." \
     "$1's step-up failed after its builder was closed ($2). wait --lead tells the lead, whose exit is swarm.sh step-up --resume $1 once the cause is fixed. Leave $1 alone: do not close, retry, tell or list it." > "${note}"
-  # Its stdout to stderr: a caller reads this step-up's stdout (wait_agent's ladder_step).
+  # Its stdout to stderr: a caller reads this step-up's stdout (the wait's _ladder-step).
   SWARM_PROJECT="${PROJECT_DIR}" within "${left}" "${BASH}" "${SWARM_HOME}/bin/swarm.sh" tell "${name}" note "${note}" >&2 || rc=$?
   rm -f "${note}"
   (( rc != 142 )) || { echo "warning: ${name} was not noted that $1's step-up failed (it took over ${STEP_UP_NOTE_WAIT}s); wait --lead still tells the lead" >&2; return 0; }
@@ -422,15 +422,6 @@ builder_model() { binary_run _builder-model "$1"; }
 # or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The
 # binary's _build-started (cmd/swarm/red_scan.go, internal/eventreads' BuildStarted).
 build_started() { binary_run _build-started "$1"; }
-
-# ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (wait
-# --stall's; close, tell, watch and a review pane's wait-pr run the Go in process): 0 when it stepped up;
-# STEP_UP_PARTWAY when it failed after closing the builder, and the caller stops; STEP_UP_BUSY when
-# another step-up or a restart of it holds the lock, and the caller touches nothing; any other status
-# when nothing was closed, and the caller carries on as before. The binary's _ladder-step
-# (cmd/swarm/ladder_step.go, internal/stepup's LadderStep and Due), whose _step-up inherits this
-# environment, so a stalled one gets its caller's SWARM_STALL_READS (wait_agent's).
-ladder_step() { binary_run _ladder-step "$@"; }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
@@ -1575,7 +1566,7 @@ no_agent_from() { binary_run _no-agent-lines "${1:+1}" "$(own_panes)" "${NO_AGEN
 # findings_goal's send_goal waits two more; and one more covers the reads between them.
 LEAD_RESENT="${LEAD_DIR}/resend"
 RESEND_SLACK=$(( 7 * PROMPT_TIMEOUT_MS / 1000 ))
-RESEND_HERDR_WAIT=10   # seconds each herdr read or key press of resend_pass may take, as pane_text gives a read
+RESEND_HERDR_WAIT=10   # seconds each herdr read or key press of resend_pass may take, as the wait gives a pane read
 RESEND_PASS_WAIT=20    # seconds after which resend_pass starts no more pane reads, leaving them for the next poll
 
 # POLL_PS: the poll's process list (ps -A -ww -o command=), which poll_ps reads once for resend_pass
@@ -1661,7 +1652,7 @@ resend_pass() {
     [[ -n "${pane}" ]] || continue
     (( SECONDS < deadline )) || break
     ! resend_busy "${name}" "$([[ "${name}" != "${backlog}" ]] || echo 1)" || continue
-    # pane_text's read, with its failure kept: an empty or failed read is no clear box.
+    # The wait's pane read, with its failure kept: an empty or failed read is no clear box.
     text="$(within "${RESEND_HERDR_WAIT}" herdr agent read "${pane}" --source recent-unwrapped </dev/null 2>/dev/null)" && [[ -n "${text}" ]] \
       || { [[ -z "${LEAD_READS}" ]] || : > "${LEAD_READS}/${pane}.fail"; continue; }
     # prompt_lines reads the pane from here, not from herdr again.
@@ -3141,7 +3132,7 @@ UPGRADE_WALK_MAX=64
 # upgrade_pane_merging <pane> — the URL of the PR a live swarm.sh merge claim (upgrade_merging's)
 # names when that merge runs in <pane>, whatever the agent's role or its story's prs: line, so a
 # restart would end it: the claim's pid, or a parent of it up ps's chain, is the pane's shell, the
-# shell_pid herdr pane process-info gives for <pane> (the read test_running makes). Pids only, never an
+# shell_pid herdr pane process-info gives for <pane> (the read internal/testrun's Running makes). Pids only, never an
 # agent's name. herdr and ps are read only while a claim's pid runs, so a round with no merge running
 # reads nothing more. When the pane's info or ps cannot be read, the info names no shell or the walk fails, while a
 # claim's pid runs, it prints that claim's URL then ` unread` (fail closed: the merge may be this
@@ -3535,16 +3526,16 @@ upgrade_flags() {
 # on its own: Claude Code's own state for the session herdr has in <pane> now (upgrade_herdr; the one
 # upgrade_one resumes; a /clear moves it from the one agents.tsv recorded), else, with herdr listing
 # none (herdr 0.9.5) and a /clear having moved agents.tsv's session, the one it moved to
-# (recorded_current), as upgrade_one resumes it, else read_state's, over agents.tsv's session; a turn stopped on
+# (recorded_current), as upgrade_one resumes it, else internal/agentnames' ReadState's, over agents.tsv's session; a turn stopped on
 # an API error is idle, as tell reads it (api_stopped), as is one whose last assistant entry ended its
 # turn though background shells keep Claude Code saying busy (turn_over, on that same session's log);
 # one waiting on a prompt, or on a tool call's result, is busy.
 # upgrade_sid finds that session and upgrade_session reads its state, by the rules the closed check's
-# Go (internal/upgradeclosed) keeps: for agents.tsv's session it is session_state's word, the one read_state gives,
+# Go (internal/upgradeclosed) keeps: for agents.tsv's session it is session_state's word, the one ReadState gives,
 # over upgrade_claude's list; when no session is recorded it is herdr's status for <pane>
-# (upgrade_herdr_status), as read_state gives it, read afresh with a deadline.
+# (upgrade_herdr_status), as ReadState gives it, read afresh with a deadline.
 # Every read it makes has a deadline (UPGRADE_READ_MS) or is the round's copy of herdr's list, so no hung
-# claude or herdr holds the round: api_stopped reads herdr with none, and read_state with 30 s on each read.
+# claude or herdr holds the round: api_stopped reads herdr with none, and ReadState with 30 s on each read.
 upgrade_state() {
   local s sid
   sid="$(upgrade_sid "$1" "$2")"
@@ -3685,128 +3676,17 @@ upgrade_path() {
   echo "${out}"
 }
 
-# waits_conductor <name> — succeed when <name> is a live conductor's: conduct-*, not retired (-done<n>),
-# and the role on its newest agents.tsv line is conduct, or it has no line. A story's slug may start with
-# conduct- too, and its builder then has that name.
-waits_conductor() {
-  local role
-  [[ "$1" == conduct-* && ! "$1" =~ -done[0-9]*$ ]] || return 1
-  role="$(awk -F'\t' -v n="$1" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" || role=""
-  [[ "${role:-conduct}" == conduct ]]
-}
-
-# past_target <slug> <sha> <name> — wait --past's refusals, each naming the form, then PAST_SHA,
-# PAST_WT, PAST_BRANCH and PAST_ORIGIN for past_pushed. Dies, waiting on nothing, on a <sha> that is not
-# 40 hex characters, on a conductor or a review agent (<name>, as wait_command reads them), and on a
-# <slug> with no story file on the board or no worktree (worktree_for).
-past_target() {
-  local f src form="wait [--stall] --past <sha> <slug>"
-  [[ "$2" =~ ^[0-9a-f]{40}$ ]] || die "${form}: <sha> is a full 40-character commit sha, not '$2'"
-  ! waits_conductor "$3" || die "${form} waits on a builder, not the conductor $3"
-  [[ ! "$1" =~ ^review-[a-z0-9-]+$ || "$(awk -F'\t' -v n="$3" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" != review ]] \
-    || die "${form} waits on a builder, not the review agent $3"
-  f="${BOARD}/stories/$1.md"
-  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && -f "${f}" ]] || die "${form} waits on a story's builder: no story file ${f}"
-  src="$(repo_dir "$(fm "${f}" repo)")" || die "${form}: $1: ${src}"
-  PAST_WT="$(worktree_for "${src}" "$1")"
-  [[ -d "${PAST_WT}" ]] || die "${form} waits on a story's builder: $1 has no worktree at ${PAST_WT}"
-  # shellcheck disable=SC2034 # read in another file (past_pushed)
-  PAST_ORIGIN="$(git -C "${src}" remote get-url origin 2>/dev/null)" || die "${form}: $1: ${src} has no origin to read the PR's head from"
-  # shellcheck disable=SC2034 # read in another file (past_pushed)
-  PAST_BRANCH="story/$1" PAST_SHA="$2"
-}
-
-# wait_command [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] | --lead [timeout-ms]
-# — the wait command: a conductor's wait, with no timeout under --until-report, any other agent's, or the
-# lead's (wait_lead_form). --idle, on an agent that is not a conductor or review agent, exits WAIT_NOT_IDLE when the
-# wait ends 0 on anything but idle or done (auth, waiting, gone, stepped up: or stepping up:), so
-# `wait --idle <slug> && tell <slug> nudge <file>` tells only an agent whose turn is over. Its wait_agent
-# runs with WAIT_IDLE set, so a builder whose turn is over as tell reads it (turn_idle) ends the wait
-# idle, though background shells keep its session busy. On a conductor,
-# --idle also ends the wait with idle or done, report or not, once its turn is over with no background task live
-# (wait_conductor's idle, turn_stopped). --past <sha>,
-# on a builder only (past_target refuses the rest, with --until-report and --lead), also ends the wait
-# with `pushed <new sha>` and 0 once the builder pushed past <sha> (past_pushed). Its lead form goes first
-# (wait_lead_form). Every other wait runs in the background (wait_stoppable), so a signal ends the herdr
-# wait it started too.
-wait_command() {
-  wait_lead_form "$@"
-  wait_stoppable wait_body "$@"
-}
-
-# wait_lead_form [args] — wait's lead form, which wait_command runs first and dispatch runs ahead of its
-# ported line for a wait argv with --lead anywhere, so wait --lead runs its bash in swarm.sh's own process,
-# bin/ported/wait or not. An argv whose last --lead or --until-report is --lead gets the traps (lead_traps)
-# before any check, so every exit of a wait --lead says why, the refusal below included (lead_exit). --past
-# with --lead or --until-report is refused. With --lead first, wait_lead runs and the command exits with
-# its status; otherwise it returns, and the rest of the wait runs under those traps.
+# wait_lead_form [args] — wait's lead form, which dispatch runs ahead of its ported line for a wait argv
+# with --lead anywhere, so wait --lead runs its bash in swarm.sh's own process, bin/ported/wait or not.
+# An argv whose last --lead or --until-report is --lead gets the traps (lead_traps) before any check, so
+# every exit of a wait --lead says why, the refusal below included (lead_exit). --past with --lead or
+# --until-report is refused. With --lead first, wait_lead runs and the command exits with its status;
+# otherwise it returns, and dispatch runs the rest of the wait in the binary under those traps
+# (binary_run, not exec'd, so lead_exit still runs).
 wait_lead_form() {
   local a past="" other=""
   for a in "$@"; do case "${a}" in --past) past=1 ;; --lead|--until-report) other="${a}" ;; esac; done
   [[ "${other}" != --lead ]] || lead_traps
   [[ -z "${past}" || -z "${other}" ]] || die "wait [--stall] --past <sha> <slug> waits on a builder; it takes no ${other}"
   [[ "${1:-}" != --lead ]] || { wait_lead "${2:-}"; exit; }
-}
-
-# wait_stoppable <function> [args] — run <function> in the background and wait for it, with INT, TERM and
-# HUP trapped (wait_signal). wait is read-only, so main runs it with no trap of its own, and bash runs a
-# trap only once the foreground command it cut into ends: untrapped, a signal ended this shell at once and
-# left its herdr agent wait running. In the background, with stdin kept, as main runs a logged command.
-# wait_child, its local, is the subshell's pid: a trap runs inside this function while it waits, so
-# wait_signal reads it there.
-wait_stoppable() {
-  local rc=0 wait_child=""
-  trap 'wait_signal INT' INT; trap 'wait_signal TERM' TERM; trap 'wait_signal HUP' HUP
-  ( "$@" ) <&0 &
-  wait_child=$!
-  wait "${wait_child}" || rc=$?
-  trap - INT TERM HUP
-  return "${rc}"
-}
-
-# wait_signal <INT|TERM|HUP> — wait_stoppable's traps: stop the wait's subshell and everything under it
-# (kill_tree), wait for it, so its EXIT trap (wait_claim's release) has run, and die of the same signal, so
-# the exit status stays 128+N. A signal before the subshell started has nothing to stop.
-# shellcheck disable=SC2317,SC2329 # invoked by the signal traps
-wait_signal() {
-  if [[ -n "${wait_child}" ]]; then kill_tree "${wait_child}"; wait "${wait_child}" 2>/dev/null || true; fi
-  trap - "$1"
-  kill -"$1" "$$"
-}
-
-# wait_body [--stall] [--idle] [--past <sha>] | --until-report <name> [timeout-ms] — wait_command's every
-# form but --lead, run by wait_stoppable.
-wait_body() {
-  local stall until idle n out rc a past="" sha=""
-  for a in "$@"; do [[ "${a}" != --past ]] || past=1; done
-  require_herdr; stall=""; until=""; idle=""
-  case "${1:-}" in --until-report) until=1; shift ;; esac
-  while :; do case "${1:-}" in
-    --stall) stall=--stall; shift ;;
-    --idle) idle=1; shift ;;
-    --past) sha="${2:-}"; shift; [[ $# -eq 0 ]] || shift ;;
-    *) break ;;
-  esac; done
-  n="$(agent_name "${1:?name}")"
-  [[ -z "${past}" ]] || past_target "$1" "${sha}" "${n}"
-  if [[ -n "${until}" ]]; then
-    waits_conductor "${n}" || die "wait --until-report waits only on a conductor (conduct-<epic>), not ${n}"
-    wait_conductor "${n}" 0
-  elif waits_conductor "${n}"; then wait_conductor "${n}" "${2:-3600000}" "" "${idle}"
-  # A review agent by its recorded role (a builder's slug may start review-), and its findings file by
-  # the full slug given here: the agent name may be cut at 32 characters.
-  # An idle one whose file never came fails, so a caller never takes a timeout for a finished review.
-  elif [[ "$1" =~ ^review-([a-z0-9-]+)$ && "$(awk -F'\t' -v n="${n}" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null)" == review ]]; then
-    local f="${PROJECT_DIR}/.swarm/reviews/${BASH_REMATCH[1]}.md" out rc=0
-    out="$(wait_conductor "${n}" "${2:-3600000}" "${f}")" || rc=$?
-    echo "${out}"
-    [[ ${rc} -ne 0 || "${out}" != idle || -f "${f}" ]] || { echo "swarm: ${n}: idle with no findings file (${f}) at the timeout" >&2; return 1; }
-    return "${rc}"
-  elif [[ -z "${idle}" ]]; then wait_agent "${n}" "${2:-3600000}" "${stall}"
-  else
-    rc=0; out="$(WAIT_IDLE=idle wait_agent "${n}" "${2:-3600000}" "${stall}")" || rc=$?
-    [[ -z "${out}" ]] || printf '%s\n' "${out}"
-    [[ ${rc} -eq 0 ]] || return "${rc}"
-    [[ "${out##*$'\n'}" =~ ^(idle|done)$ ]] || return "${WAIT_NOT_IDLE}"
-  fi
 }

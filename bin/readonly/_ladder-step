@@ -1,1 +1,1 @@
-_ladder-step writes nothing itself but its lock under .swarm/locks, which it removes; the _step-up it runs when a step-up is due logs its own escalate line (ladder_step)
+_ladder-step writes nothing itself but its lock under .swarm/locks, which it removes; the _step-up it runs when a step-up is due logs its own escalate line (internal/stepup's LadderStep)

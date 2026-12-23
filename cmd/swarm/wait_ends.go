@@ -36,7 +36,7 @@ const waitEndsDir = "/.swarm/stall-waits"
 const waitEndsNone = "-"
 
 func init() {
-	// bash's wait_command and wait_ends (bin/lib/lifecycle.sh, bin/lib/agents.sh) run it for wait --stall.
+	// bash's wait --stall ran it; the wait (wait.go) now claims and checks in process (waitEndsLine).
 	register("_wait-ends", entry{needsFrame: true, run: func(c *call) int { return waitEndsCmd(c, herdr.Runner{}) }})
 }
 
@@ -105,7 +105,17 @@ func waitEndsClaimer(c *call, pid int) stall.WaitEndsClaimer {
 
 // waitEndsCheck is the check form.
 func waitEndsCheck(c *call, runner iface.AgentRunner) int {
-	name, target, slug, log, projects := c.args[1], c.args[2], c.args[3], c.args[4], c.args[5] // outcome-scan: ok the entry's own arguments; c.args[4] names agents.tsv, and no events.tsv is read
+	line := waitEndsLine(c, runner, c.args[1], c.args[2], c.args[3], c.args[4], c.args[5]) // outcome-scan: ok the entry's own arguments; c.args[4] names agents.tsv, and no events.tsv is read
+	if line == "" {
+		return waitEndsNo
+	}
+	_, _ = io.WriteString(c.stdout, line+"\n")
+	return 0
+}
+
+// waitEndsLine is the check form's line, "" while the wait goes on: the wait entry (wait.go) asks it in
+// process.
+func waitEndsLine(c *call, runner iface.AgentRunner, name, target, slug, log, projects string) string {
 	w := stall.WaitEndsWatch{Name: name, Target: target}
 	there := true
 	if slug != waitEndsNone && slug != "" {
@@ -125,10 +135,5 @@ func waitEndsCheck(c *call, runner iface.AgentRunner) int {
 		done, err := bgtasks.Stopped(lines, status, runner)
 		return err == nil && done
 	}
-	line := stall.WaitEnds(w, list, there, stopped)
-	if line == "" {
-		return waitEndsNo
-	}
-	_, _ = io.WriteString(c.stdout, line+"\n")
-	return 0
+	return stall.WaitEnds(w, list, there, stopped)
 }

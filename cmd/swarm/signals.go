@@ -35,6 +35,10 @@ import (
 // And signalsReportCatch, a report entry's catch of TERM, HUP and INT, which ends the report as bash's
 // report_cleanup EXIT trap ended status on them. The status entry (status_cmd.go) runs it.
 //
+// And signalsWaitCatch, the same catch for the wait entry (wait.go), which leaves a signal the process
+// started with ignored ignored: a TERM, HUP or INT kills the herdr wait in flight, as wait_stoppable's
+// traps killed it, drops the wait --stall's claim and exits 128+N.
+//
 // And signalsKeptStopContext, under which reconcile (reconcile.go) holds its lock, so a signal kills its read
 // in flight and the lock is freed.
 //
@@ -235,9 +239,24 @@ const signalsReportUnwind = 3 * time.Second
 // has returned, which only a test's exit does. With no signal, the entry runs its own cleanup on its
 // way out: the catch runs cleanup only on a signal.
 func signalsReportCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
+	return signalsCatchOn(parent, stopSignals(), cleanup, exit)
+}
+
+// signalsWaitCatch is signalsReportCatch for the wait entry (wait.go), over the three signals the
+// process did not start with ignored: one a background job started with ignored stays ignored, as
+// bash's wait could not trap it, and every program the wait starts inherits that.
+func signalsWaitCatch(parent context.Context, cleanup func(), exit func(int)) (context.Context, func()) {
+	return signalsCatchOn(parent, signalsNotIgnored(), cleanup, exit)
+}
+
+// signalsCatchOn is signalsReportCatch's catch of sigs; with none, only its stop ends its context.
+func signalsCatchOn(parent context.Context, sigs []os.Signal, cleanup func(), exit func(int)) (context.Context, func()) {
 	ctx, cancel := context.WithCancelCause(parent)
+	if len(sigs) == 0 { // Notify with no signals would catch every one
+		return ctx, func() { cancel(nil) }
+	}
 	caught := make(chan os.Signal, 1)
-	signal.Notify(caught, stopSignals()...)
+	signal.Notify(caught, sigs...)
 	returned := make(chan struct{}) // closed by the stop: the entry has returned
 	ended := make(chan struct{})    // closed once the catch is over, with or without a signal
 	go func() {

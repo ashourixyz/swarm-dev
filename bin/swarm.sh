@@ -613,8 +613,10 @@ fi
 # swarm.sh's own process (binary_exec), so a TERM, HUP or INT to swarm.sh's pid or group reaches the
 # binary, and its exit code is final: wait-pr's and dropped-lines' EXIT trap does not run after the exec. main runs them
 # with nothing after dispatch, so the exec skips nothing. merge runs so too, in main's logged subshell:
-# main_signal waits for it while it frees its lock and stops a queued PR.
-EXEC_PORTED="wait-pr watch dropped-lines merge"
+# main_signal waits for it while it frees its lock and stops a queued PR. A wait whose argv holds --lead
+# runs the binary in a subshell (binary_run) instead, after its lead form, so wait --lead's EXIT trap
+# (lead_exit) still says why it ended.
+EXEC_PORTED="wait-pr watch dropped-lines merge wait"
 
 # Everything runs from main, called on the last line with `exit` beside it: bash reads a
 # script as it executes, so a `git pull` that rewrites this file during a long `wait` would
@@ -643,12 +645,13 @@ dispatch() {
       next) timed next binary_run next "$@" ;;
       status) timed status binary_run status "${1:-}" "${NO_AGENT_ASKS}" "${STARTS_PER_REVIEW}" ;;
       _findings-goal) findings_goal "${1:?slug}" "${2:?since}" "${3:?goal file}" "${4:?from}" ;;
-      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* ]]; then binary_exec "${cmd}" "$@"; else binary_run "${cmd}" "$@"; fi ;;
+      *) if [[ " ${EXEC_PORTED} " == *" ${cmd} "* && ( "${cmd}" != wait || " $* " != *" --lead "* ) ]]; then binary_exec "${cmd}" "$@"
+         else binary_run "${cmd}" "$@"; fi ;;
     esac
     return
   fi
   case "${cmd}" in
-    # _step-up: ladder_step's, not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
+    # _step-up: the ladder step's (internal/stepup's LadderStep), not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
     step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
             if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
@@ -674,7 +677,6 @@ dispatch() {
     _pane)  require_herdr; next_pane "${1:?tab}" "${2:?cwd}" "${3:-}" ;;   # layout test hook: a pane, no agent
     _lead-reads) lead_bridge_reads "$@" ;;                       # the binary's batched reads of the bash the lead's PR and agent lines need (lead_bridge_reads)
     _lead-starts) lead_bridge_starts "$@" ;;                     # the binary's detached starts the lead's poll leaves to bash (lead_bridge_starts)
-    wait)   wait_command "$@" ;;
     *) awk 'NR > 1 && /^#$/ && ++blank == 2 { exit } NR > 1' "$0"; exit 2 ;;   # the header up to the command list's end
   esac
 }
@@ -695,7 +697,7 @@ dispatch() {
 # _goal-entry is the binary's helper entry that goal_entry runs: it reads a builder's session log and writes nothing.
 # _restart-took reads a session's log and writes nothing: restart reads it in process (cmd/swarm/restart.go).
 # _name-slug is the one name_to_slug runs: it reads its stdin and writes nothing.
-# _usage-limit is the one usage_state runs: it reads a pane's screen on its stdin and writes nothing.
+# _usage-limit reads a pane's screen on its stdin and writes nothing: the wait reads it in Go (internal/screen's UsageLimit).
 # _pane-clear reads a pane's screen on its stdin and writes nothing: tell reads it in Go (internal/tells' PaneClear).
 # _clashes reads the board's stories and writes nothing.
 # _dropped-lines is the dropped-lines check, which the dropped-lines command runs in-process: it reads the repo it is given through git, and gh for a merge of a parent's branch no merged PR lists, and changes nothing there.
@@ -704,8 +706,8 @@ dispatch() {
 # optimise writes nothing; with --file, the board-pr steps it runs log their own lines.
 # doctor writes nothing: it reads files and runs version and login probes.
 # stalls writes nothing: it reads the board, events.tsv, git, gh and herdr.
-# _herdr-events is the binary's helper entry that herdr_events runs: it reads herdr's event stream and writes nothing.
-# _test-running is the binary's helper entry that test_running runs: it reads ps and writes nothing.
+# _herdr-events reads herdr's event stream and writes nothing: the wait reads it in Go (internal/herdrwait's Wait).
+# _test-running reads ps and writes nothing: the wait and the stall reads ask it in Go (internal/testrun's Running).
 # _sign-blocked is the binary's signer probe, which the signer fixtures run alone (the stall reads ask it in process): it reads git and the signer programs and writes nothing.
 # _outcomes-join writes nothing but the gh cache, as outcomes does: it is the join the binary's outcomes runs in-process.
 # The lines a read-only command writes are wait's `nudge <name>` and `resume <name>`, one per nudge or API-error resume it sends,
@@ -976,8 +978,9 @@ codex_review() {
       if [[ ${rc} -eq 0 ]]; then codex_end reviewed "$(codex_findings "${log}")"; else codex_end failed; echo "codex did not review: codex exited ${rc}" >&2; fi
       return "${rc}"
     fi
-    # Not the slug alone, which is also its builder's agent name: login_incident would take this
-    # line for the end of that builder's login episode. A rate limit on the retry is the first one still.
+    # Not the slug alone, which is also its builder's agent name: the wait's login-incident rule
+    # (internal/waitagent's LoginIncident) would take this line for the end of that builder's login
+    # episode. A rate limit on the retry is the first one still.
     if [[ "${CODEX_LIMIT_KIND}" == unreachable ]]; then
       record_event incident "codex-${SWARM_STORY:-$1}" "codex-unreachable" "${fields[@]+"${fields[@]}"}"
       [[ -n "${CFG_fallback_reviewer}" ]] || { codex_end skipped; die "codex skipped: unreachable"; }

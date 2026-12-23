@@ -41,14 +41,14 @@ const (
 const bgRunningNo = 1
 
 func init() {
-	// bash's bg_running (bin/lib/agents.sh) runs it in place of the inline Python that called panes.py's
-	// bg_running.
+	// bash's between_turns (bin/lib/agents.sh) runs its --between form; the plain form has no bash caller
+	// left (the wait and the stall reads ask internal/bgtasks in process), and its fixtures run it.
 	register("_bg-running", entry{needsFrame: true, run: func(c *call) int {
 		return bgRunningCmd(c, herdr.Runner{}, clock.Real)
 	}})
 }
 
-// bgRunningCmd is the _bg-running entry, which bash's bg_running runs as
+// bgRunningCmd is the _bg-running entry, which bash's bg_running ran as
 // `binary_run _bg-running <agents.tsv> <name> <projects> <stall_minutes> [<now>]`. It exits 0 when
 // <name>'s Claude session, the one agents.tsv records for it (sessions.SessionID), has a background
 // task that counts (bgtasks.Scan over its log under <projects>, the folder taken as a glob pattern,

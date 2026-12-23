@@ -19,12 +19,13 @@ const paneNotClear = 1
 const paneShows = "its pane shows "
 
 func init() {
-	// bash's usage_state and pane_clear (bin/lib/agents.sh) run them, each on one read of a pane.
+	// bash's pane_clear (bin/lib/agents.sh) runs _pane-clear, on one read of a pane; _usage-limit ran for
+	// bash's usage_state, which the wait (wait.go) now reads in process.
 	register("_usage-limit", entry{run: usageLimit})
 	register("_pane-clear", entry{run: paneClear})
 }
 
-// usageLimit is the _usage-limit entry, which bash's usage_state runs as `binary_run _usage-limit`
+// usageLimit is the _usage-limit entry, which bash's usage_state ran as `binary_run _usage-limit`
 // with a pane's screen on stdin. On Claude Code's usage limit (screen.UsageLimit) it prints
 // `dialog <option>` or `waiting` on one line and exits 0. On any other screen it prints nothing and
 // exits usageLimitNone, and so it does when stdin cannot be read. With any argument it exits exitUsage

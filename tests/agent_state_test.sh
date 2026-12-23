@@ -30,13 +30,8 @@ deliver_prompt  the taken-up gate: herdr's working or blocked after a prompt, fo
 agent_field     the definition: the one reader of herdr's agent list
 list_field      agent_field's reader, for a caller that reads herdr's list once and must tell a failed read from a gone agent
 agent_status    the definition: herdr's status for an agent, used only by the fallbacks here
-read_state      the reader's herdr fallback for tell and free_agent_name: codex, or no session recorded
-herdr_wait      wait's herdr fallback: codex, or no session recorded
-herdr_step      herdr_wait's step, its stream or herdr agent wait: codex, or no session recorded
-herdr_events    herdr_wait's event stream (the binary's _herdr-events): codex, or no session recorded
-upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: read_state's fallback for an agent no session answers for, and herdr's done or idle for upgrade_api_stopped, as stop_kind (the binary's _stop-kind) reads it
+upgrade_herdr_status upgrade_state's herdr word, read afresh within a deadline: the reader's fallback (internal/agentnames' ReadState) for an agent no session answers for, and herdr's done or idle for upgrade_api_stopped, as stop_kind (the binary's _stop-kind) reads it
 between_turns   a turn that ended on the agent's own swarm.sh waits: herdr's done or idle, while those background shells keep the session busy; its session log (_bg-running --between) decides
-turn_stopped    a conductor's wait --idle: herdr's done or idle, its session log's turn over and no background task live (_turn-stopped) decide, however Claude Code reads the session
 resend_pass     wait --lead's resend: herdr's idle in the poll's one list picks whose pane to read; the session log (turn_since) decides
 prompt_lines    wait --lead's prompt: lines: herdr's blocked, idle or done in the poll's one list picks whose pane to read; the pane (stuck_kind) decides
 prompt_wanted   wait --lead's skip of prompt_lines: herdr's blocked, idle or done on this project's panes says whether to look at all
@@ -46,13 +41,10 @@ next_bridge_reads the _next-reads arm's report kind: agent_field's agent_status 
 #   `-z "$(agent_field <name> agent_status any)"`, or list_field's on a list already read
 #   (`-z "$(list_field <name> agent_status any <<< "${list}")"`) — a name check: does any agent hold
 #   the name. Any other use of the `any` form reads herdr's status.
-# The one function that may call herdr_wait, which has no session guard of its own:
-#   settle — calls it only when session_state answered `herdr` (codex, or no session recorded).
-HERDR_WAIT_CALLER=settle
 
 # walk — one line per violation: "<file>:<line>: <function>: <what>".
 walk() {
-  awk -v allowed="$(awk 'NF {print $1}' <<< "${ALLOWED}" | tr '\n' ' ')" -v hwait="${HERDR_WAIT_CALLER}" '
+  awk -v allowed="$(awk 'NF {print $1}' <<< "${ALLOWED}" | tr '\n' ' ')" '
     BEGIN { n = split(allowed, a, " "); for (i = 1; i <= n; i++) ok[a[i]] = 1 }
     # no_session(line) — the line calls agent_state with fewer than three arguments, or a None third.
     function no_session(line,   args, f) {
@@ -72,8 +64,6 @@ walk() {
           print FILENAME ":" FNR ": " where ": reads agent_status"
         if ($0 !~ /^def / && no_session($0))
           print FILENAME ":" FNR ": " where ": calls agent_state with no session"
-        if ($0 ~ /(^|[^A-Za-z0-9_])herdr_wait([ \t]|$)/ && fn != hwait)
-          print FILENAME ":" FNR ": " where ": calls herdr_wait"
         cmd = cmd " " $0 # a command continued with \ is checked whole, on its last line
         if ($0 !~ /\\$/) {
           if (cmd ~ /herdr agent read[^|]*\|([^|]|$)/) print FILENAME ":" FNR ": " where ": pipes herdr agent read"
@@ -91,12 +81,11 @@ out="$(walk)"
 none() { ! grep -q "$1" <<< "${out}"; }
 check "agent_status is read only in allowlisted places" none ': reads agent_status$'
 check "agent_state is never called with no session" none ': calls agent_state with no session$'
-check "herdr_wait is called only from ${HERDR_WAIT_CALLER}" none ': calls herdr_wait$'
 check "no herdr agent read output is piped" none ': pipes herdr agent read$'
 # The walk is only as good as its anchors: each allowlisted place must exist, or a rename would pass.
-for fn in $(awk 'NF {print $1}' <<< "${ALLOWED}") "${HERDR_WAIT_CALLER}"; do
-  check "allowlisted ${fn} is defined" grep -Eq "^${fn}\(\) *\{" "${SWARM}" "${LIB}"/*.sh
-done
+while read -r fn _; do
+  [[ -z "${fn}" ]] || check "allowlisted ${fn} is defined" grep -Eq "^${fn}\(\) *\{" "${SWARM}" "${LIB}"/*.sh
+done <<< "${ALLOWED}"
 
 # --- tidy --yes: one pane-closed line per pane it closes, its target the retired
 # agent's name, with pane= and agent_fields' slug= and role= (a -done name reads the name before it).

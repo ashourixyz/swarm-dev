@@ -9,8 +9,9 @@
 # and its agent wait runs ${ROOT}/onwait-<N> on its N-th call (the push or the idle turn, landing inside
 # that slice), then sleeps out its timeout and fails with a timeout error. The claude stub lists the
 # sessions in ${ROOT}/claude.json. gh's PR head is the file ${ROOT}/head, and gh logs each call; with
-# ${ROOT}/ghhang its pr view hangs for a minute, and with ${ROOT}/ghdirty it leaves s1's worktree with an
-# uncommitted file before it answers. A wait's timeout is 2250 ms, two slices and a bit of
+# ${ROOT}/ghhang its pr view hangs for a minute, with ${ROOT}/ghdirty it leaves s1's worktree with an
+# uncommitted file before it answers, and with ${ROOT}/ghcommit it commits once more in s1's worktree
+# before it answers. A wait's timeout is 2250 ms, two slices and a bit of
 # 1000 ms: with shorter slices a loaded machine can spend the whole timeout before the first slice starts.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -53,6 +54,7 @@ echo "\$*" >> "${ROOT}/gh.log"
 case "\$1 \$2" in
   "pr view") [ ! -e "${ROOT}/ghhang" ] || sleep 60
              [ ! -e "${ROOT}/ghdirty" ] || echo x > "${ROOT}/svc-wt/s1/dirty"
+             [ ! -e "${ROOT}/ghcommit" ] || { rm -f "${ROOT}/ghcommit"; git -c user.name=t -c user.email=t@t -C "${ROOT}/svc-wt/s1" commit -q --allow-empty -m late; }
              cat "${ROOT}/head" ;;
   *) echo '[]' ;;
 esac
@@ -81,7 +83,7 @@ fresh() {
   for s in s1 s2 conduct-x; do "${GIT[@]}" -C "${ROOT}/svc-wt/${s}" reset -q --hard "${OLD}"; rm -f "${ROOT}/svc-wt/${s}/dirty"; done
   echo "${OLD}" > "${ROOT}/head"
   echo '[{"sessionId":"sess-s1","status":"busy"}]' > "${ROOT}/claude.json"
-  rm -f "${ROOT}/idle" "${ROOT}/ghhang" "${ROOT}/ghdirty" "${ROOT}/waits" "${ROOT}"/onwait-* "${ROOT}/herdr.log" "${ROOT}/gh.log"
+  rm -f "${ROOT}/idle" "${ROOT}/ghhang" "${ROOT}/ghdirty" "${ROOT}/ghcommit" "${ROOT}/waits" "${ROOT}"/onwait-* "${ROOT}/herdr.log" "${ROOT}/gh.log"
 }
 # commit <slug> — a new commit in the story's worktree; prints its sha. push <slug> — that commit, and the PR's head names it.
 commit() { "${GIT[@]}" -C "${ROOT}/svc-wt/$1" commit -q --allow-empty -m fix; git -C "${ROOT}/svc-wt/$1" rev-parse HEAD; }
@@ -138,6 +140,12 @@ check "a pushed commit with uncommitted changes in the worktree: the wait times 
 fresh; push s1; touch "${ROOT}/ghdirty"
 got="$(waitrc --stall --past "${OLD}" s1 2250)"
 check "an edit made while gh answers: the wait times out busy, not pushed" "busy|exit 1" "${got}"
+
+# The builder commits again while gh reads the PR's head: the head names the commit the wait read, but
+# HEAD has moved past it once gh answers, so it is not pushed, and the PR's head never names the new one.
+fresh; push s1; touch "${ROOT}/ghcommit"
+got="$(waitrc --stall --past "${OLD}" s1 2250)"
+check "a commit made while gh answers: the wait times out busy, not pushed" "busy|exit 1" "${got}"
 
 # No new commit and the session stays busy: a timeout, with no gh call at all.
 fresh
