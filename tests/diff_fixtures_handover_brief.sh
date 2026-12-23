@@ -6,8 +6,8 @@
 # tests/diff_fixtures_handover.sh is swarm.sh handover's, another command. fx_handover_brief_body writes
 # s1's brief for a findings-3 step-up from sonnet to opus, with a commit, an uncommitted edit and an
 # untracked file holding a run of backticks in s1's worktree, a review file of its HEAD, the step-up's
-# findings and a PR whose CI has one failing check. It prints the run's exit status and output, its stderr
-# merged in, then HANDOVER_BRIEF_DONE. A tree with bin/ported/_handover-brief runs its binary straight, with
+# findings and a PR whose CI has one failing check. It prints the run's exit status and output from the
+# Handover heading on, its stderr merged in, then HANDOVER_BRIEF_DONE. A tree with bin/ported/_handover-brief runs its binary straight, with
 # the frame that tree's swarm.sh hands it (oc_frame, tests/diff_fixtures_outcomes_cmd.sh), never through
 # swarm.sh, whose own start runs awk, so tests/nopy_list.txt can bar the programs the bash ran. An older
 # tree runs its bash handover_brief from a copy of its swarm.sh less the last line, which calls main, with
@@ -25,9 +25,13 @@ HANDOVER_BRIEF_DONE="handover brief body: written"
 HANDOVER_BRIEF_PR="https://github.com/o/p/pull/7"
 
 # HANDOVER_BRIEF_RUN: the body's program, after the tree's brief function (hb <slug> <src> <base> <trigger>
-# <from> <to> <pr> [findings]). Builtins only around the run.
+# <from> <to> <pr> [findings]). It prints the brief from its "## Handover" heading on: the builder's brief
+# before it is _brief's, which other stories change and other fixtures compare, so the tag run against an
+# older tag reads only this story's part. A run with no such heading prints all it said. Builtins only
+# around the run.
 # shellcheck disable=SC2016 # the program expands its own names
 HANDOVER_BRIEF_RUN='out="$(hb s1 "${P}" main findings-3 sonnet opus "${HANDOVER_BRIEF_PR}" "${R}/findings.md" 2>&1)" && rc=0 || rc=$?
+case "${out}" in *"## Handover"*) out="## Handover${out#*## Handover}" ;; esac
 printf "exit=%s\n%s\n" "${rc}" "${out}"
 [[ ${rc} -ne 0 ]] || printf "%s\n" "${HANDOVER_BRIEF_DONE}"'
 
