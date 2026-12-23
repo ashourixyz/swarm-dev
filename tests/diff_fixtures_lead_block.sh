@@ -1,15 +1,15 @@
 # shellcheck shell=bash
 # diff_fixtures_lead_block.sh — tests/diff_run.sh's fixtures for the lead's blocks a close writes
-# (internal/leadblock's Escalate and Impossible, which the binary's close runs in process, and
-# bin/lib/lifecycle.sh's held_story, which it runs as the `_held-story` arm; each body fixture runs one
-# alone by its entry or arm name) and for a close the ladder
-# steps up in place. A base and a head that port them must print the same lines, exit the same way,
-# write the same files (events.tsv, the story's state file, its .swarm/escalated/<slug> block) and make
-# the same herdr and gh calls. Each runs in cl_project's project (tests/diff_fixtures_close.sh), its
-# builders opened by cl_agent; tests/diff_fixtures_close.sh's fx_close_paused covers the paused hold.
-# The body fixtures run one arm alone, through the tree's binary, only on a tree with that arm's marker
-# under bin/ported/; on a tree without it they run nothing, so two such trees match. diff_run.sh sources
-# this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says what a fixture sets.
+# (internal/leadblock's Escalate, Impossible and Held, which the binary's close runs in process; each body
+# fixture runs one alone by its entry name) and for a close the ladder steps up in place. A base and a head
+# that port them must print the same lines, exit the same way, write the same files (events.tsv, the
+# story's state file, its .swarm/escalated/<slug> block) and make the same herdr and gh calls. Each runs in
+# cl_project's project (tests/diff_fixtures_close.sh), its builders opened by cl_agent;
+# tests/diff_fixtures_close.sh's fx_close_paused covers the paused hold.
+# The body fixtures run one arm alone: through the tree's binary on a tree with that arm's marker under
+# bin/ported/, and through the tree's swarm.sh on a tree without it, so bash's arm and the Go entry that
+# replaces it are compared. diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a
+# glob; its header says what a fixture sets.
 # shellcheck disable=SC2034 # diff_run.sh reads the FX_ settings
 
 # LBK_PRS: the PR list each body fixture hands its arm, one closed PR on story/<slug>.
