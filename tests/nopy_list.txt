@@ -139,6 +139,7 @@ stall_body python3
 goal_entry_body python3
 handover python3
 handover_body python3 awk sed perl ls mkdir rmdir chmod mktemp rm dirname
+handover_brief_body python3 awk sed perl curl head paste grep cat
 finished_body python3
 finish_body python3 awk sed perl basename rm mktemp
 drop_body python3 awk sed perl basename rm mktemp

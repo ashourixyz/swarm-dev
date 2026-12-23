@@ -1,8 +1,8 @@
 package rung
 
 // diff.go is the handover brief's diff: the pipeline in bash's handover_brief (bin/lib/lifecycle.sh)
-// that pastes the first HANDOVER_DIFF_LINES lines of the diff and the fence around them. Nothing runs
-// it yet; handover-brief-switch and step-up-wire pass it to Brief as BriefDeps.Diff.
+// that pastes the first HANDOVER_DIFF_LINES lines of the diff and the fence around them. The
+// _handover-brief entry (cmd/swarm/handover_brief.go) passes it to Brief as BriefDeps.Diff.
 
 import (
 	"strings"

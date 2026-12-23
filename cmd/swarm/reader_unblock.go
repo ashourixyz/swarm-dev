@@ -24,7 +24,7 @@ func init() {
 }
 
 // readerOpenPRForm is `_reader open-pr <repo-dir> <slug>`, which bash's open_pr (bin/lib/board.sh)
-// runs for handover_brief: unblock.Board's OpenPR, the URL of the open PR on
+// runs (the handover brief calls OpenPR in process): unblock.Board's OpenPR, the URL of the open PR on
 // story/<slug> in the repo's origin, and a LF, exiting 0. With none, or a git or gh call that fails
 // or runs past SWARM_UNBLOCK_WAIT's bound, it prints nothing and exits readerUnblockNone, as open_pr
 // failed. It writes nothing. Any other number of arguments, or a bad bound, exits exitUsage with one line.
