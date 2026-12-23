@@ -385,6 +385,9 @@ _step-up	1	step-up refused or failed before closing the builder; says why	intern
 _step-up	1	nothing to resume, lock held, or marker gone; says why	cmd/swarm/step_up.go:resume	internal/stepup/resume_test.go
 _step-up	2	the frame cannot be read (STEP_UP_PARTWAY, the state dir or AGENT_NAME_MAX); says so	cmd/swarm/step_up.go:stepUpRun	none
 _step-up	4	step-up failed after it closed the old builder; only the auto path (_step-up) exits it (STEP_UP_PARTWAY)	internal/stepup/failed.go:Failed	cmd/swarm/step_up_test.go tests/step_up_signal_test.sh
+_step-up-story	0	the story can be stepped up: its repo dir, its open PR's URL (an empty line for none) and gh's list of its PRs, a line each	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
+_step-up-story	1	the story cannot be stepped up (not on the board, not ready, no agent's kind, held_by:, the lead's hold or holds that cannot be read, no repo, no worktree, the PRs not listed, or one merged or auto-merging): says why on stdout for bash's die; or the build could not be printed, said on stderr	cmd/swarm/step_up_story.go:stepUpStory	internal/stepup/story_test.go
+_step-up-story	2	not one argument; says so on stdout	cmd/swarm/step_up_story.go:stepUpStory	none
 _stepped-up-since	0	the story has an ok escalate line at or after the time	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
 _stepped-up-since	1	no such line, or events.tsv cannot be read	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	internal/eventreads/steppedup_test.go cmd/swarm/stepped_up_since_test.go tests/events_tail_lead_test.sh
 _stepped-up-since	2	other than two arguments; says so	cmd/swarm/stepped_up_since.go:steppedUpSinceCmd	cmd/swarm/stepped_up_since_test.go
