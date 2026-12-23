@@ -624,10 +624,9 @@ restart_fresh_ready() {
   RESTART_BASE="$(base_for "$2")" || die "restart: origin's default branch could not be read (see above); nothing was started"
 }
 
-# builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder.
-builder_model() {
-  awk -F'\t' -v n="$(agent_name "$1")" '$3 == n { m = $5 } END { print m }' "${AGENTS_LOG}" 2>/dev/null || true
-}
+# builder_model <slug> — the model of the newest agents.tsv line for <slug>'s builder, empty with none.
+# The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
+builder_model() { binary_run _builder-model "$1"; }
 
 # build_started <slug> — when <slug>'s current build started: its newest ok story or escalate line,
 # or ok agent line (a builder started by hand, whose target is the agent name); empty with none. The

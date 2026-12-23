@@ -77,6 +77,9 @@ _brief-trailers	2	an argument, or no project brief field in the frame; says so	c
 _build-started	0	printed when the story's current build started, an empty line for none	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	1	the frame's AGENT_NAME_MAX is no number, or stdout cannot take the line	cmd/swarm/red_scan.go:redScanBuildStarted	none
 _build-started	2	other than one argument	cmd/swarm/red_scan.go:redScanBuildStarted	none
+_builder-model	0	printed the model of the newest agents.tsv line for the slug's builder, an empty line for none or for an agents.tsv it cannot read	cmd/swarm/builder_model.go:builderModelCmd	cmd/swarm/builder_model_test.go
+_builder-model	1	stdout cannot take the line	cmd/swarm/builder_model.go:builderModelCmd	none
+_builder-model	2	other than one argument, or a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/builder_model.go:builderModelCmd	cmd/swarm/builder_model_test.go
 _ci-data	0	printed the CI output on stdin fit to quote: no control characters, each line cut to 300 characters; nothing for an empty stdin	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
 _ci-data	1	stdin could not be read, or stdout could not take the text; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
 _ci-data	2	given an argument; says so	cmd/swarm/fix_reads.go:fixReadsCIData	cmd/swarm/fix_reads_test.go
