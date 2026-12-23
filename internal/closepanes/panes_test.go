@@ -16,8 +16,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/closeagent"
 )
 
-// panesTestCases is the folder of the cases testdata/panes/record.sh recorded from the bash.
-const panesTestCases = "testdata/panes"
+// panesTestCases is the folder of the cases testdata/panes/record.sh recorded from the bash, and
+// panesTestRoleCases the Go's own cases of a conduct- name with a role in agents.tsv, which the bash
+// never read.
+const (
+	panesTestCases     = "testdata/panes"
+	panesTestRoleCases = "testdata/conduct-roles"
+)
 
 // panesTestBacklog is the backlog conductor's name record.sh's conductor_name gives.
 const panesTestBacklog = "conduct-backlog-myproject-abc123"
@@ -176,6 +181,15 @@ func (f *panesFake) deps() PanesDeps {
 		},
 		PaneClosed: func(pane, name, recorded string) { f.log("pane_closed %s %s %s", pane, name, dash(recorded)) },
 		Archive:    func(name string) { f.log("archive %s", name) },
+		Role: func(name string) string {
+			lines, _ := f.lines("roles")
+			for _, line := range lines {
+				if w := strings.Fields(line); len(w) == 2 && w[0] == name {
+					return w[1]
+				}
+			}
+			return ""
+		},
 	}
 }
 
@@ -263,15 +277,24 @@ func panesCopy(t *testing.T, from, to string) {
 // herdr cannot close (kept, the archive skipped), a pane no record holds, a pane herdr has no longer
 // and the rest. Its exit, stdout, stderr, the stand-ins' calls and the records left must each equal
 // the bash's.
-func TestPanesRecorded(t *testing.T) {
-	entries, err := os.ReadDir(panesTestCases)
+func TestPanesRecorded(t *testing.T) { panesRunCases(t, panesTestCases) }
+
+// A builder of story conduct-x, recorded as a code builder, closes its own pane alone: had close read
+// its conduct- name as a conductor's, it would close epic x's tabs too, and the builder case goes red.
+// A conductor recorded as conduct still closes its epic's tabs with its own.
+func TestPanesConductRoles(t *testing.T) { panesRunCases(t, panesTestRoleCases) }
+
+// panesRunCases runs each case under dir: its exit, stdout, stderr, the stand-ins' calls and the
+// records left must each equal its want.
+func panesRunCases(t *testing.T, dir string) {
+	entries, err := os.ReadDir(dir)
 	panesNoErr(t, err)
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
 		t.Run(e.Name(), func(t *testing.T) {
-			f := &panesFake{t: t, dir: filepath.Join(panesTestCases, e.Name()), w: t.TempDir()}
+			f := &panesFake{t: t, dir: filepath.Join(dir, e.Name()), w: t.TempDir()}
 			panesNoErr(t, os.MkdirAll(f.path("state"), 0o700))
 			panesNoErr(t, os.MkdirAll(filepath.Join(f.w, "board", "stories"), 0o700))
 			for _, d := range []string{"state", "briefs", "zdotdir"} {
@@ -292,7 +315,7 @@ func TestPanesRecorded(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join(f.dir, "want"))
 			panesNoErr(t, err)
 			if got != string(want) {
-				t.Errorf("Go differs from the bash's recorded want\n--- got\n%s--- want\n%s", got, want)
+				t.Errorf("Go differs from the case's want\n--- got\n%s--- want\n%s", got, want)
 			}
 		})
 	}
