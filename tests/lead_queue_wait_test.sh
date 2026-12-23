@@ -483,7 +483,7 @@ check "no ps -A -ww after the resend's Enter: prompt_lines reads none of its own
 # A wait --lead runs poll after poll in one process: resend_pass, each poll's first reader, drops the last
 # poll's list even when it reads none, so prompt_lines (poll_ps) reads ps afresh.
 stale="$(
-  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_step_up_findings=3; CFG_top_rung_rounds=2; mkdir -p "${PROJECT_DIR}"
+  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_top_rung_rounds=2; mkdir -p "${PROJECT_DIR}"
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
@@ -499,7 +499,7 @@ check "a poll's resend_pass drops the last poll's process list" "${stale}" "this
 # that failed among them (a usage error, a binary that could not start), reads as busy, so resend_pass skips
 # the agent and sends no Enter on a check it could not make.
 busy="$(
-  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  PROJECT_DIR="${ROOT}/stale"; SWARM_HOME="${REPO}"; BOARD="${PROJECT_DIR}/board"; CFG_top_rung_rounds=2
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
@@ -575,7 +575,7 @@ chmod +x "${ROOT}/nobin-bin/herdr"
 # nobin_pass [binary] — resend_pass's exit and how many panes it read, with SWARMDEV_BIN naming [binary],
 # or unset (a checkout builds its own) when it is empty.
 nobin_pass() (
-  PROJECT_DIR="${N}"; STATE_DIR="${N}/.swarm/state"; SWARM_HOME="${REPO}"; BOARD="${N}/docs"; AGENT_NAME_MAX=32; CFG_step_up_findings=3; CFG_top_rung_rounds=2
+  PROJECT_DIR="${N}"; STATE_DIR="${N}/.swarm/state"; SWARM_HOME="${REPO}"; BOARD="${N}/docs"; AGENT_NAME_MAX=32; CFG_top_rung_rounds=2
   # shellcheck source=bin/lib/agents.sh
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
