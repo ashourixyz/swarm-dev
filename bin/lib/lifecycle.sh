@@ -590,7 +590,8 @@ lead_queue() { binary_run _lead-queue "${LEAD_AGENTS_OK:-0}" "${LEAD_PRS_AT}" "$
 # LEAD_FIXES, for the main-red: lines: <at> as LEAD_BASES has it, so a head read red again after it read green
 # starts afresh, <runs> the runs that count, and <state> run, wait, stale, absent, skip or failed (every run failed). A
 # repo this run has not named keeps its row's state, and no run starts for it. It reads LEAD_BASES, events.tsv,
-# the logs' last lines and one ps (only when such a head is there), and calls no gh: the run does.
+# the logs' last lines and one ps within LEAD_PS_WAIT (only when such a head is there; one that fails or is cut off
+# keeps every row as it is), and calls no gh: the run does.
 main_red_fix() {
   local nwo base sha v at x old runs pid started state name log ps="" got=0 psok=1 now rows
   rows="$(cat "${LEAD_BASES}" 2>/dev/null)" || rows=""
@@ -603,7 +604,7 @@ main_red_fix() {
     old="$(awk -v k="${nwo} ${base} ${sha} ${at}" '$1 " " $2 " " $3 " " $4 == k { print $5, $6, $7, $8; exit }' "${LEAD_FIXES}" 2>/dev/null)" || old=""
     runs=0; pid=-; started=0; state="wait"; [[ -z "${old}" ]] || read -r runs pid started state <<< "${old}"
     log="${LEAD_DIR}/fix-main-${sha:0:7}.log"
-    if (( got == 0 )); then got=1; ps="$(ps -A -ww -o pid=,command= 2>/dev/null)" || psok=0; fi
+    if (( got == 0 )); then got=1; ps="$(within "${LEAD_PS_WAIT}" ps -A -ww -o pid=,command= </dev/null 2>/dev/null)" || psok=0; fi
     if (( psok == 1 )) && awk -v p="${pid}" -v s="${sha}" '$1 == p && index($0, "swarm.sh _fix-main ") && index($0, s) { f = 1 } END { exit !f }' <<< "${ps}"; then
       state=run
       # Past its time: stop it, its session with it, once; the next poll counts it failed.
@@ -1210,13 +1211,17 @@ RESEND_PASS_WAIT=20    # seconds after which resend_pass starts no more pane rea
 # and prompt_lines; POLL_PS_OK is set while it holds this poll's read. resend_pass, the poll's first
 # reader, clears POLL_PS_OK as it starts, so a poll never takes the last one's list.
 POLL_PS=""; POLL_PS_OK=""
+# LEAD_PS_WAIT: seconds each of wait --lead's ps reads may take (poll_ps, main_red_fix, lead_holder), as the
+# binary gives its own (noAgentPsBound); one cut off fails as a ps that failed does.
+LEAD_PS_WAIT=10
 # poll_ps [fresh] — set NO_AGENT_PS to this poll's process list, reading ps only when the poll has none
 # yet. fresh reads it again (resend_pass's re-check before an Enter) and keeps the new list for the
-# poll's later readers. Fails when ps fails, keeping no list, so the next reader reads ps itself.
+# poll's later readers. Fails when ps fails or LEAD_PS_WAIT cuts it off, keeping no list, so the next reader
+# reads ps itself.
 poll_ps() {
   if [[ -z "${1:-}" && -n "${POLL_PS_OK}" ]]; then NO_AGENT_PS="${POLL_PS}"; return 0; fi
   POLL_PS_OK=""
-  POLL_PS="$(ps -A -ww -o command= 2>/dev/null)" || return 1
+  POLL_PS="$(within "${LEAD_PS_WAIT}" ps -A -ww -o command= </dev/null 2>/dev/null)" || return 1
   POLL_PS_OK=1; NO_AGENT_PS="${POLL_PS}"
 }
 
@@ -1536,11 +1541,14 @@ lead_wake() {
   done <<< "${new%$'\n'}"
 }
 
-# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: the binary's
-# `_pid-lock holder lead` (cmd/swarm/pid_lock.go, internal/pidlock's LeadHolder), whose ps read
-# (ps -A -ww -o pid=,command=, within 10 s) names none when it fails or is cut off. It returns 0 whatever
-# the binary does, as before, so lead_lock's `pid="$(lead_holder)"` reads a binary that failed as no holder.
-lead_holder() { binary_run _pid-lock holder lead "${LEAD_PID}" || true; }
+# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: a ps read that fails or that
+# LEAD_PS_WAIT cuts off names none, so pid_lock reclaims the file.
+lead_holder() {
+  local pid
+  pid="$(cat "${LEAD_PID}" 2>/dev/null)" || return 0
+  if [[ "${pid}" =~ ^[0-9]+$ ]] && within "${LEAD_PS_WAIT}" ps -p "${pid}" -o command= </dev/null 2>/dev/null \
+    | grep -q -- 'swarm.sh wait --lead'; then echo "${pid}"; fi
+}
 
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written: the binary's `_pid-lock take` (cmd/swarm/pid_lock.go,

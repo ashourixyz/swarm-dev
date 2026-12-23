@@ -1,0 +1,4 @@
+now 1800000000
+polls 2
+repo . o/r
+ps   123 bash /h/bin/swarm.sh _fix-main . main aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
