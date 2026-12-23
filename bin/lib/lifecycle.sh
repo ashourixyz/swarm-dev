@@ -1211,8 +1211,8 @@ RESEND_PASS_WAIT=20    # seconds after which resend_pass starts no more pane rea
 # and prompt_lines; POLL_PS_OK is set while it holds this poll's read. resend_pass, the poll's first
 # reader, clears POLL_PS_OK as it starts, so a poll never takes the last one's list.
 POLL_PS=""; POLL_PS_OK=""
-# LEAD_PS_WAIT: seconds each of wait --lead's ps reads may take (poll_ps, main_red_fix, lead_holder), as the
-# binary gives its own (noAgentPsBound); one cut off fails as a ps that failed does.
+# LEAD_PS_WAIT: seconds each of wait --lead's bash ps reads may take (poll_ps, main_red_fix), as the binary
+# gives its own (noAgentPsBound, and pidLockPsBound for lead_holder's); one cut off fails as a ps that failed does.
 LEAD_PS_WAIT=10
 # poll_ps [fresh] — set NO_AGENT_PS to this poll's process list, reading ps only when the poll has none
 # yet. fresh reads it again (resend_pass's re-check before an Enter) and keeps the new list for the
@@ -1541,14 +1541,11 @@ lead_wake() {
   done <<< "${new%$'\n'}"
 }
 
-# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: a ps read that fails or that
-# LEAD_PS_WAIT cuts off names none, so pid_lock reclaims the file.
-lead_holder() {
-  local pid
-  pid="$(cat "${LEAD_PID}" 2>/dev/null)" || return 0
-  if [[ "${pid}" =~ ^[0-9]+$ ]] && within "${LEAD_PS_WAIT}" ps -p "${pid}" -o command= </dev/null 2>/dev/null \
-    | grep -q -- 'swarm.sh wait --lead'; then echo "${pid}"; fi
-}
+# lead_holder — the pid in LEAD_PID when it is a live wait --lead, else nothing: the binary's
+# `_pid-lock holder lead` (cmd/swarm/pid_lock.go, internal/pidlock's LeadHolder), whose ps read
+# (ps -A -ww -o pid=,command=, within 10 s) names none when it fails or is cut off. It returns 0 whatever
+# the binary does, as before, so lead_lock's `pid="$(lead_holder)"` reads a binary that failed as no holder.
+lead_holder() { binary_run _pid-lock holder lead "${LEAD_PID}" || true; }
 
 # pid_lock <pid-file> <line> <holder> — link a file holding <line> (this run's pid first) into
 # <pid-file>, so it is never seen half written: the binary's `_pid-lock take` (cmd/swarm/pid_lock.go,
