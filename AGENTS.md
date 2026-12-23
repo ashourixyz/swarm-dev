@@ -410,7 +410,7 @@ Development rules for anyone, agent or person, working in this repository:
   The four protected packages (`internal/guard/`, `internal/merge/`, `internal/release/` and `internal/agentenv/`) import no package of the module but each other, `internal/iface` and `internal/clock`.
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
-  A start of `gh`, `herdr` or `curl` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
+  A start of `gh`, `herdr`, `curl` or `claude` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
   So does a start of a shell that runs a `-c` script, and of a wrapper such as `env`, `nohup`, `time`, `command`, `exec`, `nice` or `xargs`.
   The program must be a string literal or a module constant, or the deadline check fails the start; a line that ends `// no-timeout: <reason>` passes, and one with no reason fails.
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.

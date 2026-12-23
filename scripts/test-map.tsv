@@ -178,6 +178,10 @@ internal/boardpull/** cmd/swarm/pull_board*.go tests/diff_fixtures_pull_board.sh
 # deliver_prompt and prompt_settle's Go (internal/prompt, the _deliver-prompt, _agent-info and _prompt-settle
 # entries, herdr's Prompts, and deliver_prompt's body fixture): deliver_prompt's runs and rung_late's re-read reach them.
 internal/prompt/** cmd/swarm/prompt_reads*.go cmd/swarm/deliver_prompt*.go internal/iface/prompts.go internal/adapter/herdr/prompts*.go tests/diff_fixtures_deliver.sh	tests/agent_liveness_test.sh tests/sleep_scale_test.sh tests/step_up_slow_start_test.sh tests/tell_blocked_test.sh tests/agent_state_test.sh tests/escalate_ladder_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# rung_late's Go (internal/rung's Late, the _rung-late entry, and its body fixture): step-up's start_rung and restart's
+# restart_settle run it, which step_up_slow_start_test.sh, escalate_ladder_test.sh and restart_test.sh drive through
+# swarm.sh, and nopy_test.sh runs fx_rung_late_body with python3, awk, sed, perl and curl stubbed.
+internal/rung/late*.go cmd/swarm/rung_late*.go tests/diff_fixtures_rung_late.sh	tests/step_up_slow_start_test.sh tests/escalate_ladder_test.sh tests/restart_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # is_builder's Go (internal/waitagent's IsBuilder, the _is-builder entry): wait_agent's goal and nudge runs reach it,
 # which nudge_idle_test.sh and epic_wait_session_test.sh drive. It comes before the internal/waitagent row.
 internal/waitagent/builder*.go cmd/swarm/is_builder*.go	tests/nudge_idle_test.sh tests/epic_wait_session_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
@@ -213,7 +217,7 @@ internal/closebuild/**	tests/close_test.sh tests/close_arms_test.sh tests/incide
 # resume one or hold one at the top rung, then nopy_test.sh and diff_run_test.sh for its body fixture, and the Go
 # row's tests as its floor; go test covers the package, replaying the bash's recorded runs (its testdata/story/record.sh).
 # It comes before the Go module row, which would take it.
-internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+internal/stepup/** cmd/swarm/step_up_story*.go tests/diff_fixtures_step_up_story.sh	tests/escalate_ladder_test.sh tests/escalate_triggers_test.sh tests/ladder_top_rung_test.sh tests/step_lock_mixed_test.sh tests/tell_arms_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
 # builder_model's Go (internal/ladder's BuilderModel, the _builder-model entry): restart, the step-up readers and the no-agent
 # exit reach it, which restart_test.sh, escalate_ladder_test.sh, ladder_top_rung_test.sh and no_agent_test.sh drive;
 # nopy_test.sh runs fx_builder_model_body, and the Go row's tests are its floor. It comes before the Go module row.
@@ -525,6 +529,9 @@ cmd/swarm/waiting_agents*.go internal/panes/waiting*.go	tests/review_test.sh tes
 # row, upgrade_test.sh upgrade's resume, and nopy_test.sh runs fx_session_body with python3 stubbed. The Go row's
 # tests are its floor, since a path takes this row and not that one.
 cmd/swarm/session_for_pane*.go internal/panes/session*.go internal/panes/testdata/session.json internal/adapter/herdr/agents*.go	tests/config_test.sh tests/cost_test.sh tests/upgrade_test.sh tests/nopy_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh
+# The bounded reads swarm.sh agent makes (Agents, ClaudeAgentsWithin, WorkspaceList through listsRun):
+# start_deadlines_test.sh hangs each in turn. The row holds the tests each file took from its own row too.
+internal/adapter/herdr/herdr.go internal/adapter/herdr/lists.go internal/adapter/herdr/versions.go internal/adapter/herdr/workspaces.go	tests/start_deadlines_test.sh tests/doc_check_test.sh tests/port_swarm_names_test.sh tests/port_locks_test.sh tests/port_fields_test.sh tests/command_names_test.sh tests/binary_dispatch_test.sh tests/removed_test.sh tests/events_fixture_test.sh tests/where_test.sh tests/swarms_test.sh tests/status_states_test.sh tests/report_deadline_test.sh tests/config_test.sh tests/events_test.sh tests/resume_report_test.sh tests/nopy_test.sh tests/diff_run_test.sh tests/workspace_labels_test.sh tests/incidents_test.sh tests/review_handoff_gaps_test.sh tests/herdr_big_lists_test.sh
 # require_claude's and require_herdr_version's _require-claude and _require-herdr-version entries, internal/startcheck
 # and the herdr adapter's version reads: config_test.sh drives require_claude, events_test.sh and resume_report_test.sh
 # a start's checks, and nopy_test.sh runs fx_versions_body with python3 stubbed.

@@ -13,6 +13,6 @@ import (
 func (r Runner) ClaudeAgents(ctx context.Context) ([]byte, error) {
 	ctx, cancel := sleepJoin(r, ctx)
 	defer cancel()
-	out, _, err := run(ctx, exec.CommandContext(ctx, "claude", "agents", "--json"))
+	out, _, err := run(ctx, exec.CommandContext(ctx, "claude", "agents", "--json")) // no-timeout: the caller's ctx bounds it (watch, red_scan, close_idle, close_panes and free_name pass a deadline); one that passes context.Background() gets its bound when its command is ported
 	return out, err
 }

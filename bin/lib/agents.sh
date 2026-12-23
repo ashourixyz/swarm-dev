@@ -452,26 +452,12 @@ deliver_prompt() {
   binary_run _deliver-prompt "$1" "$2" "${target}" "${4:-}" "${DELIVER_LINE:-}" "${SETTLE_READS}" "${BRIEF_RETRIES}" "${START_BACKOFF}" || exit 1
 }
 
-# SETTLE_READS: how many times deliver_prompt and prompt_settle read an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
+# SETTLE_READS: how many times deliver_prompt reads an agent, 5 s apart: for PROMPT_TIMEOUT_MS, as long
 # as a prompt has to be taken up, so a slow starter still idle after herdr's 5 s is not sent it again.
-# DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, as rung_late holds a
-# SETTLE_READS of its own; the binary's start reads it as fable's rule leaves it (prompt.FableReads).
+# DEFAULT_SETTLE_READS keeps that value for binary_run to hand the binary, whatever SETTLE_READS a
+# caller holds; the binary's start reads it as fable's rule leaves it (prompt.FableReads).
 DEFAULT_SETTLE_READS=$((PROMPT_TIMEOUT_MS / 5000 > 1 ? PROMPT_TIMEOUT_MS / 5000 : 1))
 SETTLE_READS="${DEFAULT_SETTLE_READS}"
-
-# prompt_settle <target> <status-before> <completion-before> [<name> <mark> <line> [logonly]] — after a prompt
-# that went out (or may have) with no status in herdr's reply, read the agent (herdr agent get) until it
-# shows it took it, and print what came of it, against herdr's read before the prompt (a status
-# of - or unknown there is no baseline). rung_late calls it; deliver_prompt's binary settles as it does. taken: working, blocked, a completion_seq that was not there
-# before (a turn finished since), or, given <name>, its Claude session showing it took the prompt
-# (session_took past <mark>, for <line>; with logonly, its log alone), so a turn herdr's screen misses
-# or reads as unclear, or a short one between two reads, counts. "again <status>": no turn ran: idle before and on the last read with no
-# completion_seq, or done with the same completion_seq. Else "unsure <why>": two failed reads in a
-# row (herdr down), no baseline, or anything else. The binary's _prompt-settle entry
-# (cmd/swarm/prompt_reads.go, internal/prompt's Settle) reads, each read after a scaled 5 s nap.
-prompt_settle() {
-  binary_run _prompt-settle "$1" "$2" "$3" "${SETTLE_READS}" "${@:4}"
-}
 
 # session_took <name> <mark> <line> [logonly] — succeed when <name>'s Claude session shows it took a
 # prompt: Claude Code reads it busy or waiting (one claude_agents call; not with logonly, for a session
