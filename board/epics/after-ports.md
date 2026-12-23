@@ -32,6 +32,9 @@ HLD goals 11 and 22, and the other new behaviour that waits for a port inside th
 
 ## Constraints
 
+Split on 2026-12-23 into after-ports-tidy, after-ports-gh-api and after-ports-lead-items. Their Constraints replace these: the lines below are as planned on 2026-12-13, and the bash they name has since moved to Go.
+
+
 - A new flag, command or setting is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
 - tidy's worktree part is bash (tidy_worktrees, bin/lib/lifecycle.sh:2318) until close-tidy-go and tidy-switch in port-close.
 - The shared read holds only open story/* PRs (bin/lib/merge.sh:3376, :3389), so it cannot say a board or release PR merged or closed (contradiction 13). The tidy story names its source, such as merge's own lines in .swarm/events.tsv, and which caller pays for any gh read (HLD:372).

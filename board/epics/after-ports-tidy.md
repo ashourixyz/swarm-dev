@@ -28,9 +28,9 @@ HLD goal 11, the tidy part of after-ports: the drive's tidy removes the worktree
 
 ## Constraints
 
-- A new flag is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
+- A new flag is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1721). Nothing here merges until the last port patch is cut (HLD:483).
 - tidy's worktree part is Go now: Worktrees in internal/tidy/tidy.go (internal/tidy/doc.go), run by cmd/swarm/tidy.go. port-close moved it from bash's tidy_worktrees.
-- The shared poll read holds only open story/* PRs, so it cannot say whether a board or release PR merged or closed (contradiction 13). The plan cites its Go home on main. The story names its source, such as merge's own lines in .swarm/events.tsv, and which caller pays for any gh read (HLD:372).
+- The shared poll read holds only open story/* PRs, so it cannot say whether a board or release PR merged or closed (contradiction 13). The plan cites its Go home on main. The story names its source, such as merge's own lines in .swarm/events.tsv, and which caller pays for any gh read (HLD:373).
 - The superseded lead's record is newest-lead's lead file. A stop never sends STOP or TSTP, which the guard refuses. Signal code stays in cmd/swarm/signals.go. The story first checks whether the daemon an old lead ran under is shared (HLD:352).
 - stage3-exit lists stage 3's markers and names, so a new name is added there.
 - It carries `stage: v0.49.0`.

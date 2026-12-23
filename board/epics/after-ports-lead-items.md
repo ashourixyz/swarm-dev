@@ -24,15 +24,15 @@ The three small v0.49.0 items of after-ports that each wait on a port: a stale f
 - `merge --asked` (merge-asked) and the wake floor (wake-floor).
 - `wait --lead`'s `superseded:` exit: port-lead-wait is outside the four patches (contradiction 9).
 - The rest of after-ports: tidy (after-ports-tidy) and `gh_api` (after-ports-gh-api).
-- The other 9 stage-3 epics: v0.49.0 does not wait on them (HLD:512).
+- The other 9 stage-3 epics: v0.49.0 does not wait on them (HLD:513).
 
 ## Constraints
 
-- A new flag or command is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
+- A new flag or command is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1721). Nothing here merges until the last port patch is cut (HLD:483).
 - These are Go now: `log-finding` is internal/logfinding with cmd/swarm/logfinding.go (port-board-writers), and a stale outcome goes in internal/outcomes. `tell` sends a note only to a conductor (cmd/swarm/tell.go), and the note path is internal/conductornote (port-reconcile). The conductor's stop rules came over in conduct-stop-rules-go (port-story).
 - `merge` and `board-pr` are Go (port-merge, port-board-pr): internal/merge and cmd/swarm/board_pr.go.
 - The superseded lead's record is newest-lead's lead file.
-- Listed on the plan's board PR under the carve-out (HLD:473): merge's superseded refusal.
+- Listed on the plan's board PR under the carve-out (HLD:474): merge's superseded refusal.
 - stage3-exit lists stage 3's markers and names, so a new name is added there.
 - It carries `stage: v0.49.0`.
 
