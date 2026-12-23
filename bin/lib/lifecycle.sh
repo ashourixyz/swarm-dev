@@ -649,17 +649,8 @@ step_due() {
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.
-ladder_next() {
-  local m r rank floor
-  rank="$(model_rank "$1")" || return 1
-  # shellcheck disable=SC2154 # CFG_min_model is set from bin/settings/ by load_settings
-  floor="$(model_rank "${CFG_min_model}")"
-  for m in ${CFG_escalate_ladder//,/ }; do
-    r="$(model_rank "${m}")"
-    if (( r > rank && r >= floor )); then echo "${m}"; return 0; fi
-  done
-  return 1
-}
+# The binary's _ladder-next entry (cmd/swarm/ladder_next.go, internal/ladder's Next) does it.
+ladder_next() { binary_run _ladder-next "$@"; }
 
 # step_lock <dir> — take a lock: make <dir> with this shell's pid in it. Held by a live pid, or by
 # one still writing its pid, it fails; held by a pid that is gone, it is taken over.
