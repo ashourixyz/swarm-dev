@@ -488,11 +488,14 @@ stale="$(
   source "${REPO}/bin/lib/agents.sh"
   # shellcheck source=bin/lib/lifecycle.sh
   source "${REPO}/bin/lib/lifecycle.sh"
+  # within, which times the poll_ps read. Not followed: the fails of merge.sh would shadow this test for shellcheck.
+  # shellcheck source=/dev/null
+  source "${REPO}/bin/lib/merge.sh"
   POLL_PS="last poll"; POLL_PS_OK=1; LEAD_AGENTS_OK=""
   resend_pass
-  # shellcheck disable=SC2329  # poll_ps calls it, in place of the real ps
-  ps() { echo "this poll"; }
-  poll_ps && echo "${NO_AGENT_PS}"
+  # A ps on PATH, in place of the real one: within execs it, so a function would not do.
+  mkdir -p "${ROOT}/stale-bin"; printf '#!/bin/sh\necho "this poll"\n' > "${ROOT}/stale-bin/ps"; chmod +x "${ROOT}/stale-bin/ps"
+  PATH="${ROOT}/stale-bin:${PATH}" poll_ps && echo "${NO_AGENT_PS}"
 )"
 check "a poll's resend_pass drops the last poll's process list" "${stale}" "this poll"
 # resend_busy takes the binary's _resend-busy exit 1 alone as no delivery under way: any other exit, a check
