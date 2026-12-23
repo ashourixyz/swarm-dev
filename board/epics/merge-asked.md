@@ -29,7 +29,7 @@ HLD goal 5. The operator can have the swarm merge one PR they name: `swarm.sh me
 
 ## Constraints
 
-- A new flag is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1572). Nothing here merges until the last port patch is cut (HLD:483).
+- A new flag is a feature, and a merged feature blocks every patch until the next minor (docs/reference-merging.md:1721). Nothing here merges until the last port patch is cut (HLD:483).
 - merge has no Go body until port-merge's merge-run-go and merge-switch land. `--asked` depends on merge-refuse-red-base, so the red-base check exists first (HLD:265).
 - The guard is Python inside hooks/merge-guard.sh (check_cmd, :303-316) until port-guard, which waits on port-merge and port-upgrade (board/epics/port-guard.md:4). Contradiction 10: the epic's first story is that decision, and no other story is ready before it.
 - merge's pane check trusts the caller's environment (bin/lib/merge.sh:303, :313), so the guard's refusal is the second check. The guard tells an agent's session by SWARM_AGENT (hooks/merge-guard.sh:363).
