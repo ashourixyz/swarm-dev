@@ -6,7 +6,7 @@ kind: stage
 # close runs in Go
 
 swarm.sh close, and the forms of it that merge, reconcile, step-up and a review start run, now run in the binary, and their bash is gone.
-Every close and archive fixture prints, exits and writes what it did, but for the three here.
+Every close and archive fixture prints, exits and writes what it did, but for the four here.
 
 - close_conductor_between: to tell a conductor between turns, bash's between_turns listed herdr's agents twice more, for the agent's pane and for its session.
   The binary reads both from the list the close already has, so herdr gets two `agent list` calls fewer, and the stub's log, h/log, holds two fewer.
@@ -15,6 +15,8 @@ Every close and archive fixture prints, exits and writes what it did, but for th
   On a tree without it they run nothing, as tests/diff_fixtures_close.sh's cl_body says, so against such a tree the whole run is new: the line it prints, the stub's files, the pane-closed line and the calls.
   The `close - -` line in events.tsv is the build's, which runs swarm.sh close once to read the frame.
   fx_close_review and fx_close_conductor run the same closes through swarm.sh on both trees, with no difference.
+- close_stepped_up (tests/diff_fixtures_lead_block.sh): a bare close the ladder steps up runs `swarm.sh _ladder-step` from the binary, which starts it with SWARM_PROJECT set to the project, as it starts every bash arm.
+  The new builder's launch wrapper, h/su.1, exports SWARM_PROJECT then, as tell-switch.md says of a findings tell's step-up.
 
 ## close_conductor_between file:<root>/h/log
 
@@ -174,4 +176,11 @@ Every close and archive fixture prints, exits and writes what it did, but for th
 +herdr agent list
 +herdr tab list --workspace w
 +herdr pane close w:20
+```
+
+## close_stepped_up file:<root>/h/su.1
+
+```diff
+ export SWARM_LEAD_DRIVE=off
++export SWARM_PROJECT=<root>/proj
 ```
