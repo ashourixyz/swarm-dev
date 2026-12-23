@@ -316,7 +316,7 @@ restart_fresh_ready() {
 # The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
 builder_model() { binary_run _builder-model "$1"; }
 
-# ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (wait
+# ladder_step <slug> <trigger> [findings] — a _step-up of <slug> for a trigger swarm.sh saw itself (wait
 # --stall's; close, tell, watch and a review pane's wait-pr run the Go in process): 0 when it stepped up;
 # STEP_UP_PARTWAY when it failed after closing the builder, and the caller stops; STEP_UP_BUSY when
 # another step-up or a restart of it holds the lock, and the caller touches nothing; any other status
