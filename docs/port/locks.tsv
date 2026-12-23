@@ -40,8 +40,6 @@
 .swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	internal/stepup/ladder.go	LadderStep	dirlock.TakePid(d.Store, lock, d.Pid)	1
 .swarm/lead/pid + .swarm/lead/pid.reclaim	link-pid + perl-mkdir	the holder function finds no live holder: removed under its .reclaim, then linked again	bin/lib/lifecycle.sh	lead_lock	pid_lock "${LEAD_PID}" "$$" lead_holder	1
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	lead_bridge_starts	review_restart "$1" "$2" "$3"	1
-<caller's path>	link-pid	the holder function finds no live holder: removed under its .reclaim, then linked again	bin/lib/lifecycle.sh	pid_lock	"$1"	1
-<caller's path>.reclaim	perl-mkdir	never: the take dies after 5 s, naming it	bin/lib/lifecycle.sh	pid_lock	"$1.reclaim"	1
 .swarm/locks/step-up-<slug>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take	cmd/swarm/restart.go	deps	dirlock.TakePid(c.store, lock, os.Getppid())	1
 .swarm/lead/review-<slug>.restart.lock	perl-mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	bin/lib/lifecycle.sh	review_restart	"${lock}"	1
 .swarm/lead/review-<slug>.restart.lock	mkdir	never: tried once; until it goes, the story gets its no-review line with no restart	internal/leadstart/restart.go	Restart	MakeDir(lock)	1
@@ -88,6 +86,7 @@
 <caller's path>	link-pid	the holder the caller passes finds no live holder: removed under its .reclaim, only while it still holds what was read, then linked again; a link whose temp name stays counts as taken	internal/pidlock/pidlock.go	pidlockLinked	MoveNew(tmp, file)	1
 <caller's path>.reclaim	perl-mkdir	never: the take gives up after 50 tries, a sleep of 0.1 s after each, naming it	internal/pidlock/pidlock.go	Take	MakeDir(reclaim)	1
 <caller's path> + <caller's path>.reclaim	link-pid + perl-mkdir	a live wait --lead holder gets USR1, then KILL 5 s later while the same pid holds; a dead one's file is reclaimed as Take does	internal/pidlock/pidlock.go	Lead	Take(d, file, strconv.Itoa(d.Pid), LeadHolder)	1
+<caller's path> + <caller's path>.reclaim	link-pid + perl-mkdir	the holder kind's holder (internal/pidlock's LeadHolder or UpgradeHolder) finds no live holder: removed under its .reclaim, only while it still holds what was read, then linked again, as internal/pidlock's Take does; bash's pid_lock runs it as `_pid-lock take`	cmd/swarm/pid_lock.go	pidLock	pidlock.Take(d, file, line, holder)	1
 <caller's path>	o-excl	never: it passes the create to the store while a ci_gate head's wait lasts; after the wait, the create fails at once, so a poll cache reader waiting on another's lock stops and reads for itself	internal/prqueue/heads.go	CreateExclusive	CreateExclusive(path, data)	1
 .swarm/stall-waits/<agent>@<pane>	o-excl	a pid that no longer runs, or no pid past 10 s: removed under its .break folder only while it still holds what was read, then created again; the wait runs unclaimed if that fails	internal/stall/wait_ends.go	Claim	CreateExclusive(path, []byte(strconv.Itoa(c.Pid)+"\n"))	1
 .swarm/stall-waits/<agent>@<pane>.break	mkdir	older than 10 s: removed, then the claim is tried again	internal/stall/wait_ends.go	breakStale	MakeDir(brk)	1

@@ -6,9 +6,10 @@
 # conductor, a label record, and red checks and CI lines cut by ci_data. Every kind but clear-red leaves
 # events.tsv as it was, and clear-red adds only the main-green line clear_red_main logs.
 # The agent kinds: a claude stub's listing and one that hangs past the bound, a herdr process-info stub,
-# a builder's model on record and none, a worktree and none, an upgrade running and gone, manual-slug for
-# a ready story's builder, a builder whose story is not ready and an agent that is no builder, and
-# pr-held for an unheld PR, a costs: money story's and one while a story cannot be read.
+# a builder's model on record and none, a worktree and none, manual-slug for a ready story's builder, a
+# builder whose story is not ready and an agent that is no builder, and pr-held for an unheld PR, a
+# costs: money story's and one while a story cannot be read. The upgrade kind is gone: the binary reads
+# upgrade_holder in-process (cmd/swarm/pid_lock_test.go's TestPidLockHolder).
 # gh is a stub on PATH that reads every head's checks as passed.
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh
@@ -18,8 +19,7 @@ SWARM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/bin/swarm.sh"
 tmp="$(mktemp -d)" || { echo "mktemp -d failed" >&2; exit 1; }
 [ -d "${tmp}" ] || { echo "mktemp -d failed" >&2; exit 1; }
 ROOT="$(cd "${tmp}" && pwd -P)"
-up_pid=""
-trap '[[ -z "${up_pid}" ]] || kill "${up_pid}" 2>/dev/null || true; stop_test_group; chmod -R u+rw "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
+trap 'stop_test_group; chmod -R u+rw "${ROOT}" 2>/dev/null || true; rm -rf "${ROOT}"' EXIT
 export CLAUDE_CONFIG_DIR="${ROOT}/claude-config"   # under its own root, as every test's is (sleep_scale_test.sh)
 fails=0
 check() { # <name> <want> <got>
@@ -146,15 +146,6 @@ check "build-exists is 0 for a story with a worktree and 1 for one with neither 
   "$(printf 'build-exists\tsb\t0\nbuild-exists\tsn\t1')" "$(reads build-exists "${P}" sb sn)"
 check "manual-slug names a ready story's builder's story, - for a builder whose story is not ready, and 1 for no builder" \
   "$(printf 'manual-slug\tsr\tsr\t0\nmanual-slug\tsb\t-\t0\nmanual-slug\treview-sb\t-\t1')" "$(reads manual-slug sr sb review-sb)"
-
-# An upgrade: a process whose command line holds `swarm.sh upgrade`, named in upgrade.pid.
-mkdir -p "${ROOT}/fake"; printf 'sleep 60\n' > "${ROOT}/fake/swarm.sh"
-bash "${ROOT}/fake/swarm.sh" upgrade & up_pid=$!
-echo "${up_pid} e /tmp/up.log" > "${P}/.swarm/upgrade.pid"
-check "upgrade gives upgrade_holder's line while the upgrade runs" "$(printf 'upgrade\te pid %s, log /tmp/up.log' "${up_pid}")" "$(reads upgrade)"
-kill "${up_pid}" 2>/dev/null || true; wait "${up_pid}" 2>/dev/null || true; up_pid=""
-rc=0; out="$(reads upgrade)" || rc=$?
-check "and no record, exiting 0, once its pid is gone" "0|" "${rc}|${out}"
 
 U1=https://github.com/o/r/pull/11; U2=https://github.com/o/r/pull/12; U3=https://github.com/o/r/pull/13
 printf -- '---\nkind: code\nstatus: review\nprs: %s\n---\n\n# su\n' "${U1}" > "${P}/docs/stories/su.md"

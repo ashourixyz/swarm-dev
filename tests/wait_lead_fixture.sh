@@ -104,15 +104,14 @@ case "$1 $2" in
   *) echo '{"result":{}}' ;;
 esac
 STUB
-# Three levers hang one read form each for 60 s, logging the read to ${ROOT}/ps.cut first: ${FX}/ps.hang.cmd
-# (-A -ww -o command=), ${FX}/ps.hang.pidcmd (-A -ww -o pid=,command=) and ${FX}/ps.hang.p (-p). fresh leaves
-# them alone: lead_ps_bounds_test.sh sets each for one case and removes it when the case ends.
+# Two levers hang one read form each for 60 s, logging the read to ${ROOT}/ps.cut first: ${FX}/ps.hang.cmd
+# (-A -ww -o command=) and ${FX}/ps.hang.pidcmd (-A -ww -o pid=,command=). fresh leaves them alone:
+# lead_ps_bounds_test.sh sets each for one case and removes it when the case ends.
 printf '#!/bin/sh\nFX="%s"; PS="%s"; CUT="%s"\n' "${FX}" "$(command -v ps)" "${ROOT}/ps.cut" > "${ROOT}/bin/ps"
 cat >> "${ROOT}/bin/ps" <<'STUB'
 case " $* " in
   *" -A -ww -o command= "*) [ ! -e "${FX}/ps.hang.cmd" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
   *" -A -ww -o pid=,command= "*) [ ! -e "${FX}/ps.hang.pidcmd" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
-  *" -p "*) [ ! -e "${FX}/ps.hang.p" ] || { echo "$*" >> "${CUT}"; exec sleep 60; } ;;
 esac
 case " $* " in
   # Less the real swarm.sh merges: other tests on the machine run them on o/r.
