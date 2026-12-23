@@ -57,6 +57,10 @@ const (
 	// stepUpGitBound and stepUpHerdrBound bound the git and herdr reads step_up and start_rung ran bare.
 	stepUpGitBound   = 30 * time.Second
 	stepUpHerdrBound = 30 * time.Second
+	// stepUpStopGrace is how long a close that did not close waits for a stop to land before it is read
+	// as the pane kept, a refusal. ponytail: a fixed grace; a stop that lands later reads as a refusal, as
+	// one that comes after bash's close_end did.
+	stepUpStopGrace = time.Second
 )
 
 func init() {
@@ -205,6 +209,13 @@ func (w *stepUpWire) deps() stepup.StepUpDeps {
 				return closeagent.ShutKept, err
 			}
 			shut, err := p.Shut(w.slug)
+			if shut != closeagent.ShutClosed || err != nil {
+				// The group's stop kills the close's herdr call, which can end before this process's catch
+				// (signals.go) cancels ctx, so a close that did not close waits up to stepUpStopGrace for it.
+				grace, done := context.WithTimeout(ctx, stepUpStopGrace)
+				<-grace.Done()
+				done()
+			}
 			// A close the stop cut short says nothing of the pane: bash's trap ran before close_end could set
 			// CLOSE_PANE_KEPT, so step_up_failed read it as a failure partway, never a refusal.
 			if code, ok := stepup.FailedStatus(context.Cause(ctx)); ctx.Err() != nil && ok {
