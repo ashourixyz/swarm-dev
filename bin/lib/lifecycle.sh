@@ -84,6 +84,19 @@ TOP_RUNG_FINDINGS="${CFG_top_rung_rounds}"
 STEP_UP_PARTWAY=4
 STEP_UP_BUSY=5
 
+# step_up_story <slug> — die, naming why, unless <slug>'s story can be stepped up: on the board, ready,
+# of a kind an agent builds (agent_kind), not a stacked child held for review (held_by:, which
+# the story command never starts again), not under the lead's hold, with a worktree, and, as a close asks, no PR on story/<slug>
+# merged or set to auto-merge (its build is done, not stuck) and gh able to list them. STEP_SRC is its
+# repo dir, STEP_PR its open PR's URL, or empty when it has none, and STEP_PRS gh's list of them. The
+# binary's _step-up-story (cmd/swarm/step_up_story.go, internal/stepup's Story) decides, printing the three
+# a line each, gh's list last; this runs in the caller's shell, so a die (its refusal) is the command's own.
+step_up_story() {
+  local out
+  out="$(binary_run _step-up-story "$1")" || die "${out}"
+  STEP_SRC="${out%%$'\n'*}"; out="${out#*$'\n'}"; STEP_PR="${out%%$'\n'*}"; STEP_PRS="${out#*$'\n'}"
+}
+
 # exit_on_signals — set once a command's EXIT trap is set (restart_build's):
 # a HUP or TERM exits 128 + its number, so that trap runs (bash 3.2 runs none on a signal with no trap),
 # and ignores any later signal, so it cannot cut the trap short. A Ctrl-C or a pane's close signals the
