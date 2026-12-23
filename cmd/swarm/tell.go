@@ -639,13 +639,20 @@ func (r tellRules) ReviewRound(slug string) string {
 	return out
 }
 
+// TopRung is topRungRead for slug: a frame AGENT_NAME_MAX that is no whole number holds no top rung, said
+// on stderr, as bash's top_rung printed builder_model's line and returned 1.
 func (r tellRules) TopRung(slug string) bool {
-	return r.w.c.swarm(io.Discard, "_top-rung", slug) == 0
+	top, err := topRungRead(r.w.c, slug)
+	if err != nil {
+		_, _ = io.WriteString(r.w.c.stderr, "swarm: _top-rung: "+err.Error()+"\n")
+	}
+	return top
 }
 
+// TopRungSince is eventreads.TopRungSince under the agent name rounds' BuildStarted reads.
 func (r tellRules) TopRungSince(slug string) string {
-	out, _ := r.w.read(r.w.c, 0, "_top-rung-since", slug)
-	return out
+	c := r.w.c
+	return eventreads.TopRungSince(c.store, c.frame.eventsLog, slug, report.AgentName(slug))
 }
 
 // TopRungHold is `_top-rung-hold`: 0 held it; its refusal's own line (top_rung_hold's "was not held")

@@ -26,6 +26,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/hold"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/leadblock"
 	"github.com/redscaresu/swarm-dev/internal/prqueue"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 )
@@ -57,8 +58,6 @@ const (
 	closeNotCause     = 1 // _close-cause's exit for a word that is no cause
 	closeAgentMaxArgs = 2 // _close-agent <name> [cause]
 	closeCauseArgs    = 1 // _close-cause <word>
-	closeListedYes    = "1"
-	closeListedNo     = "0"
 	closeCommand      = "close"
 	closeAgentName    = "_close-agent"
 	closeCauseName    = "_close-cause"
@@ -217,14 +216,6 @@ func closeArm(c *call, out io.Writer, name string, args ...string) error {
 	return &closeArmError{code: code, line: last}
 }
 
-// closeListed is whether the close listed the story's PRs, as `_impossible-story` takes it.
-func closeListed(listed bool) string {
-	if listed {
-		return closeListedYes
-	}
-	return closeListedNo
-}
-
 // closeWire is one close's wiring: what its last Shut did with the pane (CLOSE_PANE_KEPT and
 // CLOSE_REFUSED), and herdr's agent list, read once for Busy's pane reads.
 type closeWire struct {
@@ -266,11 +257,11 @@ func (w *closeWire) deps(panes closeOpener, all bool, builds closeagent.Builds, 
 		StepUpPartway: partway, StepUpBusy: busy,
 		Keep: keep.Keep, BackToReady: keep.BackToReady, Busy: keep.Busy, Held: w.held,
 		ImpossibleStory: func(slug, prs string, listed bool) error {
-			return closeArm(c, c.stdout, "_impossible-story", slug, closeListed(listed), prs)
+			return impossibleStoryClose(c, writer, leadblock.ImpossibleInput{Slug: slug, PRs: prs, Listed: listed})
 		},
 		HeldStory: func(slug, cause, prs string) error { return closeArm(c, c.stdout, "_held-story", slug, cause, prs) },
 		EscalateStory: func(slug string, attempt int, prs string) error {
-			return closeArm(c, c.stdout, "_escalate-story", slug, strconv.Itoa(attempt), prs)
+			return escalateStory(c, writer, slug, strconv.Itoa(attempt), prs)
 		},
 		RecordIncident: func(name, outcome, slug string) error {
 			return closeArm(c, c.stdout, "_record-incident", name, outcome, slug)

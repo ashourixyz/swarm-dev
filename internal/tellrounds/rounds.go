@@ -3,7 +3,7 @@
 // counts as one (tell_round_fields), the ladder's two gates on a findings tell, the top-rung hold and
 // the step-up, in tell_agent's order, and its goal step. The binary's tell entry (cmd/swarm/tell.go)
 // fills Deps, its Rules through tell-arms' swarm.sh arms (_review-round, which the binary's
-// internal/review gives, _top-rung, _top-rung-since, _top-rung-hold, _ladder-step and _findings-goal)
+// internal/review gives, _top-rung, _top-rung-hold, _ladder-step and _findings-goal), its TopRungSince
 // and BuildStarted through internal/eventreads.
 package tellrounds
 
@@ -57,9 +57,9 @@ const (
 type Rules interface {
 	// ReviewRound is review_round <slug>: the review round a findings tell ends.
 	ReviewRound(slug string) string
-	// TopRung is top_rung <slug>'s exit 0: its builder is on or above the ladder's top rung.
+	// TopRung is _top-rung <slug>'s exit 0 (ladder.TopRung): its builder is on or above the ladder's top rung.
 	TopRung(slug string) bool
-	// TopRungSince is what top_rung_since <slug> prints: when top-rung rounds count from.
+	// TopRungSince is top_rung_since <slug> (internal/eventreads): when top-rung rounds count from.
 	TopRungSince(slug string) string
 	// TopRungHold is top_rung_hold <slug> <findings> <round>: how it ended, and its die's line when
 	// it died.
@@ -156,8 +156,8 @@ func (d Deps) Gates(slug, name, kind, findings string) Gate {
 		return Gate{}
 	}
 	g := Gate{Round: d.Rules.ReviewRound(slug)}
-	// With escalate_ladder empty no ladder rule runs: bash's top_rung and ladder_step return 1 at once
-	// (bin/lib/lifecycle.sh), so neither gate stops the tell.
+	// With escalate_ladder empty no ladder rule runs: _top-rung and ladder_step return 1 at once
+	// (cmd/swarm/top_rung.go, bin/lib/lifecycle.sh), so neither gate stops the tell.
 	if d.Ladder == "" {
 		return g
 	}

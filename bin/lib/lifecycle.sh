@@ -680,11 +680,10 @@ step_lock() {
   echo "$$" > "$1/pid"
 }
 
-# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>.
-stepped_up_since() {
-  awk -F'\t' -v s="$1" -v t="$2" "${EVENT_OUTCOME_AWK}"'
-    $2 == "escalate" && $3 == s && $1 >= t && outcome($5) ~ /^ok/ { f = 1 } END { exit !f }' "${EVENTS_LOG}" 2>/dev/null
-}
+# stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
+# runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
+# SteppedUpSince) does it.
+stepped_up_since() { binary_run _stepped-up-since "$@"; }
 
 # handover_brief <slug> <src> <base> <trigger> <from> <to> [findings] — the next rung's brief, or with
 # trigger restart a fresh builder's on the same model (restart_fresh), and with restart-manual one's
@@ -816,48 +815,6 @@ handover_from() {
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-# NO_KIND_LINE: escalated_from:'s value for a story that had no kind: line (built as code), so reset
-# takes the line out again and the file is its committed text. internal/reset's NoKindLine is its Go copy,
-# which reset reads and internal/leadblock writes: keep the two in step.
-NO_KIND_LINE="code (default)"
-
-# escalate_story <slug> <attempt> <prs> — after a counted close of an escalate build (the role on
-# the newest agents.tsv line for the slug's agent), the story is the lead's to decide (lead_block),
-# with a block naming the lead's choices. A story reset once already (reset_at) is offered only drop.
-# The close of any other build changes nothing here.
-escalate_story() {
-  local f="${BOARD}/stories/$1.md" role from text when put k
-  role="$(awk -F'\t' -v n="$(agent_name "$1")" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null || true)"
-  [[ "${role}" == escalate ]] || return 0
-  from="$(get_fm "${f}" kind)"; from="${from:-${NO_KIND_LINE}}"
-  put="puts back \`kind: ${from}\`"
-  [[ "${from}" != "${NO_KIND_LINE}" ]] || put="takes the \`kind:\` line out again (it had none, so it builds as code)"
-  when="$(reset_at "$1")"
-  text="**Escalated.** Attempt $2, built on Fable, failed, so no agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'
-  if [[ -n "${when}" ]]; then
-    text+="- It was reset once already (${when}), and \`swarm.sh reset\` refuses a second, so drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  else
-    text+="- Re-scope the story, then run \`swarm.sh reset $1 <reason>\`, which ${put} while it still says \`kind: lead\` (a kind you set yourself stays), and clears \`attempts:\`. When the board is in the story's repo, a builder reads the story from the branch it starts from: merge the re-scope as a board PR first, then reset and pull the board in one go. At most one reset per story: after a second failed escalate build, drop it."$'\n'
-    text+="- Or drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  fi
-  k="$(lead_block "$1" "${text}" "$3")"
-  record_event escalated "$1" "ok (attempts $2, ${k} PRs)"
-  echo "escalated: $1 is kind: lead now, for the lead to reset or drop"
-}
-
-# impossible_story <slug> <prs> <listed> — after `close <slug> impossible`, the builder replied
-# IMPOSSIBLE: the story's **Done when** cannot be met, so, like a failed Fable build, it is the lead's
-# to decide: a lead_block with no **You:** step, naming the lead's choices, with <prs> (gh's
-# list). Unless <listed> is 1, the close listed no PRs, and the block says so. attempts: stays as it was.
-impossible_story() {
-  local when choice none=""
-  when="$(reset_at "$1")"
-  choice="- Re-scope its **Done when** (the judge called it impossible from the builder's session), then run \`swarm.sh reset $1 <reason>\`, which puts its kind back so it is built again. When the board is in the story's repo, a builder reads the story from the branch it starts from: merge the re-scope as a board PR first, then reset and pull the board in one go."$'\n'"- Or drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  [[ -z "${when}" ]] || choice="- It was reset once already (${when}), and \`swarm.sh reset\` refuses a second, so drop it: run \`swarm.sh drop $1 <reason>\`, and put a re-scoped **Done when** in a new story if it is still wanted."
-  [[ "$3" == 1 ]] || none="swarm.sh did not list the PRs on story/$1, so look at them before you reset it: \`gh pr list --head story/$1 --state all\` in its repo."
-  lead_block "$1" "**Impossible.** The builder replied \`IMPOSSIBLE:\`, and this build was not counted as an attempt. No agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'"${choice}" "$2" "${none}" >/dev/null
-  echo "impossible: $1 is kind: lead now, for the lead to re-scope or drop"
-}
 
 # held_story <slug> <cause> <prs> — after `close <slug> paused` or `close <slug> cleared-on-error`
 # ends a build, the story is held for the lead: a lead_block with no **You:** step and held_for: <cause>, so
@@ -872,27 +829,9 @@ held_story() {
   echo "held: $1 is kind: lead now (${2}), for the lead to lift the hold with reset, or drop"
 }
 
-# top_rung <slug> — with escalate_ladder set, <slug>'s builder is on or above the ladder's top rung: on
-# one of LADDER_MODELS with no rung above it (ladder_next), as an escalate_after Fable build is with a
-# ladder that tops out lower (sonnet,opus), so no step-up is left.
-top_rung() {
-  local m
-  [[ -n "${CFG_escalate_ladder:-}" ]] || return 1
-  m="$(builder_model "$1")"
-  model_rank "${m}" >/dev/null && ! ladder_next "${m}" >/dev/null
-}
-
-# top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
-# ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
-top_rung_since() {
-  awk -F'\t' -v s="$1" -v t="$(build_started "$1")" "${EVENT_OUTCOME_AWK}"'
-    $2 ~ /^reset/ && $3 == s && index(outcome($5), "ok") == 1 && $1 > t { t = $1 }
-    END { print t }' "${EVENTS_LOG}" 2>/dev/null || true
-}
-
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
-# rung (top_rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
+# rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
 # step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
 # whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
 # (step_up_story: ready, an agent's kind, no held_by:, a worktree, no PR merged or set to auto-merge, gh
@@ -935,7 +874,7 @@ top_rung_story() {
 }
 
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
-# kind (NO_KIND_LINE when it has no kind: line), still ready, and a block in its escalated_file with <text>
+# kind (internal/reset's NoKindLine when it has no kind: line), still ready, and a block in its escalated_file with <text>
 # and every PR in <prs> (gh's list), or [none] when <prs> has none (by default, that no
 # PR was found). The block is written first, whole, so a failure leaves the story as it was. Prints how
 # many PRs it named. The binary's _lead-block (cmd/swarm/lead_block.go, internal/leadblock) does it, and
@@ -1242,6 +1181,7 @@ open_story_prs() {
 # head of a base red_mains holds, it runs clear_red_main, as reconcile's clear of its green mains does. It prints nothing on
 # stdout, and when the binary gives no answer it fails with LEAD_BASES and the memory as they were.
 lead_bases() {
+  # shellcheck disable=SC2034 # lead_exchange sets it by name, and lead_bases reads none of its output
   local none
   lead_exchange none _lead-bases "$(red_mains)" "${LEAD_PRS_WAIT}" "${LEAD_PRS_WARN_AFTER}" "${BASE_HEAD_WAIT}" "${BASE_CI_WAIT}" "${LEAD_BASES}"
 }

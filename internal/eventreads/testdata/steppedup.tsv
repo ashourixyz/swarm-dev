@@ -1,0 +1,10 @@
+2026-12-01T00:00:00Z	escalate	s1	w:me	ok (stalled: sonnet -> opus)
+2026-12-01T01:00:00Z	escalate	s2	w:me	failed: no rung
+2026-12-01T02:00:00Z	escalate	s3	w:me	ok ~~ version=0.48.7
+2026-12-01T03:00:00Z	escalate	s4	w:me	failed ~~ note=ok
+2026-12-01T04:00:00Z	story	s5	w:me	ok
+2026-12-01T05:00:00Z	escalate	s6	w:me	not ok
+2026-12-01T06:00:00Z	escalate	s7	w:me	ok
+2026-12-01T07:00:00Z	escalate	s7	w:me	failed: again
+2026-12-01T08:00:00Z	escalate	S8.x	w:me	ok
+2026-12-01T09:00:00Z	escalate	s9	w:me
