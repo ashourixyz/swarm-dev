@@ -816,34 +816,6 @@ handover_from() {
 # escalated_file <slug> — where lead_block writes the lead's block: .swarm/escalated/<slug>, never the
 # tracked story file, and not STATE_DIR, whose top-level names are tab labels. reset (internal/reset) deletes it.
 escalated_file() { echo "${PROJECT_DIR}/.swarm/escalated/$1"; }
-# NO_KIND_LINE: escalated_from:'s value for a story that had no kind: line (built as code), so reset
-# takes the line out again and the file is its committed text. internal/reset's NoKindLine is its Go copy,
-# which reset reads and internal/leadblock writes: keep the two in step.
-NO_KIND_LINE="code (default)"
-
-# escalate_story <slug> <attempt> <prs> — after a counted close of an escalate build (the role on
-# the newest agents.tsv line for the slug's agent), the story is the lead's to decide (lead_block),
-# with a block naming the lead's choices. A story reset once already (reset_at) is offered only drop.
-# The close of any other build changes nothing here.
-escalate_story() {
-  local f="${BOARD}/stories/$1.md" role from text when put k
-  role="$(awk -F'\t' -v n="$(agent_name "$1")" '$3 == n { r = $2 } END { print r }' "${AGENTS_LOG}" 2>/dev/null || true)"
-  [[ "${role}" == escalate ]] || return 0
-  from="$(get_fm "${f}" kind)"; from="${from:-${NO_KIND_LINE}}"
-  put="puts back \`kind: ${from}\`"
-  [[ "${from}" != "${NO_KIND_LINE}" ]] || put="takes the \`kind:\` line out again (it had none, so it builds as code)"
-  when="$(reset_at "$1")"
-  text="**Escalated.** Attempt $2, built on Fable, failed, so no agent builds this story until the lead decides, then tells the user what it chose and why:"$'\n\n'
-  if [[ -n "${when}" ]]; then
-    text+="- It was reset once already (${when}), and \`swarm.sh reset\` refuses a second, so drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  else
-    text+="- Re-scope the story, then run \`swarm.sh reset $1 <reason>\`, which ${put} while it still says \`kind: lead\` (a kind you set yourself stays), and clears \`attempts:\`. When the board is in the story's repo, a builder reads the story from the branch it starts from: merge the re-scope as a board PR first, then reset and pull the board in one go. At most one reset per story: after a second failed escalate build, drop it."$'\n'
-    text+="- Or drop it: run \`swarm.sh drop $1 <reason>\`, which takes this story off the board, and commit the change in a board PR."
-  fi
-  k="$(lead_block "$1" "${text}" "$3")"
-  record_event escalated "$1" "ok (attempts $2, ${k} PRs)"
-  echo "escalated: $1 is kind: lead now, for the lead to reset or drop"
-}
 
 # top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
 # ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
@@ -898,7 +870,7 @@ top_rung_story() {
 }
 
 # lead_block <slug> <text> <prs> [none] — no agent builds the story now: kind: lead, escalated_from: its
-# kind (NO_KIND_LINE when it has no kind: line), still ready, and a block in its escalated_file with <text>
+# kind (internal/reset's NoKindLine when it has no kind: line), still ready, and a block in its escalated_file with <text>
 # and every PR in <prs> (gh's list), or [none] when <prs> has none (by default, that no
 # PR was found). The block is written first, whole, so a failure leaves the story as it was. Prints how
 # many PRs it named. The binary's _lead-block (cmd/swarm/lead_block.go, internal/leadblock) does it, and
