@@ -250,7 +250,7 @@ func (d PassDeps) rows() ([]passRow, bool) {
 		if len(f) < passCols || f[0] == "" {
 			continue
 		}
-		rows = append(rows, passRow{f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]})
+		rows = append(rows, passRow{f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]}) // outcome-scan: ok f[4] is the count column of a row Rows gives; this line reads no events.tsv line
 	}
 	return rows, true
 }
