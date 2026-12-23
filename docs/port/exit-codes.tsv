@@ -425,8 +425,9 @@ _tell-queue-check	1	missing name or token, or a --herdr-wait under 1 or no whole
 _tell-strays	0	handed on each queued tell whose check stopped, then printed every .undelivered line, nothing with none	cmd/swarm/tell_check.go:tellCheckStraysRun	cmd/swarm/tell_check_test.go
 _tell-strays	1	the store cannot move a file only where nothing is, which it says, or stdout failed	cmd/swarm/tell_check.go:tellCheckStraysRun	none
 _tell-strays	2	given an argument; says so	cmd/swarm/tell_check.go:tellCheckStraysRun	none
-_top-rung	0	the builder is on or above the ladder's top rung	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
-_top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	bin/lib/lifecycle.sh:top_rung	tests/tell_arms_test.sh
+_top-rung	0	the builder is on or above the ladder's top rung	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
+_top-rung	1	the ladder is off, or the builder has a rung above it or is on no ladder model	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go tests/tell_arms_test.sh
+_top-rung	2	other than one argument, or with the ladder set a frame AGENT_NAME_MAX that is no whole number; says so	cmd/swarm/top_rung.go:topRungCmd	cmd/swarm/top_rung_test.go
 _top-rung-hold	0	the story is held for the lead (held_for: top-rung)	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-hold	1	refused: a step-up, restart or hold of it holds its lock, it is held already (escalated_from:), or no step-up could run; or its hold failed partway; says why	bin/lib/lifecycle.sh:top_rung_hold	tests/tell_arms_test.sh
 _top-rung-since	0	printed when top-rung findings rounds count from	bin/lib/lifecycle.sh:top_rung_since	tests/tell_arms_test.sh

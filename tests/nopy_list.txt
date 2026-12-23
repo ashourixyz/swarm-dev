@@ -258,6 +258,7 @@ builder_state_body python3 awk
 builder_model_body python3 awk sed perl curl tr
 tell_body python3 awk sed perl curl
 tell_queue_body python3 sed curl
+top_rung_body python3 awk sed perl curl
 pane_stop_body python3 awk sed perl cksum tr
 story_items_body python3 awk sed perl
 story_conductor_body python3 awk sed perl curl

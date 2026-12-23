@@ -872,16 +872,6 @@ held_story() {
   echo "held: $1 is kind: lead now (${2}), for the lead to lift the hold with reset, or drop"
 }
 
-# top_rung <slug> — with escalate_ladder set, <slug>'s builder is on or above the ladder's top rung: on
-# one of LADDER_MODELS with no rung above it (ladder_next), as an escalate_after Fable build is with a
-# ladder that tops out lower (sonnet,opus), so no step-up is left.
-top_rung() {
-  local m
-  [[ -n "${CFG_escalate_ladder:-}" ]] || return 1
-  m="$(builder_model "$1")"
-  model_rank "${m}" >/dev/null && ! ladder_next "${m}" >/dev/null
-}
-
 # top_rung_since <slug> — when top-rung findings rounds count from: the newer of build_started and an
 # ok reset of <slug>, so a builder kept through the lead's reset gets fresh rounds.
 top_rung_since() {
@@ -892,7 +882,7 @@ top_rung_since() {
 
 # top_rung_hold <slug> <findings> <round> — a findings tell's hold (the binary's tell, through
 # _top-rung-hold: internal/tellrounds' Gates) of a build on or above the ladder's top
-# rung (top_rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
+# rung (the binary's _top-rung) drawing findings round <round> (TOP_RUNG_FINDINGS or more) there. Under the story's
 # step-up lock (ladder_step's), so two tells never both hold it: a story held already (escalated_from:,
 # whatever its status) is refused, and it is held (top_rung_story) only where a step-up could run
 # (step_up_story: ready, an agent's kind, no held_by:, a worktree, no PR merged or set to auto-merge, gh
