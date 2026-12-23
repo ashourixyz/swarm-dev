@@ -349,7 +349,7 @@ func (w *tellWire) queueDeps() tellqueue.Deps {
 		ListFail: q.ListFail, Later: q.Later, Lock: q.Lock, Unlock: q.Unlock, CheckLive: q.CheckLive,
 		Pid: os.Getpid(), Random: func() int { return waitPrJitter(tellRandom) }, Now: clock.Real,
 		Start: func(name, token string) (int, error) {
-			return c.bridgeStart("tell-queue-check", append(w.waitArgs(), name, token)...)
+			return c.bridgeStart(bridgeDetach{}, "_tell-queue-check", append(w.waitArgs(), name, token)...)
 		},
 	}
 }
@@ -472,7 +472,7 @@ func (w *tellWire) noteDeps() notes.Deps {
 			return prompt.DeliverOnce(r, name, pane, text)
 		},
 		StartLater: func(name, base, token string) error {
-			_, err := c.bridgeStart("note-wake", append(w.waitArgs(), name, base, token)...)
+			_, err := c.bridgeStart(bridgeDetach{}, "_note-wake", append(w.waitArgs(), name, base, token)...)
 			return err
 		},
 		Rand: func() int { return waitPrJitter(tellRandom) },
