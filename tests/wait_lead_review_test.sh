@@ -2,7 +2,7 @@
 # wait_lead_review_test.sh — wait_lead_test.sh's cases on review items: with merge = human a review item
 # whose PR head is green wakes it, printing one line for it, under each merge mode; and under
 # merge = human, a reviewed PR whose HLD grants merge reaches the lead.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh).
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh).
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
 # shellcheck source=tests/test_helpers.sh

@@ -15,7 +15,7 @@
 #     (internal/prqueue/review.go's ReviewItems), and no stopped: line.
 # Under merge = human, a PR that waits on the user's merge gets its merge: line and no stopped: line,
 # even with a stop note on record.
-# gh, herdr, ln and ps are stubs on PATH (wait_lead_fixture.sh); herdr lists conduct-e in pane w:c,
+# gh, herdr and ps are stubs on PATH (wait_lead_fixture.sh); herdr lists conduct-e in pane w:c,
 # which .swarm/state/e names as the project's.
 # shellcheck disable=SC2034,SC2153,SC2154 # wait_lead_fixture.sh runs SWARM, uses lpid and tpid, and sets fails and the rest
 set -euo pipefail
