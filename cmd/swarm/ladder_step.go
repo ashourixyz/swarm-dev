@@ -53,8 +53,8 @@ func ladderStepCmd(c *call) int {
 // close's, tell's and the red scan's in place of the bridge. The lock names this process, and build
 // starts and builder models are read from the frame's events.tsv and agents.tsv. The step-up is `<bash>
 // <home>/bin/swarm.sh _step-up <slug> <trigger> [findings]` through c.swarm, <bash> bash's path on PATH
-// as bash's "${BASH}" gave it (bridgeBashPath), with c's environment
-// (SWARM_STALL_READS among it), stdin, stdout and stderr, and under c's context when it has one, so a
+// as bash's "${BASH}" gave it (bridgeBashPath), with c's environment (a stalled one's reads
+// among it), stdin, stdout and stderr, and under c's context when it has one, so a
 // red scan's step-up dies at wait-pr's deadline. It catches no signal. It fails on a frame whose
 // STEP_UP_BUSY or AGENT_NAME_MAX is no whole number.
 func newLadderStep(c *call) (ladderStep, error) {
