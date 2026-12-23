@@ -9,7 +9,8 @@
 # output, its stderr merged in (the warning), then RUNG_LATE_DONE. A tree with bin/ported/_rung-late runs
 # its binary straight, with the frame set here, never through swarm.sh, whose own start runs awk, so
 # tests/nopy_list.txt can bar python3, awk, sed, perl and curl for it. An older tree runs its own bash
-# rung_late, its lines out of that tree's bin/lib/lifecycle.sh after bin/swarm.sh's agent_name and
+# rung_late, its lines out of that tree's bin/lib/lifecycle.sh after bin/swarm.sh's agent_name and json
+# line (which a tree whose list_field read herdr in Python, v0.47.2, the stage's from tag, calls) and
 # bin/lib/agents.sh and bin/lib/binary.sh, with deliver_prompt's body fixture's stand-ins. Once the
 # entry is on main every base has the marker, so that side runs only on the PR that ported it.
 # diff_run.sh sources this file, and every other tests/diff_fixtures_*.sh, by a glob; its header says
@@ -57,7 +58,7 @@ STUB
 '"${RUNG_LATE_RUN}" _ "${bin}")
     return 0
   fi
-  { sed -n '/^agent_name() {/,/^}/p' "${TREE}/bin/swarm.sh"; sed -n '/^rung_late() {/,/^}/p' "${TREE}/bin/lib/lifecycle.sh"; } > "${ROOT}/late.sh"
+  { sed -n -e '/^json() {/p' -e '/^agent_name() {/,/^}/p' "${TREE}/bin/swarm.sh"; sed -n '/^rung_late() {/,/^}/p' "${TREE}/bin/lib/lifecycle.sh"; } > "${ROOT}/late.sh"
   # shellcheck disable=SC2016 # the program expands its own names
   FX_CMD=(bash -c 'PROJECT_DIR="$2" BOARD="$2/docs" SWARM_HOME="$1" STATE_DIR="$2/.swarm/state" AGENT_NAME_MAX=32
 source "$1/bin/lib/agents.sh"; source "$1/bin/lib/binary.sh"; source "$3"
