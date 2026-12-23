@@ -246,6 +246,10 @@ _pane-check	143	a TERM (129 a HUP, 130 an INT) stopped its herdr call; herdr and
 _pane-stop	0	printed the stop the pane's text ends on, or nothing for none	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
 _pane-stop	1	stdin could not be read, or stdout would not take the line; says so	cmd/swarm/pane_check.go:paneCheckStop	none
 _pane-stop	2	given an argument; says so	cmd/swarm/pane_check.go:paneCheckStop	cmd/swarm/pane_check_test.go
+_pid-lock	0	take linked a file holding the line into the pid file; holder printed the live holder's line, or nothing when none holds the file	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
+_pid-lock	1	take could not write its temp file or the pid file, or the .reclaim beside a dead holder's file stayed through its 50 tries; dies saying which, and bash's pid_lock exits with it	internal/pidlock/pidlock.go:Take	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
+_pid-lock	2	not take <file> <line> lead|upgrade or holder lead|upgrade <file>; says so	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go
+_pid-lock	3	take found a live holder of the pid file, which it leaves as it is; bash's pid_lock returns 1	cmd/swarm/pid_lock.go:pidLock	cmd/swarm/pid_lock_test.go tests/pid_lock_mixed_test.sh
 _pr-fetch	0	fetched PR <n>'s head and <base> into refs/swarm/dropped-lines/<n>-<id>/head and /base, the head the one given, and printed the refs' stem, the base commit and the clone on three lines	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	a stop, its line on stdout starting `<who>: `, the refs deleted: no such repo, a clone with no origin or another repo's, a fetch past its wait or failing, a ref left with no commit, a head that is not <head>	internal/merge/prfetch.go:PRFetch	internal/merge/prfetch_test.go
 _pr-fetch	1	not eight arguments, a <n> or <id> that is not digits, or a <moved wait> that is no whole number; says so on stderr	cmd/swarm/pr_fetch.go:prFetchEntry	cmd/swarm/pr_fetch_test.go

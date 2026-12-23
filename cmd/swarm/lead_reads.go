@@ -31,7 +31,6 @@ const (
 	leadReadsProcessKind     = "process-info"
 	leadReadsModelKind       = "builder-model"
 	leadReadsBuildKind       = "build-exists"
-	leadReadsUpgradeKind     = "upgrade"
 	leadReadsManualKind      = "manual-slug"
 	leadReadsPRHeldKind      = "pr-held"
 )
@@ -348,22 +347,6 @@ func leadReadsBuildExists(run leadReadsRunner, repoDir string, slugs []string) (
 		out = append(out, b)
 	}
 	return out, nil
-}
-
-// leadReadsUpgrade is the upgrade kind: upgrade_holder's line, `<scope> pid <pid>, log <log>`, for the
-// upgrade running in the project, and whether one runs. More than one line is an error.
-func leadReadsUpgrade(run leadReadsRunner) (string, bool, error) {
-	vals, err := leadReadsRead(run, nil, leadReadsUpgradeKind, leadReadsUpgradeKind)
-	if err != nil {
-		return "", false, err
-	}
-	switch len(vals) {
-	case 0:
-		return "", false, nil
-	case 1:
-		return vals[0], true, nil
-	}
-	return "", false, fmt.Errorf("_lead-reads upgrade answered %d lines, not one or none", len(vals))
 }
 
 // leadReadsManualSlug is the manual-slug kind: for each agent, the ready story it builds (manual_slug)

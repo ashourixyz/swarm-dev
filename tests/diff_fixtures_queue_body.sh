@@ -4,8 +4,8 @@
 # which bars python3, awk, sed, perl and curl for it. It runs the tree's binary straight, with the frame
 # the tree's swarm.sh hands that entry, never through swarm.sh, whose own start runs awk (bin/swarm.sh's
 # SWARM_SLEEP_SCALE check). SWARMDEV_HOME names a stub plugin root whose swarm.sh answers _lead-reads
-# holds (none), builder-model (every builder on opus), review-pass (no pass), ci-data (each line as it
-# is) and upgrade (none runs), starts no program, and fails every other call. ps on PATH prints no
+# holds (none), builder-model (every builder on opus), review-pass (no pass) and ci-data (each line as
+# it is), starts no program, and fails every other call. ps on PATH prints no
 # process. The body runs the entry on non-empty work, checks its exit, what it printed, the restack file
 # it appends to and the events.tsv line it writes, then prints QB_DONE, which its FX_EXPECT names. A tree
 # with no marker for the entry (bin/ported/_lead-queue) prints QB_DONE alone, so a --base run against a
@@ -108,7 +108,6 @@ qb_project() {
     '  "_lead-reads builder-model") shift 2; for s in "$@"; do printf "builder-model\t%s\topus\n" "${s}"; done; exit 0 ;;' \
     '  "_lead-reads review-pass") shift 2; while [ $# -ge 2 ]; do printf "review-pass\t%s\t%s\t1\n" "$1" "$2"; shift 2; done; exit 0 ;;' \
     '  "_lead-reads ci-data") while IFS= read -r l; do printf "ci-data\t%s\n" "${l}"; done; exit 0 ;;' \
-    '  "_lead-reads upgrade") exit 0 ;;' \
     'esac' \
     'printf "stub swarm.sh: no answer for %s\n" "$*" >&2; exit 1' > "${ROOT}/stub-home/bin/swarm.sh"
   # A read of every process prints none, never the machine's own, where another test's swarm.sh merge may run.

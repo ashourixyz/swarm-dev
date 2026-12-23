@@ -82,13 +82,14 @@ case "$1" in
 esac
 STUB
 printf '#!/bin/sh\necho "gh $*" >> "%s/scalls.log"\nexit 0\n' "${ROOT}" > "${SB}/gh"
-# ps runs the real ps, except that with PS_SLOW set, a read of pid 1 (the upgrade pid file's) made once
-# a skip file is in TMPDIR, so after a read was cut, notes itself (ps) and sleeps PS_SLOW s.
+# ps runs the real ps, except that with PS_SLOW set, a read of the process list with pids (the upgrade
+# holder's, through the binary's _pid-lock holder) made once a skip file is in TMPDIR, so after a read was
+# cut, notes itself (ps) and sleeps PS_SLOW s.
 printf '#!/bin/sh\nREAL_PS="%s"\n' "$(command -v ps)" > "${SB}/ps"
 cat >> "${SB}/ps" <<'STUB'
 cut=""
 for f in "${TMPDIR}"/swarm-report.*; do [ -e "${f}" ] && cut=1; done
-if [ -n "${PS_SLOW:-}" ] && [ -n "${cut}" ] && [ "$*" = "-p 1 -o command=" ]; then
+if [ -n "${PS_SLOW:-}" ] && [ -n "${cut}" ] && [ "$*" = "-A -ww -o pid=,command=" ]; then
   t="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"; echo "$$ ${t}" > "${STUB_NOTES}/ps.tmp" && mv "${STUB_NOTES}/ps.tmp" "${STUB_NOTES}/ps"
   exec sleep "${PS_SLOW}"
 fi
@@ -241,8 +242,8 @@ holds "status: the agent list's stub is gone by the report's deadline" "a < b + 
 
 # --- A TERM after a read was cut: its name is in the skip file, and only status's catch removes it.
 # claude's session list is cut at a 3 s deadline (on a slow machine an earlier read may be cut too),
-# then status's upgrade line, past the deadline, asks ps about the upgrade pid file's pid 1, and the
-# ps stub sleeps PS_SLOW s. (The no-agent check asks ps about it too, before any cut: that call runs.)
+# then status's upgrade line, past the deadline, reads ps for the upgrade pid file's pid 1, and the
+# ps stub sleeps PS_SLOW s. (The no-agent check reads that list too, before any cut: that call runs.)
 # The TERM lands there: the catch kills that bash read and the ps under it, removes the skip file and
 # exits 143.
 printf '1 - %s\n' "${ROOT}/upgrade.log" > "${SP}/.swarm/upgrade.pid"
