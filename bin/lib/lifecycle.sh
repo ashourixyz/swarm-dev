@@ -1634,8 +1634,9 @@ lead_gone() {
 # lead_lock — make this run the one wait --lead (pid_lock): stop any live holder of LEAD_PID (an
 # earlier run, whose output may go unread) and take it. The holder gets a USR1, which its lead_signal
 # answers at once while it sleeps (a run from before USR1 had a trap simply ends on it); one still there
-# 5 s later is in a slow read that holds its trap back, and gets a KILL, which ends it with nothing
-# printed. The pid file goes on exit (lead_exit, wait_lead's EXIT trap), only while it still names this run.
+# after lead_gone (5 s and its holder reads) is in a slow read that holds its trap back, and gets a KILL,
+# which ends it with nothing printed. The pid file goes on exit (lead_exit, wait_lead's EXIT trap), only
+# while it still names this run.
 lead_lock() {
   local pid
   until pid_lock "${LEAD_PID}" "$$" lead_holder; do
@@ -2184,7 +2185,9 @@ upgrade_detach_whats_new() {
 # upgrade_holder — the scope (- for every agent), pid and log of the upgrade running in this project
 # (UPGRADE_PID): `<scope> pid <pid>, log <log>`, through the binary's `_pid-lock holder upgrade`
 # (cmd/swarm/pid_lock.go, internal/pidlock's UpgradeHolder). Fails when none runs: the file is gone, or
-# its pid is not a swarm.sh upgrade now (it exited, and the pid may have gone to another process).
+# its pid is not a swarm.sh upgrade now (it exited, and the pid may have gone to another process). A ps
+# read that fails, or that the binary cuts off after 10 s, names none too, so upgrade_lock reclaims the
+# file, as pid_lock does the lead's: bash's ps -p had no bound.
 upgrade_holder() { local h; h="$(binary_run _pid-lock holder upgrade "${UPGRADE_PID}")" && [[ -n "${h}" ]] && echo "${h}"; }
 
 # upgrade_busy [epic] — say which upgrade runs in this project (upgrade_holder): exits 0 when it moves
