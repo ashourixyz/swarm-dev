@@ -267,7 +267,7 @@ func TestDroppedGitCalls(t *testing.T) {
 		want = append(want, iface.GitCall{Dir: r.dir, Bound: 120 * time.Second, Args: prefixed})
 	}
 	if !reflect.DeepEqual(rec.calls, want) {
-		t.Errorf("git calls:\n%q\nwant\n%q", rec.calls, want)
+		t.Errorf("git calls:\n%+v\nwant\n%+v", rec.calls, want)
 	}
 }
 
