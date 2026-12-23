@@ -3,9 +3,9 @@
 # through EVENT_OUTCOME_AWK's outcome(), so a key=value tail on a row changes nothing they decide.
 # Over the fixture (events_tail_helpers.sh) plus synthetic rows for what it lacks, once plain and once
 # with a tail on every row: login_incident and review_rounds give the same answer for
-# every target, and the plain run gives a non-trivial one for some target; sign_held over sign-blocked:
-# and sign-clear: incidents holds and fails as expected, appends no duplicate on repeated blocked polls
-# and one line on a clear, alike in both. And the writer contract: every fixture outcome written
+# every target, and the plain run gives a non-trivial one for some target. The sign hold's reads of
+# sign-blocked: and sign-clear: incidents are internal/stall's SignHeld, held by its own Go tests
+# (internal/stall/held_test.go). And the writer contract: every fixture outcome written
 # through append_event with k=v reads back through events_outcome.py as the outcome and {k: v}.
 # The functions run in a copy of swarm.sh without its last line (main "$@"; exit), sourced in a
 # stand-in project, beside a link to the real bin/lib.
@@ -54,7 +54,7 @@ check "the separator is agents.sh's EVENT_SEP" same "${SEP}" " ~~ "
 TAIL="${SEP}k=v"
 
 # The fixture, then synthetic rows for the cases it lacks: login incidents left open, closed by an ok
-# tell or review-agent start, and kept open across an api-error; sign-blocked and sign-clear incidents.
+# tell or review-agent start, and kept open across an api-error.
 EV="${ROOT}/events.tsv"
 cp "${EVENTS_FIXTURE}" "${EV}"
 SYN_N=0
@@ -66,9 +66,6 @@ syn incident zzlogin-kept "login: Login expired"
 syn incident zzlogin-kept "api-error: API Error: 500"
 syn incident review-zzlr "login: Login expired"
 syn review-agent zzlr ok
-syn incident zzsb "sign-blocked: zzsb (unsigned work since no commit)"
-syn incident zzsc "sign-blocked: zzsc (unsigned work since no commit)"
-syn incident zzsc "sign-clear: zzsc"
 # pair <name> — ${ROOT}/<name>/plain/proj and ${ROOT}/<name>/tailed/proj over EV, the second with TAIL.
 pair() {
   events_project "${ROOT}/$1/plain/proj" "${EV}" && events_project "${ROOT}/$1/tailed/proj" "${EV}" "${TAIL}"
@@ -107,46 +104,6 @@ tailed="$(cd "${ROOT}/counts/tailed/proj" && in_swarm "${COUNTS_SH}" "${TARGETS}
 check "review_rounds gives the same for every target, plain and tailed" same "${tailed}" "${plain}"
 check "review_rounds is past round 1 with a review started for some target, plain" \
   grep -qE ' ([2-9]|[1-9][0-9]+) [1-9][0-9]*$' <<< "${plain}"
-
-# --- sign_held <name> <name> 1, its probe saying blocked, blocked, clear, clear, blocked; its worktree
-# the project itself (no commit yet). Prints each poll's state and status, then <name>'s incidents.
-SIGNS_SH="$(cat <<'SH'
-repo_dir() { pwd -P; }
-worktree_for() { pwd -P; }
-sign_blocked() { echo "${SIGN_STATE}"; [[ "${SIGN_STATE}" == blocked ]]; }
-for SIGN_STATE in blocked blocked clear clear blocked; do
-  rc=0; sign_held "$1" "$1" 1 || rc=$?
-  echo "${SIGN_STATE} ${rc}"
-done
-awk -F'\t' -v n="$1" "${EVENT_OUTCOME_AWK}"'$2 == "incident" && $3 == n { print outcome($5) }' "${EVENTS_LOG}"
-SH
-)"
-signs() { in_swarm "${SIGNS_SH}" "$1"; }
-pair sign
-P="${ROOT}/sign/plain/proj"; T="${ROOT}/sign/tailed/proj"
-polls="blocked 0
-blocked 0
-clear 1
-clear 1
-blocked 0"
-# zzsb's newest incident is the blocked line: the blocked polls add nothing, the first clear adds one
-# and the last blocked one.
-want="${polls}
-sign-blocked: zzsb (unsigned work since no commit)
-sign-clear: zzsb
-sign-blocked: zzsb (unsigned work since no commit)"
-check "sign_held after an inline sign-blocked:, plain: no duplicate, one clear" same "$(cd "${P}" && signs zzsb)" "${want}"
-check "sign_held after an inline sign-blocked:, tailed, its own lines with a field too: the same" \
-  same "$(cd "${T}" && TAILED=1 signs zzsb)" "${want}"
-# zzsc's newest is a clear: the first blocked poll adds one, and the first clear one more.
-want="${polls}
-sign-blocked: zzsc (unsigned work since no commit)
-sign-clear: zzsc
-sign-blocked: zzsc (unsigned work since no commit)
-sign-clear: zzsc
-sign-blocked: zzsc (unsigned work since no commit)"
-check "sign_held after an inline sign-clear:, plain" same "$(cd "${P}" && signs zzsc)" "${want}"
-check "sign_held after an inline sign-clear:, tailed: the same" same "$(cd "${T}" && TAILED=1 signs zzsc)" "${want}"
 
 # --- The writer contract over the fixture: each row's outcome, through append_event with k=v.
 W="${ROOT}/write/proj"

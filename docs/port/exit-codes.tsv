@@ -16,6 +16,9 @@ _agent-env-names	0	printed agent_env's names this session has, and the ones Foun
 _agent-env-names	2	given an argument; says so	cmd/swarm/story_env.go:storyEnvAgentNames	none
 _agent-info	0	printed herdr agent get's status and completion_seq, - for each it lacks	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
 _agent-info	2	not one argument; says so	cmd/swarm/prompt_reads.go:promptReadsInfo	cmd/swarm/prompt_reads_test.go
+_agent-stalled	0	the builder stalled: printed its minutes, then bg=0 test=0 sign=0	cmd/swarm/stall_reads.go:stallReadsAgentStalled	cmd/swarm/stall_reads_test.go
+_agent-stalled	1	no stall: no story, a sign of life within stall_minutes, a test run, a background task, a PR update or a signer that holds it; prints nothing	cmd/swarm/stall_reads.go:stallReadsAgentStalled	cmd/swarm/stall_reads_test.go
+_agent-stalled	2	not three arguments, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsStart	cmd/swarm/stall_reads_test.go
 _api-stopped	0	the agent's turn ended on an API Error (api-error or model-error) and herdr reads it done or idle	bin/lib/agents.sh:api_stopped	tests/tell_arms_test.sh
 _api-stopped	1	no such stop on its pane, or herdr reads the agent busy	bin/lib/agents.sh:stop_kind	tests/tell_arms_test.sh
 _agent-fields	0	printed the agent's slug= and role= fields, or an empty line for neither	cmd/swarm/close_records.go:runAgentFields	cmd/swarm/close_records_test.go
@@ -370,7 +373,8 @@ _sign-blocked-lines	2	given an argument; says so	cmd/swarm/lead_agent_lines.go:l
 _stacked-parents	0	printed the child's parents in the mode asked on one line, an empty line for none: a log that is not there has none	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	1	events.tsv is there but cannot be read; says so and prints nothing	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
 _stacked-parents	2	not one or two arguments, or a mode other than on or left; says so	cmd/swarm/stacked_parents.go:stackedParentsCmd	cmd/swarm/stacked_parents_test.go
-_stall-reads	0	printed stall_reads' line: bg=, test= and sign=, each 0 or 1	bin/lib/agents.sh:stall_reads	tests/tell_arms_test.sh
+_stall-reads	0	printed the three reads: bg=, test= and sign=, each 0 or 1	cmd/swarm/stall_reads.go:stallReadsReads	tests/tell_arms_test.sh cmd/swarm/stall_reads_test.go
+_stall-reads	2	not two arguments, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsStart	cmd/swarm/stall_reads_test.go
 _start-agent	0	the agent started and took its brief; printed <name> <pane> <kind>:<model>:<effort>	cmd/swarm/agent.go:agentStart	none
 _start-agent	1	the start was refused or failed; says why on stderr	cmd/swarm/agent.go:agentStart	none
 _start-agent	2	not 9 to 12 arguments, or the frame's paths or limits cannot be read; says so	cmd/swarm/agent.go:agentStartCmd	cmd/swarm/agent_test.go
@@ -432,6 +436,8 @@ _unsent-lines	0	printed the unsent brief: lines	cmd/swarm/no_agent.go:noAgentUns
 _unsent-lines	1	next's wiring could not be set up; says why	cmd/swarm/no_agent.go:noAgentUnsentCmd	none
 _unsent-lines	2	not one argument, or a <listed> that is not 1, 0 or empty; says so	cmd/swarm/no_agent.go:noAgentUnsentCmd	cmd/swarm/no_agent_test.go
 _upgrade-state	0	printed the agent's state: idle, busy, gone or unknown	bin/lib/lifecycle.sh:upgrade_state	tests/tell_arms_test.sh
+_wait-activity	0	printed activity= and the reads that are 1, or none; or nothing, when the agent made progress since the wait began	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
+_wait-activity	2	not three arguments, a <since> that is no epoch, or the frame's stall_minutes, AGENT_NAME_MAX or PANE_DIR cannot be read; says so	cmd/swarm/stall_reads.go:stallReadsActivity	cmd/swarm/stall_reads_test.go
 agent	0	the agent started	cmd/swarm/agent.go:agentStart	tests/env_allowlist_test.sh
 agent	1	the story's env: line is bad; says why on stderr	cmd/swarm/agent.go:agentCmd	none
 agent	1	not running inside a herdr pane (HERDR_ENV is not 1); says so on stderr	cmd/swarm/agent.go:agentCmd	cmd/swarm/agent_test.go

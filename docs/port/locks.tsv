@@ -14,7 +14,7 @@
 # expr: for a primitive, the lock path as written there; for a call, the call itself. Whitespace is collapsed.
 # n: how many times that function takes that expr.
 #lock	protocol	stale	file	function	expr	n
-.swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	agent_stalled	sign_held "$1" "${slug}" "${own}"	1
+.swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; if that fails, nothing is logged	internal/stall/held.go	heldLog	dirlock.Take(d, dirlock.Lock{Path: lock, StaleAfter: heldLockStale})	1
 .swarm/panes/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; if that fails, the read runs without the lock	internal/panecheck/check.go	Check	dirlock.Take(lock, dirlock.Lock{Path: file + lockSuffix, StaleAfter: lockStale})	1
 .swarm/lead/agents-workspace.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 20 s	internal/nextpane/lead_agents.go	agentsWorkspace	dirlock.Take(dirlock.Deps{Store: d.Store, Now: d.Now, Sleep: d.Sleep}, dirlock.Lock{Path: lock, Wait: lockWait, StaleAfter: lockStale})	1
 <caller's path>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; the take fails after 50 tries, a sleep of 0.1 s after each	internal/tells/files.go	Lock	dirlock.Take(deps, lock)	1
@@ -24,8 +24,6 @@
 .swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/notes/wake.go	Later	d.Lock(base)	1
 .swarm/inbox/<conductor>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/notes/wake.go	Now	d.Lock(base)	2
 .swarm/agents.tsv.lock + .swarm/agents.tsv.lock.clear	mkdir-holder + mkdir	a holder pid that no longer runs, or no holder file and older than the wait: broken under <lock>.clear, logged as board-lock stale, then taken; one whose holder runs, never	internal/agentrecord/record.go	Record	d.Lock(p.Log+LockSuffix, p.Wait)	1
-.swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	sign_held	"${lock}"	2
-.swarm/panes/<agent>.sign.lock	perl-mkdir	older than a minute (find -mmin +1): removed and tried once more; if that fails, nothing is logged	bin/lib/agents.sh	stall_reads	sign_held "$1" "${slug}" "${own}"	1
 .swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellqueue/queue.go	Claim	d.Lock(q)	1
 .swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellqueue/queue.go	queueWrite	d.Lock(q)	1
 .swarm/tells/<agent>.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken	internal/tellhandoff/handoff.go	handoffTake	d.Lock(d.base(name))	1

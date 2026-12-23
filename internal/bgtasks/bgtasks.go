@@ -1,6 +1,6 @@
 // Package bgtasks decides whether an agent's Claude session waits on a background task it started,
 // as bin/lib/panes.py's bg_running did, rule for rule. bash's bg_running (bin/lib/agents.sh) asks it
-// through the binary's _bg-running entry, and sign_held reads TestRunStalls through `_bg-running --cap`.
+// through the binary's _bg-running entry, and internal/stall's SignHeld reads TestRunStalls.
 // between_turns asks Between (between.go), whether an agent is between turns, through
 // `_bg-running --between`.
 //
@@ -34,7 +34,7 @@ import (
 
 // TestRunStalls is how many stall_minutes a background task counts as work for (a swarm.sh wait has no
 // limit), and how old a builder's own last sign of life may be for an unsignable worktree to hold its
-// stall (agents.sh's sign_held). A test run in the pane (agents.sh's test_running) has no such limit.
+// stall (internal/stall's SignHeld). A test run in the pane (agents.sh's test_running) has no such limit.
 const TestRunStalls = 3
 
 // TaskBound is how long the check whether a process holds a task's output file may take; past it the
