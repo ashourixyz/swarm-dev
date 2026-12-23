@@ -2,7 +2,7 @@ package leadagents
 
 // sign.go is wait --lead's sign-blocked: line, ported from bin/lib/lifecycle.sh's sign_blocked_lines
 // and sign_seen: builders that cannot sign their work because the user's signing key is locked. A
-// conductor's wait --stall writes the incident (sign_held). The _sign-blocked-lines entry runs it
+// conductor's wait --stall writes the incident (internal/stall's SignHeld). The _sign-blocked-lines entry runs it
 // (cmd/swarm/lead_agent_lines.go).
 
 import (

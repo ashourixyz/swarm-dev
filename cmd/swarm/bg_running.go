@@ -18,9 +18,6 @@ const (
 	bgRunningMax = 5
 )
 
-// bgRunningCap is the one argument that has _bg-running print bgtasks.TestRunStalls.
-const bgRunningCap = "--cap"
-
 // bgRunningBetween is the first argument of the form that asks bgtasks' Between:
 // --between <agents.tsv> <name> <projects> <herdr status> [<session>]. bgRunningBetweenMin and
 // bgRunningBetweenMax count them all.
@@ -44,8 +41,8 @@ const (
 const bgRunningNo = 1
 
 func init() {
-	// bash's bg_running and sign_held (bin/lib/agents.sh) run it in place of the inline Python that
-	// called panes.py's bg_running and read its TEST_RUN_STALLS.
+	// bash's bg_running (bin/lib/agents.sh) runs it in place of the inline Python that called panes.py's
+	// bg_running.
 	register("_bg-running", entry{needsFrame: true, run: func(c *call) int {
 		return bgRunningCmd(c, herdr.Runner{}, clock.Real)
 	}})
@@ -60,20 +57,14 @@ func init() {
 // nothing. Where the Python raised (a log line or argument it could not read), it exits bgRunningNo
 // with one line on stderr, and logs no outcome, as the traceback did not.
 //
-// `_bg-running --cap` prints bgtasks.TestRunStalls, which sign_held reads. `_bg-running --between
-// <agents.tsv> <name> <projects> <herdr status> [<session>]` is bgRunningBetweenCmd's. With any other arguments it
-// exits exitUsage with one line.
+// `_bg-running --between <agents.tsv> <name> <projects> <herdr status> [<session>]` is
+// bgRunningBetweenCmd's. With any other arguments it exits exitUsage with one line.
 func bgRunningCmd(c *call, runner iface.AgentRunner, now func() time.Time) int {
-	if len(c.args) == 1 && c.args[0] == bgRunningCap {
-		// A stdout that fails to take the line leaves sign_held an empty cap, which it reads as no hold.
-		_, _ = c.stdout.Write([]byte(strconv.Itoa(bgtasks.TestRunStalls) + "\n"))
-		return 0
-	}
 	if len(c.args) > 0 && c.args[0] == bgRunningBetween {
 		return bgRunningBetweenCmd(c, runner)
 	}
 	if len(c.args) < bgRunningMin || len(c.args) > bgRunningMax {
-		return c.die(exitUsage, "_bg-running takes <agents.tsv> <name> <projects> <stall_minutes> [<now>], or --cap, and was given "+
+		return c.die(exitUsage, "_bg-running takes <agents.tsv> <name> <projects> <stall_minutes> [<now>], and was given "+
 			strconv.Itoa(len(c.args))+" argument(s)")
 	}
 	at := ""

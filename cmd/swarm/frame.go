@@ -112,6 +112,15 @@ const (
 	frameEnvStepUpBusy       = "SWARMDEV_STEP_UP_BUSY"       // lifecycle.sh's STEP_UP_BUSY
 )
 
+// What restart reads, as bash holds it and keeps it (manual_mark writes the marks, and the release reads
+// herdr's list within the wait): binary_run sets each on every run, empty values included; read each
+// through its accessor, which fails when the name is unset, and for HERDR_LIST_WAIT when the value is no
+// whole number.
+const (
+	frameEnvLeadManual    = "SWARMDEV_LEAD_MANUAL"     // bin/lib/lifecycle.sh's LEAD_MANUAL, <LEAD_DIR>/manual
+	frameEnvHerdrListWait = "SWARMDEV_HERDR_LIST_WAIT" // bin/lib/merge.sh's HERDR_LIST_WAIT
+)
+
 // fieldSpace is what bash's [[:space:]] matches in the C locale, the whitespace event_fields turns
 // into _.
 const fieldSpace = " \t\n\v\f\r"
@@ -232,6 +241,12 @@ func (f frame) stepUpPartway() (int, error) { return f.frameWholeField(frameEnvS
 
 // stepUpBusy is ladder_step's status when another step-up of the story, or a restart, holds its lock.
 func (f frame) stepUpBusy() (int, error) { return f.frameWholeField(frameEnvStepUpBusy) }
+
+// leadManual holds one manual mark per builder wait --lead last read in manual mode; an empty path is a value.
+func (f frame) leadManual() (string, error) { return f.frameStartField(frameEnvLeadManual) }
+
+// herdrListWait is how many seconds a read of herdr's agent list may take by default.
+func (f frame) herdrListWait() (int, error) { return f.frameWholeField(frameEnvHerdrListWait) }
 
 // frameWholeField is the frame field name as a whole number, or an error when it is unset or no whole number.
 func (f frame) frameWholeField(name string) (int, error) {
@@ -415,6 +430,9 @@ const fixtureStoryForm = "story-fields"
 // fixtureCloseForm is wrapper-fixture's first argument that prints the close fields alone (fixtureCloseFields).
 const fixtureCloseForm = "close-fields"
 
+// fixtureRestartForm is wrapper-fixture's first argument that prints the restart fields alone (fixtureRestartFields).
+const fixtureRestartForm = "restart-fields"
+
 // fixtureMergeForm is wrapper-fixture's first argument that prints the merge fields alone (fixtureMergeFields).
 const fixtureMergeForm = "merge-fields"
 
@@ -422,7 +440,8 @@ const fixtureMergeForm = "merge-fields"
 // form in bash (bridge), with fixtureStartForm it prints the start fields alone (fixtureStartFields), and
 // with fixtureWriterForm the writers' fields alone (fixtureWriterFields), and with fixtureStoryForm the
 // story fields alone (fixtureStoryFields), and with fixtureCloseForm the close fields alone (fixtureCloseFields),
-// and with fixtureMergeForm the merge fields alone (fixtureMergeFields).
+// and with fixtureMergeForm the merge fields alone (fixtureMergeFields), and with fixtureRestartForm the
+// restart fields alone (fixtureRestartFields).
 // Otherwise it is the Go form: it prints the frame's project, board and home,
 // the board's path in the repo and whether it is in the repo, the report constants and log paths (the
 // backlog conductor's name through its accessor, or "backlog_conductor unset" when that fails), each
@@ -450,6 +469,9 @@ func wrapperFixture(c *call) int {
 	}
 	if len(c.args) > 0 && c.args[0] == fixtureMergeForm {
 		return fixtureMergeFields(c)
+	}
+	if len(c.args) > 0 && c.args[0] == fixtureRestartForm {
+		return fixtureRestartFields(c)
 	}
 	in, err := io.ReadAll(c.stdin)
 	if err != nil {
@@ -542,6 +564,14 @@ func fixtureMergeFields(c *call) int {
 	fields := []fixtureField{
 		{"merge_ci_seconds", fixtureWhole(f.mergeCISeconds)}, {"merge_base_rounds", fixtureWhole(f.mergeBaseRounds)},
 	}
+	return fixturePrintFields(c, fields)
+}
+
+// fixtureRestartFields prints the restart fields through their accessors, one `<name> = <value>` line each,
+// or `<name> unset` where the accessor fails: the manual marks' folder, then herdr's list wait.
+func fixtureRestartFields(c *call) int {
+	f := c.frame
+	fields := []fixtureField{{"lead_manual", f.leadManual}, {"herdr_list_wait", fixtureWhole(f.herdrListWait)}}
 	return fixturePrintFields(c, fields)
 }
 

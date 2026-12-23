@@ -100,17 +100,9 @@ func TestBgRunningRaises(t *testing.T) {
 	}
 }
 
-// --cap prints the cap sign_held reads, and nothing else. If it printed another number, or more, the
-// sign fixture's own cap would move with it, so this row pins the line's form.
-func TestBgRunningCap(t *testing.T) {
-	if code, out, errs := bgRunningRun(bgRunningHeld{}, "--cap"); code != 0 || out != "3\n" || errs != "" {
-		t.Errorf("--cap: code %d, stdout %q, stderr %q; want 0, \"3\\n\", nothing", code, out, errs)
-	}
-}
-
 // With a wrong number of arguments the entry stops in one line with exitUsage.
 func TestBgRunningArgumentCount(t *testing.T) {
-	for _, args := range [][]string{nil, {"a", "b", "c"}, {"a", "b", "c", "d", "e", "f"}, {"--cap", "x"}} {
+	for _, args := range [][]string{nil, {"a", "b", "c"}, {"a", "b", "c", "d", "e", "f"}, {"--cap"}} {
 		code, out, errs := bgRunningRun(bgRunningHeld{}, args...)
 		if code != exitUsage || out != "" || !strings.Contains(errs, "_bg-running takes") {
 			t.Errorf("%q: code %d, stdout %q, stderr %q; want %d and the usage line", args, code, out, errs, exitUsage)

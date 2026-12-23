@@ -7,7 +7,8 @@ package stall
 //   - Activity is wait_activity: those reads, when the agent made no progress during the wait.
 //   - StalledState is stalled_state: the two lines a wait ends on when its agent stalled.
 //
-// Nothing runs it yet: wait-agent-stall-wire fills Stalled's funcs from the adapters.
+// cmd/swarm/stall_reads.go fills Stalled's funcs from the adapters, for the _agent-stalled, _stall-reads
+// and _wait-activity entries bash's agent_stalled, stall_reads and wait_activity run.
 
 import (
 	"context"
