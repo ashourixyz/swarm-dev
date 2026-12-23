@@ -112,7 +112,7 @@ SWARM_SHARED_CACHE	setting	cmd/swarm/gh_env.go
 SWARM_SLEEP_SCALE	seam	bin/lib/agents.sh bin/lib/report.py bin/swarm.sh hooks/lead-stop.sh internal/clock/clock.go internal/leadstop/verdict.go
 SWARM_STALL_MINUTES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_features.go
 SWARM_STALL_POLL_MS	seam	cmd/swarm/wait_env.go
-SWARM_STALL_READS	handoff	bin/lib/lifecycle.sh cmd/swarm/step_up.go cmd/swarm/wait_env.go
+SWARM_STALL_READS	handoff	cmd/swarm/step_up.go cmd/swarm/wait_env.go
 SWARM_START_TRY	handoff	bin/lib/lifecycle.sh cmd/swarm/review_agent.go internal/reviewagent/start.go internal/reviewagent/testdata/review_start/record.sh internal/reviewagent/testdata/review_start/start-try-0.want internal/reviewagent/testdata/review_start/start-try-2.case internal/reviewagent/testdata/review_start/start-try-4.want
 SWARM_STOP_GRACE	setting	cmd/swarm/lead_plans.go cmd/swarm/lead_queue.go
 SWARM_STORIES	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow.go

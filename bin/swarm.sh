@@ -477,7 +477,7 @@ PANES_PER_TAB=4
 repo_dir() { binary_run _reader repo-dir "$1"; }
 
 # worktree_for <repo-dir> <slug> — where a story's worktree goes: beside its repo, in <repo>-wt/.
-# shellcheck disable=SC2329 # hld_pr_open and past_target call it, and tests/diff_fixtures_step_up_story.sh reads it
+# shellcheck disable=SC2329 # hld_pr_open calls it, and tests/diff_fixtures_step_up_story.sh reads it
 worktree_for() { echo "$(dirname "$1")/$(basename "$1")-wt/$2"; }
 
 # base_for <repo-dir> — the branch a story starts from and merges into, fetched: the first
@@ -639,9 +639,6 @@ dispatch() {
     return
   fi
   case "${cmd}" in
-    # _step-up: the ladder step's (internal/stepup's LadderStep), not logged, and a failure after the old builder closed exits STEP_UP_PARTWAY
-    step-up|_step-up) require_herdr; [[ "${cmd}" != _step-up ]] || STEP_UP_AUTO=1
-            if [[ "${1:-}" == --resume ]]; then step_up_resume "${2:-}"; else step_up "${1:-}" "${2:-}" "${3:-}"; fi ;;
     # tell's reads and writes (cmd/swarm/tell.go): those its bash ran in $( ) or a condition run so here;
     # findings_goal and record_incident it ran bare, under set -e.
     _upgrade-state) upgrade_state "${1:?name}" "${2:?pane}" || exit $? ;;
