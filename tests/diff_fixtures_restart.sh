@@ -173,8 +173,10 @@ fx_restart_took_body() {
 restart_case() {
   local c="$1"; shift
   mkdir -p "${ROOT}/${c}"
-  ( ROOT="${ROOT}/${c}"; restart_project "${RESTART_BRIEF}"; "$@" ) > /dev/null
+  ( ROOT="${ROOT}/${c}" restart_case_build "$@" ) > /dev/null
 }
+# restart_case_build <setup>... — restart_case's body, under the case's ROOT.
+restart_case_build() { restart_project "${RESTART_BRIEF}"; "$@"; }
 
 # restart_cases <case>... — the command over the cases restart_case built: from each case's project, in
 # turn, `swarm.sh restart s1` with its own stubs (FX_HERDR and FX_GH run the case's, which RESTART_CASE
