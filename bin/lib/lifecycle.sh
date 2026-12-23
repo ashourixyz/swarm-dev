@@ -108,7 +108,6 @@ recorded_current() { ( binary_run _recorded-current "$1" ) 2>/dev/null || true; 
 # The binary's _builder-model (cmd/swarm/builder_model.go, internal/ladder's BuilderModel).
 builder_model() { binary_run _builder-model "$1"; }
 
-
 # stepped_up_since <slug> <time> — <slug> has an ok escalate line at or after <time>. main's close epilogue
 # runs it; the binary's _stepped-up-since entry (cmd/swarm/stepped_up_since.go, internal/eventreads'
 # SteppedUpSince) does it.
