@@ -1,6 +1,7 @@
 package main
 
-// The wait entry, swarm.sh wait in every form but --lead (whose argv dispatch keeps on its bash), and
+// The wait entry, swarm.sh wait in every form, its --lead form in lead_wait.go (whose argv bash's dispatch
+// still keeps on its bash, so only tests run it), and
 // _wait-conductor <name> <ms> [<report>], which bash's wait_conductor runs (codex-review's fallback waits in process, codex_review.go). Both run
 // internal/waitagent: Command and Conductor, and under them Agent, Settle and HerdrWait, each Deps
 // filled here from the frame, the stall and pane reads' wiring (stall_reads.go, pane_check.go) and the
@@ -101,7 +102,12 @@ func init() {
 // waitRun is `wait [--stall] [--idle] [--past <sha>] <name> [timeout-ms] | --until-report <name>`:
 // waitagent's Command. A refusal dies with its line and exit 1, outside a herdr pane with
 // require_herdr's; otherwise the wait's stdout and stderr lines, and its exit code.
+// An argv that starts with --lead is the --lead form's (lead_wait.go), which runs under its own signals
+// and exit lines.
 func waitRun(c *call) int {
+	if code, ok := leadWaitArgv(c); ok {
+		return code
+	}
 	return waitCaught(c, "wait", func(w *waitWire) int {
 		o, err := waitagent.Command(c.args, c.frame.env[waitHerdrEnv], w.commandDeps())
 		switch {

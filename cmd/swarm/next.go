@@ -65,8 +65,8 @@ const (
 	nextAgentsTemp   = "/swarm-next-agents"
 	nextReadsForm    = "next-reads" // bin/swarm.sh's _next-reads arm
 	nextDefaultTmp   = "/tmp"
-	nextStepListWait = 30 * time.Second       // lead_agents' bound on herdr's list, HERDR_LIST_WAIT
-	nextListWaitEnv  = "SWARM_LEAD_LIST_WAIT" // sets that bound in seconds, as lead_agents reads it
+	nextStepListWait = 30 * time.Second // lead_agents' bound on herdr's list, HERDR_LIST_WAIT
+	nextListWaitEnv  = leadEnvListWait  // sets that bound in seconds, as lead_agents reads it
 	// nextBridgeGrace is how long past the report's deadline a bash read may run: the bash cuts its own
 	// herdr, gh and claude reads at the deadline, and this bounds what is left (its local reads).
 	nextBridgeGrace = 20 * time.Second

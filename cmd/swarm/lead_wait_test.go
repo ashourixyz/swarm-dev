@@ -1,0 +1,571 @@
+package main
+
+// These tests run wait's --lead form (lead_wait.go) over a stub project, with gh and herdr stubs on PATH
+// and the real ps: each step of internal/leadwait's Deps filled as the form fills it. The loop's order,
+// cadence and lines are leadwait's own tests'; these hold the wiring, and the failure rule of each read
+// the shell's failed-entry cases hold, before lw-switch retires them.
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/leadwait"
+)
+
+// leadWaitTestFix is one stub project: its folder, the plugin root whose swarm.sh logs each bridge call
+// and answers nothing, and the stubs' folder, whose gh and herdr log each call to <root>/<name>.log.
+type leadWaitTestFix struct {
+	root, proj, home, bin string
+	env                   []string
+}
+
+// leadWaitTestGh answers the heads pass's reads from files under $LEADWAIT_ROOT: repo view names o/r; pr
+// list prints prs.json (else none) and fails while pr-list.fail exists; pr view prints head, as gh's --jq
+// filter joins the head, the state, the base and the file count, and fails while view.fail exists; a
+// graphql read of a PR's review threads finds none open. Every other call fails. Each call is logged to
+// gh.log.
+const leadWaitTestGh = `#!/bin/sh
+echo "$*" >> "$LEADWAIT_ROOT/gh.log"
+case "$1 $2" in
+  "repo view") echo o/r ;;
+  "pr list") [ ! -e "$LEADWAIT_ROOT/pr-list.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+             cat "$LEADWAIT_ROOT/prs.json" 2>/dev/null || echo '[]' ;;
+  "pr view") [ ! -e "$LEADWAIT_ROOT/view.fail" ] || { echo "gh: HTTP 502" >&2; exit 1; }
+             echo "` + leadWaitTestHead + ` OPEN main 1" ;;
+  "api graphql") case "$*" in
+                   *reviewThreads*) echo '{"data":{"repository":{"pullRequest":{"headRefOid":"` + leadWaitTestHead +
+	`","reviewThreads":{"pageInfo":{"hasNextPage":false,"endCursor":""},"nodes":[]}}}}}' ;;
+                   *) exit 1 ;;
+                 esac ;;
+  *) echo "stub: gh $*" >&2; exit 1 ;;
+esac
+`
+
+// leadWaitTestSwarm is the plugin root's swarm.sh, which the bridges run: the rows read gives each file's
+// rows from rows/<file's name>, a _fix-main run logs its two variables too, the holds read answers none (exiting 4 while holds.fail exists),
+// review-pass answers no pass, and every other call answers nothing. Each call is logged to swarm.log.
+const leadWaitTestSwarm = `#!/bin/bash
+echo "$*" >> "$LEADWAIT_ROOT/swarm.log"
+[ "$1" != _fix-main ] || echo "fix-env $SWARM_PROJECT $SWARM_FIX_MAIN_LOG_SECONDS" >> "$LEADWAIT_ROOT/swarm.log"
+case "$1 $2" in
+  "_next-reads rows") shift 2; [ "$1" != --holds ] || shift 2
+    for f in "$@"; do printf 'item\t%s\n' "$f"; cat "$LEADWAIT_ROOT/rows/${f##*/}" 2>/dev/null; done ;;
+  "_lead-reads holds") [ ! -e "$LEADWAIT_ROOT/holds.fail" ] || exit 4 ;;
+  "_lead-reads review-pass") shift 2
+    while [ $# -gt 0 ]; do printf 'review-pass\t%s\t%s\t1\n' "$1" "$2"; shift 2; done ;;
+esac
+exit 0
+`
+
+// leadWaitTestHead is the PR head the gh stub names, and leadWaitTestURL its PR.
+const (
+	leadWaitTestHead = "1111111111111111111111111111111111111111"
+	leadWaitTestURL  = "https://github.com/o/r/pull/7"
+)
+
+// leadWaitTestHerdr lists no agent; while herdr.hang exists, each call writes its pid to herdr.pid and
+// hangs.
+const leadWaitTestHerdr = `#!/bin/sh
+echo "$*" >> "$LEADWAIT_ROOT/herdr.log"
+if [ -e "$LEADWAIT_ROOT/herdr.hang" ]; then echo $$ > "$LEADWAIT_ROOT/herdr.pid"; exec sleep 60; fi
+case "$1 $2" in
+  "agent list") echo '{"result":{"agents":[]}}' ;;
+  *) exit 1 ;;
+esac
+`
+
+// newLeadWaitTestFix makes a project with a git origin of o/r, a board and the stubs, and the frame
+// bash hands the binary, with the drive off and one-second polls.
+func newLeadWaitTestFix(t *testing.T) *leadWaitTestFix {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &leadWaitTestFix{root: root, proj: filepath.Join(root, "proj"), home: filepath.Join(root, "home"), bin: filepath.Join(root, "bin")}
+	for _, d := range []string{filepath.Join(root, "rows"), filepath.Join(f.proj, "docs", "stories"), filepath.Join(f.proj, ".swarm", "state"), filepath.Join(f.home, "bin"), f.bin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeExecutable(t, filepath.Join(f.home, "bin", "swarm.sh"), leadWaitTestSwarm)
+	writeExecutable(t, filepath.Join(f.bin, "gh"), leadWaitTestGh)
+	writeExecutable(t, filepath.Join(f.bin, "herdr"), leadWaitTestHerdr)
+	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r.git"}} {
+		cmd := exec.Command("git", append([]string{"-C", f.proj}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	lead := filepath.Join(f.proj, ".swarm", "lead")
+	f.env = []string{
+		"PATH=" + f.bin + ":/usr/bin:/bin", "LEADWAIT_ROOT=" + root, "HOME=" + root, "GH_CONFIG_DIR=" + root,
+		envHome + "=" + f.home, envProject + "=" + f.proj, envBoard + "=" + filepath.Join(f.proj, "docs"),
+		envBoardRel + "=docs/", envBoardInRepo + "=1", envDieFile + "=", envFieldsFile + "=",
+		frameEnvEventsLog + "=" + filepath.Join(f.proj, ".swarm", "events.tsv"),
+		frameEnvAgentsLog + "=" + filepath.Join(f.proj, ".swarm", "agents.tsv"),
+		frameEnvClaudeProjects + "=" + filepath.Join(root, "claude"),
+		frameEnvAgentNameMax + "=32", frameEnvAgentKinds + "=code docs chore", frameEnvBuilderRoles + "=code docs",
+		frameEnvNoAgentStarts + "=story agent", frameEnvBacklogConductor + "=conduct-backlog",
+		frameEnvStateDir + "=" + filepath.Join(f.proj, ".swarm", "state"), frameEnvLeadDir + "=" + lead,
+		frameEnvLeadManual + "=" + filepath.Join(lead, "manual"), frameEnvPaneDir + "=" + filepath.Join(f.proj, ".swarm", "panes"),
+		frameEnvHerdrListWait + "=30", frameEnvEnvReadyMs + "=1000", frameEnvHerdrStartMs + "=1000",
+		frameEnvPromptTimeoutMs + "=1000", frameEnvSlowPromptTimeoutMs + "=1000", frameEnvStartsPerReview + "=3",
+		envCfgPrefix + "question_minutes=30", envCfgPrefix + "queue_minutes=30", envCfgPrefix + "max_load=off",
+		envCfgPrefix + "merge=human", envCfgPrefix + "stall_minutes=105", envCfgPrefix + reviewThreadsBotsKey + "=machine",
+		leadEnvDrive + "=off", leadEnvPoll + "=1",
+	}
+	return f
+}
+
+// story writes a story file on the board.
+func (f *leadWaitTestFix) story(t *testing.T, slug, frontMatter string) {
+	t.Helper()
+	nextTestWrite(t, filepath.Join(f.proj, "docs", "stories", slug+".md"), "---\nkind: code\n"+frontMatter+"---\n")
+}
+
+// path is rel under the project.
+func (f *leadWaitTestFix) path(rel string) string { return filepath.Join(f.proj, rel) }
+
+// read is rel's text under the project, "" when it is not there.
+func (f *leadWaitTestFix) read(rel string) string {
+	b, _ := os.ReadFile(f.path(rel))
+	return string(b)
+}
+
+// call is a call of wait with args over the fixture's frame and the real store; PATH and the stubs'
+// root are set for the test, as the adapters read them from the process.
+func (f *leadWaitTestFix) call(t *testing.T, extra []string, args ...string) (*call, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	env := append(slices.Clone(f.env), extra...)
+	for _, kv := range env {
+		if k, v, _ := strings.Cut(kv, "="); k == "PATH" || k == "LEADWAIT_ROOT" || k == "HOME" || k == "GH_CONFIG_DIR" {
+			t.Setenv(k, v)
+		}
+	}
+	t.Setenv("HERDR_PANE_ID", "")
+	var out, errs bytes.Buffer
+	return &call{args: args, stdin: strings.NewReader(""), stdout: &out, stderr: &errs, frame: readFrame(env), store: store.Files{}}, &out, &errs
+}
+
+// run is one in-process run of the form's loop with the fixture's frame, signals from sigs.
+func (f *leadWaitTestFix) run(t *testing.T, sigs chan leadwait.Signal, timeout string, extra ...string) (code int, out, errs string) {
+	t.Helper()
+	c, o, e := f.call(t, extra, leadWaitFlag, timeout)
+	code = leadWaitRun(c, sigs, timeout)
+	return code, o.String(), e.String()
+}
+
+// leadWaitTestDeps is the form's Deps for one run over the fixture, for a test to wrap one step of.
+func (f *leadWaitTestFix) deps(t *testing.T, sigs chan leadwait.Signal, extra ...string) (*leadWaitWire, leadwait.Deps, *bytes.Buffer, *bytes.Buffer) {
+	t.Helper()
+	c, o, e := f.call(t, extra, leadWaitFlag)
+	w, err := newLeadWaitWire(c, sigs)
+	if err != nil {
+		t.Fatalf("newLeadWaitWire: %v", err)
+	}
+	return w, w.deps(), o, e
+}
+
+// runDeps runs leadwait.Run over d for one read (timeout 0), the settings as the form reads them.
+func (f *leadWaitTestFix) runDeps(w *leadWaitWire, d leadwait.Deps) int {
+	s := w.env.settings
+	s.Timeout = "0"
+	return leadwait.Run(s, d)
+}
+
+// If the form read the queue through any other step order, saved no seen on a quiet first read, printed a
+// line already seen, or filled the held: producer wrong, the lead would be woken for what it already
+// knows or not for a new hold: this goes red.
+func TestLeadWaitHeldStory(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.story(t, "x", "status: ready\nheld_for: paused\n")
+	code, out, errs := f.run(t, nil, "0")
+	if code != 1 || out != "" {
+		t.Fatalf("wait --lead 0 on a first read: code %d, stdout %q, stderr %q; want 1 and nothing printed", code, out, errs)
+	}
+	if seen := f.read(".swarm/lead/seen"); seen != "held: x (paused)\n" {
+		t.Errorf("seen after the first read = %q, want the held line saved", seen)
+	}
+	if f.read(".swarm/lead/pid") != "" {
+		t.Errorf("the pid file stands after the run; want it released")
+	}
+	// A project whose seen is there, with a hold that is new to it.
+	f = newLeadWaitTestFix(t)
+	nextTestWrite(t, f.path(".swarm/lead/seen"), "")
+	f.story(t, "x", "status: ready\nheld_for: paused\n")
+	code, out, errs = f.run(t, nil, "0")
+	if code != 0 || out != "held: x (paused)\n" {
+		t.Errorf("wait --lead 0 with a new held story: code %d, stdout %q, stderr %q; want 0 and its held: line alone", code, out, errs)
+	}
+	if ev := f.read(".swarm/events.tsv"); !strings.Contains(ev, "\tlead-woken\tx\t") || !strings.HasSuffix(ev, "\tok (held)\n") {
+		t.Errorf("events.tsv = %q, want a lead-woken line for x", ev)
+	}
+}
+
+// If the form handed the loop no clock, no pause or a poll it does not read, wait --lead 1100 would not
+// end at its timeout with the timeout: line: this goes red.
+func TestLeadWaitTimeout(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	start := time.Now()
+	code, out, errs := f.run(t, nil, "1100")
+	if want := "timeout: nothing new in 1 min, exit: swarm.sh wait --lead\n"; code != 1 || out != want {
+		t.Errorf("wait --lead 1100: code %d, stdout %q, stderr %q; want 1 and %q", code, out, errs, want)
+	}
+	if took := time.Since(start); took < time.Second || took > 20*time.Second {
+		t.Errorf("wait --lead 1100 took %v; want about two polls", took)
+	}
+}
+
+// leadWaitTestLog is a stub's log under root, "" when it logged nothing.
+func leadWaitTestLog(root, name string) string {
+	b, _ := os.ReadFile(filepath.Join(root, name))
+	return string(b)
+}
+
+// write makes rel under the fixture's root hold text.
+func (f *leadWaitTestFix) write(t *testing.T, rel, text string) {
+	t.Helper()
+	nextTestWrite(t, filepath.Join(f.root, rel), text)
+}
+
+// review puts story slug in review with its PR, and the rows waiting_on_user's read gives it: a PR that
+// waits on the user's merge.
+func (f *leadWaitTestFix) review(t *testing.T, slug string) {
+	t.Helper()
+	f.story(t, slug, "status: review\nprs: "+leadWaitTestURL+"\n")
+	f.write(t, "rows/"+slug+".md", "row\t  awaiting your merge: "+slug+" "+leadWaitTestURL+"\n")
+}
+
+// If the heads pass did not run its _lead-heads in-process over the waiting PRs, or a pass whose gh read
+// failed let the queue drop the merge: line the last good pass read green, a green PR waiting on the
+// user would leave seen, and print again as new on the next good poll: this goes red.
+func TestLeadWaitHeadsFaultKeepsMergeLines(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.review(t, "s")
+	// The head's CI was read green before and seen holds its line, so the pass reads only its head.
+	merge := "merge: s " + leadWaitTestURL
+	nextTestWrite(t, f.path(".swarm/lead/green"), leadWaitTestURL+" "+leadWaitTestHead+"\n")
+	nextTestWrite(t, f.path(".swarm/lead/seen"), merge+"\n")
+	if code, out, errs := f.run(t, nil, "0"); code != 1 || out != "" {
+		t.Fatalf("the good poll: code %d, stdout %q, stderr %q; want nothing new", code, out, errs)
+	}
+	if got := f.read(".swarm/lead/heads"); got != "green "+merge+"\n" {
+		t.Fatalf("verdicts after the good pass = %q, want the PR green", got)
+	}
+	if seen := f.read(".swarm/lead/seen"); seen != merge+"\n" {
+		t.Fatalf("seen after the good pass = %q, want %q", seen, merge)
+	}
+	f.write(t, "view.fail", "")
+	code, out, errs := f.run(t, nil, "0")
+	if code != 1 || out != "" {
+		t.Errorf("a poll whose heads read fails: code %d, stdout %q, stderr %q; want 1 and nothing new", code, out, errs)
+	}
+	if seen := f.read(".swarm/lead/seen"); seen != merge+"\n" {
+		t.Errorf("seen after the failed pass = %q, want the merge: line the last good pass had", seen)
+	}
+}
+
+// If the form made a fresh run memory each heads pass, every pass would read each repo's name from gh
+// again, where bash's LEAD_REPOS read it once a run: this goes red.
+func TestLeadWaitHeadsMemoryHeldForTheRun(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.story(t, "s", "status: ready\n")
+	code, out, errs := f.run(t, nil, "1100", leadEnvHeadsEvery+"=1")
+	if code != 1 || !strings.HasPrefix(out, "timeout: ") {
+		t.Fatalf("wait --lead 1100: code %d, stdout %q, stderr %q; want the timeout", code, out, errs)
+	}
+	log := leadWaitTestLog(f.root, "gh.log")
+	if lists, views := strings.Count(log, "pr list -R o/r "), strings.Count(log, "repo view "); lists < 2 || views != 1 {
+		t.Errorf("gh.log over %d heads passes holds %d repo views; want one a run:\n%s", lists, views, log)
+	}
+}
+
+// leadWaitTestConflict is a pr list answer of one story PR that conflicts with its base.
+const leadWaitTestConflict = `[{"url":"` + leadWaitTestURL + `","headRefName":"story/c","headRefOid":"` + leadWaitTestHead +
+	`","mergeable":"CONFLICTING","createdAt":"2026-01-01T00:00:00Z","statusCheckRollup":[],"isCrossRepository":false}]`
+
+// If a failed read of the open story PRs replaced the rows the PR lines read, or the poll dropped the
+// conflict: line the last good poll printed, a conflict would print again once the read came back: this
+// goes red.
+func TestLeadWaitOpenPRsFaultKeepsRows(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.story(t, "c", "status: ready\n")
+	f.write(t, "prs.json", leadWaitTestConflict)
+	code, out, errs := f.run(t, nil, "0")
+	if code != 0 || !strings.HasPrefix(out, "conflict: c "+leadWaitTestURL) {
+		t.Fatalf("the good poll: code %d, stdout %q, stderr %q; want its conflict: line", code, out, errs)
+	}
+	rows, line := f.read(".swarm/lead/prs"), strings.TrimSuffix(out, "\n")
+	w, d, o, e := f.deps(t, nil)
+	d.OpenPRs = func() ([]byte, error) { return nil, os.ErrDeadlineExceeded }
+	if code := f.runDeps(w, d); code != 1 || o.Len() != 0 {
+		t.Errorf("a poll whose open-PR read fails: code %d, stdout %q, stderr %q; want 1 and nothing new", code, o, e)
+	}
+	if got := f.read(".swarm/lead/prs"); got != rows {
+		t.Errorf("rows after the failed read = %q, want the last good pass's %q", got, rows)
+	}
+	if seen := f.read(".swarm/lead/seen"); !strings.Contains(seen, line+"\n") {
+		t.Errorf("seen after the failed read = %q, want the conflict: line kept", seen)
+	}
+}
+
+// If a failed events or bases read ended the poll, or skipped the queue, a new held story would not wake
+// the lead while the read failed: this goes red.
+func TestLeadWaitEventsAndBasesFaultsGoOn(t *testing.T) {
+	for _, step := range []string{"events", "bases"} {
+		t.Run(step, func(t *testing.T) {
+			f := newLeadWaitTestFix(t)
+			nextTestWrite(t, f.path(".swarm/lead/seen"), "")
+			f.story(t, "x", "status: ready\nheld_for: paused\n")
+			w, d, o, e := f.deps(t, nil)
+			ran := false
+			switch step {
+			case "events":
+				d.Events = func() bool { ran = true; return false }
+			case "bases":
+				d.Bases = func() error { ran = true; return os.ErrDeadlineExceeded }
+			}
+			if code := f.runDeps(w, d); !ran || code != 0 || o.String() != "held: x (paused)\n" {
+				t.Errorf("a poll whose %s read fails: ran %v, code %d, stdout %q, stderr %q; want the held: line", step, ran, code, o, e)
+			}
+		})
+	}
+}
+
+// If a queue whose read failed (the holds, read twice, the second time failing) let the poll save seen,
+// or let the run end with any other code than the read's, the lead would lose what the last good poll
+// saw: this goes red.
+func TestLeadWaitQueueFaultKeepsSeen(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	f.story(t, "c", "status: ready\n")
+	nextTestWrite(t, f.path(".swarm/board-state/stories/c"), "protected: x\n")
+	f.write(t, "prs.json", leadWaitTestConflict)
+	if code, out, errs := f.run(t, nil, "0"); code != 0 || out == "" {
+		t.Fatalf("the good poll: code %d, stdout %q, stderr %q; want its lines", code, out, errs)
+	}
+	seen := f.read(".swarm/lead/seen")
+	f.story(t, "x", "status: ready\nheld_for: paused\n")
+	f.write(t, "holds.fail", "")
+	code, out, errs := f.run(t, nil, "0")
+	if code != 4 || out != "wait-failed: exit 4, exit: swarm.sh wait --lead\n" {
+		t.Errorf("a poll whose holds read fails with 4: code %d, stdout %q, stderr %q; want 4 and the wait-failed: line", code, out, errs)
+	}
+	if got := f.read(".swarm/lead/seen"); got != seen {
+		t.Errorf("seen after the failed queue = %q, want the last good poll's %q", got, seen)
+	}
+	// The queue's own failure, through the step, holds the same.
+	w, d, o, _ := f.deps(t, nil)
+	d.Queue = func(int64) (string, int) { return "held: x (paused)", 3 }
+	if code := f.runDeps(w, d); code != 3 || o.String() != "wait-failed: exit 3, exit: swarm.sh wait --lead\n" {
+		t.Errorf("a queue that fails with 3: code %d, stdout %q; want 3 and the wait-failed: line", code, o)
+	}
+	if got := f.read(".swarm/lead/seen"); got != seen {
+		t.Errorf("seen after the queue failed = %q, want the last good poll's %q", got, seen)
+	}
+}
+
+// If the usage step waited on a hung estimate past USAGE_WAIT, or printed its line or no warning once
+// cut, a hung read of the session logs would hold every poll: this goes red.
+func TestLeadWaitUsageCutAtItsBound(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	nextTestWrite(t, f.path(".swarm/lead/seen"), "")
+	hang := make(chan struct{})
+	defer close(hang)
+	defer func(run func(*call) int, wait time.Duration) { leadWaitUsageRun, leadWaitUsageWait = run, wait }(leadWaitUsageRun, leadWaitUsageWait)
+	leadWaitUsageRun = func(c *call) int {
+		_, _ = io.WriteString(c.stdout, "usage: estimate 99% of the week\n")
+		<-hang
+		return 0
+	}
+	leadWaitUsageWait = 200 * time.Millisecond
+	type result struct {
+		code      int
+		out, errs string
+	}
+	done := make(chan result, 1)
+	go func() {
+		code, out, errs := f.run(t, nil, "0", envCfgPrefix+leadWaitUsageKey+"=80")
+		done <- result{code, out, errs}
+	}()
+	select {
+	case r := <-done:
+		want := "warning: wait --lead could not read the usage estimate (exit 142), so this poll has no usage: line\n"
+		if r.code != 1 || r.out != "" || !strings.Contains(r.errs, want) {
+			t.Errorf("a hung estimate: code %d, stdout %q, stderr %q; want 1, no usage: line and %q", r.code, r.out, r.errs, want)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the poll still waits on a hung usage estimate 10 s on; want it cut at USAGE_WAIT")
+	}
+	// While a cut estimate still runs, the next poll starts no other: each warns as cut.
+	var calls atomic.Int32
+	leadWaitUsageRun = func(c *call) int { calls.Add(1); <-hang; return 0 }
+	w, _, _, e := f.deps(t, nil, envCfgPrefix+leadWaitUsageKey+"=80")
+	for range 3 {
+		if line := w.usage(); line != "" {
+			t.Errorf("a poll with a hung estimate printed %q; want no usage: line", line)
+		}
+	}
+	if calls.Load() != 1 || strings.Count(e.String(), "(exit 142)") != 3 {
+		t.Errorf("three polls over a hung estimate started %d and warned %q; want one started and three warnings", calls.Load(), e)
+	}
+}
+
+// If a drive tick that failed ended the poll, or said nothing, a drive that cannot run would hide the
+// queue from the lead: this goes red.
+func TestLeadWaitTickFaultWarns(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	nextTestWrite(t, f.path(".swarm/lead/seen"), "")
+	f.story(t, "x", "status: ready\nheld_for: paused\n")
+	w, d, o, e := f.deps(t, nil, leadEnvDrive+"=on")
+	d.Tick = func(bool) int { return 1 }
+	code := f.runDeps(w, d)
+	if want := "warning: wait --lead: the drive's tick failed (exit 1); the wait goes on\n"; code != 0 || o.String() != "held: x (paused)\n" || !strings.Contains(e.String(), want) {
+		t.Errorf("a failed tick: code %d, stdout %q, stderr %q; want the held: line and %q", code, o, e, want)
+	}
+}
+
+// leadWaitTestStart starts the test binary as `swarm.sh wait <args>`, so ps shows the command lead_holder
+// looks for, over the fixture's frame with extra, its stdout and stderr to buffers.
+func (f *leadWaitTestFix) start(t *testing.T, extra []string, args ...string) (*exec.Cmd, *bytes.Buffer) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], append([]string{"wait"}, args...)...)
+	cmd.Args[0] = filepath.Join(f.home, "bin", "swarm.sh")
+	base := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "SWARMDEV_") || strings.HasPrefix(kv, "SWARM_") || strings.HasPrefix(kv, "HERDR_")
+	})
+	cmd.Env = append(append(append(base, runMainEnv+"=1"), f.env...), extra...)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// leadWaitTestExit reaps it; one a test left running is killed here.
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	return cmd, &out
+}
+
+// waitPid waits up to 10 s for the pid file to name pid.
+func (f *leadWaitTestFix) waitPid(t *testing.T, pid int) {
+	t.Helper()
+	for range 100 {
+		if strings.TrimSpace(f.read(".swarm/lead/pid")) == strconv.Itoa(pid) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("the pid file never named %d: %q", pid, f.read(".swarm/lead/pid"))
+}
+
+// leadWaitTestExit is cmd's exit code once it ends, within 10 s.
+func leadWaitTestExit(t *testing.T, cmd *exec.Cmd) int {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			return ee.ExitCode()
+		}
+		return 0
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		_ = <-done // the kill's own end, which says nothing more
+		t.Fatal("the run did not end within 10 s")
+	}
+	return -1
+}
+
+// If the form caught no USR1 through leadSignals, or said nothing on it, a run a newer one replaced would
+// end as a kill does, or print the wrong line: this goes red.
+func TestLeadWaitUsr1Replaced(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	cmd, out := f.start(t, nil, "--lead", "20000")
+	f.waitPid(t, cmd.Process.Pid)
+	if err := cmd.Process.Signal(syscall.SIGUSR1); err != nil {
+		t.Fatal(err)
+	}
+	if code := leadWaitTestExit(t, cmd); code != 143 || out.String() != "replaced: a newer wait --lead watches now\n" {
+		t.Errorf("USR1 to wait --lead: exit %d, output %q; want 143 and the replaced: line", code, out)
+	}
+}
+
+// If the form's lock were not pidlock.Lead with its USR1 filled, a second wait --lead would wait on the
+// first or run beside it: this goes red.
+func TestLeadWaitSecondRunTakesOver(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	first, out := f.start(t, nil, "--lead", "20000")
+	f.waitPid(t, first.Process.Pid)
+	code, said, errs := f.run(t, nil, "0")
+	if code != 1 || said != "" || !strings.Contains(errs, "stopping the earlier run (pid "+strconv.Itoa(first.Process.Pid)+")") {
+		t.Errorf("the second run: code %d, stdout %q, stderr %q; want it to stop the first and read once", code, said, errs)
+	}
+	if code := leadWaitTestExit(t, first); code != 143 || out.String() != "replaced: a newer wait --lead watches now\n" {
+		t.Errorf("the first run: exit %d, output %q; want 143 and the replaced: line", code, out)
+	}
+}
+
+// If the form took an argv with --lead elsewhere, which bash's dispatch runs under wait_lead_form's traps,
+// `wait x --lead` would say a second wait-failed: line after bash's; and if --past beside a leading
+// --lead were not refused under the form's lines, that refusal would say none: this goes red.
+func TestLeadWaitOtherForms(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	env := append(slices.Clone(f.env), "HERDR_ENV=")
+	code, out, errs := runMain(t, env, "", "wait", "x", "--lead")
+	if code != 1 || out != "" || !strings.Contains(errs, "swarm: ") {
+		t.Errorf("wait x --lead: code %d, stdout %q, stderr %q; want wait's other form to die, saying no lead line of its own", code, out, errs)
+	}
+	code, out, errs = runMain(t, env, "", "wait", "--lead", "--past", "abc", "x")
+	if code != 1 || out != "wait-failed: exit 1, exit: swarm.sh wait --lead\n" || !strings.Contains(errs, "takes no --lead") {
+		t.Errorf("wait --lead --past abc x: code %d, stdout %q, stderr %q; want 1, the refusal and one wait-failed: line", code, out, errs)
+	}
+	// With --until-report last, bash sets no traps: the refusal says no line.
+	code, out, errs = runMain(t, env, "", "wait", "--lead", "--past", "abc", "x", "--until-report")
+	if code != 1 || out != "" || !strings.Contains(errs, "takes no --until-report") {
+		t.Errorf("wait --lead --past abc x --until-report: code %d, stdout %q, stderr %q; want 1, the refusal and no line", code, out, errs)
+	}
+}
+
+// If the fix-main start took FixStart's argv at the wrong places, dropped its variables or its log, or
+// named the repo from anything but the run memory, a red base head would start no fix-main run, or the
+// wrong one: this goes red.
+func TestLeadWaitFixRunStarts(t *testing.T) {
+	f := newLeadWaitTestFix(t)
+	sha := strings.Repeat("a", 40)
+	nextTestWrite(t, f.path(".swarm/lead/bases"), "o/r main "+sha+" red 100\n")
+	w, _, _, _ := f.deps(t, nil)
+	w.mem.Repos = ". o/r\n"
+	if err := w.fixRuns(); err != nil {
+		t.Fatal(err)
+	}
+	want := "_fix-main . main " + sha + "\n"
+	for range 100 {
+		if strings.Contains(leadWaitTestLog(f.root, "swarm.log"), want) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	got := leadWaitTestLog(f.root, "swarm.log")
+	if env := "fix-env " + f.proj + " 60\n"; !strings.Contains(got, want) || !strings.Contains(got, env) {
+		t.Errorf("swarm.log = %q, want the run %q with %q", got, want, env)
+	}
+	if row := strings.Fields(f.read(".swarm/lead/fixes")); len(row) != 8 || row[4] != "1" || row[7] != "run" {
+		t.Errorf("fixes = %q, want one run started for the head", f.read(".swarm/lead/fixes"))
+	}
+	if log := f.read(".swarm/lead/fix-main-aaaaaaa.log"); !strings.Contains(log, "run 1 of 2") {
+		t.Errorf("the run's log = %q, want its start line", log)
+	}
+}
