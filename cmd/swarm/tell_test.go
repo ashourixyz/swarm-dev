@@ -427,13 +427,15 @@ func TestTellIdleReportGetsTellHerdrWait(t *testing.T) {
 	}
 }
 
-// If the ladder's arms run with escalate_ladder empty, or not once it is set, this goes red.
+// If the ladder's arms run with escalate_ladder empty, or not once it is set, this goes red. The top
+// rung and its since are Go reads, so _ladder-step is the arm that shows the ladder ran: under
+// step_up_findings=1 it runs on the first findings tell, and the stub's exit 1 lets the tell go on.
 func TestTellLadderArmsOnlyWithALadder(t *testing.T) {
 	t.Parallel()
 	ladder := regexp.MustCompile(`(?m)^_(top-rung-hold|ladder-step) `)
 	for _, set := range []string{"", "sonnet,opus"} {
 		f := tellSetup(t, t.TempDir(), tellCase{session: "idle", status: "idle"})
-		cfg := []string{"escalate_ladder=" + set, "step_up_findings=3", "top_rung_rounds=2", "goal=off"}
+		cfg := []string{"escalate_ladder=" + set, "step_up_findings=1", "top_rung_rounds=2", "goal=off"}
 		d, _ := tellRunGo(t, f, cfg, nil, "_tell", "b1", "findings", filepath.Join(f.root, "msg"))
 		arms := tellArms(t, f, nil)
 		if d.stdout != "told b1\n" || d.logged != "|round=2 verdict=findings" || !strings.Contains(arms, "_review-round b1\n") {
