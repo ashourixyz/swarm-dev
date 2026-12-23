@@ -51,8 +51,9 @@ sr_project() {
         FX_ENV+=("PATH=${SG}/bin:${ROOT}/bin:${PATH}" "GNUPGHOME=${SG}/home/.gnupg" "SSH_AUTH_SOCK=${SG}/no-agent.sock") ;;
     esac
   done
-  # The step-up archives a session it closes as a gzip, whose bytes no mask reads: the launch's time in
-  # it is the build's, so it is unzipped after the run and compared as text, the time masked.
+  # The step-up archives a session it closes as a gzip, whose bytes no mask reads: the launch's time in it
+  # is the build's, and a tag's bash gzip writes other bytes than the Go's. So it is unzipped after the run
+  # and compared as text, the time masked.
   # shellcheck disable=SC2016 # the inner bash expands $1
   FX_CMD=(bash -c 'rc=0; bash "$1" step-up s stalled || rc=$?
 for f in .swarm/sessions/*.gz; do [ ! -f "${f}" ] || gunzip "${f}"; done; exit "${rc}"' _ "${TREE}/bin/swarm.sh")
