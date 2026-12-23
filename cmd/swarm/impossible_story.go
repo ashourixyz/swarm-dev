@@ -31,7 +31,7 @@ func init() {
 
 // impossibleStoryRun is the _impossible-story entry: impossibleStoryWrite over the frame's board and
 // project, its Sets set_fm's (SET_FM_KEYS checked, under the item's lock, whose holder file names
-// SWARM_CALL_LINE's command). A failed block exits impossibleStoryFailed with bash's die text, after
+// the command bash handed over, as lead_block handed CALL_LINE over). A failed block exits impossibleStoryFailed with bash's die text, after
 // the step's own error when a write failed (stateCause); a signal held through the write exits 128+N.
 // With other than two or three arguments, or an empty slug or <listed>, it exits exitUsage with one line.
 func impossibleStoryRun(c *call) int {
