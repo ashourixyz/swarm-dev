@@ -142,8 +142,13 @@ func (c *call) bridgeFor(left time.Duration, stdout io.Writer, name string, args
 }
 
 // bridgeWire gives cmd the frame's project as SWARM_PROJECT, then the call's bridgeEnv, less every name
-// in the call's bridgeUnset, the call's stdin and stderr, and stdout.
+// in the call's bridgeUnset, the call's stdin and stderr, and stdout. With the call's bridgeBashPath,
+// bash's argv[0] is the path exec found it at on PATH.
 func (c *call) bridgeWire(cmd *exec.Cmd, stdout io.Writer) {
+	if c.bridgeBashPath {
+		// exec looked bash up when it made cmd; with none found Path stays bash, and Start fails as before.
+		cmd.Args[0] = cmd.Path
+	}
 	// Of two values for one name in Env, exec uses the last, so the frame's project wins over any
 	// SWARM_PROJECT the binary was started with.
 	env := append(append(os.Environ(), envSwarmProject+"="+c.frame.project), c.bridgeEnv...)

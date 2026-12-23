@@ -329,7 +329,7 @@ rung_late() { binary_run _rung-late "$@"; }
 
 # step_up_failed <slug> — the exit trap of step_up once the old builder is closed, and of step_up_resume
 # once it rewrote the marker: on a failure (the .step-up marker kept for step-up --resume, which also
-# keeps step_due from trying this build again), log its step-up:failed line unless step_up_die did, the
+# keeps internal/stepup's Due from trying this build again), log its step-up:failed line unless step_up_die did, the
 # why being the die's message (DIE_FILE, set for a logged command) or the exit status, and note the
 # story's conductor (step_up_note) unless it is a resume. A _step-up (STEP_UP_AUTO) then says so and
 # exits STEP_UP_PARTWAY; any other keeps its status. One that stopped inside the close with the pane
@@ -618,39 +618,14 @@ builder_model() { binary_run _builder-model "$1"; }
 # binary's _build-started (cmd/swarm/red_scan.go, internal/eventreads' BuildStarted).
 build_started() { binary_run _build-started "$1"; }
 
-# ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (close,
-# wait --stall, tell, watch, a review pane's wait-pr): 0 when it stepped up; STEP_UP_PARTWAY when it failed after closing the
-# builder, and the caller stops; STEP_UP_BUSY when another step-up or a restart of it holds the lock, and the caller
-# touches nothing; any other status when nothing was closed (a refusal, said on stderr,
-# or a failure before the close), and the caller carries on as before. One step-up of a story at a
-# time, under its lock (step_lock); inside it step_due reads the build again, and with nothing due
-# (another step-up came first, no rung above, a partway failure this build) it runs nothing and returns 1.
-# The _step-up it runs inherits its environment, so a stalled one gets its caller's SWARM_STALL_READS
-# (wait_agent's).
-ladder_step() {
-  local since lock="${PROJECT_DIR}/.swarm/locks/step-up-$1" rc=1
-  # With the ladder off nothing is due, and no lock is taken: a step-up never runs.
-  [[ -n "${CFG_escalate_ladder:-}" ]] || return 1
-  since="$(build_started "$1")"
-  step_lock "${lock}" || return "${STEP_UP_BUSY}"
-  if step_due "$1" "${since}"; then
-    # A swarm.sh of its own: step_up's die then ends only it, and set -e holds in it, which a subshell
-    # called from a condition, as every caller does, would run without. As _step-up it is not logged:
-    # a refusal is no sign of life (internal/stall), and step_up logs its own escalate line.
-    rc=0; "${BASH}" "${SWARM_HOME}/bin/swarm.sh" _step-up "$1" "$2" ${3:+"$3"} || rc=$?
-  fi
-  rm -rf "${lock}"
-  return "${rc}"
-}
-
-# step_due <slug> <since> — a step-up of <slug> is due: its build is still the one that started at
-# <since>, its builder's model has a rung above it (ladder_next; none has with the ladder empty), and
-# no step-up of it waits on --resume (a .step-up marker: one that failed after closing the builder).
-step_due() {
-  [[ "$(build_started "$1")" == "$2" ]] || return 1
-  ladder_next "$(builder_model "$1")" >/dev/null || return 1
-  [[ ! -e "${PROJECT_DIR}/.swarm/briefs/$1.step-up" ]]
-}
+# ladder_step <slug> <trigger> [findings] — step_up <slug> for a trigger swarm.sh saw itself (wait
+# --stall's; close, tell, watch and a review pane's wait-pr run the Go in process): 0 when it stepped up;
+# STEP_UP_PARTWAY when it failed after closing the builder, and the caller stops; STEP_UP_BUSY when
+# another step-up or a restart of it holds the lock, and the caller touches nothing; any other status
+# when nothing was closed, and the caller carries on as before. The binary's _ladder-step
+# (cmd/swarm/ladder_step.go, internal/stepup's LadderStep and Due), whose _step-up inherits this
+# environment, so a stalled one gets its caller's SWARM_STALL_READS (wait_agent's).
+ladder_step() { binary_run _ladder-step "$@"; }
 
 # ladder_next <model> — the first escalate_ladder model ranked above <model> (model_rank) and not below
 # min_model, which policy starts no role under; fails when none is, or <model> is not one of LADDER_MODELS.

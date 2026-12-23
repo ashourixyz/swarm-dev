@@ -309,6 +309,9 @@ type call struct {
 	// bridgeUnset is names the bridge drops from the bash it starts, as tell keeps its queued delivery's
 	// variable from every start it makes (bin/lib/agents.sh's tell_agent).
 	bridgeUnset []string
+	// bridgeBashPath starts the bridge's bash with argv[0] its path on PATH, as bash's "${BASH}" starts a
+	// swarm.sh of its own: the ladder step's _step-up (ladder_step.go) keeps the ps line ladder_step gave it.
+	bridgeBashPath bool
 	// ctx is the context the entry's reads run under, nil for none: status sets its signal catch's
 	// (signals.go), so a TERM, HUP or INT kills each read in flight. The bridge (bridge.go) and the
 	// herdr and gh reads status's wiring starts derive their own contexts from it (readCtx), and
