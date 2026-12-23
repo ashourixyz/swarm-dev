@@ -241,8 +241,9 @@ func TestCloseKeepsABuildWithAnOpenPR(t *testing.T) {
 	}
 }
 
-// A met close of a failed build with no open PR counts it: its idle-no-pr incident, no step-up (the
-// ladder off), the pane shut, attempts: raised to 1, the build cleared and escalate_story asked.
+// A met close of a failed build with no open PR counts it: its idle-no-pr incident and the ladder
+// asked (off), the pane shut, attempts: raised to 1 and the build cleared. Its builder is no escalate
+// build, so the escalation, run in process, changes nothing.
 func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	f := closeTestSetup(t)
 	f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
@@ -251,7 +252,7 @@ func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	}
 	want := strings.Join([]string{
 		"_record-incident|s|idle-no-pr: closed (met) with no open or merged PR on story/s|s",
-		"_escalate-story|s|1|" + closeTestClosedPRs,
+		"_ladder-step|s|no-pr",
 	}, "\n") + "\n"
 	if f.calls() != want {
 		t.Errorf("swarm.sh was given:\n%s\nwant:\n%s", f.calls(), want)
@@ -262,6 +263,38 @@ func TestCloseCountsAndClearsAFailedBuild(t *testing.T) {
 	r := frontmatter.Reader{Store: store.Files{}, Board: f.c.frame.board, ProjectDir: f.proj}
 	if v, _, err := r.GetFM(f.proj+"/docs/stories/s.md", "attempts"); err != nil || strings.TrimSpace(string(v)) != "1" {
 		t.Errorf("attempts: is %q (%v); want 1", v, err)
+	}
+	if _, err := os.Stat(f.proj + "/.swarm/escalated/s"); !os.IsNotExist(err) {
+		t.Errorf("close s met of a code build wrote a lead block (%v); want none", err)
+	}
+}
+
+// The counted close of an escalate build escalates it in process, as escalate_story did: kind: lead,
+// its block and its escalated line, said on stdout, with no swarm.sh call for it. If close asked the
+// arm, or skipped the escalation, this goes red.
+func TestCloseEscalatesAnEscalateBuild(t *testing.T) {
+	f := closeTestSetup(t)
+	closeTestWrite(t, f.c.frame.agentsLog, "2026-11-01T00:00:00Z\tescalate\ts\tclaude\tfable\tx\tsid-1\n")
+	f.prs, f.found = closeTestClosedPRs, closeagent.FailedBuild
+	if code := f.close("s", "met"); code != 0 {
+		t.Fatalf("close s met exited %d; stderr %q", code, f.err.String())
+	}
+	if strings.Contains(f.calls(), "_escalate-story") {
+		t.Errorf("close asked swarm.sh for the escalation: %q", f.calls())
+	}
+	if want := "escalated: s is kind: lead now, for the lead to reset or drop\n"; !strings.HasSuffix(f.out.String(), want) {
+		t.Errorf("close s met printed %q; want it to end %q", f.out.String(), want)
+	}
+	r := frontmatter.Reader{Store: store.Files{}, Board: f.c.frame.board, ProjectDir: f.proj}
+	if v, _, err := r.GetFM(f.proj+"/docs/stories/s.md", "kind"); err != nil || strings.TrimSpace(string(v)) != "lead" {
+		t.Errorf("kind: is %q (%v); want lead", v, err)
+	}
+	if b, err := os.ReadFile(f.proj + "/.swarm/escalated/s"); err != nil || !strings.HasPrefix(string(b), "**Escalated.** Attempt 1,") {
+		t.Errorf("the block is %q (%v); want it to start **Escalated.** Attempt 1,", b, err)
+	}
+	log, _ := os.ReadFile(f.c.frame.eventsLog)
+	if !strings.Contains(string(log), "\tescalated\ts\t") || !strings.Contains(string(log), "ok (attempts 1, 1 PRs)") {
+		t.Errorf("events.tsv has no escalated line for s: %q", log)
 	}
 }
 
